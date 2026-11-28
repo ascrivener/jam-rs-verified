@@ -19,6 +19,20 @@ namespace Bridge
 /-- The octets of an Aeneas `u8` list, as a `ByteArray`. -/
 def byteArr (v : List U8) : ByteArray := ⟨(v.map (fun b => UInt8.ofNat b.val)).toArray⟩
 
+/-- `byteArr` is injective: distinct octet lists give distinct `ByteArray`s (an Aeneas `u8` is
+    below 256, so `UInt8.ofNat` loses nothing). -/
+theorem byteArr_injective : Function.Injective byteArr := by
+  intro a b h
+  have hd := congrArg (fun x : ByteArray => x.data.toList) h
+  simp only [byteArr, List.toList_toArray] at hd
+  refine List.map_injective_iff.mpr ?_ hd
+  intro x y hxy
+  have hx : (UInt8.ofNat x.val).toNat = x.val := UInt8.toNat_ofNat_of_lt' (show x.val < 256 by scalar_tac)
+  have hy : (UInt8.ofNat y.val).toNat = y.val := UInt8.toNat_ofNat_of_lt' (show y.val < 256 by scalar_tac)
+  simp only at hxy
+  have : x.val = y.val := by rw [← hx, ← hy, hxy]
+  exact UScalar.eq_of_val_eq this
+
 /-- The hypothesis on a Rust hash parameter: on every input `m` it returns, without panicking,
     the 32 octets of `JAM.Blake2b.hash256 m`. -/
 def HashRefines (f : Slice U8 → Result (Std.Array U8 32#usize)) : Prop :=
@@ -36,6 +50,10 @@ theorem byteArr_u8s (b : ByteArray) : byteArr (u8s b) = b := by
   intro x _
   show UInt8.ofNat (BitVec.ofNat 8 x.toNat).toNat = x
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.toNat_lt, UInt8.ofNat_toNat]
+
+/-- `u8s` is injective: `byteArr` undoes it. -/
+theorem u8s_injective : Function.Injective u8s := fun a b h => by
+  rw [← byteArr_u8s a, ← byteArr_u8s b, h]
 
 theorem length_u8s_hash256 (m : ByteArray) : (u8s (JAM.Blake2b.hash256 m)).length = 32 := by
   rw [u8s, List.length_map, Array.length_toList, ByteArray.size_data, Spec.Blake2b.hash256_size]
