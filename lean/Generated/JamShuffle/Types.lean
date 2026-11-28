@@ -20,4 +20,10 @@ set_option maxRecDepth 2048
 
 namespace jam_shuffle
 
+/-- Trait declaration: [jam_shuffle::Hasher]
+    Source: 'crates/jam-shuffle/src/lib.rs', lines 35:0-38:1
+    Visibility: public -/
+structure Hasher (Self : Type _) where
+  hash256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
+
 end jam_shuffle

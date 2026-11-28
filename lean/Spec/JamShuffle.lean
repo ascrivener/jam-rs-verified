@@ -29,4 +29,31 @@ theorem shuffle_of_ne_nil {α : Type} (s : List α) (r : List Nat) (h : s ≠ []
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
     rfl
 
+/-- $\mathcal{E}_4(q)$: the four low octets of $q$, little-endian. -/
+theorem encodeLE_four (q : Nat) :
+    PVM.Num.encodeLE 4 q =
+      [UInt8.ofNat (q % 256), UInt8.ofNat (q / 256 % 256), UInt8.ofNat (q / 65536 % 256),
+        UInt8.ofNat (q / 16777216 % 256)] := by
+  simp [PVM.Num.encodeLE, Nat.div_div_eq_div_mul]
+
+/-- $\mathcal{E}_4^{-1}$ of four octets: $b_0 + 256 (b_1 + 256 (b_2 + 256 b_3))$. -/
+theorem decodeLE_four (b₀ b₁ b₂ b₃ : UInt8) :
+    PVM.Num.decodeLE [b₀, b₁, b₂, b₃] =
+      b₀.toNat + 256 * (b₁.toNat + 256 * (b₂.toNat + 256 * b₃.toNat)) := by
+  simp [PVM.Num.decodeLE]
+
+/-- $\mathcal{Q}_l(h)$ (GP eq. F.3), element by element: element $i$ is $\mathcal{E}_4^{-1}$ of
+    octets $4i \bmod 32 \ldots {+4}$ of $\mathcal{H}(h \frown \mathcal{E}_4(\lfloor i/8 \rfloor))$. -/
+theorem seqFromHash_eq (l : Nat) (h : ByteArray) :
+    JAM.Shuffle.seqFromHash l h = (List.range l).map fun i =>
+      PVM.Num.decodeLE
+        ((JAM.Blake2b.hash256 (h ++ ⟨(PVM.Num.encodeLE 4 (i / 8)).toArray⟩)).extract
+          (4 * i % 32) (4 * i % 32 + 4)).toList := rfl
+
+/-- $\mathcal{F}(\mathbf{s}, h) = \mathcal{F}(\mathbf{s}, \mathcal{Q}_{|\mathbf{s}|}(h))$
+    (GP eq. F.3). -/
+theorem shuffleHash_eq {α : Type} (s : List α) (h : ByteArray) :
+    JAM.Shuffle.shuffleHash s h = JAM.Shuffle.shuffle s (JAM.Shuffle.seqFromHash s.length h) :=
+  rfl
+
 end Spec.Shuffle

@@ -1,5 +1,6 @@
 import Generated.JamShuffle.Funs
 import Spec.JamShuffle
+import Bridge.JamShuffle
 
 /-! # The Rust shuffle refines jam-lean's (GP v0.8.1 Appendix F)
 
@@ -8,7 +9,11 @@ The proofs use jam-lean only through the characterisation lemmas of `Spec/JamShu
 `shuffle_spec` states that `crates/jam-shuffle`'s `shuffle`, as translated by Aeneas, returns
 without panicking and equals jam-lean's $\mathcal{F}$, with no hypotheses. The Rust entropy is a
 `u32` slice (what $\mathcal{Q}_l$ produces, GP eq. F.3), so the theorem covers jam-lean's
-$\mathcal{F}(\mathbf{s}, \mathbf{r})$ for every $\mathbf{r}$ with entries below $2^{32}$. -/
+$\mathcal{F}(\mathbf{s}, \mathbf{r})$ for every $\mathbf{r}$ with entries below $2^{32}$.
+
+`seq_from_hash_spec` and `shuffle_hash_spec` (GP eq. F.3) take the hash as a parameter: they hold for
+every Rust `Hasher` instance satisfying `HashRefines` (its `hash256` returns `JAM.Blake2b.hash256` of
+its input, without panicking), given `|h| + 4 ≤ usize::MAX`. -/
 
 open Aeneas Aeneas.Std Result
 
@@ -80,5 +85,124 @@ theorem shuffle_spec {T : Type} (inst : core.marker.Copy T) (s : alloc.vec.Vec T
   have := shuffle_loop_spec s r (alloc.vec.Vec.new T) s.len 0#usize (by simp) (by scalar_tac)
     (by simp)
   simpa using this
+
+/-! ## $\mathcal{Q}_l$ and $\mathcal{F}(\mathbf{s}, h)$ (GP eq. F.3) -/
+
+open Bridge
+
+/-- The hypothesis on the hash parameter: the Rust `Hasher` instance returns, on every input,
+    exactly jam-lean's $\mathcal{H}$ = `JAM.Blake2b.hash256` (and never panics). -/
+def HashRefines {H : Type} (inst : Hasher H) : Prop :=
+  ∀ m : Slice U8, ∃ b, inst.hash256 m = ok b ∧
+    byteArr b.val = JAM.Blake2b.hash256 (byteArr m.val)
+
+theorem hash256_spec {H : Type} {inst : Hasher H} (hH : HashRefines inst) (m : Slice U8) :
+    inst.hash256 m ⦃ b => byteArr b.val = JAM.Blake2b.hash256 (byteArr m.val) ⦄ := by
+  obtain ⟨b, hb, hbv⟩ := hH m
+  simp [hb, hbv]
+
+/-- Element $i$ of $\mathcal{Q}_l(h)$, as in `Spec.Shuffle.seqFromHash_eq`. -/
+abbrev qElem (h : ByteArray) (i : Nat) : Nat :=
+  PVM.Num.decodeLE
+    ((JAM.Blake2b.hash256 (h ++ ⟨(PVM.Num.encodeLE 4 (i / 8)).toArray⟩)).extract
+      (4 * i % 32) (4 * i % 32 + 4)).toList
+
+/-- Inner loop of `seq_from_hash`: copies `h` from index `j` onto `msg`. -/
+theorem seq_from_hash_copy_spec (h : Slice U8) (msg : alloc.vec.Vec U8) (j : Usize)
+    (hlen : msg.length + (h.length - j.val) ≤ Usize.max) :
+    seq_from_hash_loop0_loop0 h msg j ⦃ msg' => msg'.val = msg.val ++ h.val.drop j.val ⦄ := by
+  unfold seq_from_hash_loop0_loop0
+  simp only
+  split
+  · step*
+    case hlen => simp [msg1_post]; scalar_tac
+    rw [msg'_post, msg1_post, i1_post, List.append_assoc, j1_post]
+    rw [List.drop_eq_getElem_cons (show j.val < h.val.length by scalar_tac)]
+    rfl
+  · simp [List.drop_eq_nil_of_le (show h.val.length ≤ j.val by scalar_tac)]
+termination_by h.length - j.val
+decreasing_by scalar_decr_tac
+
+set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 8192 in
+/-- Loop of `seq_from_hash`: from index `i`, the loop appends elements $i, \ldots, l-1$ of
+    $\mathcal{Q}_l(h)$. The hypothesis on `h`'s length rules out the message `h ⌢ ℰ₄(…)` outgrowing
+    `usize::MAX`. -/
+theorem seq_from_hash_loop_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst)
+    (l : Usize) (h : Slice U8) (out : alloc.vec.Vec U32) (i : Usize)
+    (hh : h.length + 4 ≤ Usize.max) (hout : out.length + (l.val - i.val) ≤ Usize.max) :
+    seq_from_hash_loop0 inst l h out i ⦃ out' =>
+      out'.val.map (·.val) = out.val.map (·.val) ++
+        (List.range' i.val (l.val - i.val)).map (qElem (byteArr h.val)) ⦄ := by
+  unfold seq_from_hash_loop0
+  split
+  · step with seq_from_hash_copy_spec h (alloc.vec.Vec.new U8) 0#usize (by simp)
+      as ⟨msg, hmsg⟩
+    step*
+    case h => simp [msg2_post, msg1_post, hmsg]; scalar_tac
+    case h => simp [msg3_post, msg2_post, msg1_post, hmsg]; scalar_tac
+    step with hash256_spec hH _ as ⟨block, hblock⟩
+    step*
+    all_goals try scalar_tac
+    -- the message is h ⌢ ℰ₄(⌊i/8⌋)
+    have hmsg4 : byteArr msg4.val =
+        byteArr h.val ++ ⟨(PVM.Num.encodeLE 4 (i.val / 8)).toArray⟩ := by
+      have : msg4.val = h.val ++ [i2, i5, i8, i11] := by
+        simp [msg4_post, msg3_post, msg2_post, msg1_post, hmsg]
+      rw [this, byteArr_append]
+      congr 1
+      apply ByteArray.ext
+      simp only [byteArr, Spec.Shuffle.encodeLE_four, List.map_cons, List.map_nil,
+        i11_post, i10_post, i9_post, i8_post, i7_post, i6_post, i5_post, i4_post, i3_post,
+        i2_post, i1_post, q_post, UScalar.cast_val_eq, UScalarTy.U8_numBits_eq,
+        show (2 : Nat) ^ 8 = 256 from rfl, Nat.mod_mod]
+    have hx : x.val = qElem (byteArr h.val) i.val := by
+      have ho : 4 * i.val % 32 = o.val := by rw [o_post, i12_post]; omega
+      have hb : o.val + 4 ≤ block.val.length := by simp; scalar_tac
+      have hderef : (msg4.deref).val = msg4.val := by simp [alloc.vec.Vec.deref]
+      unfold qElem
+      rw [← hmsg4, ← hderef, ← hblock, ho, byteArr_extract_four _ _ hb,
+        Spec.Shuffle.decodeLE_four]
+      simp only [x_post, i28_post, i27_post, i26_post, i25_post, i24_post, i23_post, i20_post,
+        i17_post, i14_post, i22_post, i19_post, i16_post, i13_post, i21_post, i18_post, i15_post,
+        UScalar.cast_val_eq, UScalarTy.U32_numBits_eq]
+      have h32 : ∀ b : U8, b.val % 2 ^ 32 = b.val := fun b => Nat.mod_eq_of_lt (by scalar_tac)
+      have h8 : ∀ b : U8, (UInt8.ofNat b.val).toNat = b.val := fun b => by
+        exact UInt8.toNat_ofNat_of_lt' (show b.val < 256 by scalar_tac)
+      simp only [h32, h8]
+    rw [out'_post, out1_post, show l.val - i.val = (l.val - i29.val) + 1 by scalar_tac,
+      List.range'_succ, i29_post]
+    simp [hx]
+  · have : l.val - i.val = 0 := by scalar_tac
+    simp [this]
+termination_by l.val - i.val
+decreasing_by scalar_decr_tac
+
+/-- $\mathcal{Q}_l$ (GP eq. F.3): for any hash parameter equal to jam-lean's $\mathcal{H}$, the Rust
+    `seq_from_hash l h` returns exactly `JAM.Shuffle.seqFromHash l h`. The only hypothesis besides
+    the hash's is that `h ⌢ ℰ₄(…)` fits in a `Vec` (`|h| + 4 ≤ usize::MAX`). -/
+theorem seq_from_hash_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst)
+    (l : Usize) (h : Slice U8) (hh : h.length + 4 ≤ Usize.max) :
+    seq_from_hash inst l h ⦃ r =>
+      r.val.map (·.val) = JAM.Shuffle.seqFromHash l.val (byteArr h.val) ⦄ := by
+  unfold seq_from_hash
+  have := seq_from_hash_loop_spec inst hH l h (alloc.vec.Vec.new U32) 0#usize hh (by simp; scalar_tac)
+  rw [Spec.Shuffle.seqFromHash_eq, List.range_eq_range']
+  simpa using this
+
+/-- $\mathcal{F}(\mathbf{s}, h)$ (GP eq. F.3): for any hash parameter equal to jam-lean's
+    $\mathcal{H}$, the Rust `shuffle_hash s h` returns exactly `JAM.Shuffle.shuffleHash s h`, for
+    every `Copy` element type. The only hypothesis besides the hash's is `|h| + 4 ≤ usize::MAX`. -/
+theorem shuffle_hash_spec {T H : Type} (cinst : core.marker.Copy T) (inst : Hasher H)
+    (hH : HashRefines inst) (s : alloc.vec.Vec T) (h : Slice U8)
+    (hh : h.length + 4 ≤ Usize.max) :
+    shuffle_hash cinst inst s h ⦃ out =>
+      out.val = JAM.Shuffle.shuffleHash s.val (byteArr h.val) ⦄ := by
+  unfold shuffle_hash
+  step with seq_from_hash_spec inst hH s.len h hh as ⟨r, hr⟩
+  step with shuffle_spec cinst s r.deref as ⟨out, hout⟩
+  rw [hout, Spec.Shuffle.shuffleHash_eq]
+  have hderef : (r.deref).val = r.val := by simp [alloc.vec.Vec.deref]
+  simp only [nats, hderef, hr, alloc.vec.Vec.len_val]
 
 end Refines.JamShuffle

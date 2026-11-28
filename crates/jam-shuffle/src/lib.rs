@@ -29,6 +29,56 @@ pub fn shuffle<T: Copy>(mut s: Vec<T>, r: &[u32]) -> Vec<T> {
     out
 }
 
+/// The 256-bit hash $\mathcal{H}$ (Blake2b-256 in the paper), taken as a parameter: cryptography
+/// stays outside the verified code. The theorems about [`seq_from_hash`] and [`shuffle_hash`] hold
+/// for any implementation whose output equals jam-lean's `JAM.Blake2b.hash256`.
+pub trait Hasher {
+    /// $\mathcal{H}(m)$: the 32-octet hash of `m`.
+    fn hash256(m: &[u8]) -> [u8; 32];
+}
+
+/// $\mathcal{Q}_l(h)$ (GP eq. F.3): element $i$ is $\mathcal{E}_4^{-1}$ of octets
+/// $4i \bmod 32 \ldots 4i \bmod 32 + 4$ of $\mathcal{H}(h \frown \mathcal{E}_4(\lfloor i/8 \rfloor))$.
+///
+/// Written as in the paper, one hash per element. ($4i \bmod 32$ is computed as $4 (i \bmod 8)$,
+/// which cannot overflow.)
+///
+/// Refines `JAM.Shuffle.seqFromHash l h`.
+pub fn seq_from_hash<H: Hasher>(l: usize, h: &[u8]) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut i = 0;
+    while i < l {
+        // h ⌢ ℰ₄(⌊i/8⌋)
+        let mut msg: Vec<u8> = Vec::new();
+        let mut j = 0;
+        while j < h.len() {
+            msg.push(h[j]);
+            j += 1;
+        }
+        let q = i / 8;
+        msg.push((q % 256) as u8);
+        msg.push((q / 256 % 256) as u8);
+        msg.push((q / 65536 % 256) as u8);
+        msg.push((q / 16777216 % 256) as u8);
+        let block = H::hash256(&msg);
+        // ℰ₄⁻¹ of the four octets at 4i mod 32, little-endian: b₀ + 256 (b₁ + 256 (b₂ + 256 b₃))
+        let o = (i % 8) * 4;
+        let x = (block[o] as u32)
+            + 256 * ((block[o + 1] as u32) + 256 * ((block[o + 2] as u32) + 256 * (block[o + 3] as u32)));
+        out.push(x);
+        i += 1;
+    }
+    out
+}
+
+/// $\mathcal{F}(\mathbf{s}, h) = \mathcal{F}(\mathbf{s}, \mathcal{Q}_{|\mathbf{s}|}(h))$ (GP eq. F.3).
+///
+/// Refines `JAM.Shuffle.shuffleHash s h`.
+pub fn shuffle_hash<T: Copy, H: Hasher>(s: Vec<T>, h: &[u8]) -> Vec<T> {
+    let r = seq_from_hash::<H>(s.len(), h);
+    shuffle(s, &r)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

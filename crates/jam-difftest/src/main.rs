@@ -10,6 +10,8 @@
 //!
 //! Usage: `cargo run -p jam-difftest -- [N]` (N random cases per function, default 20000).
 
+mod shuffle;
+
 use std::fmt::Write as _;
 use std::io::{self, BufWriter, Write};
 
@@ -46,21 +48,6 @@ fn encode_fixed_case(w: &mut impl Write, l: usize, x: u64, prefix: &[u8]) -> io:
     let mut out = prefix.to_vec();
     jam_codec::encode_fixed(l, x, &mut out);
     writeln!(w, "encode_fixed {l} {x} {} {}", hex(prefix), hex(&out))
-}
-
-/// Comma-separated decimals; `-` for none.
-fn nums(xs: &[u32]) -> String {
-    if xs.is_empty() {
-        return "-".to_string();
-    }
-    let v: Vec<String> = xs.iter().map(|x| x.to_string()).collect();
-    v.join(",")
-}
-
-/// `shuffle <s> <r> <output>`: `output` is `jam_shuffle::shuffle(s, r)`, all `u32` lists.
-fn shuffle_case(w: &mut impl Write, s: &[u32], r: &[u32]) -> io::Result<()> {
-    let out = jam_shuffle::shuffle(s.to_vec(), r);
-    writeln!(w, "shuffle {} {} {}", nums(s), nums(r), nums(&out))
 }
 
 /// `encode_nat <x> <prefix> <output>`: `output` is `prefix` after `encode_nat(x, _)`.
@@ -262,24 +249,6 @@ fn main() -> io::Result<()> {
         encode_var_seq_u32_case(&mut w, &xs, &prefix)?;
     }
 
-    // shuffle: lengths 0..=40 over [0, 1, ...]; entropy that is short, exact or long, with values
-    // near 0, near the lengths and near u32::MAX.
-    for _ in 0..n / 10 {
-        let len = (rng.next() % 41) as usize;
-        let s: Vec<u32> = (0..len as u32).collect();
-        let rlen = match rng.next() % 4 {
-            0 => (rng.next() % (len as u64 + 1)) as usize,
-            1 => len,
-            _ => len + (rng.next() % 5) as usize,
-        };
-        let r: Vec<u32> = (0..rlen)
-            .map(|_| match rng.next() % 3 {
-                0 => (rng.next() % 50) as u32,
-                1 => u32::MAX - (rng.next() % 50) as u32,
-                _ => rng.next() as u32,
-            })
-            .collect();
-        shuffle_case(&mut w, &s, &r)?;
-    }
+    shuffle::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

@@ -64,8 +64,18 @@ proof.
 | Rust (`crates/jam-shuffle`) | jam-lean | Theorem (`lean/Refines/JamShuffle.lean`) |
 |---|---|---|
 | `jam_shuffle::shuffle` | `JAM.Shuffle.shuffle` ($\mathcal{F}$, GP F.1) | `Refines.JamShuffle.shuffle_spec` |
+| `jam_shuffle::seq_from_hash` | `JAM.Shuffle.seqFromHash` ($\mathcal{Q}_l$, GP F.3), for any `Hasher` refining $\mathcal{H}$ | `Refines.JamShuffle.seq_from_hash_spec` |
+| `jam_shuffle::shuffle_hash` | `JAM.Shuffle.shuffleHash` ($\mathcal{F}(\mathbf{s}, h)$, GP F.3), likewise | `Refines.JamShuffle.shuffle_hash_spec` |
 
 `shuffle_spec` says `shuffle` returns without panicking and equals jam-lean's $\mathcal{F}$, with no
 hypotheses.
+
+**Hashes are parameters.** The Rust takes the hash through the trait `jam_shuffle::Hasher`, and
+`seq_from_hash_spec` and `shuffle_hash_spec` assume the instance computes jam-lean's function: they
+hold for every `Hasher` whose `hash256` returns, on every input and without panicking, exactly
+`JAM.Blake2b.hash256` (`Refines.JamShuffle.HashRefines`), and for every `h` with
+`|h| + 4 ≤ usize::MAX`. No Blake2b implementation is verified here. The tests use the `blake2` crate
+(a dev-dependency); the differential test checks it against jam-lean's Blake2b. `cargo test` runs
+the davxy shuffle vectors (v0.8.0, vendored in `crates/jam-shuffle/tests/vectors`).
 
 Licensed under the [Apache License 2.0](LICENSE).

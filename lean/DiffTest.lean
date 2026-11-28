@@ -1,5 +1,6 @@
 import Generated.JamCodec.Funs
 import Generated.JamShuffle.Funs
+import JAM.Shuffle
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -96,6 +97,15 @@ def okU32s (r : Result (alloc.vec.Vec U32)) : Option (List Nat) :=
   | .ok v => some (v.val.map (·.val))
   | _ => none
 
+/-- The hash parameter of `jam_shuffle` on the Lean side: jam-lean's own $\mathcal{H}$
+    (`JAM.Blake2b.hash256`), so these cases also check the Rust `blake2` crate against it. -/
+def blake2bInst : jam_shuffle.Hasher Unit where
+  hash256 m :=
+    let d := (JAM.Blake2b.hash256
+      ⟨(m.val.map fun b => UInt8.ofNat b.val).toArray⟩).toList.map
+        fun b => (⟨BitVec.ofNat 8 b.toNat⟩ : U8)
+    if h : d.length = (32#usize).val then .ok (Array.make 32#usize d h) else .fail .panic
+
 /-- Run one case; `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (line : String) : Option Bool :=
   match line.splitOn " " with
@@ -109,6 +119,16 @@ def runCase (line : String) : Option Bool :=
     let out ← parseNums out
     let r := jam_shuffle.shuffle core.marker.CopyU32 (← vecU32 (← parseNums sv))
       (← sliceU32 (← parseNums rv))
+    pure (okU32s r == some out)
+  | ["seq_from_hash", l, h, out] => do
+    let out ← parseNums out
+    let r := jam_shuffle.seq_from_hash blake2bInst ⟨BitVec.ofNat _ (← l.toNat?)⟩
+      (← sliceOf (← parseHex h))
+    pure (okU32s r == some out)
+  | ["shuffle_hash", n, h, out] => do
+    let out ← parseNums out
+    let r := jam_shuffle.shuffle_hash core.marker.CopyU32 blake2bInst
+      (← vecU32 (List.range (← n.toNat?))) (← sliceOf (← parseHex h))
     pure (okU32s r == some out)
   | ["encode_nat", x, pre, out] => do
     let pre ← parseHex pre
