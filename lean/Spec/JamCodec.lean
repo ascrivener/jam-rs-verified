@@ -189,6 +189,9 @@ theorem decodeLE_lt (bs : List UInt8) : PVM.Num.decodeLE bs < 256 ^ bs.length :=
     rw [decodeLE_cons, List.length_cons, Nat.pow_succ]
     have := b.toNat_lt; omega
 
+/-- Bit `i` of `x` is $\lfloor x / 2^i \rfloor \bmod 2$ (GP eq. `bitsfunc`). -/
+theorem bit_eq (x i : Nat) : PVM.Num.bit x i = decide (x / 2 ^ i % 2 = 1) := rfl
+
 /-- `leadingOnes b` is the `l ≤ 8` such that bits 7, 6, …, 8 - l of `b` are set and, if `l < 8`,
     bit 7 - l is clear. -/
 theorem leadingOnes_eq (b : UInt8) (l : Nat) (hl : l ≤ 8)
