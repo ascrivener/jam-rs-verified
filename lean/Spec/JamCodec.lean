@@ -1,5 +1,6 @@
 import JAM.Codec
 import JAM.Work
+import JAM.Block
 import Spec.ByteArray
 
 /-! # Characterisations of jam-lean's codec (GP v0.8.1 Appendix C)
@@ -150,6 +151,41 @@ theorem workReport_eq (r : JAM.WorkReport) :
       JAM.Codec.blob r.authorizerHash ++ JAM.Codec.nat r.authGasUsed ++ JAM.Codec.var r.authTrace ++
       JAM.Codec.varHashDict r.segmentRootLookup ++ JAM.Codec.varSeq JAM.WorkDigest.encode r.digests :=
   rfl
+
+/-! ## The header (GP Appendix C) -/
+
+/-- $\mathcal{E}(¿x) = [0]$ for no value. -/
+theorem opt_none {α : Type} (e : α → List UInt8) : JAM.Codec.opt e none = [0] := rfl
+
+/-- $\mathcal{E}(¿x) = 1 \frown \mathcal{E}(x)$ for a value. -/
+theorem opt_some {α : Type} (e : α → List UInt8) (x : α) : JAM.Codec.opt e (some x) = 1 :: e x := rfl
+
+/-- $\mathcal{E}(t \in \mathbb{T}) = y \frown \mathcal{E}_1(e)$. -/
+theorem ticket_eq (t : JAM.Ticket) : t.encode = JAM.Codec.blob t.id ++ JAM.Codec.fixed 1 t.attempt := rfl
+
+/-- $\mathcal{E}_E(\emptyset) = \mathcal{E}(0)$. -/
+theorem encodeEpochMark_none : JAM.encodeEpochMark none = JAM.Codec.nat 0 := rfl
+
+/-- $\mathcal{E}_E(m) = \mathcal{E}(1) \frown \eta_0 \frown \eta_1 \frown \mathcal{E}(\updownarrow \mathbf{k})$. -/
+theorem encodeEpochMark_some (m : JAM.EpochMark) :
+    JAM.encodeEpochMark (some m) = JAM.Codec.nat 1 ++ JAM.Codec.blob m.entropy ++
+      JAM.Codec.blob m.ticketsEntropy ++
+      JAM.Codec.varSeq (fun p => JAM.Codec.blob p.1 ++ JAM.Codec.blob p.2) m.validators := rfl
+
+/-- $\mathcal{E}_U(\mathbf{H})$, the unsigned header. -/
+theorem header_encodeUnsigned_eq (h : JAM.Header) :
+    h.encodeUnsigned = JAM.Codec.blob h.parent ++ JAM.Codec.blob h.priorStateRoot ++
+      JAM.Codec.blob h.extrinsicHash ++ JAM.Codec.fixed 4 h.slot ++ JAM.encodeEpochMark h.epochMark ++
+      JAM.Codec.opt (JAM.Codec.seq JAM.Ticket.encode) h.winnersMark ++ JAM.Codec.fixed 2 h.authorIndex ++
+      JAM.Codec.blob h.vrfSig ++ JAM.Codec.varSeq JAM.Codec.blob h.offendersMark := rfl
+
+/-- $\mathcal{E}(\mathbf{H}) = \mathcal{E}_U(\mathbf{H}) \frown \mathbf{H}_S$. -/
+theorem header_eq (h : JAM.Header) : h.encode = h.encodeUnsigned ++ JAM.Codec.blob h.sealSig := rfl
+
+/-- Encoding the images of a sequence without a length prefix is encoding it with the composition. -/
+theorem seq_map_comp {α β : Type} (e : β → List UInt8) (f : α → β) (xs : List α) :
+    JAM.Codec.seq e (xs.map f) = JAM.Codec.seq (fun x => e (f x)) xs := by
+  simp [JAM.Codec.seq]; rfl
 
 /-! ## Work results and digests (GP Appendix C) -/
 

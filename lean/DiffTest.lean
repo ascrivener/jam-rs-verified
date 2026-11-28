@@ -120,6 +120,40 @@ def availabilitySpecOf : List String → Option jam_codec.AvailabilitySpec
     pure x
   | _ => none
 
+/-- An Aeneas `u8` array of length 96 (a signature) holding `bs`, if `bs` has 96 octets. -/
+def sigOf (bs : List Nat) : Option (Std.Array U8 96#usize) :=
+  let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
+  if h : l.length = (96#usize).val then some (.from l h) else none
+
+/-- An epoch marker from `-` or `<entropy>/<tickets_entropy>/<keys>`. -/
+def epochMarkOf (s : String) : Option (Option jam_codec.EpochMark) :=
+  if s == "-" then some none else
+  match s.splitOn "/" with
+  | [e, t, ks] => do
+    let keyOf (k : String) : Option jam_codec.ValidatorKeys := match k.splitOn ":" with
+      | [b, d] => do pure { bandersnatch := ← hashOf (← parseHex b), ed25519 := ← hashOf (← parseHex d) }
+      | _ => none
+    let m : jam_codec.EpochMark := {
+      entropy := ← hashOf (← parseHex e), tickets_entropy := ← hashOf (← parseHex t),
+      validators := ← vecOfList ks keyOf }
+    pure (some m)
+  | _ => none
+
+/-- A winning-tickets marker from `-` or `w` then `:<id>:<attempt>` repeated. -/
+def winnersOf (s : String) : Option (Option (alloc.vec.Vec jam_codec.Ticket)) :=
+  if s == "-" then some none else
+  match s.splitOn ":" with
+  | "w" :: rest => do
+    let rec go : List String → Option (List jam_codec.Ticket)
+      | i :: a :: more => do
+        let t : jam_codec.Ticket := { id := ← hashOf (← parseHex i), attempt := ⟨BitVec.ofNat _ (← a.toNat?)⟩ }
+        pure (t :: (← go more))
+      | [] => some []
+      | _ => none
+    let ts ← go rest
+    if h : ts.length ≤ Usize.max then some (some (alloc.vec.Vec.from ts h)) else none
+  | _ => none
+
 /-- A list's last element and the rest. -/
 def splitLast (xs : List String) : Option (List String × String) := do
   pure (xs.dropLast, ← xs.getLast?)
@@ -227,6 +261,15 @@ def runCase (line : String) : Option Bool :=
     let out ← parseHex out
     pure (okBytes (jam_codec.WorkItem.Insts.Jam_codecEncode.encode w (alloc.vec.Vec.new U8)) ==
       some out)
+  | ["header", p, r, x, slot, e, wm, o, a, v, sl, out] => do
+    let h : jam_codec.Header := {
+      parent := ← hashOf (← parseHex p), prior_state_root := ← hashOf (← parseHex r),
+      extrinsic_hash := ← hashOf (← parseHex x), slot := ⟨BitVec.ofNat _ (← slot.toNat?)⟩,
+      epoch_mark := ← epochMarkOf e, winners_mark := ← winnersOf wm,
+      offenders_mark := ← hashVecOf o, author_index := ⟨BitVec.ofNat _ (← a.toNat?)⟩,
+      vrf_sig := ← sigOf (← parseHex v), seal_sig := ← sigOf (← parseHex sl) }
+    pure (okBytes (jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new U8)) ==
+      some (← parseHex out))
   | _ => none
 
 end DiffTest

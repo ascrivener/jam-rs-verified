@@ -26,6 +26,8 @@ jam-lean) runs end to end in CI. Proved so far:
 | `impl Encode for WorkItem` (with `ImportSpec`, `ExtrinsicSpec`) | `JAM.WorkItem.encode` | `Refines.JamCodec.workItem_encode_refines` |
 | `impl Encode for AvailabilitySpec` | `JAM.AvailabilitySpec.encode` | `Refines.JamCodec.availabilitySpec_encode_refines` |
 | `impl Encode for WorkReport` | `JAM.WorkReport.encode` | `Refines.JamCodec.workReport_encode_refines` |
+| `Header::encode_unsigned` | `JAM.Header.encodeUnsigned` ($\mathcal{E}_U$) | `Refines.JamCodec.header_encode_unsigned_spec` |
+| `impl Encode for Header` (with `EpochMark`, `Ticket`) | `JAM.Header.encode` | `Refines.JamCodec.header_encode_refines` |
 
 Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
 encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
@@ -46,7 +48,8 @@ assumes the order, as a hypothesis:
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
-implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`, `work_report`).
+implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`, `work_report`, `header_0`,
+`header_1`).
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types

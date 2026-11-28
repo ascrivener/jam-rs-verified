@@ -1,6 +1,7 @@
 import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
+import JAM.Block
 
 /-! # The Rust codec's types read as jam-lean's
 
@@ -120,5 +121,33 @@ def workReport (r : jam_codec.WorkReport) : JAM.WorkReport where
   authTrace := vblob r.auth_trace
   segmentRootLookup := hashDict r.segment_root_lookup
   digests := r.digests.val.map workDigest
+
+/-- A Rust `ValidatorKeys` as jam-lean's (Bandersnatch, Ed25519) key pair. -/
+def validatorKeys (k : jam_codec.ValidatorKeys) : JAM.Hash × JAM.Hash :=
+  (ablob k.bandersnatch, ablob k.ed25519)
+
+/-- A Rust `EpochMark` as jam-lean's $\mathbf{H}_E$. -/
+def epochMark (m : jam_codec.EpochMark) : JAM.EpochMark where
+  entropy := ablob m.entropy
+  ticketsEntropy := ablob m.tickets_entropy
+  validators := m.validators.val.map validatorKeys
+
+/-- A Rust `Ticket` as jam-lean's $\mathbb{T}$. -/
+def ticket (t : jam_codec.Ticket) : JAM.Ticket where
+  id := ablob t.id
+  attempt := t.attempt.val
+
+/-- A Rust `Header` as jam-lean's $\mathbf{H}$. -/
+def header (h : jam_codec.Header) : JAM.Header where
+  parent := ablob h.parent
+  priorStateRoot := ablob h.prior_state_root
+  extrinsicHash := ablob h.extrinsic_hash
+  slot := h.slot.val
+  epochMark := h.epoch_mark.map epochMark
+  winnersMark := h.winners_mark.map (fun ts => ts.val.map ticket)
+  offendersMark := h.offenders_mark.val.map ablob
+  authorIndex := h.author_index.val
+  vrfSig := ablob h.vrf_sig
+  sealSig := ablob h.seal_sig
 
 end Bridge
