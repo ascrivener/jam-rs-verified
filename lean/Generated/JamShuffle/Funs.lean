@@ -63,4 +63,100 @@ def shuffle
   let m := alloc.vec.Vec.len s
   shuffle_loop s r (alloc.vec.Vec.new T) m 0#usize
 
+/-- [jam_shuffle::seq_from_hash]: loop 1:
+    Source: 'crates/jam-shuffle/src/lib.rs', lines 54:8-57:9
+    Visibility: public -/
+@[rust_loop]
+def seq_from_hash_loop0_loop0
+  (h : Slice Std.U8) (msg : alloc.vec.Vec Std.U8) (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len h
+  if j < i
+  then
+    let i1 ← Slice.index_usize h j
+    let msg1 ← alloc.vec.Vec.push msg i1
+    let j1 ← j + 1#usize
+    seq_from_hash_loop0_loop0 h msg1 j1
+  else ok msg
+partial_fixpoint
+
+/-- [jam_shuffle::seq_from_hash]: loop 0:
+    Source: 'crates/jam-shuffle/src/lib.rs', lines 50:4-70:5
+    Visibility: public -/
+@[rust_loop]
+def seq_from_hash_loop0
+  {H : Type _} (HasherInst : Hasher H) (l : Std.Usize) (h : Slice Std.U8)
+  (out : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if i < l
+  then
+    let msg ← seq_from_hash_loop0_loop0 h (alloc.vec.Vec.new Std.U8) 0#usize
+    let q ← i / 8#usize
+    let i1 ← q % 256#usize
+    let i2 ← lift (UScalar.cast .U8 i1)
+    let msg1 ← alloc.vec.Vec.push msg i2
+    let i3 ← q / 256#usize
+    let i4 ← i3 % 256#usize
+    let i5 ← lift (UScalar.cast .U8 i4)
+    let msg2 ← alloc.vec.Vec.push msg1 i5
+    let i6 ← q / 65536#usize
+    let i7 ← i6 % 256#usize
+    let i8 ← lift (UScalar.cast .U8 i7)
+    let msg3 ← alloc.vec.Vec.push msg2 i8
+    let i9 ← q / 16777216#usize
+    let i10 ← i9 % 256#usize
+    let i11 ← lift (UScalar.cast .U8 i10)
+    let msg4 ← alloc.vec.Vec.push msg3 i11
+    let s := alloc.vec.Vec.deref msg4
+    let block ← HasherInst.hash256 s
+    let i12 ← i % 8#usize
+    let o ← i12 * 4#usize
+    let i13 ← Array.index_usize block o
+    let i14 ← lift (UScalar.cast .U32 i13)
+    let i15 ← o + 1#usize
+    let i16 ← Array.index_usize block i15
+    let i17 ← lift (UScalar.cast .U32 i16)
+    let i18 ← o + 2#usize
+    let i19 ← Array.index_usize block i18
+    let i20 ← lift (UScalar.cast .U32 i19)
+    let i21 ← o + 3#usize
+    let i22 ← Array.index_usize block i21
+    let i23 ← lift (UScalar.cast .U32 i22)
+    let i24 ← 256#u32 * i23
+    let i25 ← i20 + i24
+    let i26 ← 256#u32 * i25
+    let i27 ← i17 + i26
+    let i28 ← 256#u32 * i27
+    let x ← i14 + i28
+    let out1 ← alloc.vec.Vec.push out x
+    let i29 ← i + 1#usize
+    seq_from_hash_loop0 HasherInst l h out1 i29
+  else ok out
+partial_fixpoint
+
+/-- [jam_shuffle::seq_from_hash]:
+    Source: 'crates/jam-shuffle/src/lib.rs', lines 47:0-72:1
+    Visibility: public -/
+@[reducible]
+def seq_from_hash
+  {H : Type _} (HasherInst : Hasher H) (l : Std.Usize) (h : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  seq_from_hash_loop0 HasherInst l h (alloc.vec.Vec.new Std.U32) 0#usize
+
+/-- [jam_shuffle::shuffle_hash]:
+    Source: 'crates/jam-shuffle/src/lib.rs', lines 77:0-80:1
+    Visibility: public -/
+def shuffle_hash
+  {T : Type _} {H : Type _} (coremarkerCopyInst : core.marker.Copy T)
+  (HasherInst : Hasher H) (s : alloc.vec.Vec T) (h : Slice Std.U8) :
+  Result (alloc.vec.Vec T)
+  := do
+  let i := alloc.vec.Vec.len s
+  let r ← seq_from_hash HasherInst i h
+  let s1 := alloc.vec.Vec.deref r
+  shuffle coremarkerCopyInst s s1
+
 end jam_shuffle
