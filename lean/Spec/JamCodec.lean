@@ -1,4 +1,5 @@
 import JAM.Codec
+import JAM.Work
 import Spec.ByteArray
 
 /-! # Characterisations of jam-lean's codec (GP v0.8.1 Appendix C)
@@ -89,6 +90,30 @@ theorem seq_cons {α : Type} (e : α → List UInt8) (x : α) (xs : List α) :
 /-- $\mathcal{E}(\updownarrow xs) = \mathcal{E}(|xs|) \frown \mathcal{E}(xs)$. -/
 theorem varSeq_eq {α : Type} (e : α → List UInt8) (xs : List α) :
     JAM.Codec.varSeq e xs = JAM.Codec.nat xs.length ++ JAM.Codec.seq e xs := rfl
+
+/-- $\mathcal{E}(b) = b$ for an octet sequence. -/
+theorem blob_eq (b : ByteArray) : JAM.Codec.blob b = b.toList := rfl
+
+/-! ## Work results and digests (GP Appendix C) -/
+
+/-- $O(o) = \mathcal{E}(0) \frown \mathcal{E}(\updownarrow o)$ for an output `o`. -/
+theorem workResult_ok (o : ByteArray) :
+    (JAM.WorkResult.ok o).encode = JAM.Codec.nat 0 ++ JAM.Codec.var o := rfl
+
+/-- $O(e)$ for an error `e`: its discriminator, 1 to 6 in the order $\infty$, panic, bad exports,
+    oversize, BAD, BIG. -/
+theorem workResult_err (e : JAM.WorkError) :
+    (JAM.WorkResult.err e).encode = JAM.Codec.nat (match e with
+      | .outOfGas => 1 | .panic => 2 | .badExports => 3 | .oversize => 4 | .bad => 5 | .big => 6) := by
+  cases e <;> rfl
+
+/-- $\mathcal{E}(d \in \mathbb{D}) = \mathcal{E}_4(s) \frown c \frown y \frown \mathcal{E}_8(g) \frown O(\mathbf{l}) \frown
+    \mathcal{E}(u) \frown \mathcal{E}(i) \frown \mathcal{E}(x) \frown \mathcal{E}(z) \frown \mathcal{E}(e)$. -/
+theorem workDigest_eq (d : JAM.WorkDigest) :
+    d.encode = JAM.Codec.fixed 4 d.service ++ JAM.Codec.blob d.codeHash ++
+      JAM.Codec.blob d.payloadHash ++ JAM.Codec.fixed 8 d.gasLimit ++ d.result.encode ++
+      JAM.Codec.nat d.gasUsed ++ JAM.Codec.nat d.importCount ++ JAM.Codec.nat d.extrinsicCount ++
+      JAM.Codec.nat d.extrinsicSize ++ JAM.Codec.nat d.exportCount := rfl
 
 /-! ## The decoder $\mathcal{E}^{-1}$ -/
 

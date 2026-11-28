@@ -299,4 +299,68 @@ def decode_nat
              ok (some (x, i7))
         else ok none
 
+/-- [jam_codec::encode_hash]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 156:0-158:1
+    Visibility: public -/
+def encode_hash
+  (h : Array Std.U8 32#usize) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice h)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::WorkResult}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 180:4-193:5
+    Visibility: public -/
+def WorkResult.Insts.Jam_codecEncode.encode
+  (self : WorkResult) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  match self with
+  | WorkResult.Ok o =>
+    let out1 ← encode_nat 0#u64 out
+    let s := alloc.vec.Vec.deref o
+    encode_var s out1
+  | WorkResult.Err we =>
+    match we with
+    | WorkError.OutOfGas => encode_nat 1#u64 out
+    | WorkError.Panic => encode_nat 2#u64 out
+    | WorkError.BadExports => encode_nat 3#u64 out
+    | WorkError.Oversize => encode_nat 4#u64 out
+    | WorkError.Bad => encode_nat 5#u64 out
+    | WorkError.Big => encode_nat 6#u64 out
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::WorkResult}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 177:0-194:1 -/
+@[reducible]
+def WorkResult.Insts.Jam_codecEncode : Encode WorkResult := {
+  encode := WorkResult.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::WorkDigest}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 223:4-234:5
+    Visibility: public -/
+def WorkDigest.Insts.Jam_codecEncode.encode
+  (self : WorkDigest) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 self.service)
+  let out1 ← encode_fixed 4#usize i out
+  let out2 ← encode_hash self.code_hash out1
+  let out3 ← encode_hash self.payload_hash out2
+  let out4 ← encode_fixed 8#usize self.gas_limit out3
+  let out5 ← WorkResult.Insts.Jam_codecEncode.encode self.result out4
+  let out6 ← encode_nat self.gas_used out5
+  let out7 ← encode_nat self.import_count out6
+  let out8 ← encode_nat self.extrinsic_count out7
+  let out9 ← encode_nat self.extrinsic_size out8
+  encode_nat self.export_count out9
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::WorkDigest}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 220:0-235:1 -/
+@[reducible]
+def WorkDigest.Insts.Jam_codecEncode : Encode WorkDigest := {
+  encode := WorkDigest.Insts.Jam_codecEncode.encode
+}
+
 end jam_codec

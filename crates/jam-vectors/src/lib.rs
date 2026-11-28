@@ -1,0 +1,231 @@
+//! Test helpers over the davxy JAM test vectors (`scripts/fetch-vectors.sh`): locating them, a
+//! small JSON reader (no dependencies), and building the codec's Rust terms from their JSON.
+
+use jam_codec::{Hash, WorkDigest, WorkError, WorkResult};
+use std::path::PathBuf;
+
+/// The directory of the codec vectors for `chain` (`tiny` or `full`).
+pub fn codec_dir(chain: &str) -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../vendor/jam-test-vectors");
+    assert!(
+        root.join("codec").is_dir(),
+        "test vectors missing: run scripts/fetch-vectors.sh ({})",
+        root.display()
+    );
+    root.join("codec").join(chain)
+}
+
+/// A JSON value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    Num(u64),
+    Str(String),
+    Arr(Vec<Json>),
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    /// Parses a JSON document. Numbers must be non-negative integers that fit in a `u64`, which is
+    /// all the codec vectors use.
+    pub fn parse(s: &str) -> Result<Json, String> {
+        let mut p = Parser { s: s.as_bytes(), i: 0 };
+        let v = p.value()?;
+        p.ws();
+        if p.i != p.s.len() {
+            return Err(format!("trailing input at {}", p.i));
+        }
+        Ok(v)
+    }
+
+    /// The field `k` of an object.
+    pub fn get(&self, k: &str) -> &Json {
+        match self {
+            Json::Obj(fs) => fs
+                .iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v)
+                .unwrap_or_else(|| panic!("no field {k}")),
+            _ => panic!("not an object (looking for {k})"),
+        }
+    }
+
+    pub fn u64(&self) -> u64 {
+        match self {
+            Json::Num(n) => *n,
+            _ => panic!("not a number: {self:?}"),
+        }
+    }
+
+    pub fn str(&self) -> &str {
+        match self {
+            Json::Str(s) => s,
+            _ => panic!("not a string: {self:?}"),
+        }
+    }
+
+    /// A `0x`-prefixed hex string as octets.
+    pub fn bytes(&self) -> Vec<u8> {
+        let s = self.str().strip_prefix("0x").expect("hex string starts with 0x");
+        assert!(s.len() % 2 == 0, "odd-length hex string");
+        (0..s.len())
+            .step_by(2)
+            .map(|k| u8::from_str_radix(&s[k..k + 2], 16).expect("hex digit"))
+            .collect()
+    }
+
+    pub fn hash(&self) -> Hash {
+        self.bytes().try_into().expect("32-octet hash")
+    }
+
+    /// The single field of a one-field object, as `(name, value)`: how the vectors write enums.
+    pub fn variant(&self) -> (&str, &Json) {
+        match self {
+            Json::Obj(fs) if fs.len() == 1 => (fs[0].0.as_str(), &fs[0].1),
+            _ => panic!("not a one-field object: {self:?}"),
+        }
+    }
+}
+
+struct Parser<'a> {
+    s: &'a [u8],
+    i: usize,
+}
+
+impl Parser<'_> {
+    fn ws(&mut self) {
+        while self.i < self.s.len() && self.s[self.i].is_ascii_whitespace() {
+            self.i += 1;
+        }
+    }
+
+    fn eat(&mut self, c: u8) -> Result<(), String> {
+        self.ws();
+        if self.s.get(self.i) == Some(&c) {
+            self.i += 1;
+            Ok(())
+        } else {
+            Err(format!("expected '{}' at {}", c as char, self.i))
+        }
+    }
+
+    fn lit(&mut self, w: &str, v: Json) -> Result<Json, String> {
+        if self.s[self.i..].starts_with(w.as_bytes()) {
+            self.i += w.len();
+            Ok(v)
+        } else {
+            Err(format!("bad literal at {}", self.i))
+        }
+    }
+
+    fn value(&mut self) -> Result<Json, String> {
+        self.ws();
+        match self.s.get(self.i).copied() {
+            Some(b'{') => {
+                self.i += 1;
+                let mut fs = Vec::new();
+                self.ws();
+                if self.s.get(self.i) == Some(&b'}') {
+                    self.i += 1;
+                    return Ok(Json::Obj(fs));
+                }
+                loop {
+                    self.ws();
+                    let k = self.string()?;
+                    self.eat(b':')?;
+                    fs.push((k, self.value()?));
+                    self.ws();
+                    match self.s.get(self.i) {
+                        Some(b',') => self.i += 1,
+                        Some(b'}') => {
+                            self.i += 1;
+                            return Ok(Json::Obj(fs));
+                        }
+                        _ => return Err(format!("expected ',' or '}}' at {}", self.i)),
+                    }
+                }
+            }
+            Some(b'[') => {
+                self.i += 1;
+                let mut xs = Vec::new();
+                self.ws();
+                if self.s.get(self.i) == Some(&b']') {
+                    self.i += 1;
+                    return Ok(Json::Arr(xs));
+                }
+                loop {
+                    xs.push(self.value()?);
+                    self.ws();
+                    match self.s.get(self.i) {
+                        Some(b',') => self.i += 1,
+                        Some(b']') => {
+                            self.i += 1;
+                            return Ok(Json::Arr(xs));
+                        }
+                        _ => return Err(format!("expected ',' or ']' at {}", self.i)),
+                    }
+                }
+            }
+            Some(b'"') => Ok(Json::Str(self.string()?)),
+            Some(b'n') => self.lit("null", Json::Null),
+            Some(b't') => self.lit("true", Json::Bool(true)),
+            Some(b'f') => self.lit("false", Json::Bool(false)),
+            Some(c) if c.is_ascii_digit() => {
+                let start = self.i;
+                while self.i < self.s.len() && self.s[self.i].is_ascii_digit() {
+                    self.i += 1;
+                }
+                let t = std::str::from_utf8(&self.s[start..self.i]).unwrap();
+                t.parse().map(Json::Num).map_err(|e| format!("number {t}: {e}"))
+            }
+            _ => Err(format!("unexpected input at {}", self.i)),
+        }
+    }
+
+    /// A string without escapes (the vectors use none).
+    fn string(&mut self) -> Result<String, String> {
+        self.eat(b'"')?;
+        let start = self.i;
+        while self.i < self.s.len() && self.s[self.i] != b'"' {
+            if self.s[self.i] == b'\\' {
+                return Err(format!("escape in string at {}", self.i));
+            }
+            self.i += 1;
+        }
+        let t = String::from_utf8(self.s[start..self.i].to_vec()).map_err(|e| e.to_string())?;
+        self.eat(b'"')?;
+        Ok(t)
+    }
+}
+
+/// A work result from its JSON: `{"ok": "0x…"}` or `{"<error>": null}`.
+pub fn work_result(j: &Json) -> WorkResult {
+    match j.variant() {
+        ("ok", o) => WorkResult::Ok(o.bytes()),
+        ("out_of_gas", _) => WorkResult::Err(WorkError::OutOfGas),
+        ("panic", _) => WorkResult::Err(WorkError::Panic),
+        ("bad_exports", _) => WorkResult::Err(WorkError::BadExports),
+        ("output_oversize" | "oversize", _) => WorkResult::Err(WorkError::Oversize),
+        ("bad_code", _) => WorkResult::Err(WorkError::Bad),
+        ("code_oversize", _) => WorkResult::Err(WorkError::Big),
+        (v, _) => panic!("unknown work result {v}"),
+    }
+}
+
+/// A work digest from its JSON (the vectors call it a work result).
+pub fn work_digest(j: &Json) -> WorkDigest {
+    let load = j.get("refine_load");
+    WorkDigest {
+        service: j.get("service_id").u64().try_into().expect("service id fits u32"),
+        code_hash: j.get("code_hash").hash(),
+        payload_hash: j.get("payload_hash").hash(),
+        gas_limit: j.get("accumulate_gas").u64(),
+        result: work_result(j.get("result")),
+        gas_used: load.get("gas_used").u64(),
+        import_count: load.get("imports").u64(),
+        extrinsic_count: load.get("extrinsic_count").u64(),
+        extrinsic_size: load.get("extrinsic_size").u64(),
+        export_count: load.get("exports").u64(),
+    }
+}
