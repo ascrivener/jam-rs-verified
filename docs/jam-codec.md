@@ -31,6 +31,15 @@ theorem has no hypotheses: on every input, `decode_nat` returns what jam-lean's 
 returns, the value and next offset or `None` (no octet, too few octets, or a non-canonical
 encoding).
 
+**Bridges.** `lean/Bridge/` reads each Rust value as the jam-lean term it stands for, and each
+bridge is proved injective (`Bridge.<name>_injective`), so a theorem about the bridged value says
+something about the Rust value itself. `hashSet` and `hashDict`, and the records holding them
+(`refineContext`, `workReport`), read a `Vec` as an extensional set or dictionary, which forgets
+order and duplicates; they are proved injective on strictly ascending values
+(`Bridge.hashSet_injective_of_sorted`, `hashDict_injective_of_sorted`,
+`refineContext_injective_of_sorted`, `workReport_injective_of_sorted`), which are exactly the values
+the Rust API builds (see the preconditions table).
+
 **Value ranges.** The Rust types use fixed-width integers where the paper uses bounded naturals, and
 the theorems hold for every value of the Rust type. One field is wider than its paper range:
 `ImportSpec::index` is a `u16`, while the paper bounds it by $2^{15}$. `importSpec_encode_refines`

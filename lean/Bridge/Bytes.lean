@@ -62,6 +62,23 @@ theorem map_eq_take_drop_iff (e bs : List Std.U8) (pos : Nat) :
     · rw [hall j hj, List.getElem?_take, ite_eq_left hj, List.getElem?_drop]
     · rw [List.getElem?_eq_none (by omega), List.getElem?_take, ite_eq_right hj]
 
+/-- `bytes` is injective: it loses nothing. -/
+theorem bytes_injective : Function.Injective bytes := by
+  intro v w h
+  exact alloc.vec.Vec.ext _ _ ((map_ofNat_inj _ _).mp h)
+
+/-- `sbytes` is injective. -/
+theorem sbytes_injective : Function.Injective sbytes := by
+  intro v w h
+  exact Slice.ext _ _ ((map_ofNat_inj _ _).mp h)
+
+/-- `blob` is injective. -/
+theorem blob_injective : Function.Injective blob := by
+  intro v w h
+  apply sbytes_injective
+  have := congrArg ByteArray.toList h
+  simpa using this
+
 /-- `Vec::extend_from_slice` on octets appends the slice (`u8`'s `Clone` is the identity). -/
 @[step]
 theorem extend_from_slice_u8_spec (v : alloc.vec.Vec Std.U8) (s : Slice Std.U8)

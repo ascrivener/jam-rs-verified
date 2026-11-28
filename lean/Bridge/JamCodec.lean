@@ -1,6 +1,7 @@
 import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
+import Spec.Sets
 
 /-! # The Rust codec's types read as jam-lean's
 
@@ -120,5 +121,152 @@ def workReport (r : jam_codec.WorkReport) : JAM.WorkReport where
   authTrace := vblob r.auth_trace
   segmentRootLookup := hashDict r.segment_root_lookup
   digests := r.digests.val.map workDigest
+
+/-! ## The bridges lose nothing
+
+Each bridge is injective, so a theorem about the bridged value is a theorem about the Rust value.
+`hashSet` and `hashDict` (and the records holding them) read a `Vec` as an extensional set or
+dictionary, which forgets order and duplicates; they are injective on strictly ascending values,
+which are exactly those the Rust API builds (`Refines.JamCodec.hashSet_from_sorted_spec`,
+`hashDict_from_sorted_spec`). -/
+
+theorem scalar_val_injective {ty : UScalarTy} {x y : UScalar ty} (h : x.val = y.val) : x = y :=
+  UScalar.eq_of_val_eq h
+
+/-- `ablob` is injective. -/
+theorem ablob_injective {n : Usize} : Function.Injective (ablob (n := n)) := by
+  intro a b h
+  apply Std.Array.ext
+  apply (map_ofNat_inj _ _).mp
+  have := congrArg ByteArray.toList h
+  simpa using this
+
+/-- `vblob` is injective. -/
+theorem vblob_injective : Function.Injective vblob := by
+  intro a b h
+  apply bytes_injective
+  have := congrArg ByteArray.toList h
+  simpa using this
+
+/-- `hashList` is injective. -/
+theorem hashList_injective : Function.Injective hashList := by
+  intro a b h
+  apply ablob_injective
+  have := congrArg (fun l : List UInt8 => (⟨l.toArray⟩ : ByteArray)) h
+  simpa [hashList, ablob] using this
+
+/-- `hashPair` is injective. -/
+theorem hashPair_injective : Function.Injective hashPair := by
+  rintro ⟨k, v⟩ ⟨k', v'⟩ h
+  simp only [hashPair, Prod.mk.injEq] at h
+  rw [hashList_injective h.1, hashList_injective h.2]
+
+/-- `hashSet` is injective on strictly ascending values. -/
+theorem hashSet_injective_of_sorted {v w : alloc.vec.Vec (Std.Array Std.U8 32#usize)}
+    (hv : (v.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (hw : (w.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (h : hashSet v = hashSet w) : v = w := by
+  have := congrArg Std.ExtTreeSet.toList h
+  simp only [hashSet, Spec.toList_ofList_of_sorted _ hv, Spec.toList_ofList_of_sorted _ hw] at this
+  exact alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr hashList_injective this)
+
+/-- `hashDict` is injective on values with strictly ascending keys. -/
+theorem hashDict_injective_of_sorted {v w : alloc.vec.Vec jam_codec.HashPair}
+    (hv : (v.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt))
+    (hw : (w.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt))
+    (h : hashDict v = hashDict w) : v = w := by
+  have := congrArg Std.ExtTreeMap.toList h
+  simp only [hashDict, Spec.toList_ofList_of_sorted_keys _ hv,
+    Spec.toList_ofList_of_sorted_keys _ hw] at this
+  exact alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr hashPair_injective this)
+
+/-- `workError` is injective. -/
+theorem workError_injective : Function.Injective workError := by
+  intro a b h; cases a <;> cases b <;> simp_all [workError]
+
+/-- `workResult` is injective. -/
+theorem workResult_injective : Function.Injective workResult := by
+  intro a b h
+  cases a <;> cases b <;> simp only [workResult, JAM.WorkResult.ok.injEq, JAM.WorkResult.err.injEq,
+    reduceCtorEq] at h
+  · rw [vblob_injective h]
+  · rw [workError_injective h]
+
+/-- `workDigest` is injective. -/
+theorem workDigest_injective : Function.Injective workDigest := by
+  rintro ⟨_, _, _, _, _, _, _, _, _, _⟩ ⟨_, _, _, _, _, _, _, _, _, _⟩ h
+  simp only [workDigest, JAM.WorkDigest.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2, ablob_injective h3, scalar_val_injective h4,
+    workResult_injective h5, scalar_val_injective h6, scalar_val_injective h7,
+    scalar_val_injective h8, scalar_val_injective h9, scalar_val_injective h10]
+
+/-- `importSpec` is injective. -/
+theorem importSpec_injective : Function.Injective importSpec := by
+  rintro ⟨r, i⟩ ⟨r', i'⟩ h
+  cases r <;> cases r' <;> simp only [importSpec, Prod.mk.injEq, JAM.SegmentRoot.root.injEq,
+    JAM.SegmentRoot.package.injEq, reduceCtorEq, false_and] at h
+  · rw [ablob_injective h.1, scalar_val_injective h.2]
+  · rw [ablob_injective h.1, scalar_val_injective h.2]
+
+/-- `extrinsicSpec` is injective. -/
+theorem extrinsicSpec_injective : Function.Injective extrinsicSpec := by
+  rintro ⟨h, l⟩ ⟨h', l'⟩ e
+  simp only [extrinsicSpec, Prod.mk.injEq] at e
+  rw [ablob_injective e.1, scalar_val_injective e.2]
+
+/-- `workItem` is injective. -/
+theorem workItem_injective : Function.Injective workItem := by
+  rintro ⟨_, _, _, _, _, _, _, _⟩ ⟨_, _, _, _, _, _, _, _⟩ h
+  simp only [workItem, JAM.WorkItem.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2, vblob_injective h3, scalar_val_injective h4,
+    scalar_val_injective h5, scalar_val_injective h6,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr importSpec_injective h7),
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr extrinsicSpec_injective h8)]
+
+/-- `availabilitySpec` is injective. -/
+theorem availabilitySpec_injective : Function.Injective availabilitySpec := by
+  rintro ⟨_, _, _, _, _, _⟩ ⟨_, _, _, _, _, _⟩ h
+  simp only [availabilitySpec, JAM.AvailabilitySpec.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  rw [ablob_injective h1, scalar_val_injective h2, ablob_injective h3, scalar_val_injective h4,
+    ablob_injective h5, scalar_val_injective h6]
+
+/-- `refineContext` is injective on contexts whose prerequisite set is strictly ascending. -/
+theorem refineContext_injective_of_sorted {x y : jam_codec.RefineContext}
+    (hx : (x.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (hy : (y.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (h : refineContext x = refineContext y) : x = y := by
+  have hp := hashSet_injective_of_sorted hx hy
+    (by simpa [refineContext] using congrArg JAM.RefineContext.prerequisites h)
+  obtain ⟨_, _, _, _, _, _, _, p⟩ := x
+  obtain ⟨_, _, _, _, _, _, _, p'⟩ := y
+  simp only [refineContext, JAM.RefineContext.mk.injEq] at h
+  simp only at hp
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := h
+  rw [ablob_injective h1, scalar_val_injective h2, ablob_injective h3, ablob_injective h4,
+    ablob_injective h5, scalar_val_injective h6, ablob_injective h7, hp]
+
+/-- `workReport` is injective on reports whose context's prerequisite set and segment-root lookup are
+    strictly ascending. -/
+theorem workReport_injective_of_sorted {r s : jam_codec.WorkReport}
+    (hr : (r.context.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (hs : (s.context.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (hr' : (r.segment_root_lookup.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt))
+    (hs' : (s.segment_root_lookup.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt))
+    (h : workReport r = workReport s) : r = s := by
+  have hc := refineContext_injective_of_sorted hr hs
+    (by simpa [workReport] using congrArg JAM.WorkReport.context h)
+  have hd := hashDict_injective_of_sorted hr' hs'
+    (by simpa [workReport] using congrArg JAM.WorkReport.segmentRootLookup h)
+  obtain ⟨_, _, _, _, _, _, _, _⟩ := r
+  obtain ⟨_, _, _, _, _, _, _, _⟩ := s
+  simp only [workReport, JAM.WorkReport.mk.injEq] at h
+  simp only at hc hd
+  obtain ⟨h1, -, h3, h4, h5, h6, -, h8⟩ := h
+  rw [availabilitySpec_injective h1, hc, scalar_val_injective h3, ablob_injective h4,
+    scalar_val_injective h5, vblob_injective h6, hd,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr workDigest_injective h8)]
 
 end Bridge
