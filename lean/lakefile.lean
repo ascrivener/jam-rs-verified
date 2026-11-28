@@ -4,6 +4,7 @@ open Lake DSL
 /-! Proofs that the Aeneas translation of the Rust crates equals jam-lean's model.
 
 * `Generated/<Crate>/`: Aeneas output (`scripts/extract.sh`), committed, never hand-edited.
+* `Spec/`: characterisation lemmas about jam-lean's functions; the only interface `Refines/` uses.
 * `Bridge/`: lemmas relating Aeneas's types to jam-lean's.
 * `Refines/<Crate>.lean`: the refinement theorems.
 
@@ -22,6 +23,9 @@ package «jam-rs-verified» where
 
 lean_lib Generated where
   globs := #[.submodules `Generated]
+
+lean_lib Spec where
+  globs := #[.submodules `Spec]
 
 lean_lib Bridge where
   globs := #[.submodules `Bridge]
