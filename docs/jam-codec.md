@@ -17,6 +17,8 @@
 | `impl Encode for WorkItem` (with `ImportSpec`, `ExtrinsicSpec`) | `JAM.WorkItem.encode` | `Refines.JamCodec.workItem_encode_refines` |
 | `impl Encode for AvailabilitySpec` | `JAM.AvailabilitySpec.encode` | `Refines.JamCodec.availabilitySpec_encode_refines` |
 | `impl Encode for WorkReport` | `JAM.WorkReport.encode` | `Refines.JamCodec.workReport_encode_refines` |
+| `HashSet::from_sorted` | strictly ascending in `compare` (the order of `OctetSet`) | `Refines.JamCodec.hashSet_from_sorted_spec` |
+| `HashDict::from_sorted` | keys strictly ascending (the order of `OctetDict`) | `Refines.JamCodec.hashDict_from_sorted_spec` |
 
 **What the theorems say.** Each encoder theorem says the function returns without panicking and
 appends exactly jam-lean's encoding of the Rust value. Every encoder theorem assumes that the output
@@ -33,10 +35,15 @@ A dictionary is held likewise as `HashDict`, in strictly ascending key order. ja
 dictionaries are extensional (`ExtTreeSet`, `ExtTreeMap`), so a theorem over a type with such a field
 assumes the order, as a hypothesis:
 
-| Hypothesis | Carried by | To be discharged by |
+| Hypothesis | Carried by | Status |
 |---|---|---|
-| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
-| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | the proved `WorkReport` decoder; and a proof that `HashDict::from_sorted` returns `Some` only on ascending keys |
+| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | **Discharged for every `HashSet` built through the API**: `Refines.JamCodec.hashSet_from_sorted_spec` proves that `HashSet::from_sorted v` returns `Some v` exactly when `v` is strictly ascending in jam-lean's order (`compare` on octet sequences; `hash_lt_spec` shows the Rust comparison is that unsigned lexicographic order), else `None`; `HashSet::empty` is trivially ascending. Still to come: the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis. |
+| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | **Discharged for every `HashDict` built through the API**: `Refines.JamCodec.hashDict_from_sorted_spec`, likewise on keys. Still to come: the proved `WorkReport` decoder. |
+
+The Rust field of `HashSet` and `HashDict` is private, so outside `jam-codec` the only ways to build
+one are `from_sorted` and `empty` (and, later, the decoders). In Lean, Aeneas translates each as a
+plain alias of `Vec`, so the hypotheses remain on the encoder theorems; the `from_sorted` theorems
+discharge them for the values the Rust API can produce.
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
