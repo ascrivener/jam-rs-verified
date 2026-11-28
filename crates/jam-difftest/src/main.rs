@@ -1,0 +1,75 @@
+//! Differential tests of the Rust crates against the executable Lean that Aeneas generates from
+//! them (`lean/DiffTest.lean`).
+//!
+//! This binary runs the Rust functions on boundary and pseudo-random inputs and writes one line per
+//! case: the function, its inputs and the Rust output, octets in hex (`-` for none). The Lean side
+//! runs the generated function on the same inputs and fails on any difference. The proofs relate
+//! the generated Lean to jam-lean; these tests check, empirically, that the generated Lean behaves
+//! like the compiled Rust, i.e. they exercise the trusted base (rustc, Charon, Aeneas and its
+//! standard-library models).
+//!
+//! Usage: `cargo run -p jam-difftest -- [N]` (N random cases per function, default 20000).
+
+use std::fmt::Write as _;
+use std::io::{self, BufWriter, Write};
+
+/// A fixed-seed 64-bit LCG (Knuth's MMIX constants), so the cases are reproducible.
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0
+    }
+    /// A value whose bit length is spread over 0..=64, so small and large values both occur.
+    fn spread(&mut self) -> u64 {
+        let x = self.next();
+        match self.next() % 65 {
+            64 => 0,
+            s => x >> s,
+        }
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return "-".to_string();
+    }
+    let mut s = String::with_capacity(2 * bytes.len());
+    for b in bytes {
+        write!(s, "{b:02x}").unwrap();
+    }
+    s
+}
+
+/// `encode_fixed <l> <x> <prefix> <output>`: `output` is `prefix` after `encode_fixed(l, x, _)`.
+fn encode_fixed_case(w: &mut impl Write, l: usize, x: u64, prefix: &[u8]) -> io::Result<()> {
+    let mut out = prefix.to_vec();
+    jam_codec::encode_fixed(l, x, &mut out);
+    writeln!(w, "encode_fixed {l} {x} {} {}", hex(prefix), hex(&out))
+}
+
+fn main() -> io::Result<()> {
+    let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
+    let mut w = BufWriter::new(io::stdout().lock());
+    let mut rng = Lcg(0x6a61_6d2d_7273_2d76); // "jam-rs-v"
+
+    // Boundaries: every length up to 17 against 0, 1, 2^k ± 1 and u64::MAX.
+    let mut xs = vec![0u64, 1, u64::MAX];
+    for k in 1..64 {
+        xs.extend([(1u64 << k) - 1, 1u64 << k, (1u64 << k) + 1]);
+    }
+    for l in 0..=17 {
+        for &x in &xs {
+            encode_fixed_case(&mut w, l, x, &[])?;
+        }
+    }
+    // Random lengths, values and non-empty prefixes.
+    for _ in 0..n {
+        let l = (rng.next() % 20) as usize;
+        let x = rng.spread();
+        let plen = (rng.next() % 4) as usize;
+        let prefix: Vec<u8> = (0..plen).map(|_| rng.next() as u8).collect();
+        encode_fixed_case(&mut w, l, x, &prefix)?;
+    }
+    w.flush()
+}

@@ -1,8 +1,10 @@
 import Generated.JamCodec.Funs
 import Bridge.Bytes
-import JAM.Codec
+import Spec.JamCodec
 
 /-! # The Rust codec refines jam-lean's (GP v0.8.1 Appendix C)
+
+The proofs use jam-lean only through the characterisation lemmas of `Spec/JamCodec.lean`.
 
 Each theorem states that a function of `crates/jam-codec`, as translated by Aeneas, terminates
 without panicking and appends exactly jam-lean's encoding to its output vector. The hypotheses on
@@ -30,8 +32,8 @@ theorem encode_fixed_loop_spec (l : Usize) (out : alloc.vec.Vec U8) (v : U64) (i
       simp [Nat.and_two_pow_sub_one_eq_mod (n := 8)]
     have hv1 : v1.val = v.val / 256 := by rw [v1_post, Nat.shiftRight_eq_div_pow]
     rw [‹bytes _ = bytes out1 ++ _›, hn, hv1]
-    simp [out1_post, JAM.Codec.fixed, PVM.Num.encodeLE, hi2]
-  · simp_all [JAM.Codec.fixed, show l.val - i.val = 0 by scalar_tac, PVM.Num.encodeLE]
+    simp [out1_post, Spec.Codec.fixed_succ, hi2]
+  · simp_all [show l.val - i.val = 0 by scalar_tac, Spec.Codec.fixed_zero]
 termination_by l.val - i.val
 decreasing_by scalar_decr_tac
 

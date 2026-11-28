@@ -20,7 +20,7 @@ given only that the output vector does not outgrow `usize::MAX`. Next: the rest 
 (ℰ, var, seq, varSeq, the ℰ decoder) with tests against the davxy codec vectors.
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
-jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Bridge/` relates Aeneas's types
+jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types
 to jam-lean's, `Refines/` holds the theorems, and `AxiomCheck.lean` checks that every theorem uses only
 `propext`, `Classical.choice` and `Quot.sound`. `tools/aeneas-pin` pins Aeneas, Charon and the rustc
 nightly; `scripts/extract.sh` regenerates `lean/Generated` (CI fails if the result differs).
@@ -28,5 +28,11 @@ nightly; `scripts/extract.sh` regenerates `lean/Generated` (CI fails if the resu
 **What is proved and what is trusted.** Theorems relate the Aeneas translation of the Rust source
 to jam-lean. The Rust compiler (rustc/LLVM), Charon's reading of Rust, Aeneas's translation and
 Aeneas's models of the Rust standard library are trusted, not proved.
+
+**Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
+functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
+Aeneas generated from them on the same inputs. CI fails on any difference. This guards rustc, Charon,
+Aeneas and its standard-library models empirically, on the tested inputs only; it is evidence, not
+proof.
 
 Licensed under the [Apache License 2.0](LICENSE).
