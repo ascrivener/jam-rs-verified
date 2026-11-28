@@ -187,6 +187,30 @@ def okVal {α} (r : Result α) : Option α :=
   | .ok v => some v
   | _ => none
 
+/-- An opcode enumeration's discriminant (its opcode). -/
+def disc {α} [Aeneas.Std.Discriminant α Isize] (o : α) : String := toString (read_discriminant o : Isize).val
+
+/-- A decoded instruction as `crates/jam-difftest/src/pvm.rs` renders it. -/
+def renderInstr : Option jam_pvm.instr.Instr → String
+  | none => "-"
+  | some ins =>
+    let fs : List String := match ins with
+      | .NoArgs o => [disc o]
+      | .OneImm o x => [disc o, toString x.val]
+      | .RegExtImm o a x => [disc o, toString a.val, toString x.val]
+      | .TwoImm o x y => [disc o, toString x.val, toString y.val]
+      | .OneOffset o x => [disc o, toString x.val]
+      | .RegImm o a x => [disc o, toString a.val, toString x.val]
+      | .RegTwoImm o a x y => [disc o, toString a.val, toString x.val, toString y.val]
+      | .RegImmOffset o a x y => [disc o, toString a.val, toString x.val, toString y.val]
+      | .TwoReg o d a => [disc o, toString d.val, toString a.val]
+      | .TwoRegImm o a b x => [disc o, toString a.val, toString b.val, toString x.val]
+      | .TwoRegOffset o a b x => [disc o, toString a.val, toString b.val, toString x.val]
+      | .TwoRegTwoImm o a b x y =>
+        [disc o, toString a.val, toString b.val, toString x.val, toString y.val]
+      | .ThreeReg o a b d => [disc o, toString a.val, toString b.val, toString d.val]
+    ",".intercalate fs
+
 def runPvmCase (line : String) : Option Bool :=
   match line.splitOn " " with
   | ["sext", n, x, out] => do
@@ -207,6 +231,12 @@ def runPvmCase (line : String) : Option Bool :=
   | ["imm_at", c, i, off, n, out] => do
     let r := jam_pvm.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toNat?)
+  | ["offset_at", c, i, off, n, out] => do
+    let r := jam_pvm.instr.offset_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    pure ((okVal r).map (·.val) == out.toInt?)
+  | ["decode", c, k, i, out] => do
+    let r := jam_pvm.instr.decode (← codeOf c) (← maskOf k) (← usize i)
+    pure ((okVal r).map renderInstr == some out)
   | _ => none
 
 /-- Run one case; `none` if it does not parse, else whether Lean agrees with Rust. -/

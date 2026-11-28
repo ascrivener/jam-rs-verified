@@ -89,5 +89,7 @@ pub fn imm_at(code: &[u8], i: usize, off: usize, n: usize) -> u64 {
     sext(n, read_le(code, i, off, n))
 }
 
+pub mod instr;
+
 #[cfg(test)]
 mod tests;
