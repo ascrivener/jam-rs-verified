@@ -654,4 +654,96 @@ theorem refineContext_encode_refines (x : RefineContext)
   rw [h8p, hderef, h7, h6, h5, h4, h3, h2, h1, hiv, hi1v]
   simp only [List.append_assoc]
 
+/-- A cast of an unsigned scalar to `u64` keeps its value. -/
+theorem cast_u64_val {ty : UScalarTy} (x : UScalar ty) (h : ty.numBits ≤ 64) :
+    (UScalar.cast .U64 x).val = x.val := by
+  rw [UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  have := x.hBounds
+  exact lt_of_lt_of_le this (Nat.pow_le_pow_right (by decide) (by simpa [UScalarTy.numBits] using h))
+
+/-- The `ImportSpec` instance of `Encode` refines jam-lean's $I$. -/
+theorem importSpec_encode_refines :
+    EncodeRefines ImportSpec.Insts.Jam_codecEncode (fun x => JAM.encodeImport (importSpec x)) := by
+  intro x out hlen
+  simp only [ImportSpec.Insts.Jam_codecEncode, ImportSpec.Insts.Jam_codecEncode.encode]
+  obtain ⟨root, index⟩ := x
+  cases root with
+  | Root h =>
+    simp only [importSpec, Spec.Codec.encodeImport_root, List.length_append, blob_ablob_length,
+      Spec.Codec.length_fixed] at hlen ⊢
+    step with encode_hash_spec as ⟨out1, h1⟩
+    have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+    step as ⟨i, hi⟩
+    have hiv : i.val = index.val := by rw [hi]; exact cast_u64_val _ (by decide)
+    step with encode_fixed_spec as ⟨out2, h2⟩
+    rw [h2, h1, hiv, List.append_assoc]
+  | Package r =>
+    simp only [importSpec, Spec.Codec.encodeImport_package, List.length_append, blob_ablob_length,
+      Spec.Codec.length_fixed] at hlen ⊢
+    step with encode_hash_spec as ⟨out1, h1⟩
+    have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+    step as ⟨i, hi⟩
+    have hiv : i.val = index.val := by rw [hi]; exact cast_u64_val _ (by decide)
+    step as ⟨i1, hi1⟩
+    step with encode_fixed_spec as ⟨out2, h2⟩
+    rw [h2, h1, hi1, hiv, List.append_assoc]
+
+/-- The `ExtrinsicSpec` instance of `Encode` refines $h \frown \mathcal{E}_4(l)$. -/
+theorem extrinsicSpec_encode_refines :
+    EncodeRefines ExtrinsicSpec.Insts.Jam_codecEncode
+      (fun x => JAM.Codec.blob (extrinsicSpec x).1 ++ JAM.Codec.fixed 4 (extrinsicSpec x).2) := by
+  intro x out hlen
+  simp only [ExtrinsicSpec.Insts.Jam_codecEncode, ExtrinsicSpec.Insts.Jam_codecEncode.encode,
+    extrinsicSpec, List.length_append, blob_ablob_length, Spec.Codec.length_fixed] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step as ⟨i, hi⟩
+  have hiv : i.val = x.len.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  rw [h2, h1, hiv, List.append_assoc]
+
+/-- The `WorkItem` instance of `Encode` refines jam-lean's `WorkItem.encode`. -/
+theorem workItem_encode_refines :
+    EncodeRefines WorkItem.Insts.Jam_codecEncode (fun w => (workItem w).encode) := by
+  intro w out hlen
+  simp only [WorkItem.Insts.Jam_codecEncode, WorkItem.Insts.Jam_codecEncode.encode]
+  simp only [workItem, Spec.Codec.workItem_eq, Spec.Codec.varSeq_map_comp, List.length_append,
+    Spec.Codec.length_fixed, blob_ablob_length] at hlen ⊢
+  step as ⟨i, hi⟩
+  have hiv : i.val = w.service.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [Spec.Codec.length_fixed] at l1
+  step with encode_hash_spec as ⟨out2, h2⟩
+  have l2 := bytes_length_of h2; rw [blob_ablob_length] at l2
+  step with encode_fixed_spec as ⟨out3, h3⟩
+  have l3 := bytes_length_of h3; rw [Spec.Codec.length_fixed] at l3
+  step with encode_fixed_spec as ⟨out4, h4⟩
+  have l4 := bytes_length_of h4; rw [Spec.Codec.length_fixed] at l4
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = w.export_count.val := by rw [hi1]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out5, h5⟩
+  have l5 := bytes_length_of h5; rw [Spec.Codec.length_fixed] at l5
+  have hblob : blob (alloc.vec.Vec.deref w.payload) = vblob w.payload := by
+    simp [blob, vblob, alloc.vec.Vec.deref, sbytes, bytes]
+  have h6 := encode_var_spec_fit (alloc.vec.Vec.deref w.payload) out5 (by rw [hblob]; omega)
+  step with h6 as ⟨out6, h6p⟩
+  rw [hblob] at h6p
+  have l6 := bytes_length_of h6p
+  have hd1 : (alloc.vec.Vec.deref w.import_segments).val = w.import_segments.val := by
+    simp [alloc.vec.Vec.deref]
+  have h7 := encode_var_seq_spec_fit _ _ importSpec_encode_refines
+    (alloc.vec.Vec.deref w.import_segments) out6 (by rw [hd1]; omega)
+  step with h7 as ⟨out7, h7p⟩
+  rw [hd1] at h7p
+  have l7 := bytes_length_of h7p
+  have hd2 : (alloc.vec.Vec.deref w.extrinsics).val = w.extrinsics.val := by
+    simp [alloc.vec.Vec.deref]
+  have h8 := encode_var_seq_spec_fit _ _ extrinsicSpec_encode_refines
+    (alloc.vec.Vec.deref w.extrinsics) out7 (by rw [hd2]; omega)
+  step with h8 as ⟨out8, h8p⟩
+  rw [hd2] at h8p
+  rw [h8p, h7p, h6p, h5, h4, h3, h2, h1, hiv, hi1v]
+  simp only [List.append_assoc]
+
 end Refines.JamCodec

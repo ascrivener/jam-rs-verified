@@ -248,6 +248,86 @@ impl Encode for RefineContext {
     }
 }
 
+/// An imported segment's root (GP eq. `workitem`): a segment root $h \in \mathbb{H}$, or a work-package
+/// hash $h^\boxplus$ standing for that package's segment root.
+pub enum SegmentRoot {
+    Root(Hash),
+    Package(Hash),
+}
+
+/// An imported segment $(h, i)$: its root and its index $i < 2^{15}$.
+pub struct ImportSpec {
+    pub root: SegmentRoot,
+    pub index: u16,
+}
+
+impl Encode for ImportSpec {
+    /// $I((h, i))$ (GP Appendix C): $h \frown \mathcal{E}_2(i)$ for a segment root, $r \frown \mathcal{E}_2(i + 2^{15})$
+    /// for a work-package hash $r^\boxplus$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        match &self.root {
+            SegmentRoot::Root(h) => {
+                encode_hash(h, out);
+                encode_fixed(2, self.index as u64, out);
+            }
+            SegmentRoot::Package(r) => {
+                encode_hash(r, out);
+                encode_fixed(2, self.index as u64 + 32768, out);
+            }
+        }
+    }
+}
+
+/// An extrinsic reference $(h, l)$ of a work item: its hash and length.
+pub struct ExtrinsicSpec {
+    pub hash: Hash,
+    pub len: u32,
+}
+
+impl Encode for ExtrinsicSpec {
+    /// $h \frown \mathcal{E}_4(l)$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.hash, out);
+        encode_fixed(4, self.len as u64, out);
+    }
+}
+
+/// A work item $\mathbb{W}$ (GP eq. `workitem`).
+pub struct WorkItem {
+    /// $s$, the service.
+    pub service: u32,
+    /// $c$, the service's code hash.
+    pub code_hash: Hash,
+    /// $\mathbf{y}$, the payload.
+    pub payload: Vec<u8>,
+    /// $g$, the refine gas limit.
+    pub refine_gas_limit: u64,
+    /// $a$, the accumulate gas limit.
+    pub accumulate_gas_limit: u64,
+    /// $e$, the number of exported segments.
+    pub export_count: u16,
+    /// $\mathbf{i}$, the imported segments.
+    pub import_segments: Vec<ImportSpec>,
+    /// $\mathbf{x}$, the extrinsics.
+    pub extrinsics: Vec<ExtrinsicSpec>,
+}
+
+impl Encode for WorkItem {
+    /// $\mathcal{E}$ of a work item (GP Appendix C): $\mathcal{E}_4(s) \frown c \frown \mathcal{E}_8(g) \frown \mathcal{E}_8(a)
+    /// \frown \mathcal{E}_2(e) \frown \mathcal{E}(\updownarrow \mathbf{y}) \frown \mathcal{E}(\updownarrow I(\mathbf{i})) \frown
+    /// \mathcal{E}(\updownarrow \mathbf{x})$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_fixed(4, self.service as u64, out);
+        encode_hash(&self.code_hash, out);
+        encode_fixed(8, self.refine_gas_limit, out);
+        encode_fixed(8, self.accumulate_gas_limit, out);
+        encode_fixed(2, self.export_count as u64, out);
+        encode_var(&self.payload, out);
+        encode_var_seq(&self.import_segments, out);
+        encode_var_seq(&self.extrinsics, out);
+    }
+}
+
 /// The error outcomes of refinement $\mathbb{E}$ (GP eq. `workerror`): $\infty$, panic, bad exports,
 /// oversize, BAD, BIG.
 pub enum WorkError {

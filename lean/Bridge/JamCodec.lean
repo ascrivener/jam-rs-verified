@@ -47,6 +47,26 @@ def refineContext (x : jam_codec.RefineContext) : JAM.RefineContext where
   lookupAnchorStateRoot := ablob x.lookup_anchor_state_root
   prerequisites := hashSet x.prerequisites
 
+/-- A Rust `ImportSpec` as jam-lean's imported-segment pair. -/
+def importSpec (x : jam_codec.ImportSpec) : JAM.SegmentRoot × Nat :=
+  (match x.root with
+    | .Root h => .root (ablob h)
+    | .Package r => .package (ablob r), x.index.val)
+
+/-- A Rust `ExtrinsicSpec` as jam-lean's (hash, length) pair. -/
+def extrinsicSpec (x : jam_codec.ExtrinsicSpec) : JAM.Hash × Nat := (ablob x.hash, x.len.val)
+
+/-- A Rust `WorkItem` as jam-lean's $\mathbb{W}$. -/
+def workItem (w : jam_codec.WorkItem) : JAM.WorkItem where
+  service := w.service.val
+  codeHash := ablob w.code_hash
+  payload := vblob w.payload
+  refineGasLimit := w.refine_gas_limit.val
+  accumulateGasLimit := w.accumulate_gas_limit.val
+  exportCount := w.export_count.val
+  importSegments := w.import_segments.val.map importSpec
+  extrinsics := w.extrinsics.val.map extrinsicSpec
+
 /-- A Rust `WorkError` as jam-lean's $\mathbb{E}$. -/
 def workError : jam_codec.WorkError → JAM.WorkError
   | .OutOfGas => .outOfGas
