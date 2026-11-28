@@ -24,6 +24,8 @@ jam-lean) runs end to end in CI. Proved so far:
 | `impl Encode for WorkDigest` | `JAM.WorkDigest.encode` | `Refines.JamCodec.workDigest_encode_refines` |
 | `impl Encode for RefineContext` | `JAM.RefineContext.encode` | `Refines.JamCodec.refineContext_encode_refines` |
 | `impl Encode for WorkItem` (with `ImportSpec`, `ExtrinsicSpec`) | `JAM.WorkItem.encode` | `Refines.JamCodec.workItem_encode_refines` |
+| `impl Encode for AvailabilitySpec` | `JAM.AvailabilitySpec.encode` | `Refines.JamCodec.availabilitySpec_encode_refines` |
+| `impl Encode for WorkReport` | `JAM.WorkReport.encode` | `Refines.JamCodec.workReport_encode_refines` |
 
 Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
 encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
@@ -33,16 +35,18 @@ encoders need only that their whole encoding fits in the output vector.
 
 **Preconditions to discharge.** A GP set is held in Rust as `HashSet`, a strictly ascending `Vec`
 whose field is private: it is built only by the checked `HashSet::from_sorted` (or, later, a decoder).
-jam-lean's set is an extensional `ExtTreeSet`, so a theorem over a type with a set field assumes the
-order, as a hypothesis:
+A dictionary is held likewise as `HashDict`, in strictly ascending key order. jam-lean's sets and
+dictionaries are extensional (`ExtTreeSet`, `ExtTreeMap`), so a theorem over a type with such a field
+assumes the order, as a hypothesis:
 
 | Hypothesis | Carried by | To be discharged by |
 |---|---|---|
-| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
+| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
+| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | the proved `WorkReport` decoder; and a proof that `HashDict::from_sorted` returns `Some` only on ascending keys |
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
-implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`).
+implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`, `work_report`).
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types

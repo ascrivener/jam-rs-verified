@@ -746,4 +746,98 @@ theorem workItem_encode_refines :
   rw [h8p, h7p, h6p, h5, h4, h3, h2, h1, hiv, hi1v]
   simp only [List.append_assoc]
 
+/-- The `AvailabilitySpec` instance of `Encode` refines jam-lean's `AvailabilitySpec.encode`. -/
+theorem availabilitySpec_encode_refines :
+    EncodeRefines AvailabilitySpec.Insts.Jam_codecEncode (fun x => (availabilitySpec x).encode) := by
+  intro x out hlen
+  simp only [AvailabilitySpec.Insts.Jam_codecEncode, AvailabilitySpec.Insts.Jam_codecEncode.encode,
+    availabilitySpec, Spec.Codec.availabilitySpec_eq, List.length_append, blob_ablob_length,
+    Spec.Codec.length_fixed] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step as ⟨i, hi⟩
+  have hiv : i.val = x.bundle_length.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  have l2 := bytes_length_of h2; rw [Spec.Codec.length_fixed] at l2
+  step with encode_hash_spec as ⟨out3, h3⟩
+  have l3 := bytes_length_of h3; rw [blob_ablob_length] at l3
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = x.erasure_shards.val := by rw [hi1]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out4, h4⟩
+  have l4 := bytes_length_of h4; rw [Spec.Codec.length_fixed] at l4
+  step with encode_hash_spec as ⟨out5, h5⟩
+  have l5 := bytes_length_of h5; rw [blob_ablob_length] at l5
+  step as ⟨i2, hi2⟩
+  have hi2v : i2.val = x.segment_count.val := by rw [hi2]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out6, h6⟩
+  rw [h6, h5, h4, h3, h2, h1, hiv, hi1v, hi2v]
+  simp only [List.append_assoc]
+
+/-- The `HashPair` instance of `Encode` refines $\mathcal{E}(k) \frown \mathcal{E}(v)$. -/
+theorem hashPair_encode_refines :
+    EncodeRefines HashPair.Insts.Jam_codecEncode (fun p => (hashPair p).1 ++ (hashPair p).2) := by
+  intro p out hlen
+  simp only [HashPair.Insts.Jam_codecEncode, HashPair.Insts.Jam_codecEncode.encode, hashPair,
+    hashList, List.length_append, ablob_toList, List.length_map] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step with encode_hash_spec as ⟨out2, h2⟩
+  rw [h2, h1, List.append_assoc]
+  simp [Spec.Codec.blob_eq]
+
+/-- The `WorkReport` instance of `Encode` refines jam-lean's `WorkReport.encode`, for a report whose
+    context's prerequisite set and segment-root lookup are held in strictly ascending order (the Rust
+    types' invariants). -/
+theorem workReport_encode_refines (r : WorkReport)
+    (hsorted : (r.context.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (hkeys : (r.segment_root_lookup.val.map hashPair).Pairwise
+      (fun a b => compare a.1 b.1 = .lt))
+    (out : alloc.vec.Vec U8) (hlen : out.val.length + (workReport r).encode.length ≤ Usize.max) :
+    WorkReport.Insts.Jam_codecEncode.encode r out ⦃ out' =>
+      bytes out' = bytes out ++ (workReport r).encode ⦄ := by
+  unfold WorkReport.Insts.Jam_codecEncode.encode
+  have hdict : JAM.Codec.varHashDict (hashDict r.segment_root_lookup) =
+      JAM.Codec.varSeq (fun p => (hashPair p).1 ++ (hashPair p).2) r.segment_root_lookup.val := by
+    rw [Spec.Codec.varHashDict_eq, hashDict, Spec.toList_ofList_of_sorted_keys _ hkeys,
+      Spec.Codec.varSeq_map_comp]
+  simp only [workReport, Spec.Codec.workReport_eq, hdict, Spec.Codec.varSeq_map_comp,
+    List.length_append, blob_ablob_length] at hlen ⊢
+  have h1 := availabilitySpec_encode_refines r.spec out (by beta_reduce; omega)
+  step with h1 as ⟨out1, h1p⟩
+  have l1 := bytes_length_of h1p
+  have h2 := refineContext_encode_refines r.context hsorted out1 (by omega)
+  step with h2 as ⟨out2, h2p⟩
+  have l2 := bytes_length_of h2p
+  step as ⟨i, hi⟩
+  have hiv : i.val = r.core.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  have h3 := encode_nat_spec_fit i out2 (by rw [hiv]; omega)
+  step with h3 as ⟨out3, h3p⟩
+  rw [hiv] at h3p
+  have l3 := bytes_length_of h3p
+  step with encode_hash_spec as ⟨out4, h4⟩
+  have l4 := bytes_length_of h4; rw [blob_ablob_length] at l4
+  have h5 := encode_nat_spec_fit r.auth_gas_used out4 (by omega)
+  step with h5 as ⟨out5, h5p⟩
+  have l5 := bytes_length_of h5p
+  have hblob : blob (alloc.vec.Vec.deref r.auth_trace) = vblob r.auth_trace := by
+    simp [blob, vblob, alloc.vec.Vec.deref, sbytes, bytes]
+  have h6 := encode_var_spec_fit (alloc.vec.Vec.deref r.auth_trace) out5 (by rw [hblob]; omega)
+  step with h6 as ⟨out6, h6p⟩
+  rw [hblob] at h6p
+  have l6 := bytes_length_of h6p
+  have hd1 : (alloc.vec.Vec.deref r.segment_root_lookup).val = r.segment_root_lookup.val := by
+    simp [alloc.vec.Vec.deref]
+  have h7 := encode_var_seq_spec_fit _ _ hashPair_encode_refines
+    (alloc.vec.Vec.deref r.segment_root_lookup) out6 (by rw [hd1]; omega)
+  step with h7 as ⟨out7, h7p⟩
+  rw [hd1] at h7p
+  have l7 := bytes_length_of h7p
+  have hd2 : (alloc.vec.Vec.deref r.digests).val = r.digests.val := by simp [alloc.vec.Vec.deref]
+  have h8 := encode_var_seq_spec_fit _ _ workDigest_encode_refines
+    (alloc.vec.Vec.deref r.digests) out7 (by rw [hd2]; omega)
+  step with h8 as ⟨out8, h8p⟩
+  rw [hd2] at h8p
+  rw [h8p, h7p, h6p, h5p, h4, h3p, h2p, h1p]
+  simp only [List.append_assoc]
+
 end Refines.JamCodec

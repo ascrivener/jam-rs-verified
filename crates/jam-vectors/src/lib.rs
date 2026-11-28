@@ -2,8 +2,8 @@
 //! small JSON reader (no dependencies), and building the codec's Rust terms from their JSON.
 
 use jam_codec::{
-    ExtrinsicSpec, Hash, HashSet, ImportSpec, RefineContext, SegmentRoot, WorkDigest, WorkError,
-    WorkItem, WorkResult,
+    AvailabilitySpec, ExtrinsicSpec, Hash, HashDict, HashPair, HashSet, ImportSpec, RefineContext,
+    SegmentRoot, WorkDigest, WorkError, WorkItem, WorkReport, WorkResult,
 };
 use std::path::PathBuf;
 
@@ -283,5 +283,38 @@ pub fn work_digest(j: &Json) -> WorkDigest {
         extrinsic_count: load.get("extrinsic_count").u64(),
         extrinsic_size: load.get("extrinsic_size").u64(),
         export_count: load.get("exports").u64(),
+    }
+}
+
+/// An availability specification from its JSON.
+pub fn availability_spec(j: &Json) -> AvailabilitySpec {
+    AvailabilitySpec {
+        package_hash: j.get("hash").hash(),
+        bundle_length: j.get("length").u64().try_into().expect("length fits u32"),
+        erasure_root: j.get("erasure_root").hash(),
+        erasure_shards: j.get("erasure_shards").u64().try_into().expect("shards fit u16"),
+        segment_root: j.get("exports_root").hash(),
+        segment_count: j.get("exports_count").u64().try_into().expect("count fits u16"),
+    }
+}
+
+/// A work report from its JSON; the segment-root lookup must be in strictly ascending key order.
+pub fn work_report(j: &Json) -> WorkReport {
+    let lookup: Vec<HashPair> = arr(j.get("segment_root_lookup"))
+        .iter()
+        .map(|e| HashPair {
+            key: e.get("work_package_hash").hash(),
+            value: e.get("segment_tree_root").hash(),
+        })
+        .collect();
+    WorkReport {
+        spec: availability_spec(j.get("package_spec")),
+        context: refine_context(j.get("context")),
+        core: j.get("core_index").u64().try_into().expect("core fits u16"),
+        authorizer_hash: j.get("authorizer_hash").hash(),
+        auth_gas_used: j.get("auth_gas_used").u64(),
+        auth_trace: j.get("auth_output").bytes(),
+        segment_root_lookup: HashDict::from_sorted(lookup).expect("lookup keys strictly ascending"),
+        digests: arr(j.get("results")).iter().map(work_digest).collect(),
     }
 }

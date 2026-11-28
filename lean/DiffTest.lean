@@ -86,6 +86,44 @@ def workResultOf (s : String) : Option jam_codec.WorkResult :=
   | ["err", "6"] => some (.Err .Big)
   | _ => none
 
+/-- A work digest from its 10 fields (see `jam-difftest`). -/
+def workDigestOf : List String → Option jam_codec.WorkDigest
+  | [s, c, y, g, l, u, i, x, z, e] => do
+    let n (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
+    let d : jam_codec.WorkDigest := {
+      service := ⟨BitVec.ofNat _ (← s.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
+      payload_hash := ← hashOf (← parseHex y), gas_limit := ← n g, result := ← workResultOf l,
+      gas_used := ← n u, import_count := ← n i, extrinsic_count := ← n x,
+      extrinsic_size := ← n z, export_count := ← n e }
+    pure d
+  | _ => none
+
+/-- A refinement context from its 8 fields (see `jam-difftest`). -/
+def refineContextOf : List String → Option jam_codec.RefineContext
+  | [a, n, s, b, l, t, r, p] => do
+    let x : jam_codec.RefineContext := {
+      anchor_hash := ← hashOf (← parseHex a), anchor_slot := ⟨BitVec.ofNat _ (← n.toNat?)⟩,
+      anchor_state_root := ← hashOf (← parseHex s), anchor_acc_out_log := ← hashOf (← parseHex b),
+      lookup_anchor_hash := ← hashOf (← parseHex l),
+      lookup_anchor_slot := ⟨BitVec.ofNat _ (← t.toNat?)⟩,
+      lookup_anchor_state_root := ← hashOf (← parseHex r), prerequisites := ← hashVecOf p }
+    pure x
+  | _ => none
+
+/-- An availability specification from its 6 fields. -/
+def availabilitySpecOf : List String → Option jam_codec.AvailabilitySpec
+  | [p, l, u, k, e, n] => do
+    let x : jam_codec.AvailabilitySpec := {
+      package_hash := ← hashOf (← parseHex p), bundle_length := ⟨BitVec.ofNat _ (← l.toNat?)⟩,
+      erasure_root := ← hashOf (← parseHex u), erasure_shards := ⟨BitVec.ofNat _ (← k.toNat?)⟩,
+      segment_root := ← hashOf (← parseHex e), segment_count := ⟨BitVec.ofNat _ (← n.toNat?)⟩ }
+    pure x
+  | _ => none
+
+/-- A list's last element and the rest. -/
+def splitLast (xs : List String) : Option (List String × String) := do
+  pure (xs.dropLast, ← xs.getLast?)
+
 /-- The octets of an `ok` result; `none` for a panic or divergence. -/
 def okBytes (r : Result (alloc.vec.Vec U8)) : Option (List Nat) :=
   match r.match with
@@ -156,26 +194,29 @@ def runCase (line : String) : Option Bool :=
     match r.match with
     | .ok v => pure (v.map (fun p => (p.1.val, p.2.val)) == expected)
     | _ => pure false
-  | ["work_digest", s, c, y, g, l, u, i, x, z, e, out] => do
-    let n (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
-    let d : jam_codec.WorkDigest := {
-      service := ⟨BitVec.ofNat _ (← s.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
-      payload_hash := ← hashOf (← parseHex y), gas_limit := ← n g, result := ← workResultOf l,
-      gas_used := ← n u, import_count := ← n i, extrinsic_count := ← n x,
-      extrinsic_size := ← n z, export_count := ← n e }
-    let out ← parseHex out
+  | "work_digest" :: rest => do
+    let (fs, out) ← splitLast rest
+    let d ← workDigestOf fs
     pure (okBytes (jam_codec.WorkDigest.Insts.Jam_codecEncode.encode d (alloc.vec.Vec.new U8)) ==
-      some out)
-  | ["refine_context", a, n, s, b, l, t, r, p, out] => do
-    let x : jam_codec.RefineContext := {
-      anchor_hash := ← hashOf (← parseHex a), anchor_slot := ⟨BitVec.ofNat _ (← n.toNat?)⟩,
-      anchor_state_root := ← hashOf (← parseHex s), anchor_acc_out_log := ← hashOf (← parseHex b),
-      lookup_anchor_hash := ← hashOf (← parseHex l),
-      lookup_anchor_slot := ⟨BitVec.ofNat _ (← t.toNat?)⟩,
-      lookup_anchor_state_root := ← hashOf (← parseHex r), prerequisites := ← hashVecOf p }
-    let out ← parseHex out
+      some (← parseHex out))
+  | "refine_context" :: rest => do
+    let (fs, out) ← splitLast rest
+    let x ← refineContextOf fs
     pure (okBytes (jam_codec.RefineContext.Insts.Jam_codecEncode.encode x (alloc.vec.Vec.new U8)) ==
-      some out)
+      some (← parseHex out))
+  | ["work_report", sp, cx, core, a, g, t, l, ds, out] => do
+    let spec ← availabilitySpecOf (sp.splitOn "/")
+    let context ← refineContextOf (cx.splitOn "/")
+    let pairOf (e : String) : Option jam_codec.HashPair := match e.splitOn ":" with
+      | [k, v] => do pure { key := ← hashOf (← parseHex k), value := ← hashOf (← parseHex v) }
+      | _ => none
+    let r : jam_codec.WorkReport := {
+      spec, context, core := ⟨BitVec.ofNat _ (← core.toNat?)⟩,
+      authorizer_hash := ← hashOf (← parseHex a), auth_gas_used := ⟨BitVec.ofNat _ (← g.toNat?)⟩,
+      auth_trace := ← vecOf (← parseHex t), segment_root_lookup := ← vecOfList l pairOf,
+      digests := ← vecOfList ds (fun d => workDigestOf (d.splitOn "/")) }
+    pure (okBytes (jam_codec.WorkReport.Insts.Jam_codecEncode.encode r (alloc.vec.Vec.new U8)) ==
+      some (← parseHex out))
   | ["work_item", sv, c, g, a, e, y, is, xs, out] => do
     let w : jam_codec.WorkItem := {
       service := ⟨BitVec.ofNat _ (← sv.toNat?)⟩, code_hash := ← hashOf (← parseHex c),

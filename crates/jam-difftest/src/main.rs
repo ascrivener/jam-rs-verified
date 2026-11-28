@@ -99,11 +99,11 @@ fn decode_nat_case(w: &mut impl Write, bs: &[u8], pos: usize) -> io::Result<()> 
     writeln!(w, "decode_nat {} {pos} {r}", hex(bs))
 }
 
-/// `work_digest <service> <code_hash> <payload_hash> <gas_limit> <result> <gas_used> <imports>
-/// <extrinsic_count> <extrinsic_size> <exports> <output>`, `result` being `ok:<hex>` or `err:<1..6>`:
-/// `output` is the encoding of that digest.
-fn work_digest_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
-    use jam_codec::{Encode, WorkDigest, WorkError, WorkResult};
+/// A random work digest and its fields as text: `<service> <code_hash> <payload_hash> <gas_limit>
+/// <result> <gas_used> <imports> <extrinsic_count> <extrinsic_size> <exports>`, `result` being
+/// `ok:<hex>` or `err:<1..6>`.
+fn gen_work_digest(rng: &mut Lcg) -> (jam_codec::WorkDigest, Vec<String>) {
+    use jam_codec::{WorkDigest, WorkError, WorkResult};
     let mut hash = || -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
     let code_hash = hash();
     let payload_hash = hash();
@@ -135,34 +135,45 @@ fn work_digest_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         extrinsic_size: rng.spread(),
         export_count: rng.spread(),
     };
-    let mut out = Vec::new();
-    d.encode(&mut out);
-    writeln!(
-        w,
-        "work_digest {} {} {} {} {rtext} {} {} {} {} {} {}",
-        d.service,
+    let f = vec![
+        d.service.to_string(),
         hex(&d.code_hash),
         hex(&d.payload_hash),
-        d.gas_limit,
-        d.gas_used,
-        d.import_count,
-        d.extrinsic_count,
-        d.extrinsic_size,
-        d.export_count,
-        hex(&out)
-    )
+        d.gas_limit.to_string(),
+        rtext,
+        d.gas_used.to_string(),
+        d.import_count.to_string(),
+        d.extrinsic_count.to_string(),
+        d.extrinsic_size.to_string(),
+        d.export_count.to_string(),
+    ];
+    (d, f)
 }
 
-/// `refine_context <a> <n> <s> <b> <l> <t> <r> <p> <output>`, `p` the prerequisites as
-/// comma-separated hex (`-` if none), strictly ascending: `output` is the context's encoding.
-fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
-    use jam_codec::{Encode, HashSet, RefineContext};
+/// `work_digest <fields> <output>`: `output` is the encoding of that digest.
+fn work_digest_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::Encode;
+    let (d, f) = gen_work_digest(rng);
+    let mut out = Vec::new();
+    d.encode(&mut out);
+    writeln!(w, "work_digest {} {}", f.join(" "), hex(&out))
+}
+
+/// A random refinement context and its fields as text: `<a> <n> <s> <b> <l> <t> <r> <p>`, `p` the
+/// prerequisites as comma-separated hex (`-` if none), strictly ascending.
+fn gen_refine_context(rng: &mut Lcg) -> (jam_codec::RefineContext, Vec<String>) {
+    use jam_codec::{HashSet, RefineContext};
     let np = (rng.next() % 5) as usize;
     let mut hash = || -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
     let (a, s, b, l, r) = (hash(), hash(), hash(), hash(), hash());
     let mut p: Vec<[u8; 32]> = (0..np).map(|_| hash()).collect();
     p.sort();
     p.dedup();
+    let ps = if p.is_empty() {
+        "-".to_string()
+    } else {
+        p.iter().map(|h| hex(h)).collect::<Vec<_>>().join(",")
+    };
     let x = RefineContext {
         anchor_hash: a,
         anchor_slot: rng.next() as u32,
@@ -173,23 +184,94 @@ fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         lookup_anchor_state_root: r,
         prerequisites: HashSet::from_sorted(p).unwrap(),
     };
-    let mut out = Vec::new();
-    x.encode(&mut out);
-    let ps = if x.prerequisites.as_slice().is_empty() {
-        "-".to_string()
-    } else {
-        x.prerequisites.as_slice().iter().map(|h| hex(h)).collect::<Vec<_>>().join(",")
-    };
-    writeln!(
-        w,
-        "refine_context {} {} {} {} {} {} {} {ps} {}",
+    let f = vec![
         hex(&a),
-        x.anchor_slot,
+        x.anchor_slot.to_string(),
         hex(&s),
         hex(&b),
         hex(&l),
-        x.lookup_anchor_slot,
+        x.lookup_anchor_slot.to_string(),
         hex(&r),
+        ps,
+    ];
+    (x, f)
+}
+
+/// `refine_context <fields> <output>`: `output` is the context's encoding.
+fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::Encode;
+    let (x, f) = gen_refine_context(rng);
+    let mut out = Vec::new();
+    x.encode(&mut out);
+    writeln!(w, "refine_context {} {}", f.join(" "), hex(&out))
+}
+
+/// `work_report <spec> <context> <core> <a> <g> <trace> <lookup> <digests> <output>`: `spec` and
+/// `context` are their fields joined by `/`; `lookup` is comma-separated `<key>:<value>` (`-` if
+/// none), keys strictly ascending; `digests` is comma-separated digests, fields joined by `/`
+/// (`-` if none).
+fn work_report_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::{AvailabilitySpec, Encode, HashDict, HashPair, WorkReport};
+    let hash = |rng: &mut Lcg| -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
+    let spec = AvailabilitySpec {
+        package_hash: hash(rng),
+        bundle_length: rng.next() as u32,
+        erasure_root: hash(rng),
+        erasure_shards: rng.next() as u16,
+        segment_root: hash(rng),
+        segment_count: rng.next() as u16,
+    };
+    let sf = [
+        hex(&spec.package_hash),
+        spec.bundle_length.to_string(),
+        hex(&spec.erasure_root),
+        spec.erasure_shards.to_string(),
+        hex(&spec.segment_root),
+        spec.segment_count.to_string(),
+    ]
+    .join("/");
+    let (context, cf) = gen_refine_context(rng);
+    let mut keys: Vec<[u8; 32]> = (0..(rng.next() % 4) as usize).map(|_| hash(rng)).collect();
+    keys.sort();
+    keys.dedup();
+    let pairs: Vec<HashPair> =
+        keys.into_iter().map(|k| HashPair { key: k, value: hash(rng) }).collect();
+    let lf = if pairs.is_empty() {
+        "-".to_string()
+    } else {
+        let v: Vec<String> =
+            pairs.iter().map(|p| format!("{}:{}", hex(&p.key), hex(&p.value))).collect();
+        v.join(",")
+    };
+    let mut digests = Vec::new();
+    let mut dfs = Vec::new();
+    for _ in 0..(rng.next() % 3) {
+        let (d, f) = gen_work_digest(rng);
+        digests.push(d);
+        dfs.push(f.join("/"));
+    }
+    let df = if dfs.is_empty() { "-".to_string() } else { dfs.join(",") };
+    let trace: Vec<u8> = (0..(rng.next() % 100) as usize).map(|_| rng.next() as u8).collect();
+    let r = WorkReport {
+        spec,
+        context,
+        core: rng.next() as u16,
+        authorizer_hash: hash(rng),
+        auth_gas_used: rng.spread(),
+        auth_trace: trace,
+        segment_root_lookup: HashDict::from_sorted(pairs).unwrap(),
+        digests,
+    };
+    let mut out = Vec::new();
+    r.encode(&mut out);
+    writeln!(
+        w,
+        "work_report {sf} {} {} {} {} {} {lf} {df} {}",
+        cf.join("/"),
+        r.core,
+        hex(&r.authorizer_hash),
+        r.auth_gas_used,
+        hex(&r.auth_trace),
         hex(&out)
     )
 }
@@ -306,6 +388,7 @@ fn main() -> io::Result<()> {
         work_digest_case(&mut w, &mut rng)?;
         refine_context_case(&mut w, &mut rng)?;
         work_item_case(&mut w, &mut rng)?;
+        work_report_case(&mut w, &mut rng)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;
