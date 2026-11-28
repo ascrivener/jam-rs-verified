@@ -39,6 +39,9 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
     applied inside the bridge;
   - **proved injective**: a lemma `Bridge.<name>_injective` (or a left inverse) for each bridge function,
     checked by AxiomCheck like any theorem.
+  One exception: a bridge to a jam-lean set or map may read through `ofList` (which forgets order and
+  duplicates) only for Rust values that carry the strictly-ascending invariant, with injectivity proved
+  under that invariant and the invariant established by the type's checked constructor (or decoder).
   A bridge that can't meet these is escalated to the parent before use.
 - **Hypotheses must be honest** (Adam, 2026-11-28). Every hypothesis of a refinement theorem is:
   - listed in README's preconditions table, with how it is (or will be) discharged;
