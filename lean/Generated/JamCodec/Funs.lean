@@ -90,4 +90,76 @@ def encode_nat
     let i7 ← lift (x &&& i6)
     encode_fixed l i7 out1
 
+/-- [jam_codec::encode_var]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 45:0-48:1
+    Visibility: public -/
+def encode_var
+  (b : Slice Std.U8) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len b
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← encode_nat i1 out
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out1 b
+
+/-- [jam_codec::encode_seq]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 62:4-65:5
+    Visibility: public -/
+@[rust_loop]
+def encode_seq_loop
+  {T : Type _} (EncodeInst : Encode T) (xs : Slice T)
+  (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let t ← Slice.index_usize xs i
+    let out1 ← EncodeInst.encode t out
+    let i2 ← i + 1#usize
+    encode_seq_loop EncodeInst xs out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_codec::encode_seq]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 60:0-66:1
+    Visibility: public -/
+@[reducible]
+def encode_seq
+  {T : Type _} (EncodeInst : Encode T) (xs : Slice T)
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  encode_seq_loop EncodeInst xs out 0#usize
+
+/-- [jam_codec::encode_var_seq]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 71:0-74:1
+    Visibility: public -/
+def encode_var_seq
+  {T : Type _} (EncodeInst : Encode T) (xs : Slice T)
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len xs
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← encode_nat i1 out
+  encode_seq EncodeInst xs out1
+
+/-- [jam_codec::{impl jam_codec::Encode for u32}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 78:4-80:5
+    Visibility: public -/
+def U32.Insts.Jam_codecEncode.encode
+  (self : Std.U32) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 self)
+  encode_fixed 4#usize i out
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for u32}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 77:0-81:1 -/
+@[reducible]
+def U32.Insts.Jam_codecEncode : Encode Std.U32 := {
+  encode := U32.Insts.Jam_codecEncode.encode
+}
+
 end jam_codec

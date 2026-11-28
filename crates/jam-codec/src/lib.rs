@@ -38,6 +38,48 @@ pub fn encode_nat(x: u64, out: &mut Vec<u8>) {
     }
 }
 
+/// $\mathcal{E}(\updownarrow b)$ for an octet string (GP (C), discriminator encoding): the length, then
+/// the octets.
+///
+/// Refines `JAM.Codec.var b`.
+pub fn encode_var(b: &[u8], out: &mut Vec<u8>) {
+    encode_nat(b.len() as u64, out);
+    out.extend_from_slice(b);
+}
+
+/// A type with a serialization: the element type `T` of $\mathcal{E}([x_0, x_1, \dots])$.
+pub trait Encode {
+    /// Appends the encoding of `self` to `out`.
+    fn encode(&self, out: &mut Vec<u8>);
+}
+
+/// $\mathcal{E}([x_0, x_1, \dots]) = \mathcal{E}(x_0) \frown \mathcal{E}(x_1) \frown \dots$ (GP (C), sequence
+/// encoding, no length prefix).
+///
+/// Refines `JAM.Codec.seq e xs` when `T::encode` refines `e`.
+pub fn encode_seq<T: Encode>(xs: &[T], out: &mut Vec<u8>) {
+    let mut i = 0;
+    while i < xs.len() {
+        xs[i].encode(out);
+        i += 1;
+    }
+}
+
+/// $\mathcal{E}(\updownarrow[x_0, x_1, \dots])$: the length, then the sequence.
+///
+/// Refines `JAM.Codec.varSeq e xs` when `T::encode` refines `e`.
+pub fn encode_var_seq<T: Encode>(xs: &[T], out: &mut Vec<u8>) {
+    encode_nat(xs.len() as u64, out);
+    encode_seq(xs, out);
+}
+
+/// $\mathcal{E}_4$ on `u32`, the fixed-width encoding of a 32-bit natural.
+impl Encode for u32 {
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_fixed(4, *self as u64, out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,6 +144,23 @@ mod tests {
             let y = x >> (x % 64);
             assert_eq!(nat(y), nat_ref(y));
         }
+    }
+
+    #[test]
+    fn var_and_seq() {
+        let mut v = Vec::new();
+        encode_var(&[9; 200], &mut v);
+        assert_eq!(&v[..2], &[0x80, 200]);
+        assert_eq!(v.len(), 202);
+        let mut v = Vec::new();
+        encode_seq(&[1u32, 0x01020304], &mut v);
+        assert_eq!(v, vec![1, 0, 0, 0, 4, 3, 2, 1]);
+        let mut v = Vec::new();
+        encode_var_seq(&[1u32, 0x01020304], &mut v);
+        assert_eq!(v, vec![2, 1, 0, 0, 0, 4, 3, 2, 1]);
+        let mut v = vec![7];
+        encode_var_seq::<u32>(&[], &mut v);
+        assert_eq!(v, vec![7, 0]);
     }
 
     #[test]
