@@ -36,6 +36,22 @@ def hashList (h : Std.Array Std.U8 32#usize) : List UInt8 := (ablob h).toList
 def hashSet (v : alloc.vec.Vec (Std.Array Std.U8 32#usize)) : JAM.OctetSet :=
   Std.ExtTreeSet.ofList (v.val.map hashList)
 
+/-- A dictionary entry's octets, as an entry of jam-lean's dictionaries of octet sequences. -/
+def hashPair (p : jam_codec.HashPair) : List UInt8 × List UInt8 := (hashList p.key, hashList p.value)
+
+/-- A Rust dictionary of hashes (entries in strictly ascending key order) as jam-lean's `OctetDict`. -/
+def hashDict (v : alloc.vec.Vec jam_codec.HashPair) : JAM.OctetDict :=
+  Std.ExtTreeMap.ofList (v.val.map hashPair)
+
+/-- A Rust `AvailabilitySpec` as jam-lean's $\mathbb{Y}$. -/
+def availabilitySpec (x : jam_codec.AvailabilitySpec) : JAM.AvailabilitySpec where
+  packageHash := ablob x.package_hash
+  bundleLength := x.bundle_length.val
+  erasureRoot := ablob x.erasure_root
+  erasureShards := x.erasure_shards.val
+  segmentRoot := ablob x.segment_root
+  segmentCount := x.segment_count.val
+
 /-- A Rust `RefineContext` as jam-lean's $\mathbb{C}$. -/
 def refineContext (x : jam_codec.RefineContext) : JAM.RefineContext where
   anchorHash := ablob x.anchor_hash
@@ -93,5 +109,16 @@ def workDigest (d : jam_codec.WorkDigest) : JAM.WorkDigest where
   extrinsicCount := d.extrinsic_count.val
   extrinsicSize := d.extrinsic_size.val
   exportCount := d.export_count.val
+
+/-- A Rust `WorkReport` as jam-lean's $\mathbb{R}$. -/
+def workReport (r : jam_codec.WorkReport) : JAM.WorkReport where
+  spec := availabilitySpec r.spec
+  context := refineContext r.context
+  core := r.core.val
+  authorizerHash := ablob r.authorizer_hash
+  authGasUsed := r.auth_gas_used.val
+  authTrace := vblob r.auth_trace
+  segmentRootLookup := hashDict r.segment_root_lookup
+  digests := r.digests.val.map workDigest
 
 end Bridge

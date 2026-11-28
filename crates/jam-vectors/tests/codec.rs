@@ -3,7 +3,7 @@
 //! the `.bin`, for the tiny and the full chain.
 
 use jam_codec::Encode;
-use jam_vectors::{codec_dir, refine_context, work_digest, work_item, Json};
+use jam_vectors::{codec_dir, refine_context, work_digest, work_item, work_report, Json};
 use std::fs;
 
 fn check<T: Encode>(name: &str, build: impl Fn(&Json) -> T) {
@@ -36,4 +36,9 @@ fn refine_context_vector() {
 #[test]
 fn work_item_vector() {
     check("work_item", work_item);
+}
+
+#[test]
+fn work_report_vector() {
+    check("work_report", work_report);
 }

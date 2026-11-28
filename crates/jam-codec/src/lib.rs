@@ -213,6 +213,58 @@ impl HashSet {
     }
 }
 
+/// One entry $k \mapsto v$ of a dictionary of hashes.
+pub struct HashPair {
+    pub key: Hash,
+    pub value: Hash,
+}
+
+impl Encode for HashPair {
+    /// $\mathcal{E}(k) \frown \mathcal{E}(v)$ (GP (C), dictionary encoding).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.key, out);
+        encode_hash(&self.value, out);
+    }
+}
+
+/// Whether the entries' keys are strictly ascending.
+fn keys_strictly_ascending(v: &[HashPair]) -> bool {
+    let mut i = 1;
+    while i < v.len() {
+        if !hash_lt(&v[i - 1].key, &v[i].key) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// A dictionary of hashes $\mathbb{H} \to \mathbb{H}$, held in strictly ascending key order. The field is
+/// private: a dictionary is built only by [`HashDict::from_sorted`], which checks the order, or by
+/// [`HashDict::empty`].
+pub struct HashDict(Vec<HashPair>);
+
+impl HashDict {
+    /// The empty dictionary.
+    pub fn empty() -> HashDict {
+        HashDict(Vec::new())
+    }
+
+    /// The dictionary of the given entries, if their keys are strictly ascending.
+    pub fn from_sorted(v: Vec<HashPair>) -> Option<HashDict> {
+        if keys_strictly_ascending(&v) {
+            Some(HashDict(v))
+        } else {
+            None
+        }
+    }
+
+    /// The entries, in ascending key order.
+    pub fn as_slice(&self) -> &[HashPair] {
+        &self.0
+    }
+}
+
 /// The refinement context $\mathbb{C}$ (GP eq. `workcontext`).
 pub struct RefineContext {
     /// $a$, the anchor header hash.
@@ -328,6 +380,35 @@ impl Encode for WorkItem {
     }
 }
 
+/// An availability specification $\mathbb{Y}$ (GP eq. `avspec`).
+pub struct AvailabilitySpec {
+    /// $p$, the work-package hash.
+    pub package_hash: Hash,
+    /// $l$, the auditable bundle length.
+    pub bundle_length: u32,
+    /// $u$, the erasure root.
+    pub erasure_root: Hash,
+    /// The number of erasure-coded shards.
+    pub erasure_shards: u16,
+    /// $e$, the segment root.
+    pub segment_root: Hash,
+    /// $n$, the segment count.
+    pub segment_count: u16,
+}
+
+impl Encode for AvailabilitySpec {
+    /// $\mathcal{E}$ of an availability specification (GP Appendix C): $p \frown \mathcal{E}_4(l) \frown u \frown
+    /// \mathcal{E}_2(\text{shards}) \frown e \frown \mathcal{E}_2(n)$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.package_hash, out);
+        encode_fixed(4, self.bundle_length as u64, out);
+        encode_hash(&self.erasure_root, out);
+        encode_fixed(2, self.erasure_shards as u64, out);
+        encode_hash(&self.segment_root, out);
+        encode_fixed(2, self.segment_count as u64, out);
+    }
+}
+
 /// The error outcomes of refinement $\mathbb{E}$ (GP eq. `workerror`): $\infty$, panic, bad exports,
 /// oversize, BAD, BIG.
 pub enum WorkError {
@@ -402,6 +483,42 @@ impl Encode for WorkDigest {
         encode_nat(self.extrinsic_count, out);
         encode_nat(self.extrinsic_size, out);
         encode_nat(self.export_count, out);
+    }
+}
+
+/// A work report $\mathbb{R}$ (GP v0.8.1 eq. `workreport`).
+pub struct WorkReport {
+    /// $\mathbf{s}$, the availability specification.
+    pub spec: AvailabilitySpec,
+    /// $\mathbf{c}$, the refinement context.
+    pub context: RefineContext,
+    /// $c$, the core index.
+    pub core: u16,
+    /// $a$, the authorizer hash.
+    pub authorizer_hash: Hash,
+    /// $g$, gas used by is-authorized.
+    pub auth_gas_used: u64,
+    /// $\mathbf{t}$, the authorizer trace.
+    pub auth_trace: Vec<u8>,
+    /// $\mathbf{l}$, the segment-root lookup dictionary.
+    pub segment_root_lookup: HashDict,
+    /// $\mathbf{d}$, the work digests.
+    pub digests: Vec<WorkDigest>,
+}
+
+impl Encode for WorkReport {
+    /// $\mathcal{E}$ of a work report (GP Appendix C): $\mathcal{E}(\mathbf{s}) \frown \mathcal{E}(\mathbf{c}) \frown \mathcal{E}(c)
+    /// \frown a \frown \mathcal{E}(g) \frown \mathcal{E}(\updownarrow \mathbf{t}) \frown \mathcal{E}(\updownarrow \mathbf{l}) \frown
+    /// \mathcal{E}(\updownarrow \mathbf{d})$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.spec.encode(out);
+        self.context.encode(out);
+        encode_nat(self.core as u64, out);
+        encode_hash(&self.authorizer_hash, out);
+        encode_nat(self.auth_gas_used, out);
+        encode_var(&self.auth_trace, out);
+        encode_var_seq(&self.segment_root_lookup.0, out);
+        encode_var_seq(&self.digests, out);
     }
 }
 

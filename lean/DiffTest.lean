@@ -1,6 +1,7 @@
 import Generated.JamCodec.Funs
 import Generated.JamShuffle.Funs
 import JAM.Shuffle
+import Generated.JamPvm.Funs
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -87,6 +88,44 @@ def workResultOf (s : String) : Option jam_codec.WorkResult :=
   | ["err", "6"] => some (.Err .Big)
   | _ => none
 
+/-- A work digest from its 10 fields (see `jam-difftest`). -/
+def workDigestOf : List String → Option jam_codec.WorkDigest
+  | [s, c, y, g, l, u, i, x, z, e] => do
+    let n (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
+    let d : jam_codec.WorkDigest := {
+      service := ⟨BitVec.ofNat _ (← s.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
+      payload_hash := ← hashOf (← parseHex y), gas_limit := ← n g, result := ← workResultOf l,
+      gas_used := ← n u, import_count := ← n i, extrinsic_count := ← n x,
+      extrinsic_size := ← n z, export_count := ← n e }
+    pure d
+  | _ => none
+
+/-- A refinement context from its 8 fields (see `jam-difftest`). -/
+def refineContextOf : List String → Option jam_codec.RefineContext
+  | [a, n, s, b, l, t, r, p] => do
+    let x : jam_codec.RefineContext := {
+      anchor_hash := ← hashOf (← parseHex a), anchor_slot := ⟨BitVec.ofNat _ (← n.toNat?)⟩,
+      anchor_state_root := ← hashOf (← parseHex s), anchor_acc_out_log := ← hashOf (← parseHex b),
+      lookup_anchor_hash := ← hashOf (← parseHex l),
+      lookup_anchor_slot := ⟨BitVec.ofNat _ (← t.toNat?)⟩,
+      lookup_anchor_state_root := ← hashOf (← parseHex r), prerequisites := ← hashVecOf p }
+    pure x
+  | _ => none
+
+/-- An availability specification from its 6 fields. -/
+def availabilitySpecOf : List String → Option jam_codec.AvailabilitySpec
+  | [p, l, u, k, e, n] => do
+    let x : jam_codec.AvailabilitySpec := {
+      package_hash := ← hashOf (← parseHex p), bundle_length := ⟨BitVec.ofNat _ (← l.toNat?)⟩,
+      erasure_root := ← hashOf (← parseHex u), erasure_shards := ⟨BitVec.ofNat _ (← k.toNat?)⟩,
+      segment_root := ← hashOf (← parseHex e), segment_count := ⟨BitVec.ofNat _ (← n.toNat?)⟩ }
+    pure x
+  | _ => none
+
+/-- A list's last element and the rest. -/
+def splitLast (xs : List String) : Option (List String × String) := do
+  pure (xs.dropLast, ← xs.getLast?)
+
 /-- The octets of an `ok` result; `none` for a panic or divergence. -/
 def okBytes (r : Result (alloc.vec.Vec U8)) : Option (List Nat) :=
   match r.match with
@@ -125,6 +164,50 @@ def blake2bInst : jam_shuffle.Hasher Unit where
       ⟨(m.val.map fun b => UInt8.ofNat b.val).toArray⟩).toList.map
         fun b => (⟨BitVec.ofNat 8 b.toNat⟩ : U8)
     if h : d.length = (32#usize).val then .ok (Array.make 32#usize d h) else .fail .panic
+
+/-! ### `jam-pvm` cases (written by `crates/jam-difftest/src/pvm.rs`) -/
+
+/-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
+def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
+  if h : xs.length ≤ Usize.max then some (Slice.from xs h) else none
+
+/-- A `u8` slice from hex. -/
+def codeOf (s : String) : Option (Slice U8) := do
+  pvmSliceOf ((← parseHex s).map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8)))
+
+/-- A `bool` slice from a string of `0`/`1`; `-` is empty. -/
+def maskOf (s : String) : Option (Slice Bool) :=
+  if s == "-" then pvmSliceOf [] else pvmSliceOf (s.toList.map (· == '1'))
+
+def usize (s : String) : Option Usize := do pure ⟨BitVec.ofNat _ (← s.toNat?)⟩
+
+/-- The value of an `ok` result; `none` for a panic or divergence. -/
+def okVal {α} (r : Result α) : Option α :=
+  match r.match with
+  | .ok v => some v
+  | _ => none
+
+def runPvmCase (line : String) : Option Bool :=
+  match line.splitOn " " with
+  | ["sext", n, x, out] => do
+    let r := jam_pvm.sext (← usize n) ⟨BitVec.ofNat _ (← x.toNat?)⟩
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["zeta", c, i, off, out] => do
+    let r := jam_pvm.zeta (← codeOf c) (← usize i) (← usize off)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["mask_ext", k, i, off, out] => do
+    let r := jam_pvm.mask_ext (← maskOf k) (← usize i) (← usize off)
+    pure (okVal r == some (out == "1"))
+  | ["skip", k, i, out] => do
+    let r := jam_pvm.skip (← maskOf k) (← usize i)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["read_le", c, i, off, n, out] => do
+    let r := jam_pvm.read_le (← codeOf c) (← usize i) (← usize off) (← usize n)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["imm_at", c, i, off, n, out] => do
+    let r := jam_pvm.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | _ => none
 
 /-- Run one case; `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (line : String) : Option Bool :=
@@ -176,26 +259,29 @@ def runCase (line : String) : Option Bool :=
     match r.match with
     | .ok v => pure (v.map (fun p => (p.1.val, p.2.val)) == expected)
     | _ => pure false
-  | ["work_digest", s, c, y, g, l, u, i, x, z, e, out] => do
-    let n (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
-    let d : jam_codec.WorkDigest := {
-      service := ⟨BitVec.ofNat _ (← s.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
-      payload_hash := ← hashOf (← parseHex y), gas_limit := ← n g, result := ← workResultOf l,
-      gas_used := ← n u, import_count := ← n i, extrinsic_count := ← n x,
-      extrinsic_size := ← n z, export_count := ← n e }
-    let out ← parseHex out
+  | "work_digest" :: rest => do
+    let (fs, out) ← splitLast rest
+    let d ← workDigestOf fs
     pure (okBytes (jam_codec.WorkDigest.Insts.Jam_codecEncode.encode d (alloc.vec.Vec.new U8)) ==
-      some out)
-  | ["refine_context", a, n, s, b, l, t, r, p, out] => do
-    let x : jam_codec.RefineContext := {
-      anchor_hash := ← hashOf (← parseHex a), anchor_slot := ⟨BitVec.ofNat _ (← n.toNat?)⟩,
-      anchor_state_root := ← hashOf (← parseHex s), anchor_acc_out_log := ← hashOf (← parseHex b),
-      lookup_anchor_hash := ← hashOf (← parseHex l),
-      lookup_anchor_slot := ⟨BitVec.ofNat _ (← t.toNat?)⟩,
-      lookup_anchor_state_root := ← hashOf (← parseHex r), prerequisites := ← hashVecOf p }
-    let out ← parseHex out
+      some (← parseHex out))
+  | "refine_context" :: rest => do
+    let (fs, out) ← splitLast rest
+    let x ← refineContextOf fs
     pure (okBytes (jam_codec.RefineContext.Insts.Jam_codecEncode.encode x (alloc.vec.Vec.new U8)) ==
-      some out)
+      some (← parseHex out))
+  | ["work_report", sp, cx, core, a, g, t, l, ds, out] => do
+    let spec ← availabilitySpecOf (sp.splitOn "/")
+    let context ← refineContextOf (cx.splitOn "/")
+    let pairOf (e : String) : Option jam_codec.HashPair := match e.splitOn ":" with
+      | [k, v] => do pure { key := ← hashOf (← parseHex k), value := ← hashOf (← parseHex v) }
+      | _ => none
+    let r : jam_codec.WorkReport := {
+      spec, context, core := ⟨BitVec.ofNat _ (← core.toNat?)⟩,
+      authorizer_hash := ← hashOf (← parseHex a), auth_gas_used := ⟨BitVec.ofNat _ (← g.toNat?)⟩,
+      auth_trace := ← vecOf (← parseHex t), segment_root_lookup := ← vecOfList l pairOf,
+      digests := ← vecOfList ds (fun d => workDigestOf (d.splitOn "/")) }
+    pure (okBytes (jam_codec.WorkReport.Insts.Jam_codecEncode.encode r (alloc.vec.Vec.new U8)) ==
+      some (← parseHex out))
   | ["work_item", sv, c, g, a, e, y, is, xs, out] => do
     let w : jam_codec.WorkItem := {
       service := ⟨BitVec.ofNat _ (← sv.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
@@ -206,7 +292,7 @@ def runCase (line : String) : Option Bool :=
     let out ← parseHex out
     pure (okBytes (jam_codec.WorkItem.Insts.Jam_codecEncode.encode w (alloc.vec.Vec.new U8)) ==
       some out)
-  | _ => none
+  | _ => runPvmCase line
 
 end DiffTest
 
