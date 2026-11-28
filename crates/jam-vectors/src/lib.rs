@@ -1,7 +1,7 @@
 //! Test helpers over the davxy JAM test vectors (`scripts/fetch-vectors.sh`): locating them, a
 //! small JSON reader (no dependencies), and building the codec's Rust terms from their JSON.
 
-use jam_codec::{Hash, RefineContext, WorkDigest, WorkError, WorkResult};
+use jam_codec::{Hash, HashSet, RefineContext, WorkDigest, WorkError, WorkResult};
 use std::path::PathBuf;
 
 /// The directory of the codec vectors for `chain` (`tiny` or `full`).
@@ -199,12 +199,10 @@ impl Parser<'_> {
     }
 }
 
-/// A set of hashes from a JSON array, checked to be strictly ascending (the Rust type's invariant).
-pub fn hash_set(j: &Json) -> Vec<Hash> {
+/// A set of hashes from a JSON array, which must be strictly ascending.
+pub fn hash_set(j: &Json) -> HashSet {
     let Json::Arr(xs) = j else { panic!("not an array: {j:?}") };
-    let v: Vec<Hash> = xs.iter().map(Json::hash).collect();
-    assert!(v.windows(2).all(|w| w[0] < w[1]), "set not strictly ascending");
-    v
+    HashSet::from_sorted(xs.iter().map(Json::hash).collect()).expect("set strictly ascending")
 }
 
 /// A refinement context from its JSON.

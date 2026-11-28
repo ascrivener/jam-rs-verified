@@ -164,6 +164,55 @@ impl Encode for Hash {
     }
 }
 
+/// Whether hash `a` is before hash `b` in lexicographic order.
+fn hash_lt(a: &Hash, b: &Hash) -> bool {
+    let mut i = 0;
+    while i < 32 {
+        if a[i] != b[i] {
+            return a[i] < b[i];
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether the hashes are strictly ascending.
+fn strictly_ascending(v: &[Hash]) -> bool {
+    let mut i = 1;
+    while i < v.len() {
+        if !hash_lt(&v[i - 1], &v[i]) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// A set of hashes $[\![\mathbb{H}]\!]$, held in strictly ascending order. The field is private: a set
+/// is built only by [`HashSet::from_sorted`], which checks the order, or by [`HashSet::empty`].
+pub struct HashSet(Vec<Hash>);
+
+impl HashSet {
+    /// The empty set.
+    pub fn empty() -> HashSet {
+        HashSet(Vec::new())
+    }
+
+    /// The set of the given hashes, if they are strictly ascending.
+    pub fn from_sorted(v: Vec<Hash>) -> Option<HashSet> {
+        if strictly_ascending(&v) {
+            Some(HashSet(v))
+        } else {
+            None
+        }
+    }
+
+    /// The elements, in ascending order.
+    pub fn as_slice(&self) -> &[Hash] {
+        &self.0
+    }
+}
+
 /// The refinement context $\mathbb{C}$ (GP eq. `workcontext`).
 pub struct RefineContext {
     /// $a$, the anchor header hash.
@@ -180,8 +229,8 @@ pub struct RefineContext {
     pub lookup_anchor_slot: u32,
     /// $r$, the lookup-anchor posterior state root.
     pub lookup_anchor_state_root: Hash,
-    /// $\mathbf{p}$, the prerequisite work-package hashes: a set, held in strictly ascending order.
-    pub prerequisites: Vec<Hash>,
+    /// $\mathbf{p}$, the prerequisite work-package hashes.
+    pub prerequisites: HashSet,
 }
 
 impl Encode for RefineContext {
@@ -195,7 +244,7 @@ impl Encode for RefineContext {
         encode_hash(&self.lookup_anchor_hash, out);
         encode_fixed(4, self.lookup_anchor_slot as u64, out);
         encode_hash(&self.lookup_anchor_state_root, out);
-        encode_var_seq(&self.prerequisites, out);
+        encode_var_seq(&self.prerequisites.0, out);
     }
 }
 
@@ -388,6 +437,19 @@ mod tests {
         assert_eq!(decode_nat(&[0xff; 8], 0), None); // truncated
         assert_eq!(decode_nat(&[7], 1), None);
         assert_eq!(decode_nat(&[7], 0), Some((7, 1)));
+    }
+
+    #[test]
+    fn hash_set_checks_order() {
+        let a = [0u8; 32];
+        let mut b = [0u8; 32];
+        b[31] = 1;
+        let mut c = [0u8; 32];
+        c[0] = 1;
+        assert!(HashSet::from_sorted(vec![a, b, c]).is_some());
+        assert!(HashSet::from_sorted(vec![]).is_some());
+        assert!(HashSet::from_sorted(vec![a, a]).is_none());
+        assert!(HashSet::from_sorted(vec![c, b]).is_none());
     }
 
     #[test]

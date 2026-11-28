@@ -28,9 +28,16 @@ Each encoder theorem says the function returns without panicking and appends exa
 encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
 no hypotheses: on every input, `decode_nat` returns what jam-lean's `decodeNat?` returns, the value
 and next offset or `None` (no octet, too few octets, or a non-canonical encoding). The composite
-encoders need only that their whole encoding fits in the output vector. A GP set is held in Rust as a
-strictly ascending `Vec` and read as jam-lean's `ExtTreeSet`, so a theorem over a type with a set
-field (`RefineContext`) assumes that order, the Rust type's invariant.
+encoders need only that their whole encoding fits in the output vector.
+
+**Preconditions to discharge.** A GP set is held in Rust as `HashSet`, a strictly ascending `Vec`
+whose field is private: it is built only by the checked `HashSet::from_sorted` (or, later, a decoder).
+jam-lean's set is an extensional `ExtTreeSet`, so a theorem over a type with a set field assumes the
+order, as a hypothesis:
+
+| Hypothesis | Carried by | To be discharged by |
+|---|---|---|
+| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type

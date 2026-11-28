@@ -141,7 +141,7 @@ fn work_digest_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
 /// `refine_context <a> <n> <s> <b> <l> <t> <r> <p> <output>`, `p` the prerequisites as
 /// comma-separated hex (`-` if none), strictly ascending: `output` is the context's encoding.
 fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
-    use jam_codec::{Encode, RefineContext};
+    use jam_codec::{Encode, HashSet, RefineContext};
     let np = (rng.next() % 5) as usize;
     let mut hash = || -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
     let (a, s, b, l, r) = (hash(), hash(), hash(), hash(), hash());
@@ -156,14 +156,14 @@ fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         lookup_anchor_hash: l,
         lookup_anchor_slot: rng.next() as u32,
         lookup_anchor_state_root: r,
-        prerequisites: p,
+        prerequisites: HashSet::from_sorted(p).unwrap(),
     };
     let mut out = Vec::new();
     x.encode(&mut out);
-    let ps = if x.prerequisites.is_empty() {
+    let ps = if x.prerequisites.as_slice().is_empty() {
         "-".to_string()
     } else {
-        x.prerequisites.iter().map(|h| hex(h)).collect::<Vec<_>>().join(",")
+        x.prerequisites.as_slice().iter().map(|h| hex(h)).collect::<Vec<_>>().join(",")
     };
     writeln!(
         w,
