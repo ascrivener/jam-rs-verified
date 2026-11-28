@@ -123,6 +123,17 @@ def runCase (line : String) : Option Bool :=
     let r := jam_shuffle.shuffle_hash core.marker.CopyU32 blake2bInst
       (← vecU32 (List.range (← n.toNat?))) (← sliceOf (← parseHex h))
     pure (okU32s r == some out)
+  | ["decode_nat", bs, pos, res] => do
+    let bs ← parseHex bs
+    let pos ← pos.toNat?
+    let expected : Option (Nat × Nat) ← if res == "-" then some none else
+      match res.splitOn "," with
+      | [x, p] => do pure (some ((← x.toNat?), (← p.toNat?)))
+      | _ => none
+    let r := jam_codec.decode_nat (← sliceOf bs) ⟨BitVec.ofNat _ pos⟩
+    match r.match with
+    | .ok v => pure (v.map (fun p => (p.1.val, p.2.val)) == expected)
+    | _ => pure false
   | _ => none
 
 end DiffTest

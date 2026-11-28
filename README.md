@@ -19,20 +19,23 @@ jam-lean) runs end to end in CI. Proved so far:
 | `jam_codec::encode_seq` | `JAM.Codec.seq e`, for any `Encode` instance refining `e` | `Refines.JamCodec.encode_seq_spec` |
 | `jam_codec::encode_var_seq` | `JAM.Codec.varSeq e`, likewise | `Refines.JamCodec.encode_var_seq_spec` |
 | `impl Encode for u32` | $\mathcal{E}_4$ | `Refines.JamCodec.u32_encode_refines` |
+| `jam_codec::decode_nat` | `PVM.Blob.decodeNat?` ($\mathcal{E}^{-1}$) | `Refines.JamCodec.decode_nat_spec` |
 | `jam_shuffle::shuffle` | `JAM.Shuffle.shuffle` ($\mathcal{F}$, GP F.1) | `Refines.JamShuffle.shuffle_spec` |
 | `jam_shuffle::seq_from_hash` | `JAM.Shuffle.seqFromHash` ($\mathcal{Q}_l$, GP F.3), for any `Hasher` refining $\mathcal{H}$ | `Refines.JamShuffle.seq_from_hash_spec` |
 | `jam_shuffle::shuffle_hash` | `JAM.Shuffle.shuffleHash` ($\mathcal{F}(\mathbf{s}, h)$, GP F.3), likewise | `Refines.JamShuffle.shuffle_hash_spec` |
 
-Each theorem says the function returns without panicking and appends exactly jam-lean's encoding,
-given only that the output vector does not outgrow `usize::MAX`. `shuffle_spec` says `shuffle` returns
-without panicking and equals jam-lean's $\mathcal{F}$, with no hypotheses.
+Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
+encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
+no hypotheses: on every input, `decode_nat` returns what jam-lean's `decodeNat?` returns, the value
+and next offset or `None` (no octet, too few octets, or a non-canonical encoding). `shuffle_spec`
+says `shuffle` returns without panicking and equals jam-lean's $\mathcal{F}$, with no hypotheses.
 
 **Hashes are parameters.** The Rust takes cryptography through traits (here `jam_shuffle::Hasher`),
 and the theorems assume the instance computes jam-lean's function: `seq_from_hash_spec` and
 `shuffle_hash_spec` hold for every `Hasher` whose `hash256` returns, on every input, exactly
 `JAM.Blake2b.hash256` (`Refines.JamShuffle.HashRefines`), and whose input `h` satisfies
 `|h| + 4 ≤ usize::MAX`. No Blake2b implementation is verified here; tests and the differential test
-use the `blake2` crate, which the differential test checks against jam-lean's Blake2b. Next: the ℰ decoder with tests against the davxy codec vectors.
+use the `blake2` crate, which the differential test checks against jam-lean's Blake2b.
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types

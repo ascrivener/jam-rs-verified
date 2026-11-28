@@ -162,4 +162,141 @@ def U32.Insts.Jam_codecEncode : Encode Std.U32 := {
   encode := U32.Insts.Jam_codecEncode.encode
 }
 
+/-- [jam_codec::leading_ones]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1:0-88:5
+    Visibility: public -/
+@[rust_loop]
+def leading_ones_loop (b : Std.U8) (l : Std.Usize) : Result Std.Usize := do
+  if l < 8#usize
+  then
+    let i ← 7#usize - l
+    let i1 ← b >>> i
+    let i2 ← lift (i1 &&& 1#u8)
+    if i2 = 1#u8
+    then let l1 ← l + 1#usize
+         leading_ones_loop b l1
+    else ok l
+  else ok l
+partial_fixpoint
+
+/-- [jam_codec::leading_ones]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 84:0-90:1
+    Visibility: public -/
+@[reducible]
+def leading_ones (b : Std.U8) : Result Std.Usize := do
+  leading_ones_loop b 0#usize
+
+/-- [jam_codec::decode_le]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 97:4-100:5
+    Visibility: public -/
+@[rust_loop]
+def decode_le_loop
+  (bs : Slice Std.U8) (pos : Std.Usize) (x : Std.U64) (i : Std.Usize) :
+  Result Std.U64
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← x * 256#u64
+    let i3 ← pos + i1
+    let i4 ← Slice.index_usize bs i3
+    let i5 ← lift (UScalar.cast .U64 i4)
+    let x1 ← i2 + i5
+    decode_le_loop bs pos x1 i1
+  else ok x
+partial_fixpoint
+
+/-- [jam_codec::decode_le]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 94:0-102:1
+    Visibility: public -/
+@[reducible]
+def decode_le
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize) : Result Std.U64 := do
+  decode_le_loop bs pos 0#u64 n
+
+/-- [jam_codec::eq_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 107:4-114:1 -/
+@[rust_loop]
+def eq_at_loop
+  (a : Slice Std.U8) (bs : Slice Std.U8) (pos : Std.Usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let i2 ← Slice.index_usize a i
+    let i3 ← pos + i
+    let i4 ← Slice.index_usize bs i3
+    if i2 != i4
+    then ok false
+    else let i5 ← i + 1#usize
+         eq_at_loop a bs pos i5
+  else ok true
+partial_fixpoint
+
+/-- [jam_codec::eq_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 105:0-114:1 -/
+@[reducible]
+def eq_at
+  (a : Slice Std.U8) (bs : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  eq_at_loop a bs pos 0#usize
+
+/-- [jam_codec::nat_value]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 120:0-126:1 -/
+def nat_value
+  (bs : Slice Std.U8) (pos : Std.Usize) (b : Std.U8) (l : Std.Usize) :
+  Result Std.U64
+  := do
+  if l = 8#usize
+  then let i ← pos + 1#usize
+       decode_le bs i 8#usize
+  else
+    let i ← lift (UScalar.cast .U64 b)
+    let i1 ← 256#u64 >>> l
+    let i2 ← 256#u64 - i1
+    let i3 ← i - i2
+    let i4 ← 8#usize * l
+    let i5 ← 1#u64 <<< i4
+    let i6 ← i3 * i5
+    let i7 ← pos + 1#usize
+    let i8 ← decode_le bs i7 l
+    i6 + i8
+
+/-- [jam_codec::decode_nat]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 133:0-150:1
+    Visibility: public -/
+def decode_nat
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U64 × Std.Usize))
+  := do
+  let i := Slice.len bs
+  if pos >= i
+  then ok none
+  else
+    let b ← Slice.index_usize bs pos
+    let l ← leading_ones b
+    let n ← if l = 8#usize
+              then ok 8#usize
+              else ok l
+    let i1 := Slice.len bs
+    let i2 ← i1 - pos
+    let i3 ← i2 - 1#usize
+    if i3 < n
+    then ok none
+    else
+      let x ← nat_value bs pos b l
+      let enc ← encode_nat x (alloc.vec.Vec.new Std.U8)
+      let i4 := alloc.vec.Vec.len enc
+      let i5 ← n + 1#usize
+      if i4 != i5
+      then ok none
+      else
+        let s := alloc.vec.Vec.deref enc
+        let b1 ← eq_at s bs pos
+        if b1
+        then let i6 ← pos + 1#usize
+             let i7 ← i6 + n
+             ok (some (x, i7))
+        else ok none
+
 end jam_codec
