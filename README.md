@@ -32,6 +32,9 @@ jam-lean) runs end to end in CI. Proved so far:
 | `jam_pvm::skip` | `PVM.Program.skip` | `Refines.JamPvm.skip_spec` |
 | `jam_pvm::read_le` | `PVM.Program.zetaLE` | `Refines.JamPvm.read_le_spec` |
 | `jam_pvm::imm_at` | `PVM.Program.immAt` | `Refines.JamPvm.imm_at_spec` |
+| `jam_pvm::instr::format_of`, `*_op_of` | `PVM.formatOf?`, `PVM.*Op.ofOpcode?` (opcode tables) | `Refines.JamPvm.format_of_spec`, `*_op_of_spec` |
+| `jam_pvm::instr::offset_at` | `PVM.Program.offsetAt` | `Refines.JamPvm.offset_at_spec` |
+| `jam_pvm::instr::decode` | `PVM.Program.decode` (all 13 formats) | `Refines.JamPvm.decode_spec` |
 
 Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
 encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
@@ -55,7 +58,9 @@ assumes the order, as a hypothesis:
 implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`, `work_report`).
 
 The PVM theorems (GP Appendix A) say the function returns without panicking and computes
-jam-lean's value, for every input (`read_le` and `imm_at`: operands of at most 8 octets).
+jam-lean's value, for every input (`read_le`, `imm_at`, `offset_at`: operands of at most 8
+octets). `decode` returns jam-lean's `Program.decode` at every index of every program, read through
+`Bridge.Pvm.Instr.toLean`.
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types
