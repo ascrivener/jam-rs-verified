@@ -1,5 +1,6 @@
 import Generated.JamCodec.Funs
 import Generated.JamShuffle.Funs
+import Generated.JamPvm.Funs
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -154,6 +155,50 @@ def okU32s (r : Result (alloc.vec.Vec U32)) : Option (List Nat) :=
   | .ok v => some (v.val.map (·.val))
   | _ => none
 
+/-! ### `jam-pvm` cases (written by `crates/jam-difftest/src/pvm.rs`) -/
+
+/-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
+def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
+  if h : xs.length ≤ Usize.max then some (Slice.from xs h) else none
+
+/-- A `u8` slice from hex. -/
+def codeOf (s : String) : Option (Slice U8) := do
+  pvmSliceOf ((← parseHex s).map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8)))
+
+/-- A `bool` slice from a string of `0`/`1`; `-` is empty. -/
+def maskOf (s : String) : Option (Slice Bool) :=
+  if s == "-" then pvmSliceOf [] else pvmSliceOf (s.toList.map (· == '1'))
+
+def usize (s : String) : Option Usize := do pure ⟨BitVec.ofNat _ (← s.toNat?)⟩
+
+/-- The value of an `ok` result; `none` for a panic or divergence. -/
+def okVal {α} (r : Result α) : Option α :=
+  match r.match with
+  | .ok v => some v
+  | _ => none
+
+def runPvmCase (line : String) : Option Bool :=
+  match line.splitOn " " with
+  | ["sext", n, x, out] => do
+    let r := jam_pvm.sext (← usize n) ⟨BitVec.ofNat _ (← x.toNat?)⟩
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["zeta", c, i, off, out] => do
+    let r := jam_pvm.zeta (← codeOf c) (← usize i) (← usize off)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["mask_ext", k, i, off, out] => do
+    let r := jam_pvm.mask_ext (← maskOf k) (← usize i) (← usize off)
+    pure (okVal r == some (out == "1"))
+  | ["skip", k, i, out] => do
+    let r := jam_pvm.skip (← maskOf k) (← usize i)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["read_le", c, i, off, n, out] => do
+    let r := jam_pvm.read_le (← codeOf c) (← usize i) (← usize off) (← usize n)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["imm_at", c, i, off, n, out] => do
+    let r := jam_pvm.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | _ => none
+
 /-- Run one case; `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (line : String) : Option Bool :=
   match line.splitOn " " with
@@ -227,7 +272,7 @@ def runCase (line : String) : Option Bool :=
     let out ← parseHex out
     pure (okBytes (jam_codec.WorkItem.Insts.Jam_codecEncode.encode w (alloc.vec.Vec.new U8)) ==
       some out)
-  | _ => none
+  | _ => runPvmCase line
 
 end DiffTest
 
