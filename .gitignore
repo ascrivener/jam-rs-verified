@@ -1,0 +1,4 @@
+/target/
+**/target/
+/lean/.lake/
+/tools/bin/

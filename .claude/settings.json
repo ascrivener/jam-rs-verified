@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(charon:*)",
+      "Bash(charon cargo:*)",
+      "Bash(aeneas:*)",
+      "Bash(cargo:*)",
+      "Bash(rustup:*)",
+      "Bash(rustc:*)",
+      "Bash(nix:*)",
+      "Bash(nix-build:*)",
+      "Bash(opam:*)",
+      "Bash(elan:*)",
+      "Bash(lake:*)",
+      "Bash(./scripts/extract.sh:*)",
+      "Bash(scripts/extract.sh:*)"
+    ]
+  }
+}
