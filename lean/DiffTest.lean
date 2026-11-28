@@ -1,0 +1,64 @@
+import Generated.JamCodec.Funs
+
+/-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
+
+`cargo run -p jam-difftest > cases.txt` writes the Rust outputs; then
+`lake env lean --run DiffTest.lean cases.txt` runs the generated functions (`Generated/`) on the
+same inputs and exits non-zero on any difference, or if a case does not parse.
+
+This checks the trusted base (rustc, Charon, Aeneas and its standard-library models) empirically:
+the proofs in `Refines/` are about the generated Lean, and this shows it computes what the Rust
+binary computes on the tested inputs. -/
+
+open Aeneas Aeneas.Std
+
+namespace DiffTest
+
+/-- Octets from hex; `-` is the empty string. -/
+def parseHex (s : String) : Option (List Nat) :=
+  if s == "-" then some [] else
+  let cs := s.toList
+  if cs.length % 2 != 0 then none else
+  let digit (c : Char) : Option Nat :=
+    if c.isDigit then some (c.toNat - '0'.toNat)
+    else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10) else none
+  let rec go : List Char → Option (List Nat)
+    | a :: b :: rest => do pure (((← digit a) * 16 + (← digit b)) :: (← go rest))
+    | _ => some []
+  go cs
+
+/-- An Aeneas `u8` vector holding `bs`; `none` if it would be longer than `usize::MAX`. -/
+def vecOf (bs : List Nat) : Option (alloc.vec.Vec U8) :=
+  let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
+  if h : l.length ≤ Usize.max then some (alloc.vec.Vec.from l h) else none
+
+/-- The octets of an `ok` result; `none` for a panic or divergence. -/
+def okBytes (r : Result (alloc.vec.Vec U8)) : Option (List Nat) :=
+  match r.match with
+  | .ok v => some (v.val.map (·.val))
+  | _ => none
+
+/-- Run one case; `none` if it does not parse, else whether Lean agrees with Rust. -/
+def runCase (line : String) : Option Bool :=
+  match line.splitOn " " with
+  | ["encode_fixed", l, x, pre, out] => do
+    let pre ← parseHex pre
+    let out ← parseHex out
+    let r := jam_codec.encode_fixed ⟨BitVec.ofNat _ (← l.toNat?)⟩ ⟨BitVec.ofNat _ (← x.toNat?)⟩
+      (← vecOf pre)
+    pure (okBytes r == some out)
+  | _ => none
+
+end DiffTest
+
+def main (args : List String) : IO UInt32 := do
+  let [path] := args | IO.eprintln "usage: DiffTest.lean CASES"; return 2
+  let lines := (← IO.FS.lines path).filter (· ≠ "")
+  let mut bad := 0
+  for line in lines do
+    match DiffTest.runCase line with
+    | some true => pure ()
+    | some false => bad := bad + 1; IO.eprintln s!"MISMATCH {line}"
+    | none => bad := bad + 1; IO.eprintln s!"UNPARSED {line}"
+  IO.println s!"{lines.size} cases, {bad} failures"
+  return if bad == 0 && lines.size > 0 then 0 else 1

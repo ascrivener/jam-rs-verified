@@ -28,7 +28,7 @@ jobs:
           fi
 
   lean:
-    name: lake build + axiom check
+    name: lake build + axiom check + differential test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,3 +50,7 @@ jobs:
         run: lake build
       - name: Axiom check
         run: lake env lean AxiomCheck.lean
+      - name: Differential test (generated Lean vs compiled Rust)
+        run: |
+          cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
+          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
