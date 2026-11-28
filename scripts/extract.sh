@@ -16,6 +16,7 @@ source "$ROOT/tools/aeneas-pin"
 # crate directory : Lean module directory under lean/Generated : Aeneas namespace
 CRATES=(
   "crates/jam-codec:JamCodec:jam_codec"
+  "crates/jam-shuffle:JamShuffle:jam_shuffle"
 )
 
 BIN="$ROOT/tools/bin"

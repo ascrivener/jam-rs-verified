@@ -14,6 +14,7 @@ jam-lean) runs end to end in CI. Proved so far:
 | Rust (`crates/`) | jam-lean | Theorem (`lean/Refines/`) |
 |---|---|---|
 | `jam_codec::encode_fixed` | `JAM.Codec.fixed` ($\mathcal{E}_l$) | `Refines.JamCodec.encode_fixed_spec` |
+| `jam_shuffle::shuffle` | `JAM.Shuffle.shuffle` ($\mathcal{F}$, GP F.1) | `Refines.JamShuffle.shuffle_spec` |
 
 Each theorem says the function returns without panicking and appends exactly jam-lean's encoding,
 given only that the output vector does not outgrow `usize::MAX`. Next: the rest of the codec

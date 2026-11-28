@@ -11,4 +11,9 @@ name = "jam-difftest"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-shuffle",
 ]
+
+[[package]]
+name = "jam-shuffle"
+version = "0.0.0"
