@@ -153,6 +153,47 @@ fn work_digest_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     )
 }
 
+/// `refine_context <a> <n> <s> <b> <l> <t> <r> <p> <output>`, `p` the prerequisites as
+/// comma-separated hex (`-` if none), strictly ascending: `output` is the context's encoding.
+fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::{Encode, HashSet, RefineContext};
+    let np = (rng.next() % 5) as usize;
+    let mut hash = || -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
+    let (a, s, b, l, r) = (hash(), hash(), hash(), hash(), hash());
+    let mut p: Vec<[u8; 32]> = (0..np).map(|_| hash()).collect();
+    p.sort();
+    p.dedup();
+    let x = RefineContext {
+        anchor_hash: a,
+        anchor_slot: rng.next() as u32,
+        anchor_state_root: s,
+        anchor_acc_out_log: b,
+        lookup_anchor_hash: l,
+        lookup_anchor_slot: rng.next() as u32,
+        lookup_anchor_state_root: r,
+        prerequisites: HashSet::from_sorted(p).unwrap(),
+    };
+    let mut out = Vec::new();
+    x.encode(&mut out);
+    let ps = if x.prerequisites.as_slice().is_empty() {
+        "-".to_string()
+    } else {
+        x.prerequisites.as_slice().iter().map(|h| hex(h)).collect::<Vec<_>>().join(",")
+    };
+    writeln!(
+        w,
+        "refine_context {} {} {} {} {} {} {} {ps} {}",
+        hex(&a),
+        x.anchor_slot,
+        hex(&s),
+        hex(&b),
+        hex(&l),
+        x.lookup_anchor_slot,
+        hex(&r),
+        hex(&out)
+    )
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -209,6 +250,7 @@ fn main() -> io::Result<()> {
     }
     for _ in 0..n / 10 {
         work_digest_case(&mut w, &mut rng)?;
+        refine_context_case(&mut w, &mut rng)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;

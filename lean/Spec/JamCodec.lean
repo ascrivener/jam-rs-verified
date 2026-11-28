@@ -94,6 +94,22 @@ theorem varSeq_eq {α : Type} (e : α → List UInt8) (xs : List α) :
 /-- $\mathcal{E}(b) = b$ for an octet sequence. -/
 theorem blob_eq (b : ByteArray) : JAM.Codec.blob b = b.toList := rfl
 
+/-- $\mathcal{E}(\updownarrow s)$ for a set of hashes: its elements in ascending order, length-prefixed. -/
+theorem varHashSet_eq (s : JAM.OctetSet) : JAM.Codec.varHashSet s = JAM.Codec.varSeq id s.toList := rfl
+
+/-- Encoding the images of a sequence with `id` is encoding the sequence with the map. -/
+theorem varSeq_map {α : Type} (f : α → List UInt8) (xs : List α) :
+    JAM.Codec.varSeq id (xs.map f) = JAM.Codec.varSeq f xs := by
+  simp [JAM.Codec.varSeq]
+
+/-- $\mathcal{E}(x \in \mathbb{C}) = a \frown \mathcal{E}_4(n) \frown s \frown b \frown l \frown \mathcal{E}_4(t) \frown r \frown
+    \mathcal{E}(\updownarrow \mathbf{p})$. -/
+theorem refineContext_eq (x : JAM.RefineContext) :
+    x.encode = JAM.Codec.blob x.anchorHash ++ JAM.Codec.fixed 4 x.anchorSlot ++
+      JAM.Codec.blob x.anchorStateRoot ++ JAM.Codec.blob x.anchorAccOutLog ++
+      JAM.Codec.blob x.lookupAnchorHash ++ JAM.Codec.fixed 4 x.lookupAnchorSlot ++
+      JAM.Codec.blob x.lookupAnchorStateRoot ++ JAM.Codec.varHashSet x.prerequisites := rfl
+
 /-! ## Work results and digests (GP Appendix C) -/
 
 /-- $O(o) = \mathcal{E}(0) \frown \mathcal{E}(\updownarrow o)$ for an output `o`. -/
