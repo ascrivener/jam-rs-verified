@@ -10,6 +10,7 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
 - `lean/`: Lean project on Aeneas's toolchain. It requires jam-lean at a pinned commit and Aeneas
   at a pinned nightly.
   - `Generated/<Crate>/`: Aeneas output. Committed, never hand-edited.
+  - `Spec/<Crate>.lean`: characterisation lemmas about jam-lean's functions (e.g. `fixed_succ`).
   - `Bridge/`: lemmas relating Aeneas types to jam-lean's (U8 ↔ UInt8, Vec ↔ List, U64 ↔ Nat).
   - `Refines/<Crate>.lean`: theorems that each Rust function's translation equals jam-lean's
     definition.
@@ -27,6 +28,9 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
   only, so termination or `ok` results are proved where a theorem claims them. No `sorry` on main.
   Aeneas's own library internals (its axioms, `native_decide`, meta code) are trusted as tooling
   and must not appear in our theorems' axiom lists.
+- **Spec layer** (Adam, 2026-11-28). Refinement proofs use jam-lean only through characterisation
+  lemmas in `lean/Spec/`, stated and proved once; they never unfold jam-lean's definitions. A jam-lean
+  refactor then means re-proving only the `Spec` lemmas.
 - **Crypto stays a parameter.** Rust code takes cryptography through a trait. Theorems target
   jam-lean's parametric core `JAM.importBlockWith c`, or the component functions it is built from.
 - **Pins.** jam-lean and Aeneas are pinned. Aeneas, Charon and Lean bumps go together in one PR;
