@@ -132,6 +132,25 @@ theorem refineContext_eq (x : JAM.RefineContext) :
       JAM.Codec.blob x.lookupAnchorHash ++ JAM.Codec.fixed 4 x.lookupAnchorSlot ++
       JAM.Codec.blob x.lookupAnchorStateRoot ++ JAM.Codec.varHashSet x.prerequisites := rfl
 
+/-- $\mathcal{E}(\updownarrow d)$ for a dictionary of hashes: its entries in ascending key order, each key then
+    value, length-prefixed. -/
+theorem varHashDict_eq (d : JAM.OctetDict) :
+    JAM.Codec.varHashDict d = JAM.Codec.varSeq (fun p => p.1 ++ p.2) d.toList := rfl
+
+/-- $\mathcal{E}(s \in \mathbb{Y}) = p \frown \mathcal{E}_4(l) \frown u \frown \mathcal{E}_2(\text{shards}) \frown e \frown \mathcal{E}_2(n)$. -/
+theorem availabilitySpec_eq (s : JAM.AvailabilitySpec) :
+    s.encode = JAM.Codec.blob s.packageHash ++ JAM.Codec.fixed 4 s.bundleLength ++
+      JAM.Codec.blob s.erasureRoot ++ JAM.Codec.fixed 2 s.erasureShards ++
+      JAM.Codec.blob s.segmentRoot ++ JAM.Codec.fixed 2 s.segmentCount := rfl
+
+/-- $\mathcal{E}(r \in \mathbb{R}) = \mathcal{E}(\mathbf{s}) \frown \mathcal{E}(\mathbf{c}) \frown \mathcal{E}(c) \frown a \frown \mathcal{E}(g) \frown
+    \mathcal{E}(\updownarrow \mathbf{t}) \frown \mathcal{E}(\updownarrow \mathbf{l}) \frown \mathcal{E}(\updownarrow \mathbf{d})$. -/
+theorem workReport_eq (r : JAM.WorkReport) :
+    r.encode = r.spec.encode ++ r.context.encode ++ JAM.Codec.nat r.core ++
+      JAM.Codec.blob r.authorizerHash ++ JAM.Codec.nat r.authGasUsed ++ JAM.Codec.var r.authTrace ++
+      JAM.Codec.varHashDict r.segmentRootLookup ++ JAM.Codec.varSeq JAM.WorkDigest.encode r.digests :=
+  rfl
+
 /-! ## Work results and digests (GP Appendix C) -/
 
 /-- $O(o) = \mathcal{E}(0) \frown \mathcal{E}(\updownarrow o)$ for an output `o`. -/
