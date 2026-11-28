@@ -26,4 +26,39 @@ namespace jam_codec
 structure Encode (Self : Type _) where
   encode : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
 
+/-- [jam_codec::WorkError]
+    Source: 'crates/jam-codec/src/lib.rs', lines 162:0-169:1
+    Visibility: public -/
+@[discriminant isize]
+inductive WorkError where
+| OutOfGas : WorkError
+| Panic : WorkError
+| BadExports : WorkError
+| Oversize : WorkError
+| Bad : WorkError
+| Big : WorkError
+
+/-- [jam_codec::WorkResult]
+    Source: 'crates/jam-codec/src/lib.rs', lines 172:0-175:1
+    Visibility: public -/
+@[discriminant isize]
+inductive WorkResult where
+| Ok : alloc.vec.Vec Std.U8 → WorkResult
+| Err : WorkError → WorkResult
+
+/-- [jam_codec::WorkDigest]
+    Source: 'crates/jam-codec/src/lib.rs', lines 197:0-218:1
+    Visibility: public -/
+structure WorkDigest where
+  service : Std.U32
+  code_hash : Array Std.U8 32#usize
+  payload_hash : Array Std.U8 32#usize
+  gas_limit : Std.U64
+  result : WorkResult
+  gas_used : Std.U64
+  import_count : Std.U64
+  extrinsic_count : Std.U64
+  extrinsic_size : Std.U64
+  export_count : Std.U64
+
 end jam_codec
