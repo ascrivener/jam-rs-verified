@@ -47,6 +47,11 @@ def runCase (line : String) : Option Bool :=
     let r := jam_codec.encode_fixed ⟨BitVec.ofNat _ (← l.toNat?)⟩ ⟨BitVec.ofNat _ (← x.toNat?)⟩
       (← vecOf pre)
     pure (okBytes r == some out)
+  | ["encode_nat", x, pre, out] => do
+    let pre ← parseHex pre
+    let out ← parseHex out
+    let r := jam_codec.encode_nat ⟨BitVec.ofNat _ (← x.toNat?)⟩ (← vecOf pre)
+    pure (okBytes r == some out)
   | _ => none
 
 end DiffTest

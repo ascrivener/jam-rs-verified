@@ -48,6 +48,13 @@ fn encode_fixed_case(w: &mut impl Write, l: usize, x: u64, prefix: &[u8]) -> io:
     writeln!(w, "encode_fixed {l} {x} {} {}", hex(prefix), hex(&out))
 }
 
+/// `encode_nat <x> <prefix> <output>`: `output` is `prefix` after `encode_nat(x, _)`.
+fn encode_nat_case(w: &mut impl Write, x: u64, prefix: &[u8]) -> io::Result<()> {
+    let mut out = prefix.to_vec();
+    jam_codec::encode_nat(x, &mut out);
+    writeln!(w, "encode_nat {x} {} {}", hex(prefix), hex(&out))
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -63,6 +70,9 @@ fn main() -> io::Result<()> {
             encode_fixed_case(&mut w, l, x, &[])?;
         }
     }
+    for &x in &xs {
+        encode_nat_case(&mut w, x, &[])?;
+    }
     // Random lengths, values and non-empty prefixes.
     for _ in 0..n {
         let l = (rng.next() % 20) as usize;
@@ -70,6 +80,7 @@ fn main() -> io::Result<()> {
         let plen = (rng.next() % 4) as usize;
         let prefix: Vec<u8> = (0..plen).map(|_| rng.next() as u8).collect();
         encode_fixed_case(&mut w, l, x, &prefix)?;
+        encode_nat_case(&mut w, rng.spread(), &prefix)?;
     }
     w.flush()
 }
