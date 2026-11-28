@@ -840,4 +840,126 @@ theorem workReport_encode_refines (r : WorkReport)
   rw [h8p, h7p, h6p, h5p, h4, h3p, h2p, h1p]
   simp only [List.append_assoc]
 
+/-! ## Order checks of sets and dictionaries -/
+
+@[simp] theorem hashList_length (h : Std.Array U8 32#usize) : (hashList h).length = 32 := by
+  simp [hashList]
+
+theorem hashList_getElem (h : Std.Array U8 32#usize) (i : Nat) (hi : i < (hashList h).length) :
+    (hashList h)[i] = UInt8.ofNat (h.val[i]'(by simpa [hashList] using hi)).val := by
+  simp [hashList]
+
+/-- Loop of `hash_lt`: from index `i`, it says whether the hashes' remaining octets are in order. -/
+theorem hash_lt_loop_spec (a b : Std.Array U8 32#usize) (i : Usize) (hi : i.val ≤ 32) :
+    hash_lt_loop a b i ⦃ r =>
+      (r = true ↔ compare ((hashList a).drop i.val) ((hashList b).drop i.val) = .lt) ⦄ := by
+  unfold hash_lt_loop
+  split
+  · have hi32 : i.val < 32 := by scalar_tac
+    have hdrop : ∀ h : Std.Array U8 32#usize, (hashList h).drop i.val =
+        UInt8.ofNat (h.val[i.val]'(by scalar_tac)).val :: (hashList h).drop (i.val + 1) := by
+      intro h
+      rw [List.drop_eq_getElem_cons (by simp; omega), hashList_getElem]
+    step*
+    · have hne : i1 ≠ i2 := by simpa using ‹(i1 != i2) = true›
+      have hne' : UInt8.ofNat i1.val ≠ UInt8.ofNat i2.val := by
+        intro h; apply hne
+        have := (map_ofNat_inj [i1] [i2]).mp (by simpa using h)
+        simpa using this
+      rw [hdrop a, hdrop b, ← i1_post, ← i2_post, Spec.compare_cons_ne _ _ _ _ hne']
+      have h1 : (UInt8.ofNat i1.val).toNat = i1.val := by simp
+      have h2 : (UInt8.ofNat i2.val).toNat = i2.val := by simp
+      rw [h1, h2]; simp [UScalar.lt_equiv]
+    · have heq : i1 = i2 := by
+        by_contra h; exact ‹¬(i1 != i2) = true› (by simp [bne_iff_ne, h])
+      rw [‹r = true ↔ _›, hdrop a, hdrop b, ← i1_post, ← i2_post, heq, Spec.compare_cons_eq,
+        i3_post]
+  · have : i.val = 32 := by scalar_tac
+    simp [this]
+termination_by 32 - i.val
+decreasing_by scalar_decr_tac
+
+/-- `hash_lt a b` is jam-lean's order on octet sequences: `compare` of the hashes' octets is `.lt`. -/
+@[step]
+theorem hash_lt_spec (a b : Std.Array U8 32#usize) :
+    hash_lt a b ⦃ r => (r = true ↔ compare (hashList a) (hashList b) = .lt) ⦄ := by
+  have := hash_lt_loop_spec a b 0#usize (by simp)
+  simpa using this
+
+/-- Loop of `strictly_ascending`: from index `i ≥ 1`, it says whether every adjacent pair from
+    `(i - 1, i)` on is in order. -/
+theorem strictly_ascending_loop_spec (v : Slice (Std.Array U8 32#usize)) (i : Usize)
+    (hi : 1 ≤ i.val) :
+    strictly_ascending_loop v i ⦃ r => (r = true ↔ ∀ j (hj : j + 1 < v.val.length), i.val ≤ j + 1 →
+      compare (hashList v.val[j]) (hashList v.val[j + 1]) = .lt) ⦄ := by
+  unfold strictly_ascending_loop
+  dsimp only
+  split
+  · step*
+  · simp only [WP.spec_ok, true_iff]
+    intro j hj hij; scalar_tac
+termination_by v.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- `HashSet::from_sorted v` returns `Some v` exactly when `v` is strictly ascending in jam-lean's
+    order on octet sequences, and `None` otherwise. So every `HashSet` built through it satisfies the
+    `hsorted` precondition of `refineContext_encode_refines` and `workReport_encode_refines`. -/
+theorem hashSet_from_sorted_spec (v : alloc.vec.Vec (Std.Array U8 32#usize)) :
+    HashSet.from_sorted v ⦃ r =>
+      (∀ s, r = some s → s = v ∧ (v.val.map hashList).Pairwise (fun a b => compare a b = .lt)) ∧
+      (r = none → ¬ (v.val.map hashList).Pairwise (fun a b => compare a b = .lt)) ⦄ := by
+  unfold HashSet.from_sorted
+  have hd : (alloc.vec.Vec.deref v).val = v.val := by simp [alloc.vec.Vec.deref]
+  have hl := strictly_ascending_loop_spec (alloc.vec.Vec.deref v) 1#usize (by simp)
+  step with hl as ⟨b, hb⟩
+  split
+  · simp only [WP.spec_ok, Option.some.injEq, forall_eq', true_and, reduceCtorEq, false_implies,
+      and_true]
+    rw [← hd]
+    exact Spec.pairwise_of_adjacent hashList _ (fun j hj => (hb.mp ‹_›) j hj (by simp))
+  · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true, true_and]
+    intro _ hsort
+    rw [← hd] at hsort
+    exact ‹¬ b = true› (hb.mpr (fun j hj _ => Spec.adjacent_of_pairwise hashList _ hsort j hj))
+
+/-- Loop of `keys_strictly_ascending`: from index `i ≥ 1`, it says whether every adjacent pair of keys
+    from `(i - 1, i)` on is in order. -/
+theorem keys_strictly_ascending_loop_spec (v : Slice HashPair) (i : Usize) (hi : 1 ≤ i.val) :
+    keys_strictly_ascending_loop v i ⦃ r => (r = true ↔ ∀ j (hj : j + 1 < v.val.length),
+      i.val ≤ j + 1 → compare (hashList v.val[j].key) (hashList v.val[j + 1].key) = .lt) ⦄ := by
+  unfold keys_strictly_ascending_loop
+  dsimp only
+  split
+  · step*
+  · simp only [WP.spec_ok, true_iff]
+    intro j hj hij; scalar_tac
+termination_by v.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- `HashDict::from_sorted v` returns `Some v` exactly when `v`'s keys are strictly ascending in
+    jam-lean's order on octet sequences, and `None` otherwise. So every `HashDict` built through it
+    satisfies the `hkeys` precondition of `workReport_encode_refines`. -/
+theorem hashDict_from_sorted_spec (v : alloc.vec.Vec HashPair) :
+    HashDict.from_sorted v ⦃ r =>
+      (∀ s, r = some s → s = v ∧
+        (v.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt)) ∧
+      (r = none → ¬ (v.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt)) ⦄ := by
+  unfold HashDict.from_sorted
+  have hd : (alloc.vec.Vec.deref v).val = v.val := by simp [alloc.vec.Vec.deref]
+  have hkey : ∀ l : List HashPair, (l.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt) ↔
+      (l.map (fun p => hashList p.key)).Pairwise (fun a b => compare a b = .lt) := by
+    intro l; simp [List.pairwise_map, hashPair]
+  have hl := keys_strictly_ascending_loop_spec (alloc.vec.Vec.deref v) 1#usize (by simp)
+  step with hl as ⟨b, hb⟩
+  split
+  · simp only [WP.spec_ok, Option.some.injEq, forall_eq', true_and, reduceCtorEq, false_implies,
+      and_true]
+    rw [← hd, hkey]
+    exact Spec.pairwise_of_adjacent (fun p => hashList p.key) _ (fun j hj => (hb.mp ‹_›) j hj (by simp))
+  · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true, true_and]
+    intro _ hsort
+    rw [← hd, hkey] at hsort
+    exact ‹¬ b = true› (hb.mpr (fun j hj _ =>
+      Spec.adjacent_of_pairwise (fun p => hashList p.key) _ hsort j hj))
+
 end Refines.JamCodec

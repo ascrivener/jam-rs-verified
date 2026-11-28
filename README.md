@@ -20,10 +20,10 @@ CI. One line per crate; each crate's page lists its theorems, hypotheses and tes
 **Preconditions to discharge.** Every hypothesis of a theorem beyond "the output fits", with the
 theorems that carry it and how it is (or will be) discharged:
 
-| Hypothesis | Carried by | To be discharged by |
+| Hypothesis | Carried by | Status |
 |---|---|---|
-| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
-| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | the proved `WorkReport` decoder; and a proof that `HashDict::from_sorted` returns `Some` only on ascending keys |
+| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | **Discharged for every `HashSet` built through the API**: `Refines.JamCodec.hashSet_from_sorted_spec` proves that `HashSet::from_sorted v` returns `Some v` exactly when `v` is strictly ascending in jam-lean's order (`compare` on octet sequences; `hash_lt_spec` shows the Rust comparison is that unsigned lexicographic order), else `None`; `HashSet::empty` is trivially ascending. Still to come: the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis. |
+| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | **Discharged for every `HashDict` built through the API**: `Refines.JamCodec.hashDict_from_sorted_spec`, likewise on keys. Still to come: the proved `WorkReport` decoder. |
 | `Bridge.HashRefines` on the `Hasher` instance: its `hash256` returns `JAM.Blake2b.hash256` of every input, without panicking | `Refines.JamShuffle.seq_from_hash_spec`, `Refines.JamShuffle.shuffle_hash_spec` | the Blake2b implementation a node plugs in, which is trusted, not proved (see below). The hypothesis is satisfiable: `Bridge.hashRefines_model` gives an instance (jam-lean's own hash) and `Refines.JamShuffle.shuffle_hash_model` applies the theorem to it |
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires

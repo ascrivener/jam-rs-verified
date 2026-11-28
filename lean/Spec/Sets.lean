@@ -53,4 +53,51 @@ theorem toList_ofList_of_sorted_keys (l : List (List UInt8 × List UInt8))
   rw [Std.OrientedCmp.eq_swap (cmp := compare), hba] at hab
   simp at hab
 
+/-- The order of octet sequences is transitive. -/
+theorem compare_lt_trans {a b c : List UInt8} (hab : compare a b = .lt) (hbc : compare b c = .lt) :
+    compare a c = .lt :=
+  Std.TransCmp.lt_trans hab hbc
+
+/-- A list whose adjacent elements are strictly ascending is strictly ascending. -/
+theorem pairwise_of_adjacent {β : Type} (f : β → List UInt8) :
+    ∀ (l : List β), (∀ j (hj : j + 1 < l.length), compare (f l[j]) (f l[j + 1]) = .lt) →
+      (l.map f).Pairwise (fun a b => compare a b = .lt)
+  | [], _ => List.Pairwise.nil
+  | [_], _ => by simp
+  | x :: y :: rest, h => by
+    have hxy : compare (f x) (f y) = .lt := h 0 (by simp)
+    have ih := pairwise_of_adjacent f (y :: rest) (fun j hj => h (j + 1) (by simp at hj ⊢; omega))
+    refine List.Pairwise.cons ?_ ih
+    intro a ha
+    simp only [List.map_cons, List.mem_cons, List.mem_map] at ha
+    rcases ha with rfl | ⟨z, hz, rfl⟩
+    · exact hxy
+    · simp only [List.map_cons, List.pairwise_cons, List.mem_map] at ih
+      exact compare_lt_trans hxy (ih.1 _ ⟨z, hz, rfl⟩)
+
+/-- A strictly ascending list has strictly ascending adjacent elements. -/
+theorem adjacent_of_pairwise {β : Type} (f : β → List UInt8) (l : List β)
+    (h : (l.map f).Pairwise (fun a b => compare a b = .lt)) :
+    ∀ j (hj : j + 1 < l.length), compare (f l[j]) (f l[j + 1]) = .lt := by
+  intro j hj
+  rw [List.pairwise_iff_getElem] at h
+  have := h j (j + 1) (by simp; omega) (by simp; omega) (by omega)
+  simpa using this
+
+/-- Comparing octet sequences that agree at their first octet compares the rests. -/
+theorem compare_cons_eq (x : UInt8) (xs ys : List UInt8) :
+    compare (x :: xs) (x :: ys) = compare xs ys := by
+  simp [List.compare_cons_cons]
+
+/-- Comparing octet sequences that differ at their first octet: `.lt` iff that octet is smaller. -/
+theorem compare_cons_ne (x y : UInt8) (xs ys : List UInt8) (h : x ≠ y) :
+    compare (x :: xs) (y :: ys) = .lt ↔ x.toNat < y.toNat := by
+  rw [List.compare_cons_cons]
+  rcases hc : compare x y with _ | _ | _
+  · simp [Ordering.then]; exact (UInt8.lt_iff_toNat_lt).mp (Std.compare_eq_lt.mp hc)
+  · exact absurd (Std.LawfulEqCmp.eq_of_compare hc) h
+  · simp [Ordering.then]
+    have : y < x := Std.compare_eq_gt.mp hc
+    exact Nat.le_of_lt ((UInt8.lt_iff_toNat_lt).mp this)
+
 end Spec
