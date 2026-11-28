@@ -6,5 +6,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
+blake2 = "=0.10.6"
 jam-codec = { path = "../jam-codec" }
 jam-shuffle = { path = "../jam-shuffle" }

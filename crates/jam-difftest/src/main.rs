@@ -90,6 +90,28 @@ fn encode_var_seq_u32_case(w: &mut impl Write, xs: &[u32], prefix: &[u8]) -> io:
     writeln!(w, "encode_var_seq_u32 {list} {} {}", hex(prefix), hex(&out))
 }
 
+/// Blake2b-256 from the `blake2` crate, as the hash parameter of `jam_shuffle`.
+struct Blake2b256;
+impl jam_shuffle::Hasher for Blake2b256 {
+    fn hash256(m: &[u8]) -> [u8; 32] {
+        use blake2::Digest;
+        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
+    }
+}
+
+/// `seq_from_hash <l> <h> <output>`: `output` is `seq_from_hash::<Blake2b256>(l, h)`.
+fn seq_from_hash_case(w: &mut impl Write, l: usize, h: &[u8]) -> io::Result<()> {
+    let out = jam_shuffle::seq_from_hash::<Blake2b256>(l, h);
+    writeln!(w, "seq_from_hash {l} {} {}", hex(h), nums(&out))
+}
+
+/// `shuffle_hash <n> <h> <output>`: `output` is `shuffle_hash::<_, Blake2b256>([0, …, n−1], h)`.
+fn shuffle_hash_case(w: &mut impl Write, n: usize, h: &[u8]) -> io::Result<()> {
+    let s: Vec<u32> = (0..n as u32).collect();
+    let out = jam_shuffle::shuffle_hash::<u32, Blake2b256>(s, h);
+    writeln!(w, "shuffle_hash {n} {} {}", hex(h), nums(&out))
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -152,6 +174,19 @@ fn main() -> io::Result<()> {
             })
             .collect();
         shuffle_case(&mut w, &s, &r)?;
+    }
+
+    // F.3 with Blake2b-256 (checked on the Lean side against jam-lean's own Blake2b): hashes of
+    // length 0..=40 (32 is the paper's), sequence lengths across several 8-element blocks.
+    for _ in 0..n / 100 {
+        let hlen = match rng.next() % 3 {
+            0 => 32,
+            _ => (rng.next() % 41) as usize,
+        };
+        let h: Vec<u8> = (0..hlen).map(|_| rng.next() as u8).collect();
+        let len = (rng.next() % 50) as usize;
+        seq_from_hash_case(&mut w, len, &h)?;
+        shuffle_hash_case(&mut w, len, &h)?;
     }
     w.flush()
 }

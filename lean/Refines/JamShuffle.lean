@@ -9,7 +9,11 @@ The proofs use jam-lean only through the characterisation lemmas of `Spec/JamShu
 `shuffle_spec` states that `crates/jam-shuffle`'s `shuffle`, as translated by Aeneas, returns
 without panicking and equals jam-lean's $\mathcal{F}$, with no hypotheses. The Rust entropy is a
 `u32` slice (what $\mathcal{Q}_l$ produces, GP eq. F.3), so the theorem covers jam-lean's
-$\mathcal{F}(\mathbf{s}, \mathbf{r})$ for every $\mathbf{r}$ with entries below $2^{32}$. -/
+$\mathcal{F}(\mathbf{s}, \mathbf{r})$ for every $\mathbf{r}$ with entries below $2^{32}$.
+
+`seq_from_hash_spec` and `shuffle_hash_spec` (GP eq. F.3) take the hash as a parameter: they hold for
+every Rust `Hasher` instance satisfying `HashRefines` (its `hash256` returns `JAM.Blake2b.hash256` of
+its input, without panicking), given `|h| + 4 ≤ usize::MAX`. -/
 
 open Aeneas Aeneas.Std Result
 
