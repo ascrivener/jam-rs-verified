@@ -50,4 +50,44 @@ def encode_fixed
   := do
   encode_fixed_loop l out x 0#usize
 
+/-- [jam_codec::encode_nat]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1:0-30:5
+    Visibility: public -/
+@[rust_loop]
+def encode_nat_loop (x : Std.U64) (l : Std.Usize) : Result Std.Usize := do
+  if l < 8#usize
+  then
+    let i ← l + 1#usize
+    let i1 ← 7#usize * i
+    let i2 ← 1#u64 <<< i1
+    if x >= i2
+    then encode_nat_loop x i
+    else ok l
+  else ok l
+partial_fixpoint
+
+/-- [jam_codec::encode_nat]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 26:0-39:1
+    Visibility: public -/
+def encode_nat
+  (x : Std.U64) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let l ← encode_nat_loop x 0#usize
+  if l = 8#usize
+  then let out1 ← alloc.vec.Vec.push out 255#u8
+       encode_fixed 8#usize x out1
+  else
+    let i ← 256#u64 >>> l
+    let i1 ← 256#u64 - i
+    let i2 ← 8#usize * l
+    let i3 ← x >>> i2
+    let «prefix» ← i1 + i3
+    let i4 ← lift (UScalar.cast .U8 «prefix»)
+    let out1 ← alloc.vec.Vec.push out i4
+    let i5 ← 1#u64 <<< i2
+    let i6 ← i5 - 1#u64
+    let i7 ← lift (x &&& i6)
+    encode_fixed l i7 out1
+
 end jam_codec
