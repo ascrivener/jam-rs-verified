@@ -13,6 +13,8 @@
 use std::fmt::Write as _;
 use std::io::{self, BufWriter, Write};
 
+mod pvm;
+
 /// A fixed-seed 64-bit LCG (Knuth's MMIX constants), so the cases are reproducible.
 struct Lcg(u64);
 impl Lcg {
@@ -419,5 +421,6 @@ fn main() -> io::Result<()> {
             .collect();
         shuffle_case(&mut w, &s, &r)?;
     }
+    pvm::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
