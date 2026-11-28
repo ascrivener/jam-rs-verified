@@ -1,17 +1,16 @@
 import Aeneas
 import Spec.ByteArray
+import Bridge.Hash
 
 /-! # Octet strings: Aeneas `u8` lists ↔ jam-lean `ByteArray`
 
 jam-lean's shuffle hashes `ByteArray`s; the Rust works on `&[u8]`, `Vec<u8>` and `[u8; 32]`, which
-Aeneas models through `List U8`. `byteArr` reads such a list as a `ByteArray`, octet by octet. -/
+Aeneas models through `List U8`; `Bridge.byteArr` (`Bridge/Hash.lean`) reads such a list as a
+`ByteArray`, octet by octet. These are the lemmas about it the shuffle proofs need. -/
 
 open Aeneas Aeneas.Std
 
 namespace Bridge
-
-/-- The octets of an Aeneas `u8` list, as a `ByteArray`. -/
-def byteArr (v : List U8) : ByteArray := ⟨(v.map (fun b => UInt8.ofNat b.val)).toArray⟩
 
 /-- Appending octet strings. -/
 theorem byteArr_append (a b : List U8) :

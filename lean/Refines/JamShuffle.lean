@@ -12,8 +12,9 @@ without panicking and equals jam-lean's $\mathcal{F}$, with no hypotheses. The R
 $\mathcal{F}(\mathbf{s}, \mathbf{r})$ for every $\mathbf{r}$ with entries below $2^{32}$.
 
 `seq_from_hash_spec` and `shuffle_hash_spec` (GP eq. F.3) take the hash as a parameter: they hold for
-every Rust `Hasher` instance satisfying `HashRefines` (its `hash256` returns `JAM.Blake2b.hash256` of
-its input, without panicking), given `|h| + 4 ≤ usize::MAX`. -/
+every Rust `Hasher` instance whose `hash256` satisfies `Bridge.HashRefines` (`Bridge/Hash.lean`: it
+returns `JAM.Blake2b.hash256` of its input, without panicking; `Bridge.hashRefines_model` shows this
+hypothesis is satisfiable), given `|h| + 4 ≤ usize::MAX`. -/
 
 open Aeneas Aeneas.Std Result
 
@@ -90,13 +91,7 @@ theorem shuffle_spec {T : Type} (inst : core.marker.Copy T) (s : alloc.vec.Vec T
 
 open Bridge
 
-/-- The hypothesis on the hash parameter: the Rust `Hasher` instance returns, on every input,
-    exactly jam-lean's $\mathcal{H}$ = `JAM.Blake2b.hash256` (and never panics). -/
-def HashRefines {H : Type} (inst : Hasher H) : Prop :=
-  ∀ m : Slice U8, ∃ b, inst.hash256 m = ok b ∧
-    byteArr b.val = JAM.Blake2b.hash256 (byteArr m.val)
-
-theorem hash256_spec {H : Type} {inst : Hasher H} (hH : HashRefines inst) (m : Slice U8) :
+theorem hash256_spec {H : Type} {inst : Hasher H} (hH : HashRefines inst.hash256) (m : Slice U8) :
     inst.hash256 m ⦃ b => byteArr b.val = JAM.Blake2b.hash256 (byteArr m.val) ⦄ := by
   obtain ⟨b, hb, hbv⟩ := hH m
   simp [hb, hbv]
@@ -128,7 +123,7 @@ set_option maxRecDepth 8192 in
 /-- Loop of `seq_from_hash`: from index `i`, the loop appends elements $i, \ldots, l-1$ of
     $\mathcal{Q}_l(h)$. The hypothesis on `h`'s length rules out the message `h ⌢ ℰ₄(…)` outgrowing
     `usize::MAX`. -/
-theorem seq_from_hash_loop_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst)
+theorem seq_from_hash_loop_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst.hash256)
     (l : Usize) (h : Slice U8) (out : alloc.vec.Vec U32) (i : Usize)
     (hh : h.length + 4 ≤ Usize.max) (hout : out.length + (l.val - i.val) ≤ Usize.max) :
     seq_from_hash_loop0 inst l h out i ⦃ out' =>
@@ -181,7 +176,7 @@ decreasing_by scalar_decr_tac
 /-- $\mathcal{Q}_l$ (GP eq. F.3): for any hash parameter equal to jam-lean's $\mathcal{H}$, the Rust
     `seq_from_hash l h` returns exactly `JAM.Shuffle.seqFromHash l h`. The only hypothesis besides
     the hash's is that `h ⌢ ℰ₄(…)` fits in a `Vec` (`|h| + 4 ≤ usize::MAX`). -/
-theorem seq_from_hash_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst)
+theorem seq_from_hash_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst.hash256)
     (l : Usize) (h : Slice U8) (hh : h.length + 4 ≤ Usize.max) :
     seq_from_hash inst l h ⦃ r =>
       r.val.map (·.val) = JAM.Shuffle.seqFromHash l.val (byteArr h.val) ⦄ := by
@@ -194,7 +189,7 @@ theorem seq_from_hash_spec {H : Type} (inst : Hasher H) (hH : HashRefines inst)
     $\mathcal{H}$, the Rust `shuffle_hash s h` returns exactly `JAM.Shuffle.shuffleHash s h`, for
     every `Copy` element type. The only hypothesis besides the hash's is `|h| + 4 ≤ usize::MAX`. -/
 theorem shuffle_hash_spec {T H : Type} (cinst : core.marker.Copy T) (inst : Hasher H)
-    (hH : HashRefines inst) (s : alloc.vec.Vec T) (h : Slice U8)
+    (hH : HashRefines inst.hash256) (s : alloc.vec.Vec T) (h : Slice U8)
     (hh : h.length + 4 ≤ Usize.max) :
     shuffle_hash cinst inst s h ⦃ out =>
       out.val = JAM.Shuffle.shuffleHash s.val (byteArr h.val) ⦄ := by
@@ -204,5 +199,13 @@ theorem shuffle_hash_spec {T H : Type} (cinst : core.marker.Copy T) (inst : Hash
   rw [hout, Spec.Shuffle.shuffleHash_eq]
   have hderef : (r.deref).val = r.val := by simp [alloc.vec.Vec.deref]
   simp only [nats, hderef, hr, alloc.vec.Vec.len_val]
+
+/-- The hash hypothesis of `shuffle_hash_spec` is satisfiable: with `Bridge.model` (jam-lean's own
+    $\mathcal{H}$) as the `Hasher`, the theorem applies. -/
+theorem shuffle_hash_model {T : Type} (cinst : core.marker.Copy T) (s : alloc.vec.Vec T)
+    (h : Slice U8) (hh : h.length + 4 ≤ Usize.max) :
+    shuffle_hash cinst (⟨Bridge.model⟩ : Hasher Unit) s h ⦃ out =>
+      out.val = JAM.Shuffle.shuffleHash s.val (byteArr h.val) ⦄ :=
+  shuffle_hash_spec cinst ⟨Bridge.model⟩ Bridge.hashRefines_model s h hh
 
 end Refines.JamShuffle
