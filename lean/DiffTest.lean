@@ -32,6 +32,17 @@ def vecOf (bs : List Nat) : Option (alloc.vec.Vec U8) :=
   let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
   if h : l.length ≤ Usize.max then some (alloc.vec.Vec.from l h) else none
 
+/-- An Aeneas `u8` slice holding `bs`; `none` if it would be longer than `usize::MAX`. -/
+def sliceOf (bs : List Nat) : Option (Slice U8) :=
+  let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
+  if h : l.length ≤ Usize.max then some (Slice.from l h) else none
+
+/-- A comma-separated list of `u32`s as an Aeneas slice (`-` is empty). -/
+def u32SliceOf (s : String) : Option (Slice U32) := do
+  let ns ← if s == "-" then some [] else (s.splitOn ",").mapM String.toNat?
+  let l := ns.map (fun n => (⟨BitVec.ofNat 32 n⟩ : U32))
+  if h : l.length ≤ Usize.max then some (Slice.from l h) else none
+
 /-- The octets of an `ok` result; `none` for a panic or divergence. -/
 def okBytes (r : Result (alloc.vec.Vec U8)) : Option (List Nat) :=
   match r.match with
@@ -51,6 +62,16 @@ def runCase (line : String) : Option Bool :=
     let pre ← parseHex pre
     let out ← parseHex out
     let r := jam_codec.encode_nat ⟨BitVec.ofNat _ (← x.toNat?)⟩ (← vecOf pre)
+    pure (okBytes r == some out)
+  | ["encode_var", b, pre, out] => do
+    let b ← parseHex b
+    let pre ← parseHex pre
+    let out ← parseHex out
+    pure (okBytes (jam_codec.encode_var (← sliceOf b) (← vecOf pre)) == some out)
+  | ["encode_var_seq_u32", xs, pre, out] => do
+    let pre ← parseHex pre
+    let out ← parseHex out
+    let r := jam_codec.encode_var_seq jam_codec.U32.Insts.Jam_codecEncode (← u32SliceOf xs) (← vecOf pre)
     pure (okBytes r == some out)
   | _ => none
 

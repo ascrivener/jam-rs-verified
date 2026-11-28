@@ -60,4 +60,33 @@ theorem nat_of_ge (x : Nat) (h : 2 ^ 56 ≤ x) : JAM.Codec.nat x = 255 :: JAM.Co
   have := find_band_none x h
   simp only [show x ≠ 0 by omega, ite_false, this, JAM.Codec.fixed]
 
+/-- $|\mathcal{E}(x)| \le 9$. -/
+theorem length_nat_le (x : Nat) : (JAM.Codec.nat x).length ≤ 9 := by
+  unfold JAM.Codec.nat PVM.Blob.encodeNat
+  split
+  · simp
+  · split
+    · rename_i l hl
+      have : l < 8 := by simpa using List.mem_of_find?_eq_some hl
+      have := length_fixed l (x % 2 ^ (8 * l))
+      simp only [JAM.Codec.fixed] at this
+      simp [this]; omega
+    · have := length_fixed 8 x
+      simp only [JAM.Codec.fixed] at this
+      simp [this]
+
+/-- $\mathcal{E}(\updownarrow b) = \mathcal{E}(|b|) \frown b$. -/
+theorem var_eq (b : ByteArray) : JAM.Codec.var b = JAM.Codec.nat b.size ++ b.toList := rfl
+
+/-- $\mathcal{E}([]) = []$. -/
+theorem seq_nil {α : Type} (e : α → List UInt8) : JAM.Codec.seq e [] = [] := rfl
+
+/-- $\mathcal{E}([x] \frown xs) = \mathcal{E}(x) \frown \mathcal{E}(xs)$. -/
+theorem seq_cons {α : Type} (e : α → List UInt8) (x : α) (xs : List α) :
+    JAM.Codec.seq e (x :: xs) = e x ++ JAM.Codec.seq e xs := rfl
+
+/-- $\mathcal{E}(\updownarrow xs) = \mathcal{E}(|xs|) \frown \mathcal{E}(xs)$. -/
+theorem varSeq_eq {α : Type} (e : α → List UInt8) (xs : List α) :
+    JAM.Codec.varSeq e xs = JAM.Codec.nat xs.length ++ JAM.Codec.seq e xs := rfl
+
 end Spec.Codec
