@@ -99,6 +99,60 @@ fn decode_nat_case(w: &mut impl Write, bs: &[u8], pos: usize) -> io::Result<()> 
     writeln!(w, "decode_nat {} {pos} {r}", hex(bs))
 }
 
+/// `work_digest <service> <code_hash> <payload_hash> <gas_limit> <result> <gas_used> <imports>
+/// <extrinsic_count> <extrinsic_size> <exports> <output>`, `result` being `ok:<hex>` or `err:<1..6>`:
+/// `output` is the encoding of that digest.
+fn work_digest_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::{Encode, WorkDigest, WorkError, WorkResult};
+    let mut hash = || -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
+    let code_hash = hash();
+    let payload_hash = hash();
+    let k = rng.next() % 7;
+    let (result, rtext) = if k == 0 {
+        let o: Vec<u8> = (0..(rng.next() % 300) as usize).map(|_| rng.next() as u8).collect();
+        let t = format!("ok:{}", hex(&o));
+        (WorkResult::Ok(o), t)
+    } else {
+        let e = match k {
+            1 => WorkError::OutOfGas,
+            2 => WorkError::Panic,
+            3 => WorkError::BadExports,
+            4 => WorkError::Oversize,
+            5 => WorkError::Bad,
+            _ => WorkError::Big,
+        };
+        (WorkResult::Err(e), format!("err:{k}"))
+    };
+    let d = WorkDigest {
+        service: rng.next() as u32,
+        code_hash,
+        payload_hash,
+        gas_limit: rng.next(),
+        result,
+        gas_used: rng.spread(),
+        import_count: rng.spread(),
+        extrinsic_count: rng.spread(),
+        extrinsic_size: rng.spread(),
+        export_count: rng.spread(),
+    };
+    let mut out = Vec::new();
+    d.encode(&mut out);
+    writeln!(
+        w,
+        "work_digest {} {} {} {} {rtext} {} {} {} {} {} {}",
+        d.service,
+        hex(&d.code_hash),
+        hex(&d.payload_hash),
+        d.gas_limit,
+        d.gas_used,
+        d.import_count,
+        d.extrinsic_count,
+        d.extrinsic_size,
+        d.export_count,
+        hex(&out)
+    )
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -152,6 +206,9 @@ fn main() -> io::Result<()> {
         decode_nat_case(&mut w, &bs, pos)?;
         let junk: Vec<u8> = (0..(rng.next() % 11) as usize).map(|_| rng.next() as u8).collect();
         decode_nat_case(&mut w, &junk, 0)?;
+    }
+    for _ in 0..n / 10 {
+        work_digest_case(&mut w, &mut rng)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;

@@ -17,3 +17,10 @@ dependencies = [
 [[package]]
 name = "jam-shuffle"
 version = "0.0.0"
+
+[[package]]
+name = "jam-vectors"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+]

@@ -44,6 +44,23 @@ def u32SliceOf (s : String) : Option (Slice U32) := do
   let l := ns.map (fun n => (⟨BitVec.ofNat 32 n⟩ : U32))
   if h : l.length ≤ Usize.max then some (Slice.from l h) else none
 
+/-- An Aeneas `u8` array of length 32 holding `bs`, if `bs` has 32 octets. -/
+def hashOf (bs : List Nat) : Option (Std.Array U8 32#usize) :=
+  let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
+  if h : l.length = (32#usize).val then some (.from l h) else none
+
+/-- A work result from `ok:<hex>` or `err:<1..6>`. -/
+def workResultOf (s : String) : Option jam_codec.WorkResult :=
+  match s.splitOn ":" with
+  | ["ok", o] => do pure (.Ok (← vecOf (← parseHex o)))
+  | ["err", "1"] => some (.Err .OutOfGas)
+  | ["err", "2"] => some (.Err .Panic)
+  | ["err", "3"] => some (.Err .BadExports)
+  | ["err", "4"] => some (.Err .Oversize)
+  | ["err", "5"] => some (.Err .Bad)
+  | ["err", "6"] => some (.Err .Big)
+  | _ => none
+
 /-- The octets of an `ok` result; `none` for a panic or divergence. -/
 def okBytes (r : Result (alloc.vec.Vec U8)) : Option (List Nat) :=
   match r.match with
@@ -114,6 +131,16 @@ def runCase (line : String) : Option Bool :=
     match r.match with
     | .ok v => pure (v.map (fun p => (p.1.val, p.2.val)) == expected)
     | _ => pure false
+  | ["work_digest", s, c, y, g, l, u, i, x, z, e, out] => do
+    let n (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
+    let d : jam_codec.WorkDigest := {
+      service := ⟨BitVec.ofNat _ (← s.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
+      payload_hash := ← hashOf (← parseHex y), gas_limit := ← n g, result := ← workResultOf l,
+      gas_used := ← n u, import_count := ← n i, extrinsic_count := ← n x,
+      extrinsic_size := ← n z, export_count := ← n e }
+    let out ← parseHex out
+    pure (okBytes (jam_codec.WorkDigest.Insts.Jam_codecEncode.encode d (alloc.vec.Vec.new U8)) ==
+      some out)
   | _ => none
 
 end DiffTest

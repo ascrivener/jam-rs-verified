@@ -149,6 +149,91 @@ pub fn decode_nat(bs: &[u8], pos: usize) -> Option<(u64, usize)> {
     Some((x, pos + 1 + n))
 }
 
+/// A 32-octet hash $\mathbb{H}$.
+pub type Hash = [u8; 32];
+
+/// Appends a hash: $\mathcal{E}(h) = h$ for an octet sequence (GP (C), trivial encodings).
+pub fn encode_hash(h: &Hash, out: &mut Vec<u8>) {
+    out.extend_from_slice(h);
+}
+
+/// The error outcomes of refinement $\mathbb{E}$ (GP eq. `workerror`): $\infty$, panic, bad exports,
+/// oversize, BAD, BIG.
+pub enum WorkError {
+    OutOfGas,
+    Panic,
+    BadExports,
+    Oversize,
+    Bad,
+    Big,
+}
+
+/// A work result $\mathbb{B} \cup \mathbb{E}$: the output octets, or an error.
+pub enum WorkResult {
+    Ok(Vec<u8>),
+    Err(WorkError),
+}
+
+impl Encode for WorkResult {
+    /// $\mathcal{E}$ of a work result (GP Appendix C, `O`): $0 \frown \mathcal{E}(\updownarrow o)$ for output `o`,
+    /// otherwise the error's discriminator 1 to 6.
+    fn encode(&self, out: &mut Vec<u8>) {
+        match self {
+            WorkResult::Ok(o) => {
+                encode_nat(0, out);
+                encode_var(o, out);
+            }
+            WorkResult::Err(WorkError::OutOfGas) => encode_nat(1, out),
+            WorkResult::Err(WorkError::Panic) => encode_nat(2, out),
+            WorkResult::Err(WorkError::BadExports) => encode_nat(3, out),
+            WorkResult::Err(WorkError::Oversize) => encode_nat(4, out),
+            WorkResult::Err(WorkError::Bad) => encode_nat(5, out),
+            WorkResult::Err(WorkError::Big) => encode_nat(6, out),
+        }
+    }
+}
+
+/// A work digest $\mathbb{D}$ (GP eq. `workdigest`).
+pub struct WorkDigest {
+    /// $s$, the service.
+    pub service: u32,
+    /// $c$, the code hash.
+    pub code_hash: Hash,
+    /// $y$, the payload hash.
+    pub payload_hash: Hash,
+    /// $g$, the accumulate gas limit.
+    pub gas_limit: u64,
+    /// $\mathbf{l}$, the result.
+    pub result: WorkResult,
+    /// $u$, gas used in refine.
+    pub gas_used: u64,
+    /// $i$, segments imported.
+    pub import_count: u64,
+    /// $x$, extrinsics used.
+    pub extrinsic_count: u64,
+    /// $z$, total extrinsic size.
+    pub extrinsic_size: u64,
+    /// $e$, segments exported.
+    pub export_count: u64,
+}
+
+impl Encode for WorkDigest {
+    /// $\mathcal{E}$ of a work digest (GP Appendix C): $\mathcal{E}_4(s) \frown c \frown y \frown \mathcal{E}_8(g) \frown
+    /// O(\mathbf{l}) \frown \mathcal{E}(u) \frown \mathcal{E}(i) \frown \mathcal{E}(x) \frown \mathcal{E}(z) \frown \mathcal{E}(e)$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_fixed(4, self.service as u64, out);
+        encode_hash(&self.code_hash, out);
+        encode_hash(&self.payload_hash, out);
+        encode_fixed(8, self.gas_limit, out);
+        self.result.encode(out);
+        encode_nat(self.gas_used, out);
+        encode_nat(self.import_count, out);
+        encode_nat(self.extrinsic_count, out);
+        encode_nat(self.extrinsic_size, out);
+        encode_nat(self.export_count, out);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
