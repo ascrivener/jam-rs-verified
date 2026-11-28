@@ -48,6 +48,11 @@ def hashOf (bs : List Nat) : Option (Std.Array U8 32#usize) :=
   let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
   if h : l.length = (32#usize).val then some (.from l h) else none
 
+/-- A comma-separated list of hashes (`-` if empty) as an Aeneas vector. -/
+def hashVecOf (s : String) : Option (alloc.vec.Vec (Std.Array U8 32#usize)) := do
+  let hs ← if s == "-" then some [] else (s.splitOn ",").mapM (fun t => do hashOf (← parseHex t))
+  if h : hs.length ≤ Usize.max then some (alloc.vec.Vec.from hs h) else none
+
 /-- A work result from `ok:<hex>` or `err:<1..6>`. -/
 def workResultOf (s : String) : Option jam_codec.WorkResult :=
   match s.splitOn ":" with
@@ -110,6 +115,16 @@ def runCase (line : String) : Option Bool :=
       extrinsic_size := ← n z, export_count := ← n e }
     let out ← parseHex out
     pure (okBytes (jam_codec.WorkDigest.Insts.Jam_codecEncode.encode d (alloc.vec.Vec.new U8)) ==
+      some out)
+  | ["refine_context", a, n, s, b, l, t, r, p, out] => do
+    let x : jam_codec.RefineContext := {
+      anchor_hash := ← hashOf (← parseHex a), anchor_slot := ⟨BitVec.ofNat _ (← n.toNat?)⟩,
+      anchor_state_root := ← hashOf (← parseHex s), anchor_acc_out_log := ← hashOf (← parseHex b),
+      lookup_anchor_hash := ← hashOf (← parseHex l),
+      lookup_anchor_slot := ⟨BitVec.ofNat _ (← t.toNat?)⟩,
+      lookup_anchor_state_root := ← hashOf (← parseHex r), prerequisites := ← hashVecOf p }
+    let out ← parseHex out
+    pure (okBytes (jam_codec.RefineContext.Insts.Jam_codecEncode.encode x (alloc.vec.Vec.new U8)) ==
       some out)
   | _ => none
 

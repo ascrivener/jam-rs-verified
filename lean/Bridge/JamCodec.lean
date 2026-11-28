@@ -29,6 +29,24 @@ def vblob (v : alloc.vec.Vec Std.U8) : ByteArray := ⟨(bytes v).toArray⟩
 @[simp] theorem vblob_size (v : alloc.vec.Vec Std.U8) : (vblob v).size = v.val.length := by
   simp [vblob, ByteArray.size]
 
+/-- A hash's octets, as an element of jam-lean's sets of octet sequences. -/
+def hashList (h : Std.Array Std.U8 32#usize) : List UInt8 := (ablob h).toList
+
+/-- A Rust set of hashes (a strictly ascending `Vec<Hash>`) as jam-lean's `OctetSet`. -/
+def hashSet (v : alloc.vec.Vec (Std.Array Std.U8 32#usize)) : JAM.OctetSet :=
+  Std.ExtTreeSet.ofList (v.val.map hashList)
+
+/-- A Rust `RefineContext` as jam-lean's $\mathbb{C}$. -/
+def refineContext (x : jam_codec.RefineContext) : JAM.RefineContext where
+  anchorHash := ablob x.anchor_hash
+  anchorSlot := x.anchor_slot.val
+  anchorStateRoot := ablob x.anchor_state_root
+  anchorAccOutLog := ablob x.anchor_acc_out_log
+  lookupAnchorHash := ablob x.lookup_anchor_hash
+  lookupAnchorSlot := x.lookup_anchor_slot.val
+  lookupAnchorStateRoot := ablob x.lookup_anchor_state_root
+  prerequisites := hashSet x.prerequisites
+
 /-- A Rust `WorkError` as jam-lean's $\mathbb{E}$. -/
 def workError : jam_codec.WorkError → JAM.WorkError
   | .OutOfGas => .outOfGas

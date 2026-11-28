@@ -1,6 +1,7 @@
 import Generated.JamCodec.Funs
 import Bridge.Bytes
 import Bridge.JamCodec
+import Spec.Sets
 import Spec.JamCodec
 
 /-! # The Rust codec refines jam-lean's (GP v0.8.1 Appendix C)
@@ -16,6 +17,12 @@ open Aeneas Aeneas.Std Result
 namespace Refines.JamCodec
 
 open jam_codec Bridge
+
+/-- The length of the output after an append. -/
+theorem bytes_length_of {out out' : alloc.vec.Vec U8} {l : List UInt8}
+    (h : bytes out' = bytes out ++ l) : out'.val.length = out.val.length + l.length := by
+  have := congrArg List.length h
+  simpa [bytes_def] using this
 
 /-- Loop of `encode_fixed`: from counter `i` and remaining value `v`, the loop appends
     $\mathcal{E}_{l-i}(v)$. -/
@@ -238,6 +245,27 @@ theorem encode_var_seq_spec {T : Type} (inst : Encode T) (e : T → List UInt8)
   have h2 := encode_seq_spec inst e he xs out1 (by omega)
   step with h2 as ⟨out2, h2post⟩
   rw [h2post, out1_post, hi1, Spec.Codec.varSeq_eq, List.append_assoc]
+
+/-- $\mathcal{E}(\updownarrow[x_0, x_1, \dots])$, assuming only that the encoding fits: if the `Encode`
+    instance refines `e`, `encode_var_seq xs out` appends exactly `JAM.Codec.varSeq e xs`. -/
+theorem encode_var_seq_spec_fit {T : Type} (inst : Encode T) (e : T → List UInt8)
+    (he : EncodeRefines inst e) (xs : Slice T) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.varSeq e xs.val).length ≤ Usize.max) :
+    encode_var_seq inst xs out ⦃ out' => bytes out' = bytes out ++ JAM.Codec.varSeq e xs.val ⦄ := by
+  unfold encode_var_seq
+  rw [Spec.Codec.varSeq_eq] at hlen ⊢
+  simp only [List.length_append] at hlen
+  step as ⟨i1, i1_post⟩
+  have hi1 : i1.val = xs.val.length := by
+    rw [i1_post, UScalar.cast_val_eq, Slice.len_val]
+    exact Nat.mod_eq_of_lt (by simpa [UScalarTy.numBits] using slice_len_lt xs)
+  have h1 := encode_nat_spec_fit i1 out (by rw [hi1]; omega)
+  step with h1 as ⟨out1, h1post⟩
+  rw [hi1] at h1post
+  have hl1 := bytes_length_of h1post
+  have h2 := encode_seq_spec inst e he xs out1 (by omega)
+  step with h2 as ⟨out2, h2post⟩
+  rw [h2post, h1post, List.append_assoc]
 
 /-- The `u32` instance of `Encode` refines $\mathcal{E}_4$. -/
 theorem u32_encode_refines :
@@ -539,12 +567,6 @@ theorem workResult_encode_refines :
 theorem blob_ablob_length (h : Std.Array U8 32#usize) : (JAM.Codec.blob (ablob h)).length = 32 := by
   simp [Spec.Codec.blob_eq]
 
-/-- The length of the output after an append. -/
-theorem bytes_length_of {out out' : alloc.vec.Vec U8} {l : List UInt8}
-    (h : bytes out' = bytes out ++ l) : out'.val.length = out.val.length + l.length := by
-  have := congrArg List.length h
-  simpa [bytes_def] using this
-
 /-- The `WorkDigest` instance of `Encode` refines jam-lean's `WorkDigest.encode`. -/
 theorem workDigest_encode_refines :
     EncodeRefines WorkDigest.Insts.Jam_codecEncode (fun d => (workDigest d).encode) := by
@@ -582,6 +604,54 @@ theorem workDigest_encode_refines :
   have h10 := encode_nat_spec_fit d.export_count out9 (by omega)
   step with h10 as ⟨out10, h10p⟩
   rw [h10p, h9p, h8p, h7p, h6p, h5p, h4, h3, h2, h1, hiv]
+  simp only [List.append_assoc]
+
+/-- The `[u8; 32]` (hash) instance of `Encode` refines $\mathcal{E}(h) = h$. -/
+theorem hash_encode_refines : EncodeRefines ArrayU832.Insts.Jam_codecEncode hashList := by
+  intro h out hlen
+  simp only [ArrayU832.Insts.Jam_codecEncode, ArrayU832.Insts.Jam_codecEncode.encode]
+  have := encode_hash_spec h out (by simpa [hashList] using hlen)
+  simpa [hashList, Spec.Codec.blob_eq] using this
+
+/-- The `RefineContext` instance of `Encode` refines jam-lean's `RefineContext.encode`, for a context
+    whose prerequisite set is held in strictly ascending order (the Rust type's invariant). -/
+theorem refineContext_encode_refines (x : RefineContext)
+    (hsorted : (x.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt))
+    (out : alloc.vec.Vec U8) (hlen : out.val.length + (refineContext x).encode.length ≤ Usize.max) :
+    RefineContext.Insts.Jam_codecEncode.encode x out ⦃ out' =>
+      bytes out' = bytes out ++ (refineContext x).encode ⦄ := by
+  unfold RefineContext.Insts.Jam_codecEncode.encode
+  have hset : JAM.Codec.varHashSet (hashSet x.prerequisites) =
+      JAM.Codec.varSeq hashList x.prerequisites.val := by
+    rw [Spec.Codec.varHashSet_eq, hashSet, Spec.toList_ofList_of_sorted _ hsorted, Spec.Codec.varSeq_map]
+  simp only [refineContext, Spec.Codec.refineContext_eq, hset, List.length_append,
+    Spec.Codec.length_fixed, blob_ablob_length] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step as ⟨i, hi⟩
+  have hiv : i.val = x.anchor_slot.val := by
+    rw [hi, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  have l2 := bytes_length_of h2; rw [Spec.Codec.length_fixed] at l2
+  step with encode_hash_spec as ⟨out3, h3⟩
+  have l3 := bytes_length_of h3; rw [blob_ablob_length] at l3
+  step with encode_hash_spec as ⟨out4, h4⟩
+  have l4 := bytes_length_of h4; rw [blob_ablob_length] at l4
+  step with encode_hash_spec as ⟨out5, h5⟩
+  have l5 := bytes_length_of h5; rw [blob_ablob_length] at l5
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = x.lookup_anchor_slot.val := by
+    rw [hi1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+  step with encode_fixed_spec as ⟨out6, h6⟩
+  have l6 := bytes_length_of h6; rw [Spec.Codec.length_fixed] at l6
+  step with encode_hash_spec as ⟨out7, h7⟩
+  have l7 := bytes_length_of h7; rw [blob_ablob_length] at l7
+  have hderef : (alloc.vec.Vec.deref x.prerequisites).val = x.prerequisites.val := by
+    simp [alloc.vec.Vec.deref]
+  have h8 := encode_var_seq_spec_fit ArrayU832.Insts.Jam_codecEncode hashList hash_encode_refines
+    (alloc.vec.Vec.deref x.prerequisites) out7 (by rw [hderef]; omega)
+  step with h8 as ⟨out8, h8p⟩
+  rw [h8p, hderef, h7, h6, h5, h4, h3, h2, h1, hiv, hi1v]
   simp only [List.append_assoc]
 
 end Refines.JamCodec
