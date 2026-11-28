@@ -1,4 +1,5 @@
 import JAM.Codec
+import Spec.ByteArray
 
 /-! # Characterisations of jam-lean's codec (GP v0.8.1 Appendix C)
 
@@ -88,5 +89,98 @@ theorem seq_cons {α : Type} (e : α → List UInt8) (x : α) (xs : List α) :
 /-- $\mathcal{E}(\updownarrow xs) = \mathcal{E}(|xs|) \frown \mathcal{E}(xs)$. -/
 theorem varSeq_eq {α : Type} (e : α → List UInt8) (xs : List α) :
     JAM.Codec.varSeq e xs = JAM.Codec.nat xs.length ++ JAM.Codec.seq e xs := rfl
+
+/-! ## The decoder $\mathcal{E}^{-1}$ -/
+
+/-- $\mathcal{E}_l^{-1}([]) = 0$. -/
+theorem decodeLE_nil : PVM.Num.decodeLE [] = 0 := rfl
+
+/-- $\mathcal{E}^{-1}([b] \frown bs) = b + 256 \cdot \mathcal{E}^{-1}(bs)$. -/
+theorem decodeLE_cons (b : UInt8) (bs : List UInt8) :
+    PVM.Num.decodeLE (b :: bs) = b.toNat + 256 * PVM.Num.decodeLE bs := rfl
+
+/-- $\mathcal{E}^{-1}(bs) < 256^{|bs|}$. -/
+theorem decodeLE_lt (bs : List UInt8) : PVM.Num.decodeLE bs < 256 ^ bs.length := by
+  induction bs with
+  | nil => simp [decodeLE_nil]
+  | cons b bs ih =>
+    rw [decodeLE_cons, List.length_cons, Nat.pow_succ]
+    have := b.toNat_lt; omega
+
+/-- `leadingOnes b` is the `l ≤ 8` such that bits 7, 6, …, 8 - l of `b` are set and, if `l < 8`,
+    bit 7 - l is clear. -/
+theorem leadingOnes_eq (b : UInt8) (l : Nat) (hl : l ≤ 8)
+    (hset : ∀ i < l, PVM.Num.bit b.toNat (7 - i) = true)
+    (hclear : l < 8 → PVM.Num.bit b.toNat (7 - l) = false) :
+    PVM.Blob.leadingOnes b = l := by
+  unfold PVM.Blob.leadingOnes
+  by_cases h8 : l = 8
+  · subst h8
+    have : (List.range 8).find? (fun i => !PVM.Num.bit b.toNat (7 - i)) = none := by
+      rw [List.find?_eq_none]
+      intro i hi
+      simp only [List.mem_range] at hi
+      simp [hset i hi]
+    simp [this]
+  · have : (List.range 8).find? (fun i => !PVM.Num.bit b.toNat (7 - i)) = some l := by
+      rw [List.find?_eq_some_iff_getElem]
+      refine ⟨by simp [hclear (by omega)], l, by simp; omega, by simp, fun j hj => ?_⟩
+      simp [hset j hj]
+    simp [this]
+
+/-- At most 8 leading ones. -/
+theorem leadingOnes_le (b : UInt8) : PVM.Blob.leadingOnes b ≤ 8 := by
+  unfold PVM.Blob.leadingOnes
+  cases h : (List.range 8).find? (fun i => !PVM.Num.bit b.toNat (7 - i)) with
+  | none => simp
+  | some i => have := List.mem_of_find?_eq_some h; simp at this ⊢; omega
+
+/-- An octet with `k < 8` leading ones lies in $[2^8 - 2^{8-k}, 2^8 - 2^{7-k})$. Checked on all 256 octets
+    by the kernel (`decide`). -/
+theorem leadingOnes_bounds_aux : ∀ n < 256,
+    PVM.Blob.leadingOnes (UInt8.ofNat n) < 8 →
+      2 ^ 8 - 2 ^ (8 - PVM.Blob.leadingOnes (UInt8.ofNat n)) ≤ n ∧
+      n < 2 ^ 8 - 2 ^ (7 - PVM.Blob.leadingOnes (UInt8.ofNat n)) := by
+  decide +kernel
+
+theorem leadingOnes_bounds (b : UInt8) (h : PVM.Blob.leadingOnes b < 8) :
+    2 ^ 8 - 2 ^ (8 - PVM.Blob.leadingOnes b) ≤ b.toNat ∧
+      b.toNat < 2 ^ 8 - 2 ^ (7 - PVM.Blob.leadingOnes b) := by
+  have := leadingOnes_bounds_aux b.toNat b.toNat_lt
+  rw [UInt8.ofNat_toNat] at this
+  exact this h
+
+/-- $\mathcal{E}^{-1}$ at offset `pos`, on the octets `l`: read the first octet `b`; `n` further octets
+    follow, `n` being its number of leading ones (8 for all ones); `x` is the value they give; the
+    result is `(x, pos + 1 + n)` if the `1 + n` octets are exactly $\mathcal{E}(x)$, else none. -/
+theorem decodeNat?_ofList (l : List UInt8) (pos : Nat) :
+    PVM.Blob.decodeNat? (ByteArray.mk l.toArray) pos =
+      if h : pos < l.length then
+        let b := l[pos]
+        let k := PVM.Blob.leadingOnes b
+        let n := if k = 8 then 8 else k
+        if pos + 1 + n ≤ l.length then
+          let rest := (l.drop (pos + 1)).take n
+          let x := if k = 8 then PVM.Num.decodeLE rest
+            else (b.toNat - (2 ^ 8 - 2 ^ (8 - k))) * 2 ^ (8 * k) + PVM.Num.decodeLE rest
+          if JAM.Codec.nat x = (l.drop pos).take (1 + n) then some (x, pos + 1 + n) else none
+        else none
+      else none := by
+  unfold PVM.Blob.decodeNat? PVM.Blob.slice?
+  by_cases hp : pos < l.length
+  · simp only [getElem?_ofList, List.getElem?_eq_getElem hp, hp, dite_true, size_ofList,
+      extract_toList_ofList]
+    simp only [Option.bind_some, bind]
+    generalize PVM.Blob.leadingOnes l[pos] = k
+    by_cases hk : k = 8
+    · subst hk
+      by_cases hb : pos + 1 + 8 ≤ l.length
+      · simp [hb, JAM.Codec.nat, Nat.add_assoc]
+      · simp [hb]
+    · by_cases hb : pos + 1 + k ≤ l.length
+      · simp [hk, show pos + (1 + k) ≤ l.length by omega, JAM.Codec.nat, Nat.add_assoc,
+          show pos + (1 + k) - (pos + 1) = k by omega]
+      · simp [hk, hb, show ¬ pos + (1 + k) ≤ l.length by omega]
+  · simp [hp]
 
 end Spec.Codec

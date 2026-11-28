@@ -214,4 +214,260 @@ theorem u32_encode_refines :
   step*
   simpa [Spec.Codec.length_fixed] using hlen
 
+/-! ## The decoder -/
+
+/-- `leading_ones b` is jam-lean's `leadingOnes` of the octet. Loop: bits 7, …, 8 - l are set. -/
+theorem leading_ones_loop_spec (b : U8) (l : Usize) (hl : l.val ≤ 8)
+    (hset : ∀ i < l.val, PVM.Num.bit b.val (7 - i) = true) :
+    leading_ones_loop b l ⦃ l' => PVM.Blob.leadingOnes (UInt8.ofNat b.val) = l'.val ⦄ := by
+  unfold leading_ones_loop
+  split
+  · have hb : (UInt8.ofNat b.val).toNat = b.val := by
+      simp
+    step*
+    all_goals
+      have hi2 : i2.val = b.val / 2 ^ (7 - l.val) % 2 := by
+        rw [i2_post, UScalar.val_and, i1_post, i_post, Nat.shiftRight_eq_div_pow]
+        simp [Nat.and_one_is_mod]
+    · intro j hj
+      rw [l1_post] at hj
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+      · exact hset j hj
+      · have : i2.val = 1 := by simp_all
+        simp [PVM.Num.bit]; omega
+    · rw [Spec.Codec.leadingOnes_eq _ l.val hl (by rwa [hb]) (fun _ => ?_)]
+      have : i2.val ≠ 1 := fun h => by simp_all [UScalar.eq_equiv]
+      rw [hb]; simp [PVM.Num.bit]; omega
+  · have hb : (UInt8.ofNat b.val).toNat = b.val := by
+      simp
+    rw [Spec.Codec.leadingOnes_eq _ l.val hl (by rwa [hb]) (fun h => by scalar_tac)]
+    simp
+termination_by 8 - l.val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem leading_ones_spec (b : U8) :
+    leading_ones b ⦃ l => PVM.Blob.leadingOnes (UInt8.ofNat b.val) = l.val ⦄ :=
+  leading_ones_loop_spec b 0#usize (by simp) (by simp)
+
+/-- Loop of `decode_le`: counting `i` down to 0, `x` is $\mathcal{E}^{-1}$ of `bs[pos + i .. pos + n)`. -/
+theorem decode_le_loop_spec (bs : Slice U8) (pos : Usize) (x : U64) (i : Usize) (n : Nat)
+    (hin : i.val ≤ n) (hn : n ≤ 8) (hbound : pos.val + n ≤ bs.val.length)
+    (hx : x.val = PVM.Num.decodeLE (((sbytes bs).drop (pos.val + i.val)).take (n - i.val))) :
+    decode_le_loop bs pos x i ⦃ r =>
+      r.val = PVM.Num.decodeLE (((sbytes bs).drop pos.val).take n) ⦄ := by
+  unfold decode_le_loop
+  split
+  · have hlt := Spec.Codec.decodeLE_lt (((sbytes bs).drop (pos.val + i.val)).take (n - i.val))
+    have hlen : (((sbytes bs).drop (pos.val + i.val)).take (n - i.val)).length = n - i.val := by
+      simp; omega
+    rw [hlen] at hlt
+    have hpow : (256 : Nat) ^ (n - i.val) ≤ 256 ^ 7 := Nat.pow_le_pow_right (by decide) (by scalar_tac)
+    step*
+    have hi3 : i3.val < (sbytes bs).length := by simp; scalar_tac
+    have hd : (sbytes bs).drop (pos.val + i1.val) =
+        (sbytes bs)[pos.val + i1.val] :: (sbytes bs).drop (pos.val + i.val) := by
+      rw [List.drop_eq_getElem_cons (by rw [← i3_post]; exact hi3)]
+      congr 2; omega
+    have hk : n - i1.val = (n - i.val) + 1 := by omega
+    have hb : ((sbytes bs)[pos.val + i1.val]).toNat = i4.val := by
+      simp [sbytes, i4_post, i3_post]
+    rw [hd, hk, List.take_succ_cons, Spec.Codec.decodeLE_cons, hb, ← hx, x1_post, i2_post, i5_post,
+      UScalar.cast_val_eq]
+    have : i4.val < 2 ^ UScalarTy.U64.numBits := by simp [UScalarTy.numBits]; scalar_tac
+    rw [Nat.mod_eq_of_lt this]; ring
+  · have : i.val = 0 := by scalar_tac
+    simp_all
+termination_by i.val
+decreasing_by scalar_decr_tac
+
+/-- `decode_le bs pos n` is $\mathcal{E}^{-1}$ of `bs[pos .. pos + n)`, for `n ≤ 8`. -/
+@[step]
+theorem decode_le_spec (bs : Slice U8) (pos n : Usize) (hn : n.val ≤ 8)
+    (hbound : pos.val + n.val ≤ bs.val.length) :
+    decode_le bs pos n ⦃ r => r.val = PVM.Num.decodeLE (((sbytes bs).drop pos.val).take n.val) ⦄ :=
+  decode_le_loop_spec bs pos 0#u64 n n.val le_rfl hn hbound (by simp [Spec.Codec.decodeLE_nil])
+
+/-- Loop of `eq_at`: the result says whether `a[j] = bs[pos + j]` for every `j ≥ i`. -/
+theorem eq_at_loop_spec (a bs : Slice U8) (pos i : Usize)
+    (hbound : pos.val + a.val.length ≤ bs.val.length) :
+    eq_at_loop a bs pos i ⦃ r =>
+      (r = true ↔ ∀ j, i.val ≤ j → j < a.val.length → a.val[j]? = bs.val[pos.val + j]?) ⦄ := by
+  unfold eq_at_loop
+  dsimp only
+  split
+  · step*
+    · -- a[i] ≠ bs[pos + i]: the comparison fails at j = i.
+      have hne : i2 ≠ i4 := by simpa using ‹(i2 != i4) = true›
+      simp only [Bool.false_eq_true, false_iff, not_forall]
+      refine ⟨i.val, le_rfl, by scalar_tac, ?_⟩
+      rw [List.getElem?_eq_getElem (by scalar_tac), List.getElem?_eq_getElem (by scalar_tac)]
+      simp only [Option.some.injEq]
+      simpa [i2_post, i4_post, i3_post] using hne
+    · have heq : i2 = i4 := by
+        by_contra h; exact ‹¬(i2 != i4) = true› (by simp [bne_iff_ne, h])
+      rw [‹r = true ↔ _›, i5_post]
+      constructor
+      · intro h j hj hj'
+        rcases Nat.lt_or_eq_of_le hj with hj | rfl
+        · exact h j hj hj'
+        · rw [List.getElem?_eq_getElem (by scalar_tac), List.getElem?_eq_getElem (by scalar_tac)]
+          simp only [Option.some.injEq]
+          simpa [i2_post, i4_post, i3_post] using heq
+      · intro h j hj hj'; exact h j (by omega) hj'
+  · have : a.val.length ≤ i.val := by scalar_tac
+    simp only [WP.spec_ok, true_iff]
+    intro j hj hj'; omega
+termination_by a.val.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem eq_at_spec (a bs : Slice U8) (pos : Usize) (hbound : pos.val + a.val.length ≤ bs.val.length) :
+    eq_at a bs pos ⦃ r => (r = true ↔ ∀ j, j < a.val.length → a.val[j]? = bs.val[pos.val + j]?) ⦄ := by
+  have := eq_at_loop_spec a bs pos 0#usize hbound
+  simpa using this
+
+/-- `nat_value`: the value given by the first octet `b` (with `l` leading ones) and the octets after it,
+    as in jam-lean's `decodeNat?`. -/
+@[step]
+theorem nat_value_spec (bs : Slice U8) (pos : Usize) (b : U8) (l : Usize)
+    (hl : PVM.Blob.leadingOnes (UInt8.ofNat b.val) = l.val)
+    (hbound : pos.val + 1 + (if l.val = 8 then 8 else l.val) ≤ bs.val.length) :
+    nat_value bs pos b l ⦃ x => x.val =
+      if l.val = 8 then PVM.Num.decodeLE (((sbytes bs).drop (pos.val + 1)).take 8)
+      else (b.val - (2 ^ 8 - 2 ^ (8 - l.val))) * 2 ^ (8 * l.val) +
+        PVM.Num.decodeLE (((sbytes bs).drop (pos.val + 1)).take l.val) ⦄ := by
+  unfold nat_value
+  have hl8 : l.val ≤ 8 := hl ▸ Spec.Codec.leadingOnes_le _
+  by_cases h8 : l = 8#usize
+  · have hv : l.val = 8 := by simp [h8]
+    simp only [h8, hv] at hbound ⊢
+    step*
+  · have hv : l.val ≠ 8 := fun h => h8 (by scalar_tac)
+    have hlt : l.val < 8 := by omega
+    simp only [h8, ite_false, hv] at hbound ⊢
+    have hbn : (UInt8.ofNat b.val).toNat = b.val := by simp
+    have hbounds := Spec.Codec.leadingOnes_bounds (UInt8.ofNat b.val) (by omega)
+    rw [hl, hbn, show (2 : Nat) ^ 8 = 256 from rfl] at hbounds
+    have h87 : 2 ^ (8 - l.val) = 2 * 2 ^ (7 - l.val) := by
+      rw [show 8 - l.val = (7 - l.val) + 1 by omega, Nat.pow_succ]; ring
+    have hmul : 2 ^ (7 - l.val) * 2 ^ (8 * l.val) ≤ 2 ^ 56 := by
+      rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) (by omega)
+    have hpow8 : 2 ^ (8 * l.val) ≤ 2 ^ 56 := Nat.pow_le_pow_right (by decide) (by omega)
+    have hpowU : (2 : Nat) ^ (8 * l.val) < U64.size := by
+      rw [U64.size, U64.numBits]; exact Nat.pow_lt_pow_right (by decide) (by scalar_tac)
+    have hi1 : ∀ i1 : U64, i1.val = 256 >>> l.val → i1.val = 2 ^ (8 - l.val) := by
+      intro i1 h; rw [h, Nat.shiftRight_eq_div_pow, show (256 : Nat) = 2 ^ 8 from rfl,
+        Nat.pow_div (by omega) (by decide)]
+    have hi5 : ∀ (i4 : Usize) (i5 : U64), i4.val = 8 * l.val → i5.val = 1 <<< i4.val % U64.size →
+        i5.val = 2 ^ (8 * l.val) := by
+      intro i4 i5 h4 h5; rw [h5, h4, Nat.one_shiftLeft, Nat.mod_eq_of_lt hpowU]
+    have hcast : ∀ i : U64, i = UScalar.cast UScalarTy.U64 b → i.val = b.val := by
+      intro i h; rw [h, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+    have h7 : 2 ^ (7 - l.val) ≤ 2 ^ 7 := Nat.pow_le_pow_right (by decide) (by omega)
+    have hmax : U64.max = 2 ^ 64 - 1 := by simp [U64.max, U64.numBits]
+    have h8 := Spec.Codec.decodeLE_lt (((sbytes bs).drop (pos.val + 1)).take l.val)
+    have hlen8 : (((sbytes bs).drop (pos.val + 1)).take l.val).length = l.val := by simp; omega
+    rw [hlen8, show (256 : Nat) ^ l.val = 2 ^ (8 * l.val) by rw [Nat.pow_mul]] at h8
+    step*
+    all_goals
+      have := hi1 i1 i1_post
+      have := hcast i i_post
+      first
+      | (simp; omega)
+      | omega
+      | (have h5 := hi5 i4 i5 i4_post i5_post
+         have h3 : i3.val < 2 ^ (7 - l.val) := by omega
+         have : i3.val * i5.val ≤ 2 ^ (7 - l.val) * 2 ^ (8 * l.val) := by
+           rw [h5]; exact Nat.mul_le_mul_right _ (by omega)
+         first
+         | omega
+         | (rw [i7_post] at i8_post; omega))
+
+/-- $\mathcal{E}^{-1}$: the Rust `decode_nat bs pos` is jam-lean's `PVM.Blob.decodeNat?` on the octets of
+    `bs` (as a `ByteArray`), at offset `pos`: the same value and next offset, or `none` exactly
+    when jam-lean gives `none` (no octet at `pos`, too few octets, or a non-canonical encoding). -/
+theorem decode_nat_spec (bs : Slice U8) (pos : Usize) :
+    decode_nat bs pos ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) = PVM.Blob.decodeNat? (blob bs) pos.val ⦄ := by
+  unfold decode_nat
+  rw [blob, Spec.Codec.decodeNat?_ofList]
+  have hlenS : (sbytes bs).length = bs.val.length := by simp
+  by_cases hp : pos.val < (sbytes bs).length
+  swap
+  · have hge : pos ≥ bs.len := by rw [hlenS] at hp; scalar_tac
+    rw [dite_eq_right hp, ite_eq_left hge]; simp
+  · have hge : ¬ pos ≥ bs.len := by rw [hlenS] at hp; scalar_tac
+    rw [dite_eq_left hp, ite_eq_right hge]
+    step with Slice.index_usize_spec as ⟨b0, hb0⟩
+    step with leading_ones_spec as ⟨l, hl⟩
+    have hbyte : (sbytes bs)[pos.val] = UInt8.ofNat b0.val := by simp [sbytes, hb0]
+    have hb0n : (UInt8.ofNat b0.val).toNat = b0.val := by simp
+    simp only [hbyte, hl]
+    have hl8 : l.val ≤ 8 := hl ▸ Spec.Codec.leadingOnes_le _
+    simp only [hb0n]
+    -- jam-lean's length `N` and value `X`; the Rust computes the same.
+    generalize hN : (if l.val = 8 then 8 else l.val) = N
+    generalize hX : (if l.val = 8 then PVM.Num.decodeLE (((sbytes bs).drop (pos.val + 1)).take N)
+      else (b0.val - (2 ^ 8 - 2 ^ (8 - l.val))) * 2 ^ (8 * l.val) +
+        PVM.Num.decodeLE (((sbytes bs).drop (pos.val + 1)).take N)) = X
+    have hN8 : N ≤ 8 := by rw [← hN]; split <;> omega
+    have hn : (if l = 8#usize then ok 8#usize else ok l : Result Usize) ⦃ n => n.val = N ⦄ := by
+      rw [← hN]; by_cases h8 : l = 8#usize
+      · simp [h8]
+      · have : l.val ≠ 8 := fun h => h8 (by scalar_tac)
+        simp [h8, this]
+    step with hn as ⟨n, hnv⟩
+    step*
+    · -- too few octets
+      have : ¬ pos.val + 1 + N ≤ bs.val.length := by scalar_tac
+      simp [this]
+    all_goals
+      have hbig : pos.val + 1 + N ≤ (sbytes bs).length := by rw [hlenS]; scalar_tac
+      have hxX : x.val = X := by
+        rw [x_post, ← hX, ← hN]; by_cases h : l.val = 8 <;> simp [h]
+      have henc : enc.val.map (fun b => UInt8.ofNat b.val) = JAM.Codec.nat X := by
+        simpa [hxX] using enc_post
+      have hlenL : ((sbytes bs).drop pos.val |>.take (1 + N)).length = 1 + N := by simp; omega
+      try simp only [hbig, ite_true]
+      have hderef : (alloc.vec.Vec.deref enc).val = enc.val := by simp [alloc.vec.Vec.deref]
+      first
+      | -- hbound
+        (have h1 : enc.len = i5 := by
+           by_contra hc; exact ‹¬(enc.len != i5) = true› (by simp [bne_iff_ne, hc])
+         have : enc.val.length = n.val + 1 := by
+           have := congrArg UScalar.val h1; simp at this; scalar_tac
+         rw [hderef]; omega)
+      | -- success
+        (have h1 : enc.len = i5 := by
+           by_contra hc; exact ‹¬(enc.len != i5) = true› (by simp [bne_iff_ne, hc])
+         have hlen : enc.val.length = 1 + N := by
+           have := congrArg UScalar.val h1; simp at this; scalar_tac
+         have heq : JAM.Codec.nat X = ((sbytes bs).drop pos.val).take (1 + N) := by
+           rw [← henc, sbytes_def, ← hlen, map_eq_take_drop_iff]
+           have := (‹b1 = true ↔ _›).mp ‹b1 = true›
+           simpa [hderef] using this
+         simp only [heq, ite_true, hxX, Option.map_some]
+         congr 2; scalar_tac)
+      | -- the octets differ from ℰ(x)
+        (have h1 : enc.len = i5 := by
+           by_contra hc; exact ‹¬(enc.len != i5) = true› (by simp [bne_iff_ne, hc])
+         have hlen : enc.val.length = 1 + N := by
+           have := congrArg UScalar.val h1; simp at this; scalar_tac
+         have hne : JAM.Codec.nat X ≠ ((sbytes bs).drop pos.val).take (1 + N) := by
+           intro heq
+           rw [← henc, sbytes_def, ← hlen, map_eq_take_drop_iff] at heq
+           have : b1 = true := (‹b1 = true ↔ _›).mpr (by simpa [hderef] using heq)
+           simp_all
+         rw [sbytes_def] at hne; simp [hne])
+      | -- ℰ(x) has the wrong length
+        (have hne : JAM.Codec.nat X ≠ ((sbytes bs).drop pos.val).take (1 + N) := by
+           intro heq
+           have := congrArg List.length heq
+           rw [← henc, hlenL, List.length_map] at this
+           have hh := ‹(enc.len != i5) = true›
+           simp at hh
+           scalar_tac
+         rw [sbytes_def] at hne; simp [hne])
+
 end Refines.JamCodec
