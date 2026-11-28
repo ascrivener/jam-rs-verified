@@ -49,6 +49,22 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
     witness instance plus a corollary applying the theorem to it (e.g. `shuffle_hash_model`), so the
     theorem is visibly non-vacuous;
   - no stronger than needed; a hypothesis added only to get a proof through is flagged to the parent.
+- **Claims section in every PR** (Adam, 2026-11-28). The PR body lists each new or changed theorem in
+  plain words: what it proves, its hypotheses, the bridges it uses, and **what it does not prove**.
+- **Statement first.** A new theorem's statement (and any new bridge or hypothesis) is sent to the parent
+  for review before significant proof effort is spent on it.
+- **Type invariants need constructor proofs.** If a theorem assumes an invariant that a Rust type is meant
+  to carry (sorted, bounded, fixed length), either the type's constructor or decoder is proved to establish
+  it, or the invariant is marked undischarged in the preconditions table.
+- **No hand-maintained check lists.** Anything CI checks (axioms, `sorry`/`admit`/`native_decide`, theorem
+  coverage, difftest coverage) enumerates files automatically.
+- **Mutation testing.** Periodically (and before any public claim) run `cargo mutants` on the crates. Each
+  surviving mutant (a deliberate break that no proof or test catches) is a finding: strengthen the theorem
+  statement, the bridge or the tests, or explain why the mutant is equivalent.
+- **Negative tests exercise each check alone.** Every rejection path (a decoder rejecting non-canonical
+  input, a bound, a validity check) has a test that only that check catches.
+- **Every README claim names its theorem.** The "what's proved" table cites the exact theorem name for each
+  claim; no claim without one.
 - **Audits before claims.** An independent adversarial audit of theorem statements, bridges and
   hypotheses runs before any public claim, and periodically as components land. Audit findings take
   priority over new components.
