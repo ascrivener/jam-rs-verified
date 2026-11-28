@@ -19,9 +19,12 @@ jam-lean) runs end to end in CI. Proved so far:
 | `jam_codec::encode_seq` | `JAM.Codec.seq e`, for any `Encode` instance refining `e` | `Refines.JamCodec.encode_seq_spec` |
 | `jam_codec::encode_var_seq` | `JAM.Codec.varSeq e`, likewise | `Refines.JamCodec.encode_var_seq_spec` |
 | `impl Encode for u32` | $\mathcal{E}_4$ | `Refines.JamCodec.u32_encode_refines` |
+| `jam_codec::decode_nat` | `PVM.Blob.decodeNat?` ($\mathcal{E}^{-1}$) | `Refines.JamCodec.decode_nat_spec` |
 
-Each theorem says the function returns without panicking and appends exactly jam-lean's encoding,
-given only that the output vector does not outgrow `usize::MAX`. Next: the ℰ decoder with tests against the davxy codec vectors.
+Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
+encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
+no hypotheses: on every input, `decode_nat` returns what jam-lean's `decodeNat?` returns, the value
+and next offset or `None` (no octet, too few octets, or a non-canonical encoding).
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types

@@ -80,6 +80,75 @@ impl Encode for u32 {
     }
 }
 
+/// The number of leading one bits of an octet (0 to 8).
+pub fn leading_ones(b: u8) -> usize {
+    let mut l: usize = 0;
+    while l < 8 && (b >> (7 - l)) & 1 == 1 {
+        l += 1;
+    }
+    l
+}
+
+/// $\mathcal{E}_n^{-1}$: the little-endian value of `bs[pos .. pos + n]`, for `n <= 8`. The caller
+/// ensures `pos + n <= bs.len()`.
+pub fn decode_le(bs: &[u8], pos: usize, n: usize) -> u64 {
+    let mut x: u64 = 0;
+    let mut i = n;
+    while i > 0 {
+        i -= 1;
+        x = x * 256 + bs[pos + i] as u64;
+    }
+    x
+}
+
+/// Whether `a` equals `bs[pos .. pos + a.len()]`. The caller ensures `pos + a.len() <= bs.len()`.
+fn eq_at(a: &[u8], bs: &[u8], pos: usize) -> bool {
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != bs[pos + i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// The value encoded by the first octet `b = bs[pos]`, which has `l` leading ones, and the octets
+/// after it: $\mathcal{E}_8^{-1}$ of the next 8 if `l = 8`, else
+/// $(b - (2^8 - 2^{8-l})) \cdot 2^{8l} + \mathcal{E}_l^{-1}$ of the next `l`. The caller ensures the
+/// octets are in bounds.
+fn nat_value(bs: &[u8], pos: usize, b: u8, l: usize) -> u64 {
+    if l == 8 {
+        decode_le(bs, pos + 1, 8)
+    } else {
+        (b as u64 - (256 - (256u64 >> l))) * (1u64 << (8 * l)) + decode_le(bs, pos + 1, l)
+    }
+}
+
+/// $\mathcal{E}^{-1}$ at offset `pos`: the `x` whose encoding $\mathcal{E}(x)$ starts at `bs[pos]`, and the
+/// offset just after it. Only canonical encodings are accepted (the paper requires the octets to
+/// *be* $\mathcal{E}(x)$), so `x` is re-encoded and compared.
+///
+/// Refines `PVM.Blob.decodeNat? bs pos`.
+pub fn decode_nat(bs: &[u8], pos: usize) -> Option<(u64, usize)> {
+    if pos >= bs.len() {
+        return None;
+    }
+    let b = bs[pos];
+    let l = leading_ones(b);
+    let n = if l == 8 { 8 } else { l };
+    if bs.len() - pos - 1 < n {
+        return None;
+    }
+    let x = nat_value(bs, pos, b, l);
+    let mut enc = Vec::new();
+    encode_nat(x, &mut enc);
+    if enc.len() != n + 1 || !eq_at(&enc, bs, pos) {
+        return None;
+    }
+    Some((x, pos + 1 + n))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +230,37 @@ mod tests {
         let mut v = vec![7];
         encode_var_seq::<u32>(&[], &mut v);
         assert_eq!(v, vec![7, 0]);
+    }
+
+    #[test]
+    fn decode_round_trip() {
+        let mut x: u64 = 0;
+        for k in 0..64 {
+            for v in [(1u64 << k).wrapping_sub(1), 1u64 << k, (1u64 << k) + 1] {
+                let mut bs = vec![0xaa];
+                encode_nat(v, &mut bs);
+                bs.push(0x55);
+                assert_eq!(decode_nat(&bs, 1), Some((v, bs.len() - 1)));
+            }
+        }
+        for _ in 0..100_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            let bs = nat(y);
+            assert_eq!(decode_nat(&bs, 0), Some((y, bs.len())));
+        }
+    }
+
+    #[test]
+    fn decode_rejects() {
+        assert_eq!(decode_nat(&[], 0), None);
+        assert_eq!(decode_nat(&[0x80], 0), None); // truncated
+        assert_eq!(decode_nat(&[0x80, 0x05], 0), None); // non-canonical: 5 encodes as [5]
+        assert_eq!(decode_nat(&[0xff, 1, 0, 0, 0, 0, 0, 0, 0], 0), None); // non-canonical: 1 encodes as [1]
+        assert_eq!(decode_nat(&[0xff, 0, 0, 0, 0, 0, 0, 0, 1], 0), Some((1 << 56, 9)));
+        assert_eq!(decode_nat(&[0xff; 8], 0), None); // truncated
+        assert_eq!(decode_nat(&[7], 1), None);
+        assert_eq!(decode_nat(&[7], 0), Some((7, 1)));
     }
 
     #[test]

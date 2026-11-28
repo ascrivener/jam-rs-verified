@@ -75,6 +75,15 @@ fn encode_var_seq_u32_case(w: &mut impl Write, xs: &[u32], prefix: &[u8]) -> io:
     writeln!(w, "encode_var_seq_u32 {list} {} {}", hex(prefix), hex(&out))
 }
 
+/// `decode_nat <bs> <pos> <result>`: `result` is `x,next` or `-` for `decode_nat(bs, pos)`.
+fn decode_nat_case(w: &mut impl Write, bs: &[u8], pos: usize) -> io::Result<()> {
+    let r = match jam_codec::decode_nat(bs, pos) {
+        Some((x, p)) => format!("{x},{p}"),
+        None => "-".to_string(),
+    };
+    writeln!(w, "decode_nat {} {pos} {r}", hex(bs))
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -108,6 +117,26 @@ fn main() -> io::Result<()> {
         encode_var_case(&mut w, &b, &[])?;
         let xs: Vec<u32> = (0..len.min(300)).map(|_| rng.next() as u32).collect();
         encode_var_seq_u32_case(&mut w, &xs, &[])?;
+    }
+    // Decoding: valid encodings at an offset, truncations, single-octet changes and random octets.
+    for &x in &xs {
+        let mut bs = vec![0x5a];
+        jam_codec::encode_nat(x, &mut bs);
+        for cut in 0..=bs.len() {
+            decode_nat_case(&mut w, &bs[..cut], 1)?;
+        }
+    }
+    for _ in 0..n / 2 {
+        let mut bs: Vec<u8> = (0..(rng.next() % 3) as usize).map(|_| rng.next() as u8).collect();
+        let pos = bs.len();
+        jam_codec::encode_nat(rng.spread(), &mut bs);
+        if rng.next() % 2 == 0 {
+            let k = pos + (rng.next() as usize % (bs.len() - pos));
+            bs[k] ^= 1 << (rng.next() % 8);
+        }
+        decode_nat_case(&mut w, &bs, pos)?;
+        let junk: Vec<u8> = (0..(rng.next() % 11) as usize).map(|_| rng.next() as u8).collect();
+        decode_nat_case(&mut w, &junk, 0)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;
