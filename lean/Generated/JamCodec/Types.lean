@@ -67,21 +67,21 @@ inductive SegmentRoot where
 | Package : Array Std.U8 32#usize → SegmentRoot
 
 /-- [jam_codec::ImportSpec]
-    Source: 'crates/jam-codec/src/lib.rs', lines 311:0-314:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 317:0-320:1
     Visibility: public -/
 structure ImportSpec where
   root : SegmentRoot
   index : Std.U16
 
 /-- [jam_codec::ExtrinsicSpec]
-    Source: 'crates/jam-codec/src/lib.rs', lines 334:0-337:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 340:0-343:1
     Visibility: public -/
 structure ExtrinsicSpec where
   hash : Array Std.U8 32#usize
   len : Std.U32
 
 /-- [jam_codec::WorkItem]
-    Source: 'crates/jam-codec/src/lib.rs', lines 348:0-365:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 354:0-371:1
     Visibility: public -/
 structure WorkItem where
   service : Std.U32
@@ -94,7 +94,7 @@ structure WorkItem where
   extrinsics : alloc.vec.Vec ExtrinsicSpec
 
 /-- [jam_codec::AvailabilitySpec]
-    Source: 'crates/jam-codec/src/lib.rs', lines 384:0-397:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 390:0-403:1
     Visibility: public -/
 structure AvailabilitySpec where
   package_hash : Array Std.U8 32#usize
@@ -105,7 +105,7 @@ structure AvailabilitySpec where
   segment_count : Std.U16
 
 /-- [jam_codec::WorkError]
-    Source: 'crates/jam-codec/src/lib.rs', lines 414:0-421:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 420:0-427:1
     Visibility: public -/
 @[discriminant isize]
 inductive WorkError where
@@ -117,7 +117,7 @@ inductive WorkError where
 | Big : WorkError
 
 /-- [jam_codec::WorkResult]
-    Source: 'crates/jam-codec/src/lib.rs', lines 424:0-427:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 430:0-433:1
     Visibility: public -/
 @[discriminant isize]
 inductive WorkResult where
@@ -125,7 +125,7 @@ inductive WorkResult where
 | Err : WorkError → WorkResult
 
 /-- [jam_codec::WorkDigest]
-    Source: 'crates/jam-codec/src/lib.rs', lines 449:0-470:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 455:0-476:1
     Visibility: public -/
 structure WorkDigest where
   service : Std.U32
@@ -140,7 +140,7 @@ structure WorkDigest where
   export_count : Std.U64
 
 /-- [jam_codec::WorkReport]
-    Source: 'crates/jam-codec/src/lib.rs', lines 490:0-507:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 496:0-513:1
     Visibility: public -/
 structure WorkReport where
   spec : AvailabilitySpec

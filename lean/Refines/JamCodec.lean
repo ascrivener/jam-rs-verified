@@ -295,10 +295,10 @@ theorem leading_ones_loop_spec (b : U8) (l : Usize) (hl : l.val ≤ 8)
       rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
       · exact hset j hj
       · have : i2.val = 1 := by simp_all
-        simp [PVM.Num.bit]; omega
+        simp [Spec.Codec.bit_eq]; omega
     · rw [Spec.Codec.leadingOnes_eq _ l.val hl (by rwa [hb]) (fun _ => ?_)]
       have : i2.val ≠ 1 := fun h => by simp_all [UScalar.eq_equiv]
-      rw [hb]; simp [PVM.Num.bit]; omega
+      rw [hb]; simp [Spec.Codec.bit_eq]; omega
   · have hb : (UInt8.ofNat b.val).toNat = b.val := by
       simp
     rw [Spec.Codec.leadingOnes_eq _ l.val hl (by rwa [hb]) (fun h => by scalar_tac)]

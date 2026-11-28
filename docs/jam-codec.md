@@ -29,6 +29,13 @@ the order hypotheses listed under **Preconditions to discharge** below. The deco
 hypotheses: on every input, `decode_nat` returns what jam-lean's `decodeNat?` returns, the value and
 next offset or `None` (no octet, too few octets, or a non-canonical encoding).
 
+**Value ranges.** The Rust types use fixed-width integers where the paper uses bounded naturals, and
+the theorems hold for every value of the Rust type. One field is wider than its paper range:
+`ImportSpec::index` is a `u16`, while the paper bounds it by $2^{15}$. `importSpec_encode_refines`
+holds for every `u16` (jam-lean's $\mathcal{E}_2$ also keeps the low 16 bits), but an index of $2^{15}$
+or more is not a valid GP import: its encoding reads back as the other kind of root. The decoder,
+when written, will reject such encodings, so decode-then-encode round-trips only valid imports.
+
 **Preconditions to discharge.** A GP set is held in Rust as `HashSet`, a strictly ascending `Vec`
 whose field is private: it is built only by the checked `HashSet::from_sorted` (or, later, a decoder).
 A dictionary is held likewise as `HashDict`, in strictly ascending key order. jam-lean's sets and
