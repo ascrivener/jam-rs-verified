@@ -49,6 +49,7 @@ assumes the order, as a hypothesis:
 |---|---|---|
 | `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
 | `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | the proved `WorkReport` decoder; and a proof that `HashDict::from_sorted` returns `Some` only on ascending keys |
+| `Bridge.HashRefines` on the `Hasher` instance: its `hash256` returns `JAM.Blake2b.hash256` of every input, without panicking | `Refines.JamShuffle.seq_from_hash_spec`, `Refines.JamShuffle.shuffle_hash_spec` | the Blake2b implementation a node plugs in, which is trusted, not proved (see below). The hypothesis is satisfiable: `Bridge.hashRefines_model` gives an instance (jam-lean's own hash) and `Refines.JamShuffle.shuffle_hash_model` applies the theorem to it |
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
@@ -65,7 +66,11 @@ nightly; `scripts/extract.sh` regenerates `lean/Generated` (CI fails if the resu
 
 **What is proved and what is trusted.** Theorems relate the Aeneas translation of the Rust source
 to jam-lean. The Rust compiler (rustc/LLVM), Charon's reading of Rust, Aeneas's translation and
-Aeneas's models of the Rust standard library are trusted, not proved.
+Aeneas's models of the Rust standard library are trusted, not proved. So is cryptography: the Rust
+takes hashes through traits, and the theorems assume the implementation computes jam-lean's function
+(`Bridge.HashRefines`). The implementation used in tests and the differential test, the `blake2`
+crate, is trusted and tested (the differential test checks it against jam-lean's Blake2b), not
+proved.
 
 **Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
 functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
@@ -78,8 +83,21 @@ proof.
 | Rust (`crates/jam-shuffle`) | jam-lean | Theorem (`lean/Refines/JamShuffle.lean`) |
 |---|---|---|
 | `jam_shuffle::shuffle` | `JAM.Shuffle.shuffle` ($\mathcal{F}$, GP F.1) | `Refines.JamShuffle.shuffle_spec` |
+| `jam_shuffle::seq_from_hash` | `JAM.Shuffle.seqFromHash` ($\mathcal{Q}_l$, GP F.3), for any `Hasher` refining $\mathcal{H}$ | `Refines.JamShuffle.seq_from_hash_spec` |
+| `jam_shuffle::shuffle_hash` | `JAM.Shuffle.shuffleHash` ($\mathcal{F}(\mathbf{s}, h)$, GP F.3), likewise | `Refines.JamShuffle.shuffle_hash_spec` |
 
 `shuffle_spec` says `shuffle` returns without panicking and equals jam-lean's $\mathcal{F}$, with no
-hypotheses.
+hypotheses. Its entropy is a `u32` slice, so it covers jam-lean's $\mathcal{F}(\mathbf{s}, \mathbf{r})$
+for every $\mathbf{r}$ whose entries are below $2^{32}$, which is what $\mathcal{Q}_l$ produces.
+
+**Hashes are parameters.** The Rust takes the hash through the trait `jam_shuffle::Hasher`, and
+`seq_from_hash_spec` and `shuffle_hash_spec` assume the instance computes jam-lean's function: they
+hold for every `Hasher` whose `hash256` returns, on every input and without panicking, exactly
+`JAM.Blake2b.hash256` (`Bridge.HashRefines`, `lean/Bridge/Hash.lean`), and for every `h` with
+`|h| + 4 ≤ usize::MAX`. The hypothesis is consistent: `Spec.Blake2b.hash256_size` proves
+$\mathcal{H}$ always yields 32 octets, and `Bridge.hashRefines_model` is an instance satisfying it.
+No Blake2b implementation is verified here. The tests use the `blake2` crate
+(a dev-dependency); the differential test checks it against jam-lean's Blake2b. `cargo test` runs
+the davxy shuffle vectors (v0.8.0, vendored in `crates/jam-shuffle/tests/vectors`).
 
 Licensed under the [Apache License 2.0](LICENSE).

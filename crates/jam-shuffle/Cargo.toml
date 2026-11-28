@@ -6,3 +6,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
+
+[dev-dependencies]
+blake2 = "=0.10.6"
