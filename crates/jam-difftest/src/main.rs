@@ -63,6 +63,33 @@ fn shuffle_case(w: &mut impl Write, s: &[u32], r: &[u32]) -> io::Result<()> {
     writeln!(w, "shuffle {} {} {}", nums(s), nums(r), nums(&out))
 }
 
+/// `encode_nat <x> <prefix> <output>`: `output` is `prefix` after `encode_nat(x, _)`.
+fn encode_nat_case(w: &mut impl Write, x: u64, prefix: &[u8]) -> io::Result<()> {
+    let mut out = prefix.to_vec();
+    jam_codec::encode_nat(x, &mut out);
+    writeln!(w, "encode_nat {x} {} {}", hex(prefix), hex(&out))
+}
+
+/// `encode_var <b> <prefix> <output>`: `output` is `prefix` after `encode_var(b, _)`.
+fn encode_var_case(w: &mut impl Write, b: &[u8], prefix: &[u8]) -> io::Result<()> {
+    let mut out = prefix.to_vec();
+    jam_codec::encode_var(b, &mut out);
+    writeln!(w, "encode_var {} {} {}", hex(b), hex(prefix), hex(&out))
+}
+
+/// `encode_var_seq_u32 <xs> <prefix> <output>`, `xs` comma-separated (`-` if empty): `output` is
+/// `prefix` after `encode_var_seq(xs, _)` with the `u32` instance of `Encode`.
+fn encode_var_seq_u32_case(w: &mut impl Write, xs: &[u32], prefix: &[u8]) -> io::Result<()> {
+    let mut out = prefix.to_vec();
+    jam_codec::encode_var_seq(xs, &mut out);
+    let list = if xs.is_empty() {
+        "-".to_string()
+    } else {
+        xs.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
+    };
+    writeln!(w, "encode_var_seq_u32 {list} {} {}", hex(prefix), hex(&out))
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -78,6 +105,9 @@ fn main() -> io::Result<()> {
             encode_fixed_case(&mut w, l, x, &[])?;
         }
     }
+    for &x in &xs {
+        encode_nat_case(&mut w, x, &[])?;
+    }
     // Random lengths, values and non-empty prefixes.
     for _ in 0..n {
         let l = (rng.next() % 20) as usize;
@@ -85,6 +115,23 @@ fn main() -> io::Result<()> {
         let plen = (rng.next() % 4) as usize;
         let prefix: Vec<u8> = (0..plen).map(|_| rng.next() as u8).collect();
         encode_fixed_case(&mut w, l, x, &prefix)?;
+        encode_nat_case(&mut w, rng.spread(), &prefix)?;
+    }
+    // Octet strings and u32 sequences, including lengths across the 1- and 2-octet prefix bounds.
+    for len in [0usize, 1, 2, 127, 128, 129, 300, 16383, 16384] {
+        let b: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
+        encode_var_case(&mut w, &b, &[])?;
+        let xs: Vec<u32> = (0..len.min(300)).map(|_| rng.next() as u32).collect();
+        encode_var_seq_u32_case(&mut w, &xs, &[])?;
+    }
+    for _ in 0..n / 10 {
+        let plen = (rng.next() % 4) as usize;
+        let prefix: Vec<u8> = (0..plen).map(|_| rng.next() as u8).collect();
+        let len = (rng.next() % 200) as usize;
+        let b: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
+        encode_var_case(&mut w, &b, &prefix)?;
+        let xs: Vec<u32> = (0..len % 40).map(|_| rng.spread() as u32).collect();
+        encode_var_seq_u32_case(&mut w, &xs, &prefix)?;
     }
 
     // shuffle: lengths 0..=40 over [0, 1, ...]; entropy that is short, exact or long, with values

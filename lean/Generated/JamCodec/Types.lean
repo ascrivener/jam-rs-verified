@@ -20,4 +20,10 @@ set_option maxRecDepth 2048
 
 namespace jam_codec
 
+/-- Trait declaration: [jam_codec::Encode]
+    Source: 'crates/jam-codec/src/lib.rs', lines 51:0-54:1
+    Visibility: public -/
+structure Encode (Self : Type _) where
+  encode : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
+
 end jam_codec
