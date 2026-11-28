@@ -330,6 +330,73 @@ fn work_item_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     )
 }
 
+/// `header <parent> <prior_state_root> <extrinsic_hash> <slot> <epoch> <winners> <offenders>
+/// <author> <vrf> <seal> <output>`: `epoch` is `-` or `<entropy>/<tickets_entropy>/<keys>` with
+/// `keys` comma-separated `<bandersnatch>:<ed25519>` (`-` if none); `winners` is `-` for none or
+/// `w` then comma-separated `:<id>:<attempt>`; `offenders` comma-separated hex (`-` if none).
+fn header_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::{Encode, EpochMark, Header, Ticket, ValidatorKeys};
+    let hash = |rng: &mut Lcg| -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
+    let sig = |rng: &mut Lcg| -> [u8; 96] { core::array::from_fn(|_| rng.next() as u8) };
+    let list = |v: Vec<String>| if v.is_empty() { "-".to_string() } else { v.join(",") };
+    let (epoch_mark, et) = if rng.next() % 2 == 0 {
+        (None, "-".to_string())
+    } else {
+        let m = EpochMark {
+            entropy: hash(rng),
+            tickets_entropy: hash(rng),
+            validators: (0..(rng.next() % 4) as usize)
+                .map(|_| ValidatorKeys { bandersnatch: hash(rng), ed25519: hash(rng) })
+                .collect(),
+        };
+        let ks = list(
+            m.validators
+                .iter()
+                .map(|k| format!("{}:{}", hex(&k.bandersnatch), hex(&k.ed25519)))
+                .collect(),
+        );
+        let t = format!("{}/{}/{ks}", hex(&m.entropy), hex(&m.tickets_entropy));
+        (Some(m), t)
+    };
+    let (winners_mark, wt) = if rng.next() % 2 == 0 {
+        (None, "-".to_string())
+    } else {
+        let ts: Vec<Ticket> = (0..(rng.next() % 4) as usize)
+            .map(|_| Ticket { id: hash(rng), attempt: rng.next() as u8 })
+            .collect();
+        let t: String = ts.iter().map(|t| format!(":{}:{}", hex(&t.id), t.attempt)).collect();
+        (Some(ts), format!("w{t}"))
+    };
+    let offenders: Vec<[u8; 32]> = (0..(rng.next() % 3) as usize).map(|_| hash(rng)).collect();
+    let ot = list(offenders.iter().map(|h| hex(h)).collect());
+    let h = Header {
+        parent: hash(rng),
+        prior_state_root: hash(rng),
+        extrinsic_hash: hash(rng),
+        slot: rng.next() as u32,
+        epoch_mark,
+        winners_mark,
+        offenders_mark: offenders,
+        author_index: rng.next() as u16,
+        vrf_sig: sig(rng),
+        seal_sig: sig(rng),
+    };
+    let mut out = Vec::new();
+    h.encode(&mut out);
+    writeln!(
+        w,
+        "header {} {} {} {} {et} {wt} {ot} {} {} {} {}",
+        hex(&h.parent),
+        hex(&h.prior_state_root),
+        hex(&h.extrinsic_hash),
+        h.slot,
+        h.author_index,
+        hex(&h.vrf_sig),
+        hex(&h.seal_sig),
+        hex(&out)
+    )
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -389,6 +456,7 @@ fn main() -> io::Result<()> {
         refine_context_case(&mut w, &mut rng)?;
         work_item_case(&mut w, &mut rng)?;
         work_report_case(&mut w, &mut rng)?;
+        header_case(&mut w, &mut rng)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;

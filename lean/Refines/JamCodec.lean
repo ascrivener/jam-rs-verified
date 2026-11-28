@@ -840,4 +840,144 @@ theorem workReport_encode_refines (r : WorkReport)
   rw [h8p, h7p, h6p, h5p, h4, h3p, h2p, h1p]
   simp only [List.append_assoc]
 
+/-! ## The header -/
+
+/-- The `ValidatorKeys` instance of `Encode` refines $b \frown e$. -/
+theorem validatorKeys_encode_refines :
+    EncodeRefines ValidatorKeys.Insts.Jam_codecEncode
+      (fun k => JAM.Codec.blob (validatorKeys k).1 ++ JAM.Codec.blob (validatorKeys k).2) := by
+  intro k out hlen
+  simp only [ValidatorKeys.Insts.Jam_codecEncode, ValidatorKeys.Insts.Jam_codecEncode.encode,
+    validatorKeys, List.length_append, blob_ablob_length] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step with encode_hash_spec as ⟨out2, h2⟩
+  rw [h2, h1, List.append_assoc]
+
+/-- The `Ticket` instance of `Encode` refines jam-lean's `Ticket.encode`. -/
+theorem ticket_encode_refines :
+    EncodeRefines Ticket.Insts.Jam_codecEncode (fun t => (ticket t).encode) := by
+  intro t out hlen
+  simp only [Ticket.Insts.Jam_codecEncode, Ticket.Insts.Jam_codecEncode.encode, ticket,
+    Spec.Codec.ticket_eq, List.length_append, blob_ablob_length, Spec.Codec.length_fixed] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step as ⟨i, hi⟩
+  have hiv : i.val = t.attempt.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  rw [h2, h1, hiv, List.append_assoc]
+
+/-- $\mathcal{E}_E$: `encode_epoch_mark` appends jam-lean's `encodeEpochMark`. -/
+theorem encode_epoch_mark_spec (m : Option EpochMark) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.encodeEpochMark (m.map epochMark)).length ≤ Usize.max) :
+    encode_epoch_mark m out ⦃ out' =>
+      bytes out' = bytes out ++ JAM.encodeEpochMark (m.map epochMark) ⦄ := by
+  unfold encode_epoch_mark
+  cases m with
+  | none =>
+    simp only [Option.map_none, Spec.Codec.encodeEpochMark_none] at hlen ⊢
+    refine encode_nat_spec_fit _ out ?_; simpa using hlen
+  | some m =>
+    simp only [Option.map_some, Spec.Codec.encodeEpochMark_some, epochMark,
+      Spec.Codec.varSeq_map_comp, List.length_append, blob_ablob_length] at hlen ⊢
+    have h1 := encode_nat_spec_fit 1#u64 out (by simpa using (by omega :
+      out.val.length + (JAM.Codec.nat 1).length ≤ Usize.max))
+    step with h1 as ⟨out1, h1p⟩
+    have l1 := bytes_length_of h1p
+    step with encode_hash_spec as ⟨out2, h2⟩
+    have l2 := bytes_length_of h2; rw [blob_ablob_length] at l2
+    step with encode_hash_spec as ⟨out3, h3⟩
+    have l3 := bytes_length_of h3; rw [blob_ablob_length] at l3
+    have hd : (alloc.vec.Vec.deref m.validators).val = m.validators.val := by
+      simp [alloc.vec.Vec.deref]
+    have h4 := encode_var_seq_spec_fit _ _ validatorKeys_encode_refines
+      (alloc.vec.Vec.deref m.validators) out3 (by rw [hd]; omega)
+    step with h4 as ⟨out4, h4p⟩
+    rw [hd] at h4p
+    rw [h4p, h3, h2, h1p]
+    simp only [List.append_assoc]
+
+/-- $\mathcal{E}(¿\mathbf{H}_W)$: `encode_winners_mark` appends `opt (seq Ticket.encode)`. -/
+theorem encode_winners_mark_spec (w : Option (alloc.vec.Vec Ticket)) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.opt (JAM.Codec.seq JAM.Ticket.encode)
+      (w.map (fun ts => ts.val.map ticket))).length ≤ Usize.max) :
+    encode_winners_mark w out ⦃ out' => bytes out' = bytes out ++
+      JAM.Codec.opt (JAM.Codec.seq JAM.Ticket.encode) (w.map (fun ts => ts.val.map ticket)) ⦄ := by
+  unfold encode_winners_mark
+  cases w with
+  | none =>
+    simp only [Option.map_none, Spec.Codec.opt_none] at hlen ⊢
+    step*
+    simp [‹out'.val = _›]
+  | some ts =>
+    simp only [Option.map_some, Spec.Codec.opt_some, Spec.Codec.seq_map_comp, List.length_cons]
+      at hlen ⊢
+    step as ⟨out1, h1⟩
+    have hd : (alloc.vec.Vec.deref ts).val = ts.val := by simp [alloc.vec.Vec.deref]
+    have h2 := encode_seq_spec _ _ ticket_encode_refines (alloc.vec.Vec.deref ts) out1
+      (by rw [hd, h1]; simp; omega)
+    step with h2 as ⟨out2, h2p⟩
+    rw [hd] at h2p
+    rw [h2p]; simp [h1]
+
+/-- $\mathcal{E}_U$: `Header::encode_unsigned` appends jam-lean's `Header.encodeUnsigned`. -/
+theorem header_encode_unsigned_spec (h : Header) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (header h).encodeUnsigned.length ≤ Usize.max) :
+    Header.encode_unsigned h out ⦃ out' => bytes out' = bytes out ++ (header h).encodeUnsigned ⦄ := by
+  unfold Header.encode_unsigned
+  simp only [header, Spec.Codec.header_encodeUnsigned_eq, List.length_append, blob_ablob_length,
+    Spec.Codec.length_fixed] at hlen ⊢
+  step with encode_hash_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [blob_ablob_length] at l1
+  step with encode_hash_spec as ⟨out2, h2⟩
+  have l2 := bytes_length_of h2; rw [blob_ablob_length] at l2
+  step with encode_hash_spec as ⟨out3, h3⟩
+  have l3 := bytes_length_of h3; rw [blob_ablob_length] at l3
+  step as ⟨i, hi⟩
+  have hiv : i.val = h.slot.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out4, h4⟩
+  have l4 := bytes_length_of h4; rw [Spec.Codec.length_fixed] at l4
+  have h5 := encode_epoch_mark_spec h.epoch_mark out4 (by omega)
+  step with h5 as ⟨out5, h5p⟩
+  have l5 := bytes_length_of h5p
+  have h6 := encode_winners_mark_spec h.winners_mark out5 (by omega)
+  step with h6 as ⟨out6, h6p⟩
+  have l6 := bytes_length_of h6p
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = h.author_index.val := by rw [hi1]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out7, h7⟩
+  have l7 := bytes_length_of h7; rw [Spec.Codec.length_fixed] at l7
+  have hvl : (JAM.Codec.blob (ablob h.vrf_sig)).length = 96 := by simp [Spec.Codec.blob_eq]
+  step*
+  have hb8 : bytes out8 = bytes out7 ++ JAM.Codec.blob (ablob h.vrf_sig) := by
+    rw [Spec.Codec.blob_eq, ablob_toList]; simp [bytes, out8_post, s_post, Array.to_slice]
+  have l8 := bytes_length_of hb8; rw [hvl] at l8
+  have hd : (alloc.vec.Vec.deref h.offenders_mark).val = h.offenders_mark.val := by
+    simp [alloc.vec.Vec.deref]
+  have hoff : JAM.Codec.varSeq JAM.Codec.blob (h.offenders_mark.val.map ablob) =
+      JAM.Codec.varSeq hashList h.offenders_mark.val := by
+    rw [Spec.Codec.varSeq_map_comp]; congr 1
+  have h9 := encode_var_seq_spec_fit _ _ hash_encode_refines
+    (alloc.vec.Vec.deref h.offenders_mark) out8 (by rw [hd, ← hoff]; omega)
+  step with h9 as ⟨out9, h9p⟩
+  rw [hd, ← hoff] at h9p
+  rw [h9p, hb8, h7, h6p, h5p, h4, h3, h2, h1, hiv, hi1v]
+  simp only [List.append_assoc]
+
+/-- The `Header` instance of `Encode` refines jam-lean's `Header.encode`. -/
+theorem header_encode_refines :
+    EncodeRefines Header.Insts.Jam_codecEncode (fun h => (header h).encode) := by
+  intro h out hlen
+  simp only [Header.Insts.Jam_codecEncode, Header.Insts.Jam_codecEncode.encode,
+    Spec.Codec.header_eq, List.length_append] at hlen ⊢
+  have h1 := header_encode_unsigned_spec h out (by omega)
+  step with h1 as ⟨out1, h1p⟩
+  have l1 := bytes_length_of h1p
+  have hsl : (JAM.Codec.blob (header h).sealSig).length = 96 := by
+    simp [header, Spec.Codec.blob_eq]
+  step*
+  have hb : bytes out' = bytes out1 ++ JAM.Codec.blob (ablob h.seal_sig) := by
+    rw [Spec.Codec.blob_eq, ablob_toList]; simp [bytes, out'_post, s_post, Array.to_slice]
+  rw [hb, h1p, List.append_assoc]; rfl
+
 end Refines.JamCodec
