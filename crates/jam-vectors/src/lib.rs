@@ -1,7 +1,7 @@
 //! Test helpers over the davxy JAM test vectors (`scripts/fetch-vectors.sh`): locating them, a
 //! small JSON reader (no dependencies), and building the codec's Rust terms from their JSON.
 
-use jam_codec::{Hash, WorkDigest, WorkError, WorkResult};
+use jam_codec::{Hash, RefineContext, WorkDigest, WorkError, WorkResult};
 use std::path::PathBuf;
 
 /// The directory of the codec vectors for `chain` (`tiny` or `full`).
@@ -196,6 +196,28 @@ impl Parser<'_> {
         let t = String::from_utf8(self.s[start..self.i].to_vec()).map_err(|e| e.to_string())?;
         self.eat(b'"')?;
         Ok(t)
+    }
+}
+
+/// A set of hashes from a JSON array, checked to be strictly ascending (the Rust type's invariant).
+pub fn hash_set(j: &Json) -> Vec<Hash> {
+    let Json::Arr(xs) = j else { panic!("not an array: {j:?}") };
+    let v: Vec<Hash> = xs.iter().map(Json::hash).collect();
+    assert!(v.windows(2).all(|w| w[0] < w[1]), "set not strictly ascending");
+    v
+}
+
+/// A refinement context from its JSON.
+pub fn refine_context(j: &Json) -> RefineContext {
+    RefineContext {
+        anchor_hash: j.get("anchor").hash(),
+        anchor_slot: j.get("anchor_slot").u64().try_into().expect("slot fits u32"),
+        anchor_state_root: j.get("state_root").hash(),
+        anchor_acc_out_log: j.get("beefy_root").hash(),
+        lookup_anchor_hash: j.get("lookup_anchor").hash(),
+        lookup_anchor_slot: j.get("lookup_anchor_slot").u64().try_into().expect("slot fits u32"),
+        lookup_anchor_state_root: j.get("lookup_anchor_state_root").hash(),
+        prerequisites: hash_set(j.get("prerequisites")),
     }
 }
 

@@ -26,8 +26,21 @@ namespace jam_codec
 structure Encode (Self : Type _) where
   encode : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
 
+/-- [jam_codec::RefineContext]
+    Source: 'crates/jam-codec/src/lib.rs', lines 168:0-185:1
+    Visibility: public -/
+structure RefineContext where
+  anchor_hash : Array Std.U8 32#usize
+  anchor_slot : Std.U32
+  anchor_state_root : Array Std.U8 32#usize
+  anchor_acc_out_log : Array Std.U8 32#usize
+  lookup_anchor_hash : Array Std.U8 32#usize
+  lookup_anchor_slot : Std.U32
+  lookup_anchor_state_root : Array Std.U8 32#usize
+  prerequisites : alloc.vec.Vec (Array Std.U8 32#usize)
+
 /-- [jam_codec::WorkError]
-    Source: 'crates/jam-codec/src/lib.rs', lines 162:0-169:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 204:0-211:1
     Visibility: public -/
 @[discriminant isize]
 inductive WorkError where
@@ -39,7 +52,7 @@ inductive WorkError where
 | Big : WorkError
 
 /-- [jam_codec::WorkResult]
-    Source: 'crates/jam-codec/src/lib.rs', lines 172:0-175:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 214:0-217:1
     Visibility: public -/
 @[discriminant isize]
 inductive WorkResult where
@@ -47,7 +60,7 @@ inductive WorkResult where
 | Err : WorkError → WorkResult
 
 /-- [jam_codec::WorkDigest]
-    Source: 'crates/jam-codec/src/lib.rs', lines 197:0-218:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 239:0-260:1
     Visibility: public -/
 structure WorkDigest where
   service : Std.U32

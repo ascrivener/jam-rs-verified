@@ -157,6 +157,48 @@ pub fn encode_hash(h: &Hash, out: &mut Vec<u8>) {
     out.extend_from_slice(h);
 }
 
+/// A hash as a sequence element: $\mathcal{E}(h) = h$.
+impl Encode for Hash {
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(self, out)
+    }
+}
+
+/// The refinement context $\mathbb{C}$ (GP eq. `workcontext`).
+pub struct RefineContext {
+    /// $a$, the anchor header hash.
+    pub anchor_hash: Hash,
+    /// $n$, the anchor timeslot.
+    pub anchor_slot: u32,
+    /// $s$, the anchor posterior state root.
+    pub anchor_state_root: Hash,
+    /// $b$, the anchor accumulation-output-log super-peak.
+    pub anchor_acc_out_log: Hash,
+    /// $l$, the lookup-anchor header hash.
+    pub lookup_anchor_hash: Hash,
+    /// $t$, the lookup-anchor timeslot.
+    pub lookup_anchor_slot: u32,
+    /// $r$, the lookup-anchor posterior state root.
+    pub lookup_anchor_state_root: Hash,
+    /// $\mathbf{p}$, the prerequisite work-package hashes: a set, held in strictly ascending order.
+    pub prerequisites: Vec<Hash>,
+}
+
+impl Encode for RefineContext {
+    /// $\mathcal{E}$ of a refinement context (GP Appendix C): $a \frown \mathcal{E}_4(n) \frown s \frown b \frown l
+    /// \frown \mathcal{E}_4(t) \frown r \frown \mathcal{E}(\updownarrow \mathbf{p})$, the set in ascending order.
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.anchor_hash, out);
+        encode_fixed(4, self.anchor_slot as u64, out);
+        encode_hash(&self.anchor_state_root, out);
+        encode_hash(&self.anchor_acc_out_log, out);
+        encode_hash(&self.lookup_anchor_hash, out);
+        encode_fixed(4, self.lookup_anchor_slot as u64, out);
+        encode_hash(&self.lookup_anchor_state_root, out);
+        encode_var_seq(&self.prerequisites, out);
+    }
+}
+
 /// The error outcomes of refinement $\mathbb{E}$ (GP eq. `workerror`): $\infty$, panic, bad exports,
 /// oversize, BAD, BIG.
 pub enum WorkError {

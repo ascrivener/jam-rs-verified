@@ -22,16 +22,19 @@ jam-lean) runs end to end in CI. Proved so far:
 | `jam_codec::decode_nat` | `PVM.Blob.decodeNat?` ($\mathcal{E}^{-1}$) | `Refines.JamCodec.decode_nat_spec` |
 | `impl Encode for WorkResult` | `JAM.WorkResult.encode` ($O$) | `Refines.JamCodec.workResult_encode_refines` |
 | `impl Encode for WorkDigest` | `JAM.WorkDigest.encode` | `Refines.JamCodec.workDigest_encode_refines` |
+| `impl Encode for RefineContext` | `JAM.RefineContext.encode` | `Refines.JamCodec.refineContext_encode_refines` |
 
 Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
 encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
 no hypotheses: on every input, `decode_nat` returns what jam-lean's `decodeNat?` returns, the value
 and next offset or `None` (no octet, too few octets, or a non-canonical encoding). The composite
-encoders (`WorkResult`, `WorkDigest`) need only that their whole encoding fits in the output vector.
+encoders need only that their whole encoding fits in the output vector. A GP set is held in Rust as a
+strictly ascending `Vec` and read as jam-lean's `ExtTreeSet`, so a theorem over a type with a set
+field (`RefineContext`) assumes that order, the Rust type's invariant.
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
-implemented so far (`work_result_0`, `work_result_1`).
+implemented so far (`work_result_0`, `work_result_1`, `refine_context`).
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types
