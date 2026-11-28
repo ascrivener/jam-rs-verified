@@ -53,6 +53,26 @@ def hashVecOf (s : String) : Option (alloc.vec.Vec (Std.Array U8 32#usize)) := d
   let hs ← if s == "-" then some [] else (s.splitOn ",").mapM (fun t => do hashOf (← parseHex t))
   if h : hs.length ≤ Usize.max then some (alloc.vec.Vec.from hs h) else none
 
+/-- A comma-separated list (`-` if empty) parsed element-wise into an Aeneas vector. -/
+def vecOfList {α : Type} (s : String) (f : String → Option α) : Option (alloc.vec.Vec α) := do
+  let xs ← if s == "-" then some [] else (s.splitOn ",").mapM f
+  if h : xs.length ≤ Usize.max then some (alloc.vec.Vec.from xs h) else none
+
+/-- An imported segment from `r:<hash>:<i>` or `p:<hash>:<i>`. -/
+def importOf (s : String) : Option jam_codec.ImportSpec :=
+  match s.splitOn ":" with
+  | [k, h, i] => do
+    let h ← hashOf (← parseHex h)
+    let root ← if k == "r" then some (.Root h) else if k == "p" then some (.Package h) else none
+    pure { root, index := ⟨BitVec.ofNat _ (← i.toNat?)⟩ }
+  | _ => none
+
+/-- An extrinsic reference from `<hash>:<len>`. -/
+def extrinsicOf (s : String) : Option jam_codec.ExtrinsicSpec :=
+  match s.splitOn ":" with
+  | [h, l] => do pure { hash := ← hashOf (← parseHex h), len := ⟨BitVec.ofNat _ (← l.toNat?)⟩ }
+  | _ => none
+
 /-- A work result from `ok:<hex>` or `err:<1..6>`. -/
 def workResultOf (s : String) : Option jam_codec.WorkResult :=
   match s.splitOn ":" with
@@ -125,6 +145,16 @@ def runCase (line : String) : Option Bool :=
       lookup_anchor_state_root := ← hashOf (← parseHex r), prerequisites := ← hashVecOf p }
     let out ← parseHex out
     pure (okBytes (jam_codec.RefineContext.Insts.Jam_codecEncode.encode x (alloc.vec.Vec.new U8)) ==
+      some out)
+  | ["work_item", sv, c, g, a, e, y, is, xs, out] => do
+    let w : jam_codec.WorkItem := {
+      service := ⟨BitVec.ofNat _ (← sv.toNat?)⟩, code_hash := ← hashOf (← parseHex c),
+      payload := ← vecOf (← parseHex y), refine_gas_limit := ⟨BitVec.ofNat _ (← g.toNat?)⟩,
+      accumulate_gas_limit := ⟨BitVec.ofNat _ (← a.toNat?)⟩,
+      export_count := ⟨BitVec.ofNat _ (← e.toNat?)⟩, import_segments := ← vecOfList is importOf,
+      extrinsics := ← vecOfList xs extrinsicOf }
+    let out ← parseHex out
+    pure (okBytes (jam_codec.WorkItem.Insts.Jam_codecEncode.encode w (alloc.vec.Vec.new U8)) ==
       some out)
   | _ => none
 

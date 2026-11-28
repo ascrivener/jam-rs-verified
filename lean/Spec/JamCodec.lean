@@ -102,6 +102,28 @@ theorem varSeq_map {α : Type} (f : α → List UInt8) (xs : List α) :
     JAM.Codec.varSeq id (xs.map f) = JAM.Codec.varSeq f xs := by
   simp [JAM.Codec.varSeq]
 
+/-- Encoding the images of a sequence is encoding the sequence with the composed encoder. -/
+theorem varSeq_map_comp {α β : Type} (e : β → List UInt8) (f : α → β) (xs : List α) :
+    JAM.Codec.varSeq e (xs.map f) = JAM.Codec.varSeq (fun x => e (f x)) xs := by
+  simp [JAM.Codec.varSeq]; rfl
+
+/-- $I((h, i)) = h \frown \mathcal{E}_2(i)$ for a segment root. -/
+theorem encodeImport_root (h : ByteArray) (i : Nat) :
+    JAM.encodeImport (.root h, i) = JAM.Codec.blob h ++ JAM.Codec.fixed 2 i := rfl
+
+/-- $I((r^\boxplus, i)) = r \frown \mathcal{E}_2(i + 2^{15})$ for a work-package hash. -/
+theorem encodeImport_package (r : ByteArray) (i : Nat) :
+    JAM.encodeImport (.package r, i) = JAM.Codec.blob r ++ JAM.Codec.fixed 2 (i + 2 ^ 15) := rfl
+
+/-- $\mathcal{E}(w \in \mathbb{W}) = \mathcal{E}_4(s) \frown c \frown \mathcal{E}_8(g) \frown \mathcal{E}_8(a) \frown \mathcal{E}_2(e) \frown
+    \mathcal{E}(\updownarrow \mathbf{y}) \frown \mathcal{E}(\updownarrow I(\mathbf{i})) \frown \mathcal{E}(\updownarrow \mathbf{x})$. -/
+theorem workItem_eq (w : JAM.WorkItem) :
+    w.encode = JAM.Codec.fixed 4 w.service ++ JAM.Codec.blob w.codeHash ++
+      JAM.Codec.fixed 8 w.refineGasLimit ++ JAM.Codec.fixed 8 w.accumulateGasLimit ++
+      JAM.Codec.fixed 2 w.exportCount ++ JAM.Codec.var w.payload ++
+      JAM.Codec.varSeq JAM.encodeImport w.importSegments ++
+      JAM.Codec.varSeq (fun (h, i) => JAM.Codec.blob h ++ JAM.Codec.fixed 4 i) w.extrinsics := rfl
+
 /-- $\mathcal{E}(x \in \mathbb{C}) = a \frown \mathcal{E}_4(n) \frown s \frown b \frown l \frown \mathcal{E}_4(t) \frown r \frown
     \mathcal{E}(\updownarrow \mathbf{p})$. -/
 theorem refineContext_eq (x : JAM.RefineContext) :

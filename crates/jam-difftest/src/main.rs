@@ -179,6 +179,60 @@ fn refine_context_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     )
 }
 
+/// `work_item <s> <c> <g> <a> <e> <payload> <imports> <extrinsics> <output>`: imports as
+/// comma-separated `r:<hash>:<i>` or `p:<hash>:<i>`, extrinsics as `<hash>:<len>` (`-` if none).
+fn work_item_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::{Encode, ExtrinsicSpec, ImportSpec, SegmentRoot, WorkItem};
+    let hash = |rng: &mut Lcg| -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
+    let code_hash = hash(rng);
+    let payload: Vec<u8> = (0..(rng.next() % 200) as usize).map(|_| rng.next() as u8).collect();
+    let imports: Vec<ImportSpec> = (0..(rng.next() % 4) as usize)
+        .map(|_| {
+            let h = hash(rng);
+            let index = (rng.next() % 32768) as u16;
+            let root = if rng.next() % 2 == 0 { SegmentRoot::Root(h) } else { SegmentRoot::Package(h) };
+            ImportSpec { root, index }
+        })
+        .collect();
+    let extrinsics: Vec<ExtrinsicSpec> = (0..(rng.next() % 4) as usize)
+        .map(|_| ExtrinsicSpec { hash: hash(rng), len: rng.next() as u32 })
+        .collect();
+    let item = WorkItem {
+        service: rng.next() as u32,
+        code_hash,
+        payload,
+        refine_gas_limit: rng.next(),
+        accumulate_gas_limit: rng.next(),
+        export_count: rng.next() as u16,
+        import_segments: imports,
+        extrinsics,
+    };
+    let mut out = Vec::new();
+    item.encode(&mut out);
+    let list = |v: Vec<String>| if v.is_empty() { "-".to_string() } else { v.join(",") };
+    let is = list(
+        item.import_segments
+            .iter()
+            .map(|x| match &x.root {
+                SegmentRoot::Root(h) => format!("r:{}:{}", hex(h), x.index),
+                SegmentRoot::Package(h) => format!("p:{}:{}", hex(h), x.index),
+            })
+            .collect(),
+    );
+    let xs = list(item.extrinsics.iter().map(|x| format!("{}:{}", hex(&x.hash), x.len)).collect());
+    writeln!(
+        w,
+        "work_item {} {} {} {} {} {} {is} {xs} {}",
+        item.service,
+        hex(&item.code_hash),
+        item.refine_gas_limit,
+        item.accumulate_gas_limit,
+        item.export_count,
+        hex(&item.payload),
+        hex(&out)
+    )
+}
+
 fn main() -> io::Result<()> {
     let n: usize = std::env::args().nth(1).map_or(20_000, |s| s.parse().expect("N"));
     let mut w = BufWriter::new(io::stdout().lock());
@@ -236,6 +290,7 @@ fn main() -> io::Result<()> {
     for _ in 0..n / 10 {
         work_digest_case(&mut w, &mut rng)?;
         refine_context_case(&mut w, &mut rng)?;
+        work_item_case(&mut w, &mut rng)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;
