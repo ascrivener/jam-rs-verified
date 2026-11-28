@@ -23,6 +23,7 @@ jam-lean) runs end to end in CI. Proved so far:
 | `impl Encode for WorkResult` | `JAM.WorkResult.encode` ($O$) | `Refines.JamCodec.workResult_encode_refines` |
 | `impl Encode for WorkDigest` | `JAM.WorkDigest.encode` | `Refines.JamCodec.workDigest_encode_refines` |
 | `impl Encode for RefineContext` | `JAM.RefineContext.encode` | `Refines.JamCodec.refineContext_encode_refines` |
+| `impl Encode for WorkItem` (with `ImportSpec`, `ExtrinsicSpec`) | `JAM.WorkItem.encode` | `Refines.JamCodec.workItem_encode_refines` |
 
 Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
 encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
@@ -41,7 +42,7 @@ order, as a hypothesis:
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
-implemented so far (`work_result_0`, `work_result_1`, `refine_context`).
+implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`).
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types

@@ -1,7 +1,10 @@
 //! Test helpers over the davxy JAM test vectors (`scripts/fetch-vectors.sh`): locating them, a
 //! small JSON reader (no dependencies), and building the codec's Rust terms from their JSON.
 
-use jam_codec::{Hash, HashSet, RefineContext, WorkDigest, WorkError, WorkResult};
+use jam_codec::{
+    ExtrinsicSpec, Hash, HashSet, ImportSpec, RefineContext, SegmentRoot, WorkDigest, WorkError,
+    WorkItem, WorkResult,
+};
 use std::path::PathBuf;
 
 /// The directory of the codec vectors for `chain` (`tiny` or `full`).
@@ -216,6 +219,39 @@ pub fn refine_context(j: &Json) -> RefineContext {
         lookup_anchor_slot: j.get("lookup_anchor_slot").u64().try_into().expect("slot fits u32"),
         lookup_anchor_state_root: j.get("lookup_anchor_state_root").hash(),
         prerequisites: hash_set(j.get("prerequisites")),
+    }
+}
+
+fn arr(j: &Json) -> &[Json] {
+    match j {
+        Json::Arr(xs) => xs,
+        _ => panic!("not an array: {j:?}"),
+    }
+}
+
+/// A work item from its JSON. The vectors give imported segments by segment root (`tree_root`).
+pub fn work_item(j: &Json) -> WorkItem {
+    WorkItem {
+        service: j.get("service").u64().try_into().expect("service fits u32"),
+        code_hash: j.get("code_hash").hash(),
+        payload: j.get("payload").bytes(),
+        refine_gas_limit: j.get("refine_gas_limit").u64(),
+        accumulate_gas_limit: j.get("accumulate_gas_limit").u64(),
+        export_count: j.get("export_count").u64().try_into().expect("export count fits u16"),
+        import_segments: arr(j.get("import_segments"))
+            .iter()
+            .map(|s| ImportSpec {
+                root: SegmentRoot::Root(s.get("tree_root").hash()),
+                index: s.get("index").u64().try_into().expect("index fits u16"),
+            })
+            .collect(),
+        extrinsics: arr(j.get("extrinsic"))
+            .iter()
+            .map(|x| ExtrinsicSpec {
+                hash: x.get("hash").hash(),
+                len: x.get("len").u64().try_into().expect("length fits u32"),
+            })
+            .collect(),
     }
 }
 
