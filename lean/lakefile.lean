@@ -1,0 +1,31 @@
+import Lake
+open Lake DSL
+
+/-! Proofs that the Aeneas translation of the Rust crates equals jam-lean's model.
+
+* `Generated/<Crate>/`: Aeneas output (`scripts/extract.sh`), committed, never hand-edited.
+* `Bridge/`: lemmas relating Aeneas's types to jam-lean's.
+* `Refines/<Crate>.lean`: the refinement theorems.
+
+Pins: Aeneas and the Lean toolchain as in `../tools/aeneas-pin`; jam-lean at a fixed commit. -/
+
+-- Aeneas's Lean library (pulls in Mathlib v4.36.0).
+require aeneas from git
+  "https://github.com/AeneasVerif/aeneas" @ "b434e6e83413c88a359dd15a2068885ccc4744c2" / "backends/lean"
+
+-- jam-lean's model (`PVM`, `JAM`); only the modules we import are built.
+require «jam-lean» from git
+  "https://github.com/ascrivener/jam-lean" @ "224d892090f64a14f425bc58638a0eb3844e960d"
+
+package «jam-rs-verified» where
+  leanOptions := #[⟨`autoImplicit, false⟩]
+
+lean_lib Generated where
+  globs := #[.submodules `Generated]
+
+lean_lib Bridge where
+  globs := #[.submodules `Bridge]
+
+@[default_target]
+lean_lib Refines where
+  globs := #[.andSubmodules `Refines]

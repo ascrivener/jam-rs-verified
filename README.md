@@ -8,7 +8,22 @@ The Rust code is written in a provable style. [Aeneas](https://github.com/Aeneas
 to jam-lean's definitions. The long-term target is jam-lean's state-transition function, with
 cryptography kept as a parameter.
 
-**Status:** just started. The first milestone is the codec (Gray Paper Appendix C).
+**Status:** toolchain spike done. The pipeline (Rust → Charon → Aeneas → Lean, proof against
+jam-lean) runs end to end in CI. Proved so far:
+
+| Rust (`crates/`) | jam-lean | Theorem (`lean/Refines/`) |
+|---|---|---|
+| `jam_codec::encode_fixed` | `JAM.Codec.fixed` ($\mathcal{E}_l$) | `Refines.JamCodec.encode_fixed_spec` |
+
+Each theorem says the function returns without panicking and appends exactly jam-lean's encoding,
+given only that the output vector does not outgrow `usize::MAX`. Next: the rest of the codec
+(ℰ, var, seq, varSeq, the ℰ decoder) with tests against the davxy codec vectors.
+
+**Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
+jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Bridge/` relates Aeneas's types
+to jam-lean's, `Refines/` holds the theorems, and `AxiomCheck.lean` checks that every theorem uses only
+`propext`, `Classical.choice` and `Quot.sound`. `tools/aeneas-pin` pins Aeneas, Charon and the rustc
+nightly; `scripts/extract.sh` regenerates `lean/Generated` (CI fails if the result differs).
 
 **What is proved and what is trusted.** Theorems relate the Aeneas translation of the Rust source
 to jam-lean. The Rust compiler (rustc/LLVM), Charon's reading of Rust, Aeneas's translation and

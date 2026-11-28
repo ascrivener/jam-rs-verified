@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  rust:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --workspace --locked
+
+  extract:
+    name: lean/Generated is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Aeneas, Charon and rustc nightly
+        run: scripts/extract.sh --install
+      - name: Check that regenerating lean/Generated changes nothing
+        run: |
+          if [ -n "$(git status --porcelain lean/Generated)" ]; then
+            echo "lean/Generated differs from scripts/extract.sh output; rerun it and commit." >&2
+            git status --short lean/Generated; git diff lean/Generated; exit 1
+          fi
+
+  lean:
+    name: lake build + axiom check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lean
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: lean/.lake/packages
+          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      - name: Fetch the Mathlib cache
+        run: lake exe cache get
+      - name: lake build
+        run: lake build
+      - name: Axiom check
+        run: lake env lean AxiomCheck.lean
