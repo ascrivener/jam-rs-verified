@@ -20,10 +20,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Refines.JamShuffle
 
-open jam_shuffle
+open jam_shuffle Bridge
 
-/-- The entropy sequence as jam-lean's `List Nat`. -/
-abbrev nats (r : Slice U32) : List Nat := r.val.map (·.val)
 
 /-- Reading $r_k$, with a missing value read as 0 (as jam-lean's `headD 0`). -/
 theorem entropy_read_spec (r : Slice U32) (k : Usize) :
@@ -89,7 +87,6 @@ theorem shuffle_spec {T : Type} (inst : core.marker.Copy T) (s : alloc.vec.Vec T
 
 /-! ## $\mathcal{Q}_l$ and $\mathcal{F}(\mathbf{s}, h)$ (GP eq. F.3) -/
 
-open Bridge
 
 theorem hash256_spec {H : Type} {inst : Hasher H} (hH : HashRefines inst.hash256) (m : Slice U8) :
     inst.hash256 m ⦃ b => byteArr b.val = JAM.Blake2b.hash256 (byteArr m.val) ⦄ := by
