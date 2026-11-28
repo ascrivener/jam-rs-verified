@@ -1,0 +1,13 @@
+# Toolchain pins for extraction and proofs. Sourced by scripts/extract.sh and CI.
+# Aeneas, Charon, rustc and Lean move together in one PR (CLAUDE.md, "Pins").
+#
+# Aeneas nightly release (prebuilt linux tarball: aeneas, charon, charon-driver, backends/lean).
+AENEAS_TAG=nightly-2026.11.28-b434e6e
+AENEAS_REV=b434e6e83413c88a359dd15a2068885ccc4744c2
+# Charon commit pinned by that Aeneas (its file `charon-pin`); the tarball's charon reports it.
+CHARON_REV=d8d7ce8db0d39b017f79d139ecf838134e22c14e
+# rustc nightly Charon is built against (the tarball's `rust-toolchain`).
+RUST_NIGHTLY=nightly-2026-11-25
+RUST_COMPONENTS=rustc-dev,llvm-tools,rust-src,miri
+# Lean toolchain of Aeneas's Lean library; lean/lean-toolchain must match.
+LEAN_TOOLCHAIN=leanprover/lean4:v4.36.0
