@@ -8,50 +8,20 @@ The Rust code is written in a provable style. [Aeneas](https://github.com/Aeneas
 to jam-lean's definitions. The long-term target is jam-lean's state-transition function, with
 cryptography kept as a parameter.
 
-**Status:** toolchain spike done. The pipeline (Rust → Charon → Aeneas → Lean, proof against
-jam-lean) runs end to end in CI. Proved so far:
+**Status.** The pipeline (Rust → Charon → Aeneas → Lean, proof against jam-lean) runs end to end in
+CI. One line per crate; each crate's page lists its theorems, hypotheses and tests.
 
-| Rust (`crates/`) | jam-lean | Theorem (`lean/Refines/`) |
-|---|---|---|
-| `jam_codec::encode_fixed` | `JAM.Codec.fixed` ($\mathcal{E}_l$) | `Refines.JamCodec.encode_fixed_spec` |
-| `jam_codec::encode_nat` | `JAM.Codec.nat` ($\mathcal{E}$) | `Refines.JamCodec.encode_nat_spec` |
-| `jam_codec::encode_var` | `JAM.Codec.var` ($\mathcal{E}(\updownarrow b)$) | `Refines.JamCodec.encode_var_spec` |
-| `jam_codec::encode_seq` | `JAM.Codec.seq e`, for any `Encode` instance refining `e` | `Refines.JamCodec.encode_seq_spec` |
-| `jam_codec::encode_var_seq` | `JAM.Codec.varSeq e`, likewise | `Refines.JamCodec.encode_var_seq_spec` |
-| `impl Encode for u32` | $\mathcal{E}_4$ | `Refines.JamCodec.u32_encode_refines` |
-| `jam_codec::decode_nat` | `PVM.Blob.decodeNat?` ($\mathcal{E}^{-1}$) | `Refines.JamCodec.decode_nat_spec` |
-| `impl Encode for WorkResult` | `JAM.WorkResult.encode` ($O$) | `Refines.JamCodec.workResult_encode_refines` |
-| `impl Encode for WorkDigest` | `JAM.WorkDigest.encode` | `Refines.JamCodec.workDigest_encode_refines` |
-| `impl Encode for RefineContext` | `JAM.RefineContext.encode` | `Refines.JamCodec.refineContext_encode_refines` |
-| `impl Encode for WorkItem` (with `ImportSpec`, `ExtrinsicSpec`) | `JAM.WorkItem.encode` | `Refines.JamCodec.workItem_encode_refines` |
-| `impl Encode for AvailabilitySpec` | `JAM.AvailabilitySpec.encode` | `Refines.JamCodec.availabilitySpec_encode_refines` |
-| `impl Encode for WorkReport` | `JAM.WorkReport.encode` | `Refines.JamCodec.workReport_encode_refines` |
-
-Each encoder theorem says the function returns without panicking and appends exactly jam-lean's
-encoding, given only that the output vector does not outgrow `usize::MAX`. The decoder theorem has
-no hypotheses: on every input, `decode_nat` returns what jam-lean's `decodeNat?` returns, the value
-and next offset or `None` (no octet, too few octets, or a non-canonical encoding). The composite
-encoders need only that their whole encoding fits in the output vector.
-
-**Preconditions to discharge.** A GP set is held in Rust as `HashSet`, a strictly ascending `Vec`
-whose field is private: it is built only by the checked `HashSet::from_sorted` (or, later, a decoder).
-A dictionary is held likewise as `HashDict`, in strictly ascending key order. jam-lean's sets and
-dictionaries are extensional (`ExtTreeSet`, `ExtTreeMap`), so a theorem over a type with such a field
-assumes the order, as a hypothesis:
-
-| Hypothesis | Carried by | To be discharged by |
-|---|---|---|
-| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis; and a proof that `HashSet::from_sorted` returns `Some` only on ascending input |
-| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | the proved `WorkReport` decoder; and a proof that `HashDict::from_sorted` returns `Some` only on ascending keys |
-
-**Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
-(`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
-implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`, `work_report`).
+| Crate | GP | What is proved | Details |
+|---|---|---|---|
+| `crates/jam-codec` | Appendix C | ℰ, ℰ_l, var/seq/varSeq, the ℰ decoder, and the work-result, work-digest, refinement-context, work-item, availability-spec and work-report encoders, against jam-lean | [docs/jam-codec.md](docs/jam-codec.md) |
+| `crates/jam-shuffle` | Appendix F | ℱ (Fisher–Yates) equals `JAM.Shuffle.shuffle`, no hypotheses | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types
-to jam-lean's, `Refines/` holds the theorems, and `AxiomCheck.lean` checks that every theorem uses only
-`propext`, `Classical.choice` and `Quot.sound`. `tools/aeneas-pin` pins Aeneas, Charon and the rustc
+to jam-lean's, `Refines/` holds the theorems, and `AxiomCheck.lean` checks that every module under `Refines/`,
+`Spec/` and `Bridge/` is imported and that every theorem there uses only `propext`,
+`Classical.choice` and `Quot.sound`; CI also rejects `sorry`, `admit` and `native_decide` outside
+`Generated/`. `tools/aeneas-pin` pins Aeneas, Charon and the rustc
 nightly; `scripts/extract.sh` regenerates `lean/Generated` (CI fails if the result differs).
 
 **What is proved and what is trusted.** Theorems relate the Aeneas translation of the Rust source
@@ -60,17 +30,9 @@ Aeneas's models of the Rust standard library are trusted, not proved.
 
 **Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
 functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
-Aeneas generated from them on the same inputs. CI fails on any difference. This guards rustc, Charon,
+Aeneas generated from them on the same inputs (one module per crate on each side:
+`crates/jam-difftest/src/<crate>.rs`, `lean/DiffTest/<Crate>.lean`). CI fails on any difference. This guards rustc, Charon,
 Aeneas and its standard-library models empirically, on the tested inputs only; it is evidence, not
 proof.
-
-## jam-shuffle (GP Appendix F)
-
-| Rust (`crates/jam-shuffle`) | jam-lean | Theorem (`lean/Refines/JamShuffle.lean`) |
-|---|---|---|
-| `jam_shuffle::shuffle` | `JAM.Shuffle.shuffle` ($\mathcal{F}$, GP F.1) | `Refines.JamShuffle.shuffle_spec` |
-
-`shuffle_spec` says `shuffle` returns without panicking and equals jam-lean's $\mathcal{F}$, with no
-hypotheses.
 
 Licensed under the [Apache License 2.0](LICENSE).
