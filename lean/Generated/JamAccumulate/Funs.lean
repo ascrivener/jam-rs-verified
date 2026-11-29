@@ -343,7 +343,7 @@ def host.accumulate.write_checked
 def host.accumulate.host_write
   {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (m : M) (ctx : ctx.AccCtx) :
+  (regs : Array Std.U64 13#usize) (m : M) (c : ctx.AccCtx) :
   Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
     M × ctx.AccCtx)
   := do
@@ -362,49 +362,49 @@ def host.accumulate.host_write
       host.general.add_gas g1 o2
   let o2 ← host.general.charge gas g
   match o2 with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, ctx)
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
   | some left =>
     let o3 ← host.general.read_mem jam_pvmmemMemInst m ko kz
     match o3 with
-    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, ctx)
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
     | some k =>
       let o4 ← host.general.read_mem jam_pvmmemMemInst m vo vz
       match o4 with
-      | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, ctx)
+      | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
       | some v =>
         let i ← Array.index_usize regs 7#usize
-        let d ← host.accumulate.tgt i ctx.x.id
+        let d ← host.accumulate.tgt i c.x.id
         let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
         if d > i1
         then
           let i2 ← host.general.WHO
           let regs1 ← Array.update regs 7#usize i2
-          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, ctx)
+          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
         else
           let d1 ← lift (UScalar.cast .U32 d)
           let s := alloc.vec.Vec.deref k
           let s1 := alloc.vec.Vec.deref v
           let (r, i2) ←
-            host.accumulate.write_checked jam_shuffleHasherInst ctx.x d1 s s1
+            host.accumulate.write_checked jam_shuffleHasherInst c.x d1 s s1
           let regs1 ← Array.update regs 7#usize r
           ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
-            { ctx with x := i2 })
+            { c with x := i2 })
 
 /-- [jam_accumulate::host::accumulate::host_checkpoint]:
     Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 109:0-118:1
     Visibility: public -/
 def host.accumulate.host_checkpoint
-  (gas : Std.U64) (regs : Array Std.U64 13#usize) (ctx : ctx.AccCtx) :
+  (gas : Std.U64) (regs : Array Std.U64 13#usize) (c : ctx.AccCtx) :
   Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
     ctx.AccCtx)
   := do
   let o ← host.general.charge gas (some 103#u64)
   match o with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, ctx)
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, c)
   | some left =>
-    let i ← ctx.Implications.Insts.CoreCloneClone.clone ctx.x
+    let i ← ctx.Implications.Insts.CoreCloneClone.clone c.x
     let regs1 ← Array.update regs 7#usize left
-    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, { ctx with y := i })
+    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, { c with y := i })
 
 /-- [jam_accumulate::host::general::OK]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 36:0-36:22
@@ -434,24 +434,24 @@ partial_fixpoint
     Visibility: public -/
 def host.accumulate.host_yield
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (m : M) (ctx : ctx.AccCtx) :
+  (regs : Array Std.U64 13#usize) (m : M) (c : ctx.AccCtx) :
   Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
     M × ctx.AccCtx)
   := do
   let o ← host.general.charge gas (some 98#u64)
   match o with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, ctx)
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
   | some left =>
     let i ← Array.index_usize regs 7#usize
     let o1 ← host.general.read_mem jam_pvmmemMemInst m i 32#u64
     match o1 with
-    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, ctx)
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
     | some hv =>
       let h := Array.repeat 32#usize 0#u8
       let h1 ← host.accumulate.host_yield_loop hv h 0#usize
       let regs1 ← Array.update regs 7#usize host.general.OK
       ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
-        { ctx with x := { ctx.x with yield_ := (some h1) } })
+        { c with x := { c.x with yield_ := (some h1) } })
 
 /-- [jam_accumulate::host::general::WHAT]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 20:0-20:35

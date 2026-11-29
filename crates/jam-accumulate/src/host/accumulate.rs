@@ -41,7 +41,7 @@ pub fn may_modify(x: &Implications, d: u32) -> bool {
 /// $g = \mathsf{M}_{W,c} + \mathcal{G}(\mathsf{M}_{W,k,\ell}, k_Z) + \mathcal{G}(\mathsf{M}_{W,v,\ell}, v_Z)$.
 ///
 /// Refines `JAM.AccHost.write`.
-pub fn host_write<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, ctx: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_write<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
     let (ko, kz, vo, vz) = (regs[8], regs[9], regs[10], regs[11]);
     let g = match add_gas(2442, mem_gas(3358, kz)) {
         None => None,
@@ -58,13 +58,13 @@ pub fn host_write<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, ctx:
                 None => return (HostStatus::Panic, left),
                 Some(v) => v,
             };
-            let d = tgt(regs[7], ctx.x.id);
+            let d = tgt(regs[7], c.x.id);
             if d > u32::MAX as u64 {
                 regs[7] = WHO;
                 return (HostStatus::Cont, left);
             }
             let d = d as u32;
-            let r = write_checked::<Hs>(&mut ctx.x, d, &k, &v);
+            let r = write_checked::<Hs>(&mut c.x, d, &k, &v);
             regs[7] = r;
             (HostStatus::Cont, left)
         }
@@ -106,11 +106,11 @@ fn write_checked<Hs: Hasher>(x: &mut Implications, d: u32, k: &[u8], v: &[u8]) -
 /// $\Omega_C$, `checkpoint` = 19: $y' \equiv x$, $\varphi'_7 \equiv \varrho'$.
 ///
 /// Refines `JAM.AccHost.checkpoint`.
-pub fn host_checkpoint(gas: u64, regs: &mut Regs, ctx: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_checkpoint(gas: u64, regs: &mut Regs, c: &mut AccCtx) -> (HostStatus, u64) {
     match charge(gas, Some(103)) {
         None => (HostStatus::Oog, 0),
         Some(left) => {
-            ctx.y = ctx.x.clone();
+            c.y = c.x.clone();
             regs[7] = left;
             (HostStatus::Cont, left)
         }
@@ -120,7 +120,7 @@ pub fn host_checkpoint(gas: u64, regs: &mut Regs, ctx: &mut AccCtx) -> (HostStat
 /// $\Omega_{\text{♉}}$, `yield` = 27: $x'_y \equiv \mu_{\varphi_7 \dots + 32}$, $\varphi'_7 \equiv$ OK.
 ///
 /// Refines `JAM.AccHost.yield`.
-pub fn host_yield<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, ctx: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_yield<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
     match charge(gas, Some(98)) {
         None => (HostStatus::Oog, 0),
         Some(left) => match read_mem(m, regs[7], 32) {
@@ -132,7 +132,7 @@ pub fn host_yield<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, ctx: &mut AccCtx
                     h[i] = hv[i];
                     i += 1;
                 }
-                ctx.x.yield_ = Some(h);
+                c.x.yield_ = Some(h);
                 regs[7] = OK;
                 (HostStatus::Cont, left)
             }
