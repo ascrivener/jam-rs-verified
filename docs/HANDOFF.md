@@ -19,8 +19,8 @@ The plan, in order (Adam, 2026-11-29):
    that it should not stay a parameter in the end, so proved crypto replaces it before any
    announcement.
 
-So that step 2 stays tractable, new Rust follows `docs/binary-friendly.md` once Adam approves it
-(the draft is pending).
+So that step 2 stays tractable, new Rust follows the cheap rules in `docs/binary-friendly.md`
+(adopted, #85).
 
 ## What remains for step 1
 
@@ -38,6 +38,26 @@ So that step 2 stays tractable, new Rust follows `docs/binary-friendly.md` once 
   - the accumulate and refine host calls;
   - header and block validation;
   - assembling `importBlockWith c`.
+
+## Next slots (Adam, 2026-11-29)
+
+As the recompiler children finish, their slots go to these, in this order:
+
+1. Safrole, with the Bandersnatch VRF and ring-VRF crypto. The ring VRF is the long pole, so it
+   starts early.
+2. Accumulation and its host calls.
+3. Reports, guarantees and assurances, with Ed25519.
+4. The smaller transitions: disputes, preimages, statistics, authorisation, history.
+5. Blake2b and Keccak, then block decoding and header checks.
+
+After those: the recompiler runtime (piece 4), assembly, and the end-to-end audit.
+
+## Open items noted
+
+- `Layout.CodeHas` hard-codes 4-byte alignment (#84). Both ARM64 and RISC-V have 4-byte
+  instructions. x86 will need a per-ISA alignment field instead.
+- New Rust follows the cheap rules in `docs/binary-friendly.md` (adopted, #85). The costly
+  rules are decided at the binary-proof spike.
 
 ## Standing decisions (Adam)
 
