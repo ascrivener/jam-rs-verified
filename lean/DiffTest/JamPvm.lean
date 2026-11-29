@@ -11,7 +11,7 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at"]
+  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -32,6 +32,30 @@ def okVal {α} (r : Result α) : Option α :=
   match r.match with
   | .ok v => some v
   | _ => none
+
+/-- An opcode enumeration's discriminant (its opcode). -/
+def disc {α} [Aeneas.Std.Discriminant α Isize] (o : α) : String := toString (read_discriminant o : Isize).val
+
+/-- A decoded instruction as `crates/jam-difftest/src/pvm.rs` renders it. -/
+def renderInstr : Option jam_pvm.instr.Instr → String
+  | none => "-"
+  | some ins =>
+    let fs : List String := match ins with
+      | .NoArgs o => [disc o]
+      | .OneImm o x => [disc o, toString x.val]
+      | .RegExtImm o a x => [disc o, toString a.val, toString x.val]
+      | .TwoImm o x y => [disc o, toString x.val, toString y.val]
+      | .OneOffset o x => [disc o, toString x.val]
+      | .RegImm o a x => [disc o, toString a.val, toString x.val]
+      | .RegTwoImm o a x y => [disc o, toString a.val, toString x.val, toString y.val]
+      | .RegImmOffset o a x y => [disc o, toString a.val, toString x.val, toString y.val]
+      | .TwoReg o d a => [disc o, toString d.val, toString a.val]
+      | .TwoRegImm o a b x => [disc o, toString a.val, toString b.val, toString x.val]
+      | .TwoRegOffset o a b x => [disc o, toString a.val, toString b.val, toString x.val]
+      | .TwoRegTwoImm o a b x y =>
+        [disc o, toString a.val, toString b.val, toString x.val, toString y.val]
+      | .ThreeReg o a b d => [disc o, toString a.val, toString b.val, toString d.val]
+    ",".intercalate fs
 
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (ws : List String) : Option Bool :=
@@ -54,6 +78,12 @@ def runCase (ws : List String) : Option Bool :=
   | ["imm_at", c, i, off, n, out] => do
     let r := jam_pvm.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toNat?)
+  | ["offset_at", c, i, off, n, out] => do
+    let r := jam_pvm.instr.offset_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    pure ((okVal r).map (·.val) == out.toInt?)
+  | ["decode", c, k, i, out] => do
+    let r := jam_pvm.instr.decode (← codeOf c) (← maskOf k) (← usize i)
+    pure ((okVal r).map renderInstr == some out)
   | _ => none
 
 end DiffTest.JamPvm
