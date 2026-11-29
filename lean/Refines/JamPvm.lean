@@ -6,6 +6,7 @@ import Refines.JamPvm.Terminator
 import Refines.JamPvm.Memory
 import Refines.JamPvm.Gas
 import Refines.JamPvm.Control
+import Refines.JamPvm.Exec
 import Refines.JamPvm.GasSim
 import Refines.JamPvm.GasCharge
 
