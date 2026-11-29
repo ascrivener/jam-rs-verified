@@ -292,7 +292,6 @@ theorem safrole_spec {H V R : Type} (hinst : jam_shuffle.Hasher H) (vinst : BsVr
     refine ⟨?_, hem, htm⟩
     simp only [state, postState]
     congr 1
-    all_goals first | exact hPr | exact hA | exact hP | exact hacc2' | exact hsk | exact hRt | skip
     show List.map alist [eta0, eta1, eta2, eta3] = _
     simp only [List.map_cons, List.map_nil]
     have h0e : (List.map alist s.eta.val).getD 0 [] = alist a := by rw [ha]; exact eta_getD s 0 (by omega)
@@ -341,5 +340,159 @@ theorem safrole_spec {H V R : Type} (hinst : jam_shuffle.Hasher H) (vinst : BsVr
   · rw [ite_f hq]
     apply hnone
     intro h; apply hq; apply UScalar.eq_of_val_eq; have := h.1; rw [hEi, hEs] at this; exact this
+
+/-- **The seal and entropy-source conditions** (jam-lean `sealValid`), for every header whose
+    timeslot, unsigned encoding, seal and VRF signature are the arguments. -/
+theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVrfRefines vinst c)
+    (params : JAM.Params) (p : Params) (hp : params.epochLen = p.epoch_len.val) (sk : SealKeys)
+    (eta3 author : Std.Array U8 32#usize) (slot : U32) (unsigned : Slice U8)
+    (seal_sig vrf_sig : Std.Array U8 96#usize) (h : JAM.Header) (hs : h.slot = slot.val)
+    (hu : h.encodeUnsigned = sbytes unsigned) (hss : h.sealSig = ablob seal_sig) (hvs : h.vrfSig = ablob vrf_sig) :
+    seal_valid vinst p sk eta3 author slot unsigned seal_sig vrf_sig ⦃ b =>
+      b = JAM.sealValid params c (sealKeys sk) (alist eta3) (alist author) h ⦄ := by
+  rw [sealValid_eq, hs, hu, hss, hvs]
+  have hss' : (ablob seal_sig).toList = sbytes (Std.Array.to_slice seal_sig) := by
+    rw [sbytes_to_slice]; rfl
+  have hvs' : (ablob vrf_sig).toList = sbytes (Std.Array.to_slice vrf_sig) := by
+    rw [sbytes_to_slice]; rfl
+  rw [hss', hvs']
+  unfold seal_valid sealCheck
+  step as ⟨i0, hi0⟩
+  step as ⟨idx, hidx⟩
+  have hidx' : idx.val = slot.val % params.epochLen := by rw [hidx, cast_usize_u32, hi0, hp]
+  -- the entropy-source check, shared
+  have tail : ∀ ok' : Bool,
+      (if ok' = true then do
+          let s ← lift (Std.Array.to_slice author)
+          let s1 ← lift (Std.Array.to_slice X_ENTROPY)
+          let s2 ← lift (Std.Array.to_slice seal_sig)
+          let a ← vinst.bs_output s2
+          let s3 ← lift (Std.Array.to_slice a)
+          let v ← concat s1 s3
+          let s4 := alloc.vec.Vec.deref v
+          let s5 ← lift (Std.Array.to_slice (Std.Array.empty U8))
+          let s6 ← lift (Std.Array.to_slice vrf_sig)
+          vinst.bs_verify s s4 s5 s6
+        else ok false) ⦃ b => b = (ok' && c.bsVerify (alist author)
+          (JAM.Xentropy ++ c.bsOut (sbytes (Std.Array.to_slice seal_sig))) [] (sbytes (Std.Array.to_slice vrf_sig))) ⦄ := by
+    intro ok'
+    cases ok'
+    · simp
+    · simp only [↓reduceIte, Bool.true_and]
+      step as ⟨s0, hs0⟩
+      step as ⟨s1, hs1⟩
+      step as ⟨s2, hs2⟩
+      step with hV.2 s2 as ⟨a, ha⟩
+      step as ⟨s3, hs3⟩
+      step with concat_spec s1 s3 (by rw [hs1, hs3]; simp; scalar_tac) as ⟨v, hv⟩
+      step as ⟨s5, hs5⟩
+      step as ⟨s6, hs6⟩
+      step with hV.1 s0 (alloc.vec.Vec.deref v) s5 s6 as ⟨b, hb⟩
+      rw [hb, hs0, hs5, hs6, sbytes_empty, sbytes_to_slice]
+      congr 1
+      rw [sbytes, deref_val, hv, hs1, hs3, List.map_append, ← sbytes, ← sbytes, sbytes_to_slice,
+        sbytes_to_slice, alist_val, X_ENTROPY_bytes, ha, hs2]
+  cases sk with
+  | Tickets t =>
+    simp only [sealKeys]
+    apply WP.spec_bind (Pₘ := fun ok' => ok' = (match (t.val.map ticket)[slot.val % params.epochLen]? with
+      | some tk => tk.id.toList == c.bsOut (sbytes (Std.Array.to_slice seal_sig)) &&
+          c.bsVerify (alist author) (JAM.ticketContext (alist eta3) tk.attempt) (sbytes unsigned)
+            (sbytes (Std.Array.to_slice seal_sig))
+      | none => false))
+    · split
+      · rename_i hlt
+        have hlt' : slot.val % params.epochLen < t.val.length := by rw [← hidx']; scalar_tac
+        rw [List.getElem?_map, List.getElem?_eq_getElem hlt', Option.map_some]
+        step as ⟨t1, ht1⟩
+        step as ⟨s, hs⟩
+        step with hV.2 s as ⟨a, ha⟩
+        step as ⟨b, hb⟩
+        have ht1' : t1 = t.val[slot.val % params.epochLen] := by rw [ht1]; simp [hidx']
+        rw [← ht1']
+        have hb' : b = ((ticket t1).id.toList == c.bsOut (sbytes (Std.Array.to_slice seal_sig))) := by
+          rw [hb, ha, hs]; rfl
+        split
+        · rename_i hbt
+          step as ⟨s1, hs1⟩
+          step as ⟨v, hv, hvl⟩
+          step as ⟨s3, hs3⟩
+          step with hV.1 s1 (alloc.vec.Vec.deref v) unsigned s3 as ⟨r, hr⟩
+          rw [hr, ← hb', hbt, hs1, hs3, sbytes_to_slice]
+          simp only [Bool.true_and]
+          congr 1
+          rw [sbytes, deref_val, ← bytes_def, hv]; rfl
+        · rename_i hbf
+          simp only [WP.spec_ok]
+          rw [← hb', show b = false by simpa using hbf]; rfl
+      · rename_i hge
+        have hge' : ¬ slot.val % params.epochLen < t.val.length := by rw [← hidx']; scalar_tac
+        rw [List.getElem?_eq_none (by simp; omega)]
+        simp
+    · intro ok' hok
+      subst hok
+      exact tail _
+  | Keys k =>
+    simp only [sealKeys]
+    apply WP.spec_bind (Pₘ := fun ok' => ok' = ((k.val.map alist).getD (slot.val % params.epochLen) [] == alist author &&
+        c.bsVerify (alist author) (JAM.Xfallback ++ alist eta3) (sbytes unsigned) (sbytes (Std.Array.to_slice seal_sig))))
+    · split
+      · rename_i hlt
+        have hlt' : slot.val % params.epochLen < k.val.length := by rw [← hidx']; scalar_tac
+        rw [List.getD_eq_getElem _ _ (by simpa using hlt'), List.getElem_map]
+        step as ⟨a, ha⟩
+        step as ⟨b, hb⟩
+        have ha' : a = k.val[slot.val % params.epochLen] := by rw [ha]; simp [hidx']
+        rw [← ha']
+        split
+        · rename_i hbt
+          step as ⟨s0, hs0⟩
+          step as ⟨s1, hs1⟩
+          step as ⟨s2, hs2⟩
+          step with concat_spec s1 s2 (by rw [hs1, hs2]; simp; scalar_tac) as ⟨v, hv⟩
+          step as ⟨s4, hs4⟩
+          step with hV.1 s0 (alloc.vec.Vec.deref v) unsigned s4 as ⟨r, hr⟩
+          rw [hr, ← hb, hbt, hs0, hs4, sbytes_to_slice]
+          simp only [Bool.true_and]
+          congr 1
+          rw [sbytes, deref_val, hv, hs1, hs2, List.map_append, ← sbytes, ← sbytes, sbytes_to_slice,
+            sbytes_to_slice, alist_val, X_FALLBACK_bytes]
+        · rename_i hbf
+          simp only [WP.spec_ok]
+          rw [← hb, show b = false by simpa using hbf]; rfl
+      · rename_i hge
+        have hge' : ¬ slot.val % params.epochLen < k.val.length := by rw [← hidx']; scalar_tac
+        rw [List.getD_eq_default _ _ (by simp; omega), WP.spec_ok]
+        have : ([] == alist author) = false := by
+          have hl := alist_length author
+          cases h : alist author with
+          | nil => rw [h] at hl; simp at hl
+          | cons _ _ => rfl
+        rw [this]; rfl
+    · intro ok' hok
+      subst hok
+      exact tail _
+
+/-- The hypotheses of `safrole_spec` are satisfiable: with jam-lean's Blake2b (`Bridge.model`) and the
+    model ring instance computing `c`'s own primitives, for every crypto parameter `c` of the right
+    shape (`BsShape`; `shapeWitness_shape` shows one exists). The model ring instance stands in until
+    the proved Rust ring VRF lands; it shows the hypothesis consistent, not the ring correct. -/
+theorem safrole_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params) (p : Params)
+    (hp : ParamsAgree params p) (s : SafroleState) (i : SafroleInput) :
+    safrole (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit) (modelVrf c) (modelRing c) p s i ⦃ r =>
+      result r = JAM.safrole params c (state s) (input i) ⦄ :=
+  safrole_spec _ _ _ hashRefines_model c (bsRingRefines_model c hc) params p hp s i
+
+/-- The hypotheses of `seal_valid_spec` are satisfiable: the model VRF instance, for every crypto
+    parameter of the right shape. -/
+theorem seal_valid_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params) (p : Params)
+    (hp : params.epochLen = p.epoch_len.val) (sk : SealKeys) (eta3 author : Std.Array U8 32#usize)
+    (slot : U32) (unsigned : Slice U8) (seal_sig vrf_sig : Std.Array U8 96#usize) (h : JAM.Header)
+    (hs : h.slot = slot.val) (hu : h.encodeUnsigned = sbytes unsigned) (hss : h.sealSig = ablob seal_sig)
+    (hvs : h.vrfSig = ablob vrf_sig) :
+    seal_valid (modelVrf c) p sk eta3 author slot unsigned seal_sig vrf_sig ⦃ b =>
+      b = JAM.sealValid params c (sealKeys sk) (alist eta3) (alist author) h ⦄ :=
+  seal_valid_spec _ c (bsVrfRefines_model c hc) params p hp sk eta3 author slot unsigned seal_sig vrf_sig h
+    hs hu hss hvs
 
 end Refines.JamSafrole
