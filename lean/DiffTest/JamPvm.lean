@@ -11,7 +11,8 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "term", "alu", "alu3", "alu2i", "alu2"]
+  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "term", "alu", "alu3", "alu2i", "alu2",
+    "ctl"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -158,6 +159,26 @@ def runCase (ws : List String) : Option Bool :=
   | ["decode", c, k, i, out] => do
     let r := jam_pvm.decode.decode (← codeOf c) (← maskOf k) (← usize i)
     pure ((okVal r).map renderInstr == some out)
+  | ["ctl", c, k, j, i, b, cnd, a, out] => do
+    let jt ← if j == "-" then pure [] else
+      (j.splitOn ",").mapM (fun t => do pure (⟨BitVec.ofNat 32 (← t.toNat?)⟩ : U32))
+    let p : jam_pvm.program.Program :=
+      { code := ← codeOf c, mask := ← maskOf k, jump_table := ← pvmSliceOf jt }
+    let i ← usize i
+    let b : I128 := ⟨BitVec.ofInt 128 (← b.toInt?)⟩
+    let a : U64 := ⟨BitVec.ofNat 64 (← a.toNat?)⟩
+    let bit (r : Result Bool) : Option String := (okVal r).map (fun x => if x then "1" else "0")
+    let num (r : Result Usize) : Option String := (okVal r).map (fun x => toString x.val)
+    let jump (r : Result (jam_pvm.exec.Status × Usize)) : Option String :=
+      (okVal r).map fun (s, pc) =>
+        (match s with | .Cont => "C" | .Halt => "H" | .Panic => "P" | _ => "?") ++ ":" ++
+          toString pc.val
+    let fs := [bit (jam_pvm.control.is_instr_start p i), bit (jam_pvm.control.follows_terminator p i),
+      bit (jam_pvm.control.is_block_start p i), bit (jam_pvm.control.is_block_start_int p b),
+      num (jam_pvm.control.block_start_of p i), num (jam_pvm.control.next p i),
+      jump (jam_pvm.control.sjump p i b), jump (jam_pvm.control.branch p i b (cnd == "1")),
+      jump (jam_pvm.control.djump p i a)]
+    pure (fs.mapM id == some (out.splitOn ","))
   | _ => none
 
 end DiffTest.JamPvm

@@ -1019,6 +1019,431 @@ def alu.two_reg_alu (op : instr.TwoRegOp) (a : Std.U64) : Result Std.U64 := do
   | instr.TwoRegOp.ZeroExtend16 => alu.zero_extend_16 a
   | instr.TwoRegOp.ReverseBytes => alu.reverse_bytes a
 
+/-- [jam_pvm::operands::mask_ext]:
+    Source: 'crates/jam-pvm/src/operands.rs', lines 45:0-51:1
+    Visibility: public -/
+def operands.mask_ext
+  (mask : Slice Bool) (i : Std.Usize) (off : Std.Usize) : Result Bool := do
+  let i1 := Slice.len mask
+  if i < i1
+  then
+    let i2 := Slice.len mask
+    let i3 ← i2 - i
+    if off < i3
+    then let i4 ← i + off
+         Slice.index_usize mask i4
+    else ok true
+  else ok true
+
+/-- [jam_pvm::operands::skip]: loop 0:
+    Source: 'crates/jam-pvm/src/operands.rs', lines 58:4-65:1
+    Visibility: public -/
+@[rust_loop]
+def operands.skip_loop
+  (mask : Slice Bool) (i : Std.Usize) (j : Std.Usize) : Result Std.Usize := do
+  if j < 24#usize
+  then
+    let i1 ← j + 1#usize
+    let b ← operands.mask_ext mask i i1
+    if b
+    then ok j
+    else operands.skip_loop mask i i1
+  else ok 24#usize
+partial_fixpoint
+
+/-- [jam_pvm::operands::skip]:
+    Source: 'crates/jam-pvm/src/operands.rs', lines 56:0-65:1
+    Visibility: public -/
+@[reducible]
+def operands.skip (mask : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
+  operands.skip_loop mask i 0#usize
+
+/-- [jam_pvm::control::next]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 19:0-21:1
+    Visibility: public -/
+def control.next
+  (prog : program.Program) (i : Std.Usize) : Result Std.Usize := do
+  let i1 ← i + 1#usize
+  let i2 ← operands.skip prog.mask i
+  i1 + i2
+
+/-- [jam_pvm::control::mask_at]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 24:0-30:1 -/
+def control.mask_at
+  (prog : program.Program) (n : Std.Usize) : Result Bool := do
+  let i := Slice.len prog.mask
+  if n < i
+  then Slice.index_usize prog.mask n
+  else ok false
+
+/-- [jam_pvm::instr::format_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 30:0-173:1
+    Visibility: public -/
+def instr.format_of (op : Std.U8) : Result (Option instr.ArgFormat) := do
+  match op with
+  | 0#uscalar => ok (some instr.ArgFormat.NoArgs)
+  | 1#uscalar => ok (some instr.ArgFormat.NoArgs)
+  | 2#uscalar => ok (some instr.ArgFormat.NoArgs)
+  | 10#uscalar => ok (some instr.ArgFormat.OneImm)
+  | 20#uscalar => ok (some instr.ArgFormat.RegExtImm)
+  | 30#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 31#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 32#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 33#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 40#uscalar => ok (some instr.ArgFormat.OneOffset)
+  | 50#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 51#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 52#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 53#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 54#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 55#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 56#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 57#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 58#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 59#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 60#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 61#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 62#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 70#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 71#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 72#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 73#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 80#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 81#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 82#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 83#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 84#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 85#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 86#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 87#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 88#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 89#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 90#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 100#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 101#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 102#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 103#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 104#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 105#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 106#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 107#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 108#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 109#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 110#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 120#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 121#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 122#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 123#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 124#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 125#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 126#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 127#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 128#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 129#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 130#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 131#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 132#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 133#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 134#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 135#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 136#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 137#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 138#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 139#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 140#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 141#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 142#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 143#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 144#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 145#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 146#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 147#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 148#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 149#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 150#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 151#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 152#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 153#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 154#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 155#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 156#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 157#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 158#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 159#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 160#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 161#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 170#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 171#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 172#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 173#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 174#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 175#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 180#uscalar => ok (some instr.ArgFormat.TwoRegTwoImm)
+  | 190#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 191#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 192#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 193#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 194#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 195#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 196#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 197#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 198#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 199#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 200#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 201#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 202#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 203#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 204#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 205#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 206#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 207#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 208#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 209#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 210#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 211#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 212#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 213#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 214#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 215#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 216#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 217#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 218#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 219#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 220#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 221#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 222#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 223#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 224#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 225#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 226#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 227#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 228#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 229#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 230#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | _ => ok none
+
+/-- [jam_pvm::control::is_instr_start]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 35:0-41:1
+    Visibility: public -/
+def control.is_instr_start
+  (prog : program.Program) (n : Std.Usize) : Result Bool := do
+  let i := Slice.len prog.code
+  if n < i
+  then
+    let b ← control.mask_at prog n
+    if b
+    then
+      let i1 ← Slice.index_usize prog.code n
+      let o ← instr.format_of i1
+      ok (core.option.Option.is_some o)
+    else ok false
+  else ok false
+
+/-- [jam_pvm::terminator::is_terminator]:
+    Source: 'crates/jam-pvm/src/terminator.rs', lines 8:0-13:1
+    Visibility: public -/
+def terminator.is_terminator (op : Std.U8) : Result Bool := do
+  match op with
+  | 0#uscalar => ok true
+  | 1#uscalar => ok true
+  | 40#uscalar => ok true
+  | 50#uscalar => ok true
+  | 180#uscalar => ok true
+  | _ =>
+    if 80#u8 <= op
+    then
+      if op <= 90#u8
+      then ok true
+      else
+        if 170#u8 <= op
+        then if op <= 175#u8
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 170#u8 <= op
+      then if op <= 175#u8
+           then ok true
+           else ok false
+      else ok false
+
+/-- [jam_pvm::control::follows_terminator]: loop 0:
+    Source: 'crates/jam-pvm/src/control.rs', lines 49:4-63:1
+    Visibility: public -/
+@[rust_loop]
+def control.follows_terminator_loop
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32) (n : Std.Usize)
+  (d : Std.Usize) :
+  Result Bool
+  := do
+  if d < 25#usize
+  then
+    if d < n
+    then
+      let i ← n - 1#usize
+      let m ← i - d
+      let i1 := Slice.len s
+      if m < i1
+      then
+        let b ← control.mask_at { code := s, mask := s1, jump_table := s2 } m
+        if b
+        then
+          let i2 ← Slice.index_usize s m
+          let b1 ← terminator.is_terminator i2
+          if b1
+          then
+            let i3 ←
+              control.next { code := s, mask := s1, jump_table := s2 } m
+            if i3 = n
+            then ok true
+            else
+              let d1 ← d + 1#usize
+              control.follows_terminator_loop s s1 s2 n d1
+          else
+            let d1 ← d + 1#usize
+            control.follows_terminator_loop s s1 s2 n d1
+        else
+          let d1 ← d + 1#usize
+          control.follows_terminator_loop s s1 s2 n d1
+      else let d1 ← d + 1#usize
+           control.follows_terminator_loop s s1 s2 n d1
+    else let d1 ← d + 1#usize
+         control.follows_terminator_loop s s1 s2 n d1
+  else ok false
+partial_fixpoint
+
+/-- [jam_pvm::control::follows_terminator]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 47:0-63:1
+    Visibility: public -/
+@[reducible]
+def control.follows_terminator
+  (prog : program.Program) (n : Std.Usize) : Result Bool := do
+  control.follows_terminator_loop prog.code prog.mask prog.jump_table n 0#usize
+
+/-- [jam_pvm::control::is_block_start]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 68:0-70:1
+    Visibility: public -/
+def control.is_block_start
+  (prog : program.Program) (n : Std.Usize) : Result Bool := do
+  if n = 0#usize
+  then control.is_instr_start prog n
+  else
+    let b ← control.follows_terminator prog n
+    if b
+    then control.is_instr_start prog n
+    else ok false
+
+/-- [jam_pvm::control::is_block_start_int]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 75:0-81:1
+    Visibility: public -/
+def control.is_block_start_int
+  (prog : program.Program) (b : Std.I128) : Result Bool := do
+  if b < 0#i128
+  then ok false
+  else
+    let i ← lift (UScalar.hcast .I128 core.num.Usize.MAX)
+    if b > i
+    then ok false
+    else
+      let i1 ← lift (IScalar.hcast .Usize b)
+      control.is_block_start prog i1
+
+/-- [jam_pvm::control::block_start_of]: loop 0:
+    Source: 'crates/jam-pvm/src/control.rs', lines 88:4-95:1
+    Visibility: public -/
+@[rust_loop]
+def control.block_start_of_loop
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32) (n : Std.Usize) :
+  Result Std.Usize
+  := do
+  if n > 0#usize
+  then
+    let b ←
+      control.is_block_start { code := s, mask := s1, jump_table := s2 } n
+    if b
+    then ok n
+    else let n1 ← n - 1#usize
+         control.block_start_of_loop s s1 s2 n1
+  else ok 0#usize
+partial_fixpoint
+
+/-- [jam_pvm::control::block_start_of]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 86:0-95:1
+    Visibility: public -/
+@[reducible]
+def control.block_start_of
+  (prog : program.Program) (i : Std.Usize) : Result Std.Usize := do
+  control.block_start_of_loop prog.code prog.mask prog.jump_table i
+
+/-- [jam_pvm::control::sjump]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 100:0-106:1
+    Visibility: public -/
+def control.sjump
+  (prog : program.Program) (i : Std.Usize) (b : Std.I128) :
+  Result (exec.Status × Std.Usize)
+  := do
+  let b1 ← control.is_block_start_int prog b
+  if b1
+  then let i1 ← lift (IScalar.hcast .Usize b)
+       ok (exec.Status.Cont, i1)
+  else ok (exec.Status.Panic, i)
+
+/-- [jam_pvm::control::branch]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 112:0-121:1
+    Visibility: public -/
+def control.branch
+  (prog : program.Program) (i : Std.Usize) (b : Std.I128) (c : Bool) :
+  Result (exec.Status × Std.Usize)
+  := do
+  let n ← control.next prog i
+  let b1 ← control.is_block_start_int prog b
+  if b1
+  then
+    let b2 ← control.is_block_start prog n
+    if b2
+    then
+      if c
+      then let i1 ← lift (IScalar.hcast .Usize b)
+           ok (exec.Status.Cont, i1)
+      else ok (exec.Status.Cont, n)
+    else ok (exec.Status.Panic, i)
+  else ok (exec.Status.Panic, i)
+
+/-- [jam_pvm::control::djump]:
+    Source: 'crates/jam-pvm/src/control.rs', lines 127:0-140:1
+    Visibility: public -/
+def control.djump
+  (prog : program.Program) (i : Std.Usize) (a : Std.U64) :
+  Result (exec.Status × Std.Usize)
+  := do
+  let i1 ← 1#u64 <<< 32#i32
+  let i2 ← 1#u64 <<< 16#i32
+  let i3 ← i1 - i2
+  if a = i3
+  then ok (exec.Status.Halt, i)
+  else
+    if a = 0#u64
+    then ok (exec.Status.Panic, i)
+    else
+      let i4 ← a % 2#u64
+      if i4 != 0#u64
+      then ok (exec.Status.Panic, i)
+      else
+        let i5 ← a / 2#u64
+        let i6 := Slice.len prog.jump_table
+        let i7 ← lift (UScalar.cast .U64 i6)
+        if i5 > i7
+        then ok (exec.Status.Panic, i)
+        else
+          let i8 ← i5 - 1#u64
+          let i9 ← lift (UScalar.cast .Usize i8)
+          let i10 ← Slice.index_usize prog.jump_table i9
+          let t ← lift (UScalar.cast .Usize i10)
+          let b ← control.is_block_start prog t
+          if b
+          then ok (exec.Status.Cont, t)
+          else ok (exec.Status.Panic, i)
+
 /-- [jam_pvm::decode::sub_sat]:
     Source: 'crates/jam-pvm/src/decode.rs', lines 14:0-20:1 -/
 def decode.sub_sat (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
@@ -1114,45 +1539,6 @@ def operands.imm_at
   := do
   let i1 ← operands.read_le code i off n
   operands.sext n i1
-
-/-- [jam_pvm::operands::mask_ext]:
-    Source: 'crates/jam-pvm/src/operands.rs', lines 45:0-51:1
-    Visibility: public -/
-def operands.mask_ext
-  (mask : Slice Bool) (i : Std.Usize) (off : Std.Usize) : Result Bool := do
-  let i1 := Slice.len mask
-  if i < i1
-  then
-    let i2 := Slice.len mask
-    let i3 ← i2 - i
-    if off < i3
-    then let i4 ← i + off
-         Slice.index_usize mask i4
-    else ok true
-  else ok true
-
-/-- [jam_pvm::operands::skip]: loop 0:
-    Source: 'crates/jam-pvm/src/operands.rs', lines 58:4-65:1
-    Visibility: public -/
-@[rust_loop]
-def operands.skip_loop
-  (mask : Slice Bool) (i : Std.Usize) (j : Std.Usize) : Result Std.Usize := do
-  if j < 24#usize
-  then
-    let i1 ← j + 1#usize
-    let b ← operands.mask_ext mask i i1
-    if b
-    then ok j
-    else operands.skip_loop mask i i1
-  else ok 24#usize
-partial_fixpoint
-
-/-- [jam_pvm::operands::skip]:
-    Source: 'crates/jam-pvm/src/operands.rs', lines 56:0-65:1
-    Visibility: public -/
-@[reducible]
-def operands.skip (mask : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
-  operands.skip_loop mask i 0#usize
 
 /-- [jam_pvm::instr::reg_idx]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 870:0-886:1
@@ -1409,152 +1795,6 @@ def instr.no_args_op_of (op : Std.U8) : Result (Option instr.NoArgsOp) := do
   | 0#uscalar => ok (some instr.NoArgsOp.Trap)
   | 1#uscalar => ok (some instr.NoArgsOp.Fallthrough)
   | 2#uscalar => ok (some instr.NoArgsOp.Unlikely)
-  | _ => ok none
-
-/-- [jam_pvm::instr::format_of]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 30:0-173:1
-    Visibility: public -/
-def instr.format_of (op : Std.U8) : Result (Option instr.ArgFormat) := do
-  match op with
-  | 0#uscalar => ok (some instr.ArgFormat.NoArgs)
-  | 1#uscalar => ok (some instr.ArgFormat.NoArgs)
-  | 2#uscalar => ok (some instr.ArgFormat.NoArgs)
-  | 10#uscalar => ok (some instr.ArgFormat.OneImm)
-  | 20#uscalar => ok (some instr.ArgFormat.RegExtImm)
-  | 30#uscalar => ok (some instr.ArgFormat.TwoImm)
-  | 31#uscalar => ok (some instr.ArgFormat.TwoImm)
-  | 32#uscalar => ok (some instr.ArgFormat.TwoImm)
-  | 33#uscalar => ok (some instr.ArgFormat.TwoImm)
-  | 40#uscalar => ok (some instr.ArgFormat.OneOffset)
-  | 50#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 51#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 52#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 53#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 54#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 55#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 56#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 57#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 58#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 59#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 60#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 61#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 62#uscalar => ok (some instr.ArgFormat.RegImm)
-  | 70#uscalar => ok (some instr.ArgFormat.RegTwoImm)
-  | 71#uscalar => ok (some instr.ArgFormat.RegTwoImm)
-  | 72#uscalar => ok (some instr.ArgFormat.RegTwoImm)
-  | 73#uscalar => ok (some instr.ArgFormat.RegTwoImm)
-  | 80#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 81#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 82#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 83#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 84#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 85#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 86#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 87#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 88#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 89#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 90#uscalar => ok (some instr.ArgFormat.RegImmOffset)
-  | 100#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 101#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 102#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 103#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 104#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 105#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 106#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 107#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 108#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 109#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 110#uscalar => ok (some instr.ArgFormat.TwoReg)
-  | 120#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 121#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 122#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 123#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 124#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 125#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 126#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 127#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 128#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 129#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 130#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 131#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 132#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 133#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 134#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 135#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 136#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 137#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 138#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 139#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 140#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 141#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 142#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 143#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 144#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 145#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 146#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 147#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 148#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 149#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 150#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 151#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 152#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 153#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 154#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 155#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 156#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 157#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 158#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 159#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 160#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 161#uscalar => ok (some instr.ArgFormat.TwoRegImm)
-  | 170#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
-  | 171#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
-  | 172#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
-  | 173#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
-  | 174#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
-  | 175#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
-  | 180#uscalar => ok (some instr.ArgFormat.TwoRegTwoImm)
-  | 190#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 191#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 192#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 193#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 194#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 195#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 196#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 197#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 198#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 199#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 200#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 201#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 202#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 203#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 204#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 205#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 206#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 207#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 208#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 209#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 210#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 211#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 212#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 213#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 214#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 215#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 216#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 217#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 218#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 219#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 220#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 221#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 222#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 223#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 224#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 225#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 226#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 227#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 228#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 229#uscalar => ok (some instr.ArgFormat.ThreeReg)
-  | 230#uscalar => ok (some instr.ArgFormat.ThreeReg)
   | _ => ok none
 
 /-- [jam_pvm::decode::decode]:
@@ -5882,33 +6122,5 @@ def program.ProgramBuf.as_program
   let s1 := alloc.vec.Vec.deref self.mask
   let s2 := alloc.vec.Vec.deref self.jump_table
   ok { code := s, mask := s1, jump_table := s2 }
-
-/-- [jam_pvm::terminator::is_terminator]:
-    Source: 'crates/jam-pvm/src/terminator.rs', lines 8:0-13:1
-    Visibility: public -/
-def terminator.is_terminator (op : Std.U8) : Result Bool := do
-  match op with
-  | 0#uscalar => ok true
-  | 1#uscalar => ok true
-  | 40#uscalar => ok true
-  | 50#uscalar => ok true
-  | 180#uscalar => ok true
-  | _ =>
-    if 80#u8 <= op
-    then
-      if op <= 90#u8
-      then ok true
-      else
-        if 170#u8 <= op
-        then if op <= 175#u8
-             then ok true
-             else ok false
-        else ok false
-    else
-      if 170#u8 <= op
-      then if op <= 175#u8
-           then ok true
-           else ok false
-      else ok false
 
 end jam_pvm
