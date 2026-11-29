@@ -1,10 +1,10 @@
-import JamRecompArm64
+import RecompArm64
 
 /-! The axiom check of the ISA package (CLAUDE.md, "Axioms"), as `../lean/AxiomCheck.lean` does
 for `lean/`.
 
-1. **Coverage.** Every `.lean` file under `JamRecompArm64/` must be loaded, i.e. imported (directly
-   or not) by `JamRecompArm64.lean`. A file missing from the import graph would otherwise escape
+1. **Coverage.** Every `.lean` file under `RecompArm64/` must be loaded, i.e. imported (directly
+   or not) by `RecompArm64.lean`. A file missing from the import graph would otherwise escape
    the check.
 2. **Axioms.** Every theorem declared in those modules may depend only on `propext`,
    `Classical.choice` and `Quot.sound`. In particular no `sorryAx`, no `Lean.ofReduceBool` (the
@@ -28,7 +28,7 @@ partial def leanModulesUnder (dir : System.FilePath) : IO (Array Name) := do
   return out
 
 /-- The layers whose modules are checked. -/
-def checkedLayers : List Name := [`JamRecompArm64]
+def checkedLayers : List Name := [`RecompArm64]
 
 syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
 
@@ -39,7 +39,7 @@ syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
   for layer in checkedLayers do
     for m in ← leanModulesUnder (System.FilePath.mk layer.toString) do
       unless loaded.contains m do
-        logError m!"module {m} is not imported by JamRecompArm64.lean, so the axiom check would miss it"
+        logError m!"module {m} is not imported by RecompArm64.lean, so the axiom check would miss it"
   -- 2. Axioms.
   let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
   let mut checked : Nat := 0

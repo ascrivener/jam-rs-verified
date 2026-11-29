@@ -1,27 +1,28 @@
 import Lake
 open Lake DSL
 
-/-! ISA-dependent proofs of the PVM recompiler's ARM64 backend (decision D6 in
-`docs/recompiler-core.md`): everything that needs LNSym lives here, so `lean/` stays ISA-free.
+/-! ISA-dependent proofs for the PVM recompiler (docs/recompiler-core.md, decision D6).
 
-* `JamRecompArm64/Encode.lean`: LNSym's decoder inverts the proved Rust encoder.
+Kept out of `lean/` so the target-neutral core stays ISA-free and its build fast.
 
-Pins: the Lean toolchain and Aeneas as in `../lean` (this package requires it by path); LNSym at a
-fixed commit of the fork `ascrivener/LNSym` (branch `pvm-recompiler`). -/
+* `RecompArm64/Encode.lean`: LNSym's decoder inverts the proved Rust encoder.
+* `RecompArm64/Target.lean`, `RecompArm64/Templates/<Group>.lean`: the ARM64 target and the
+  template lemmas (template children).
 
--- LNSym (Apache-2.0), the Armv8 AArch64 model, at the PVM-recompiler fork.
+LNSym is Adam's fork (`ascrivener/LNSym`, branch `pvm-recompiler`), pinned by commit. -/
+
+-- LNSym fork: Armv8 AArch64 model, extended with the instructions the templates need.
 require lnsym from git
-  "https://github.com/ascrivener/LNSym" @ "8145a38cef88855d4392ccdc038eef3808d62418"
+  "https://github.com/ascrivener/LNSym" @ "53f5ee3e8c9b896c0df19dab527da02c26a1f58f"
 
--- The main proof package, required last so that Mathlib's dependency versions take precedence
--- over those LNSym's doc tooling pins (Cli).
--- Aeneas output, Spec, Bridge and Refines (and through it Aeneas, Mathlib
--- and jam-lean at its pins).
+-- The main package (Generated, Spec, Bridge, Refines, Recomp). Required after LNSym so that
+-- Mathlib's dependency pins (Cli) take precedence over those of LNSym's doc tooling, which
+-- `lake exe cache get` needs.
 require «jam-rs-verified» from "../lean"
 
 package «jam-rs-verified-isa» where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
 @[default_target]
-lean_lib JamRecompArm64 where
-  globs := #[.andSubmodules `JamRecompArm64]
+lean_lib RecompArm64 where
+  globs := #[.andSubmodules `RecompArm64]
