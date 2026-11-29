@@ -38,3 +38,10 @@ lean_lib DiffTestLib where
 @[default_target]
 lean_lib Refines where
   globs := #[.andSubmodules `Refines]
+
+/-- The recompiler's target-neutral core (`docs/recompiler-core.md`): the abstract ISA, the
+    PVM ↔ machine relations, the obligations and the core simulation theorem. ISA-free: the
+    LNSym-dependent proofs live in a separate package (decision D6). -/
+@[default_target]
+lean_lib Recomp where
+  globs := #[.andSubmodules `Recomp]
