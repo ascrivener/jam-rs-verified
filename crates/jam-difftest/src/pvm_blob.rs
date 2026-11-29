@@ -150,8 +150,18 @@ fn std_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     let zone = 1u32 << 16;
     let stack_end = ((1u64 << 32) - 2 * zone as u64 - (1 << 24)) as u32;
     let arg_start = stack_end + zone;
-    for _ in 0..n {
+    let mut emitted = 0;
+    while emitted < n {
         let b = random_std_blob(rng);
+        // A corrupted header can ask for up to 2^16 heap pages or a 2^24-octet stack; the Lean
+        // interpreter builds such a RAM far too slowly (its maps are lists), so those accepted
+        // blobs are skipped. Rejected blobs are always kept.
+        if let Some(jb) = jam_pvm::blob::parse_std(&b) {
+            if jb.heap_pages > 16 || jb.stack_size > 65536 {
+                continue;
+            }
+        }
+        emitted += 1;
         let a: Vec<u8> = (0..(rng.next() >> 32) % 10).map(|_| (rng.next() >> 32) as u8).collect();
         // Probes near each section's start and end.
         let bases = [zone, 2 * zone, 3 * zone, stack_end, arg_start];
