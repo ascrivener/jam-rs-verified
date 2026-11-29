@@ -1,4 +1,5 @@
 import Refines.JamReports.Pass2
+import Refines.JamEd25519.Verify
 
 /-! # Reports (`crates/jam-reports`): the guarantees transition (jam-lean `JAM.guarantees`) -/
 
@@ -247,5 +248,29 @@ theorem guarantees_spec {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : Hash
   · simp only [Bool.not_eq_true] at hb1
     simp only [hb1, Bool.not_false, ↓reduceIte, Bool.false_eq_true]
     simp [reportsResult, reportsError]
+
+/-- A `LookupAnchor` instance answering `b` for every context. -/
+def anchorConst (b : Bool) : LookupAnchor Unit := ⟨fun _ => ok b⟩
+
+/-- `AnchorRefines` is satisfiable: the constant instance refines the constant condition. -/
+theorem anchorConst_refines (b : Bool) : AnchorRefines (anchorConst b).known (fun _ => b) := by
+  intro x; simp [anchorConst]
+
+/-- **`guarantees_spec` is not vacuous.** With jam-lean's Blake2b (`Bridge.model`), the proved
+    `Zip215` Ed25519 over jam-lean's SHA-512 (`Bridge.sha512Inst`), jam-lean's closed-model crypto
+    `JAM.crypto srs`, and a constant lookup-anchor condition, the Rust `guarantees` is jam-lean's for
+    every input satisfying the type invariants. -/
+theorem guarantees_model (srs : JamCrypto.Ring.Srs) (b : Bool) (params : jam_work.Params)
+    (i : ReportsInput) (hi : InputInv i)
+    (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
+    (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
+    guarantees (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit)
+      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params i delta
+      rho xs ⦃ r =>
+      reportsResult r = JAM.guarantees (paramsOf params) (JAM.crypto srs) (reportsInput i (fun _ => b))
+        (accountsOf delta) (availAssignments rho.val) (xs.val.map guarantee) ⦄ :=
+  guarantees_spec _ Bridge.hashRefines_model _ _ (Refines.JamEd25519.zip215_edVerifyRefines_model srs)
+    _ _ (anchorConst_refines b) params i hi delta hd rho xs hall
 
 end Refines.JamReports
