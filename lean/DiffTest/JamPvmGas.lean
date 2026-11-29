@@ -1,0 +1,45 @@
+import DiffTest.JamPvm
+
+/-! Differential cases for `jam_pvm::gas` (written by `crates/jam-difftest/src/pvm_gas.rs`). -/
+
+open Aeneas Aeneas.Std
+
+namespace DiffTest.JamPvmGas
+
+open DiffTest DiffTest.JamPvm
+
+/-- The case tags this module checks. -/
+def tags : List String := ["cost_row", "instr_cost"]
+
+/-- A cost-table cell as `pvm_gas.rs` renders it. -/
+def cell : jam_pvm.gas.CostExpr → String
+  | .Const n => s!"C{n.val}"
+  | .Overlap a b => s!"O{a.val}:{b.val}"
+  | .OverlapShift a b => s!"S{a.val}:{b.val}"
+  | .Memory => "M"
+  | .Branch => "B"
+
+def renderRow : Option jam_pvm.gas.CostRow → String
+  | none => "-"
+  | some r => ",".intercalate ([r.cycles, r.decode_slots, r.alu, r.load, r.store, r.mul, r.div].map cell)
+
+def renderCost : Option (jam_pvm.instr.Instr × jam_pvm.gas.InstrCost) → String
+  | none => "-"
+  | some (_, c) =>
+    ",".intercalate ([c.cycles, c.decode_slots, c.units.alu, c.units.load, c.units.store,
+      c.units.mul, c.units.div].map (fun x => toString x.val))
+
+/-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
+def runCase (ws : List String) : Option Bool :=
+  match ws with
+  | ["cost_row", op, out] => do
+    let r := jam_pvm.gas.cost_row ⟨BitVec.ofNat 8 (← op.toNat?)⟩
+    pure ((okVal r).map renderRow == some out)
+  | ["instr_cost", c, k, i, out] => do
+    let jt ← pvmSliceOf ([] : List U32)
+    let prog : jam_pvm.program.Program := ⟨← codeOf c, ← maskOf k, jt⟩
+    let r := jam_pvm.gas.instr_cost prog (← usize i)
+    pure ((okVal r).map renderCost == some out)
+  | _ => none
+
+end DiffTest.JamPvmGas

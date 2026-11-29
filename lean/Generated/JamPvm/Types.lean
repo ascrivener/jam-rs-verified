@@ -337,6 +337,87 @@ inductive exec.Status where
 | Fault : Std.U64 → exec.Status
 | Host : Std.U64 → exec.Status
 
+/-- [jam_pvm::gas::CostExpr]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 6:0-18:1
+    Visibility: public -/
+@[discriminant isize]
+inductive gas.CostExpr where
+| Const : Std.U64 → gas.CostExpr
+| Overlap : Std.U64 → Std.U64 → gas.CostExpr
+| OverlapShift : Std.U64 → Std.U64 → gas.CostExpr
+| Memory : gas.CostExpr
+| Branch : gas.CostExpr
+
+/-- [jam_pvm::gas::CostRow]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 23:0-38:1
+    Visibility: public -/
+structure gas.CostRow where
+  cycles : gas.CostExpr
+  decode_slots : gas.CostExpr
+  alu : gas.CostExpr
+  load : gas.CostExpr
+  store : gas.CostExpr
+  mul : gas.CostExpr
+  div : gas.CostExpr
+
+/-- [jam_pvm::gas::Units]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 333:0-344:1
+    Visibility: public -/
+structure gas.Units where
+  alu : Std.U64
+  load : Std.U64
+  store : Std.U64
+  mul : Std.U64
+  div : Std.U64
+
+/-- [jam_pvm::gas::RobState]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 395:0-406:1
+    Visibility: public -/
+@[discriminant isize]
+inductive gas.RobState where
+| Dec : gas.RobState
+| Wait : gas.RobState
+| Exe : gas.RobState
+| Fin : gas.RobState
+| Empty : gas.RobState
+
+/-- [jam_pvm::gas::RobEntry]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 417:0-428:1
+    Visibility: public -/
+structure gas.RobEntry where
+  state : gas.RobState
+  cycles : Std.U64
+  deps : alloc.vec.Vec Std.Usize
+  regs : Std.U16
+  units : gas.Units
+
+/-- [jam_pvm::gas::SimState]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 431:0-444:1
+    Visibility: public -/
+structure gas.SimState where
+  pc : Option Std.Usize
+  cycle : Std.U64
+  decode_slots : Std.U64
+  start_slots : Std.U64
+  units : gas.Units
+  rob : alloc.vec.Vec gas.RobEntry
+
+/-- [jam_pvm::program::Program]
+    Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
+    Visibility: public -/
+structure program.Program where
+  code : Slice Std.U8
+  mask : Slice Bool
+  jump_table : Slice Std.U32
+
+/-- [jam_pvm::gas::InstrCost]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 559:0-566:1
+    Visibility: public -/
+structure gas.InstrCost where
+  cycles : Std.U64
+  decode_slots : Std.U64
+  units : gas.Units
+
 /-- [jam_pvm::memory::SortedMap]
     Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
     Visibility: public -/
@@ -366,14 +447,6 @@ inductive memory.MemCheck where
 | Ok : memory.MemCheck
 | Panic : memory.MemCheck
 | Fault : Std.U64 → memory.MemCheck
-
-/-- [jam_pvm::program::Program]
-    Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
-    Visibility: public -/
-structure program.Program where
-  code : Slice Std.U8
-  mask : Slice Bool
-  jump_table : Slice Std.U32
 
 /-- [jam_pvm::program::ProgramBuf]
     Source: 'crates/jam-pvm/src/program.rs', lines 20:0-27:1
