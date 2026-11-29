@@ -5,4 +5,5 @@ import Refines.JamRecompArm64
 import Refines.JamTrie
 import Refines.JamCollections
 import Refines.JamCryptoField
+import Refines.JamEd25519
 import Refines.JamRecompArm64
