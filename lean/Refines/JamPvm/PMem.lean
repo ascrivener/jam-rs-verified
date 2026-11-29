@@ -560,4 +560,270 @@ theorem write_spec (m : pmem.PMem) (a : U32) (v : U8) (hinv : PMemInv m) :
       (by intro o' _; rw [hc, hO, hpgA]; rfl)
     exact ⟨hcore.1, write_bridge m _ a (byte v) rfl hcore.2⟩
 
+/-! ## Multi-octet reads, loads and stores -/
+
+/-- The address `a + k` (wrapping), as computed by the loops. -/
+theorem addr_val (a : U32) (k : Usize) :
+    (core.num.U32.wrapping_add a (UScalar.cast .U32 k)).val = (a.val + k.val) % 2 ^ 32 := by
+  simp only [core.num.U32.wrapping_add_val_eq, UScalar.cast_val_eq, UScalarTy.numBits,
+    UScalar.size]
+  norm_num
+
+theorem read_n_loop_spec (m : pmem.PMem) (a : U32) (n : Usize) (out : alloc.vec.Vec U8) (k : Usize)
+    (hinv : PMemInv m) (hk : k.val ≤ n.val) (hfit : out.length + (n.val - k.val) ≤ Usize.max) :
+    pmem.PMem.read_n_loop m a n out k ⦃ out' => out'.val.map byte = out.val.map byte ++
+      (List.range' k.val (n.val - k.val)).map fun j => (pmemOf m).read (a.val + j) ⦄ := by
+  unfold pmem.PMem.read_n_loop
+  split
+  · step*
+    step with read_spec m i1 hinv as ⟨i2, hi2⟩
+    step with alloc.vec.Vec.push_spec out i2 (by scalar_tac) as ⟨out1, out1_post⟩
+    step as ⟨k1, k1_post⟩
+    step with read_n_loop_spec m a n out1 k1 hinv (by scalar_tac) (by scalar_tac) as ⟨r, hr⟩
+    rw [hr, out1_post]
+    have hrange : List.range' k.val (n.val - k.val) = k.val :: List.range' k1.val (n.val - k1.val) := by
+      rw [show n.val - k.val = (n.val - k1.val) + 1 by scalar_tac, List.range'_succ, k1_post]
+    have hrd : byte i2 = (pmemOf m).read (a.val + k.val) := by
+      rw [hi2, i1_post, i_post, addr_val, ← Spec.Pvm.read_mod, Nat.mod_mod, Spec.Pvm.read_mod]
+    simp [hrange, hrd]
+  · simp only [WP.spec_ok]
+    have : n.val - k.val = 0 := by scalar_tac
+    simp [this]
+termination_by n.val - k.val
+decreasing_by scalar_decr_tac
+
+/-- $\mu^\circlearrowleft_{a \dots + n}$, appended to `out`. -/
+theorem read_n_spec (m : pmem.PMem) (a : U32) (n : Usize) (out : alloc.vec.Vec U8) (hinv : PMemInv m)
+    (hfit : out.length + n.val ≤ Usize.max) :
+    pmem.PMem.read_n m a n out ⦃ out' =>
+      out'.val.map byte = out.val.map byte ++ (pmemOf m).readN a.val n.val ⦄ := by
+  unfold pmem.PMem.read_n
+  step with read_n_loop_spec m a n out 0#usize hinv (by simp) (by simpa using hfit) as ⟨r, hr⟩
+  rw [hr, Spec.Pvm.readN_eq, List.range_eq_range']
+  simp
+
+theorem mul256_lt {x b P : Nat} (hx : x < P) (hb : b < 256) : x * 256 + b < P * 256 := by omega
+
+theorem load_loop1_spec (m : pmem.PMem) (a : U32) (x : U64) (k : Usize) (hinv : PMemInv m)
+    (hk : k.val ≤ 8) (hx : x.val < 256 ^ (8 - k.val)) :
+    pmem.PMem.load_loop1 m a x k ⦃ r =>
+      r.val = x.val * 256 ^ k.val + PVM.Num.decodeLE ((pmemOf m).readN a.val k.val) ⦄ := by
+  unfold pmem.PMem.load_loop1
+  split
+  · step as ⟨k1, hk1⟩
+    have hpow : 256 ^ (8 - k.val) * 256 = 256 ^ (8 - k1.val) := by
+      rw [← Nat.pow_succ]; congr 1; scalar_tac
+    have hle : 256 ^ (8 - k1.val) ≤ 2 ^ 64 := by
+      rw [show (2 : Nat) ^ 64 = 256 ^ 8 by norm_num]
+      exact Nat.pow_le_pow_right (by norm_num) (by omega)
+    have hmul : x.val * 256 < 256 ^ (8 - k1.val) := by rw [← hpow]; omega
+    step as ⟨xi, hxi⟩
+    step*
+    step with read_spec m i2 hinv as ⟨b, hb⟩
+    have hbv : b.val < 256 := by scalar_tac
+    have hb' : b.val = ((pmemOf m).read (a.val + k1.val)).toNat := by
+      rw [← byte_toNat, hb, i2_post, i1_post, addr_val, Spec.Pvm.read_mod]
+    step as ⟨i4, hi4⟩
+    step as ⟨x1, hx1⟩
+    have hi4' : i4.val = b.val := by
+      rw [hi4, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+    have hx1' : x1.val = x.val * 256 + b.val := by rw [hx1, hxi, hi4']
+    have hbound0 : x.val * 256 + b.val < 256 ^ (8 - k.val) * 256 := mul256_lt hx hbv
+    have hbound : x.val * 256 + b.val < 256 ^ (8 - k1.val) :=
+      calc x.val * 256 + b.val < 256 ^ (8 - k.val) * 256 := hbound0
+        _ = 256 ^ (8 - k1.val) := hpow
+    step with load_loop1_spec m a x1 k1 hinv (by omega) (by rw [hx1']; exact hbound) as ⟨r, hr⟩
+    rw [hr, hx1', show k.val = k1.val + 1 by omega, Spec.Pvm.readN_succ_right,
+      Spec.Pvm.decodeLE_append_single, Spec.Pvm.length_readN, ← hb', Nat.pow_succ]
+    ring
+  · simp only [WP.spec_ok]
+    have : k.val = 0 := by scalar_tac
+    simp [this, Spec.Pvm.readN_zero, Spec.Pvm.decodeLE_nil]
+termination_by k.val
+decreasing_by scalar_decr_tac
+
+theorem store_loop0_spec (m : pmem.PMem) (a : U32) (n k : Usize) (x : U64) (hinv : PMemInv m)
+    (hk : k.val ≤ n.val) :
+    pmem.PMem.store_loop0 m a n k x ⦃ m' => PMemInv m' ∧
+      pmemOf m' = (pmemOf m).writeN (a.val + k.val) (PVM.Num.encodeLE (n.val - k.val) x.val) ⦄ := by
+  unfold pmem.PMem.store_loop0
+  split
+  · step*
+    step with write_spec m i1 i3 hinv as ⟨m1, hm1, hw⟩
+    step as ⟨x1, hx1⟩
+    step as ⟨k1, hk1⟩
+    step with store_loop0_spec m1 a n k1 x1 hm1 (by scalar_tac) as ⟨r, hr, hrw⟩
+    refine ⟨hr, ?_⟩
+    have hbyte : byte i3 = UInt8.ofNat (x.val % 256) := by
+      simp only [byte, i3_post, UScalar.cast_val_eq, UScalarTy.numBits, i2_post]
+      simp
+    have ha : i1.val = (a.val + k.val) % 2 ^ 32 := by rw [i1_post, i_post, addr_val]
+    rw [hrw, hw, hbyte, ha, Spec.Pvm.write_mod, hx1, hk1,
+      show n.val - k.val = (n.val - (k.val + 1)) + 1 by scalar_tac, Spec.Pvm.encodeLE_succ,
+      Spec.Pvm.writeN_cons, Nat.add_assoc]
+  · simp only [WP.spec_ok]
+    have : n.val - k.val = 0 := by scalar_tac
+    simp [this, Spec.Pvm.encodeLE_zero, hinv]
+termination_by n.val - k.val
+decreasing_by scalar_decr_tac
+
+
+theorem store_loop1_spec (m : pmem.PMem) (a : U32) (n k : Usize) (x : U64) (hinv : PMemInv m)
+    (hk : k.val ≤ n.val) :
+    pmem.PMem.store_loop1 m a n k x ⦃ m' => PMemInv m' ∧
+      pmemOf m' = (pmemOf m).writeN (a.val + k.val) (PVM.Num.encodeLE (n.val - k.val) x.val) ⦄ := by
+  unfold pmem.PMem.store_loop1
+  split
+  · step*
+    step with write_spec m i1 i3 hinv as ⟨m1, hm1, hw⟩
+    step as ⟨x1, hx1⟩
+    step as ⟨k1, hk1⟩
+    step with store_loop1_spec m1 a n k1 x1 hm1 (by scalar_tac) as ⟨r, hr, hrw⟩
+    refine ⟨hr, ?_⟩
+    have hbyte : byte i3 = UInt8.ofNat (x.val % 256) := by
+      simp only [byte, i3_post, UScalar.cast_val_eq, UScalarTy.numBits, i2_post]
+      simp
+    have ha : i1.val = (a.val + k.val) % 2 ^ 32 := by rw [i1_post, i_post, addr_val]
+    rw [hrw, hw, hbyte, ha, Spec.Pvm.write_mod, hx1, hk1,
+      show n.val - k.val = (n.val - (k.val + 1)) + 1 by scalar_tac, Spec.Pvm.encodeLE_succ,
+      Spec.Pvm.writeN_cons, Nat.add_assoc]
+  · simp only [WP.spec_ok]
+    have : n.val - k.val = 0 := by scalar_tac
+    simp [this, Spec.Pvm.encodeLE_zero, hinv]
+termination_by n.val - k.val
+decreasing_by scalar_decr_tac
+
+
+theorem store_loop3_spec (m : pmem.PMem) (a : U32) (n k : Usize) (x : U64) (hinv : PMemInv m)
+    (hk : k.val ≤ n.val) :
+    pmem.PMem.store_loop3 m a n k x ⦃ m' => PMemInv m' ∧
+      pmemOf m' = (pmemOf m).writeN (a.val + k.val) (PVM.Num.encodeLE (n.val - k.val) x.val) ⦄ := by
+  unfold pmem.PMem.store_loop3
+  split
+  · step*
+    step with write_spec m i1 i3 hinv as ⟨m1, hm1, hw⟩
+    step as ⟨x1, hx1⟩
+    step as ⟨k1, hk1⟩
+    step with store_loop3_spec m1 a n k1 x1 hm1 (by scalar_tac) as ⟨r, hr, hrw⟩
+    refine ⟨hr, ?_⟩
+    have hbyte : byte i3 = UInt8.ofNat (x.val % 256) := by
+      simp only [byte, i3_post, UScalar.cast_val_eq, UScalarTy.numBits, i2_post]
+      simp
+    have ha : i1.val = (a.val + k.val) % 2 ^ 32 := by rw [i1_post, i_post, addr_val]
+    rw [hrw, hw, hbyte, ha, Spec.Pvm.write_mod, hx1, hk1,
+      show n.val - k.val = (n.val - (k.val + 1)) + 1 by scalar_tac, Spec.Pvm.encodeLE_succ,
+      Spec.Pvm.writeN_cons, Nat.add_assoc]
+  · simp only [WP.spec_ok]
+    have : n.val - k.val = 0 := by scalar_tac
+    simp [this, Spec.Pvm.encodeLE_zero, hinv]
+termination_by n.val - k.val
+decreasing_by scalar_decr_tac
+
+/-! ## The memory-access exception -/
+
+/-- The exception for the first inaccessible offset, as `memoryException_range` gives it. -/
+def firstException (μ : PVM.Memory) (w : Bool) (S n : Nat) : Option (Option Nat) :=
+  match (List.range n).find? (fun j => !Spec.Pvm.accessible μ w ((S + j) % 2 ^ 32)) with
+  | none => none
+  | some j => Spec.Pvm.exceptionAt ((S + j) % 2 ^ 32)
+
+theorem accessible_spec (m : pmem.PMem) (w : Bool) (a : U32) (hinv : PMemInv m) :
+    (if w then pmem.PMem.writable m a else pmem.PMem.readable m a) ⦃ b =>
+      b = Spec.Pvm.accessible (pmemOf m) w a.val ⦄ := by
+  cases w
+  · simp only [Bool.false_eq_true, if_false, Spec.Pvm.accessible]; exact readable_spec m a hinv
+  · simp only [if_true, Spec.Pvm.accessible]; exact writable_spec m a hinv
+
+theorem find?_range_none {p : Nat → Bool} {n : Nat} (h : ∀ j, j < n → p j = false) :
+    (List.range n).find? p = none := by
+  rw [List.find?_eq_none]; intro x hx; simp only [List.mem_range] at hx; simp [h x hx]
+
+theorem find?_range_some {p : Nat → Bool} {n k : Nat} (hk : k < n) (hp : p k = true)
+    (h : ∀ j, j < k → p j = false) : (List.range n).find? p = some k := by
+  rw [List.find?_eq_some_iff_getElem]
+  refine ⟨hp, k, by simpa using hk, by simp, fun j hj => ?_⟩
+  simp [h j hj]
+
+theorem memory_exception_loop_spec (m : pmem.PMem) (start n : U64) (w : Bool) (k : U64)
+    (hinv : PMemInv m) (hk : k.val ≤ 2 ^ 32 + 4096)
+    (hpre : ∀ j, j < k.val → j < n.val → Spec.Pvm.accessible (pmemOf m) w ((start.val + j) % 2 ^ 32)) :
+    pmem.PMem.memory_exception_loop m start n w k ⦃ c =>
+      memCheckOf c = firstException (pmemOf m) w start.val n.val ⦄ := by
+  unfold pmem.PMem.memory_exception_loop
+  split
+  · step*
+    · -- k < 2^32: test the address a = start + k
+      have hi : i.val = 2 ^ 32 := by rw [i_post]; simp [U64.size, U64.numBits]
+      have ha : a.val = (start.val + k.val) % 2 ^ 32 := by
+        rw [a_post, UScalar.cast_val_eq, i1_post, core.num.U64.wrapping_add_val_eq]
+        simp only [UScalarTy.numBits, UScalar.size, U64.size]
+        omega
+      step with accessible_spec m w a hinv as ⟨ok1, hok⟩
+      have hpg : pmem.PAGE_SIZE.val = 4096 := page_size_val
+      split
+      · -- accessible: skip to the next page
+        step*
+        intro j hj hjn
+        by_cases hjk : j < k.val
+        · exact hpre j hjk hjn
+        · have hacc : Spec.Pvm.accessible (pmemOf m) w a.val = true := by rw [← hok]; assumption
+          rw [← hacc]
+          apply Spec.Pvm.accessible_of_page
+          scalar_tac
+      · -- inaccessible: k is the first inaccessible offset
+        have hfind : (List.range n.val).find?
+            (fun j => !Spec.Pvm.accessible (pmemOf m) w ((start.val + j) % 2 ^ 32)) = some k.val := by
+          apply find?_range_some (by scalar_tac)
+          · rw [← ha, ← hok]; simp_all
+          · intro j hj; simpa using hpre j hj (by scalar_tac)
+        unfold firstException
+        rw [hfind]
+        dsimp only
+        rw [← ha]
+        step*
+        all_goals
+          have h16 : i2.val = 65536 := by rw [i2_post]; simp [U32.size, U32.numBits]
+          simp only [memCheckOf, Spec.Pvm.exceptionAt]
+        · rw [if_pos (by scalar_tac)]
+        · rw [if_neg (by scalar_tac)]
+          have h5 : i5.val = a.val / 4096 * 4096 := by
+            rw [i5_post, UScalar.cast_val_eq, i4_post, i3_post, hpg]
+            exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+          rw [h5, Nat.mul_comm]
+    · -- k ≥ 2^32: every address has been checked
+      have hi : i.val = 2 ^ 32 := by rw [i_post]; simp [U64.size, U64.numBits]
+      unfold firstException
+      rw [find?_range_none]
+      · rfl
+      · intro j hj
+        have := hpre (j % 2 ^ 32) (by scalar_tac) (by omega)
+        rw [show (start.val + j % 2 ^ 32) % 2 ^ 32 = (start.val + j) % 2 ^ 32 by omega] at this
+        simpa using this
+  · -- k ≥ n: every offset has been checked
+    simp only [WP.spec_ok]
+    unfold firstException
+    rw [find?_range_none]
+    · rfl
+    · intro j hj; simpa using hpre j (by scalar_tac) hj
+termination_by 2 ^ 32 + 4096 - k.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- $\varepsilon^\mu$ (GP eq. (A.9)) for the indices `A, …, A + n − 1`, all read (`w = false`) or all
+    written (`w = true`), where `start` is `A mod 2^64`. `A` is jam-lean's raw index (a register plus an
+    immediate, possibly beyond $2^{64}$); every instruction of jam-lean's `exec` reads or writes one such
+    range and never both. -/
+theorem memory_exception_spec (m : pmem.PMem) (start n : U64) (w : Bool) (A : Nat)
+    (hA : start.val = A % 2 ^ 64) (hinv : PMemInv m) :
+    pmem.PMem.memory_exception m start n w ⦃ c => memCheckOf c =
+      PVM.memoryException (pmemOf m) (if w then [] else PVM.Exec.indices A n.val)
+        (if w then PVM.Exec.indices A n.val else []) ⦄ := by
+  unfold pmem.PMem.memory_exception
+  step with memory_exception_loop_spec m start n w 0#u64 hinv (by simp) (by simp) as ⟨c, hc⟩
+  rw [hc, Spec.Pvm.memoryException_range]
+  unfold firstException
+  have hmod : ∀ j, (start.val + j) % 2 ^ 32 = (A + j) % 2 ^ 32 := by intro j; rw [hA]; omega
+  simp only [hmod]
+  rfl
+
+
 end Refines.JamPvmPMem
