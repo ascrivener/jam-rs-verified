@@ -300,4 +300,263 @@ theorem Imm26_new_spec (v : Std.U32) : ∃ r, encode.Imm26.new v = ok r ∧
     ∀ i : encode.Imm26, r = some i ↔ v.val < 2^26 ∧ i.val = v.val := by new_spec
 end new
 
+/-! ## The branch-offset helpers
+
+The fields the offset helpers return reproduce the target in LNSym's address arithmetic: a branch
+at `f` with field `imm` goes to `f + signExtend 64 (imm : 00)`, and ADRP at `f` followed by
+ADD #lo12 computes `(f with its low 12 bits cleared) + signExtend 64 (immhi : immlo : 0¹²) + lo12`.
+The range conditions are stated as the Rust tests them, on `d = to - from` (mod 2^64). -/
+
+section offsets
+open BitVec
+set_option linter.unusedSimpArgs false
+
+/-- A sign-extended word offset reproduces `d` when `d` is a multiple of 4 in [-2^27, 2^27). -/
+theorem sext26 (d : BitVec 64) (h4 : d.toNat % 4 = 0) (hr : (d.toNat + 2^27) % 2^64 < 2^28) :
+    signExtend 64 ((d >>> 2).setWidth 26 ++ 0#2) = d := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_append, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat]
+  have hd := d.isLt
+  simp only [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.zero_mod, Nat.or_zero]
+  split <;> simp_all <;> omega
+
+/-- As `sext26`, for 19-bit fields: `d` a multiple of 4 in [-2^20, 2^20). -/
+theorem sext19 (d : BitVec 64) (h4 : d.toNat % 4 = 0) (hr : (d.toNat + 2^20) % 2^64 < 2^21) :
+    signExtend 64 ((d >>> 2).setWidth 19 ++ 0#2) = d := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_append, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat]
+  have hd := d.isLt
+  simp only [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.zero_mod, Nat.or_zero]
+  split <;> simp_all <;> omega
+
+theorem shr64_spec (x : Std.U64) (y : Std.I32) (h0 : 0 ≤ y.val) (h : y.val < 64) :
+    x >>> y = ok ⟨x.bv >>> y.toNat⟩ := by
+  have h1 : y.toNat < 64 := by scalar_tac
+  simp only [HShiftRight.hShiftRight, UScalar.shiftRight_IScalar, UScalar.shiftRight, h0]
+  simp [UScalarTy.numBits, h1]
+theorem shl64_spec (x : Std.U64) (y : Std.I32) (h0 : 0 ≤ y.val) (h : y.val < 64) :
+    x <<< y = ok ⟨x.bv <<< y.toNat⟩ := by
+  have h1 : y.toNat < 64 := by scalar_tac
+  simp only [HShiftLeft.hShiftLeft, UScalar.shiftLeft_IScalar, UScalar.shiftLeft, h0]
+  simp [UScalarTy.numBits, h1]
+
+theorem val_mk64 (b : BitVec 64) : (⟨b⟩ : Std.U64).val = b.toNat := rfl
+
+theorem cast_mask26 (x : BitVec 64) :
+    (UScalar.cast .U32 ((⟨x⟩ : Std.U64) &&& 67108863#u64)).val < 2^26 ∧
+    (UScalar.cast .U32 ((⟨x⟩ : Std.U64) &&& 67108863#u64)).bv.setWidth 26 = x.setWidth 26 := by
+  have hv : (UScalar.cast .U32 ((⟨x⟩ : Std.U64) &&& 67108863#u64)).val = x.toNat % 2^26 := by
+    show (x.toNat &&& 67108863) % 2^32 = _
+    rw [show (67108863 : Nat) = 2^26 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  refine ⟨by omega, ?_⟩
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
+  omega
+
+theorem cast_mask19 (x : BitVec 64) :
+    (UScalar.cast .U32 ((⟨x⟩ : Std.U64) &&& 524287#u64)).val < 2^19 ∧
+    (UScalar.cast .U32 ((⟨x⟩ : Std.U64) &&& 524287#u64)).bv.setWidth 19 = x.setWidth 19 := by
+  have hv : (UScalar.cast .U32 ((⟨x⟩ : Std.U64) &&& 524287#u64)).val = x.toNat % 2^19 := by
+    show (x.toNat &&& 524287) % 2^32 = _
+    rw [show (524287 : Nat) = 2^19 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  refine ⟨by omega, ?_⟩
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
+  omega
+
+/-- **`imm26_offset(from, to)`** (B/BL) is `Some` exactly when `to - from` is a multiple of 4
+    in [-2^27, 2^27), and then its field is well formed and branches from `from` to `to`. -/
+theorem imm26_offset_spec (f t : Std.U64) : ∃ r, encode.imm26_offset f t = ok r ∧
+    (r.isSome ↔ (t.bv - f.bv).toNat % 4 = 0 ∧ ((t.bv - f.bv).toNat + 2^27) % 2^64 < 2^28) ∧
+    ∀ i, r = some i → i.val < 2^26 ∧ f.bv + signExtend 64 (i.bv.setWidth 26 ++ 0#2) = t.bv := by
+  simp (disch := first | decide | scalar_tac) only [encode.imm26_offset, lift, bind_ok, shr64_spec, shl64_spec]
+  have e3 : (3 : Nat) = 2^2 - 1 := rfl
+  have ht := t.hBounds; have hf := f.hBounds
+  split <;> rename_i h1 <;> simp [UScalar.eq_equiv_bv_eq, BitVec.toNat_eq] at h1 <;>
+    rw [e3, Nat.and_two_pow_sub_one_eq_mod] at h1
+  · split <;> rename_i h2 <;> simp [UScalar.lt_equiv, U64.size] at h2 <;>
+      simp [UScalarTy.numBits, U64.numBits, val_mk64] at h2 ht hf
+    · refine ⟨_, rfl, ?_, ?_⟩
+      · simp only [Option.isSome_some, true_iff, BitVec.toNat_sub, UScalar.bv_toNat]
+        simp [UScalarTy.numBits, U64.numBits] at *
+        omega
+      · intro i hi
+        cases hi
+        have hd : (t.bv - f.bv).toNat % 4 = 0 ∧ ((t.bv - f.bv).toNat + 2^27) % 2^64 < 2^28 := by
+          simp only [BitVec.toNat_sub, UScalar.bv_toNat]; simp [UScalarTy.numBits, U64.numBits] at *; omega
+        have := cast_mask26 ((t.bv - f.bv) >>> 2)
+        have h2 : I32.toNat 2#i32 = 2 := by decide
+        simp only [core.num.U64.wrapping_sub_bv_eq, h2] at *
+        exact ⟨this.1, by rw [this.2, sext26 _ hd.1 hd.2]; simp⟩
+    · refine ⟨_, rfl, ?_, fun i hi => nomatch hi⟩
+      simp only [Option.isSome_none, Bool.false_eq_true, false_iff, _root_.not_and, BitVec.toNat_sub,
+        UScalar.bv_toNat]
+      simp [UScalarTy.numBits, U64.numBits] at *
+      omega
+  · refine ⟨_, rfl, ?_, fun i hi => nomatch hi⟩
+    simp only [Option.isSome_none, Bool.false_eq_true, false_iff, _root_.not_and, BitVec.toNat_sub,
+      UScalar.bv_toNat]
+    simp [UScalarTy.numBits, U64.numBits] at *
+    omega
+
+/-- **`imm19_offset(from, to)`** (B.cond/CBZ) is `Some` exactly when `to - from` is a multiple
+    of 4 in [-2^20, 2^20), and then its field is well formed and branches from `from` to `to`. -/
+theorem imm19_offset_spec (f t : Std.U64) : ∃ r, encode.imm19_offset f t = ok r ∧
+    (r.isSome ↔ (t.bv - f.bv).toNat % 4 = 0 ∧ ((t.bv - f.bv).toNat + 2^20) % 2^64 < 2^21) ∧
+    ∀ i, r = some i → i.val < 2^19 ∧ f.bv + signExtend 64 (i.bv.setWidth 19 ++ 0#2) = t.bv := by
+  simp (disch := first | decide | scalar_tac) only [encode.imm19_offset, lift, bind_ok, shr64_spec, shl64_spec]
+  have e3 : (3 : Nat) = 2^2 - 1 := rfl
+  have ht := t.hBounds; have hf := f.hBounds
+  split <;> rename_i h1 <;> simp [UScalar.eq_equiv_bv_eq, BitVec.toNat_eq] at h1 <;>
+    rw [e3, Nat.and_two_pow_sub_one_eq_mod] at h1
+  · split <;> rename_i h2 <;> simp [UScalar.lt_equiv, U64.size] at h2 <;>
+      simp [UScalarTy.numBits, U64.numBits, val_mk64] at h2 ht hf
+    · refine ⟨_, rfl, ?_, ?_⟩
+      · simp only [Option.isSome_some, true_iff, BitVec.toNat_sub, UScalar.bv_toNat]
+        simp [UScalarTy.numBits, U64.numBits] at *
+        omega
+      · intro i hi
+        cases hi
+        have hd : (t.bv - f.bv).toNat % 4 = 0 ∧ ((t.bv - f.bv).toNat + 2^20) % 2^64 < 2^21 := by
+          simp only [BitVec.toNat_sub, UScalar.bv_toNat]; simp [UScalarTy.numBits, U64.numBits] at *; omega
+        have := cast_mask19 ((t.bv - f.bv) >>> 2)
+        have h2 : I32.toNat 2#i32 = 2 := by decide
+        simp only [core.num.U64.wrapping_sub_bv_eq, h2] at *
+        exact ⟨this.1, by rw [this.2, sext19 _ hd.1 hd.2]; simp⟩
+    · refine ⟨_, rfl, ?_, fun i hi => nomatch hi⟩
+      simp only [Option.isSome_none, Bool.false_eq_true, false_iff, _root_.not_and, BitVec.toNat_sub,
+        UScalar.bv_toNat]
+      simp [UScalarTy.numBits, U64.numBits] at *
+      omega
+  · refine ⟨_, rfl, ?_, fun i hi => nomatch hi⟩
+    simp only [Option.isSome_none, Bool.false_eq_true, false_iff, _root_.not_and, BitVec.toNat_sub,
+      UScalar.bv_toNat]
+    simp [UScalarTy.numBits, U64.numBits] at *
+    omega
+
+/-- ADRP's page arithmetic plus the low 12 bits reach `t`, when the page distance fits 21 bits. -/
+theorem adrp_add (f t : BitVec 64)
+    (hr : (((t >>> 12) - (f >>> 12)).toNat + 2^20) % 2^64 < 2^21) :
+    (f >>> 12) <<< 12 + signExtend 64 ((((t >>> 12) - (f >>> 12)) >>> 2).setWidth 19 ++
+      ((t >>> 12) - (f >>> 12)).setWidth 2 ++ 0#12) + (t.setWidth 12).setWidth 64 = t := by
+  apply BitVec.eq_of_toNat_eq
+  have hf := f.isLt; have ht := t.isLt
+  simp only [BitVec.toNat_sub, BitVec.toNat_ushiftRight, BitVec.toNat_add, BitVec.toNat_shiftLeft] at hr ⊢
+  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide]
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_append_eq_mul_add, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat,
+    BitVec.toNat_sub, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.zero_mod] at hr ⊢
+  split <;> simp_all <;> omega
+
+theorem cast_mask2 (y : Std.U64) :
+    (UScalar.cast .U8 (y &&& 3#u64)).val < 2^2 ∧
+    (UScalar.cast .U8 (y &&& 3#u64)).bv.setWidth 2 = y.bv.setWidth 2 := by
+  have hv : (UScalar.cast .U8 (y &&& 3#u64)).val = y.bv.toNat % 2^2 := by
+    show (y.bv.toNat &&& 3) % 2^8 = _
+    rw [show (3 : Nat) = 2^2 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  refine ⟨by omega, ?_⟩
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
+  omega
+
+theorem cast_mask19' (y : Std.U64) :
+    (UScalar.cast .U32 (y &&& 524287#u64)).val < 2^19 ∧
+    (UScalar.cast .U32 (y &&& 524287#u64)).bv.setWidth 19 = y.bv.setWidth 19 := by
+  have hv : (UScalar.cast .U32 (y &&& 524287#u64)).val = y.bv.toNat % 2^19 := by
+    show (y.bv.toNat &&& 524287) % 2^32 = _
+    rw [show (524287 : Nat) = 2^19 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  refine ⟨by omega, ?_⟩
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
+  omega
+
+theorem cast_mask12 (y : Std.U64) :
+    (UScalar.cast .U16 (y &&& 4095#u64)).val < 2^12 ∧
+    ((UScalar.cast .U16 (y &&& 4095#u64)).bv.setWidth 12).setWidth 64 =
+      (y.bv.setWidth 12).setWidth 64 := by
+  have hv : (UScalar.cast .U16 (y &&& 4095#u64)).val = y.bv.toNat % 2^12 := by
+    show (y.bv.toNat &&& 4095) % 2^16 = _
+    rw [show (4095 : Nat) = 2^12 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  refine ⟨by omega, ?_⟩
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
+  omega
+
+theorem bv_mk64 (b : BitVec 64) : (⟨b⟩ : Std.U64).bv = b := rfl
+
+/-- **`jump_long(from, to)`** is `Some` exactly when the page distance `(to >> 12) - (from >> 12)`
+    fits 21 signed bits (±4 GiB). Then it is `ADRP X16 ; ADD X16, X16, #lo12 ; BR X16` with
+    well-formed fields, and the ADRP and ADD fields compute `to` from an ADRP placed at `from`. -/
+theorem jump_long_spec (f t : Std.U64) : ∃ r, encode.jump_long f t = ok r ∧
+    (r.isSome ↔ (((t.bv >>> 12) - (f.bv >>> 12)).toNat + 2^20) % 2^64 < 2^21) ∧
+    ∀ a, r = some a → ∃ immlo immhi lo12,
+      a.val = [.Adr true immlo immhi .X16, .AddSubImm .X false false false lo12 .X16 .X16,
+        .BrReg .Br .X16] ∧
+      immlo.val < 2^2 ∧ immhi.val < 2^19 ∧ lo12.val < 2^12 ∧
+      (f.bv >>> 12) <<< 12 + signExtend 64 (immhi.bv.setWidth 19 ++ immlo.bv.setWidth 2 ++ 0#12) +
+        (lo12.bv.setWidth 12).setWidth 64 = t.bv := by
+  simp (disch := first | decide | scalar_tac) only [encode.jump_long, lift, bind_ok, shr64_spec,
+    shl64_spec]
+  have h12 : I32.toNat 12#i32 = 12 := by decide
+  have h2 : I32.toNat 2#i32 = 2 := by decide
+  have ht := t.hBounds; have hf := f.hBounds
+  simp only [h12, h2]
+  split <;> rename_i h <;> simp [UScalar.lt_equiv, U64.size] at h <;>
+    simp [UScalarTy.numBits, U64.numBits, val_mk64] at h ht hf
+  · refine ⟨_, rfl, ?_, ?_⟩
+    · simp only [Option.isSome_some, true_iff, BitVec.toNat_sub, BitVec.toNat_ushiftRight,
+        UScalar.bv_toNat]
+      simp [UScalarTy.numBits, U64.numBits] at *
+      omega
+    · intro a ha
+      cases ha
+      have hl := cast_mask2 (core.num.U64.wrapping_sub ⟨t.bv >>> 12⟩ ⟨f.bv >>> 12⟩)
+      have hh := cast_mask19' ⟨(core.num.U64.wrapping_sub ⟨t.bv >>> 12⟩ ⟨f.bv >>> 12⟩).bv >>> 2⟩
+      have hc := cast_mask12 t
+      refine ⟨_, _, _, rfl, hl.1, hh.1, hc.1, ?_⟩
+      rw [hl.2, hh.2, hc.2]
+      simp only [core.num.U64.wrapping_sub_bv_eq, bv_mk64]
+      apply adrp_add
+      simp only [BitVec.toNat_sub, BitVec.toNat_ushiftRight, UScalar.bv_toNat]
+      simp [UScalarTy.numBits, U64.numBits] at *
+      omega
+  · refine ⟨_, rfl, ?_, fun a ha => nomatch ha⟩
+    simp only [Option.isSome_none, Bool.false_eq_true, false_iff, BitVec.toNat_sub,
+      BitVec.toNat_ushiftRight, UScalar.bv_toNat]
+    simp [UScalarTy.numBits, U64.numBits] at *
+    omega
+
+/-- `b_short` is `B` with `imm26_offset`'s field (see `imm26_offset_spec`). -/
+theorem b_short_spec (f t : Std.U64) : ∃ r, encode.imm26_offset f t = ok r ∧
+    encode.b_short f t = ok (r.map (.B false ·)) := by
+  obtain ⟨r, hr, -⟩ := imm26_offset_spec f t
+  refine ⟨r, hr, ?_⟩
+  simp only [encode.b_short, hr, bind_ok]
+  cases r <;> rfl
+
+/-- `bcond_short` is `B.cond` with `imm19_offset`'s field (see `imm19_offset_spec`). -/
+theorem bcond_short_spec (c : encode.Cond) (f t : Std.U64) : ∃ r, encode.imm19_offset f t = ok r ∧
+    encode.bcond_short c f t = ok (r.map (.BCond c ·)) := by
+  obtain ⟨r, hr, -⟩ := imm19_offset_spec f t
+  refine ⟨r, hr, ?_⟩
+  simp only [encode.bcond_short, hr, bind_ok]
+  cases r <;> rfl
+
+/-- `cbz_short` is `CBZ`/`CBNZ` with `imm19_offset`'s field (see `imm19_offset_spec`). -/
+theorem cbz_short_spec (sf : encode.Sf) (nz : Bool) (rt : encode.Gpr) (f t : Std.U64) :
+    ∃ r, encode.imm19_offset f t = ok r ∧
+      encode.cbz_short sf nz rt f t = ok (r.map (.Cbz sf nz · rt)) := by
+  obtain ⟨r, hr, -⟩ := imm19_offset_spec f t
+  refine ⟨r, hr, ?_⟩
+  simp only [encode.cbz_short, hr, bind_ok]
+  cases r <;> rfl
+
+end offsets
+
 end Refines.JamRecompArm64.Encode
