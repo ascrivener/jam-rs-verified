@@ -778,8 +778,8 @@ def new_tickets
 @[rust_loop]
 def epoch_keys_loop
   (k : Slice (Array Std.U8 336#usize))
-  (out : alloc.vec.Vec jam_codec.EpochKeys) (i : Std.Usize) :
-  Result (alloc.vec.Vec jam_codec.EpochKeys)
+  (out : alloc.vec.Vec jam_codec.ValidatorKeys) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.ValidatorKeys)
   := do
   let i1 := Slice.len k
   if i < i1
@@ -789,7 +789,7 @@ def epoch_keys_loop
     let a2 ← key_ed a
     let out1 ←
       alloc.vec.Vec.push out ({ bandersnatch := a1, ed25519 := a2 } :
-        jam_codec.EpochKeys)
+        jam_codec.ValidatorKeys)
     let i2 ← i + 1#usize
     epoch_keys_loop k out1 i2
   else ok out
@@ -800,9 +800,9 @@ partial_fixpoint
 @[reducible]
 def epoch_keys
   (k : Slice (Array Std.U8 336#usize)) :
-  Result (alloc.vec.Vec jam_codec.EpochKeys)
+  Result (alloc.vec.Vec jam_codec.ValidatorKeys)
   := do
-  epoch_keys_loop k (alloc.vec.Vec.new jam_codec.EpochKeys) 0#usize
+  epoch_keys_loop k (alloc.vec.Vec.new jam_codec.ValidatorKeys) 0#usize
 
 /-- [jam_safrole::hash2]:
     Source: 'crates/jam-safrole/src/lib.rs', lines 438:0-440:1 -/

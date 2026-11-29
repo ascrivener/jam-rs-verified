@@ -12,7 +12,7 @@
 
 #![forbid(unsafe_code)]
 
-use jam_codec::{EpochKeys, EpochMark, Hash, Ticket, TicketProof, ValidatorKey};
+use jam_codec::{ValidatorKeys, EpochMark, Hash, Ticket, TicketProof, ValidatorKey};
 use jam_shuffle::Hasher;
 
 /// The Bandersnatch Thin VRF (GP Appendix G): verification and output.
@@ -421,11 +421,11 @@ fn new_tickets<R: BsRing>(ts: &[TicketProof]) -> Vec<Ticket> {
 }
 
 /// The epoch marker's keys: each validator's Bandersnatch and Ed25519 keys.
-fn epoch_keys(k: &[ValidatorKey]) -> Vec<EpochKeys> {
-    let mut out: Vec<EpochKeys> = Vec::new();
+fn epoch_keys(k: &[ValidatorKey]) -> Vec<ValidatorKeys> {
+    let mut out: Vec<ValidatorKeys> = Vec::new();
     let mut i = 0;
     while i < k.len() {
-        out.push(EpochKeys {
+        out.push(ValidatorKeys {
             bandersnatch: key_bs(&k[i]),
             ed25519: key_ed(&k[i]),
         });

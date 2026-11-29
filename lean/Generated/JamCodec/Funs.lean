@@ -845,25 +845,25 @@ def Ticket.Insts.CoreMarkerCopy : core.marker.Copy Ticket := {
   cloneInst := Ticket.Insts.CoreCloneClone
 }
 
-/-- [jam_codec::{impl core::clone::Clone for jam_codec::EpochKeys}::clone]:
+/-- [jam_codec::{impl core::clone::Clone for jam_codec::ValidatorKeys}::clone]:
     Source: 'crates/jam-codec/src/lib.rs', lines 659:9-659:14
     Visibility: public -/
-def EpochKeys.Insts.CoreCloneClone.clone
-  (self : EpochKeys) : Result EpochKeys := do
+def ValidatorKeys.Insts.CoreCloneClone.clone
+  (self : ValidatorKeys) : Result ValidatorKeys := do
   ok self
 
-/-- Trait implementation: [jam_codec::{impl core::clone::Clone for jam_codec::EpochKeys}]
+/-- Trait implementation: [jam_codec::{impl core::clone::Clone for jam_codec::ValidatorKeys}]
     Source: 'crates/jam-codec/src/lib.rs', lines 659:9-659:14 -/
 @[reducible]
-def EpochKeys.Insts.CoreCloneClone : core.clone.Clone EpochKeys := {
-  clone := EpochKeys.Insts.CoreCloneClone.clone
+def ValidatorKeys.Insts.CoreCloneClone : core.clone.Clone ValidatorKeys := {
+  clone := ValidatorKeys.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [jam_codec::{impl core::marker::Copy for jam_codec::EpochKeys}]
+/-- Trait implementation: [jam_codec::{impl core::marker::Copy for jam_codec::ValidatorKeys}]
     Source: 'crates/jam-codec/src/lib.rs', lines 659:16-659:20 -/
 @[reducible]
-def EpochKeys.Insts.CoreMarkerCopy : core.marker.Copy EpochKeys := {
-  cloneInst := EpochKeys.Insts.CoreCloneClone
+def ValidatorKeys.Insts.CoreMarkerCopy : core.marker.Copy ValidatorKeys := {
+  cloneInst := ValidatorKeys.Insts.CoreCloneClone
 }
 
 end jam_codec

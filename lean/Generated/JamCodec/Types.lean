@@ -196,10 +196,10 @@ structure TicketProof where
   attempt : Std.U8
   proof : Array Std.U8 784#usize
 
-/-- [jam_codec::EpochKeys]
+/-- [jam_codec::ValidatorKeys]
     Source: 'crates/jam-codec/src/lib.rs', lines 660:0-663:1
     Visibility: public -/
-structure EpochKeys where
+structure ValidatorKeys where
   bandersnatch : Array Std.U8 32#usize
   ed25519 : Array Std.U8 32#usize
 
@@ -209,6 +209,6 @@ structure EpochKeys where
 structure EpochMark where
   entropy : Array Std.U8 32#usize
   tickets_entropy : Array Std.U8 32#usize
-  validators : alloc.vec.Vec EpochKeys
+  validators : alloc.vec.Vec ValidatorKeys
 
 end jam_codec

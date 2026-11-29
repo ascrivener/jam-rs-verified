@@ -155,13 +155,13 @@ def ticketProof (p : jam_codec.TicketProof) : JAM.TicketProof where
   proof := ablob p.proof
 
 /-- One validator's keys in the epoch marker: (Bandersnatch, Ed25519). -/
-def epochKeys (k : jam_codec.EpochKeys) : JAM.Hash × JAM.Hash := (ablob k.bandersnatch, ablob k.ed25519)
+def validatorKeys (k : jam_codec.ValidatorKeys) : JAM.Hash × JAM.Hash := (ablob k.bandersnatch, ablob k.ed25519)
 
 /-- The epoch marker $\mathbf{H}_E$, field by field. -/
 def epochMark (m : jam_codec.EpochMark) : JAM.EpochMark where
   entropy := ablob m.entropy
   ticketsEntropy := ablob m.tickets_entropy
-  validators := m.validators.val.map epochKeys
+  validators := m.validators.val.map validatorKeys
 
 /-! ## The bridges lose nothing
 
@@ -367,10 +367,10 @@ theorem ticketProof_injective : Function.Injective ticketProof := by
   obtain ⟨h1, h2⟩ := h
   rw [scalar_val_injective h1, ablob_injective h2]
 
-/-- `epochKeys` is injective. -/
-theorem epochKeys_injective : Function.Injective epochKeys := by
+/-- `validatorKeys` is injective. -/
+theorem validatorKeys_injective : Function.Injective validatorKeys := by
   rintro ⟨_, _⟩ ⟨_, _⟩ h
-  simp only [epochKeys, Prod.mk.injEq] at h
+  simp only [validatorKeys, Prod.mk.injEq] at h
   obtain ⟨h1, h2⟩ := h
   rw [ablob_injective h1, ablob_injective h2]
 
@@ -380,6 +380,6 @@ theorem epochMark_injective : Function.Injective epochMark := by
   simp only [epochMark, JAM.EpochMark.mk.injEq] at h
   obtain ⟨h1, h2, h3⟩ := h
   rw [ablob_injective h1, ablob_injective h2,
-    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr epochKeys_injective h3)]
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr validatorKeys_injective h3)]
 
 end Bridge

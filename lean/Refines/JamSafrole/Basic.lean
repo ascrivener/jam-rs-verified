@@ -321,10 +321,10 @@ decreasing_by scalar_decr_tac
   step with bs_keys_loop_spec k (alloc.vec.Vec.new _) 0#usize (by simp) (by simp) as ⟨r, hr, _⟩
   simpa using hr
 
-theorem epoch_keys_loop_spec (k : Slice (Std.Array U8 336#usize)) (out : alloc.vec.Vec jam_codec.EpochKeys)
+theorem epoch_keys_loop_spec (k : Slice (Std.Array U8 336#usize)) (out : alloc.vec.Vec jam_codec.ValidatorKeys)
     (i : Usize) (hi : i.val ≤ k.val.length) (hout : out.val.length = i.val) :
-    epoch_keys_loop k out i ⦃ r => r.val.map epochKeys =
-      out.val.map epochKeys ++ ((k.val.drop i.val).map alist).map
+    epoch_keys_loop k out i ⦃ r => r.val.map validatorKeys =
+      out.val.map validatorKeys ++ ((k.val.drop i.val).map alist).map
         (fun v => ((⟨(JAM.ValidatorKey.bs v).toArray⟩ : ByteArray), (⟨(JAM.ValidatorKey.ed v).toArray⟩ : ByteArray))) ⦄ := by
   unfold epoch_keys_loop
   dsimp only
@@ -338,14 +338,14 @@ theorem epoch_keys_loop_spec (k : Slice (Std.Array U8 336#usize)) (out : alloc.v
     step with epoch_keys_loop_spec k out1 i2 (by scalar_tac) (by simp [hout1]; scalar_tac) as ⟨r, hr⟩
     rw [hr, hout1, hi2, List.drop_eq_getElem_cons (i := i.val) (by scalar_tac)]
     simp only [List.map_append, List.map_cons, List.map_nil, List.append_assoc, List.cons_append,
-      List.nil_append, ← ha, ← hb, ← he, epochKeys, ablob_eq]
+      List.nil_append, ← ha, ← hb, ← he, validatorKeys, ablob_eq]
   · simp only [WP.spec_ok]
     rw [List.drop_eq_nil_of_le (by scalar_tac)]; simp
 termination_by k.val.length - i.val
 decreasing_by scalar_decr_tac
 
 @[step] theorem epoch_keys_spec (k : Slice (Std.Array U8 336#usize)) :
-    epoch_keys k ⦃ r => r.val.map epochKeys = (k.val.map alist).map
+    epoch_keys k ⦃ r => r.val.map validatorKeys = (k.val.map alist).map
         (fun v => ((⟨(JAM.ValidatorKey.bs v).toArray⟩ : ByteArray), (⟨(JAM.ValidatorKey.ed v).toArray⟩ : ByteArray))) ⦄ := by
   unfold epoch_keys
   step with epoch_keys_loop_spec k (alloc.vec.Vec.new _) 0#usize (by simp) (by simp) as ⟨r, hr⟩

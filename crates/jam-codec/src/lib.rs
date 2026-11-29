@@ -657,7 +657,7 @@ pub struct TicketProof {
 
 /// One validator's keys in the epoch marker: Bandersnatch and Ed25519.
 #[derive(Clone, Copy)]
-pub struct EpochKeys {
+pub struct ValidatorKeys {
     pub bandersnatch: Hash,
     pub ed25519: Hash,
 }
@@ -666,7 +666,7 @@ pub struct EpochKeys {
 pub struct EpochMark {
     pub entropy: Hash,
     pub tickets_entropy: Hash,
-    pub validators: Vec<EpochKeys>,
+    pub validators: Vec<ValidatorKeys>,
 }
 
 /// A validator key $k \in \mathbb{K} = \mathbb{B}_{336}$ (GP §6.3).
