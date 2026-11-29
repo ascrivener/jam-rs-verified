@@ -1,4 +1,5 @@
 import JAM.Reports
+import Mathlib.Tactic.SplitIfs
 
 /-! # Characterisation of jam-lean's guarantees transition (`JAM.guarantees`)
 
@@ -17,23 +18,6 @@ def checkServices (δ : Accounts) : List WorkDigest → Except ReportsError Unit
     | none => .error .badServiceId
     | some a => if d.gasLimit ≥ a.minAccGas then checkServices δ ds else .error .serviceItemGasTooLow
 
-theorem forIn_services (δ : Accounts) (ds : List WorkDigest) :
-    (forIn (m := Except ReportsError) ds PUnit.unit (fun d _ => do
-      let some a := δ.get? d.service | throw .badServiceId
-      unless d.gasLimit ≥ a.minAccGas do throw .serviceItemGasTooLow
-      pure (ForInStep.yield PUnit.unit))) = checkServices δ ds := by
-  induction ds with
-  | nil => rfl
-  | cons d ds ih =>
-    rw [List.forIn_cons]
-    simp only [checkServices]
-    cases h : δ.get? d.service with
-    | none => rfl
-    | some a =>
-      by_cases hg : d.gasLimit ≥ a.minAccGas
-      · simp only [hg, ↓reduceIte]; exact ih
-      · simp only [hg, ↓reduceIte]; rfl
-
 /-- A loop that throws `e` at the first element failing `P`. -/
 theorem forIn_unless {α ε : Type} (l : List α) (P : α → Bool) (e : ε) :
     (forIn (m := Except ε) l PUnit.unit (fun a _ => do
@@ -46,5 +30,301 @@ theorem forIn_unless {α ε : Type} (l : List α) (P : α → Bool) (e : ε) :
     by_cases h : P x
     · simp only [h, List.all_cons, Bool.true_and]; exact ih
     · simp [h]; rfl
+
+/-- `checkReportShape`, restated as a chain of conditions. -/
+theorem checkReportShape_eq (params : Params) (r : WorkReport) : checkReportShape params r =
+    if ¬ (1 ≤ r.digests.length ∧ r.digests.length ≤ params.maxPackageItems) then .error .missingWorkResults
+    else if ¬ (r.segmentRootLookup.size + r.context.prerequisites.size ≤ params.maxReportDeps) then
+      .error .tooManyDependencies
+    else if ¬ (r.authTrace.size + (r.digests.map (resultSize ·.result)).sum ≤ params.maxReportVarSize) then
+      .error .workReportTooBig
+    else .ok () := by
+  unfold checkReportShape
+  by_cases h1 : 1 ≤ r.digests.length ∧ r.digests.length ≤ params.maxPackageItems <;>
+  by_cases h2 : r.segmentRootLookup.size + r.context.prerequisites.size ≤ params.maxReportDeps <;>
+  by_cases h3 : r.authTrace.size + (r.digests.map (resultSize ·.result)).sum ≤ params.maxReportVarSize <;>
+  simp [h1, h2, h3] <;> rfl
+
+/-- `checkReportLoad`, restated as a chain of conditions in the paper's order. -/
+theorem checkReportLoad_eq (params : Params) (r : WorkReport) : checkReportLoad params r =
+    let sum (f : WorkDigest → Nat) := (r.digests.map f).sum
+    if ¬ sum (·.gasUsed) ≤ params.packageRefGas then .error .refineLoadTooHigh
+    else if ¬ sum (·.importCount) ≤ params.maxPackageImports then .error .refineLoadTooHigh
+    else if ¬ r.spec.segmentCount = sum (·.exportCount) then .error .badExportsCount
+    else if ¬ sum (·.exportCount) ≤ params.maxPackageExports then .error .refineLoadTooHigh
+    else if ¬ sum (·.extrinsicCount) ≤ params.maxPackageXts then .error .refineLoadTooHigh
+    else if ¬ sum (fun d => d.extrinsicSize + d.importCount * Constants.Csegmentfootprint) ≤
+        params.maxInputSize then .error .refineLoadTooHigh
+    else if ¬ r.spec.bundleLength ≤ Constants.Cmaxbundlesize then .error .bundleTooBig
+    else if ¬ r.authGasUsed ≤ params.packageAuthGas then .error .authGasTooHigh
+    else .ok () := by
+  unfold checkReportLoad
+  dsimp only
+  by_cases h1 : (r.digests.map (·.gasUsed)).sum ≤ params.packageRefGas
+  · simp only [h1, ↓reduceIte, not_true_eq_false]
+    by_cases h2 : (r.digests.map (·.importCount)).sum ≤ params.maxPackageImports
+    · simp only [h2, ↓reduceIte, not_true_eq_false]
+      by_cases h3 : r.spec.segmentCount = (r.digests.map (·.exportCount)).sum
+      · simp only [h3, ↓reduceIte, not_true_eq_false]
+        by_cases h4 : (r.digests.map (·.exportCount)).sum ≤ params.maxPackageExports
+        · simp only [h4, ↓reduceIte, not_true_eq_false]
+          by_cases h5 : (r.digests.map (·.extrinsicCount)).sum ≤ params.maxPackageXts
+          · simp only [h5, ↓reduceIte, not_true_eq_false]
+            by_cases h6 : (r.digests.map (fun d => d.extrinsicSize + d.importCount * Constants.Csegmentfootprint)).sum ≤ params.maxInputSize
+            · simp only [h6, ↓reduceIte, not_true_eq_false]
+              by_cases h7 : r.spec.bundleLength ≤ Constants.Cmaxbundlesize
+              · simp only [h7, ↓reduceIte, not_true_eq_false]
+                by_cases h8 : r.authGasUsed ≤ params.packageAuthGas
+                · simp only [h8, ↓reduceIte, not_true_eq_false]
+                  rfl
+                · simp only [h8, ↓reduceIte, not_false_eq_true]; rfl
+              · simp only [h7, ↓reduceIte, not_false_eq_true]; rfl
+            · simp only [h6, ↓reduceIte, not_false_eq_true]; rfl
+          · simp only [h5, ↓reduceIte, not_false_eq_true]; rfl
+        · simp only [h4, ↓reduceIte, not_false_eq_true]; rfl
+      · simp only [h3, ↓reduceIte, not_false_eq_true]; rfl
+    · simp only [h2, ↓reduceIte, not_false_eq_true]; rfl
+  · simp only [h1, ↓reduceIte, not_false_eq_true]; rfl
+
+/-- `checkAnchor`, restated as a chain of conditions over the recent blocks with the anchor's hash. -/
+theorem checkAnchor_eq (recent : List RecentBlock) (x : RefineContext) : checkAnchor recent x =
+    let ys := recent.filter (·.headerHash == x.anchorHash.toList)
+    if ys.isEmpty then .error .anchorNotRecent
+    else if ¬ ys.any (·.stateRoot == x.anchorStateRoot.toList) then .error .badStateRoot
+    else if ¬ ys.any (·.accRoot == x.anchorAccOutLog.toList) then .error .badBeefyMmrRoot
+    else if ¬ ys.any (fun y => y.stateRoot == x.anchorStateRoot.toList &&
+        y.accRoot == x.anchorAccOutLog.toList && y.slot == x.anchorSlot) then .error .badAnchorSlot
+    else .ok () := by
+  unfold checkAnchor
+  dsimp only
+  generalize recent.filter (·.headerHash == x.anchorHash.toList) = ys
+  by_cases h1 : ys.isEmpty = true
+  · simp only [h1, ↓reduceIte]; rfl
+  · simp only [h1, Bool.false_eq_true, ↓reduceIte]
+    by_cases h2 : ys.any (·.stateRoot == x.anchorStateRoot.toList) = true
+    · simp only [h2, not_true_eq_false, ↓reduceIte]
+      by_cases h3 : ys.any (·.accRoot == x.anchorAccOutLog.toList) = true
+      · simp only [h3, not_true_eq_false, ↓reduceIte]
+        by_cases h4 : ys.any (fun y => y.stateRoot == x.anchorStateRoot.toList &&
+            y.accRoot == x.anchorAccOutLog.toList && y.slot == x.anchorSlot) = true
+        · simp only [h4, not_true_eq_false, ↓reduceIte]; rfl
+        · simp only [h4, not_false_eq_true, ↓reduceIte, Bool.false_eq_true]; rfl
+      · simp only [h3, not_false_eq_true, ↓reduceIte, Bool.false_eq_true]; rfl
+    · simp only [h2, not_false_eq_true, ↓reduceIte, Bool.false_eq_true]; rfl
+
+/-- The signers' check for one credential entry $(v, s)$ (the `mapM` body of `checkGuarantee`):
+    `m` is the assignment in force and `h` = $\mathcal{H}(r)$. -/
+def credCheck (crypto : Crypto) (i : ReportsInput) (m : Assignments) (r : WorkReport) (h : List UInt8)
+    (vs : Nat × Blob) : Except ReportsError EdKey := do
+  unless vs.1 < m.keys.length do throw .badValidatorIndex
+  unless m.cores.getD vs.1 0 = r.core do throw .wrongAssignment
+  unless r.core < i.activeEd.length / 3 do throw .badCoreIndex
+  let k := m.keys.getD vs.1 []
+  if k == nullEdKey then throw .bannedValidator
+  unless crypto.edVerify k (Xguarantee ++ h) vs.2.toList do throw .badSignature
+  return k
+
+/-- `checkGuarantee`, restated: the conditions on the guarantee, then the credential entries in
+    turn under $\mathbf{M}$ or $\mathbf{M}^\ast$. -/
+theorem checkGuarantee_eq (params : Params) (crypto : Crypto) (i : ReportsInput) (g : Guarantee) :
+    checkGuarantee params crypto i g =
+    if ¬ g.report.core < params.coreCount then .error .badCoreIndex
+    else if ¬ (2 ≤ g.credential.length ∧ g.credential.length ≤ 3) then .error .insufficientGuarantees
+    else if ¬ orderedUniqByNat (·.1) g.credential then .error .notSortedOrUniqueGuarantors
+    else if g.slot > i.slot then .error .futureReportSlot
+    else if ¬ params.rotationPeriod * (i.slot / params.rotationPeriod - 1) ≤ g.slot then
+      .error .reportEpochBeforeLast
+    else g.credential.mapM (credCheck crypto i
+      (if i.slot / params.rotationPeriod = g.slot / params.rotationPeriod
+        then assignments params i else priorAssignments params i) g.report
+      (Blake2b.hash256 ⟨g.report.encode.toArray⟩).toList) := by
+  unfold checkGuarantee
+  by_cases h1 : g.report.core < params.coreCount <;> simp only [h1, not_true_eq_false, not_false_eq_true,
+    ↓reduceIte] <;> try rfl
+  by_cases h2 : 2 ≤ g.credential.length ∧ g.credential.length ≤ 3 <;> simp only [h2, not_true_eq_false,
+    not_false_eq_true, ↓reduceIte] <;> try rfl
+  by_cases h3 : orderedUniqByNat (·.1) g.credential = true <;> simp only [h3, not_true_eq_false,
+    Bool.not_eq_true, ↓reduceIte] <;> try rfl
+  by_cases h4 : g.slot > i.slot <;> simp only [h4, ↓reduceIte] <;> try rfl
+  by_cases h5 : params.rotationPeriod * (i.slot / params.rotationPeriod - 1) ≤ g.slot <;>
+    simp only [h5, not_true_eq_false, not_false_eq_true, ↓reduceIte] <;> try rfl
+
+/-- One guarantee's conditions in the first pass of `guarantees`; returns the reporters with its
+    signers added. -/
+def guaranteeStep (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep : OctetSet) (g : Guarantee) : Except ReportsError OctetSet := do
+  let r := g.report
+  let ks ← checkGuarantee params crypto i g
+  let rep := ks.foldl (·.insert ·) rep
+  checkReportShape params r
+  unless r.spec.erasureShards = i.activeEd.length do throw .badErasureShards
+  unless (ρ.getD r.core none).isNone do throw .coreEngaged
+  unless (i.authPools.getD r.core []).contains r.authorizerHash.toList do throw .coreUnauthorized
+  checkServices δ r.digests
+  unless (r.digests.map (·.gasLimit)).sum ≤ params.reportAccGas do throw .workReportGasTooHigh
+  checkReportLoad params r
+  return rep
+
+/-- The first pass of `guarantees`. -/
+def firstPass (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) : OctetSet → List Guarantee → Except ReportsError OctetSet
+  | rep, [] => .ok rep
+  | rep, g :: gs =>
+    match guaranteeStep params crypto i δ ρ rep g with
+    | .error e => .error e
+    | .ok rep' => firstPass params crypto i δ ρ rep' gs
+
+/-- One report's conditions in the second pass of `guarantees`. -/
+def reportStep (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
+    (recentReported : List (List UInt8 × List UInt8)) (r : WorkReport) : Except ReportsError Unit := do
+  checkAnchor i.recent r.context
+  unless r.context.lookupAnchorSlot + params.maxLookupAnchorAge ≥ i.slot do throw .lookupAnchorNotRecent
+  unless i.lookupAnchorKnown r.context do throw .lookupAnchorNotRecent
+  if i.known.contains r.spec.packageHash.toList then throw .duplicatePackage
+  unless r.segmentRootLookup.toList.all (fun e => p.get? e.1 == some e.2 || recentReported.contains e) do
+    throw .segmentRootLookupInvalid
+  unless r.context.prerequisites.toList.all (fun q => p.contains q || recentReported.any (·.1 == q)) do
+    throw .dependencyMissing
+  unless r.digests.all (fun d => (δ.get? d.service).map (·.codeHash) == some d.codeHash.toList) do
+    throw .badCodeHash
+
+/-- The second pass of `guarantees`. -/
+def secondPass (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
+    (recentReported : List (List UInt8 × List UInt8)) : List WorkReport → Except ReportsError Unit
+  | [] => .ok ()
+  | r :: rs =>
+    match reportStep params i δ p recentReported r with
+    | .error e => .error e
+    | .ok () => secondPass params i δ p recentReported rs
+
+theorem forIn_services_of (δ : Accounts) (ds : List WorkDigest)
+    (f : WorkDigest → PUnit → Except ReportsError (ForInStep PUnit))
+    (hf : ∀ d, f d PUnit.unit = match δ.get? d.service with
+      | none => .error .badServiceId
+      | some a => if d.gasLimit ≥ a.minAccGas then .ok (ForInStep.yield PUnit.unit)
+                  else .error .serviceItemGasTooLow) :
+    forIn ds PUnit.unit f = checkServices δ ds := by
+  induction ds with
+  | nil => rfl
+  | cons d ds ih =>
+    rw [List.forIn_cons, hf]
+    simp only [checkServices]
+    cases δ.get? d.service with
+    | none => rfl
+    | some a =>
+      by_cases hg : d.gasLimit ≥ a.minAccGas
+      · simp only [hg, ↓reduceIte]; exact ih
+      · simp only [hg, ↓reduceIte]; rfl
+
+/-- `forIn_unless` in the shape the elaborator leaves it inside a larger `do` block. -/
+theorem forIn_unless' {α ε : Type} (l : List α) (P : α → Bool) (e : ε) :
+    (forIn (m := Except ε) l PUnit.unit (fun a _ =>
+      if P a = true then pure (ForInStep.yield PUnit.unit)
+      else (throw e : Except ε PUnit) >>= fun _ => pure (ForInStep.yield PUnit.unit))) =
+      (if l.all P then .ok PUnit.unit else .error e) := by
+  rw [← forIn_unless]
+
+theorem forIn_firstPass (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (body : Guarantee → OctetSet → Except ReportsError (ForInStep OctetSet))
+    (hbody : ∀ g rep, body g rep = (guaranteeStep params crypto i δ ρ rep g).map ForInStep.yield)
+    (xs : List Guarantee) (rep : OctetSet) :
+    forIn xs rep body = firstPass params crypto i δ ρ rep xs := by
+  induction xs generalizing rep with
+  | nil => rfl
+  | cons g gs ih =>
+    rw [List.forIn_cons, hbody, firstPass]
+    cases guaranteeStep params crypto i δ ρ rep g with
+    | error e => rfl
+    | ok r => exact ih r
+
+theorem forIn_secondPass (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
+    (rr : List (List UInt8 × List UInt8)) (body : WorkReport → PUnit → Except ReportsError (ForInStep PUnit))
+    (hbody : ∀ r u, body r u = (reportStep params i δ p rr r).map (fun _ => ForInStep.yield PUnit.unit))
+    (rs : List WorkReport) :
+    forIn rs PUnit.unit body = secondPass params i δ p rr rs := by
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    rw [List.forIn_cons, hbody, secondPass]
+    cases reportStep params i δ p rr r with
+    | error e => rfl
+    | ok u => exact ih
+
+/-- $\rho'$: each core with a guarantee in $\mathbf{E}_G$ takes $(g, \tau')$. -/
+def postRho (ρ : AvailAssignments) (xs : List Guarantee) (slot : Nat) : AvailAssignments :=
+  ρ.mapIdx fun c a =>
+    match xs.find? (·.report.core == c) with
+    | some g => some { guarantee := g, time := slot }
+    | none => a
+
+/-- `guarantees`, restated: the order of cores, the first pass, the duplicate-package check on $p$,
+    the second pass, then the posterior. -/
+theorem guarantees_eq (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (xs : List Guarantee) : guarantees params crypto i δ ρ xs =
+    if ¬ orderedUniqByNat (·.report.core) xs then .error .outOfOrderGuarantee
+    else match firstPass params crypto i δ ρ ∅ xs with
+    | .error e => .error e
+    | .ok reporters =>
+      let p : OctetDict := Std.ExtTreeMap.ofList
+        ((xs.map (·.report)).map fun r => (r.spec.packageHash.toList, r.spec.segmentRoot.toList))
+      if ¬ p.size = (xs.map (·.report)).length then .error .duplicatePackage
+      else match secondPass params i δ p (i.recent.flatMap (·.reported.toList)) (xs.map (·.report)) with
+      | .error e => .error e
+      | .ok () => .ok ⟨postRho ρ xs i.slot, reporters, p⟩ := by
+  unfold guarantees
+  dsimp only
+  rw [forIn_firstPass params crypto i δ ρ _ (by
+    intro g rep
+    simp only [guaranteeStep]
+    rw [forIn_services_of δ g.report.digests]
+    rotate_left
+    · intro d
+      cases hd : δ.get? d.service with
+      | none => simp only [hd]; rfl
+      | some a =>
+        by_cases hg : d.gasLimit ≥ a.minAccGas <;> simp only [hd, hg, ↓reduceIte] <;> rfl
+    rcases checkGuarantee params crypto i g with e | ks
+    · rfl
+    rcases checkReportShape params g.report with e | u
+    · rfl
+    by_cases h1 : g.report.spec.erasureShards = i.activeEd.length <;> simp only [h1, ↓reduceIte] <;> try rfl
+    by_cases h2 : (List.getD ρ g.report.core none).isNone = true <;> simp only [h2, ↓reduceIte] <;> try rfl
+    by_cases h3 : (i.authPools.getD g.report.core []).contains g.report.authorizerHash.toList = true <;>
+      simp only [h3, ↓reduceIte] <;> try rfl
+    rcases checkServices δ g.report.digests with e | u
+    · rfl
+    by_cases h4 : (g.report.digests.map (·.gasLimit)).sum ≤ params.reportAccGas <;>
+      simp only [h4, ↓reduceIte] <;> try rfl
+    rcases checkReportLoad params g.report with e | u <;> rfl)]
+  simp only [forIn_unless']
+  rw [forIn_secondPass params i δ
+    (Std.ExtTreeMap.ofList ((xs.map (·.report)).map fun r =>
+      (r.spec.packageHash.toList, r.spec.segmentRoot.toList)))
+    (i.recent.flatMap (·.reported.toList)) _ (by
+    intro r u
+    simp only [reportStep]
+    rcases checkAnchor i.recent r.context with e | v
+    · rfl
+    by_cases h1 : r.context.lookupAnchorSlot + params.maxLookupAnchorAge ≥ i.slot <;>
+      simp only [h1, ↓reduceIte] <;> try rfl
+    by_cases h2 : i.lookupAnchorKnown r.context = true <;> simp only [h2, ↓reduceIte] <;> try rfl
+    by_cases h3 : i.known.contains r.spec.packageHash.toList = true <;>
+      simp only [h3, ↓reduceIte, Bool.false_eq_true] <;> try rfl
+    have hb : ∀ {α β : Type} (x : α) (f : α → Except ReportsError β), (Except.ok x >>= f) = f x :=
+      fun _ _ => rfl
+    have hb2 : ∀ {α β : Type} (e : ReportsError) (f : α → Except ReportsError β),
+        (Except.error e >>= f) = Except.error e := fun _ _ => rfl
+    simp only [hb]
+    repeat (split <;> rename_i hc <;> (try simp only [hc, hb, hb2, ↓reduceIte, Bool.false_eq_true]) <;>
+      try rfl)
+)]
+  by_cases h0 : orderedUniqByNat (·.report.core) xs = true <;> simp only [h0, ↓reduceIte, Bool.not_true,
+    Bool.false_eq_true, not_true_eq_false, not_false_eq_true] <;> try rfl
+  rcases firstPass params crypto i δ ρ ∅ xs with e | reporters
+  · rfl
+  by_cases hs : (Std.ExtTreeMap.ofList ((xs.map (·.report)).map fun r =>
+      (r.spec.packageHash.toList, r.spec.segmentRoot.toList)) compare).size = (xs.map (·.report)).length <;>
+    simp only [hs, ↓reduceIte, not_true_eq_false, not_false_eq_true] <;> try rfl
+  all_goals rcases secondPass params i δ _ _ _ with e | u <;> rfl
 
 end Spec.Reports
