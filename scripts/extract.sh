@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate lean/Generated from the Rust crates: Charon (Rust -> LLBC), then Aeneas (LLBC -> Lean).
 #
-#   scripts/extract.sh            regenerate every crate in CRATES
+#   scripts/extract.sh            regenerate every library crate under crates/ (see CRATES below)
 #   scripts/extract.sh --install  first download the pinned Aeneas release into tools/bin
 #                                 and install the pinned rustc nightly
 #
@@ -13,14 +13,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../tools/aeneas-pin
 source "$ROOT/tools/aeneas-pin"
 
-# crate directory : Lean module directory under lean/Generated : Aeneas namespace
-CRATES=(
-  "crates/jam-codec:JamCodec:jam_codec"
-  "crates/jam-shuffle:JamShuffle:jam_shuffle"
-  "crates/jam-pvm:JamPvm:jam_pvm"
-  "crates/jam-trie:JamTrie:jam_trie"
-  "crates/jam-collections:JamCollections:jam_collections"
-)
+# The crates to extract, found automatically: every library crate under crates/ (src/lib.rs)
+# except test harnesses, which say so in their Cargo.toml (`[package.metadata.jam] harness = true`).
+# A crate `jam-foo-bar` goes to lean/Generated/JamFooBar under the Aeneas namespace `jam_foo_bar`.
+CRATES=()
+for lib in "$ROOT"/crates/*/src/lib.rs; do
+  dir="$(dirname "$(dirname "$lib")")"
+  grep -qE '^harness *= *true' "$dir/Cargo.toml" && continue
+  name="$(basename "$dir")"
+  module="$(sed -E 's/(^|-)([a-z])/\U\2/g' <<<"$name")"
+  CRATES+=("crates/$name:$module:${name//-/_}")
+done
+[[ ${#CRATES[@]} -gt 0 ]] || { echo "no crates found under crates/" >&2; exit 1; }
 
 BIN="$ROOT/tools/bin"
 
