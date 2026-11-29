@@ -26,6 +26,7 @@ mod account;
 mod codec;
 mod collections;
 mod crypto_field;
+mod preimages;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -136,5 +137,6 @@ fn main() -> io::Result<()> {
     account::cases(&mut w, &mut rng, n)?;
     accumulate::cases(&mut w, &mut rng, n)?;
     accumulate::ctx_cases(&mut w, &mut rng, n)?;
+    preimages::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

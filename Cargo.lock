@@ -104,6 +104,7 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-preimages",
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",

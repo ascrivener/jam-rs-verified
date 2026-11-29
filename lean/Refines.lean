@@ -1,4 +1,5 @@
 import Refines.JamAccount
+import Refines.JamPreimages
 import Refines.JamWork
 import Refines.JamAccumulate.General
 import Refines.JamAccumulate.Accumulate

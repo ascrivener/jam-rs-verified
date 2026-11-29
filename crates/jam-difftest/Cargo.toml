@@ -14,6 +14,7 @@ jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
 jam-shuffle = { path = "../jam-shuffle" }
+jam-preimages = { path = "../jam-preimages" }
 jam-pvm = { path = "../jam-pvm" }
 jam-trie = { path = "../jam-trie" }
 jam-work = { path = "../jam-work" }

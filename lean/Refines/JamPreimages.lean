@@ -491,4 +491,89 @@ theorem integrate_one_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRe
           exact h1
         · rfl
 
+theorem preimages_loop_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (xs : Slice jam_codec.Preimage) (slot : U32)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (i : Usize) (hd : AccountsInv d)
+    (hc : Cap d (xs.length - i.val)) :
+    preimages_loop inst xs slot d i ⦃ d' => AccountsInv d' ∧
+      accountsOf d' = ((xs.val.drop i.val).map preimage).foldl (Spec.Preimages.integStep slot.val)
+        (accountsOf d) ⦄ := by
+  unfold preimages_loop
+  simp only
+  split
+  · have hi : i.val < xs.val.length := by scalar_tac
+    step as ⟨p, hp⟩
+    have hn : xs.length - i.val = (xs.length - (i.val + 1)) + 1 := by scalar_tac
+    rw [hn] at hc
+    step with integrate_one_spec inst hH d hd _ hc slot p as ⟨d1, h1, h2, h3⟩
+    step as ⟨i2, hi2⟩
+    step with preimages_loop_spec inst hH xs slot d1 i2 h1 (by rw [hi2]; exact h2) as ⟨r, hr1, hr2⟩
+    refine ⟨hr1, ?_⟩
+    rw [hr2, hi2, h3, List.drop_eq_getElem_cons hi, ← hp, List.map_cons, List.foldl_cons]
+  · have : xs.val.length ≤ i.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this, hd]
+termination_by xs.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- **The preimage transition** (jam-lean `JAM.preimages`, GP v0.8.1 §12.4): the Rust `preimages`
+    returns, without panicking, jam-lean's result on the bridged inputs (the same error, in
+    jam-lean's check order, or the same accounts), and keeps the accounts' invariant. -/
+theorem preimages_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (prior post : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (hprior : AccountsInv prior) (hpost : AccountsInv post) (hcap : Cap post 256)
+    (xs : Slice jam_codec.Preimage) (slot : U32) :
+    jam_preimages.preimages inst prior post xs slot ⦃ r =>
+      preimagesResult r = JAM.preimages (accountsOf prior) (accountsOf post) (xs.val.map preimage) slot.val ∧
+      ∀ d, r = .Ok d → AccountsInv d ⦄ := by
+  unfold jam_preimages.preimages
+  rw [Spec.Preimages.preimages_eq]
+  simp only [List.length_map, MAX_PREIMAGES]
+  split
+  · rename_i h
+    have : xs.val.length > 256 := by scalar_tac
+    simp only [this, ↓reduceIte, WP.spec_ok]
+    exact ⟨rfl, fun d hd => by cases hd⟩
+  rename_i h
+  have h' : ¬ xs.val.length > 256 := by scalar_tac
+  simp only [h', ↓reduceIte]
+  step with data_fits_spec xs as ⟨b, hb⟩
+  by_cases hdat : ((xs.val.map preimage).map (·.2.length)).sum > 33554432
+  · have : b = false := by rw [hb]; exact decide_eq_false (by omega)
+    simp only [this, hdat, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact ⟨rfl, fun d hd => by cases hd⟩
+  have hbt : b = true := by rw [hb]; exact decide_eq_true (by omega)
+  simp only [hbt, hdat, ↓reduceIte]
+  step with ordered_spec xs as ⟨b1, hb1⟩
+  rw [← hb1]
+  cases b1
+  · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact ⟨rfl, fun d hd => by cases hd⟩
+  simp only [↓reduceIte, Bool.true_eq_false]
+  step with all_providable_loop_spec inst hH prior hprior xs 0#usize as ⟨b2, hb2⟩
+  simp only [List.drop_zero] at hb2
+  rw [← hb2]
+  cases b2
+  · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact ⟨rfl, fun d hd => by cases hd⟩
+  simp only [↓reduceIte, Bool.true_eq_false]
+  step with preimages_loop_spec inst hH xs slot post 0#usize hpost (hcap.mono (by scalar_tac)) as
+    ⟨d, hd1, hd2⟩
+  simp only [List.drop_zero] at hd2
+  refine ⟨by simp only [preimagesResult]; rw [hd2], fun d' hd' => ?_⟩
+  cases hd'; exact hd1
+
+/-- **The hypotheses are satisfiable**: at jam-lean's Blake2b (`Bridge.model`), for any accounts built
+    through the API. -/
+theorem preimages_model (prior post : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (hprior : AccountsInv prior) (hpost : AccountsInv post) (hcap : Cap post 256)
+    (xs : Slice jam_codec.Preimage) (slot : U32) :
+    jam_preimages.preimages Refines.JamAccount.modelHasher prior post xs slot ⦃ r =>
+      preimagesResult r = JAM.preimages (accountsOf prior) (accountsOf post) (xs.val.map preimage) slot.val ∧
+      ∀ d, r = .Ok d → AccountsInv d ⦄ :=
+  preimages_spec _ Bridge.hashRefines_model prior post hprior hpost hcap xs slot
+
+/-- The value hypotheses are satisfiable: the empty accounts dictionary. -/
+theorem empty_inv : AccountsInv (alloc.vec.Vec.new _) ∧ Cap (alloc.vec.Vec.new _) 256 := by
+  refine ⟨⟨by simp [MapInv, Spec.Collections.Asc], fun e he => by simp at he⟩, fun e he => by simp at he⟩
+
 end Refines.JamPreimages
