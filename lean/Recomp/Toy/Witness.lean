@@ -140,15 +140,18 @@ noncomputable def target (p : ByteArray) : Target where
   permBaseReg := (15 : Fin 32)
   djumpBaseReg := (16 : Fin 32)
   ctxBaseReg := (17 : Fin 32)
+  exitReg := (18 : Fin 32)
   Cfg := fun _ => True
 
 theorem target_wellFormed (p : ByteArray) : (target p).WellFormed := by
   have hreg : ∀ k : Fin 13, (⟨k.val, by omega⟩ : Fin 32) ≠ 13 ∧ (⟨k.val, by omega⟩ : Fin 32) ≠ 14 ∧
       (⟨k.val, by omega⟩ : Fin 32) ≠ 15 ∧ (⟨k.val, by omega⟩ : Fin 32) ≠ 16 ∧
-      (⟨k.val, by omega⟩ : Fin 32) ≠ 17 := by decide
+      (⟨k.val, by omega⟩ : Fin 32) ≠ 17 ∧ (⟨k.val, by omega⟩ : Fin 32) ≠ 18 := by decide
   have hbase : (13 : Fin 32) ≠ 14 ∧ (13 : Fin 32) ≠ 15 ∧ (13 : Fin 32) ≠ 16 ∧ (13 : Fin 32) ≠ 17 ∧
-      (14 : Fin 32) ≠ 15 ∧ (14 : Fin 32) ≠ 16 ∧ (14 : Fin 32) ≠ 17 ∧ (15 : Fin 32) ≠ 16 ∧
-      (15 : Fin 32) ≠ 17 ∧ (16 : Fin 32) ≠ 17 := by decide
+      (13 : Fin 32) ≠ 18 ∧
+      (14 : Fin 32) ≠ 15 ∧ (14 : Fin 32) ≠ 16 ∧ (14 : Fin 32) ≠ 17 ∧ (14 : Fin 32) ≠ 18 ∧
+      (15 : Fin 32) ≠ 16 ∧ (15 : Fin 32) ≠ 17 ∧ (15 : Fin 32) ≠ 18 ∧
+      (16 : Fin 32) ≠ 17 ∧ (16 : Fin 32) ≠ 18 ∧ (17 : Fin 32) ≠ 18 := by decide
   refine ⟨fun a b h => ?_, fun k => hreg k, hbase⟩
   have := congrArg Fin.val h
   simp only [target] at this
@@ -271,9 +274,9 @@ theorem regsRel_iff (s : State) (φ : Regs) : RegsRel (target p) s φ ↔ regsOf
     subst h
     simp [target, isa, regsOf, Spec.Pvm.regs_get_eq]
 
-/-- What `Fixed` says on the toy: the four base registers. -/
+/-- What `Fixed` says on the toy: the four base registers and the return address. -/
 def BasesOK (s : State) : Prop :=
-  s.gpr 14 = memB ∧ s.gpr 15 = permB ∧ s.gpr 16 = djB ∧ s.gpr 17 = ctxB
+  s.gpr 14 = memB ∧ s.gpr 15 = permB ∧ s.gpr 16 = djB ∧ s.gpr 17 = ctxB ∧ s.gpr 18 = exitA
 
 theorem fixed_iff (s : State) : Fixed (target p) layout s ↔ BasesOK s := by
   simp [Fixed, BasesOK, target, isa, layout]
@@ -528,7 +531,7 @@ def initState (i : Nat) (gas : UInt64) (ch : Bool) (φ : Regs) (μ : Memory) : S
   gpr := fun r => if h : r.val < 13 then (φ.get ⟨r.val, h⟩).toBitVec
     else if r = gasReg then gas.toBitVec
     else if r = 14 then memB else if r = 15 then permB else if r = 16 then djB
-    else if r = 17 then ctxB else 0
+    else if r = 17 then ctxB else if r = 18 then exitA else 0
   mem := μ
   ctx := fun _ => 0
   rest := fun _ => 0

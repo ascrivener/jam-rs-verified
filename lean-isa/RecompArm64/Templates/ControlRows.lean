@@ -37,7 +37,7 @@ namespace Hyps
 theorem pc (h : Hyps B exitStub L P i c s gas φ μ) : read_pc s = L.entryL i := h.atPvm.2.1
 
 theorem err (h : Hyps B exitStub L P i c s gas φ μ) : read_err s = StateError.None :=
-  h.atPvm.1.2.2.2.2.2.2
+  h.atPvm.1.2.2.2.2.2.2.2
 
 theorem inv (h : Hyps B exitStub L P i c s gas φ μ) : Inv L s gas φ μ :=
   ⟨h.atPvm.1, h.atPvm.2.2.1, h.atPvm.2.2.2.1, h.atPvm.2.2.2.2⟩

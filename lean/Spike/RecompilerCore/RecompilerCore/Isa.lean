@@ -1,4 +1,5 @@
-import PVM
+import PVM.Invocation
+import PVM.Logic.Free
 
 /-!
 # The abstract ISA interface (docs/recompiler-core.md §2.1)
@@ -46,7 +47,7 @@ def Isa.readWord (M : Isa) (s : M.State) (a : BitVec 64) : BitVec 64 :=
   registers: `Target.WellFormed`).
 * `gasReg` holds ϱ.
 * `memBaseReg`, `permBaseReg`, `djumpBaseReg`, `ctxBaseReg` hold the bases B, T, the djump table
-  and the context block (`Layout`).
+  and the context block (`Layout`); `exitReg` holds the return address `exitAddr`.
 * `Cfg s`: the configuration every template assumes and preserves (LNSym: no error recorded;
   Sail RV64: user mode, bare addressing, the extensions used enabled, …). It is per-target and
   is one of the hypotheses listed in docs/recompiler-core.md §4. -/
@@ -58,6 +59,8 @@ structure Target where
   permBaseReg : isa.Reg
   djumpBaseReg : isa.Reg
   ctxBaseReg : isa.Reg
+  /-- holds the return address `exitAddr` (set by the runtime's trampoline, `NativeCall`) -/
+  exitReg : isa.Reg
   Cfg : isa.State → Prop
 
 /-- The register assignment is a projection: injective, and no PVM register shares a native
@@ -66,10 +69,12 @@ structure Target where
 def Target.WellFormed (T : Target) : Prop :=
   Function.Injective T.regMap ∧
   (∀ k, T.regMap k ≠ T.gasReg ∧ T.regMap k ≠ T.memBaseReg ∧ T.regMap k ≠ T.permBaseReg ∧
-    T.regMap k ≠ T.djumpBaseReg ∧ T.regMap k ≠ T.ctxBaseReg) ∧
+    T.regMap k ≠ T.djumpBaseReg ∧ T.regMap k ≠ T.ctxBaseReg ∧ T.regMap k ≠ T.exitReg) ∧
   T.gasReg ≠ T.memBaseReg ∧ T.gasReg ≠ T.permBaseReg ∧ T.gasReg ≠ T.djumpBaseReg ∧
-  T.gasReg ≠ T.ctxBaseReg ∧
+  T.gasReg ≠ T.ctxBaseReg ∧ T.gasReg ≠ T.exitReg ∧
   T.memBaseReg ≠ T.permBaseReg ∧ T.memBaseReg ≠ T.djumpBaseReg ∧ T.memBaseReg ≠ T.ctxBaseReg ∧
-  T.permBaseReg ≠ T.djumpBaseReg ∧ T.permBaseReg ≠ T.ctxBaseReg ∧ T.djumpBaseReg ≠ T.ctxBaseReg
+  T.memBaseReg ≠ T.exitReg ∧
+  T.permBaseReg ≠ T.djumpBaseReg ∧ T.permBaseReg ≠ T.ctxBaseReg ∧ T.permBaseReg ≠ T.exitReg ∧
+  T.djumpBaseReg ≠ T.ctxBaseReg ∧ T.djumpBaseReg ≠ T.exitReg ∧ T.ctxBaseReg ≠ T.exitReg
 
 end RecompilerCore

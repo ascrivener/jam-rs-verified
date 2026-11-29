@@ -351,7 +351,7 @@ theorem djTail_ok {L : Layout} {near : Bool} {p e d : BitVec 64} {s : ArmState} 
       d + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
     (hP : PanicOK L p) (hE : ExitOK L e) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ DjPost L (target.isa.run n s) P i a gas φ μ := by
-  have herr : read_err s = StateError.None := hi.1.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hi.1.2.2.2.2.2.2.2
   have herr' : ∀ {s'}, Frame s s' → read_err s' = StateError.None := fun hF => hF.2.2.trans herr
   set len := L.djumpTable.length
   have hlen61 : len ≤ 2 ^ 61 := djumpLen_lt hdis

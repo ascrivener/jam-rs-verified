@@ -224,8 +224,8 @@ def Inv (L : Layout) (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Mem
   Fixed target L s ∧ read_gpr 64 gasReg s = gas.toBitVec ∧ RegsRel target s φ ∧
     MemRel target L s μ
 
-/-- The registers `Inv` reads: φ (X0–X12), ϱ and the bases (X19–X23). -/
-def Kept (r : BitVec 5) : Prop := r.toNat < 13 ∨ (19 ≤ r.toNat ∧ r.toNat ≤ 23)
+/-- The registers `Inv` reads: φ (X0–X12), ϱ, the bases and the exit register (X19–X24). -/
+def Kept (r : BitVec 5) : Prop := r.toNat < 13 ∨ (19 ≤ r.toNat ∧ r.toNat ≤ 24)
 
 theorem inv_frame {L : Layout} {s s' : ArmState} {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory}
     (hi : Inv L s gas φ μ) (hF : Frame s s')

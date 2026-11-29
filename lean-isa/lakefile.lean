@@ -12,7 +12,7 @@ LNSym is Adam's fork (`ascrivener/LNSym`, branch `pvm-recompiler`), pinned by co
 
 -- LNSym fork: Armv8 AArch64 model, extended with the instructions the templates need.
 require lnsym from git
-  "https://github.com/ascrivener/LNSym" @ "dcf9c13924afd0701ab5a486b22f0865ed955a82"
+  "https://github.com/ascrivener/LNSym" @ "495319c75564fe74dddcb3df6f0a03e9dfb839ef"
 
 -- The main package: the recompiler core interface (`Recomp.Core.*`) and `Spec`.
 require «jam-rs-verified» from "../lean"
