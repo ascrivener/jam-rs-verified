@@ -63,14 +63,15 @@ structure Keeps (s s' : ArmState) (cb : BitVec 64) : Prop where
 
 theorem fixed_keeps {L : Layout} {s s' : ArmState} (hd : LayoutDisjoint L)
     (h : Keeps s s' L.ctxBase) (hf : Fixed target L s) : Fixed target L s' := by
-  obtain ⟨hc, hdj, h1, h2, h3, h4, hcfg⟩ := hf
-  refine ⟨⟨hc.1, fun k hk => (h.fetch _).trans (hc.2 k hk)⟩, fun k hk => ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨hc, hdj, h1, h2, h3, h4, h5, hcfg⟩ := hf
+  refine ⟨⟨hc.1, fun k hk => (h.fetch _).trans (hc.2 k hk)⟩, fun k hk => ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [← hdj k hk]
     exact readWord_congr fun j hj => h.mem _ (notInCtx_djump L hd k hk j hj)
   · exact (h.base memBaseReg (by decide) (by decide)).trans h1
   · exact (h.base permBaseReg (by decide) (by decide)).trans h2
   · exact (h.base djumpBaseReg (by decide) (by decide)).trans h3
   · exact (h.base ctxBaseReg (by decide) (by decide)).trans h4
+  · exact (h.base exitReg (by decide) (by decide)).trans h5
   · show read_err s' = _; exact h.err.trans hcfg
 
 theorem memRel_keeps {L : Layout} {s s' : ArmState} {μ : PVM.Memory} (hd : LayoutDisjoint L)
@@ -172,13 +173,12 @@ theorem Keeps.of_frame {s s' : ArmState} {cb : BitVec 64} (h : Frame s s')
     Keeps s s' cb :=
   ⟨h.1, h.2.2, hb, fun b _ => h.2.1 b⟩
 
-/-- **The exit stub at assembly level.** From `e`, with `exitAsm` installed there, X24 holding
-    the return address, and none of the stub's 20 addresses being the return address, the exit
-    stub meets the contract `ExitOK`. -/
+/-- **The exit stub at assembly level.** From `e`, with `exitAsm` installed there and none of the
+    stub's 20 addresses being the return address, the exit stub meets the contract `ExitOK`
+    (X24 holds the return address by `Fixed`). -/
 theorem exit_ok (L : Layout) (e : BitVec 64) (hd : LayoutDisjoint L)
     (hx : ∀ k, k < 20 → e + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
     (s : ArmState) (r : PVM.Result) (hpc : read_pc s = e) (hasm : AsmAt s e exitAsm)
-    (h24 : read_gpr 64 (X 24) s = L.exitAddr)
     (hF : Fixed target L s) (hR : RegsRel target s r.regs) (hM : MemRel target L s r.mem)
     (hg : read_gpr 64 gasReg s = r.gas.toBitVec)
     (h13 : read_gpr 64 (X 13) s = (statusWords r.status).1)
@@ -187,9 +187,10 @@ theorem exit_ok (L : Layout) (e : BitVec 64) (hd : LayoutDisjoint L)
     (hch : r.charged = exitCharged r.status) :
     ∃ m, 0 < m ∧ Segment target L s m ∧ AtExit target L (target.isa.run m s) r := by
   have hF0 := hF
-  obtain ⟨-, -, -, -, -, h23, herr⟩ := hF
+  obtain ⟨-, -, -, -, -, h23, h24, herr⟩ := hF
   replace herr : read_err s = StateError.None := herr
   replace h23 : read_gpr 64 (X 23) s = L.ctxBase := h23
+  replace h24 : read_gpr 64 (X 24) s = L.exitAddr := h24
   have hcb := (disj_ctx L hd).2.2.2.1
   set cb := L.ctxBase
   -- phase 1: four stores
@@ -317,12 +318,11 @@ theorem regWrite_keeps {s s' : ArmState} {r : BitVec 5} {v : BitVec 64} {cb : Bi
 theorem panic_ok (L : Layout) (p : BitVec 64) (hd : LayoutDisjoint L)
     (hx : ∀ k, k < 23 → p + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
     (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory) (hpc : read_pc s = p)
-    (hasm : AsmAt s p (panicAsm ++ exitAsm)) (h24 : read_gpr 64 (X 24) s = L.exitAddr)
-    (hF : Fixed target L s) (hR : RegsRel target s φ) (hM : MemRel target L s μ)
+    (hasm : AsmAt s p (panicAsm ++ exitAsm)) (hF : Fixed target L s) (hR : RegsRel target s φ) (hM : MemRel target L s μ)
     (hg : read_gpr 64 gasReg s = gas.toBitVec) :
     ∃ m, 0 < m ∧ Segment target L s m ∧
       AtExit target L (target.isa.run m s) ⟨.panic, 0, gas, false, φ, μ⟩ := by
-  have herr : read_err s = StateError.None := hF.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hF.2.2.2.2.2.2.2
   -- three register writes
   have r1 := step_movz0 (r := X 13) (k := 2#16) hasm hpc herr (by decide)
   set s1 := stepi s with hs1
@@ -354,7 +354,6 @@ theorem panic_ok (L : Layout) (p : BitVec 64) (hd : LayoutDisjoint L)
       exact hx (3 + k) (by omega))
     s3 ⟨.panic, 0, gas, false, φ, μ⟩ hpc3
     (asm_fetch (by have h := asm_drop hasm 3; rwa [show (panicAsm ++ exitAsm).drop 3 = exitAsm from rfl] at h) K.fetch)
-    ((K.base (X 24) (by decide) (by decide)).trans h24)
     (fixed_keeps hd K hF)
     (fun k => by
       show read_gpr 64 (regMap k) s3 = _
@@ -392,18 +391,17 @@ def ldrP (p : BitVec 5 × Nat) : ArmInst := ldrCtx p.1 p.2
 /-- The entry stub: ϱ and φ from the context block, then `BR` to the entry in word 18. -/
 def callAsm : List ArmInst := callLd.map ldrP ++ [brReg (X 16)]
 
-/-- **The entry stub at assembly level.** From `Called` with the requested native entry in
-    context word 18, it reaches `AtPvm` for (ı, ϱ, ϱ̃, φ, μ). -/
+/-- **The entry stub at assembly level.** From `Called` (which puts the requested native entry
+    in context word 18), it reaches `AtPvm` for (ı, ϱ, ϱ̃, φ, μ). -/
 theorem call_ok (L : Layout) (c : BitVec 64)
     (hx : ∀ k, k < 16 → c + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
     (s : ArmState) (i gas : UInt64) (ch : Bool) (φ : PVM.Regs) (μ : PVM.Memory)
     (hpc : read_pc s = c) (hasm : AsmAt s c callAsm)
-    (hC : Called target L s i gas ch φ μ)
-    (h18 : target.isa.readWord s (L.ctxWord 18) = L.entry ch i.toNat) :
+    (hC : Called target L s i gas ch φ μ) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ AtPvm target L (target.isa.run n s) i.toNat gas ch φ μ := by
-  obtain ⟨hF, -, -, h3, -, hφ, hM⟩ := hC
+  obtain ⟨hF, -, -, h3, -, hφ, h18, hM⟩ := hC
   have hF0 := hF
-  obtain ⟨-, -, -, -, -, h23, herr⟩ := hF
+  obtain ⟨-, -, -, -, -, h23, -, herr⟩ := hF
   replace herr : read_err s = StateError.None := herr
   replace h23 : read_gpr 64 (X 23) s = L.ctxBase := h23
   obtain ⟨p1, fr1, w1, o1, c1, m1⟩ :=

@@ -228,7 +228,7 @@ theorem charge_ok (L : Layout) (i cost : Nat) (hcost : cost < 2 ^ 64) (hi : i < 
   set a := L.entryC i
   replace hpc : read_pc s = a := hpc
   replace hgas : read_gpr 64 (X 19) s = gas.toBitVec := hgas
-  have herr : read_err s = StateError.None := hF.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hF.2.2.2.2.2.2.2
   obtain ⟨S6, F6, G6, C6, P6⟩ := charge_prefix L a cost hcost jl bw hbw s gas hpc herr hasmH hgas
     (fun k hk => hx k (by omega))
   set s6 := target.isa.run 6 s
