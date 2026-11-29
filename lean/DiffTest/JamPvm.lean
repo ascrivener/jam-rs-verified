@@ -11,7 +11,7 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "term", "alu", "alu3", "alu2i"]
+  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "term", "alu", "alu3", "alu2i", "alu2"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -136,6 +136,10 @@ def runCase (ws : List String) : Option Bool :=
   | ["alu", op, a, b, d, out] => do
     let u (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
     let r ← aluApply op (← u a) (← u b) (← u d)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["alu2", op, a, out] => do
+    let o ← (okVal (jam_pvm.instr.two_reg_op_of ⟨BitVec.ofNat 8 (← op.toNat?)⟩)).join
+    let r := jam_pvm.alu.two_reg_alu o ⟨BitVec.ofNat _ (← a.toNat?)⟩
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["alu2i", op, a, b, x, out] => do
     let u (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
