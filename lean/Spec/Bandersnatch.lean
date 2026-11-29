@@ -136,4 +136,55 @@ theorem smul_pad (k : Nat) (P : Point) (m : Nat) (hk : k < 2 ^ m) :
   · subst hk0
     rw [hzero _ (by intro b _; simp), hzero _ (by intro b _; simp)]
 
+/-! ## Octet strings and point encodings -/
+
+theorem leToNat_nil : Modular.leToNat [] = 0 := rfl
+theorem leToNat_cons (b : UInt8) (l : List UInt8) :
+    Modular.leToNat (b :: l) = b.toNat + 256 * Modular.leToNat l := rfl
+
+theorem beToNat_eq (l : List UInt8) : Modular.beToNat l = l.foldl (fun acc b => 256 * acc + b.toNat) 0 := rfl
+
+theorem natToLE_zero (x : Nat) : Modular.natToLE 0 x = [] := rfl
+
+theorem natToLE_succ (n x : Nat) :
+    Modular.natToLE (n + 1) x = UInt8.ofNat (x % 256) :: Modular.natToLE n (x / 256) := by
+  unfold Modular.natToLE
+  rw [List.range_succ_eq_map, List.map_cons, List.map_map]
+  congr 1
+  · simp
+  · apply List.map_congr_left; intro i _
+    simp only [Function.comp, pow_succ, Nat.div_div_eq_div_mul, Nat.mul_comm 256]
+
+theorem slice_eq (bs : List UInt8) (i n : Nat) : Modular.slice bs i n = (bs.drop i).take n := rfl
+
+theorem encode_eq (P : Point) : encode P =
+    Modular.natToLE 32 ((curve.toAffine P).2 + (if (curve.toAffine P).1 > (q - 1) / 2 then 2 ^ 255 else 0)) := rfl
+
+set_option exponentiation.threshold 8 in
+/-- `decodeOnCurve`, restated with `Option.bind` (`n` = the little-endian value of the octets). -/
+theorem decodeOnCurve_eq (bs : List UInt8) : decodeOnCurve bs =
+    ((if (bs.length == 32) = true then some () else none).bind fun _ =>
+      (if Modular.leToNat bs % 2 ^ 255 < q then some () else none).bind fun _ =>
+        (if (Modular.subMod curve.a
+              (curve.d * (Modular.leToNat bs % 2 ^ 255 * (Modular.leToNat bs % 2 ^ 255) % q) % q) q != 0) = true
+          then some () else none).bind fun _ =>
+          (sqrt (Modular.subMod 1 (Modular.leToNat bs % 2 ^ 255 * (Modular.leToNat bs % 2 ^ 255) % q) q *
+              Modular.invMod (Modular.subMod curve.a
+                (curve.d * (Modular.leToNat bs % 2 ^ 255 * (Modular.leToNat bs % 2 ^ 255) % q) % q) q) q % q)).bind
+            fun x => some (curve.ofAffine
+              (if (Modular.leToNat bs / 2 ^ 255 == 1) = true then max x (Modular.subMod 0 x q)
+                else min x (Modular.subMod 0 x q)) (Modular.leToNat bs % 2 ^ 255))) := by
+  unfold decodeOnCurve
+  simp only [guard, bind]
+  rfl
+
+theorem inSubgroup_eq (P : Point) : inSubgroup P = curve.eq (curve.smul (r - 1) P) (curve.neg P) := rfl
+
+/-- `decode`: `decodeOnCurve`, then the subgroup check. -/
+theorem decode_eq (bs : List UInt8) : decode bs =
+    (decodeOnCurve bs).bind fun P => (if inSubgroup P = true then some () else none).bind fun _ => some P := by
+  unfold decode
+  simp only [guard, bind]
+  rfl
+
 end Spec.Bandersnatch
