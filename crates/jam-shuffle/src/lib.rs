@@ -124,4 +124,50 @@ mod tests {
             assert_eq!(shuffle(s.clone(), &r), reference(&s, &r));
         }
     }
+
+    /// A test hasher that copies the last four octets of its input (in `seq_from_hash`, the
+    /// counter's $\mathcal{E}_4(\lfloor i/8 \rfloor)$) into every four-octet slot of the block, so
+    /// element `i` of $\mathcal{Q}_l$ reads back $\lfloor i/8 \rfloor$.
+    struct EchoCounter;
+    impl Hasher for EchoCounter {
+        fn hash256(m: &[u8]) -> [u8; 32] {
+            let t = &m[m.len() - 4..];
+            let mut b = [0u8; 32];
+            for k in 0..32 {
+                b[k] = t[k % 4];
+            }
+            b
+        }
+    }
+
+    /// The counter's octets 0, 1 and 2 (for $\lfloor i/8 \rfloor$ up to $2^{16}$, i.e. past 256 and
+    /// 65536). Octet 3 needs $i \ge 2^{27}$, too large for a unit test; `seq_from_hash_spec` covers it.
+    #[test]
+    fn seq_counter_octets() {
+        let l = 8 * 65536 + 16;
+        let q = seq_from_hash::<EchoCounter>(l, &[0xab; 32]);
+        assert_eq!(q.len(), l);
+        for (i, &x) in q.iter().enumerate() {
+            assert_eq!(x, (i / 8) as u32, "element {i}");
+        }
+    }
+
+    /// The message is $h \frown \mathcal{E}_4(\lfloor i/8 \rfloor)$: `h` comes first, unchanged.
+    #[test]
+    fn seq_message_starts_with_h() {
+        struct Head;
+        impl Hasher for Head {
+            fn hash256(m: &[u8]) -> [u8; 32] {
+                let mut b = [0u8; 32];
+                b[..m.len().min(32)].copy_from_slice(&m[..m.len().min(32)]);
+                b
+            }
+        }
+        let h: Vec<u8> = (1..=32).collect();
+        let q = seq_from_hash::<Head>(8, &h);
+        for (i, &x) in q.iter().enumerate() {
+            let o = 4 * i;
+            assert_eq!(x, u32::from_le_bytes([h[o], h[o + 1], h[o + 2], h[o + 3]]));
+        }
+    }
 }
