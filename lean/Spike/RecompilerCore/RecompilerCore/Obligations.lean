@@ -166,6 +166,7 @@ def ChargeTemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) (i cost : Nat), cost < 2 ^ 64 →
     L.CodeHas (L.entryC i) (B.emitCharge L i cost) → L.CodeHas (B.stubBase L) (B.stubs L) →
     ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → i < 2 ^ 32 →
+    L.InCode (L.entryL i) →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryC i) (B.emitCharge L i cost) → StubsAt T L B s →
       AtPvm T L s i gas false φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧

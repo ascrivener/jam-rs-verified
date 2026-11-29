@@ -99,7 +99,8 @@ in Lean, so the following are trusted:
   computed bytes landing where the model's program map says, and the instruction-cache flush.
 - **The OS's non-interference:** preemption and signals preserve state, and no other writer touches
   the module's memory during a call.
-- **The Rust-to-native call boundary.**
+- **The Rust-to-native call boundary**, including the trampoline setting the exit register (X24 on
+  ARM64) to the return address.
 
 These are exactly what the stated hypothesis `NativeCall` covers. The values the runtime writes
 (relocated entries, the djump table, the page table) are not trusted: they are computed by runtime
