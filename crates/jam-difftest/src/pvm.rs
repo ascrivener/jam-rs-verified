@@ -167,6 +167,15 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             writeln!(w, "alu {op} {a} {b} {d} {}", alu_apply(op, a, b, d))?;
         }
     }
+    // Two registers and one immediate: `alu2i <opcode> a b x out` (`-` for None), every opcode 120..161.
+    for op in 120..=161u8 {
+        let o = instr::two_reg_imm_op_of(op).expect("two-register-immediate opcode");
+        for _ in 0..(n / 100).max(10) {
+            let (a, b, x) = (rng.next(), rng.spread(), rng.spread());
+            let out = alu::two_reg_imm_alu(o, a, b, x).map_or("-".to_string(), |v| v.to_string());
+            writeln!(w, "alu2i {op} {a} {b} {x} {out}")?;
+        }
+    }
     // The dispatcher: `alu3 <opcode> a b d out` for every three-register opcode.
     for op in 190..=230u8 {
         let o = instr::three_reg_op_of(op).expect("three-register opcode");

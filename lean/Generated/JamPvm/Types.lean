@@ -67,44 +67,6 @@ inductive instr.ThreeRegOp where
 | Min : instr.ThreeRegOp
 | MinU : instr.ThreeRegOp
 
-/-- [jam_pvm::instr::Reg]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
-    Visibility: public -/
-@[discriminant isize]
-inductive instr.Reg where
-| R0 : instr.Reg
-| R1 : instr.Reg
-| R2 : instr.Reg
-| R3 : instr.Reg
-| R4 : instr.Reg
-| R5 : instr.Reg
-| R6 : instr.Reg
-| R7 : instr.Reg
-| R8 : instr.Reg
-| R9 : instr.Reg
-| R10 : instr.Reg
-| R11 : instr.Reg
-| R12 : instr.Reg
-
-/-- [jam_pvm::instr::TwoRegTwoImmOp]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 622:0-625:1
-    Visibility: public -/
-@[discriminant isize [180]]
-inductive instr.TwoRegTwoImmOp where
-| LoadImmJumpInd : instr.TwoRegTwoImmOp
-
-/-- [jam_pvm::instr::TwoRegOffsetOp]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 590:0-603:1
-    Visibility: public -/
-@[discriminant isize [170,171,172,173,174,175]]
-inductive instr.TwoRegOffsetOp where
-| BranchEq : instr.TwoRegOffsetOp
-| BranchNe : instr.TwoRegOffsetOp
-| BranchLtU : instr.TwoRegOffsetOp
-| BranchLtS : instr.TwoRegOffsetOp
-| BranchGeU : instr.TwoRegOffsetOp
-| BranchGeS : instr.TwoRegOffsetOp
-
 /-- [jam_pvm::instr::TwoRegImmOp]
     Source: 'crates/jam-pvm/src/instr.rs', lines 450:0-535:1
     Visibility: public -/
@@ -152,6 +114,44 @@ inductive instr.TwoRegImmOp where
 | RotR64ImmAlt : instr.TwoRegImmOp
 | RotR32Imm : instr.TwoRegImmOp
 | RotR32ImmAlt : instr.TwoRegImmOp
+
+/-- [jam_pvm::instr::Reg]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.Reg where
+| R0 : instr.Reg
+| R1 : instr.Reg
+| R2 : instr.Reg
+| R3 : instr.Reg
+| R4 : instr.Reg
+| R5 : instr.Reg
+| R6 : instr.Reg
+| R7 : instr.Reg
+| R8 : instr.Reg
+| R9 : instr.Reg
+| R10 : instr.Reg
+| R11 : instr.Reg
+| R12 : instr.Reg
+
+/-- [jam_pvm::instr::TwoRegTwoImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 622:0-625:1
+    Visibility: public -/
+@[discriminant isize [180]]
+inductive instr.TwoRegTwoImmOp where
+| LoadImmJumpInd : instr.TwoRegTwoImmOp
+
+/-- [jam_pvm::instr::TwoRegOffsetOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 590:0-603:1
+    Visibility: public -/
+@[discriminant isize [170,171,172,173,174,175]]
+inductive instr.TwoRegOffsetOp where
+| BranchEq : instr.TwoRegOffsetOp
+| BranchNe : instr.TwoRegOffsetOp
+| BranchLtU : instr.TwoRegOffsetOp
+| BranchLtS : instr.TwoRegOffsetOp
+| BranchGeU : instr.TwoRegOffsetOp
+| BranchGeS : instr.TwoRegOffsetOp
 
 /-- [jam_pvm::instr::TwoRegOp]
     Source: 'crates/jam-pvm/src/instr.rs', lines 403:0-426:1

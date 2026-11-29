@@ -6,7 +6,7 @@
 //! The 64-bit rows of §A.5.13 (three registers). Each refines `PVM.Exec.threeRegAlu op a b d` for
 //! its `op`; `a`, `b` are $\varphi_A$, $\varphi_B$ and `d` is $\varphi_D$ (used only by `cmov_*`).
 
-use crate::instr::ThreeRegOp;
+use crate::instr::{ThreeRegOp, TwoRegImmOp};
 
 /// $\mathcal{Z}_8$: the signed reading of a register.
 fn s64(a: u64) -> i64 {
@@ -359,5 +359,245 @@ pub fn three_reg_alu(op: ThreeRegOp, a: u64, b: u64, d: u64) -> u64 {
         ThreeRegOp::MaxU => max_u(a, b),
         ThreeRegOp::Min => min(a, b),
         ThreeRegOp::MinU => min_u(a, b),
+    }
+}
+
+// §A.5.10, two registers and one immediate: φ'_A from φ_A (cmov only), φ_B and ν_X. Each row is a
+// three-register row with the operands the paper names, so its proof reuses that row's theorem.
+
+/// `add_imm_32`: $\mathcal{X}_4((\varphi_B + \nu_X) \bmod 2^{32})$.
+#[allow(unused_variables)]
+pub fn add_imm_32(a: u64, b: u64, x: u64) -> u64 {
+    add_32(b, x)
+}
+
+/// `and_imm`: $\varphi_B \wedge \nu_X$ bitwise.
+#[allow(unused_variables)]
+pub fn and_imm(a: u64, b: u64, x: u64) -> u64 {
+    and(b, x)
+}
+
+/// `xor_imm`: $\varphi_B \oplus \nu_X$ bitwise.
+#[allow(unused_variables)]
+pub fn xor_imm(a: u64, b: u64, x: u64) -> u64 {
+    xor(b, x)
+}
+
+/// `or_imm`: $\varphi_B \vee \nu_X$ bitwise.
+#[allow(unused_variables)]
+pub fn or_imm(a: u64, b: u64, x: u64) -> u64 {
+    or(b, x)
+}
+
+/// `mul_imm_32`: $\mathcal{X}_4((\varphi_B \cdot \nu_X) \bmod 2^{32})$.
+#[allow(unused_variables)]
+pub fn mul_imm_32(a: u64, b: u64, x: u64) -> u64 {
+    mul_32(b, x)
+}
+
+/// `set_lt_u_imm`: $\varphi_B < \nu_X$.
+#[allow(unused_variables)]
+pub fn set_lt_u_imm(a: u64, b: u64, x: u64) -> u64 {
+    set_lt_u(b, x)
+}
+
+/// `set_lt_s_imm`: $\mathcal{Z}(\varphi_B) < \mathcal{Z}(\nu_X)$.
+#[allow(unused_variables)]
+pub fn set_lt_s_imm(a: u64, b: u64, x: u64) -> u64 {
+    set_lt_s(b, x)
+}
+
+/// `shlo_l_imm_32`: $\mathcal{X}_4((\varphi_B \cdot 2^{\nu_X \bmod 32}) \bmod 2^{32})$.
+#[allow(unused_variables)]
+pub fn shlo_l_imm_32(a: u64, b: u64, x: u64) -> u64 {
+    shlo_l_32(b, x)
+}
+
+/// `shlo_r_imm_32`: $\mathcal{X}_4(\lfloor (\varphi_B \bmod 2^{32}) \div 2^{\nu_X \bmod 32} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shlo_r_imm_32(a: u64, b: u64, x: u64) -> u64 {
+    shlo_r_32(b, x)
+}
+
+/// `shar_r_imm_32`: $\mathcal{Z}_8^{-1}(\lfloor \mathcal{Z}_4(\varphi_B \bmod 2^{32}) \div 2^{\nu_X \bmod 32} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shar_r_imm_32(a: u64, b: u64, x: u64) -> u64 {
+    shar_r_32(b, x)
+}
+
+/// `neg_add_imm_32`: $\mathcal{X}_4((\nu_X + 2^{32} - \varphi_B) \bmod 2^{32})$.
+#[allow(unused_variables)]
+pub fn neg_add_imm_32(a: u64, b: u64, x: u64) -> u64 {
+    sub_32(x, b)
+}
+
+/// `set_gt_u_imm`: $\varphi_B > \nu_X$.
+#[allow(unused_variables)]
+pub fn set_gt_u_imm(a: u64, b: u64, x: u64) -> u64 {
+    set_lt_u(x, b)
+}
+
+/// `set_gt_s_imm`: $\mathcal{Z}(\varphi_B) > \mathcal{Z}(\nu_X)$.
+#[allow(unused_variables)]
+pub fn set_gt_s_imm(a: u64, b: u64, x: u64) -> u64 {
+    set_lt_s(x, b)
+}
+
+/// `shlo_l_imm_alt_32`: $\mathcal{X}_4((\nu_X \cdot 2^{\varphi_B \bmod 32}) \bmod 2^{32})$.
+#[allow(unused_variables)]
+pub fn shlo_l_imm_alt_32(a: u64, b: u64, x: u64) -> u64 {
+    shlo_l_32(x, b)
+}
+
+/// `shlo_r_imm_alt_32`: $\mathcal{X}_4(\lfloor (\nu_X \bmod 2^{32}) \div 2^{\varphi_B \bmod 32} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shlo_r_imm_alt_32(a: u64, b: u64, x: u64) -> u64 {
+    shlo_r_32(x, b)
+}
+
+/// `shar_r_imm_alt_32`: $\mathcal{Z}_8^{-1}(\lfloor \mathcal{Z}_4(\nu_X \bmod 2^{32}) \div 2^{\varphi_B \bmod 32} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shar_r_imm_alt_32(a: u64, b: u64, x: u64) -> u64 {
+    shar_r_32(x, b)
+}
+
+/// `cmov_iz_imm`: $\nu_X$ if $\varphi_B = 0$, else $\varphi_A$.
+#[allow(unused_variables)]
+pub fn cmov_iz_imm(a: u64, b: u64, x: u64) -> u64 {
+    cmov_iz(x, b, a)
+}
+
+/// `cmov_nz_imm`: $\nu_X$ if $\varphi_B \ne 0$, else $\varphi_A$.
+#[allow(unused_variables)]
+pub fn cmov_nz_imm(a: u64, b: u64, x: u64) -> u64 {
+    cmov_nz(x, b, a)
+}
+
+/// `add_imm_64`: $(\varphi_B + \nu_X) \bmod 2^{64}$.
+#[allow(unused_variables)]
+pub fn add_imm_64(a: u64, b: u64, x: u64) -> u64 {
+    add_64(b, x)
+}
+
+/// `mul_imm_64`: $(\varphi_B \cdot \nu_X) \bmod 2^{64}$.
+#[allow(unused_variables)]
+pub fn mul_imm_64(a: u64, b: u64, x: u64) -> u64 {
+    mul_64(b, x)
+}
+
+/// `shlo_l_imm_64`: $\mathcal{X}_8((\varphi_B \cdot 2^{\nu_X \bmod 64}) \bmod 2^{64})$.
+#[allow(unused_variables)]
+pub fn shlo_l_imm_64(a: u64, b: u64, x: u64) -> u64 {
+    shlo_l_64(b, x)
+}
+
+/// `shlo_r_imm_64`: $\mathcal{X}_8(\lfloor \varphi_B \div 2^{\nu_X \bmod 64} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shlo_r_imm_64(a: u64, b: u64, x: u64) -> u64 {
+    shlo_r_64(b, x)
+}
+
+/// `shar_r_imm_64`: $\mathcal{Z}_8^{-1}(\lfloor \mathcal{Z}_8(\varphi_B) \div 2^{\nu_X \bmod 64} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shar_r_imm_64(a: u64, b: u64, x: u64) -> u64 {
+    shar_r_64(b, x)
+}
+
+/// `neg_add_imm_64`: $(\nu_X + 2^{64} - \varphi_B) \bmod 2^{64}$.
+#[allow(unused_variables)]
+pub fn neg_add_imm_64(a: u64, b: u64, x: u64) -> u64 {
+    sub_64(x, b)
+}
+
+/// `shlo_l_imm_alt_64`: $(\nu_X \cdot 2^{\varphi_B \bmod 64}) \bmod 2^{64}$.
+#[allow(unused_variables)]
+pub fn shlo_l_imm_alt_64(a: u64, b: u64, x: u64) -> u64 {
+    shlo_l_64(x, b)
+}
+
+/// `shlo_r_imm_alt_64`: $\lfloor \nu_X \div 2^{\varphi_B \bmod 64} \rfloor$.
+#[allow(unused_variables)]
+pub fn shlo_r_imm_alt_64(a: u64, b: u64, x: u64) -> u64 {
+    shlo_r_64(x, b)
+}
+
+/// `shar_r_imm_alt_64`: $\mathcal{Z}_8^{-1}(\lfloor \mathcal{Z}_8(\nu_X) \div 2^{\varphi_B \bmod 64} \rfloor)$.
+#[allow(unused_variables)]
+pub fn shar_r_imm_alt_64(a: u64, b: u64, x: u64) -> u64 {
+    shar_r_64(x, b)
+}
+
+/// `rot_r_64_imm`: $\varphi_B$ rotated right by $\nu_X \bmod 64$.
+#[allow(unused_variables)]
+pub fn rot_r_64_imm(a: u64, b: u64, x: u64) -> u64 {
+    rot_r_64(b, x)
+}
+
+/// `rot_r_64_imm_alt`: $\nu_X$ rotated right by $\varphi_B \bmod 64$.
+#[allow(unused_variables)]
+pub fn rot_r_64_imm_alt(a: u64, b: u64, x: u64) -> u64 {
+    rot_r_64(x, b)
+}
+
+/// `rot_r_32_imm`: $\mathcal{X}_4$ of the low 32 bits of $\varphi_B$ rotated right by $\nu_X \bmod 32$.
+#[allow(unused_variables)]
+pub fn rot_r_32_imm(a: u64, b: u64, x: u64) -> u64 {
+    rot_r_32(b, x)
+}
+
+/// `rot_r_32_imm_alt`: $\mathcal{X}_4$ of the low 32 bits of $\nu_X$ rotated right by $\varphi_B \bmod 32$.
+#[allow(unused_variables)]
+pub fn rot_r_32_imm_alt(a: u64, b: u64, x: u64) -> u64 {
+    rot_r_32(x, b)
+}
+
+/// §A.5.10: $\varphi'_A$ for a two-register-and-immediate ALU operation, or `None` for the loads and
+/// stores (which `memory` handles).
+///
+/// Refines `PVM.Exec.twoRegImmAlu op a b x`.
+pub fn two_reg_imm_alu(op: TwoRegImmOp, a: u64, b: u64, x: u64) -> Option<u64> {
+    match op {
+        TwoRegImmOp::AddImm32 => Some(add_imm_32(a, b, x)),
+        TwoRegImmOp::AndImm => Some(and_imm(a, b, x)),
+        TwoRegImmOp::XorImm => Some(xor_imm(a, b, x)),
+        TwoRegImmOp::OrImm => Some(or_imm(a, b, x)),
+        TwoRegImmOp::MulImm32 => Some(mul_imm_32(a, b, x)),
+        TwoRegImmOp::SetLtUImm => Some(set_lt_u_imm(a, b, x)),
+        TwoRegImmOp::SetLtSImm => Some(set_lt_s_imm(a, b, x)),
+        TwoRegImmOp::ShloLImm32 => Some(shlo_l_imm_32(a, b, x)),
+        TwoRegImmOp::ShloRImm32 => Some(shlo_r_imm_32(a, b, x)),
+        TwoRegImmOp::SharRImm32 => Some(shar_r_imm_32(a, b, x)),
+        TwoRegImmOp::NegAddImm32 => Some(neg_add_imm_32(a, b, x)),
+        TwoRegImmOp::SetGtUImm => Some(set_gt_u_imm(a, b, x)),
+        TwoRegImmOp::SetGtSImm => Some(set_gt_s_imm(a, b, x)),
+        TwoRegImmOp::ShloLImmAlt32 => Some(shlo_l_imm_alt_32(a, b, x)),
+        TwoRegImmOp::ShloRImmAlt32 => Some(shlo_r_imm_alt_32(a, b, x)),
+        TwoRegImmOp::SharRImmAlt32 => Some(shar_r_imm_alt_32(a, b, x)),
+        TwoRegImmOp::CmovIzImm => Some(cmov_iz_imm(a, b, x)),
+        TwoRegImmOp::CmovNzImm => Some(cmov_nz_imm(a, b, x)),
+        TwoRegImmOp::AddImm64 => Some(add_imm_64(a, b, x)),
+        TwoRegImmOp::MulImm64 => Some(mul_imm_64(a, b, x)),
+        TwoRegImmOp::ShloLImm64 => Some(shlo_l_imm_64(a, b, x)),
+        TwoRegImmOp::ShloRImm64 => Some(shlo_r_imm_64(a, b, x)),
+        TwoRegImmOp::SharRImm64 => Some(shar_r_imm_64(a, b, x)),
+        TwoRegImmOp::NegAddImm64 => Some(neg_add_imm_64(a, b, x)),
+        TwoRegImmOp::ShloLImmAlt64 => Some(shlo_l_imm_alt_64(a, b, x)),
+        TwoRegImmOp::ShloRImmAlt64 => Some(shlo_r_imm_alt_64(a, b, x)),
+        TwoRegImmOp::SharRImmAlt64 => Some(shar_r_imm_alt_64(a, b, x)),
+        TwoRegImmOp::RotR64Imm => Some(rot_r_64_imm(a, b, x)),
+        TwoRegImmOp::RotR64ImmAlt => Some(rot_r_64_imm_alt(a, b, x)),
+        TwoRegImmOp::RotR32Imm => Some(rot_r_32_imm(a, b, x)),
+        TwoRegImmOp::RotR32ImmAlt => Some(rot_r_32_imm_alt(a, b, x)),
+        TwoRegImmOp::StoreIndU8
+        | TwoRegImmOp::StoreIndU16
+        | TwoRegImmOp::StoreIndU32
+        | TwoRegImmOp::StoreIndU64
+        | TwoRegImmOp::LoadIndU8
+        | TwoRegImmOp::LoadIndI8
+        | TwoRegImmOp::LoadIndU16
+        | TwoRegImmOp::LoadIndI16
+        | TwoRegImmOp::LoadIndU32
+        | TwoRegImmOp::LoadIndI32
+        | TwoRegImmOp::LoadIndU64 => None,
     }
 }

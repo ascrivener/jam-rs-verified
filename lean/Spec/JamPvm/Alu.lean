@@ -1,5 +1,6 @@
 import PVM.Exec
 import PVM.Logic.Bits
+import Spec.JamPvm.Operands
 import Mathlib.Tactic
 
 /-! # Characterisations of jam-lean's register arithmetic (GP v0.8.1 §A.5)
@@ -258,5 +259,150 @@ theorem rotr32_eq (a s : Nat) :
     · rw [show (i + s) % 32 = i - (32 - s % 32) by omega]
       simp [show i - (32 - s % 32) < 32 by omega]
   · simp [hi, BitVec.getLsbD_of_ge _ _ (by omega : 32 ≤ i)]
+
+/-! ## §A.5.10: each two-register-and-immediate row is a three-register row on the named operands -/
+
+theorem imm_addImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .addImm32 a b x = some (threeRegAlu .add32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_andImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .andImm a b x = some (threeRegAlu .and b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_xorImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .xorImm a b x = some (threeRegAlu .xor b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_orImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .orImm a b x = some (threeRegAlu .or b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_mulImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .mulImm32 a b x = some (threeRegAlu .mul32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_setLtUImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setLtUImm a b x = some (threeRegAlu .setLtU b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_setLtSImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setLtSImm a b x = some (threeRegAlu .setLtS b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImm32 a b x = some (threeRegAlu .shloL32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloRImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImm32 a b x = some (threeRegAlu .shloR32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_sharRImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImm32 a b x = some (threeRegAlu .sharR32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_negAddImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .negAddImm32 a b x = some (threeRegAlu .sub32 x b 0) := by
+  simp only [twoRegImmAlu, threeRegAlu, Option.some.injEq]
+  congr 1
+  have : ((x : Int) + two32 - b) % (two32 : Int) = (((x + two32 - b % two32) % two32 : Nat) : Int) := by
+    simp only [two32]; omega
+  rw [this, Int.toNat_natCast]
+
+theorem imm_setGtUImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setGtUImm a b x = some (threeRegAlu .setLtU x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_setGtSImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setGtSImm a b x = some (threeRegAlu .setLtS x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImmAlt32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImmAlt32 a b x = some (threeRegAlu .shloL32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloRImmAlt32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImmAlt32 a b x = some (threeRegAlu .shloR32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_sharRImmAlt32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImmAlt32 a b x = some (threeRegAlu .sharR32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_cmovIzImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .cmovIzImm a b x = some (threeRegAlu .cmovIz x b a) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_cmovNzImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .cmovNzImm a b x = some (threeRegAlu .cmovNz x b a) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_addImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .addImm64 a b x = some (threeRegAlu .add64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_mulImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .mulImm64 a b x = some (threeRegAlu .mul64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImm64 a b x = some (threeRegAlu .shloL64 b x 0) := by
+  simp only [twoRegImmAlu, threeRegAlu, Option.some.injEq]
+  exact sext_of_ge _ _ le_rfl (Nat.mod_lt _ (by decide))
+
+theorem imm_shloRImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImm64 a b x = some (threeRegAlu .shloR64 b x 0) := by
+  simp only [twoRegImmAlu, threeRegAlu, Option.some.injEq]
+  exact sext_of_ge _ _ le_rfl (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hb)
+
+theorem imm_sharRImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImm64 a b x = some (threeRegAlu .sharR64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_negAddImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .negAddImm64 a b x = some (threeRegAlu .sub64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImmAlt64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImmAlt64 a b x = some (threeRegAlu .shloL64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloRImmAlt64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImmAlt64 a b x = some (threeRegAlu .shloR64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_sharRImmAlt64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImmAlt64 a b x = some (threeRegAlu .sharR64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR64Imm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR64Imm a b x = some (threeRegAlu .rotR64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR64ImmAlt (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR64ImmAlt a b x = some (threeRegAlu .rotR64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR32Imm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR32Imm a b x = some (threeRegAlu .rotR32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR32ImmAlt (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR32ImmAlt a b x = some (threeRegAlu .rotR32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+/-- `twoRegImmAlu` is `none` on the loads and stores. -/
+theorem imm_storeIndU8 (a b x : Nat) : twoRegImmAlu .storeIndU8 a b x = none := rfl
+theorem imm_storeIndU16 (a b x : Nat) : twoRegImmAlu .storeIndU16 a b x = none := rfl
+theorem imm_storeIndU32 (a b x : Nat) : twoRegImmAlu .storeIndU32 a b x = none := rfl
+theorem imm_storeIndU64 (a b x : Nat) : twoRegImmAlu .storeIndU64 a b x = none := rfl
+theorem imm_loadIndU8 (a b x : Nat) : twoRegImmAlu .loadIndU8 a b x = none := rfl
+theorem imm_loadIndI8 (a b x : Nat) : twoRegImmAlu .loadIndI8 a b x = none := rfl
+theorem imm_loadIndU16 (a b x : Nat) : twoRegImmAlu .loadIndU16 a b x = none := rfl
+theorem imm_loadIndI16 (a b x : Nat) : twoRegImmAlu .loadIndI16 a b x = none := rfl
+theorem imm_loadIndU32 (a b x : Nat) : twoRegImmAlu .loadIndU32 a b x = none := rfl
+theorem imm_loadIndI32 (a b x : Nat) : twoRegImmAlu .loadIndI32 a b x = none := rfl
+theorem imm_loadIndU64 (a b x : Nat) : twoRegImmAlu .loadIndU64 a b x = none := rfl
 
 end Spec.Pvm
