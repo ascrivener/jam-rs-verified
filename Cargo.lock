@@ -76,6 +76,7 @@ dependencies = [
  "jam-collections",
  "jam-pvm",
  "jam-shuffle",
+ "jam-statistics",
  "jam-trie",
 ]
 
@@ -98,6 +99,13 @@ name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
  "blake2",
+]
+
+[[package]]
+name = "jam-statistics"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
 ]
 
 [[package]]

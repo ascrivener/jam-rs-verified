@@ -29,6 +29,7 @@ mod pvm_memory;
 mod pvm_gas;
 mod pvm_exec_mem;
 mod shuffle;
+mod statistics;
 mod trie;
 
 use std::fmt::Write as _;
@@ -127,5 +128,6 @@ fn main() -> io::Result<()> {
     collections::cases(&mut w, &mut rng, n)?;
     pvm_memory::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
+    statistics::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
