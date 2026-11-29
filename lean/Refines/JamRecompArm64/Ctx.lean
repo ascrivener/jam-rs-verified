@@ -1,6 +1,7 @@
 import Refines.JamRecompArm64.Emit
 import Refines.JamPvm.Control
 import Refines.JamPvm.Terminator
+import Refines.JamPvm.GasSim
 
 /-! # The emitter contexts the compiler builds
 
@@ -181,5 +182,82 @@ theorem charge_ctx_spec (prog : jam_pvm.program.Program) (lay : compile.Layout)
   · simp [hcv, ← hl, List.getElem?_eq_getElem (show j.val < lay.entry_l.val.length by omega)]
   · rw [hi2, UScalar.cast_val_eq]; simp
   · rw [hi4, UScalar.cast_val_eq]; simp
+
+
+/-! ## One index's template and charge sequence -/
+
+theorem template_at_spec (prog : jam_pvm.program.Program) (lay : compile.Layout)
+    (EL EC : List Nat) (hl : lay.entry_l.val.map (·.val) = EL)
+    (hc : lay.entry_c.val.map (·.val) = EC) (hlen : EL.length = EC.length)
+    (hEL : EL.length = prog.code.length)
+    (i : Usize) (near : Bool) (stubs : module.StubOffsets)
+    (hi : i.val < prog.code.length) (hcl : prog.code.length + 25 ≤ Usize.max) :
+    compile.template_at prog lay i near stubs ⦃ xs =>
+      4 * xs.val.length = stepL prog near i.val ∧
+      ((programOf prog).vInst i.val = true → ∃ r cx, rins prog i.val = some r ∧
+        compile.instr_ctx prog lay i r near stubs = ok cx ∧ templates.emit r cx = ok xs) ⦄ := by
+  unfold compile.template_at
+  step with Refines.JamPvmBlob.v_inst_spec (programOf prog) prog.code prog.mask rfl rfl i as ⟨b, hb⟩
+  split
+  · rename_i hbt
+    have hvi : (programOf prog).vInst i.val = true := hb ▸ hbt
+    step with decode_valid prog i hvi as ⟨o, r, ho, hr⟩
+    subst ho
+    simp only
+    obtain ⟨cx, hcx, hpost⟩ := spec_eq_ok
+      (instr_ctx_spec prog lay EL EC hl hc hlen hEL i r near stubs hi hcl)
+    rw [hcx]; simp only [bind_ok]
+    obtain ⟨n, hn, -⟩ := len_ok r near
+    have hn' : templates.len r cx.near = ok n := by rw [hpost.2.2.2.2.2.1]; exact hn
+    obtain ⟨xs, hxs, hlen'⟩ := spec_eq_ok (emit_len r cx n hn')
+    rw [hxs]
+    simp only [WP.spec_ok]
+    refine ⟨?_, fun _ => ⟨r, cx, hr, hcx, hxs⟩⟩
+    simp [stepL, hvi, tlen, hr, hn, okOr_ok, hlen']
+  · rename_i hbf
+    have hvi : (programOf prog).vInst i.val = false := by simpa [hb] using hbf
+    simp [stepL, hvi]
+
+/-- The cost the charge sequence of `j` gets. -/
+noncomputable def costOf (prog : jam_pvm.program.Program) (j : Nat) : Nat :=
+  (programOf prog).blockCost ((programOf prog).blockStartOf j)
+
+theorem charge_at_spec (prog : jam_pvm.program.Program) (lay : compile.Layout)
+    (EL EC : List Nat) (hl : lay.entry_l.val.map (·.val) = EL)
+    (hc : lay.entry_c.val.map (·.val) = EC) (hlen : EL.length = EC.length)
+    (hEL : EL.length = prog.code.length)
+    (j : Usize) (near : Bool) (stubs : module.StubOffsets)
+    (hj : j.val < prog.code.length) (hcl : 256 * (prog.code.length + 2) ≤ Usize.max) :
+    compile.charge_at prog lay j near stubs ⦃ xs =>
+      4 * xs.val.length = (if (programOf prog).vInst j.val then chSize near else 0) ∧
+      ((programOf prog).vInst j.val = true → ∃ cx cost, cost.val = costOf prog j.val ∧
+        compile.charge_ctx prog lay j near stubs = ok cx ∧
+        templates.emit_charge cost cx = ok xs) ⦄ := by
+  unfold compile.charge_at
+  step with Refines.JamPvmBlob.v_inst_spec (programOf prog) prog.code prog.mask rfl rfl j as ⟨b, hb⟩
+  split
+  · rename_i hbt
+    have hvi : (programOf prog).vInst j.val = true := hb ▸ hbt
+    step with decode_valid prog j hvi as ⟨o, r, ho, hr⟩
+    subst ho
+    simp only
+    obtain ⟨cx, hcx, hpost⟩ := spec_eq_ok
+      (charge_ctx_spec prog lay EL EC hl hc hlen j near stubs (by omega))
+    rw [hcx]; simp only [bind_ok]
+    step with Refines.JamPvm.block_start_of_spec prog j (by omega) as ⟨s, hs⟩
+    step with Refines.JamPvm.Gas.block_cost_spec prog s hcl as ⟨cost, hcost⟩
+    obtain ⟨n, hn, -⟩ := charge_len_ok near
+    have hn' : templates.misc.charge_len cx.near = ok n := by rw [hpost.2.2.2.2.2.1]; exact hn
+    obtain ⟨xs, hxs, hlen'⟩ := spec_eq_ok (charge_emit_len cost cx n hn')
+    have hxs' : templates.emit_charge cost cx = ok xs := by
+      unfold templates.emit_charge; exact hxs
+    rw [hxs']
+    simp only [WP.spec_ok]
+    refine ⟨?_, fun _ => ⟨cx, cost, by rw [hcost, hs]; rfl, by first | exact hcx | rfl,
+      by first | exact hxs' | rfl⟩⟩
+    simp [hvi, chSize, templates.charge_len, hn, okOr_ok, hlen']
+  · rename_i hbf
+    have hvi : (programOf prog).vInst j.val = false := by simpa [hb] using hbf
+    simp [hvi]
 
 end Refines.JamRecompArm64.Lay
