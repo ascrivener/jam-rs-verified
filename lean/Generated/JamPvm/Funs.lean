@@ -5949,7 +5949,8 @@ def exec.step
   else ok ((s, pc, gas1, false), regs1, mem1)
 
 /-- [jam_pvm::exec::run]: loop 0:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 221:4-237:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 221:4-237:1
+    Visibility: public -/
 @[rust_loop]
 def exec.run_loop
   (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
@@ -5976,7 +5977,8 @@ def exec.run_loop
 partial_fixpoint
 
 /-- [jam_pvm::exec::run]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 210:0-237:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 210:0-237:1
+    Visibility: public -/
 def exec.run
   (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
   (regs : Array Std.U64 13#usize) (mem : memory.Memory) :

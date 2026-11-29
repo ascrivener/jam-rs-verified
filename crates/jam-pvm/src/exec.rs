@@ -207,7 +207,7 @@ pub fn step(
 /// On $\blacksquare$ or ☇ it returns $\imath = 0$ and clears the charged flag; on any other exit it returns the
 /// index of the instruction that caused it, with $\varphi$ and $\mu$ as that step left them (which, for these exits,
 /// is as they were before it).
-fn run(
+pub fn run(
     prog: Program,
     i: usize,
     gas: u64,
