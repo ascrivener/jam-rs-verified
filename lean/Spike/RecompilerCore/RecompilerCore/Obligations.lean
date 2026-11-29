@@ -163,7 +163,7 @@ def Layout.CodeHas (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
 * the stubs are at `stubBase`, and the entry stub is `callAddr`;
 * an index where deblob fails has both entries at the panic stub;
 * a valid index `i` has the backend's template for its context at `entryL i`, and the charge
-  sequence for ϱ^Δ(𝔏(i)) at `entryC i`;
+  sequence for ϱ^Δ(𝔏(i)) at `entryC i`, with ϱ^Δ(𝔏(i)) < 2^64 (from `block_cost_spec`'s `U64`);
 * the djump table has |𝐣| entries; entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub;
 * entries of distinct valid indices, and the two entries of one index, are distinct
   (so `AtPvm` determines (ı, ϱ̃) on valid indices). -/
@@ -172,7 +172,8 @@ def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
   (∀ i, deblob p i = none → L.entryL i = B.panicStub L ∧ L.entryC i = B.panicStub L) ∧
   (∀ i P, deblob p i = some P →
     (∃ c, CtxFor L (B.panicStub L) P i c ∧ L.CodeHas (L.entryL i) (B.emitInstr c)) ∧
-    L.CodeHas (L.entryC i) (B.emitCharge L i (P.blockCost (P.blockStartOf i)))) ∧
+    L.CodeHas (L.entryC i) (B.emitCharge L i (P.blockCost (P.blockStartOf i))) ∧
+    P.blockCost (P.blockStartOf i) < 2 ^ 64) ∧
   (∀ P, Blob.parse? p = some P → P.vBlob = true →
     L.djumpTable.length = P.jumpTable.size ∧
     ∀ k (h : k < L.djumpTable.length),

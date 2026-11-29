@@ -296,7 +296,8 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - the stubs are placed;
   - every index where deblob fails has both entries at the panic stub;
   - every valid i has `B.emitInstr c` (with `CtxFor`) at `entryL i`, and
-    `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`;
+    `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`, with that cost < 2^64
+    (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result);
   - the djump table is as in §2.6;
   - the entries of valid indices are distinct.
 
