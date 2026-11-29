@@ -26,7 +26,7 @@ def costRowAgrees (n : Nat) : Bool :=
 
 set_option maxRecDepth 100000 in
 /-- The Rust table and the Spec table agree on every opcode, checked by kernel evaluation
-    (`decide +kernel`, no `native_decide`). -/
+    (`decide +kernel`, kernel evaluation only). -/
 theorem costRowAgrees_all : ∀ n : Fin 256, costRowAgrees n.val = true := by
   decide +kernel
 

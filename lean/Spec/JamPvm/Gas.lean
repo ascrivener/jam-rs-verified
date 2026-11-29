@@ -158,7 +158,7 @@ def costTable : Nat → Option CostRow
 
 set_option maxRecDepth 100000 in
 /-- jam-lean's cost table is `costTable` on every opcode, checked by kernel evaluation
-    (`decide +kernel`, no `native_decide`): a change to jam-lean's table fails this check. -/
+    (`decide +kernel`, kernel evaluation only): a change to jam-lean's table fails this check. -/
 theorem costRow?_eq_costTable : ∀ n : Fin 256, costRow? n.val = costTable n.val := by
   decide +kernel
 
