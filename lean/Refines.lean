@@ -5,5 +5,6 @@ import Refines.JamRecompArm64
 import Refines.JamTrie
 import Refines.JamCollections
 import Refines.JamAuthorization
+import Refines.JamHistory
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
