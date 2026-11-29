@@ -28,10 +28,10 @@ def hashMapOf (s : String) : Option (jam_collections.SortedMap (Std.Array U8 32#
     | _ => none
 
 /-- A recent block from `h/s/a/slot/entries`. -/
-def recentOf (s : String) : Option jam_reports.RecentBlock :=
+def recentOf (s : String) : Option jam_codec.RecentBlock :=
   match s.splitOn "/" with
   | [h, sr, a, t, es] => do
-    let b : jam_reports.RecentBlock := {
+    let b : jam_codec.RecentBlock := {
       header_hash := ← hashOf (← parseHex h), state_root := ← hashOf (← parseHex sr),
       acc_root := ← hashOf (← parseHex a), slot := ← u32Of t, reported := ← hashMapOf es }
     pure b

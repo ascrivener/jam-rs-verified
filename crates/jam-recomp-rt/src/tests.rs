@@ -44,3 +44,24 @@ fn place_rejects() {
     b.ctx = b.code + 1; // context block inside the code
     assert!(place(&m, b).is_none());
 }
+
+/// The native memory through the `Mem` trait: reads after writes, page modes.
+#[test]
+fn native_mem_ops() {
+    use crate::native_mem::NativeMem;
+    use jam_pvm::mem::{read_n, write_n, Mem};
+    use jam_pvm::memory::Perm;
+    let mut m = NativeMem::new();
+    assert!(!m.readable(0x1000) && !m.writable(0x1000));
+    m.set_page(0x1234, Perm::Read);
+    assert!(m.readable(0x1000) && !m.writable(0x1fff) && !m.readable(0x2000));
+    m.set_page(0x1234, Perm::Write);
+    assert!(m.writable(0x1000));
+    m.set_page(0x1234, Perm::None);
+    assert!(!m.readable(0x1000));
+    write_n(&mut m, 0xFFFF_FFFE, &[7, 8, 9]);
+    let mut out = Vec::new();
+    read_n(&m, 0xFFFF_FFFE, 3, &mut out);
+    assert_eq!(out, vec![7, 8, 9]);
+    assert_eq!(m.read(0), 9);
+}

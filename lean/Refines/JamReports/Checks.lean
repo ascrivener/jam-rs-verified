@@ -302,7 +302,7 @@ def flags (y : JAM.RecentBlock) (x : JAM.RefineContext) : Bool × Bool × Bool �
     f && (y.stateRoot == x.anchorStateRoot.toList && y.accRoot == x.anchorAccOutLog.toList &&
       y.slot == x.anchorSlot))
 
-@[step] theorem anchor_flags_spec (y : RecentBlock) (x : jam_codec.RefineContext) :
+@[step] theorem anchor_flags_spec (y : jam_codec.RecentBlock) (x : jam_codec.RefineContext) :
     checks.anchor_flags y x ⦃ r => r = flags (recentBlock y) (refineContext x) ⦄ := by
   unfold checks.anchor_flags
   simp only [flags, recentBlock, refineContext, octets32_eq, ablob32_toList]
@@ -324,11 +324,11 @@ def flags (y : JAM.RecentBlock) (x : JAM.RefineContext) : Bool × Bool × Bool �
     simp only [← hb, Bool.false_and, WP.spec_ok]
 
 /-- The flags of the recent blocks from `j` on. -/
-def flagsFrom (recent : List RecentBlock) (x : jam_codec.RefineContext) (j : Nat) :
+def flagsFrom (recent : List jam_codec.RecentBlock) (x : jam_codec.RefineContext) (j : Nat) :
     List (Bool × Bool × Bool × Bool) :=
   (recent.drop j).map fun y => flags (recentBlock y) (refineContext x)
 
-theorem check_anchor_loop_spec (recent : Slice RecentBlock) (x : jam_codec.RefineContext)
+theorem check_anchor_loop_spec (recent : Slice jam_codec.RecentBlock) (x : jam_codec.RefineContext)
     (found state acc all : Bool) (j : Usize) (hj : j.val ≤ recent.length) :
     checks.check_anchor_loop recent x found state acc all j ⦃ r =>
       r = (found || (flagsFrom recent.val x j.val).any (·.1),
@@ -374,7 +374,7 @@ theorem any_filter' {α : Type} (l : List α) (p q : α → Bool) :
   | cons a l ih => by_cases h : p a <;> simp [h, ih]
 
 /-- **The anchor condition** (jam-lean `checkAnchor`). -/
-@[step] theorem check_anchor_spec (recent : Slice RecentBlock) (x : jam_codec.RefineContext) :
+@[step] theorem check_anchor_spec (recent : Slice jam_codec.RecentBlock) (x : jam_codec.RefineContext) :
     checks.check_anchor recent x ⦃ r =>
       unitResult r = JAM.checkAnchor (recent.val.map recentBlock) (refineContext x) ⦄ := by
   rw [Spec.Reports.checkAnchor_eq]

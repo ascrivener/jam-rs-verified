@@ -12,5 +12,7 @@ import Refines.JamAssurances
 import Refines.JamReports
 import Bridge.Sha512
 import Refines.JamAuthorization
+import Refines.JamStatistics
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
+import Refines.JamHash

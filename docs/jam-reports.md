@@ -8,7 +8,7 @@ packages are computed.
 
 - **Types.**
   - `WorkReport`, `Guarantee` and `AvailAssignment` live in jam-codec, with proved encoders.
-  - `RecentBlock` is a local copy until jam-codec's lands.
+  - `RecentBlock` is jam-codec's (shared with history), bridged by `Bridge.recentBlock`.
   - `ReportsInput`, `ReportsError` (jam-lean's 32 errors) and `ReportsOutput` live here.
 - **Parameters.**
   - Ed25519 comes through `jam_ed25519::EdVerify`. The `Zip215` instance is the proved one.
@@ -47,8 +47,9 @@ packages are computed.
   - `GuaranteeOk x` for each guarantee: `ReportSorted` and `hfitX`, the report's encoding fitting
     in a `usize`. `hfitX` is to be discharged by block decoding at assembly.
 - **Bridges:**
-  - `reportsInput`, `reportsError`, `reportsOutput`/`reportsResult` and `recentBlock`, each proved
-    injective (`Bridge.*_injective…`);
+  - `reportsInput`, `reportsError` and `reportsOutput`/`reportsResult`, each proved injective
+    (`Bridge.*_injective…`);
+  - jam-codec's `recentBlock` (`recentBlock_injective_of_inv`);
   - jam-codec's `guarantee`, `workReport` and `availAssignments`;
   - jam-account's `accountsOf`;
   - jam-work's `paramsOf`.

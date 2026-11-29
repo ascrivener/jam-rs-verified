@@ -28,6 +28,7 @@ mod codec;
 mod collections;
 mod crypto_field;
 mod ed25519;
+mod hash;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -35,6 +36,7 @@ mod pvm_gas;
 mod pvm_exec_mem;
 mod reports;
 mod shuffle;
+mod statistics;
 mod trie;
 mod work;
 
@@ -137,6 +139,8 @@ fn main() -> io::Result<()> {
     crypto_field::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
+    statistics::cases(&mut w, &mut rng, n)?;
+    hash::cases(&mut w, &mut rng, n)?;
     ed25519::cases(&mut w, &mut rng, n)?;
     blocks::cases(&mut w, &mut rng, n)?;
     assurances::cases(&mut w, &mut rng, n)?;

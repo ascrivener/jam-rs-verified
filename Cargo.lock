@@ -80,6 +80,9 @@ dependencies = [
 [[package]]
 name = "jam-codec"
 version = "0.0.0"
+dependencies = [
+ "jam-collections",
+]
 
 [[package]]
 name = "jam-collections"
@@ -101,9 +104,11 @@ dependencies = [
  "jam-collections",
  "jam-crypto-field",
  "jam-ed25519",
+ "jam-hash",
  "jam-pvm",
  "jam-reports",
  "jam-shuffle",
+ "jam-statistics",
  "jam-trie",
  "jam-work",
 ]
@@ -113,6 +118,13 @@ name = "jam-ed25519"
 version = "0.0.0"
 dependencies = [
  "jam-crypto-field",
+]
+
+[[package]]
+name = "jam-hash"
+version = "0.0.0"
+dependencies = [
+ "blake2",
 ]
 
 [[package]]
@@ -133,6 +145,7 @@ dependencies = [
 name = "jam-recomp-rt"
 version = "0.0.0"
 dependencies = [
+ "jam-pvm",
  "jam-recomp-arm64",
 ]
 
@@ -153,6 +166,13 @@ name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
  "blake2",
+]
+
+[[package]]
+name = "jam-statistics"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
 ]
 
 [[package]]

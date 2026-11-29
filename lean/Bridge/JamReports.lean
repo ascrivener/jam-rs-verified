@@ -19,14 +19,6 @@ namespace Bridge
 
 open Bridge.JamCollections
 
-/-- A Rust `RecentBlock` as jam-lean's. -/
-def recentBlock (y : jam_reports.RecentBlock) : JAM.RecentBlock where
-  headerHash := octets32 y.header_hash
-  stateRoot := octets32 y.state_root
-  accRoot := octets32 y.acc_root
-  slot := y.slot.val
-  reported := sortedMap octets32 octets32 y.reported
-
 /-- A Rust `ReportsInput` (and jam-lean's ancestor condition `g`) as jam-lean's. -/
 def reportsInput (i : jam_reports.ReportsInput) (g : JAM.RefineContext → Bool) : JAM.ReportsInput where
   slot := i.slot.val
@@ -97,17 +89,6 @@ theorem reportsError_injective : Function.Injective reportsError := by
   intro a b h; cases a <;> cases b <;> first | rfl | (simp [reportsError] at h)
 
 theorem u32_ext' {x y : Std.U32} (h : x.val = y.val) : x = y := UScalar.eq_of_val_eq h
-
-/-- `recentBlock` is injective on blocks whose reported map carries its order invariant. -/
-theorem recentBlock_injective_of_inv {x y : jam_reports.RecentBlock} (hx : MapInv octets32 x.reported)
-    (hy : MapInv octets32 y.reported) (h : recentBlock x = recentBlock y) : x = y := by
-  obtain ⟨a1, b1, c1, d1, e1⟩ := x
-  obtain ⟨a2, b2, c2, d2, e2⟩ := y
-  simp only [recentBlock, JAM.RecentBlock.mk.injEq] at h
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
-  simp only at hx hy
-  rw [octets32_injective h1, octets32_injective h2, octets32_injective h3, u32_ext' h4,
-    sortedMap_injective octets32 octets32 octets32_injective octets32_injective e1 e2 hx hy h5]
 
 /-- `List.map f` is injective on lists of elements satisfying `P`, when `f` is injective on `P`. -/
 theorem map_injective_on' {α β : Type} {f : α → β} (P : α → Prop)
