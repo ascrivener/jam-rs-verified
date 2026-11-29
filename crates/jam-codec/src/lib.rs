@@ -662,6 +662,7 @@ pub struct EpochMark {
 }
 
 /// A Safrole ticket $\mathbb{T} = (y, e)$ (GP eq. `ticket`).
+#[derive(Clone, Copy)]
 pub struct Ticket {
     /// $y$, the ticket identifier.
     pub id: Hash,
@@ -750,6 +751,21 @@ impl Encode for Header {
         self.encode_unsigned(out);
         out.extend_from_slice(&self.seal_sig);
     }
+}
+
+/// One entry of the recent blocks $\beta_H$ (GP v0.8.1 eq. `recenthistoryspec`): header hash $h$,
+/// state root $s$, accumulation-output super-peak $b$, timeslot $t$, and the reported packages
+/// $\mathbf{p}$ (work-package hash to segment root). Shared by the history transition (which builds it)
+/// and guarantee checking (which reads it).
+///
+/// The reported packages are a `jam_collections::SortedMap`, kept in strictly ascending key order by
+/// its API; it is read as jam-lean's `OctetDict` through `Bridge.JamCollections.sortedMap`.
+pub struct RecentBlock {
+    pub header_hash: Hash,
+    pub state_root: Hash,
+    pub acc_root: Hash,
+    pub slot: u32,
+    pub reported: jam_collections::SortedMap<Hash, Hash>,
 }
 
 #[cfg(test)]

@@ -1,0 +1,566 @@
+import Refines.JamRecompRt.NativeMem
+import Refines.JamRecompRt.Place
+import Refines.JamPvm.PsiH
+import Recomp.Core.Core
+
+/-! # The native host loop refines jam-lean's Ψ*_H (piece 4, part 2)
+
+`psi_h_native_spec`: for a module compiled from blob `p` and placed by `place`, under the trusted
+`NativeCall′` about the native call and the module's `CallSimulation`, `psi_h_native` returns
+jam-lean's `psiHStar`, and the native memory represents Ψ*_H's memory (`nativeRel`).
+
+**Why the existential `NativeCall′` is enough.** It asks only that *some* model state agrees with
+the buffers at the call. Every such state is a `Called` state: `Fixed` and the call address are in
+the clause, `BufsAt` puts the context words the loop wrote and the memory `nativeRel` describes
+where `Called` and `MemRel` read them. So `CallSimulation` gives that state's first return, and the
+clause's implication applies: it cannot hold vacuously. -/
+
+namespace Refines.JamRecompRt
+
+open Aeneas Aeneas.Std Result WP jam_recomp_rt Bridge.Pvm Bridge.Recomp Bridge.RecompRt
+open RecompilerCore Refines.JamRecompArm64
+
+variable (T : Target) (L : Layout)
+
+/-- The Rust buffers are what the machine state holds at the layout's addresses. -/
+def BufsAt (s : T.isa.State) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx) : Prop :=
+  mem.region.length = 2 ^ 32 ∧ mem.perms.length = 2 ^ 20 ∧
+  (∀ a, a < 2 ^ 32 → T.isa.readByte s (L.memBase + BitVec.ofNat 64 a) = (mem.region.val[a]!).bv) ∧
+  (∀ k, k < 2 ^ 20 → T.isa.readByte s (L.permBase + BitVec.ofNat 64 k) = (mem.perms.val[k]!).bv) ∧
+  (∀ w, w < 20 → T.isa.readWord s (L.ctxWord w) = (ctx.w.val[w]!).bv)
+
+/-- **`NativeCall′`** (H6, trusted): for the buffers at call time there is a model state agreeing
+    with them, with the code, the djump table, the base registers X20–X23 and the return address in
+    X24 (`Fixed`, set up by the trampoline) and the pc at the entry stub. If the model returns from
+    that state, the call returns with the buffers equal to the model's at its first return. Only for
+    buffers of the runtime's shape (a 2^32-octet region, a 2^20-byte page table): `BufsAt` needs it. -/
+def NativeCall' {C : Type} (inst : host_loop.Call C) : Prop :=
+  ∀ (c : C) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx),
+    mem.region.length = 2 ^ 32 → mem.perms.length = 2 ^ 20 → ∃ s, Fixed T L s ∧
+    T.isa.pc s = L.callAddr ∧ BufsAt T L s mem ctx ∧
+    ((∃ k, T.isa.pc (T.isa.run k s) = L.exitAddr) →
+      inst.call c mem ctx ⦃ r => ∃ k, (∀ j, j < k → T.isa.pc (T.isa.run j s) ≠ L.exitAddr) ∧
+        T.isa.pc (T.isa.run k s) = L.exitAddr ∧ BufsAt T L (T.isa.run k s) r.2.1 r.2.2 ⦄)
+
+/-! ## Machine-word facts -/
+
+theorem u64_toBitVec (x : U64) : (UInt64.ofNat x.val).toBitVec = x.bv := by
+  apply BitVec.eq_of_toNat_eq
+  rw [UInt64.toNat_toBitVec, Refines.JamPvm.uint64_ofNat_toNat]; rfl
+
+theorem byte_toBitVec (b : U8) : (byte b).toBitVec = b.bv := by
+  apply BitVec.eq_of_toNat_eq
+  rw [UInt8.toNat_toBitVec, byte_toNat]; rfl
+
+theorem regsOf_get' (regs : Std.Array U64 13#usize) (k : Fin 13) :
+    ((regsOf regs).get k).toBitVec = (regs.val[k.val]!).bv := by
+  have hk : k.val < regs.val.length := by simp
+  rw [getElem!_pos regs.val k.val hk, ← u64_toBitVec]
+  rw [Spec.Pvm.regs_get_eq]
+  simp [regsOf]
+
+theorem pages_get (μ : PVM.Memory) (k : Nat) : μ.pages.get? k = μ.pages[k]? := rfl
+
+/-! ## The buffers and the relations -/
+
+theorem region_byte {mem : native_mem.NativeMem} {μ : PVM.Memory} (hμ : nativeRel mem μ) {a : Nat}
+    (ha : a < 2 ^ 32) : (mem.region.val[a]!).bv = (μ.read a).toBitVec := by
+  have hl : a < mem.region.val.length := by have : mem.region.val.length = 2 ^ 32 := hμ.1; omega
+  have h := hμ.2.2.1 a ha
+  rw [List.getElem?_eq_getElem hl] at h
+  simp only [Option.map_some, Option.some.injEq] at h
+  rw [getElem!_pos mem.region.val a hl, ← h, byte_toBitVec]
+
+theorem perm_bv {mem : native_mem.NativeMem} {μ : PVM.Memory} (hμ : nativeRel mem μ) {k : Nat}
+    (hk : k < 2 ^ 20) : (mem.perms.val[k]!).bv = permByte (μ.pages.get? k) := by
+  have hl : k < mem.perms.val.length := by have : mem.perms.val.length = 2 ^ 20 := hμ.2.1; omega
+  have h := hμ.2.2.2 k hk
+  rw [List.getElem?_eq_getElem hl] at h
+  simp only [Option.map_some, Option.some.injEq] at h
+  rw [getElem!_pos mem.perms.val k hl, h, pages_get]
+
+/-- The buffers at a state, with `nativeRel`, give `MemRel`. -/
+theorem memRel_of_bufs {s : T.isa.State} {mem : native_mem.NativeMem} {ctx : host_loop.Ctx}
+    {μ : PVM.Memory} (hB : BufsAt T L s mem ctx) (hμ : nativeRel mem μ) : MemRel T L s μ :=
+  ⟨fun a ha => by rw [hB.2.2.1 a ha, region_byte hμ ha],
+   fun k hk => by rw [hB.2.2.2.1 k hk, perm_bv hμ hk]⟩
+
+/-- A state agreeing with buffers in which the loop wrote (ı, ϱ, ϱ̃, φ) and the entry is a
+    `Called` state. -/
+theorem called_of_bufs {s : T.isa.State} {mem : native_mem.NativeMem} {ctx : host_loop.Ctx}
+    {μ : PVM.Memory} {i gas : U64} {ch : Bool} {regs : Std.Array U64 13#usize}
+    (hF : Fixed T L s) (hpc : T.isa.pc s = L.callAddr) (hB : BufsAt T L s mem ctx)
+    (hμ : nativeRel mem μ) (h2 : ctx.w.val[2]! = i) (h3 : ctx.w.val[3]! = gas)
+    (h4 : (ctx.w.val[4]!).bv = if ch then 1 else 0)
+    (hφ : ∀ k : Fin 13, ctx.w.val[5 + k.val]! = regs.val[k.val]!)
+    (h18 : (ctx.w.val[18]!).bv = L.entry ch i.val) :
+    Called T L s (UInt64.ofNat i.val) (UInt64.ofNat gas.val) ch (regsOf regs) μ := by
+  have hw := hB.2.2.2.2
+  refine ⟨hF, hpc, ?_, ?_, ?_, fun k => ?_, ?_, memRel_of_bufs T L hB hμ⟩
+  · rw [hw 2 (by omega), h2, u64_toBitVec]
+  · rw [hw 3 (by omega), h3, u64_toBitVec]
+  · rw [hw 4 (by omega), h4]
+  · rw [hw (5 + k.val) (by omega), hφ k, regsOf_get']
+  · rw [hw 18 (by omega), h18, Refines.JamPvm.uint64_ofNat_toNat]
+
+/-- At the first return, buffers agreeing with the state represent Ψ's memory. -/
+theorem nativeRel_of_exit {s : T.isa.State} {mem : native_mem.NativeMem} {ctx : host_loop.Ctx}
+    {μ : PVM.Memory} (hB : BufsAt T L s mem ctx) (hM : MemRel T L s μ) : nativeRel mem μ := by
+  refine ⟨hB.1, hB.2.1, fun a ha => ?_, fun k hk => ?_⟩
+  · have hl : a < mem.region.val.length := by have : mem.region.val.length = 2 ^ 32 := hB.1; omega
+    have h : (mem.region.val[a]!).bv = (μ.read a).toBitVec := by rw [← hB.2.2.1 a ha, hM.1 a ha]
+    rw [List.getElem?_eq_getElem hl, Option.map_some, Option.some.injEq]
+    rw [getElem!_pos mem.region.val a hl, ← byte_toBitVec] at h
+    exact UInt8.toBitVec_inj.mp h
+  · have hl : k < mem.perms.val.length := by have : mem.perms.val.length = 2 ^ 20 := hB.2.1; omega
+    have h : (mem.perms.val[k]!).bv = permByte (μ.pages.get? k) := by
+      rw [← hB.2.2.2.1 k hk, hM.2 k hk]
+    rw [List.getElem?_eq_getElem hl, Option.map_some, Option.some.injEq]
+    rw [getElem!_pos mem.perms.val k hl, pages_get] at h
+    exact h
+
+/-! ## The pieces of `call_once` -/
+
+theorem loop0_spec (a : Std.Array U64 20#usize) (regs : Std.Array U64 13#usize) (k : Usize)
+    (hk : k.val ≤ 13) :
+    host_loop.call_once_loop0 a regs k ⦃ a' => ∀ w, a'.val[w]? =
+      if 5 + k.val ≤ w ∧ w < 18 then regs.val[w - 5]? else a.val[w]? ⦄ := by
+  unfold host_loop.call_once_loop0
+  split
+  · step as ⟨x, hx⟩
+    step as ⟨i1, hi1⟩
+    step as ⟨a1, ha1⟩
+    step as ⟨k1, hk1⟩
+    step with loop0_spec a1 regs k1 (by scalar_tac) as ⟨r, hr⟩
+    rename_i w
+    rw [hr w, ha1, hk1]
+    by_cases h1 : 5 + (k.val + 1) ≤ w ∧ w < 18
+    · rw [if_pos h1, if_pos (by omega)]
+    · rw [if_neg h1, Std.Array.set_val_eq, List.getElem?_set]
+      by_cases h2 : w = 5 + k.val
+      · subst h2
+        have hk13 : k.val < 13 := by scalar_tac
+        have hl : 5 + k.val < a.val.length := by simp; omega
+        have hr13 : k.val < regs.val.length := by simp; omega
+        simp [hi1, hx, hl, hk13, List.getElem?_eq_getElem hr13]
+        rw [if_pos (by omega), if_pos (by omega)]
+      · rw [if_neg (by rw [hi1]; omega)]
+        by_cases h3 : 5 + k.val ≤ w ∧ w < 18
+        · omega
+        · rw [if_neg h3]
+  · simp only [WP.spec_ok]
+    intro w
+    rw [if_neg (by scalar_tac)]
+termination_by 13 - k.val
+decreasing_by scalar_decr_tac
+
+theorem loop1_spec (ctx : host_loop.Ctx) (regs : Std.Array U64 13#usize) (k : Usize)
+    (hk : k.val ≤ 13) :
+    host_loop.call_once_loop1 ctx regs k ⦃ r => r.1 = ctx ∧ ∀ j, r.2.val[j]? =
+      if k.val ≤ j ∧ j < 13 then ctx.w.val[5 + j]? else regs.val[j]? ⦄ := by
+  unfold host_loop.call_once_loop1
+  split
+  · step as ⟨i, hi⟩
+    step as ⟨x, hx⟩
+    step as ⟨a, ha⟩
+    step as ⟨k1, hk1⟩
+    step with loop1_spec ctx a k1 (by scalar_tac) as ⟨r, hr1, hr⟩
+    refine ⟨hr1, fun j => ?_⟩
+    rw [hr j, ha, hk1]
+    by_cases h1 : k.val + 1 ≤ j ∧ j < 13
+    · rw [if_pos h1, if_pos (by omega)]
+    · rw [if_neg h1, Std.Array.set_val_eq, List.getElem?_set]
+      by_cases h2 : j = k.val
+      · subst h2
+        have hk13 : k.val < 13 := by scalar_tac
+        have hl : k.val < regs.val.length := by simp; omega
+        have hc : 5 + k.val < ctx.w.val.length := by simp; omega
+        simp [hl, hk13, hx, hi, List.getElem?_eq_getElem hc]
+      · rw [if_neg (Ne.symm h2)]
+        by_cases h3 : k.val ≤ j ∧ j < 13
+        · omega
+        · rw [if_neg h3]
+  · simp only [WP.spec_ok]
+    refine ⟨trivial, fun j => ?_⟩
+    rw [if_neg (by scalar_tac)]
+termination_by 13 - k.val
+decreasing_by scalar_decr_tac
+
+theorem u64_of_bv {w : U64} {v : BitVec 64} (h : w.bv = v) : w = ⟨v⟩ := by
+  cases w; simp_all
+
+theorem decode_status_spec (w0 w1 : U64) (st : PVM.Status) (h0 : w0.bv = (statusWords st).1)
+    (h1 : w1.bv = (statusWords st).2) :
+    host_loop.decode_status w0 w1 ⦃ r => statusOf r = st ⦄ := by
+  have e0 := u64_of_bv h0
+  subst e0
+  unfold host_loop.decode_status
+  cases st with
+  | cont => simp [statusWords, statusOf]
+  | halt => simp [statusWords, statusOf]
+  | panic => simp [statusWords, statusOf]
+  | oog => simp [statusWords, statusOf]
+  | fault a =>
+    simp only [statusWords] at h1 ⊢
+    simp [statusOf]
+    exact UInt64.toBitVec_inj.mp (by rw [u64_toBitVec, h1])
+  | host h =>
+    simp only [statusWords] at h1 ⊢
+    simp [statusOf]
+    exact UInt64.toBitVec_inj.mp (by rw [u64_toBitVec, h1])
+
+theorem entry_tab (tab : alloc.vec.Vec U64) (offs : List Nat) (B : Refines.JamRecompArm64.Bases)
+    (pan : Nat) (ht : tab.val.map (·.bv) = offs.map (Refines.JamRecompArm64.abs B)) (i : U64)
+    (pv : U64) (hp : pv.bv = Refines.JamRecompArm64.abs B pan) :
+    (do
+      let i2 ← lift (UScalar.cast .U64 (alloc.vec.Vec.len tab))
+      if i < i2 then do
+        let i3 ← lift (UScalar.cast .Usize i)
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice U64) tab i3
+      else ok pv : Result U64) ⦃ e => e.bv = Refines.JamRecompArm64.abs B (offs.getD i.val pan) ⦄ := by
+  simp only [lift, bind_ok]
+  have hlen : tab.val.length = offs.length := by simpa using congrArg List.length ht
+  split
+  · rename_i h
+    have hb : tab.val.length < 2 ^ 64 := by
+      have : tab.val.length ≤ Usize.max := by scalar_tac
+      have : Usize.max < 2 ^ 64 := by
+        rcases Usize.bounds_eq with h' | h' <;> rw [h'] <;> simp [U32.max, U64.max, U32.numBits, U64.numBits]
+      omega
+    have hi : i.val < tab.val.length := by
+      have := (UScalar.lt_equiv _ _).mp h
+      simp [UScalar.cast_val_eq] at this
+      rwa [Nat.mod_eq_of_lt (by simpa using hb)] at this
+    have hi3 : (UScalar.cast .Usize i).val = i.val := by
+      rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt
+      have : i.val < Usize.max := by scalar_tac
+      have : Usize.max < 2 ^ UScalarTy.Usize.numBits := by scalar_tac
+      omega
+    have hb3 : (UScalar.cast .Usize i).val < tab.length := by rw [hi3]; simpa using hi
+    step as ⟨e, e_post⟩
+    have := congrArg (fun l => l[i.val]?) ht
+    simp only [List.getElem?_map, List.getElem?_eq_getElem hi,
+      List.getElem?_eq_getElem (by omega : i.val < offs.length)] at this
+    simp only [Option.map_some, Option.some.injEq] at this
+    rw [e_post]; simp only [hi3]
+    rw [this, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega : i.val < offs.length)]
+    rfl
+  · rename_i h
+    simp only [WP.spec_ok]
+    have hn : ¬ i.val < offs.length := by
+      intro hlt; apply h; apply (UScalar.lt_equiv _ _).mpr
+      have hb : tab.val.length < 2 ^ 64 := by
+        have : tab.val.length ≤ Usize.max := by scalar_tac
+        have : Usize.max < 2 ^ 64 := by
+          rcases Usize.bounds_eq with h' | h' <;> rw [h'] <;> simp [U32.max, U64.max, U32.numBits, U64.numBits]
+        omega
+      simp only [UScalar.cast_val_eq, alloc.vec.Vec.len_val, UScalarTy.numBits]
+      rw [Nat.mod_eq_of_lt (by simpa using hb)]
+      have : tab.length = tab.val.length := rfl
+      omega
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
+    exact hp
+
+/-- The entry the loop writes to word 18 is the placed layout's `entry`. -/
+theorem entry_spec (pl : place.Placed) (m : jam_recomp_arm64.module.Module) (b : place.Bases)
+    (hL : (placedOf pl).entryL = (moduleOf m).entryL.map (Refines.JamRecompArm64.abs (basesOf b)))
+    (hC : (placedOf pl).entryC = (moduleOf m).entryC.map (Refines.JamRecompArm64.abs (basesOf b)))
+    (hP : (placedOf pl).panic = Refines.JamRecompArm64.abs (basesOf b) (moduleOf m).stubs.panic)
+    (ch : Bool) (i : U64) :
+    host_loop.entry pl ch i ⦃ e => e.bv = (place (moduleOf m) (basesOf b)).entry ch i.val ⦄ := by
+  unfold host_loop.entry
+  cases ch
+  · simp only [Bool.false_eq_true, ↓reduceIte, Layout.entry, place]
+    exact entry_tab pl.entry_c _ _ _ (by simpa [placedOf] using hC) i pl.panic (by simpa [placedOf] using hP)
+  · simp only [↓reduceIte, Layout.entry, place]
+    exact entry_tab pl.entry_l _ _ _ (by simpa [placedOf] using hL) i pl.panic (by simpa [placedOf] using hP)
+
+/-! ## One native call -/
+
+/-- **One native call** returns Ψ's result for (ı, ϱ, ϱ̃, φ, μ): status, index (mod 2^64, the
+    context word), gas, charged flag and registers, with the memory representing Ψ's. -/
+theorem bang_of_some {l : List U64} {w : Nat} {x : U64} (h : l[w]? = some x) : l[w]! = x := by
+  have hw : w < l.length := by
+    by_contra hc; rw [List.getElem?_eq_none (by omega)] at h; cases h
+  rw [List.getElem?_eq_getElem hw] at h
+  rw [getElem!_pos l w hw]; simpa using h
+
+theorem idx_bang (l : List U64) (w : Nat) (h : w < l.length) : l[w] = l[w]! :=
+  (getElem!_pos l w h).symm
+
+theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (hcall : NativeCall' T L CallI)
+    (p : ByteArray) (hsim : CallSimulation T L p) (pl : place.Placed)
+    (hent : ∀ ch i, host_loop.entry pl ch i ⦃ e => e.bv = L.entry ch i.val ⦄)
+    (c : C) (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (μ : PVM.Memory)
+    (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (hμ : nativeRel mem μ) :
+    host_loop.call_once CallI pl c ctx mem i gas ch regs ⦃ r =>
+      statusOf r.1.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).status ∧
+      r.1.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).pc % 2 ^ 64 ∧
+      r.1.2.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).gas.toNat ∧
+      r.1.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).charged ∧
+      regsOf r.2.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).regs ∧
+      nativeRel r.2.2.2.1 (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).mem ⦄ := by
+  unfold host_loop.call_once
+  step as ⟨a, ha⟩
+  step as ⟨a1, ha1⟩
+  have hi1s : (if ch then ok 1#u64 else ok 0#u64 : Result U64) ⦃ x =>
+      x.bv = if ch then 1 else 0 ⦄ := by
+    cases ch <;> simp <;> rfl
+  step with hi1s as ⟨i1, hi1⟩
+  step as ⟨a2, ha2⟩
+  step with loop0_spec a2 regs 0#usize (by simp) as ⟨a3, ha3⟩
+  step with hent ch i as ⟨i2, hi2⟩
+  step as ⟨a4, ha4⟩
+  have hlen : ∀ (x : Std.Array U64 20#usize), x.val.length = 20 := fun x => by simp
+  have hw2 : a4.val[2]! = i := bang_of_some (by
+    rw [ha4, Std.Array.set_val_eq, List.getElem?_set_ne (by simp), ha3]
+    simp [ha2, ha1, ha, List.getElem?_set])
+  have hw3 : a4.val[3]! = gas := bang_of_some (by
+    rw [ha4, Std.Array.set_val_eq, List.getElem?_set_ne (by simp), ha3]
+    simp [ha2, ha1, ha, List.getElem?_set])
+  have hw4 : a4.val[4]! = i1 := bang_of_some (by
+    rw [ha4, Std.Array.set_val_eq, List.getElem?_set_ne (by simp), ha3]
+    simp [ha2, ha1, ha, List.getElem?_set])
+  have hw18 : a4.val[18]! = i2 := bang_of_some (by simp [ha4, ha3, ha2, ha1, ha, List.getElem?_set])
+  have hwφ : ∀ k : Fin 13, a4.val[5 + k.val]! = regs.val[k.val]! := fun k => by
+    have hk : k.val < regs.val.length := by simp
+    rw [getElem!_pos regs.val k.val hk]
+    apply bang_of_some
+    have hk13 := k.isLt
+    rw [ha4, Std.Array.set_val_eq, List.getElem?_set_ne (by simp; omega), ha3, if_pos (by omega),
+      show 5 + k.val - 5 = k.val by omega, List.getElem?_eq_getElem hk]
+  obtain ⟨s, hF, hpc, hB, himp⟩ := hcall c mem { w := a4 } hμ.1 hμ.2.1
+  have hC : Called T L s (UInt64.ofNat i.val) (UInt64.ofNat gas.val) ch (regsOf regs) μ :=
+    called_of_bufs T L hF hpc hB hμ hw2 hw3 (by rw [hw4, hi1]) hwφ (by rw [hw18, hi2])
+  obtain ⟨n, hseg, hex⟩ := hsim s _ _ ch _ μ hC
+  rw [Refines.JamPvm.uint64_ofNat_toNat] at hex
+  step with himp ⟨n, hex.2.1⟩ as ⟨c1, mem1, ctx1, k, hfirst, hpck, hBk⟩
+  have hkn : k = n := by
+    rcases Nat.lt_trichotomy k n with h | h | h
+    · exact absurd hpck (hseg.1 k h)
+    · exact h
+    · exact absurd hex.2.1 (hfirst n h)
+  subst hkn
+  generalize hR : PVM.psi p (↑i) (UInt64.ofNat ↑gas) ch (regsOf regs) μ = R at hex ⊢
+  have hw : ∀ w, w < 20 → (ctx1.w.val[w]!).bv = T.isa.readWord (T.isa.run k s) (L.ctxWord w) :=
+    fun w h => (hBk.2.2.2.2 w h).symm
+  obtain ⟨-, -, e0, e1, e2, e3, e4, eφ, eM⟩ := hex
+  step with loop1_spec ctx1 regs 0#usize (by simp) as ⟨ctx2, regs1, hc2, hr1⟩
+  subst hc2
+  step as ⟨i3, hi3⟩
+  step as ⟨i4, hi4⟩
+  step with decode_status_spec i3 i4 R.status (by rw [hi3, idx_bang, hw 0 (by decide), e0])
+    (by rw [hi4, idx_bang, hw 1 (by decide), e1]) as ⟨st, hst⟩
+  step as ⟨i5, hi5⟩
+  step as ⟨i6, hi6⟩
+  step as ⟨i7, hi7⟩
+  have h5 : i5.bv = BitVec.ofNat 64 R.pc := by rw [hi5, idx_bang, hw 2 (by decide), e2]
+  have h6 : i6.bv = R.gas.toBitVec := by rw [hi6, idx_bang, hw 3 (by decide), e3]
+  have h7 : i7.bv = (if R.charged then 1 else 0) := by rw [hi7, idx_bang, hw 4 (by decide), e4]
+  refine ⟨hst, ?_, ?_, ?_, ?_, nativeRel_of_exit T L hBk eM⟩
+  · show i5.bv.toNat = _; rw [h5, BitVec.toNat_ofNat]
+  · show i6.bv.toNat = _; rw [h6, UInt64.toNat_toBitVec]
+  · cases hc : R.charged <;> simp only [hc, Bool.false_eq_true, if_false, if_true] at h7 <;>
+      (have e := u64_of_bv h7; subst e; rfl)
+  · apply Vector.ext; intro j hj
+    have hreg : regs1.val[j]! = ctx2.w.val[5 + j]! := by
+      have hc : 5 + j < ctx2.w.val.length := by simp; omega
+      apply bang_of_some
+      rw [hr1 j, if_pos ⟨Nat.zero_le _, hj⟩, List.getElem?_eq_getElem hc, getElem!_pos ctx2.w.val (5 + j) hc]
+    have e1 := regsOf_get' regs1 ⟨j, hj⟩
+    have e2 := eφ ⟨j, hj⟩
+    rw [Spec.Pvm.regs_get_eq] at e1 e2
+    apply UInt64.toBitVec_inj.mp
+    rw [show (regsOf regs1)[j] = (regsOf regs1)[(⟨j, hj⟩ : Fin 13)] from rfl,
+      show R.regs[j] = R.regs[(⟨j, hj⟩ : Fin 13)] from rfl, e1, ← e2, hreg, hw (5 + j) (by omega)]
+
+/-! ## The loop -/
+
+theorem run_aux {C H : Type} (CallI : host_loop.Call C) (hcall : NativeCall' T L CallI)
+    (hi : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H) (hf : f.GasNonIncreasing)
+    (hhost : HostRefinesWith hi nativeRel f) (blob : Slice U8)
+    (hsim : CallSimulation T L (byteArray blob)) (pl : place.Placed)
+    (hent : ∀ ch i, host_loop.entry pl ch i ⦃ e => e.bv = L.entry ch i.val ⦄)
+    (prog : Option jam_pvm.program.Program)
+    (hprog : ∀ P, prog = some P →
+      PVM.Blob.parse? (byteArray blob) = some (programOf P) ∧ (programOf P).vBlob = true)
+    (hnone : prog = none → ∀ i g ch ω μ h,
+      (PVM.psi (byteArray blob) i g ch ω μ).status ≠ .host h)
+    (h64 : 2 ^ 32 < Usize.max) :
+    ∀ (n : Nat) (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (c : C)
+      (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (μ : PVM.Memory) (x : H),
+      nativeRel mem μ →
+      PVM.runMeasure (byteArray blob) i.val (UInt64.ofNat gas.val) ch < n →
+      host_loop.run CallI hi prog pl c ctx mem i gas ch regs x ⦃ r =>
+        statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).status ∧
+        r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+        r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).gas.toNat ∧
+        r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).charged ∧
+        regsOf r.2.2.2.2.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).regs ∧
+        r.2.2.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).ctx ∧
+        nativeRel r.2.2.2.1 (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+          (regsOf regs) μ f x).mem ⦄ := by
+  intro n
+  induction n with
+  | zero => intros; omega
+  | succ n ih =>
+    intro i gas ch regs c ctx mem μ x hμ hm
+    rw [host_loop.run]
+    rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
+    step with call_once_spec T L CallI hcall _ hsim pl hent c ctx mem μ i gas ch regs hμ
+      as ⟨res, c1, ctx1, mem1, regs1, hs, hpc, hg, hch, hregs, hmem⟩
+    obtain ⟨st, pc, g, ch'⟩ := res
+    simp only [Aeneas.Std.uncurry] at *
+    have hmeasR := hm
+    generalize hR : PVM.psi (byteArray blob) i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ = R
+      at hs hpc hg hch hregs hmem ⊢
+    subst hch
+    cases st with
+    | Host h =>
+      have hRs : R.status = .host (UInt64.ofNat h.val) := by rw [← hs]; rfl
+      have hpsi : (PVM.psi (byteArray blob) i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).status =
+          .host (UInt64.ofNat h.val) := by rw [hR]; exact hRs
+      rw [hRs]
+      simp only []
+      rw [Refines.JamPvm.uint64_ofNat_toNat h]
+      cases prog with
+      | none => exact absurd hpsi (hnone rfl _ _ _ _ _ _)
+      | some P =>
+        obtain ⟨hparse, hvb⟩ := hprog P rfl
+        simp only []
+        have hRg : R.gas = UInt64.ofNat g.val := (Refines.JamPvm.uint64_eq_ofNat hg).symm
+        rw [hRg, ← hregs]
+        step with hhost x h g regs1 mem1 R.mem hmem as ⟨res2, host1, regs2, mem2, hY1, hY2, hY3, hY4, hY5⟩
+        obtain ⟨hs2, g2⟩ := res2
+        simp only [Aeneas.Std.uncurry] at *
+        generalize hY : f h.val (UInt64.ofNat g.val) (regsOf regs1) R.mem x = Y at *
+        cases hs2 with
+        | Cont =>
+          have hYs : Y.status = .cont := by rw [← hY1]; rfl
+          rw [hYs]
+          simp only []
+          have hpcR : R.pc < (programOf P).code.size := by
+            have := Spec.Pvm.PsiH.psi_host_pc_lt hparse _ _ _ _ _ _ _ (Nat.lt_succ_self _) hpsi
+            rw [hR] at this; exact this
+          have hsz := Spec.Pvm.PsiH.parse_code_le hparse
+          have hlen : P.code.length = (programOf P).code.size := by simp
+          have hpcv : pc.val = R.pc := by rw [hpc]; exact Nat.mod_eq_of_lt (by omega)
+          have hNb : 2 ^ 32 ≤ 2 ^ UScalarTy.Usize.numBits := by
+            rcases System.Platform.numBits_eq with h' | h' <;> simp [UScalarTy.Usize_numBits_eq, h']
+          step as ⟨i1, hi1⟩
+          have hi1v : i1.val = R.pc := by
+            rw [hi1, UScalar.cast_val_eq, hpcv]; exact Nat.mod_eq_of_lt (by omega)
+          have hb := (Refines.JamPvm.psi_bounds_of_size P (by omega) h64).2.2 i1 (by omega)
+          step with Refines.JamPvm.next_spec P i1 hb as ⟨i2, hi2⟩
+          step as ⟨i3, hi3⟩
+          have hi2lt : i2.val < 2 ^ 64 := by
+            have h1 := i2.hBounds
+            have h2 : 2 ^ UScalarTy.Usize.numBits ≤ 2 ^ 64 := by
+              rcases System.Platform.numBits_eq with h' | h' <;> simp [UScalarTy.Usize_numBits_eq, h']
+            exact Nat.lt_of_lt_of_le h1 h2
+          have hi3v : i3.val = PVM.blobNext (byteArray blob) R.pc := by
+            rw [hi3, UScalar.cast_val_eq, Spec.Pvm.PsiH.blobNext_of_parse hparse, ← hi1v, ← hi2,
+              show UScalarTy.U64.numBits = 64 from rfl]
+            exact Nat.mod_eq_of_lt hi2lt
+          have hg2 : UInt64.ofNat g2.val = Y.gas := Refines.JamPvm.uint64_eq_ofNat hY2
+          have hmeas : PVM.runMeasure (byteArray blob) i3.val (UInt64.ofNat g2.val) R.charged < n := by
+            have hYg : Y.gas.toNat ≤ R.gas.toNat := by rw [← hY, hRg]; exact hf _ _ _ _ _
+            have := Spec.Pvm.PsiH.host_measure_lt hpsi (g' := Y.gas) (by rw [hR]; exact hYg)
+            rw [hR] at this
+            rw [hi3v, hg2]
+            omega
+          subst hY3
+          have key := ih i3 g2 R.charged regs2 c1 ctx1 mem2 Y.mem Y.ctx hY5 hmeas
+          rw [hi3v, hg2, hY4] at key
+          exact key
+        | Panic =>
+          have hYs : Y.status = .panic := by rw [← hY1]; rfl
+          rw [hYs]
+          simp only [WP.spec_ok, statusOf, Spec.Pvm.PsiH.toStatus_panic]
+          exact ⟨trivial, hpc, hY2, trivial, hY4, hY3, hY5⟩
+        | Oog =>
+          have hYs : Y.status = .oog := by rw [← hY1]; rfl
+          rw [hYs]
+          simp only [WP.spec_ok, statusOf, Spec.Pvm.PsiH.toStatus_oog]
+          exact ⟨trivial, hpc, hY2, trivial, hY4, hY3, hY5⟩
+    | _ =>
+      rw [← hs]
+      simp only [WP.spec_ok, statusOf]
+      exact ⟨trivial, hpc, hg, trivial, hregs, trivial, hmem⟩
+
+/-! ## The theorem -/
+
+/-- **`psi_h_native_spec`** (target-generic). For a module compiled from `blob` and placed by
+    `place` at bases it accepts (`hpl`), whose placement simulates Ψ (`hsim`, from
+    `arm64_compile_correct'` on ARM64), any native call meeting the trusted `NativeCall′` (H6), any
+    host-call handler refining a jam-lean handler `f` over the native memory (`HostRefinesWith`, H7)
+    that never adds gas, and native memory representing μ: `psi_h_native` returns jam-lean's
+    Ψ*_H. Status, gas, charged flag, registers and handler context are equal. The index is equal
+    modulo 2^64: the context block holds it in one word. The native memory represents Ψ*_H's memory
+    (`nativeRel`, GP's equality of RAM on 2^32). -/
+theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
+    (m : jam_recomp_arm64.module.Module) (b : place.Bases) (pl : place.Placed)
+    (hpl : place.place m b = ok (some pl))
+    (hcall : NativeCall' T (Refines.JamRecompArm64.place (moduleOf m) (basesOf b)) callI)
+    (hi : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H) (hf : f.GasNonIncreasing)
+    (hhost : HostRefinesWith hi nativeRel f) (blob : Slice U8)
+    (hsim : CallSimulation T (Refines.JamRecompArm64.place (moduleOf m) (basesOf b)) (byteArray blob))
+    (c : C) (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (μ : PVM.Memory) (hμ : nativeRel mem μ)
+    (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (x : H) (h64 : 2 ^ 32 < Usize.max) :
+    host_loop.psi_h_native callI hi blob pl c ctx mem i gas ch regs x ⦃ r =>
+      statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).status ∧
+      r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+      r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).gas.toNat ∧
+      r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).charged ∧
+      regsOf r.2.2.2.2.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).regs ∧
+      r.2.2.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).ctx ∧
+      nativeRel r.2.2.2.1 (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).mem ⦄ := by
+  have hps := place_spec m b
+  rw [hpl, WP.spec_ok] at hps
+  obtain ⟨-, -, hL, hC, hP, -⟩ := hps
+  have hent := entry_spec pl m b hL hC hP
+  unfold host_loop.psi_h_native
+  step with Refines.JamPvmBlob.parse_spec blob as ⟨o, ho⟩
+  have noHost : (∀ P, PVM.Blob.parse? (byteArray blob) = some P → P.vBlob = false) →
+      ∀ i g ch ω μ h, (PVM.psi (byteArray blob) i g ch ω μ).status ≠ .host h := by
+    intro hno i g ch ω μ h hs
+    obtain ⟨P, hP, hv⟩ := Spec.Pvm.PsiH.psi_host_parse _ _ _ _ _ _ h (Nat.lt_succ_self _) hs
+    rw [hno P hP] at hv; cases hv
+  cases o with
+  | none =>
+    simp only []
+    exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent none (fun _ h => by cases h)
+      (fun _ => noHost (fun P hP => by rw [← ho] at hP; cases hP)) h64 _ i gas ch regs c ctx mem μ x hμ
+      (Nat.lt_succ_self _)
+  | some pb =>
+    dsimp only
+    step with Refines.JamPvm.as_program_spec as ⟨prog, h1, h2, h3⟩
+    have hP' := Refines.JamPvm.programOf_as_program prog pb h1 h2 h3
+    have hparse : PVM.Blob.parse? (byteArray blob) = some (programOf prog) := by
+      rw [← ho, hP']; rfl
+    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
+    split
+    · rename_i hvb1
+      exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent (some prog)
+        (fun P h => by cases h; exact ⟨hparse, by rw [← hvb, hvb1]⟩) (fun h => by cases h) h64 _
+        i gas ch regs c ctx mem μ x hμ (Nat.lt_succ_self _)
+    · rename_i hvb1
+      exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent none (fun _ h => by cases h)
+        (fun _ => noHost (fun P hP' => by
+          rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1)) h64 _ i gas ch regs c ctx mem
+        μ x hμ (Nat.lt_succ_self _)
+
+end Refines.JamRecompRt
