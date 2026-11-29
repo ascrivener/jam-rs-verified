@@ -192,6 +192,20 @@ fn check_votes<E: EdVerify>(keys: &[Hash], v: &Verdict) -> Result<(), DisputesEr
     Ok(())
 }
 
+/// $a \in \lfloor \tau/\mathsf{E} \rfloor - \mathbb{N}_2$: the age is the current or the previous epoch.
+fn age_ok(age: u64, e: u64) -> bool {
+    if age == e {
+        true
+    } else {
+        age + 1 == e
+    }
+}
+
+/// $r \in \psi_G \cup \psi_B \cup \psi_W$.
+fn already_judged(psi: &DisputesState, r: &Hash) -> bool {
+    psi.good.contains(r) || psi.bad.contains(r) || psi.wonky.contains(r)
+}
+
 /// The conditions on one verdict (jam-lean `checkVerdict`).
 #[allow(clippy::too_many_arguments)]
 pub fn check_verdict<E: EdVerify>(
@@ -204,7 +218,7 @@ pub fn check_verdict<E: EdVerify>(
 ) -> Result<(), DisputesError> {
     let e = epoch_of(slot, epoch_len) as u64;
     let age = v.age as u64;
-    if !(age == e || age + 1 == e) {
+    if !age_ok(age, e) {
         return Err(DisputesError::BadJudgementAge);
     }
     if !votes_ordered(&v.votes) {
@@ -218,7 +232,7 @@ pub fn check_verdict<E: EdVerify>(
         Ok(()) => {}
         Err(err) => return Err(err),
     }
-    if psi.good.contains(&v.target) || psi.bad.contains(&v.target) || psi.wonky.contains(&v.target) {
+    if already_judged(psi, &v.target) {
         return Err(DisputesError::AlreadyJudged);
     }
     if verdict_outcome(keys.len(), &v.votes).is_none() {
