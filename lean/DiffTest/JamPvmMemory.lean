@@ -2,14 +2,14 @@ import DiffTest.Common
 import Generated.JamPvm.Funs
 
 /-! Differential cases for `crates/jam-pvm/src/memory.rs` (written by
-`crates/jam-difftest/src/pvm_memory.rs`): the generated memory functions on a memory built from page
-modes and octet writes. -/
+`crates/jam-difftest/src/pvm_memory.rs`): the generated page-memory functions on a memory built from
+page modes and octet writes. -/
 
 open Aeneas Aeneas.Std
 
 namespace DiffTest.JamPvmMemory
 
-open DiffTest jam_pvm jam_pvm.memory
+open DiffTest jam_pvm jam_pvm.memory jam_pvm.memory
 
 def tags : List String := ["pvm_mem"]
 
@@ -33,10 +33,11 @@ def pair (s : String) : Option (String × String) :=
 def build (pages writes : String) : Option Memory := do
   let mut m ← okv Memory.empty
   for p in items pages do
-    let (pi, acc) ← pair p
-    let pn ← u32of (← pi.toNat?)
-    let a ← if acc == "w" then some Access.Write else if acc == "r" then some Access.Read else none
-    m ← okv (Memory.set_page m pn a)
+    let (ai, acc) ← pair p
+    let an ← u32of (← ai.toNat?)
+    let a ← if acc == "w" then some Perm.Write else if acc == "r" then some Perm.Read
+      else if acc == "n" then some Perm.None else none
+    m ← okv (Memory.set_page m an a)
   for wr in items writes do
     let (ai, vi) ← pair wr
     m ← okv (Memory.write m (← u32of (← ai.toNat?)) ⟨BitVec.ofNat 8 (← vi.toNat?)⟩)

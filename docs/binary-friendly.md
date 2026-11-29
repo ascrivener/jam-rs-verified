@@ -20,7 +20,7 @@ since it is the same discipline.
 | No SIMD, no `core::arch`, no `#[target_feature]`, no inline `asm!`. | cheap |
 | Build with NEON and other optional features off (`-C target-feature=-neon,-fp-armv8` where the target allows it, or a soft-float target such as `aarch64-unknown-none-softfloat`), so LLVM cannot auto-vectorise and LNSym only needs the integer subset. | costly (deferred): slower hashing and bulk copies, and some std targets assume FP |
 | No floating point in consensus code (none is needed; GP is integer-only). | cheap |
-| Integer widths fixed and explicit (`u8`…`u64`, `u128` only where GP needs it); `usize` only for indices. | cheap |
+| Integer widths fixed and explicit (`u8`…`u64`, `u128` only where GP needs it, and for 64×64→128-bit limb products in field arithmetic (Adam, 2026-11-29: on ARM64 these are single `mul`/`umulh` instructions)); `usize` only for indices. | cheap |
 
 ## 2. Panics and allocation
 

@@ -1095,7 +1095,7 @@ mod step {
     use crate::control::block_start_of;
     use crate::exec::{step, Status};
     use crate::gas::block_cost;
-    use crate::memory::{Access, Memory};
+    use crate::memory::{Memory, Perm};
     use crate::program::{Program, Regs};
 
     // 0 fallthrough (T), 1 move_reg φ2 ← φ1, 3 trap (T), 4 fallthrough (T).
@@ -1167,7 +1167,7 @@ mod step {
         let out = step(p, 0, 50, true, &mut r, &mut m);
         assert!(out.0 == Status::Fault(1 << 17)); // page 32 inaccessible
         assert_eq!(out.1, 0);
-        m.set_page(32, Access::Write);
+        m.set_page(32 * 4096, Perm::Write);
         let out = step(p, 0, 50, true, &mut r, &mut m);
         assert!(out.0 == Status::Cont);
         assert_eq!(out.1, 6);
@@ -1178,7 +1178,7 @@ mod step {
 mod psi {
     use crate::blob::encode_nat;
     use crate::exec::{psi, Status};
-    use crate::memory::{Access, Memory};
+    use crate::memory::{Memory, Perm};
 
     /// A blob with an empty jump table (z = 1), code `code` and instruction starts `starts`.
     fn blob(code: &[u8], starts: &[usize]) -> Vec<u8> {
@@ -1260,7 +1260,7 @@ mod psi {
         assert!(s == Status::Fault(1 << 17));
         assert_eq!(pc, 3);
         assert_eq!(regs[2], 5);
-        m.set_page(32, Access::Write);
+        m.set_page(32 * 4096, Perm::Write);
         let ((s, _, _, _), _) = run(&p, 0, 1000, &mut m);
         assert!(s == Status::Panic); // the trap
         assert_eq!(m.read(1 << 17), 5);
@@ -1496,7 +1496,7 @@ mod psi_m {
 /// `range_readable` boundaries, one test per check (the mutation run on `psi_m.rs` found each of these
 /// caught only by `Refines.JamPvm.range_readable_spec`).
 mod range_readable {
-    use crate::memory::{Access, Memory};
+    use crate::memory::{Memory, Perm};
     use crate::psi_m::range_readable;
 
     const P: u64 = 4096;
@@ -1505,7 +1505,7 @@ mod range_readable {
     fn mem(pages: &[u32]) -> Memory {
         let mut m = Memory::empty();
         for &p in pages {
-            m.set_page(p, Access::Read);
+            m.set_page(p * 4096, Perm::Read);
         }
         m
     }

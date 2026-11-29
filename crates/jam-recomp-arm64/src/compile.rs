@@ -51,7 +51,13 @@ pub fn stubs_only() -> Module {
     let mut code = Vec::new();
     let xs = templates::emit_stubs(true);
     push_insts(&mut code, &xs);
-    Module { code, entry_l: Vec::new(), entry_c: Vec::new(), djump: Vec::new(), stubs: templates::stub_offsets() }
+    Module {
+        code,
+        entry_l: Vec::new(),
+        entry_c: Vec::new(),
+        djump: Vec::new(),
+        stubs: templates::stub_offsets(),
+    }
 }
 
 /// The entries of every index and the code length, for one value of `near`. `valid[i]` is
@@ -105,7 +111,11 @@ pub fn layout(prog: Program, near: bool) -> Layout {
         }
         k += 1;
     }
-    Layout { entry_l, entry_c, size: off }
+    Layout {
+        entry_l,
+        entry_c,
+        size: off,
+    }
 }
 
 /// The entry for (index `j`, charged flag `ch`): the panic stub beyond the listed indices.
@@ -149,6 +159,92 @@ pub fn resolve(prog: Program, i: usize, ins: &Instr) -> Option<(Status, usize)> 
     }
 }
 
+/// The emitter context of the template at valid index `i` (instruction `ins`).
+pub fn instr_ctx(
+    prog: Program,
+    lay: &Layout,
+    i: usize,
+    ins: &Instr,
+    near: bool,
+    stubs: StubOffsets,
+) -> EmitCtx {
+    let term = is_terminator(prog.code[i]);
+    let nx = next(prog, i);
+    EmitCtx {
+        at: lay.entry_l[i],
+        cont: entry(lay, !term, nx, stubs.panic),
+        target: static_target(prog, lay, i, ins, stubs.panic),
+        i: i as u32,
+        term,
+        near,
+        stubs,
+        djump_len: prog.jump_table.len() as u64,
+    }
+}
+
+/// The emitter context of the charge sequence of valid index `j`. The charge sequence depends
+/// only on (index, cost, offsets): `term` is not part of the backend's `emitCharge` interface, so
+/// it is fixed to `false`.
+pub fn charge_ctx(
+    prog: Program,
+    lay: &Layout,
+    j: usize,
+    near: bool,
+    stubs: StubOffsets,
+) -> EmitCtx {
+    EmitCtx {
+        at: lay.entry_c[j],
+        cont: lay.entry_l[j],
+        target: 0,
+        i: j as u32,
+        term: false,
+        near,
+        stubs,
+        djump_len: prog.jump_table.len() as u64,
+    }
+}
+
+/// The template at index `i`: empty where deblob fails.
+pub fn template_at(
+    prog: Program,
+    lay: &Layout,
+    i: usize,
+    near: bool,
+    stubs: StubOffsets,
+) -> Vec<Inst> {
+    if v_inst(prog.code, prog.mask, i) {
+        match decode(prog.code, prog.mask, i) {
+            Some(ins) => {
+                let cx = instr_ctx(prog, lay, i, &ins, near, stubs);
+                return templates::emit(&ins, &cx);
+            }
+            None => {}
+        }
+    }
+    Vec::new()
+}
+
+/// The charge sequence of index `j`: empty where deblob fails.
+pub fn charge_at(
+    prog: Program,
+    lay: &Layout,
+    j: usize,
+    near: bool,
+    stubs: StubOffsets,
+) -> Vec<Inst> {
+    if v_inst(prog.code, prog.mask, j) {
+        match decode(prog.code, prog.mask, j) {
+            Some(_) => {
+                let cx = charge_ctx(prog, lay, j, near, stubs);
+                let cost = block_cost(&prog, block_start_of(prog, j));
+                return templates::emit_charge(cost, &cx);
+            }
+            None => {}
+        }
+    }
+    Vec::new()
+}
+
 /// Pass 3: the code and the djump table, for a program that passed `parse` and `v_blob`.
 pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
     let stubs: StubOffsets = templates::stub_offsets();
@@ -157,53 +253,14 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
     push_insts(&mut code, &xs);
     let mut i: usize = 0;
     while i < prog.code.len() {
-        if v_inst(prog.code, prog.mask, i) {
-            match decode(prog.code, prog.mask, i) {
-                Some(ins) => {
-                    let term = is_terminator(prog.code[i]);
-                    let nx = next(prog, i);
-                    let cx = EmitCtx {
-                        at: lay.entry_l[i],
-                        cont: entry(&lay, !term, nx, stubs.panic),
-                        target: static_target(prog, &lay, i, &ins, stubs.panic),
-                        i: i as u32,
-                        term,
-                        near,
-                        stubs,
-                        djump_len: prog.jump_table.len() as u64,
-                    };
-                    let ts = templates::emit(&ins, &cx);
-                    push_insts(&mut code, &ts);
-                }
-                None => {}
-            }
-        }
+        let ts = template_at(prog, &lay, i, near, stubs);
+        push_insts(&mut code, &ts);
         i += 1;
     }
     let mut j: usize = 0;
     while j < prog.code.len() {
-        if v_inst(prog.code, prog.mask, j) {
-            match decode(prog.code, prog.mask, j) {
-                Some(_) => {
-                    // The charge sequence depends only on (index, cost, offsets): `term` is not
-                    // part of the backend's `emitCharge` interface, so it is fixed to `false`.
-                    let cx_c = EmitCtx {
-                        at: lay.entry_c[j],
-                        cont: lay.entry_l[j],
-                        target: 0,
-                        i: j as u32,
-                        term: false,
-                        near,
-                        stubs,
-                        djump_len: prog.jump_table.len() as u64,
-                    };
-                    let cost = block_cost(&prog, block_start_of(prog, j));
-                    let cs = templates::emit_charge(cost, &cx_c);
-                    push_insts(&mut code, &cs);
-                }
-                None => {}
-            }
-        }
+        let cs = charge_at(prog, &lay, j, near, stubs);
+        push_insts(&mut code, &cs);
         j += 1;
     }
     let mut djump = Vec::new();
@@ -217,7 +274,13 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
         }
         k += 1;
     }
-    Module { code, entry_l: lay.entry_l, entry_c: lay.entry_c, djump, stubs }
+    Module {
+        code,
+        entry_l: lay.entry_l,
+        entry_c: lay.entry_c,
+        djump,
+        stubs,
+    }
 }
 
 /// **The compiler.** Every blob compiles: one that deblob rejects at every index (it does not
