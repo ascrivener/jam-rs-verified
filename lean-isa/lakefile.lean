@@ -5,8 +5,8 @@ open Lake DSL
 
 Kept out of `lean/` so the target-neutral core stays ISA-free and its build fast.
 
-* `Recomp/Arm64/Target.lean`: the ARM64 `Target` instance over LNSym (register assignment, `Cfg`).
-* `Recomp/Arm64/Templates/<Group>.lean`: assembly-level template lemmas, per group.
+* `RecompArm64/Target.lean`: the ARM64 `Target` instance over LNSym (register assignment, `Cfg`).
+* `RecompArm64/Templates/<Group>.lean`: assembly-level template lemmas, per group.
 
 LNSym is Adam's fork (`ascrivener/LNSym`, branch `pvm-recompiler`), pinned by commit. -/
 
@@ -26,5 +26,5 @@ package «jam-rs-verified-isa» where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
 @[default_target]
-lean_lib Recomp where
-  globs := #[.andSubmodules `Recomp]
+lean_lib RecompArm64 where
+  globs := #[.andSubmodules `RecompArm64]
