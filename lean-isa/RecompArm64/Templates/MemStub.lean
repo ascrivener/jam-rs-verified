@@ -774,4 +774,133 @@ theorem entry_block (n : Nat) (w : Bool) (hn : n = 1 ∨ n = 2 ∨ n = 4 ∨ n =
     rcases hn with rfl | rfl | rfl | rfl <;> decide
   · rw [hs2, read_gpr_write_pc, hw1.2.2, if_neg hr]
 
+/-! ## From a failed check to the exits -/
+
+/-- ε^μ as the stub computes it: the exception of the first bad page's address. -/
+def excOf (q : Nat) : Option Nat := if q < 2 ^ 16 then none else some (4096 * (q / 4096))
+
+theorem accessExc_stub (μ : PVM.Memory) (w : Bool) (a n : Nat) (ha : a < 2 ^ 32) (hn0 : 0 < n)
+    (hn : n ≤ 4096) :
+    accessExc μ w a n =
+      if Spec.Pvm.accessible μ w a = false then some (excOf a)
+      else if Spec.Pvm.accessible μ w ((a + n - 1) % 2 ^ 32) = false then
+        some (excOf ((a + n - 1) % 2 ^ 32))
+      else none := by
+  rw [accessExc_twoPage μ w a n hn0 hn, Nat.mod_eq_of_lt ha]
+  simp only [Spec.Pvm.exceptionAt, excOf]
+  split
+  · split <;> rfl
+  · split
+    · congr 1
+      have h1 : 4096 * ((a + n - 1) % 2 ^ 32 / 4096) / 4096 = (a + n - 1) % 2 ^ 32 / 4096 := by omega
+      by_cases hl : (a + n - 1) % 2 ^ 32 < 2 ^ 16
+      · rw [if_pos (by omega), if_pos hl]
+      · rw [if_neg (by omega), if_neg hl, h1]
+    · rfl
+
+/-- The layout facts the stub's proof uses. -/
+structure StubFacts (L : Layout) (S : BitVec 64) (panicF : BitVec 19) (exitF : BitVec 26)
+    (panicA exitA : BitVec 64) : Prop where
+  code : ∀ s, Fixed target L s → AsmAt s S (slowStub panicF exitF)
+  hP : BitVec.signExtend 64 (panicF ++ 0b00#2) = panicA - (S + BitVec.ofNat 64 (4 * 51) +
+    BitVec.ofNat 64 (4 * 3))
+  hE : BitVec.signExtend 64 (exitF ++ 0b00#2) = exitA - (S + BitVec.ofNat 64 (4 * 51) +
+    BitVec.ofNat 64 (4 * 7))
+  panic : PanicOK L panicA
+  exit : ExitOK L exitA
+  disj : LayoutDisjoint L
+  noexit : ∀ k, k < 59 → S + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr
+
+theorem excTail_at {panicF : BitVec 19} {exitF : BitVec 26} {S : BitVec 64} {s : ArmState}
+    (h : AsmAt s S (slowStub panicF exitF)) :
+    AsmAt s (S + BitVec.ofNat 64 (4 * 51)) (excTail panicF exitF) := by
+  refine AsmAt.pick h 51 (by rw [slowStub_length]; rfl) fun i hi => ?_
+  simp only [excTail, List.length_cons, List.length_nil] at hi
+  interval_cases i <;> rfl
+
+/-- From word 51 with X17 = q: the exits. -/
+theorem exc_path {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : BitVec 26}
+    {panicA exitA : BitVec 64} (F : StubFacts L S panicF exitF panicA exitA) {s : ArmState} (hpc : read_pc s = S + BitVec.ofNat 64 (4 * 51))
+    {q i : Nat} (hq : q < 2 ^ 32) (h17 : read_gpr 64 (X 17) s = BitVec.ofNat 64 q)
+    (h14 : read_gpr 64 (X 14) s = BitVec.ofNat 64 i)
+    {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory} (hfix : Fixed target L s)
+    (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
+    ∃ m, 0 < m ∧ Segment target L s m ∧
+      AtExit target L (target.isa.run m s) (excExit i gas φ μ (excOf q)) :=
+  exc_block panicF exitF F.hP F.hE F.panic F.exit
+    (fun k hk => by rw [add4]; exact F.noexit _ (by omega)) hpc hfix.2.2.2.2.2.2
+    (excTail_at (F.code s hfix)) hq h17 h14 hfix hregs hmem hgas
+
+theorem stub_pick {panicF : BitVec 19} {exitF : BitVec 26} {S : BitVec 64} {s : ArmState}
+    (h : AsmAt s S (slowStub panicF exitF)) (k : Nat) (ys : List ArmInst)
+    (hk : k + ys.length ≤ 59)
+    (hy : ∀ i (hi : i < ys.length), (slowStub panicF exitF)[k + i]'(by rw [slowStub_length]; omega) = ys[i]) :
+    AsmAt s (S + BitVec.ofNat 64 (4 * k)) ys :=
+  AsmAt.pick h k (by rw [slowStub_length]; exact hk) hy
+
+/-- `bad1` (word 50): X17 := a, then the exits. -/
+theorem bad1_path {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : BitVec 26}
+    {panicA exitA : BitVec 64} (F : StubFacts L S panicF exitF panicA exitA) {s : ArmState}
+    (hpc : read_pc s = S + BitVec.ofNat 64 (4 * 50)) {a i : Nat} (ha : a < 2 ^ 32)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a) (h14 : read_gpr 64 (X 14) s = BitVec.ofNat 64 i)
+    {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory} (hfix : Fixed target L s)
+    (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
+    ∃ m, 0 < m ∧ Segment target L s m ∧
+      AtExit target L (target.isa.run m s) (excExit i gas φ μ (excOf a)) := by
+  have herr := hfix.2.2.2.2.2.2
+  have hasm := stub_pick (F.code s hfix) 50 [lsrImm (X 17) (X 13) 0#6] (by decide)
+    (fun i hi => by simp at hi; subst hi; rfl)
+  have hw := regWrite_regStep s (X 17) (read_gpr 64 (X 13) s >>> (0#6 : BitVec 6).toNat)
+  rw [← exec_lsrImm _ _ _ _ (by decide) (by decide)] at hw
+  obtain ⟨T1, G1, O1⟩ := (STrack.start hpc).scratch hasm (by simp) herr (r := X 17) (by decide)
+    (by simpa using hw)
+  obtain ⟨fix1, regs1, mem1, gas1⟩ := keepS_inv T1.frame T1.keep hfix hregs hmem hgas
+  obtain ⟨m, hm0, segm, hatm⟩ := exc_path F (by rw [T1.pc, add4]) ha (by rw [G1, h13]; try simp)
+    (by rw [O1 _ (by decide), h14]) fix1 regs1 mem1 gas1
+  refine ⟨1 + m, by omega, ?_, by rw [Isa.run_add]; exact T1.run ▸ hatm⟩
+  refine (seg_straight T1.straight fun k hk => ?_).trans (T1.run ▸ segm)
+  rw [add4]; exact F.noexit _ (by omega)
+
+/-- `bad2` (words 47–49): X17 := (a + n − 1) mod 2^32, then the exits. -/
+theorem bad2_path {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : BitVec 26}
+    {panicA exitA : BitVec 64} (F : StubFacts L S panicF exitF panicA exitA) {s : ArmState}
+    (hpc : read_pc s = S + BitVec.ofNat 64 (4 * 47)) {a n i : Nat} (ha : a < 2 ^ 32) (hn0 : 1 ≤ n)
+    (hn : n ≤ 8)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a) (h16 : read_gpr 64 (X 16) s = BitVec.ofNat 64 n)
+    (h14 : read_gpr 64 (X 14) s = BitVec.ofNat 64 i)
+    {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory} (hfix : Fixed target L s)
+    (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
+    ∃ m, 0 < m ∧ Segment target L s m ∧
+      AtExit target L (target.isa.run m s) (excExit i gas φ μ (excOf ((a + n - 1) % 2 ^ 32))) := by
+  have herr := hfix.2.2.2.2.2.2
+  have hasm := stub_pick (F.code s hfix) 47 [addRegW (X 17) (X 13) (X 16), subImmW (X 17) (X 17) 1#12,
+    bImm (off26 49 51)] (by decide) (fun i hi => by
+      simp at hi; interval_cases i <;> rfl)
+  obtain ⟨T1, G1, O1⟩ := (STrack.start hpc).scratch hasm (by simp) herr (r := X 17) (by decide)
+    (by simpa using (exec_addRegW s (X 17) (X 13) (X 16) (by decide) (by decide) (by decide) ▸
+      regWrite_regStep s _ _))
+  obtain ⟨T2, G2, O2⟩ := T1.scratch hasm (by simp) herr (r := X 17) (by decide)
+    (by simpa using (exec_subImmW (stepi s) (X 17) (X 17) 1#12 (by decide) ▸
+      regWrite_regStep (stepi s) _ _))
+  have v17 : read_gpr 64 (X 17) (stepi (stepi s)) = BitVec.ofNat 64 ((a + n - 1) % 2 ^ 32) := by
+    rw [G2, read_gpr32, G1, read_gpr32, read_gpr32, h13, h16]
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, BitVec.toNat_sub]; omega
+  have hx3 : exec_inst [addRegW (X 17) (X 13) (X 16), subImmW (X 17) (X 17) 1#12,
+      bImm (off26 49 51)][2] (stepi (stepi s)) =
+      write_pc (S + BitVec.ofNat 64 (4 * 51)) (stepi (stepi s)) := by
+    show exec_inst (bImm (off26 49 51)) _ = _
+    rw [exec_bImm, T2.pc]
+    simp only [BitVec.add_assoc]
+    congr 2
+  obtain ⟨S3, P3, G3, K3⟩ := T2.jump hasm (by simp) herr hx3
+  obtain ⟨fix3, regs3, mem3, gas3⟩ := keepS_inv S3.frame K3 hfix hregs hmem hgas
+  obtain ⟨m, hm0, segm, hatm⟩ := exc_path F P3 (Nat.mod_lt _ (by decide)) (by rw [G3, v17])
+    (by rw [G3, O2 _ (by decide), O1 _ (by decide), h14]) fix3 regs3 mem3 gas3
+  refine ⟨3 + m, by omega, ?_, by rw [Isa.run_add]; exact S3.1 ▸ hatm⟩
+  refine (seg_straight S3 fun k hk => ?_).trans (S3.1 ▸ segm)
+  rw [add4]; exact F.noexit _ (by omega)
+
 end Recomp.Arm64.Mem
