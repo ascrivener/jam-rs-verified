@@ -13,6 +13,10 @@ import RecompArm64.Templates.MiscStubs
 import RecompArm64.Templates.MiscCharge
 import RecompArm64.Templates.MiscRust
 import RecompArm64.Templates.MiscCodeSub
+import RecompArm64.Templates.MemTemplate
+import RecompArm64.Templates.MemStub
+import RecompArm64.Templates.MemOK
+import RecompArm64.Templates.MemLink
 import RecompArm64.Templates.AluRust
 import RecompArm64.Stubs
 import RecompArm64.Templates.Control

@@ -9,6 +9,7 @@ import Spec.Recomp.Invocation
 import Spec.Recomp.Congr
 import Spec.Recomp.Walk
 import Spec.Recomp.AluBv
+import Spec.Recomp.Mem
 import Spec.Recomp.Control
 import Recomp.Toy.Witness
 
