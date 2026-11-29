@@ -271,6 +271,7 @@ theorem check_block (acc : Acc) (hn1 : acc.n ≠ 1) (hn : acc.n ≤ 8) (δ : Nat
     Straight s here 4 (target.isa.run 4 s) ∧ KeepsNonScratch s (target.isa.run 4 s) ∧
       Frame s (target.isa.run 4 s) ∧
       read_gpr 64 (X 13) (target.isa.run 4 s) = BitVec.ofNat 64 a ∧
+      read_gpr 64 (X 15) (target.isa.run 4 s) = read_gpr 64 (X 15) s ∧
       read_pc (target.isa.run 4 s) =
         if a % 4096 + (acc.n - 1) < 4096 then here + BitVec.ofNat 64 (4 * 4)
         else here + BitVec.ofNat 64 (4 * 3) + BitVec.ofNat 64 (4 * δ) := by
@@ -320,13 +321,15 @@ theorem check_block (acc : Acc) (hn1 : acc.n ≠ 1) (hn : acc.n ≤ 8) (δ : Nat
   · have hlt : ((a + (acc.n - 1)) ^^^ a) < 4096 := key.mpr hp
     simp only [hlt, if_true] at hx4
     obtain ⟨T4, G4⟩ := T3.fall hasm (by simp) herr (by simpa using hx4)
-    refine ⟨T4.straight, T4.keep, T4.frame, by rw [G4, G3, O2 _ (by decide), O1 _ (by decide), h13], ?_⟩
+    refine ⟨T4.straight, T4.keep, T4.frame, by rw [G4, G3, O2 _ (by decide), O1 _ (by decide), h13],
+      by rw [G4, G3, O2 _ (by decide), O1 _ (by decide)], ?_⟩
     rw [if_pos hp, T4.pc]
   · have hge : ¬ ((a + (acc.n - 1)) ^^^ a) < 4096 := fun h => hp (key.mp h)
     simp only [hge, if_false] at hx4
     obtain ⟨S4, P4, G4, F4⟩ := T3.jump hasm (by simp) herr (by simpa using hx4)
     refine ⟨S4, fun q hq => (G4 q).trans (T3.keep q hq), S4.frame,
-      by rw [G4, G3, O2 _ (by decide), O1 _ (by decide), h13], ?_⟩
+      by rw [G4, G3, O2 _ (by decide), O1 _ (by decide), h13],
+      by rw [G4, G3, O2 _ (by decide), O1 _ (by decide)], ?_⟩
     rw [if_neg hp, P4, T3.pc]
 
 /-! ## Block 3: the permission byte -/
@@ -361,6 +364,7 @@ theorem perm_block (acc : Acc) (δ : Nat) (hδ : δ < 2 ^ 18) {L : Layout} {μ :
     Straight s here m (target.isa.run m s) ∧ KeepsNonScratch s (target.isa.run m s) ∧
       Frame s (target.isa.run m s) ∧
       read_gpr 64 (X 13) (target.isa.run m s) = BitVec.ofNat 64 a ∧
+      read_gpr 64 (X 15) (target.isa.run m s) = read_gpr 64 (X 15) s ∧
       read_pc (target.isa.run m s) =
         if Spec.Pvm.accessible μ acc.w a then here + BitVec.ofNat 64 (4 * m)
         else here + BitVec.ofNat 64 (4 * (m - 1)) + BitVec.ofNat 64 (4 * δ) := by
@@ -394,6 +398,8 @@ theorem perm_block (acc : Acc) (δ : Nat) (hδ : δ < 2 ^ 18) {L : Layout} {μ :
     rw [T1.frame.2.1, this]
   have k13 : read_gpr 64 (X 13) (stepi (stepi s)) = BitVec.ofNat 64 a := by
     rw [O2 _ (by decide), O1 _ (by decide), h13]
+  have k15 : read_gpr 64 (X 15) (stepi (stepi s)) = read_gpr 64 (X 15) s := by
+    rw [O2 _ (by decide), O1 _ (by decide)]
   have hacc := accessible_permByte μ acc.w a
   rcases hw : acc.w
   · -- loads: CBZ W14
@@ -416,11 +422,12 @@ theorem perm_block (acc : Acc) (δ : Nat) (hδ : δ < 2 ^ 18) {L : Layout} {μ :
     by_cases hb : permByte (μ.pages.get? (a / 4096)) = 0#8
     · rw [if_pos (hz.mpr hb)] at hx3
       obtain ⟨S3, P3, G3, F3⟩ := T2.jump hasm (by simp [hc]) herr (by simpa [hc] using hx3)
-      refine ⟨S3, fun q hq => (G3 q).trans (T2.keep q hq), S3.frame, by rw [G3, k13], ?_⟩
+      refine ⟨S3, fun q hq => (G3 q).trans (T2.keep q hq), S3.frame, by rw [G3, k13],
+        by rw [G3, k15], ?_⟩
       rw [P3, T2.pc, if_neg (by simpa using hb)]
     · rw [if_neg (fun h => hb (hz.mp h))] at hx3
       obtain ⟨T3, G3⟩ := T2.fall hasm (by simp [hc]) herr (by simpa [hc] using hx3)
-      refine ⟨T3.straight, T3.keep, T3.frame, by rw [G3, k13], ?_⟩
+      refine ⟨T3.straight, T3.keep, T3.frame, by rw [G3, k13], by rw [G3, k15], ?_⟩
       rw [T3.pc, if_pos (by simpa using hb)]
   · -- stores: CMP X14, #2; B.NE
     have hc : permCode acc δ = [lsrImm (X 14) (X 13) 12#6, ldstReg 0#2 1#2 (X 14) permBaseReg (X 14),
@@ -452,11 +459,12 @@ theorem perm_block (acc : Acc) (δ : Nat) (hδ : δ < 2 ^ 18) {L : Layout} {μ :
     by_cases hb : permByte (μ.pages.get? (a / 4096)) = 2#8
     · simp only [hb, if_true] at hx4
       obtain ⟨T4, G4⟩ := T3.fall hasm (by simp [hc]) herr (by simpa [hc] using hx4)
-      refine ⟨T4.straight, T4.keep, T4.frame, by rw [G4, G3, k13], ?_⟩
+      refine ⟨T4.straight, T4.keep, T4.frame, by rw [G4, G3, k13], by rw [G4, G3, k15], ?_⟩
       rw [T4.pc, if_pos (by simpa using hb)]
     · simp only [hb, if_false] at hx4
       obtain ⟨S4, P4, G4, F4⟩ := T3.jump hasm (by simp [hc]) herr (by simpa [hc] using hx4)
-      refine ⟨S4, fun q hq => (G4 q).trans (T3.keep q hq), S4.frame, by rw [G4, G3, k13], ?_⟩
+      refine ⟨S4, fun q hq => (G4 q).trans (T3.keep q hq), S4.frame, by rw [G4, G3, k13],
+        by rw [G4, G3, k15], ?_⟩
       rw [P4, T3.pc, if_neg (by simpa using hb)]
 
 /-! ## Block 4: the native access, then `B end` -/

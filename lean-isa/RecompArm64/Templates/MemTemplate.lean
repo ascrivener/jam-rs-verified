@@ -31,6 +31,10 @@ theorem callCode_length (near : Bool) (x y : BitVec 64) :
     (callCode near x y).length = (callCode near 0 0).length := by
   cases near <;> simp [callCode, movConst]
 
+theorem add4_one (a : BitVec 64) (j : Nat) :
+    a + BitVec.ofNat 64 (4 * j) + 4#64 = a + BitVec.ofNat 64 (4 * (j + 1)) := by
+  rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp; omega
+
 theorem add4 (a : BitVec 64) (j k : Nat) :
     a + BitVec.ofNat 64 (4 * j) + BitVec.ofNat 64 (4 * k) = a + BitVec.ofNat 64 (4 * (j + k)) := by
   rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp; omega
@@ -309,5 +313,230 @@ theorem fast_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
       rw [hs2, read_pc_write_pc, Layout.entry, if_pos rfl, hend]
     · show read_gpr 64 gasReg _ = _
       rw [hg, D.high _ (by decide)]; exact hgas
+
+/-! ## The template, block by block -/
+
+theorem memCode_eq (near : Bool) (E : Nat → Bool → BitVec 64) (base : BitVec 64) (i : Nat)
+    (acc : Acc) :
+    memCode near E base i acc =
+      (valCode acc ++ addrCode acc) ++
+      (checkCode acc (fastLen acc - (preLen acc + (checkCode acc 0).length - 1)) ++
+       (permCode acc (fastLen acc - (preLen acc + (checkCode acc 0).length +
+          (permCode acc 0).length - 1)) ++
+        ([accessInst acc, bImm (BitVec.ofNat 26 (slowLen near acc + 1))] ++
+          slowCode near E base i acc))) := by
+  simp [memCode, slowCode, List.append_assoc]
+
+theorem memCode_length (near : Bool) (E : Nat → Bool → BitVec 64) (base : BitVec 64) (i : Nat)
+    (acc : Acc) : (memCode near E base i acc).length = fastLen acc + slowLen near acc := by
+  rw [memCode_eq]
+  simp only [List.length_append, checkCode_length, permCode_length, slowCode_length,
+    List.length_cons, List.length_nil]
+  unfold fastLen preLen; omega
+
+theorem fastLen_lt (acc : Acc) : fastLen acc < 64 := by
+  unfold fastLen preLen checkCode permCode valCode addrCode
+  split <;> split <;> (try split) <;> (try split) <;> simp [movConst]
+
+theorem check_len (acc : Acc) (h : acc.n ≠ 1) : (checkCode acc 0).length = 4 := by
+  simp [checkCode, h]
+
+theorem check_len1 (acc : Acc) (h : acc.n = 1) : (checkCode acc 0).length = 0 := by
+  simp [checkCode, h]
+
+/-- The page check, or nothing for one octet. -/
+theorem check_phase (acc : Acc) (hn : acc.n = 1 ∨ acc.n = 2 ∨ acc.n = 4 ∨ acc.n = 8) (δ : Nat)
+    (hδ : δ < 2 ^ 18) (hδ' : (checkCode acc 0).length = 4 → δ + 3 = (checkCode acc 0).length + δ - 1)
+    {s : ArmState} {here : BitVec 64} (hpc : read_pc s = here) (herr : read_err s = StateError.None)
+    (hasm : AsmAt s here (checkCode acc δ)) {a : Nat} (ha : a < 2 ^ 32)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a) :
+    let c := (checkCode acc 0).length
+    Straight s here c (target.isa.run c s) ∧ KeepsNonScratch s (target.isa.run c s) ∧
+      Frame s (target.isa.run c s) ∧
+      read_gpr 64 (X 13) (target.isa.run c s) = BitVec.ofNat 64 a ∧
+      read_gpr 64 (X 15) (target.isa.run c s) = read_gpr 64 (X 15) s ∧
+      read_pc (target.isa.run c s) =
+        if a % 4096 + (acc.n - 1) < 4096 then here + BitVec.ofNat 64 (4 * c)
+        else here + BitVec.ofNat 64 (4 * (c - 1 + δ)) := by
+  intro c
+  by_cases h1 : acc.n = 1
+  · have hc : c = 0 := check_len1 acc h1
+    rw [hc, show target.isa.run 0 s = s from rfl, if_pos (by omega)]
+    exact ⟨Straight.zero hpc, fun _ _ => rfl, Frame.refl s, h13, rfl, by simp [hpc]⟩
+  · have hc : c = 4 := check_len acc h1
+    obtain ⟨S, K, F, G, G15, P⟩ := check_block acc h1 (by rcases hn with h | h | h | h <;> omega) δ hδ
+      hpc herr hasm ha h13
+    rw [hc]
+    refine ⟨S, K, F, G, G15, ?_⟩
+    rw [P]; split
+    · rfl
+    · rw [add4]
+
+theorem keep_trans {s₁ s₂ s₃ : ArmState} (h₁ : KeepsNonScratch s₁ s₂) (h₂ : KeepsNonScratch s₂ s₃) :
+    KeepsNonScratch s₁ s₃ := fun q hq => (h₂ q hq).trans (h₁ q hq)
+
+/-- `AtPvm`'s facts survive a run that frames and keeps every non-scratch register. -/
+theorem inv_keep {L : Layout} {s s' : ArmState} {φ : PVM.Regs} {μ : PVM.Memory} {gas : UInt64}
+    (hF : Frame s s') (hK : KeepsNonScratch s s') (hfix : Fixed target L s)
+    (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
+    Fixed target L s' ∧ RegsRel target s' φ ∧ MemRel target L s' μ ∧
+      read_gpr 64 gasReg s' = gas.toBitVec :=
+  ⟨fixed_frame hF (fun r h1 _ => hK r (.inr (by omega))) hfix,
+    fun k => (hK _ (.inl (regMap_lt k))).trans (hregs k), memRel_frame hF hmem,
+    (hK gasReg (by decide)).trans hgas⟩
+
+/-! ## The obligation -/
+
+/-- **The memory templates meet `MemTemplateOK`**: for every one of jam-lean's 30 memory rows,
+    every context the compiler can produce and every state representing (ı, ϱ, ⊤, φ, μ), the
+    template ends exactly where jam-lean's Ψ₁ (gas stage passed) says, writing only the region
+    and the context block. -/
+theorem memTemplateOK (B : Backend) (slowEntry : Layout → Nat → Bool → BitVec 64) :
+    MemTemplateOK B slowEntry := by
+  intro L P i c hrow hctx hexit _hstubs _hout hd hcont hslow hi hfit s gas φ μ hasm _hsa hat
+  obtain ⟨acc, hacc⟩ := Option.isSome_iff_exists.mp hrow
+  have hci : c.i = i := hctx.1
+  have hcl : c.layout = L := hctx.2.1
+  set near := decide (L.code.length ≤ 2 ^ 20) with hnear
+  set base := L.entryL i with hbase
+  have hemit : emitMem slowEntry c = memCode near (slowEntry L) base i acc := by
+    simp [emitMem, hacc, hci, hcl, hnear, hbase]
+  rw [hemit] at hasm hexit hcont
+  have hdec : P.decode i = some c.ins := hctx.2.2.1
+  have hmrow : Spec.Pvm.isMemRow c.ins = true := by rw [← accOf_isSome, hacc]; rfl
+  have hterm : c.term = false := by
+    rw [hctx.2.2.2.1]; exact isTerminator_of_memRow P i hdec hmrow
+  have hcont' : c.contAddr = L.entryL (P.next i) := by
+    rw [hctx.2.2.2.2.1, hterm]; rfl
+  have hlen := memCode_length near (slowEntry L) base i acc
+  have hend : base + BitVec.ofNat 64 (4 * (fastLen acc + slowLen near acc)) =
+      L.entryL (P.next i) := by rw [← hlen, ← hcont, hcont']
+  obtain ⟨hfix, hpc, hgas, hregs, hmem⟩ := hat
+  replace hpc : read_pc s = base := hpc
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have hn := accOf_n hacc
+  have hf := fastLen_lt acc
+  rw [memCode_eq] at hasm
+  set Vb := valCode acc ++ addrCode acc
+  set Cb := checkCode acc (fastLen acc - (preLen acc + (checkCode acc 0).length - 1))
+  set Pb := permCode acc (fastLen acc - (preLen acc + (checkCode acc 0).length +
+    (permCode acc 0).length - 1))
+  set Ab := [accessInst acc, bImm (BitVec.ofNat 26 (slowLen near acc + 1))]
+  set Sb := slowCode near (slowEntry L) base i acc
+  set p := preLen acc
+  set cl := (checkCode acc 0).length
+  set ql := (permCode acc 0).length
+  set f := fastLen acc
+  have hfdef : f = p + cl + ql + 2 := rfl
+  have hql : 3 ≤ ql := by simp only [ql, permCode]; split <;> simp
+  have hex : ∀ k, k < f + slowLen near acc → base + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr :=
+    fun k hk => hexit k (by rw [hlen]; exact hk)
+  have hfitN : near = true → bFits (slowEntry L acc.n acc.w - callAt base acc) = true := by
+    intro hN; have := hfit acc hacc (by simpa [hnear] using hN)
+    rwa [hci] at this
+  -- block 1: the address
+  obtain ⟨T1, A1, V1⟩ := addr_block acc hpc herr
+    (by simpa using (AsmAt.sub hasm (pre := []) (ys := Vb) (post := Cb ++ (Pb ++ (Ab ++ Sb)))
+      (by simp))) hregs
+  set s1 := target.isa.run p s
+  set a := acc.addr φ % 2 ^ 32 with ha_def
+  have ha : a < 2 ^ 32 := Nat.mod_lt _ (by decide)
+  have hpc1 := T1.pc
+  -- block 2: the page check
+  have hasm2 : AsmAt s1 (base + BitVec.ofNat 64 (4 * p)) Cb := by
+    have := AsmAt.sub hasm (pre := Vb) (ys := Cb) (post := Pb ++ (Ab ++ Sb))
+      (by simp only [List.append_assoc])
+    exact AsmAt.of_frame T1.frame (by simpa [Vb, p, preLen] using this)
+  obtain ⟨S2, K2, F2, G2, X2, P2⟩ := check_phase acc hn (f - (p + cl - 1)) (by omega) (fun _ => by omega)
+    hpc1 (T1.err.trans herr) hasm2 ha A1
+  set s2 := target.isa.run cl s1
+  have hF2 : Frame s s2 := T1.frame.trans F2
+  have hK2 : KeepsNonScratch s s2 := keep_trans T1.keep K2
+  obtain ⟨fix2, regs2, mem2, gas2⟩ := inv_keep hF2 hK2 hfix hregs hmem hgas
+  have err2 : read_err s2 = StateError.None := hF2.2.2.trans herr
+  have seg12 : Segment target L s (p + cl) := by
+    refine (seg_straight T1.straight fun k hk => hex k (by omega)).trans ?_
+    exact seg_straight S2 fun k hk => by rw [add4]; exact hex _ (by omega)
+  have run12 : target.isa.run (p + cl) s = s2 := by rw [Isa.run_add]
+  have h15_2 : ∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) s2 = v.toBitVec := fun v hv => by
+    rw [X2]; exact V1 v hv
+  -- the slow tail from any state at the slow label
+  have slow : ∀ (k : Nat) (sx : ArmState), Segment target L s k → target.isa.run k s = sx →
+      Frame s sx → KeepsNonScratch s sx →
+      read_pc sx = base + BitVec.ofNat 64 (4 * f) →
+      read_gpr 64 (X 13) sx = BitVec.ofNat 64 a →
+      (∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) sx = v.toBitVec) →
+      ∃ n, 0 < n ∧ Segment target L s n ∧
+        InstrPost target L P i gas φ μ (target.isa.run n s) := by
+    intro k sx segk runk hFx hKx hpcx h13x h15x
+    obtain ⟨fixx, regsx, memx, gasx⟩ := inv_keep hFx hKx hfix hregs hmem hgas
+    have hasmS : AsmAt sx (base + BitVec.ofNat 64 (4 * f)) (slowCode near (slowEntry L) base i acc) := by
+      have := AsmAt.sub hasm (pre := Vb ++ (Cb ++ (Pb ++ Ab))) (ys := Sb) (post := [])
+        (by simp only [List.append_assoc, List.append_nil])
+      have h' := AsmAt.of_frame hFx this
+      simp only [Vb, Cb, Pb, Ab, List.length_append, checkCode_length, permCode_length,
+        List.length_cons, List.length_nil] at h'
+      convert h' using 3
+      simp only [f, fastLen, preLen]; omega
+    obtain ⟨n, hn0, segn, post⟩ := slow_tail hacc near (slowEntry L) base hslow hi hfitN hpcx hasmS
+      (fun k hk => hex _ (by omega)) hend fixx regsx memx gasx h13x h15x
+    exact ⟨k + n, by omega, segk.trans (runk ▸ segn),
+      by rw [Isa.run_add, runk]; exact instrPost_of_memPost hdec hacc post⟩
+  by_cases hpage : a % 4096 + (acc.n - 1) < 4096
+  · rw [if_pos hpage] at P2
+    rw [add4] at P2
+    -- block 3: the permission
+    have hasm3 : AsmAt s2 (base + BitVec.ofNat 64 (4 * (p + cl))) Pb := by
+      have := AsmAt.sub hasm (pre := Vb ++ Cb) (ys := Pb) (post := Ab ++ Sb)
+        (by simp only [List.append_assoc])
+      have h' := AsmAt.of_frame hF2 this
+      simp only [Vb, Cb, List.length_append, checkCode_length] at h'
+      convert h' using 3
+      simp only [p, cl, preLen]
+    obtain ⟨S3, K3, F3, G3, X3, P3⟩ := perm_block acc (f - (p + cl + ql - 1)) (by omega) P2 err2 hasm3
+      fix2 mem2 ha (by rw [G2])
+    rw [permCode_length] at S3 K3 F3 G3 X3 P3
+    set s3 := target.isa.run ql s2
+    have hF3 : Frame s s3 := hF2.trans F3
+    have hK3 : KeepsNonScratch s s3 := keep_trans hK2 K3
+    have seg3 : Segment target L s (p + cl + ql) :=
+      seg12.trans (run12 ▸ seg_straight S3 fun k hk => by rw [add4]; exact hex _ (by omega))
+    have run3 : target.isa.run (p + cl + ql) s = s3 := by rw [Isa.run_add, run12]
+    have h15_3 : ∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) s3 = v.toBitVec := fun v hv => by
+      rw [X3]; exact h15_2 v hv
+    by_cases hperm : Spec.Pvm.accessible μ acc.w a
+    · -- the fast path
+      rw [if_pos hperm, add4] at P3
+      obtain ⟨fix3, regs3, mem3, gas3⟩ := inv_keep hF3 hK3 hfix hregs hmem hgas
+      have hasm4 : AsmAt s3 (base + BitVec.ofNat 64 (4 * (p + cl + ql))) Ab := by
+        have := AsmAt.sub hasm (pre := Vb ++ (Cb ++ Pb)) (ys := Ab) (post := Sb)
+          (by simp only [List.append_assoc])
+        have h' := AsmAt.of_frame hF3 this
+        simp only [Vb, Cb, Pb, List.length_append, checkCode_length, permCode_length] at h'
+        convert h' using 3; simp only [p, preLen]; omega
+      have hexc : accessExc μ acc.w (acc.addr φ) acc.n = none := by
+        rw [accessExc_mod, accessExc_twoPage _ _ _ _ (by rcases hn with h | h | h | h <;> omega)
+          (by rcases hn with h | h | h | h <;> omega)]
+        rw [← ha_def, Nat.mod_eq_of_lt ha]
+        have h2 : Spec.Pvm.accessible μ acc.w ((a + acc.n - 1) % 2 ^ 32) =
+            Spec.Pvm.accessible μ acc.w a :=
+          Spec.Pvm.accessible_of_page μ acc.w (by omega)
+        rw [h2, hperm]; rfl
+      obtain ⟨n, hn0, segn, post⟩ := fast_tail hacc hd near P3 hasm4
+        (hex _ (by omega)) (by rw [add4_one]; exact hex _ (by omega))
+        (by rw [add4_one, add4, ← hend]; congr 2; omega) fix3 regs3 mem3 gas3
+        (by rw [G3]) (by omega) h15_3 hexc
+      exact ⟨p + cl + ql + n, by omega, seg3.trans (run3 ▸ segn),
+        by rw [Isa.run_add, run3]; exact instrPost_of_memPost hdec hacc post⟩
+    · -- permission denied: the slow path
+      rw [if_neg hperm, add4, add4] at P3
+      exact slow (p + cl + ql) s3 seg3 run3 hF3 hK3 (by rw [P3]; congr 2; omega)
+        (by rw [G3]) h15_3
+  · -- straddles a page or wraps: the slow path
+    rw [if_neg hpage, add4] at P2
+    exact slow (p + cl) s2 seg12 run12 hF2 hK2
+      (by rw [P2]; congr 2; have := check_len acc (by intro h; rw [h] at hpage; omega); omega)
+      G2 h15_2
 
 end Recomp.Arm64.Mem
