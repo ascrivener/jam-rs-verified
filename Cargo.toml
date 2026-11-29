@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/jam-account", "crates/jam-codec", "crates/jam-work", "crates/jam-collections", "crates/jam-crypto-field", "crates/jam-statistics", "crates/jam-ed25519", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie", "crates/jam-authorization", "crates/jam-recomp-rt", "crates/jam-assurances", "crates/jam-hash"]
+members = ["crates/jam-account", "crates/jam-codec", "crates/jam-work", "crates/jam-collections", "crates/jam-crypto-field", "crates/jam-statistics", "crates/jam-ed25519", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie", "crates/jam-authorization", "crates/jam-recomp-rt", "crates/jam-assurances", "crates/jam-hash", "crates/jam-reports"]
 
 [workspace.package]
 edition = "2021"
