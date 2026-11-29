@@ -70,13 +70,13 @@ def aluBody : PVM.Instr → List ArmInst
   | _ => []
 
 /-- The ALU template: the body, then continue at `contAddr`. -/
-def emitAlu (c : Ctx) : List ArmInst :=
-  let body := aluBody c.ins
-  body ++ gotoFrom (c.layout.entryL c.i + BitVec.ofNat 64 (4 * body.length)) c.contAddr
+def emitAlu (c : Ctx) : List ArmInst := aluBody c.ins
 
 /-! ## The generic ALU template theorem
 
-Every ALU row's template is a straight-line body that writes only `X0`–`X15`, then `gotoFrom`.
+Every ALU row's template is a straight-line body that writes only `X0`–`X15`. `alu_template` is
+stated with a `gotoFrom` tail for an arbitrary continuation; under the layout's contiguity fact
+(`hcont`) the tail is empty, and `emitAlu` is the body alone.
 `alu_template` turns a body lemma (`BodyOK`) and jam-lean's step (`hfree`, discharged per row
 from the `Spec` layer) into the template obligation. -/
 
@@ -340,7 +340,9 @@ theorem threeReg_template (op : PVM.ThreeRegOp)
     (hctx : CtxFor L (B.panicStub L) P i c) {s : ArmState} {gas : UInt64} {φ : PVM.Regs}
     {μ : PVM.Memory} (hasm : AsmAt s (L.entryL i) (emitAlu c))
     (hat : AtPvm target L s i gas true φ μ)
-    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hcont : c.term = false →
+      c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
   have hci : c.i = i := hctx.1
   have hcl : c.layout = L := hctx.2.1
@@ -350,7 +352,9 @@ theorem threeReg_template (op : PVM.ThreeRegOp)
   have hemit : emitAlu c = aluBody (.threeReg op a b d) ++
       gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * (aluBody (.threeReg op a b d)).length))
         c.contAddr := by
-    simp only [emitAlu, hins, hci, hcl]
+    have hc := hcont hterm
+    simp only [emitAlu, hins] at hc ⊢
+    rw [hc]; simp [gotoFrom]
   rw [hemit] at hasm hexit
   exact alu_template hctx hterm (hne a b d) (Spec.Pvm.freeStep_threeReg P i φ μ op a b d hdec)
     (hbody a b d φ) hasm hat hexit
@@ -854,17 +858,20 @@ def AluRows (ins : PVM.Instr) : Prop :=
     compiler can produce for a covered ALU row, and every state representing (ı, ϱ, ⊤, φ, μ)
     with `emitAlu c` at `entryL i`: within a segment, the model reaches `InstrPost`.
 
-    `hexit` (the template's addresses are not the return address) is the open interface point
-    (A) reported to @parent; it is discharged by the layout once the interface carries it. -/
+    `hexit` (none of the template's addresses is the return address) and `hcont` (a
+    non-terminator's successor is laid out right after it) come from the layout:
+    `templateOKOn_of_asm` derives them from `TemplateOK`'s hypotheses. -/
 theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c : Ctx}
     (hrows : AluRows c.ins) (hctx : CtxFor L (B.panicStub L) P i c) {s : ArmState}
     {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory} (hasm : AsmAt s (L.entryL i) (emitAlu c))
     (hat : AtPvm target L s i gas true φ μ)
-    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hcont : c.term = false →
+      c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
   obtain ⟨op, a, b, d, hop, hins⟩ := hrows
   simp only [threeRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
-  have go := fun hne hbody => threeReg_template op hne hbody a b d hins hctx hasm hat hexit
+  have go := fun hne hbody => threeReg_template op hne hbody a b d hins hctx hasm hat hexit hcont
   rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl
@@ -904,6 +911,7 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
 /-- **The ALU group's assembly-level obligation** for the rows covered so far, for every
     backend. With the encoder theorem, `templateOKOn_of_asm` turns it into `TemplateOKOn`. -/
 theorem alu_templateOKAsm (B : Backend) : TemplateOKAsmOn B AluRows emitAlu :=
-  fun _ _ _ _ hrows hctx hexit _ _ _ _ _ _ hasm _ hat => alu_rows_template hrows hctx hasm hat hexit
+  fun _ _ _ _ hrows hctx hexit _ _ hcont _ _ _ _ _ hasm _ hat =>
+    alu_rows_template hrows hctx hasm hat hexit hcont
 
 end Recomp.Arm64

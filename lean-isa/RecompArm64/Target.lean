@@ -130,6 +130,8 @@ def TemplateOKOn (B : Backend) (Rows : PVM.Instr → Prop) : Prop :=
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
     L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
     ExitOutsideCode L →
+    (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length) →
+    LayoutDisjoint L →
     ∀ s gas φ μ, target.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s)
@@ -142,6 +144,8 @@ def TemplateOKAsmOn (B : Backend) (Rows : PVM.Instr → Prop) (emit : Ctx → Li
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
     (∀ k, k < (emit c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
     L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
+    (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emit c).length)) →
+    LayoutDisjoint L →
     ∀ s gas φ μ, AsmAt s (L.entryL i) (emit c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s)
@@ -233,9 +237,10 @@ theorem templateOKOn_of_asm {E : Type} (lnsymOf : E → ArmInst) (encode : E →
     (B : Backend) (Rows : PVM.Instr → Prop) (emitAsm : Ctx → List E)
     (hemit : ∀ c, Rows c.ins → B.emitInstr c = ((emitAsm c).map encode).flatMap leBytes)
     (h : TemplateOKAsmOn B Rows (fun c => (emitAsm c).map lnsymOf)) : TemplateOKOn B Rows := by
-  intro L P i c hrows hctx hcode hstubs hx s gas φ μ hc hst hat
-  rw [hemit c hrows] at hcode hc
-  refine h L P i c hrows hctx (fun k hk => exitClear hcode hx k ?_) hstubs hx s gas φ μ
+  intro L P i c hrows hctx hcode hstubs hx hcont hdis s gas φ μ hc hst hat
+  rw [hemit c hrows] at hcode hc hcont
+  refine h L P i c hrows hctx (fun k hk => exitClear hcode hx k ?_) hstubs hx
+    (fun ht => by rw [hcont ht, length_flatMap_leBytes, List.length_map]; simp) hdis s gas φ μ
     (asmAt_of_codeAt lnsymOf encode henc hc) hst hat
   rw [length_flatMap_leBytes]; simp only [List.length_map] at hk ⊢; omega
 
