@@ -12,6 +12,16 @@ open Aeneas Aeneas.Std
 
 namespace Bridge
 
+/-- An entropy sequence (a Rust `&[u32]`) as jam-lean's `List Nat`. -/
+abbrev nats (r : Slice U32) : List Nat := r.val.map (·.val)
+
+/-- `nats` is injective: a `u32` is determined by its value, and a slice by its list. -/
+theorem nats_injective : Function.Injective nats := by
+  intro a b h
+  have hl : a.val = b.val :=
+    List.map_injective_iff.mpr (fun x y hxy => UScalar.eq_of_val_eq hxy) h
+  exact Slice.ext a b hl
+
 /-- Appending octet strings. -/
 theorem byteArr_append (a b : List U8) :
     byteArr (a ++ b) = byteArr a ++ byteArr b := by
