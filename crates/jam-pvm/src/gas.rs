@@ -1039,4 +1039,35 @@ mod tests {
     // The `max(c - 3, 1)` floor matters only for blocks whose simulation ends within 3 cycles;
     // none of the blocks above does (a one-cycle branch ends at cycle 4), so the floor is covered
     // by `block_cost_opt_spec`, not by these tests.
+
+    fn cell(e: CostExpr) -> String {
+        match e {
+            CostExpr::Const(n) => format!("C{n}"),
+            CostExpr::Overlap(a, b) => format!("O{a}:{b}"),
+            CostExpr::OverlapShift(a, b) => format!("S{a}:{b}"),
+            CostExpr::Memory => "M".to_string(),
+            CostExpr::Branch => "B".to_string(),
+        }
+    }
+
+    /// The whole cost table, every octet, against jam-lean's `PVM.costRow?` as written by
+    /// `scripts/gen-cost-table.lean` (`tests/data/cost_table.txt`). The proof
+    /// (`Refines.JamPvm.Gas.cost_row_spec`) checks the same; this lets `cargo test` (and
+    /// mutation testing) see every row.
+    #[test]
+    fn cost_table_matches_jam_lean() {
+        let data = include_str!("../tests/data/cost_table.txt");
+        let lines: Vec<&str> = data.lines().collect();
+        assert_eq!(lines.len(), 256);
+        for op in 0..=255u8 {
+            let out = match cost_row(op) {
+                None => "-".to_string(),
+                Some(r) => [r.cycles, r.decode_slots, r.alu, r.load, r.store, r.mul, r.div]
+                    .map(cell)
+                    .join(","),
+            };
+            assert_eq!(lines[op as usize], format!("{op} {out}"), "opcode {op}");
+        }
+    }
+
 }
