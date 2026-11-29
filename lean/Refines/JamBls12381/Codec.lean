@@ -508,4 +508,162 @@ theorem flag_beq (b m : U8) : (UInt8.ofNat b.val &&& UInt8.ofNat m.val == 0) = d
     have h2 : ((sbytes bs).length != 48) = true := by rw [hlen]; simp [h1]
     simp only [this, ↓reduceIte, h2, WP.spec_ok, OptAff]
 
+/-! ## G2 decoding -/
+
+theorem num_loop_spec (bs : Slice U8) (off : Usize) (buf : Std.Array U8 48#usize) (i : Usize)
+    (hi : i.val ≤ 48) (hb : off.val + 48 ≤ bs.length)
+    (hbuf : ∀ j < i.val, buf.val[j]! = bs.val[off.val + j]!) :
+    pairing.num_loop bs off buf i ⦃ r => r.val = (bs.val.drop off.val).take 48 ⦄ := by
+  unfold pairing.num_loop
+  split
+  · step as ⟨i1, hi1⟩
+    step as ⟨b, hb'⟩
+    step as ⟨o, ho⟩
+    step as ⟨i3, hi3⟩
+    apply num_loop_spec bs off o i3 (by scalar_tac) hb
+    intro j hj
+    rw [ho, Std.Array.set_val_eq]
+    by_cases hji : j = i.val
+    · subst hji
+      have : i.val < 48 := by scalar_tac
+      have h2 : off.val + i.val < bs.val.length := by simp at hb ⊢; omega
+      simp [hb', hi1, this]
+      rw [List.getElem?_eq_getElem h2]; rfl
+    · have := hbuf j (by scalar_tac)
+      simpa [List.getElem?_set, Ne.symm hji] using this
+  · simp only [WP.spec_ok]
+    apply List.ext_getElem (by simp at hb ⊢; omega)
+    intro j h1 h2
+    have := hbuf j (by simp at h1; scalar_tac)
+    rw [getElem!_pos buf.val j h1, getElem!_pos bs.val _ (by simp at h2 ⊢; omega)] at this
+    rw [this, List.getElem_take, List.getElem_drop]
+termination_by 48 - i.val
+decreasing_by scalar_decr_tac
+
+/-- `num`: the 48 octets at `off` as a number, the first masked to five bits if `mask`. -/
+@[step] theorem num_spec (bs : Slice U8) (off : Usize) (mask : Bool) (hb : off.val + 48 ≤ bs.length) :
+    pairing.num bs off mask ⦃ r =>
+      limbsVal r.val = beU8 ((if mask then bs.val[off.val]! &&& 31#u8 else bs.val[off.val]!) ::
+        (bs.val.drop (off.val + 1)).take 47) ⦄ := by
+  unfold pairing.num
+  step with num_loop_spec bs off (Std.Array.repeat 48#usize 0#u8) 0#usize (by simp) hb (by simp) as ⟨buf, hbuf⟩
+  cases mask
+  · simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+    step as ⟨s, hs⟩
+    step with limbs_from_be_spec 6#usize s 0#usize (by simp [hs]) as ⟨r, hr⟩
+    rw [hr, hs, Array.val_to_slice, hbuf, take48 bs off.val hb]
+    simp [List.take_take]
+  · simp only [↓reduceIte]
+    step as ⟨b, hb0⟩
+    step as ⟨b1, hb1⟩
+    step as ⟨buf2, hbuf2⟩
+    step as ⟨s, hs⟩
+    step with limbs_from_be_spec 6#usize s 0#usize (by simp [hs]) as ⟨r, hr⟩
+    have hb1' : b1 = b &&& 31#u8 := UScalar.eq_of_val_eq hb1
+    have hb0' : b = buf.val[0]! := by rw [hb0, getElem!_pos]
+    rw [hr, hs, Array.val_to_slice, hbuf2, Std.Array.set_val_eq, hb1', hb0', hbuf, take48 bs off.val hb]
+    simp [List.take_take]
+
+/-- A Rust optional G2 point and a jam-lean one agree. -/
+def OptG2 (o : Option pairing.G2) (v : Option JamCrypto.Pairing.G2) : Prop :=
+  match o, v with
+  | none, none => True
+  | some A, some a => G2Repr A a
+  | _, _ => False
+
+/-- **G2 decoding** (uncompressed, on the twist) equals jam-lean's `Pairing.G2.decode`. -/
+@[step] theorem g2_decode_spec (bs : Slice U8) :
+    pairing.g2_decode bs ⦃ o => OptG2 o (JamCrypto.Pairing.G2.decode (byteArr bs.val)) ⦄ := by
+  unfold pairing.g2_decode
+  rw [G2.g2_decode_eq, byteArr_size]
+  have hlen : bs.val.length = bs.length := rfl
+  by_cases h1 : bs.length = 192
+  · have : ¬ (Slice.len bs != 192#usize) = true := by simp; scalar_tac
+    simp only [this, Bool.false_eq_true, ↓reduceIte, hlen, h1, bne_self_eq_false]
+    step as ⟨b0, hb0⟩
+    have hg : ∀ k, k + 48 ≤ 192 → (byteArr bs.val).get! k = UInt8.ofNat bs.val[k]!.val := by
+      intro k hk; rw [byteArr_get _ _ (by omega), getElem!_pos]
+    have hb0' : bs.val[0]! = b0 := by rw [hb0, getElem!_pos]
+    rw [hg 0 (by omega), hg 48 (by omega), hg 96 (by omega), hg 144 (by omega), hb0']
+    step as ⟨i1, hi1⟩
+    have hi1' : i1 = b0 &&& 128#u8 := UScalar.eq_of_val_eq hi1
+    rw [show (0x80 : UInt8) = UInt8.ofNat (128#u8).val from rfl, flag_eq, ← hi1']
+    by_cases hc : (i1 != 0#u8) = true
+    · simp only [hc, ↓reduceIte, WP.spec_ok, OptG2]
+    · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+      step with num_spec bs 0#usize true (by simp; omega) as ⟨x1, hx1⟩
+      step with num_spec bs 48#usize false (by simp; omega) as ⟨x0, hx0⟩
+      step with num_spec bs 96#usize false (by simp; omega) as ⟨y1, hy1⟩
+      step with num_spec bs 144#usize false (by simp; omega) as ⟨y0, hy0⟩
+      have e1 : be48 (byteArr bs.val) 0 (UInt8.ofNat b0.val &&& 0x1f) = limbsVal x1.val := by
+        rw [show (0x1f : UInt8) = UInt8.ofNat (31#u8).val from rfl, ← u8_ofNat_and,
+          be48_byteArr bs _ _ (by omega), hx1, hb0']; rfl
+      have e2 : ∀ (k : Nat) (r : Std.Array U64 6#usize), k + 48 ≤ 192 →
+          limbsVal r.val = beU8 ((if false = true then bs.val[k]! &&& 31#u8 else bs.val[k]!) ::
+            (bs.val.drop (k + 1)).take 47) →
+          be48 (byteArr bs.val) k (UInt8.ofNat bs.val[k]!.val) = limbsVal r.val := by
+        intro k r hk hr
+        rw [be48_byteArr bs _ _ (by omega), hr]; rfl
+      rw [e1, e2 48 x0 (by norm_num) hx0, e2 96 y1 (by norm_num) hy1, e2 144 y0 (by norm_num) hy0]
+      step as ⟨i2, hi2⟩
+      have hi2' : i2 = b0 &&& 64#u8 := UScalar.eq_of_val_eq hi2
+      rw [show (0x40 : UInt8) = UInt8.ofNat (64#u8).val from rfl, flag_eq, ← hi2']
+      by_cases hc2 : (i2 != 0#u8) = true
+      · simp only [hc2, ↓reduceIte]
+        step as ⟨z0, hz0⟩
+        by_cases h0 : limbsVal x0.val = 0
+        · simp only [hz0, h0, decide_true, ↓reduceIte, beq_self_eq_true, Bool.true_and]
+          step as ⟨z1, hz1⟩
+          by_cases h1' : limbsVal x1.val = 0
+          · simp only [hz1, h1', decide_true, ↓reduceIte, beq_self_eq_true, Bool.true_and]
+            step as ⟨z2, hz2⟩
+            by_cases h2' : limbsVal y0.val = 0
+            · simp only [hz2, h2', decide_true, ↓reduceIte, beq_self_eq_true, Bool.true_and]
+              step as ⟨z3, hz3⟩
+              by_cases h3' : limbsVal y1.val = 0
+              · simp only [hz3, h3', decide_true, ↓reduceIte, beq_self_eq_true]
+                step with fq2_zero_spec as ⟨f, hf⟩
+                exact ⟨hf, hf, rfl⟩
+              · simp [hz3, h3', OptG2]
+            · simp [hz2, h2', OptG2]
+          · simp [hz1, h1', OptG2]
+        · simp [hz0, h0, OptG2]
+      · simp only [hc2, Bool.false_eq_true, ↓reduceIte]
+        step as ⟨c0, hc0⟩
+        by_cases k0 : limbsVal x0.val < JamCrypto.Fq.P
+        · simp only [hc0, k0, decide_true, ↓reduceIte]
+          step as ⟨c1, hc1⟩
+          by_cases k1 : limbsVal x1.val < JamCrypto.Fq.P
+          · simp only [hc1, k1, decide_true, ↓reduceIte]
+            step as ⟨c2, hc2'⟩
+            by_cases k2 : limbsVal y0.val < JamCrypto.Fq.P
+            · simp only [hc2', k2, decide_true, ↓reduceIte]
+              step as ⟨c3, hc3⟩
+              by_cases k3 : limbsVal y1.val < JamCrypto.Fq.P
+              · simp only [hc3, k3, decide_true, ↓reduceIte, not_le.mpr k0, not_le.mpr k1,
+                  not_le.mpr k2, not_le.mpr k3, decide_false, Bool.or_false, Bool.false_eq_true]
+                step with fq_from_int_spec x0 k0 as ⟨f, hf⟩
+                step with fq_from_int_spec x1 k1 as ⟨f1, hf1⟩
+                step with fq_from_int_spec y0 k2 as ⟨f2, hf2⟩
+                step with fq_from_int_spec y1 k3 as ⟨f3, hf3⟩
+                step with fq_from_u64_spec 4#u64 as ⟨f4, hf4⟩
+                step with fq_zero_spec as ⟨f5, hf5⟩
+                step with fq2_mul_xi_spec (X := ⟨f4, f5⟩) (x := ⟨4, 0⟩) ⟨hf4, hf5⟩ as ⟨b21, hb21⟩
+                step with fq2_sq_spec (X := ⟨f2, f3⟩) (x := ⟨limbsVal y0.val, limbsVal y1.val⟩) ⟨hf2, hf3⟩ as ⟨f6, hf6⟩
+                step with fq2_sq_spec (X := ⟨f, f1⟩) (x := ⟨limbsVal x0.val, limbsVal x1.val⟩) ⟨hf, hf1⟩ as ⟨f7, hf7⟩
+                step with fq2_mul_spec hf7 (Y := ⟨f, f1⟩) (y := ⟨limbsVal x0.val, limbsVal x1.val⟩) ⟨hf, hf1⟩ as ⟨f8, hf8⟩
+                step with fq2_add_spec hf8 hb21 as ⟨f9, hf9⟩
+                step with fq2_eq_spec hf6 hf9 as ⟨b4, hb4⟩
+                rw [← hb4]
+                split
+                · simp only [WP.spec_ok, OptG2]; exact ⟨⟨hf, hf1⟩, ⟨hf2, hf3⟩, rfl⟩
+                · simp only [WP.spec_ok, OptG2]
+              · simp [hc3, k3, OptG2, show JamCrypto.Fq.P ≤ limbsVal y1.val by omega]
+            · simp [hc2', k2, OptG2, show JamCrypto.Fq.P ≤ limbsVal y0.val by omega]
+          · simp [hc1, k1, OptG2, show JamCrypto.Fq.P ≤ limbsVal x1.val by omega]
+        · simp [hc0, k0, OptG2, show JamCrypto.Fq.P ≤ limbsVal x0.val by omega]
+  · have : (Slice.len bs != 192#usize) = true := by simp; scalar_tac
+    have h2 : (bs.val.length != 192) = true := by rw [hlen]; simpa using h1
+    simp only [this, ↓reduceIte, h2, WP.spec_ok, OptG2]
+
 end Refines.JamBls12381
