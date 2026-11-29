@@ -261,4 +261,110 @@ theorem offC_lt {i j : Nat} (T : Nat) (hij : i < j) (hv : (programOf prog).vInst
 theorem TT_le_offC (j : Nat) : TTof prog near ≤ offC prog (TTof prog near) (chSize near) j := by
   have := offC_mono prog (TTof prog near) (chSize near) (Nat.zero_le j); simpa [offC] using this
 
+
+/-! ## The theorem for a valid program -/
+
+/-- What the compiled module and its placement satisfy (the hypotheses of `layoutSpec_valid`). -/
+structure Compiled (p : ByteArray) (prog : jam_pvm.program.Program) (lay : compile.Layout)
+    (near : Bool) (m : module.Module) (b : Bases) : Prop where
+  hlay : LayOK prog lay near
+  parse : PVM.Blob.parse? p = some (programOf prog)
+  vblob : (programOf prog).vBlob = true
+  code : m.code.val.map (·.bv) =
+    bytesOf (okOr (templates.emit_stubs near) emptyVec) ++ Tall prog lay near ++ Call prog lay near
+  el : m.entry_l = lay.entry_l
+  ec : m.entry_c = lay.entry_c
+  stubs : m.stubs = stubsR
+  djump : m.djump.val.map (·.val) = (List.range prog.jump_table.length).map (fun k =>
+    djVal (programOf prog) (ELof prog near) (ECof prog near) stubsR.panic.val
+      (prog.jump_table.val.getD k 0#u32).val)
+  near : nearOf (place (moduleOf m) b) = near
+  bases : BasesOK (moduleOf m) b
+
+variable {p : ByteArray} {m : module.Module} {b : Bases}
+
+theorem Compiled.mEL (h : Compiled p prog lay near m b) : (moduleOf m).entryL = ELof prog near := by
+  simp [moduleOf, h.el, ← h.hlay.hl]
+
+theorem Compiled.mEC (h : Compiled p prog lay near m b) : (moduleOf m).entryC = ECof prog near := by
+  simp [moduleOf, h.ec, ← h.hlay.hc]
+
+theorem Compiled.mpanic (h : Compiled p prog lay near m b) : (moduleOf m).stubs.panic = panicOff := by
+  simp [moduleOf, stubsOf, h.stubs, panicOff, stubsR]
+
+theorem Compiled.entryL (h : Compiled p prog lay near m b) (k : Nat) :
+    (place (moduleOf m) b).entryL k = abs b ((ELof prog near).getD k panicOff) := by
+  simp only [place, h.mEL, h.mpanic]
+
+theorem Compiled.entryC (h : Compiled p prog lay near m b) (k : Nat) :
+    (place (moduleOf m) b).entryC k = abs b ((ECof prog near).getD k panicOff) := by
+  simp only [place, h.mEC, h.mpanic]
+
+theorem Compiled.entry (h : Compiled p prog lay near m b) (ch : Bool) (k : Nat) :
+    (place (moduleOf m) b).entry ch k =
+      abs b (entryVal (ELof prog near) (ECof prog near) ch k panicOff) := by
+  rw [entryVal_eq]; cases ch <;> simp [Layout.entry, h.entryL, h.entryC]
+
+theorem Compiled.codeEq (h : Compiled p prog lay near m b) : (place (moduleOf m) b).code =
+    bytesOf (okOr (templates.emit_stubs near) emptyVec) ++ Tall prog lay near ++ Call prog lay near := by
+  simp [place, moduleOf, h.code]
+
+theorem Compiled.codeLen (h : Compiled p prog lay near m b) : (place (moduleOf m) b).code.length =
+    offC prog (TTof prog near) (chSize near) prog.code.length := by
+  rw [h.codeEq]; exact h.hlay.code_len _ (by rw [bytesOf_length, emit_stubs_len])
+
+theorem Compiled.codeLen_lt (h : Compiled p prog lay near m b) :
+    offC prog (TTof prog near) (chSize near) prog.code.length < 2 ^ 50 := by
+  have h1 := offC_le prog (TTof prog near) (chSize near) prog.code.length
+  have h2 := offL_le prog near tStart prog.code.length
+  have h3 := (chSize_le near)
+  have h4 := stubsR_facts.2.2.2.2.2
+  have hn := h.hlay.hn
+  unfold TTof at *; simp only [maxLen] at *
+  have : chSize near * prog.code.length ≤ 4 * 65536 * 2 ^ 25 := Nat.mul_le_mul h3 hn
+  have : 4 * 65536 * prog.code.length ≤ 4 * 65536 * 2 ^ 25 := Nat.mul_le_mul_left _ hn
+  omega
+
+theorem Compiled.deblob (h : Compiled p prog lay near m b) (i : Nat) :
+    PVM.deblob p i = if (programOf prog).vInst i then some (programOf prog) else none := by
+  unfold PVM.deblob; rw [h.parse]; simp [h.vblob]
+
+theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
+    LayoutSpec (place (moduleOf m) b) arm64Backend p := by
+  obtain ⟨hcall, hp4, hplt, h4, hts4, htsb⟩ := stubsR_facts
+  have hZ := h.codeLen_lt
+  have hlen := h.codeLen
+  have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
+  have hts := tStart_le_offL (prog := prog) (near := near) prog.code.length
+  have hpanic : panicOff = stubsR.panic.val := rfl
+  have hpd := panicStub_eq b (moduleOf m) h.mpanic
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h.bases.2, h.bases.1⟩
+  · -- the stubs
+    have hst : arm64Backend.stubs (place (moduleOf m) b) =
+        bytesOf (okOr (templates.emit_stubs near) emptyVec) := by
+      show bytesOf (okOr (templates.emit_stubs (nearOf _)) emptyVec) = _; rw [h.near]
+    refine ⟨0, by simp [arm64Backend, place], ?_, ?_⟩
+    · rw [hst, h.codeEq]; simp
+    · rw [hst, h.codeEq, List.drop_zero, List.append_assoc, List.take_left]
+  · -- 4-aligned stub base
+    simp only [Layout.InCode, arm64Backend, place, BitVec.sub_self, BitVec.toNat_zero]
+    refine ⟨?_, by simp⟩
+    show 0 < (place (moduleOf m) b).code.length
+    rw [hlen]; unfold TTof at hTT ⊢; omega
+  · simp [place, arm64Backend, abs, moduleOf, stubsOf, h.stubs, hcall]
+  · -- invalid indices
+    intro i hi
+    rw [h.deblob] at hi
+    have hv : (programOf prog).vInst i = false := by
+      cases hv : (programOf prog).vInst i <;> simp_all
+    refine ⟨?_, ?_⟩
+    · rw [h.entryL, ELof_getD, hpd, h.mpanic]; simp [hv]
+    · rw [h.entryC, ECof_getD, hpd, h.mpanic]; simp [hv]
+  · -- valid indices
+    sorry
+  · -- the djump table
+    sorry
+  · -- distinct entries
+    sorry
+
 end Refines.JamRecompArm64.Lay
