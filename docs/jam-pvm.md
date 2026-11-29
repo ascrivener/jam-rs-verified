@@ -60,6 +60,9 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::control::follows_terminator` | `PVM.Program.followsTerminator` | `Refines.JamPvm.follows_terminator_spec` |
 | `jam_pvm::control::is_block_start`, `is_block_start_int` | `PVM.Program.isBlockStart`, `isBlockStartInt` ($\varpi$) | `Refines.JamPvm.is_block_start_spec`, `is_block_start_int_spec` |
 | `jam_pvm::control::block_start_of` | `PVM.Program.blockStartOf` ($\mathfrak{L}$) | `Refines.JamPvm.block_start_of_spec` |
+| `jam_pvm::exec::psi` | `PVM.psi` (Ψ, GP §A.1): status, index, gas, flag, registers, memory | `Refines.JamPvm.psi_spec` |
+| `jam_pvm::exec::step` | `PVM.Program.step` (Ψ₁, GP eqs. (A.7)–(A.10)) | `Refines.JamPvm.step_spec` |
+| (jam-lean only) | a Ψ₁ step ending in neither ▸, ∎ nor ☇ keeps φ, μ | `Spec.Pvm.step_exit_frame` |
 | `jam_pvm::exec::exec_reg` | `PVM.Program.exec` on every row with `isMemRow = false` (status via `statusOf`, pc, registers via `regsOf`, for every μ) | `Refines.JamPvm.exec_reg_spec` |
 | `jam_pvm::exec::reg_imm_branch_cond`, `two_reg_branch_cond` | `PVM.Exec.regImmBranchCond`, `twoRegBranchCond` | `Refines.JamPvm.reg_imm_branch_cond_spec`, `two_reg_branch_cond_spec` |
 | (jam-lean only) | non-memory rows leave μ unchanged, $\mathbf{r} = \mathbf{w} = []$ | `Spec.Pvm.exec_nonmem_frame`, `memoryException_nil` |
@@ -140,6 +143,33 @@ registers, for every memory μ: these rows do not read memory. `Spec.Pvm.exec_no
 jam-lean's result keeps μ and reads and writes nothing, so $\varepsilon^\mu = \blacktriangleright$
 (`memoryException_nil`). On a memory row `exec_reg` returns (☇, ı, φ), which Ψ₁ never uses (it
 dispatches those rows to `exec_mem`). Not proved here: gas, the charged flag, Ψ₁, Ψ.
+
+**Ψ₁ and Ψ.** `Refines.JamPvm.step_spec` (Ψ₁, GP eqs. (A.7)–(A.10)) states that `exec::step` returns
+`ok` and that its status, next index, gas, charged flag, registers and memory equal jam-lean's
+`Program.step`, component by component, and that it preserves `MemInv`. Its hypotheses are `hc`, `hi`,
+`hlen`, `h64` and `MemInv`.
+
+`Refines.JamPvm.psi_spec` (Ψ, GP §A.1) states that for every blob `p`, index, gas, charged flag,
+registers and memory, `exec::psi` returns `ok`, which means it terminates and does not panic. Every
+component of its result equals jam-lean's `PVM.psi (byteArray p) …`, and `MemInv` is preserved. Its
+only hypotheses are:
+- `h64`: `usize` has 64 bits;
+- `MemInv` of the input memory, which holds for every memory built through the API.
+
+`hc`, `hi` and `hlen` are discharged inside the proof, using `psi_bounds` and the 𝔳_inst check made
+before each step. `hm` is discharged inside `step_spec` by the dispatch on `exec_mem::is_mem_instr`.
+
+The Rust parses the blob and checks 𝔳_blob once, then checks 𝔳_inst before each step. jam-lean
+re-runs deblob at every step; the theorem shows the two agree. Termination is by well-founded
+recursion on jam-lean's measure `runMeasure`, via jam-lean's own `step_measure_lt`. So the fallback
+of jam-lean's `psi`, used only if the step bound ran out, is never involved.
+
+**What `psi_spec` does not prove:**
+- Ψ_H, the host-call loop: a host call is returned as ħ with its index, as Ψ specifies.
+- Ψ_M, the marshalling of arguments and results into memory.
+- Any host-call semantics.
+
+Gas follows jam-lean's model of ϱ^Δ (`block_cost`). A 64-bit target is assumed (`h64`).
 
 **ALU.** Each `Refines.JamPvmAlu.<op>_spec` has no hypotheses: for all `a b d : U64`, the function
 returns `ok r` with `r.val = Exec.threeRegAlu op a.val b.val d.val`, exactly (not just mod $2^{64}$).
