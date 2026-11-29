@@ -1,7 +1,7 @@
 # Binary-friendly Rust: rules for new code
 
-**Status:** draft for Adam's approval, from @parent's request of 2026-11-29. It is a doc only and
-changes no theorem.
+**Status:** adopted: cheap rules (Adam, 2026-11-29); costly rules deferred to the binary-proof spike.
+It is a doc only and changes no theorem.
 
 **Goal** (Adam, recorded in #82, `docs/HANDOFF.md`): prove the block-import binary itself. The plan
 has two steps:
@@ -18,7 +18,7 @@ since it is the same discipline.
 | Rule | Cost |
 |---|---|
 | No SIMD, no `core::arch`, no `#[target_feature]`, no inline `asm!`. | cheap |
-| Build with NEON and other optional features off (`-C target-feature=-neon,-fp-armv8` where the target allows it, or a soft-float target such as `aarch64-unknown-none-softfloat`), so LLVM cannot auto-vectorise and LNSym only needs the integer subset. | costly: slower hashing and bulk copies, and some std targets assume FP |
+| Build with NEON and other optional features off (`-C target-feature=-neon,-fp-armv8` where the target allows it, or a soft-float target such as `aarch64-unknown-none-softfloat`), so LLVM cannot auto-vectorise and LNSym only needs the integer subset. | costly (deferred): slower hashing and bulk copies, and some std targets assume FP |
 | No floating point in consensus code (none is needed; GP is integer-only). | cheap |
 | Integer widths fixed and explicit (`u8`…`u64`, `u128` only where GP needs it); `usize` only for indices. | cheap |
 
@@ -31,7 +31,7 @@ since it is the same discipline.
 | Overflow checks on in release (`overflow-checks = true`) so the binary's arithmetic matches Aeneas's checked model; use `wrapping_*`/`checked_*` where wrap or failure is meant. | cheap |
 | One panic handler, one allocation-failure handler, both `-> !` and tiny (abort). | cheap |
 | Allocation only through `Vec` (and our own collections built on it), in few, known places; no `Box<dyn …>`, `Rc`, `Arc`, `String` formatting in the core. Preallocate with known capacity where the size is known. | cheap for new code |
-| `#![no_std]` + `alloc` for the proved crates, with our own simple allocator (bump or size-class) whose binary we prove once. | costly: some crates use `std` today; the allocator is a new proved component |
+| `#![no_std]` + `alloc` for the proved crates, with our own simple allocator (bump or size-class) whose binary we prove once. | costly (deferred): some crates use `std` today; the allocator is a new proved component |
 
 ## 3. std/core items to avoid in proved code
 
@@ -43,7 +43,7 @@ since it is the same discipline.
 | Trait objects (`dyn`), function pointers | indirect calls break per-function proofs | cheap (generics with one instance are fine) |
 | Recursion, except bounded and simple | stack depth must be bounded and proved | cheap |
 | `memcpy`-heavy slice methods (`copy_from_slice`, `extend_from_slice`) on hot paths | they call compiler-builtins `memcpy`, which must then be proved once | cheap: prove one `memcpy` and allow it |
-| `sort`, `binary_search` from core | large and generic; write our own small ones (proved once) | costly only where performance matters |
+| `sort`, `binary_search` from core | large and generic; write our own small ones (proved once) | costly (deferred) only where performance matters |
 | Strings and UTF-8 handling | not needed by consensus | cheap |
 
 ## 4. Build configuration
@@ -66,7 +66,7 @@ since it is the same discipline.
 | Pass and return plain data (integers, slices, small structs); avoid large structs by value. | cheap |
 | No generic functions with many instantiations in the proved path; each instantiation is a separate binary function to prove. | cheap |
 | No `unsafe` in the proved crates (as today), except the allocator and `memcpy`, proved once. | cheap |
-| Crypto stays behind the trait (as today); the binary proof treats it as an external call with a stated contract. | cheap |
+| Crypto stays behind the trait for now. Adam's goal is proved crypto before any announcement, so it will not remain an external call in the final binary proof. | cheap |
 
 ## 6. What this does not decide
 
