@@ -17,6 +17,7 @@
 mod codec;
 mod pvm;
 mod shuffle;
+mod trie;
 
 use std::fmt::Write as _;
 use std::io::{self, BufWriter, Write};
@@ -56,5 +57,6 @@ fn main() -> io::Result<()> {
     codec::cases(&mut w, &mut rng, n)?;
     shuffle::cases(&mut w, &mut rng, n)?;
     pvm::cases(&mut w, &mut rng, n)?;
+    trie::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

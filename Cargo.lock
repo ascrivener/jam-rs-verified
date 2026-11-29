@@ -63,6 +63,7 @@ dependencies = [
  "jam-codec",
  "jam-pvm",
  "jam-shuffle",
+ "jam-trie",
 ]
 
 [[package]]
@@ -75,6 +76,10 @@ version = "0.0.0"
 dependencies = [
  "blake2",
 ]
+
+[[package]]
+name = "jam-trie"
+version = "0.0.0"
 
 [[package]]
 name = "jam-vectors"
