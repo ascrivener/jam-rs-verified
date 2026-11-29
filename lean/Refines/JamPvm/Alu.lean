@@ -1,11 +1,11 @@
 import Generated.JamPvm.Funs
-import Spec.JamPvmAlu
+import Spec.JamPvm.Alu
 
 /-! # The Rust register arithmetic refines jam-lean's (GP v0.8.1 §A.5)
 
 Each theorem: a function of `crates/jam-pvm/src/alu.rs`, as translated by Aeneas, returns without
 panicking (for every input) and computes `PVM.Exec.threeRegAlu op` of the operand values. The
-proofs use jam-lean only through `Spec/JamPvmAlu.lean`. -/
+proofs use jam-lean only through `Spec/JamPvm/Alu.lean`. -/
 
 open Aeneas Aeneas.Std Result PVM
 

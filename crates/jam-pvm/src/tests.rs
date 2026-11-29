@@ -1,4 +1,4 @@
-use super::*;
+use crate::operands::*;
 
 /// Paper formula for $\mathcal{X}_n$ over u128: $x + \lfloor x / 2^{8n-1} \rfloor (2^{64} - 2^{8n})$, with x reduced mod $2^{8n}$.
 fn sext_ref(n: usize, x: u64) -> u64 {
@@ -76,6 +76,7 @@ fn read_le_and_imm() {
 }
 
 mod decode {
+    use crate::decode::*;
     use crate::instr::*;
 
     fn dec(code: &[u8], mask: &[bool], i: usize) -> Option<Instr> {
@@ -197,7 +198,11 @@ mod alu64 {
         };
         assert_eq!(div_s_64(a, b), ds);
         assert_eq!(rem_u_64(a, b), if b == 0 { a } else { a % b });
-        let rs = if z(a) == -(1 << 63) && z(b) == -1 { 0 } else { zi(smod(z(a), z(b))) };
+        let rs = if z(a) == -(1 << 63) && z(b) == -1 {
+            0
+        } else {
+            zi(smod(z(a), z(b)))
+        };
         assert_eq!(rem_s_64(a, b), rs);
         let s = (b % 64) as u32;
         assert_eq!(shlo_l_64(a, b) as u128, (au << s) % m);
@@ -226,7 +231,18 @@ mod alu64 {
 
     #[test]
     fn matches_paper_formulas() {
-        let edge = [0u64, 1, 2, 63, 64, 65, 1 << 63, (1 << 63) - 1, u64::MAX, u64::MAX - 1];
+        let edge = [
+            0u64,
+            1,
+            2,
+            63,
+            64,
+            65,
+            1 << 63,
+            (1 << 63) - 1,
+            u64::MAX,
+            u64::MAX - 1,
+        ];
         for &a in &edge {
             for &b in &edge {
                 check(a, b, 0xdead_beef);
@@ -234,9 +250,13 @@ mod alu64 {
         }
         let mut x: u64 = 3;
         for _ in 0..20_000 {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let a = x >> (x % 61);
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             check(a, x, a ^ x);
         }
     }
