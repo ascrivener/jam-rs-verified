@@ -18,6 +18,7 @@ CRATES=(
   "crates/jam-codec:JamCodec:jam_codec"
   "crates/jam-shuffle:JamShuffle:jam_shuffle"
   "crates/jam-pvm:JamPvm:jam_pvm"
+  "crates/jam-trie:JamTrie:jam_trie"
 )
 
 BIN="$ROOT/tools/bin"
