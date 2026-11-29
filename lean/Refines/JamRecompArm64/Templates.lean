@@ -99,13 +99,14 @@ theorem charge_len_ok (near : Bool) :
     ∃ n, templates.misc.charge_len near = ok n ∧ n.val ≤ maxLen :=
   ⟨_, Misc.charge_len_eq near, by cases near <;> simp [maxLen]⟩
 /-- Long branch forms are never shorter. -/
-theorem charge_len_mono :
-    ∃ a b, templates.misc.charge_len true = ok a ∧ templates.misc.charge_len false = ok b ∧
-      a.val ≤ b.val :=
-  ⟨_, _, Misc.charge_len_eq true, Misc.charge_len_eq false, by simp⟩
-theorem charge_len_pos (near : Bool) :
-    ∃ n, templates.misc.charge_len near = ok n ∧ 0 < n.val :=
-  ⟨_, Misc.charge_len_eq near, by cases near <;> simp⟩
+theorem charge_len_mono (a b : Usize) (ha : templates.misc.charge_len true = ok a)
+    (hb : templates.misc.charge_len false = ok b) : a.val ≤ b.val := by
+  rw [Misc.charge_len_eq] at ha hb
+  rw [← Result.ok_injective ha, ← Result.ok_injective hb]; simp
+theorem charge_len_pos (near : Bool) (n : Usize) (hn : templates.misc.charge_len near = ok n) :
+    1 ≤ n.val := by
+  rw [Misc.charge_len_eq] at hn
+  rw [← Result.ok_injective hn]; cases near <;> simp
 theorem charge_emit_len (cost : U64) (cx : module.EmitCtx) (n : Usize)
     (hn : templates.misc.charge_len cx.near = ok n) :
     templates.misc.emit_charge cost cx ⦃ xs => xs.val.length = n.val ⦄ := by
@@ -122,6 +123,13 @@ theorem stubs_len_ok : ∃ n, templates.misc.stubs_len = ok n ∧ n.val ≤ maxL
 theorem stub_offsets_eq :
     templates.misc.stub_offsets = ok ⟨64#u64, 76#u64, 0#u64, 0#u64⟩ := rfl
 theorem stub_offsets_ok : ∃ s, templates.misc.stub_offsets = ok s := ⟨_, stub_offsets_eq⟩
+/-- The entry stub is first; the panic and exit stubs are 4-aligned and inside the stubs. -/
+theorem stub_offsets_in_range (s : module.StubOffsets) (n : Usize)
+    (hs : templates.misc.stub_offsets = ok s) (hn : templates.misc.stubs_len = ok n) :
+    s.call.val = 0 ∧ s.panic.val < 4 * n.val ∧ s.panic.val % 4 = 0 ∧
+      s.exit.val < 4 * n.val ∧ s.exit.val % 4 = 0 := by
+  rw [stub_offsets_eq] at hs; rw [Misc.stubs_len_eq] at hn
+  rw [← Result.ok_injective hs, ← Result.ok_injective hn]; simp
 theorem stubs_emit_len (near : Bool) (n : Usize) (hn : templates.misc.stubs_len = ok n) :
     templates.misc.emit_stubs near ⦃ xs => xs.val.length = n.val ⦄ := by
   rw [Misc.stubs_len_eq] at hn
