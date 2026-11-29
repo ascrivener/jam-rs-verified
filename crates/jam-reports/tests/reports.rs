@@ -176,8 +176,8 @@ fn two_cores_ok() {
 #[test]
 fn out_of_order_guarantee() {
     let i = input(6);
-    assert_eq!(err(run(&i, vec![guarantee(&i, 1, 2), guarantee(&i, 0, 1)])), ReportsError::OutOfOrderGuarantee);
-    assert_eq!(err(run(&i, vec![guarantee(&i, 0, 1), guarantee(&i, 0, 2)])), ReportsError::OutOfOrderGuarantee);
+    assert!(err(run(&i, vec![guarantee(&i, 1, 2), guarantee(&i, 0, 1)])) == ReportsError::OutOfOrderGuarantee);
+    assert!(err(run(&i, vec![guarantee(&i, 0, 1), guarantee(&i, 0, 2)])) == ReportsError::OutOfOrderGuarantee);
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn bad_core_index_count() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.core = 2;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadCoreIndex);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadCoreIndex);
 }
 
 /// The second core-index check, $r_c < |\kappa'| / 3$: with 2 validators $|\kappa'| / 3 = 0$, and
@@ -197,7 +197,7 @@ fn bad_core_index_validators() {
     let mut g = guarantee(&i, 0, 1);
     g.slot = 2;
     g.report.spec.erasure_shards = 2;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadCoreIndex);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadCoreIndex);
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn insufficient_guarantees() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.credential.pop();
-    assert_eq!(err(run(&i, vec![g])), ReportsError::InsufficientGuarantees);
+    assert!(err(run(&i, vec![g])) == ReportsError::InsufficientGuarantees);
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn not_sorted_or_unique_guarantors() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.credential.swap(0, 1);
-    assert_eq!(err(run(&i, vec![g])), ReportsError::NotSortedOrUniqueGuarantors);
+    assert!(err(run(&i, vec![g])) == ReportsError::NotSortedOrUniqueGuarantors);
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn future_report_slot() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.slot = 11;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::FutureReportSlot);
+    assert!(err(run(&i, vec![g])) == ReportsError::FutureReportSlot);
 }
 
 /// $\tau' = 10$, $\mathsf{R} = 4$: the earliest slot is $4 \cdot (2 - 1) = 4$.
@@ -230,7 +230,7 @@ fn report_epoch_before_last() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.slot = 3;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::ReportEpochBeforeLast);
+    assert!(err(run(&i, vec![g])) == ReportsError::ReportEpochBeforeLast);
 }
 
 #[test]
@@ -238,7 +238,7 @@ fn bad_validator_index() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.credential[1].validator = 6;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadValidatorIndex);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadValidatorIndex);
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn wrong_assignment() {
     let mut g = guarantee(&i, 0, 1);
     let other = assigned(&i, 1);
     g.credential[1] = cred(&i, *other.iter().find(|&&v| v > g.credential[0].validator).unwrap());
-    assert_eq!(err(run(&i, vec![g])), ReportsError::WrongAssignment);
+    assert!(err(run(&i, vec![g])) == ReportsError::WrongAssignment);
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn banned_validator() {
     let mut i = input(6);
     let g = guarantee(&i, 0, 1);
     i.offenders.insert(i.active_ed[g.credential[0].validator as usize]);
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BannedValidator);
+    assert!(err(run(&i, vec![g])) == ReportsError::BannedValidator);
 }
 
 #[test]
@@ -263,7 +263,7 @@ fn bad_signature() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.credential[0].signature[0] = 99;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadSignature);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadSignature);
 }
 
 #[test]
@@ -271,14 +271,14 @@ fn missing_work_results() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.digests.clear();
-    assert_eq!(err(run(&i, vec![g])), ReportsError::MissingWorkResults);
+    assert!(err(run(&i, vec![g])) == ReportsError::MissingWorkResults);
     let mut g = guarantee(&i, 0, 1);
     for _ in 0..4 {
         let mut d2 = report(0, 1).digests.remove(0);
         d2.gas_limit = 10;
         g.report.digests.push(d2);
     }
-    assert_eq!(err(run(&i, vec![g])), ReportsError::MissingWorkResults);
+    assert!(err(run(&i, vec![g])) == ReportsError::MissingWorkResults);
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn too_many_dependencies() {
         v.push([k + 30; 32]);
     }
     g.report.context.prerequisites = HashSet::from_sorted(v).unwrap();
-    assert_eq!(err(run(&i, vec![g])), ReportsError::TooManyDependencies);
+    assert!(err(run(&i, vec![g])) == ReportsError::TooManyDependencies);
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn work_report_too_big() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.auth_trace = vec![0; 999];
-    assert_eq!(err(run(&i, vec![g])), ReportsError::WorkReportTooBig);
+    assert!(err(run(&i, vec![g])) == ReportsError::WorkReportTooBig);
 }
 
 #[test]
@@ -306,7 +306,7 @@ fn bad_erasure_shards() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.spec.erasure_shards = 5;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadErasureShards);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadErasureShards);
 }
 
 #[test]
@@ -314,7 +314,7 @@ fn core_engaged() {
     let i = input(6);
     let mut r = rho();
     r[0] = Some(AvailAssignment { guarantee: guarantee(&i, 0, 9), time: 1 });
-    assert_eq!(err(run_with::<Yes>(&params(), &i, &delta(), r, vec![guarantee(&i, 0, 1)])), ReportsError::CoreEngaged);
+    assert!(err(run_with::<Yes>(&params(), &i, &delta(), r, vec![guarantee(&i, 0, 1)])) == ReportsError::CoreEngaged);
 }
 
 #[test]
@@ -322,7 +322,7 @@ fn core_unauthorized() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.authorizer_hash = [6; 32];
-    assert_eq!(err(run(&i, vec![g])), ReportsError::CoreUnauthorized);
+    assert!(err(run(&i, vec![g])) == ReportsError::CoreUnauthorized);
 }
 
 #[test]
@@ -330,7 +330,7 @@ fn bad_service_id() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.digests[0].service = 8;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadServiceId);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadServiceId);
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn service_item_gas_too_low() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.digests[0].gas_limit = 9;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::ServiceItemGasTooLow);
+    assert!(err(run(&i, vec![g])) == ReportsError::ServiceItemGasTooLow);
 }
 
 #[test]
@@ -346,7 +346,7 @@ fn work_report_gas_too_high() {
     let i = input(6);
     let mut p = params();
     p.report_acc_gas = 99;
-    assert_eq!(err(run_with::<Yes>(&p, &i, &delta(), rho(), vec![guarantee(&i, 0, 1)])), ReportsError::WorkReportGasTooHigh);
+    assert!(err(run_with::<Yes>(&p, &i, &delta(), rho(), vec![guarantee(&i, 0, 1)])) == ReportsError::WorkReportGasTooHigh);
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn refine_load_too_high() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.digests[0].gas_used = 1001;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::RefineLoadTooHigh);
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn bad_exports_count() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.spec.segment_count = 1;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadExportsCount);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadExportsCount);
 }
 
 #[test]
@@ -370,7 +370,7 @@ fn bundle_too_big() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.spec.bundle_length = 13904951;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BundleTooBig);
+    assert!(err(run(&i, vec![g])) == ReportsError::BundleTooBig);
 }
 
 #[test]
@@ -378,13 +378,13 @@ fn auth_gas_too_high() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.auth_gas_used = 1001;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::AuthGasTooHigh);
+    assert!(err(run(&i, vec![g])) == ReportsError::AuthGasTooHigh);
 }
 
 #[test]
 fn duplicate_package_in_extrinsic() {
     let i = input(6);
-    assert_eq!(err(run(&i, vec![guarantee(&i, 0, 1), guarantee(&i, 1, 1)])), ReportsError::DuplicatePackage);
+    assert!(err(run(&i, vec![guarantee(&i, 0, 1), guarantee(&i, 1, 1)])) == ReportsError::DuplicatePackage);
 }
 
 #[test]
@@ -392,7 +392,7 @@ fn anchor_not_recent() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.context.anchor_hash = [13; 32];
-    assert_eq!(err(run(&i, vec![g])), ReportsError::AnchorNotRecent);
+    assert!(err(run(&i, vec![g])) == ReportsError::AnchorNotRecent);
 }
 
 #[test]
@@ -400,7 +400,7 @@ fn bad_state_root() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.context.anchor_state_root = [13; 32];
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadStateRoot);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadStateRoot);
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn bad_beefy_mmr_root() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.context.anchor_acc_out_log = [13; 32];
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadBeefyMmrRoot);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadBeefyMmrRoot);
 }
 
 #[test]
@@ -416,7 +416,7 @@ fn bad_anchor_slot() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.context.anchor_slot = 8;
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadAnchorSlot);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadAnchorSlot);
 }
 
 #[test]
@@ -426,20 +426,20 @@ fn lookup_anchor_too_old() {
     p.max_lookup_anchor_age = 4;
     let mut g = guarantee(&i, 0, 1);
     g.report.context.lookup_anchor_slot = 5;
-    assert_eq!(err(run_with::<Yes>(&p, &i, &delta(), rho(), vec![g])), ReportsError::LookupAnchorNotRecent);
+    assert!(err(run_with::<Yes>(&p, &i, &delta(), rho(), vec![g])) == ReportsError::LookupAnchorNotRecent);
 }
 
 #[test]
 fn lookup_anchor_not_an_ancestor() {
     let i = input(6);
-    assert_eq!(err(run_with::<No>(&params(), &i, &delta(), rho(), vec![guarantee(&i, 0, 1)])), ReportsError::LookupAnchorNotRecent);
+    assert!(err(run_with::<No>(&params(), &i, &delta(), rho(), vec![guarantee(&i, 0, 1)])) == ReportsError::LookupAnchorNotRecent);
 }
 
 #[test]
 fn duplicate_package_known() {
     let mut i = input(6);
     i.known.insert([1; 32]);
-    assert_eq!(err(run(&i, vec![guarantee(&i, 0, 1)])), ReportsError::DuplicatePackage);
+    assert!(err(run(&i, vec![guarantee(&i, 0, 1)])) == ReportsError::DuplicatePackage);
 }
 
 #[test]
@@ -447,7 +447,7 @@ fn segment_root_lookup_invalid() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.segment_root_lookup = HashDict::from_sorted(vec![HashPair { key: [20; 32], value: [22; 32] }]).unwrap();
-    assert_eq!(err(run(&i, vec![g])), ReportsError::SegmentRootLookupInvalid);
+    assert!(err(run(&i, vec![g])) == ReportsError::SegmentRootLookupInvalid);
     // the recently reported pair, and one from the extrinsic itself, are accepted
     let mut g = guarantee(&i, 0, 1);
     g.report.segment_root_lookup = HashDict::from_sorted(vec![HashPair { key: [20; 32], value: [21; 32] }]).unwrap();
@@ -462,7 +462,7 @@ fn dependency_missing() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.context.prerequisites = HashSet::from_sorted(vec![[23; 32]]).unwrap();
-    assert_eq!(err(run(&i, vec![g])), ReportsError::DependencyMissing);
+    assert!(err(run(&i, vec![g])) == ReportsError::DependencyMissing);
     let mut g = guarantee(&i, 0, 1);
     g.report.context.prerequisites = HashSet::from_sorted(vec![[20; 32]]).unwrap();
     assert!(run(&i, vec![g]).is_ok());
@@ -473,5 +473,5 @@ fn bad_code_hash() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.digests[0].code_hash = [8; 32];
-    assert_eq!(err(run(&i, vec![g])), ReportsError::BadCodeHash);
+    assert!(err(run(&i, vec![g])) == ReportsError::BadCodeHash);
 }

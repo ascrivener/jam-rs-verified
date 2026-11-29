@@ -60,7 +60,7 @@ pub struct ReportsInput {
 }
 
 /// Why a guarantees extrinsic is invalid (jam-lean `ReportsError`, the vectors' names).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(PartialEq)]
 pub enum ReportsError {
     BadCoreIndex,
     FutureReportSlot,
@@ -170,8 +170,8 @@ fn check_credentials<E: EdVerify>(
         if v >= m.keys.len() {
             return Err(ReportsError::BadValidatorIndex);
         }
-        let core = if v < m.cores.len() { m.cores[v] } else { 0 };
-        if core != r.core as u64 {
+        let vcore = if v < m.cores.len() { m.cores[v] } else { 0 };
+        if vcore != r.core as u64 {
             return Err(ReportsError::WrongAssignment);
         }
         if (r.core as usize) >= i.active_ed.len() / 3 {

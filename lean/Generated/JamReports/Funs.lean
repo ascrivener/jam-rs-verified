@@ -481,36 +481,15 @@ def checks.check_anchor
     else ok (core.result.Result.Err ReportsError.BadStateRoot)
   else ok (core.result.Result.Err ReportsError.AnchorNotRecent)
 
-/-- [jam_reports::{impl core::clone::Clone for jam_reports::ReportsError}::clone]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:14
-    Visibility: public -/
-def ReportsError.Insts.CoreCloneClone.clone
-  (self : ReportsError) : Result ReportsError := do
-  ok self
-
-/-- Trait implementation: [jam_reports::{impl core::clone::Clone for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:14 -/
-@[reducible]
-def ReportsError.Insts.CoreCloneClone : core.clone.Clone ReportsError := {
-  clone := ReportsError.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_reports::{impl core::marker::Copy for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:16-63:20 -/
-@[reducible]
-def ReportsError.Insts.CoreMarkerCopy : core.marker.Copy ReportsError := {
-  cloneInst := ReportsError.Insts.CoreCloneClone
-}
-
 /-- Trait implementation: [jam_reports::{impl core::marker::StructuralPartialEq for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:22-63:31 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:18 -/
 @[reducible]
 def ReportsError.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq ReportsError := {
 }
 
 /-- [jam_reports::{impl core::cmp::PartialEq<jam_reports::ReportsError> for jam_reports::ReportsError}::eq]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:22-63:31
+    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:18
     Visibility: public -/
 def ReportsError.Insts.CoreCmpPartialEqReportsError.eq
   (self : ReportsError) (other : ReportsError) : Result Bool := do
@@ -519,162 +498,11 @@ def ReportsError.Insts.CoreCmpPartialEqReportsError.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [jam_reports::{impl core::cmp::PartialEq<jam_reports::ReportsError> for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:22-63:31 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:18 -/
 @[reducible]
 def ReportsError.Insts.CoreCmpPartialEqReportsError : core.cmp.PartialEq
   ReportsError ReportsError := {
   eq := ReportsError.Insts.CoreCmpPartialEqReportsError.eq
-}
-
-/-- Trait implementation: [jam_reports::{impl core::cmp::Eq for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:33-63:35 -/
-@[reducible]
-def ReportsError.Insts.CoreCmpEq : core.cmp.Eq ReportsError := {
-  partialEqInst := ReportsError.Insts.CoreCmpPartialEqReportsError
-}
-
-/-- [jam_reports::{impl core::fmt::Debug for jam_reports::ReportsError}::fmt]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:37-63:42
-    Visibility: public -/
-def ReportsError.Insts.CoreFmtDebug.fmt
-  (self : ReportsError) (f : core.fmt.Formatter) :
-  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
-  := do
-  match self with
-  | ReportsError.BadCoreIndex =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      0#usize
-  | ReportsError.FutureReportSlot =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      13#usize
-  | ReportsError.ReportEpochBeforeLast =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      30#usize
-  | ReportsError.InsufficientGuarantees =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      52#usize
-  | ReportsError.OutOfOrderGuarantee =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      75#usize
-  | ReportsError.NotSortedOrUniqueGuarantors =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      95#usize
-  | ReportsError.WrongAssignment =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      123#usize
-  | ReportsError.CoreEngaged =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      139#usize
-  | ReportsError.AnchorNotRecent =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      151#usize
-  | ReportsError.BadServiceId =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      167#usize
-  | ReportsError.BadCodeHash =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      180#usize
-  | ReportsError.DependencyMissing =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      192#usize
-  | ReportsError.DuplicatePackage =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      210#usize
-  | ReportsError.BadStateRoot =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      227#usize
-  | ReportsError.BadBeefyMmrRoot =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      240#usize
-  | ReportsError.CoreUnauthorized =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      256#usize
-  | ReportsError.BadValidatorIndex =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      273#usize
-  | ReportsError.WorkReportGasTooHigh =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      291#usize
-  | ReportsError.ServiceItemGasTooLow =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      312#usize
-  | ReportsError.TooManyDependencies =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      333#usize
-  | ReportsError.SegmentRootLookupInvalid =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      353#usize
-  | ReportsError.BadSignature =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      378#usize
-  | ReportsError.WorkReportTooBig =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      391#usize
-  | ReportsError.BannedValidator =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      408#usize
-  | ReportsError.LookupAnchorNotRecent =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      424#usize
-  | ReportsError.MissingWorkResults =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      446#usize
-  | ReportsError.BadAnchorSlot =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      465#usize
-  | ReportsError.BadErasureShards =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      479#usize
-  | ReportsError.RefineLoadTooHigh =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      496#usize
-  | ReportsError.BadExportsCount =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      514#usize
-  | ReportsError.BundleTooBig =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      530#usize
-  | ReportsError.AuthGasTooHigh =>
-    core.fmt.Formatter.debug_c_like_enum_write_str f (toStr
-      "BadCoreIndex FutureReportSlot ReportEpochBeforeLast InsufficientGuarantees OutOfOrderGuarantee NotSortedOrUniqueGuarantors WrongAssignment CoreEngaged AnchorNotRecent BadServiceId BadCodeHash DependencyMissing DuplicatePackage BadStateRoot BadBeefyMmrRoot CoreUnauthorized BadValidatorIndex WorkReportGasTooHigh ServiceItemGasTooLow TooManyDependencies SegmentRootLookupInvalid BadSignature WorkReportTooBig BannedValidator LookupAnchorNotRecent MissingWorkResults BadAnchorSlot BadErasureShards RefineLoadTooHigh BadExportsCount BundleTooBig AuthGasTooHigh")
-      543#usize
-
-/-- Trait implementation: [jam_reports::{impl core::fmt::Debug for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:37-63:42 -/
-@[reducible]
-def ReportsError.Insts.CoreFmtDebug : core.fmt.Debug ReportsError := {
-  fmt := ReportsError.Insts.CoreFmtDebug.fmt
 }
 
 /-- [jam_reports::X_GUARANTEE]
@@ -800,14 +628,14 @@ def check_credentials_loop
     then ok (core.result.Result.Err ReportsError.BadValidatorIndex)
     else
       let i3 := alloc.vec.Vec.len m.cores
-      let core ←
+      let vcore ←
         if v < i3
         then
           alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
             m.cores v
         else ok 0#u64
       let i4 ← lift (UScalar.cast .U64 r.core)
-      if core != i4
+      if vcore != i4
       then ok (core.result.Result.Err ReportsError.WrongAssignment)
       else
         let i5 ← lift (UScalar.cast .Usize r.core)
