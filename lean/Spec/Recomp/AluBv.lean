@@ -553,4 +553,40 @@ theorem row_signExtend16_bv :
 
 end two
 
+/-! ## `load_imm` (§A.5.6) and `load_imm_64` (§A.5.3) -/
+
+theorem freeStep_loadImm (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (a : RegIdx) (x : UInt64)
+    (h : P.decode i = some (.regImm .loadImm a x)) :
+    P.freeStep i ω μ = (.cont, P.next i, ω.set a (UInt64.ofNat x.toNat), μ) := by
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h rfl, exec_loadImm]
+
+theorem freeStep_loadImm64 (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (a : RegIdx)
+    (x : UInt64) (h : P.decode i = some (.regExtImm .loadImm64 a x)) :
+    P.freeStep i ω μ = (.cont, P.next i, ω.set a (UInt64.ofNat x.toNat), μ) := by
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h rfl, exec_loadImm64]
+
+theorem isTerminator_of_decode_loadImm (P : Program) (i : Nat) (a : RegIdx) (x : UInt64)
+    (h : P.decode i = some (.regImm .loadImm a x)) : isTerminator (P.zeta i) = false := by
+  have key : ∀ n, n < 256 → RegImmOp.ofOpcode? n = some .loadImm → isTerminator n = false := by
+    decide +kernel
+  apply key _ (zeta_lt P i)
+  cases hf : formatOf? (P.zeta i) with
+  | none => simp [Program.decode, hf] at h
+  | some f =>
+    cases f <;> simp [Program.decode, hf] at h
+    exact h.1
+
+theorem isTerminator_of_decode_loadImm64 (P : Program) (i : Nat) (a : RegIdx) (x : UInt64)
+    (h : P.decode i = some (.regExtImm .loadImm64 a x)) : isTerminator (P.zeta i) = false := by
+  have key : ∀ n, n < 256 → RegExtImmOp.ofOpcode? n = some .loadImm64 →
+      isTerminator n = false := by
+    decide +kernel
+  apply key _ (zeta_lt P i)
+  cases hf : formatOf? (P.zeta i) with
+  | none => simp [Program.decode, hf] at h
+  | some f =>
+    cases f <;> simp [Program.decode, hf] at h
+    obtain ⟨o, ho⟩ := h.1
+    cases o; exact ho
+
 end Spec.Pvm
