@@ -337,6 +337,36 @@ inductive exec.Status where
 | Fault : Std.U64 → exec.Status
 | Host : Std.U64 → exec.Status
 
+/-- [jam_pvm::memory::SortedMap]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
+    Visibility: public -/
+structure memory.SortedMap (V : Type _) where
+  entries : alloc.vec.Vec (Std.U32 × V)
+
+/-- [jam_pvm::memory::Access]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 75:0-78:1
+    Visibility: public -/
+@[discriminant isize]
+inductive memory.Access where
+| Read : memory.Access
+| Write : memory.Access
+
+/-- [jam_pvm::memory::Memory]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 82:0-85:1
+    Visibility: public -/
+structure memory.Memory where
+  bytes : memory.SortedMap Std.U8
+  pages : memory.SortedMap memory.Access
+
+/-- [jam_pvm::memory::MemCheck]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
+    Visibility: public -/
+@[discriminant isize]
+inductive memory.MemCheck where
+| Ok : memory.MemCheck
+| Panic : memory.MemCheck
+| Fault : Std.U64 → memory.MemCheck
+
 /-- [jam_pvm::program::Program]
     Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
     Visibility: public -/
