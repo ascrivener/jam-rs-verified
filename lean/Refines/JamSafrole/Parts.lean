@@ -215,4 +215,151 @@ decreasing_by scalar_decr_tac
     as ⟨x, hx⟩
   rw [hx, fallbackKeys_eq, hE]; rfl
 
+/-! ## The tickets extrinsic -/
+
+@[step] theorem max_attempts_spec (params : JAM.Params) (E : U32) (hE : params.epochLen = E.val)
+    (p : List JAM.ValidatorKey) (n : Usize) (hn : p.length = n.val) :
+    max_attempts E n ⦃ r => r.val = JAM.maxAttempts params p ⦄ := by
+  unfold max_attempts
+  rw [maxAttempts_eq, hE, hn]
+  split
+  · rename_i h0; simp only [WP.spec_ok]; simp [show n.val = 0 by scalar_tac]
+  · rename_i h0
+    split
+    · rename_i hE0; simp only [WP.spec_ok]; simp [show E.val = 0 by scalar_tac]
+    · rename_i hE0
+      have hn0 : n.val ≠ 0 := fun e => h0 (UScalar.eq_of_val_eq (by simpa using e))
+      have hE0' : E.val ≠ 0 := fun e => hE0 (UScalar.eq_of_val_eq (by simpa using e))
+      simp only [hn0, hE0', or_self, ↓reduceIte]
+      step as ⟨a, ha⟩
+      have haE : a.val = E.val := by
+        rw [ha, UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; simp; scalar_tac
+      step as ⟨b, hb⟩
+      step as ⟨c, hc⟩
+      step as ⟨d, hd⟩
+      have hdn : d.val = n.val := by
+        rw [hd, UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt
+        have h := n.hBounds
+        rcases System.Platform.numBits_eq with h' | h' <;>
+          simp only [UScalarTy.numBits, h'] at h <;> simp <;> omega
+      step as ⟨e, he⟩
+      have hec : e.val ≤ c.val := by rw [he]; exact Nat.div_le_self _ _
+      step as ⟨f, hf⟩
+      rw [hf, he, hdn, hc, hb, haE]
+
+theorem bad_attempt_loop_spec (ts : Slice jam_codec.TicketProof) (n : U64) (i : Usize) (hi : i.val ≤ ts.val.length) :
+    bad_attempt_loop ts n i ⦃ r => r = ((ts.val.drop i.val).map ticketProof).any (fun t => decide (t.attempt ≥ n.val)) ⦄ := by
+  unfold bad_attempt_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨tp, htp⟩
+    step as ⟨a, ha⟩
+    rw [List.drop_eq_getElem_cons (i := i.val) (by scalar_tac), List.map_cons, List.any_cons, ← htp]
+    have hav : a.val = tp.attempt.val := by rw [ha]; simp
+    split
+    · rename_i hge
+      simp only [WP.spec_ok]
+      have : (ticketProof tp).attempt ≥ n.val := by simp [ticketProof]; scalar_tac
+      simp [this]
+    · rename_i hge
+      step as ⟨i3, hi3⟩
+      step with bad_attempt_loop_spec ts n i3 (by scalar_tac) as ⟨r, hr⟩
+      have : ¬ (ticketProof tp).attempt ≥ n.val := by simp [ticketProof]; scalar_tac
+      rw [hr, hi3]; simp [this]
+  · simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by scalar_tac)]; rfl
+termination_by ts.val.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step] theorem bad_attempt_spec (ts : Slice jam_codec.TicketProof) (n : U64) :
+    bad_attempt ts n ⦃ r => r = (ts.val.map ticketProof).any (fun t => decide (t.attempt ≥ n.val)) ⦄ := by
+  unfold bad_attempt
+  step with bad_attempt_loop_spec ts n 0#usize (by simp) as ⟨r, hr⟩
+  simpa using hr
+
+theorem sbytes_empty : sbytes (Std.Array.to_slice (Std.Array.empty U8)) = [] := by
+  simp [sbytes, Std.Array.to_slice, Std.Array.empty]
+
+theorem sbytes_to_slice {n : Usize} (a : Std.Array U8 n) : sbytes (Std.Array.to_slice a) = alist a := by
+  simp [sbytes, alist_val, Std.Array.to_slice]
+
+theorem bad_proof_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+    (ts : Slice jam_codec.TicketProof) (root : Slice U8) (eta2 : Std.Array U8 32#usize) (i : Usize)
+    (hi : i.val ≤ ts.val.length) :
+    bad_proof_loop rinst ts root eta2 i ⦃ r => r = ((ts.val.drop i.val).map ticketProof).any (fun t =>
+      !c.bsRingVerify (sbytes root) (JAM.ticketContext (alist eta2) t.attempt) [] t.proof.toList) ⦄ := by
+  unfold bad_proof_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨tp, htp⟩
+    step as ⟨v, hv, hvl⟩
+    step as ⟨s1, hs1⟩
+    step as ⟨s2, hs2⟩
+    step with hR.2.1 root (alloc.vec.Vec.deref v) s1 s2 as ⟨b, hb⟩
+    rw [List.drop_eq_getElem_cons (i := i.val) (by scalar_tac), List.map_cons, List.any_cons, ← htp]
+    have hb' : b = c.bsRingVerify (sbytes root) (JAM.ticketContext (alist eta2) (ticketProof tp).attempt) []
+        (ticketProof tp).proof.toList := by
+      rw [hb, hs1, hs2, sbytes_empty, sbytes_to_slice]
+      congr 1
+      · simp only [ticketProof]; rw [← hv]; simp [sbytes, bytes, deref_val]
+    rw [← hb']
+    split
+    · rename_i hb1
+      step as ⟨i2, hi2⟩
+      step with bad_proof_loop_spec rinst c hR ts root eta2 i2 (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hi2]; simp [hb1]
+    · rename_i hb1
+      simp [show b = false by simpa using hb1]
+  · simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by scalar_tac)]; rfl
+termination_by ts.val.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step] theorem bad_proof_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+    (ts : Slice jam_codec.TicketProof) (root : Slice U8) (eta2 : Std.Array U8 32#usize) :
+    bad_proof rinst ts root eta2 ⦃ r => r = (ts.val.map ticketProof).any (fun t =>
+      !c.bsRingVerify (sbytes root) (JAM.ticketContext (alist eta2) t.attempt) [] t.proof.toList) ⦄ := by
+  unfold bad_proof
+  step with bad_proof_loop_spec rinst c hR ts root eta2 0#usize (by simp) as ⟨r, hr⟩
+  simpa using hr
+
+theorem new_tickets_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+    (ts : Slice jam_codec.TicketProof) (out : alloc.vec.Vec jam_codec.Ticket) (i : Usize)
+    (hi : i.val ≤ ts.val.length) (hout : out.val.length = i.val) :
+    new_tickets_loop rinst ts out i ⦃ r => r.val.map ticket = out.val.map ticket ++
+      ((ts.val.drop i.val).map ticketProof).map (fun t =>
+        ({ id := ⟨(c.bsRingOut t.proof.toList).toArray⟩, attempt := t.attempt } : JAM.Ticket)) ∧
+      r.val.length = ts.val.length ⦄ := by
+  unfold new_tickets_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨tp, htp⟩
+    step as ⟨s, hs⟩
+    step with hR.2.2 s as ⟨a, ha⟩
+    step as ⟨out1, hout1⟩
+    step as ⟨i2, hi2⟩
+    step with new_tickets_loop_spec rinst c hR ts out1 i2 (by scalar_tac) (by simp [hout1, hout, hi2]) as ⟨r, hr, hl⟩
+    refine ⟨?_, hl⟩
+    rw [hr, hout1, hi2, List.drop_eq_getElem_cons (i := i.val) (by scalar_tac), ← htp]
+    simp only [List.map_append, List.map_cons, List.map_nil, List.append_assoc, List.cons_append, List.nil_append]
+    congr 2
+    simp only [ticket, ticketProof, ablob_eq, ha, hs, sbytes_to_slice]
+    simp [alist]
+  · simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by scalar_tac)]; simp; scalar_tac
+termination_by ts.val.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step] theorem new_tickets_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+    (ts : Slice jam_codec.TicketProof) :
+    new_tickets rinst ts ⦃ r => r.val.map ticket = (ts.val.map ticketProof).map (fun t =>
+        ({ id := ⟨(c.bsRingOut t.proof.toList).toArray⟩, attempt := t.attempt } : JAM.Ticket)) ∧
+      r.val.length = ts.val.length ⦄ := by
+  unfold new_tickets
+  step with new_tickets_loop_spec rinst c hR ts (alloc.vec.Vec.new _) 0#usize (by simp) (by simp) as ⟨r, hr, hl⟩
+  exact ⟨by simpa using hr, hl⟩
+
 end Refines.JamSafrole
