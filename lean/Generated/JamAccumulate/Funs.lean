@@ -103,7 +103,7 @@ def ctx.Implications.Insts.CoreCloneClone : core.clone.Clone ctx.Implications
 }
 
 /-- [jam_accumulate::host::accumulate::tgt]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 19:0-25:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 22:0-28:1
     Visibility: public -/
 def host.accumulate.tgt (w : Std.U64) (s : Std.U32) : Result Std.U64 := do
   if w = core.num.U64.MAX
@@ -111,7 +111,7 @@ def host.accumulate.tgt (w : Std.U64) (s : Std.U32) : Result Std.U64 := do
   else ok w
 
 /-- [jam_accumulate::host::accumulate::may_modify]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 30:0-32:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 33:0-35:1
     Visibility: public -/
 def host.accumulate.may_modify
   (x : ctx.Implications) (d : Std.U32) : Result Bool := do
@@ -276,7 +276,7 @@ def host.general.FULL : Result Std.U64 := core.num.U64.MAX - 4#u64
 def host.general.NONE : Std.U64 := core.num.U64.MAX
 
 /-- [jam_accumulate::host::accumulate::write_checked]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 75:0-104:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 78:0-107:1 -/
 def host.accumulate.write_checked
   {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (x : ctx.Implications) (d : Std.U32) (k : Slice Std.U8) (v : Slice Std.U8) :
@@ -338,7 +338,7 @@ def host.accumulate.write_checked
          ok (old1, x)
 
 /-- [jam_accumulate::host::accumulate::host_write]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 44:0-72:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 47:0-75:1
     Visibility: public -/
 def host.accumulate.host_write
   {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
@@ -391,7 +391,7 @@ def host.accumulate.host_write
             { c with x := i2 })
 
 /-- [jam_accumulate::host::accumulate::host_checkpoint]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 109:0-118:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 112:0-121:1
     Visibility: public -/
 def host.accumulate.host_checkpoint
   (gas : Std.U64) (regs : Array Std.U64 13#usize) (c : ctx.AccCtx) :
@@ -412,7 +412,7 @@ def host.accumulate.host_checkpoint
 @[global_simps, irreducible] def host.general.OK : Std.U64 := 0#u64
 
 /-- [jam_accumulate::host::accumulate::host_yield]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 131:16-134:17
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 134:16-137:17
     Visibility: public -/
 @[rust_loop]
 def host.accumulate.host_yield_loop
@@ -430,7 +430,7 @@ def host.accumulate.host_yield_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::accumulate::host_yield]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 123:0-141:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 126:0-144:1
     Visibility: public -/
 def host.accumulate.host_yield
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
@@ -453,6 +453,1114 @@ def host.accumulate.host_yield
       ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
         { c with x := { c.x with yield_ := (some h1) } })
 
+/-- [jam_accumulate::host::accumulate::mul_gas]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 147:0-153:1
+    Visibility: public -/
+def host.accumulate.mul_gas
+  (k : Std.U64) (n : Std.U64) : Result (Option Std.U64) := do
+  if k != 0#u64
+  then
+    let i ← core.num.U64.MAX / k
+    if n > i
+    then ok none
+    else let i1 ← k * n
+         ok (some i1)
+  else let i ← k * n
+       ok (some i)
+
+/-- [jam_accumulate::host::accumulate::get_or_zero]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 156:0-162:1
+    Visibility: public -/
+def host.accumulate.get_or_zero
+  (v : Slice Std.U32) (i : Std.U64) : Result Std.U32 := do
+  let i1 := Slice.len v
+  let i2 ← lift (UScalar.cast .U64 i1)
+  if i < i2
+  then let i3 ← lift (UScalar.cast .Usize i)
+       Slice.index_usize v i3
+  else ok 0#u32
+
+/-- [jam_accumulate::host::accumulate::maps_equal]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 169:4-174:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.maps_equal_loop
+  (x : Slice (jam_collections.Entry Std.U32 Std.U64))
+  (y : Slice (jam_collections.Entry Std.U32 Std.U64)) (eq : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  if eq
+  then
+    let i1 := Slice.len x
+    if i < i1
+    then
+      let e ← Slice.index_usize x i
+      let e1 ← Slice.index_usize y i
+      let eq1 ←
+        if e.key != e1.key
+        then ok false
+        else if e.value != e1.value
+             then ok false
+             else ok eq
+      let i2 ← i + 1#usize
+      host.accumulate.maps_equal_loop x y eq1 i2
+    else ok eq
+  else ok eq
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::maps_equal]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 165:0-176:1
+    Visibility: public -/
+def host.accumulate.maps_equal
+  (a : jam_collections.SortedMap Std.U32 Std.U64)
+  (b : jam_collections.SortedMap Std.U32 Std.U64) :
+  Result Bool
+  := do
+  let x ← jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey a
+  let y ← jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey b
+  let i := Slice.len x
+  let i1 := Slice.len y
+  host.accumulate.maps_equal_loop x y (i = i1) 0#usize
+
+/-- [jam_accumulate::host::accumulate::assigners_ok]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 182:4-188:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.assigners_ok_loop
+  (fresh : Slice Std.U32) (old : Slice Std.U32) (cores : Std.U64)
+  (id : Std.U32) (good : Bool) (i : Std.U64) :
+  Result Bool
+  := do
+  if good
+  then
+    if i < cores
+    then
+      let o ← host.accumulate.get_or_zero old i
+      let i1 ← host.accumulate.get_or_zero fresh i
+      let good1 ←
+        if i1 != o
+        then if id != o
+             then ok false
+             else ok good
+        else ok good
+      let i2 ← i + 1#u64
+      host.accumulate.assigners_ok_loop fresh old cores id good1 i2
+    else ok good
+  else ok good
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::assigners_ok]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 179:0-190:1
+    Visibility: public -/
+@[reducible]
+def host.accumulate.assigners_ok
+  (fresh : Slice Std.U32) (old : Slice Std.U32) (cores : Std.U64)
+  (id : Std.U32) :
+  Result Bool
+  := do
+  host.accumulate.assigners_ok_loop fresh old cores id true 0#u64
+
+/-- [jam_accumulate::host::accumulate::decode_assigners]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 196:4-204:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.decode_assigners_loop
+  (b : Slice Std.U8) (old : Slice Std.U32) (cores : Std.U64)
+  (out : alloc.vec.Vec Std.U32) (i : Std.U64) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if i < cores
+  then
+    let i1 ← 4#u64 * i
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← jam_codec.decode_le b i2 4#usize
+    let x ← lift (UScalar.cast .U32 i3)
+    let out1 ←
+      if x = core.num.U32.MAX
+      then
+        do
+        let i4 ← host.accumulate.get_or_zero old i
+        alloc.vec.Vec.push out i4
+      else alloc.vec.Vec.push out x
+    let i4 ← i + 1#u64
+    host.accumulate.decode_assigners_loop b old cores out1 i4
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::decode_assigners]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 193:0-206:1
+    Visibility: public -/
+@[reducible]
+def host.accumulate.decode_assigners
+  (b : Slice Std.U8) (old : Slice Std.U32) (cores : Std.U64) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  host.accumulate.decode_assigners_loop b old cores (alloc.vec.Vec.new Std.U32)
+    0#u64
+
+/-- [jam_accumulate::host::accumulate::decode_always]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 213:4-218:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.decode_always_loop
+  (b : Slice Std.U8) (n : Std.U64)
+  (z : jam_collections.SortedMap Std.U32 Std.U64) (i : Std.U64) :
+  Result (jam_collections.SortedMap Std.U32 Std.U64)
+  := do
+  if i < n
+  then
+    let i1 ← 12#u64 * i
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← jam_codec.decode_le b i2 4#usize
+    let s ← lift (UScalar.cast .U32 i3)
+    let i4 ← i1 + 4#u64
+    let i5 ← lift (UScalar.cast .Usize i4)
+    let g ← jam_codec.decode_le b i5 8#usize
+    let z1 ←
+      jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey z s g
+    let i6 ← i + 1#u64
+    host.accumulate.decode_always_loop b n z1 i6
+  else ok z
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::decode_always]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 210:0-220:1
+    Visibility: public -/
+def host.accumulate.decode_always
+  (b : Slice Std.U8) (n : Std.U64) :
+  Result (jam_collections.SortedMap Std.U32 Std.U64)
+  := do
+  let z ←
+    jam_collections.SortedMap.empty Std.U64 jam_collections.U32.Insts.Jam_collectionsKey
+  host.accumulate.decode_always_loop b n z 0#u64
+
+/-- [jam_accumulate::host::accumulate::host_bless]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 229:0-284:1
+    Visibility: public -/
+def host.accumulate.host_bless
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (params : jam_work.Params)
+  (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M × ctx.AccCtx)
+  := do
+  let mw ← Array.index_usize regs 7#usize
+  let aw ← Array.index_usize regs 8#usize
+  let vw ← Array.index_usize regs 9#usize
+  let rw ← Array.index_usize regs 10#usize
+  let ow ← Array.index_usize regs 11#usize
+  let n ← Array.index_usize regs 12#usize
+  let cores ← lift (UScalar.cast .U64 params.core_count)
+  let o ← host.accumulate.mul_gas 20#u64 n
+  let o1 ← host.general.add_gas 422#u64 o
+  let o2 ← host.general.charge gas o1
+  match o2 with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
+  | some left =>
+    let m2 ←
+      if mw = core.num.U64.MAX
+      then ok (UScalar.cast .U64 c.x.state.manager)
+      else ok mw
+    let v2 ←
+      if vw = core.num.U64.MAX
+      then ok (UScalar.cast .U64 c.x.state.delegator)
+      else ok vw
+    let r2 ←
+      if rw = core.num.U64.MAX
+      then ok (UScalar.cast .U64 c.x.state.registrar)
+      else ok rw
+    if aw = core.num.U64.MAX
+    then
+      let assigners ←
+        alloc.vec.CloneVec.clone core.clone.CloneU32 c.x.state.assigners
+      if ow = core.num.U64.MAX
+      then
+        let z ←
+          jam_collections.SortedMap.Insts.CoreCloneClone.clone
+            jam_collections.U32.Insts.Jam_collectionsKey core.clone.CloneU64
+            c.x.state.always_acc
+        let allowed ←
+          if c.x.id = c.x.state.manager
+          then ok true
+          else
+            do
+            let i ← lift (UScalar.cast .U64 c.x.state.manager)
+            if m2 = i
+            then
+              let s := alloc.vec.Vec.deref assigners
+              let s1 := alloc.vec.Vec.deref c.x.state.assigners
+              let b ← host.accumulate.assigners_ok s s1 cores c.x.id
+              if b
+              then
+                let i1 ← lift (UScalar.cast .U64 c.x.state.delegator)
+                if v2 = i1
+                then
+                  let i2 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                  if r2 = i2
+                  then host.accumulate.maps_equal z c.x.state.always_acc
+                  else
+                    if c.x.id = c.x.state.registrar
+                    then host.accumulate.maps_equal z c.x.state.always_acc
+                    else ok false
+                else
+                  if c.x.id = c.x.state.delegator
+                  then
+                    let i2 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                    if r2 = i2
+                    then host.accumulate.maps_equal z c.x.state.always_acc
+                    else
+                      if c.x.id = c.x.state.registrar
+                      then host.accumulate.maps_equal z c.x.state.always_acc
+                      else ok false
+                  else ok false
+              else ok false
+            else ok false
+        if allowed
+        then
+          if ow != core.num.U64.MAX
+          then
+            let i ←
+              jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey z
+            let i1 ← lift (UScalar.cast .U64 i)
+            if i1 != n
+            then
+              let i2 ← host.general.HUH
+              let regs1 ← Array.update regs 7#usize i2
+              ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+            else
+              let i2 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+              if m2 > i2
+              then
+                let i3 ← host.general.WHO
+                let regs1 ← Array.update regs 7#usize i3
+                ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+              else
+                let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                if v2 > i3
+                then
+                  let i4 ← host.general.WHO
+                  let regs1 ← Array.update regs 7#usize i4
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                else
+                  let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                  if r2 > i4
+                  then
+                    let i5 ← host.general.WHO
+                    let regs1 ← Array.update regs 7#usize i5
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i5 ← lift (UScalar.cast .U32 m2)
+                    let i6 ← lift (UScalar.cast .U32 v2)
+                    let i7 ← lift (UScalar.cast .U32 r2)
+                    let regs1 ← Array.update regs 7#usize host.general.OK
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                      {
+                        c
+                          with
+                          x :=
+                            {
+                              c.x
+                                with
+                                state :=
+                                  {
+                                    c.x.state
+                                      with
+                                      manager := i5,
+                                      assigners,
+                                      delegator := i6,
+                                      registrar := i7,
+                                      always_acc := z
+                                  }
+                            }
+                      })
+          else
+            let i ← lift (UScalar.cast .U64 core.num.U32.MAX)
+            if m2 > i
+            then
+              let i1 ← host.general.WHO
+              let regs1 ← Array.update regs 7#usize i1
+              ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+            else
+              let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+              if v2 > i1
+              then
+                let i2 ← host.general.WHO
+                let regs1 ← Array.update regs 7#usize i2
+                ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+              else
+                let i2 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                if r2 > i2
+                then
+                  let i3 ← host.general.WHO
+                  let regs1 ← Array.update regs 7#usize i3
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                else
+                  let i3 ← lift (UScalar.cast .U32 m2)
+                  let i4 ← lift (UScalar.cast .U32 v2)
+                  let i5 ← lift (UScalar.cast .U32 r2)
+                  let regs1 ← Array.update regs 7#usize host.general.OK
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                    {
+                      c
+                        with
+                        x :=
+                          {
+                            c.x
+                              with
+                              state :=
+                                {
+                                  c.x.state
+                                    with
+                                    manager := i3,
+                                    assigners,
+                                    delegator := i4,
+                                    registrar := i5,
+                                    always_acc := z
+                                }
+                          }
+                    })
+        else
+          let i ← host.general.HUH
+          let regs1 ← Array.update regs 7#usize i
+          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+      else
+        let o3 ← host.accumulate.mul_gas 12#u64 n
+        match o3 with
+        | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+        | some len =>
+          let o4 ← host.general.read_mem jam_pvmmemMemInst m ow len
+          match o4 with
+          | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+          | some b =>
+            let s := alloc.vec.Vec.deref b
+            let z ← host.accumulate.decode_always s n
+            let allowed ←
+              if c.x.id = c.x.state.manager
+              then ok true
+              else
+                do
+                let i ← lift (UScalar.cast .U64 c.x.state.manager)
+                if m2 = i
+                then
+                  let s1 := alloc.vec.Vec.deref assigners
+                  let s2 := alloc.vec.Vec.deref c.x.state.assigners
+                  let b1 ← host.accumulate.assigners_ok s1 s2 cores c.x.id
+                  if b1
+                  then
+                    let i1 ← lift (UScalar.cast .U64 c.x.state.delegator)
+                    if v2 = i1
+                    then
+                      let i2 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                      if r2 = i2
+                      then host.accumulate.maps_equal z c.x.state.always_acc
+                      else
+                        if c.x.id = c.x.state.registrar
+                        then host.accumulate.maps_equal z c.x.state.always_acc
+                        else ok false
+                    else
+                      if c.x.id = c.x.state.delegator
+                      then
+                        let i2 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                        if r2 = i2
+                        then host.accumulate.maps_equal z c.x.state.always_acc
+                        else
+                          if c.x.id = c.x.state.registrar
+                          then
+                            host.accumulate.maps_equal z c.x.state.always_acc
+                          else ok false
+                      else ok false
+                  else ok false
+                else ok false
+            if allowed
+            then
+              if ow != core.num.U64.MAX
+              then
+                let i ←
+                  jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey z
+                let i1 ← lift (UScalar.cast .U64 i)
+                if i1 != n
+                then
+                  let i2 ← host.general.HUH
+                  let regs1 ← Array.update regs 7#usize i2
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                else
+                  let i2 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                  if m2 > i2
+                  then
+                    let i3 ← host.general.WHO
+                    let regs1 ← Array.update regs 7#usize i3
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                    if v2 > i3
+                    then
+                      let i4 ← host.general.WHO
+                      let regs1 ← Array.update regs 7#usize i4
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                    else
+                      let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                      if r2 > i4
+                      then
+                        let i5 ← host.general.WHO
+                        let regs1 ← Array.update regs 7#usize i5
+                        ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                      else
+                        let i5 ← lift (UScalar.cast .U32 m2)
+                        let i6 ← lift (UScalar.cast .U32 v2)
+                        let i7 ← lift (UScalar.cast .U32 r2)
+                        let regs1 ← Array.update regs 7#usize host.general.OK
+                        ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                          {
+                            c
+                              with
+                              x :=
+                                {
+                                  c.x
+                                    with
+                                    state :=
+                                      {
+                                        c.x.state
+                                          with
+                                          manager := i5,
+                                          assigners,
+                                          delegator := i6,
+                                          registrar := i7,
+                                          always_acc := z
+                                      }
+                                }
+                          })
+              else
+                let i ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                if m2 > i
+                then
+                  let i1 ← host.general.WHO
+                  let regs1 ← Array.update regs 7#usize i1
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                else
+                  let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                  if v2 > i1
+                  then
+                    let i2 ← host.general.WHO
+                    let regs1 ← Array.update regs 7#usize i2
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i2 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                    if r2 > i2
+                    then
+                      let i3 ← host.general.WHO
+                      let regs1 ← Array.update regs 7#usize i3
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                    else
+                      let i3 ← lift (UScalar.cast .U32 m2)
+                      let i4 ← lift (UScalar.cast .U32 v2)
+                      let i5 ← lift (UScalar.cast .U32 r2)
+                      let regs1 ← Array.update regs 7#usize host.general.OK
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                        {
+                          c
+                            with
+                            x :=
+                              {
+                                c.x
+                                  with
+                                  state :=
+                                    {
+                                      c.x.state
+                                        with
+                                        manager := i3,
+                                        assigners,
+                                        delegator := i4,
+                                        registrar := i5,
+                                        always_acc := z
+                                    }
+                              }
+                        })
+            else
+              let i ← host.general.HUH
+              let regs1 ← Array.update regs 7#usize i
+              ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+    else
+      let i ← 4#u64 * cores
+      let o3 ← host.general.read_mem jam_pvmmemMemInst m aw i
+      match o3 with
+      | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+      | some b =>
+        let s := alloc.vec.Vec.deref b
+        let s1 := alloc.vec.Vec.deref c.x.state.assigners
+        let assigners ← host.accumulate.decode_assigners s s1 cores
+        if ow = core.num.U64.MAX
+        then
+          let z ←
+            jam_collections.SortedMap.Insts.CoreCloneClone.clone
+              jam_collections.U32.Insts.Jam_collectionsKey core.clone.CloneU64
+              c.x.state.always_acc
+          let allowed ←
+            if c.x.id = c.x.state.manager
+            then ok true
+            else
+              do
+              let i1 ← lift (UScalar.cast .U64 c.x.state.manager)
+              if m2 = i1
+              then
+                let s2 := alloc.vec.Vec.deref assigners
+                let s3 := alloc.vec.Vec.deref c.x.state.assigners
+                let b1 ← host.accumulate.assigners_ok s2 s3 cores c.x.id
+                if b1
+                then
+                  let i2 ← lift (UScalar.cast .U64 c.x.state.delegator)
+                  if v2 = i2
+                  then
+                    let i3 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                    if r2 = i3
+                    then host.accumulate.maps_equal z c.x.state.always_acc
+                    else
+                      if c.x.id = c.x.state.registrar
+                      then host.accumulate.maps_equal z c.x.state.always_acc
+                      else ok false
+                  else
+                    if c.x.id = c.x.state.delegator
+                    then
+                      let i3 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                      if r2 = i3
+                      then host.accumulate.maps_equal z c.x.state.always_acc
+                      else
+                        if c.x.id = c.x.state.registrar
+                        then host.accumulate.maps_equal z c.x.state.always_acc
+                        else ok false
+                    else ok false
+                else ok false
+              else ok false
+          if allowed
+          then
+            if ow != core.num.U64.MAX
+            then
+              let i1 ←
+                jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey z
+              let i2 ← lift (UScalar.cast .U64 i1)
+              if i2 != n
+              then
+                let i3 ← host.general.HUH
+                let regs1 ← Array.update regs 7#usize i3
+                ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+              else
+                let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                if m2 > i3
+                then
+                  let i4 ← host.general.WHO
+                  let regs1 ← Array.update regs 7#usize i4
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                else
+                  let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                  if v2 > i4
+                  then
+                    let i5 ← host.general.WHO
+                    let regs1 ← Array.update regs 7#usize i5
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i5 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                    if r2 > i5
+                    then
+                      let i6 ← host.general.WHO
+                      let regs1 ← Array.update regs 7#usize i6
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                    else
+                      let i6 ← lift (UScalar.cast .U32 m2)
+                      let i7 ← lift (UScalar.cast .U32 v2)
+                      let i8 ← lift (UScalar.cast .U32 r2)
+                      let regs1 ← Array.update regs 7#usize host.general.OK
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                        {
+                          c
+                            with
+                            x :=
+                              {
+                                c.x
+                                  with
+                                  state :=
+                                    {
+                                      c.x.state
+                                        with
+                                        manager := i6,
+                                        assigners,
+                                        delegator := i7,
+                                        registrar := i8,
+                                        always_acc := z
+                                    }
+                              }
+                        })
+            else
+              let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+              if m2 > i1
+              then
+                let i2 ← host.general.WHO
+                let regs1 ← Array.update regs 7#usize i2
+                ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+              else
+                let i2 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                if v2 > i2
+                then
+                  let i3 ← host.general.WHO
+                  let regs1 ← Array.update regs 7#usize i3
+                  ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                else
+                  let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                  if r2 > i3
+                  then
+                    let i4 ← host.general.WHO
+                    let regs1 ← Array.update regs 7#usize i4
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i4 ← lift (UScalar.cast .U32 m2)
+                    let i5 ← lift (UScalar.cast .U32 v2)
+                    let i6 ← lift (UScalar.cast .U32 r2)
+                    let regs1 ← Array.update regs 7#usize host.general.OK
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                      {
+                        c
+                          with
+                          x :=
+                            {
+                              c.x
+                                with
+                                state :=
+                                  {
+                                    c.x.state
+                                      with
+                                      manager := i4,
+                                      assigners,
+                                      delegator := i5,
+                                      registrar := i6,
+                                      always_acc := z
+                                  }
+                            }
+                      })
+          else
+            let i1 ← host.general.HUH
+            let regs1 ← Array.update regs 7#usize i1
+            ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+        else
+          let o4 ← host.accumulate.mul_gas 12#u64 n
+          match o4 with
+          | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+          | some len =>
+            let o5 ← host.general.read_mem jam_pvmmemMemInst m ow len
+            match o5 with
+            | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+            | some b1 =>
+              let s2 := alloc.vec.Vec.deref b1
+              let z ← host.accumulate.decode_always s2 n
+              let allowed ←
+                if c.x.id = c.x.state.manager
+                then ok true
+                else
+                  do
+                  let i1 ← lift (UScalar.cast .U64 c.x.state.manager)
+                  if m2 = i1
+                  then
+                    let s3 := alloc.vec.Vec.deref assigners
+                    let s4 := alloc.vec.Vec.deref c.x.state.assigners
+                    let b2 ← host.accumulate.assigners_ok s3 s4 cores c.x.id
+                    if b2
+                    then
+                      let i2 ← lift (UScalar.cast .U64 c.x.state.delegator)
+                      if v2 = i2
+                      then
+                        let i3 ← lift (UScalar.cast .U64 c.x.state.registrar)
+                        if r2 = i3
+                        then host.accumulate.maps_equal z c.x.state.always_acc
+                        else
+                          if c.x.id = c.x.state.registrar
+                          then
+                            host.accumulate.maps_equal z c.x.state.always_acc
+                          else ok false
+                      else
+                        if c.x.id = c.x.state.delegator
+                        then
+                          let i3 ←
+                            lift (UScalar.cast .U64 c.x.state.registrar)
+                          if r2 = i3
+                          then
+                            host.accumulate.maps_equal z c.x.state.always_acc
+                          else
+                            if c.x.id = c.x.state.registrar
+                            then
+                              host.accumulate.maps_equal z c.x.state.always_acc
+                            else ok false
+                        else ok false
+                    else ok false
+                  else ok false
+              if allowed
+              then
+                if ow != core.num.U64.MAX
+                then
+                  let i1 ←
+                    jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey
+                      z
+                  let i2 ← lift (UScalar.cast .U64 i1)
+                  if i2 != n
+                  then
+                    let i3 ← host.general.HUH
+                    let regs1 ← Array.update regs 7#usize i3
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                    if m2 > i3
+                    then
+                      let i4 ← host.general.WHO
+                      let regs1 ← Array.update regs 7#usize i4
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                    else
+                      let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                      if v2 > i4
+                      then
+                        let i5 ← host.general.WHO
+                        let regs1 ← Array.update regs 7#usize i5
+                        ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                      else
+                        let i5 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                        if r2 > i5
+                        then
+                          let i6 ← host.general.WHO
+                          let regs1 ← Array.update regs 7#usize i6
+                          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                            c)
+                        else
+                          let i6 ← lift (UScalar.cast .U32 m2)
+                          let i7 ← lift (UScalar.cast .U32 v2)
+                          let i8 ← lift (UScalar.cast .U32 r2)
+                          let regs1 ←
+                            Array.update regs 7#usize host.general.OK
+                          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                            {
+                              c
+                                with
+                                x :=
+                                  {
+                                    c.x
+                                      with
+                                      state :=
+                                        {
+                                          c.x.state
+                                            with
+                                            manager := i6,
+                                            assigners,
+                                            delegator := i7,
+                                            registrar := i8,
+                                            always_acc := z
+                                        }
+                                  }
+                            })
+                else
+                  let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                  if m2 > i1
+                  then
+                    let i2 ← host.general.WHO
+                    let regs1 ← Array.update regs 7#usize i2
+                    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                  else
+                    let i2 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                    if v2 > i2
+                    then
+                      let i3 ← host.general.WHO
+                      let regs1 ← Array.update regs 7#usize i3
+                      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                    else
+                      let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+                      if r2 > i3
+                      then
+                        let i4 ← host.general.WHO
+                        let regs1 ← Array.update regs 7#usize i4
+                        ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+                      else
+                        let i4 ← lift (UScalar.cast .U32 m2)
+                        let i5 ← lift (UScalar.cast .U32 v2)
+                        let i6 ← lift (UScalar.cast .U32 r2)
+                        let regs1 ← Array.update regs 7#usize host.general.OK
+                        ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+                          {
+                            c
+                              with
+                              x :=
+                                {
+                                  c.x
+                                    with
+                                    state :=
+                                      {
+                                        c.x.state
+                                          with
+                                          manager := i4,
+                                          assigners,
+                                          delegator := i5,
+                                          registrar := i6,
+                                          always_acc := z
+                                      }
+                                }
+                          })
+              else
+                let i1 ← host.general.HUH
+                let regs1 ← Array.update regs 7#usize i1
+                ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+
+/-- [jam_accumulate::host::accumulate::chunks32]: loop 1:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 293:8-296:9
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.chunks32_loop0_loop0
+  (b : Slice Std.U8) (i : Std.U64) (h : Array Std.U8 32#usize) (j : Std.Usize)
+  :
+  Result (Array Std.U8 32#usize)
+  := do
+  if j < 32#usize
+  then
+    let i1 ← 32#u64 * i
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← i2 + j
+    let i4 ← Slice.index_usize b i3
+    let a ← Array.update h j i4
+    let j1 ← j + 1#usize
+    host.accumulate.chunks32_loop0_loop0 b i a j1
+  else ok h
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::chunks32]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 290:4-299:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.chunks32_loop0
+  (b : Slice Std.U8) (q : Std.U64)
+  (out : alloc.vec.Vec (Array Std.U8 32#usize)) (i : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  if i < q
+  then
+    let h := Array.repeat 32#usize 0#u8
+    let h1 ← host.accumulate.chunks32_loop0_loop0 b i h 0#usize
+    let out1 ← alloc.vec.Vec.push out h1
+    let i1 ← i + 1#u64
+    host.accumulate.chunks32_loop0 b q out1 i1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::chunks32]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 287:0-301:1
+    Visibility: public -/
+@[reducible]
+def host.accumulate.chunks32
+  (b : Slice Std.U8) (q : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  host.accumulate.chunks32_loop0 b q (alloc.vec.Vec.new (Array Std.U8
+    32#usize)) 0#u64
+
+/-- [jam_accumulate::host::general::CORE]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 28:0-28:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.CORE : Result Std.U64 := core.num.U64.MAX - 5#u64
+
+/-- [jam_accumulate::host::accumulate::host_assign]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 308:0-336:1
+    Visibility: public -/
+def host.accumulate.host_assign
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (params : jam_work.Params)
+  (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M × ctx.AccCtx)
+  := do
+  let k ← Array.index_usize regs 7#usize
+  let o ← Array.index_usize regs 8#usize
+  let a ← Array.index_usize regs 9#usize
+  let q ← lift (UScalar.cast .U64 params.auth_queue_size)
+  let o1 ← host.general.charge gas (some 1818#u64)
+  match o1 with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
+  | some left =>
+    let i ← 32#u64 * q
+    let o2 ← host.general.read_mem jam_pvmmemMemInst m o i
+    match o2 with
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+    | some b =>
+      let i1 ← lift (UScalar.cast .U64 params.core_count)
+      if k >= i1
+      then
+        let i2 ← host.general.CORE
+        let regs1 ← Array.update regs 7#usize i2
+        ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+      else
+        let s := alloc.vec.Vec.deref c.x.state.assigners
+        let i2 ← host.accumulate.get_or_zero s k
+        if c.x.id != i2
+        then
+          let i3 ← host.general.HUH
+          let regs1 ← Array.update regs 7#usize i3
+          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+        else
+          let i3 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+          if a > i3
+          then
+            let i4 ← host.general.WHO
+            let regs1 ← Array.update regs 7#usize i4
+            ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+          else
+            let s1 := alloc.vec.Vec.deref b
+            let hs ← host.accumulate.chunks32 s1 q
+            let i4 := alloc.vec.Vec.len c.x.state.auth_queue
+            let i5 ← lift (UScalar.cast .U64 i4)
+            let v ←
+              if k < i5
+              then
+                do
+                let i6 ← lift (UScalar.cast .Usize k)
+                let (_, index_mut_back) ←
+                  alloc.vec.Vec.index_mut
+                    (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+                    (Array Std.U8 32#usize))) c.x.state.auth_queue i6
+                ok (index_mut_back hs)
+              else ok c.x.state.auth_queue
+            let i6 := alloc.vec.Vec.len c.x.state.assigners
+            let i7 ← lift (UScalar.cast .U64 i6)
+            let v1 ←
+              if k < i7
+              then
+                do
+                let i8 ← lift (UScalar.cast .Usize k)
+                let (_, index_mut_back) ←
+                  alloc.vec.Vec.index_mut
+                    (core.slice.index.SliceIndexUsizeSlice Std.U32)
+                    c.x.state.assigners i8
+                let i9 ← lift (UScalar.cast .U32 a)
+                ok (index_mut_back i9)
+              else ok c.x.state.assigners
+            let regs1 ← Array.update regs 7#usize host.general.OK
+            ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+              {
+                c
+                  with
+                  x :=
+                    {
+                      c.x
+                        with
+                        state :=
+                          { c.x.state with auth_queue := v, assigners := v1 }
+                    }
+              })
+
+/-- [jam_accumulate::host::accumulate::valid_key_count]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 339:0-341:1
+    Visibility: public -/
+def host.accumulate.valid_key_count
+  (cores : Std.U64) (z : Std.U64) : Result Bool := do
+  let i ← z % 3#u64
+  if i = 0#u64
+  then let i1 ← z / 3#u64
+       if 2#u64 <= i1
+       then ok (i1 <= cores)
+       else ok false
+  else ok false
+
+/-- [jam_accumulate::host::accumulate::chunks336]: loop 1:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 350:8-353:9
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.chunks336_loop0_loop0
+  (b : Slice Std.U8) (i : Std.U64) (k : Array Std.U8 336#usize) (j : Std.Usize)
+  :
+  Result (Array Std.U8 336#usize)
+  := do
+  if j < 336#usize
+  then
+    let i1 ← 336#u64 * i
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← i2 + j
+    let i4 ← Slice.index_usize b i3
+    let a ← Array.update k j i4
+    let j1 ← j + 1#usize
+    host.accumulate.chunks336_loop0_loop0 b i a j1
+  else ok k
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::chunks336]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 347:4-356:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.chunks336_loop0
+  (b : Slice Std.U8) (z : Std.U64)
+  (out : alloc.vec.Vec (Array Std.U8 336#usize)) (i : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 336#usize))
+  := do
+  if i < z
+  then
+    let k := Array.repeat 336#usize 0#u8
+    let k1 ← host.accumulate.chunks336_loop0_loop0 b i k 0#usize
+    let out1 ← alloc.vec.Vec.push out k1
+    let i1 ← i + 1#u64
+    host.accumulate.chunks336_loop0 b z out1 i1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::chunks336]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 344:0-358:1
+    Visibility: public -/
+@[reducible]
+def host.accumulate.chunks336
+  (b : Slice Std.U8) (z : Std.U64) :
+  Result (alloc.vec.Vec (Array Std.U8 336#usize))
+  := do
+  host.accumulate.chunks336_loop0 b z (alloc.vec.Vec.new (Array Std.U8
+    336#usize)) 0#u64
+
+/-- [jam_accumulate::host::accumulate::host_designate]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 364:0-388:1
+    Visibility: public -/
+def host.accumulate.host_designate
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (params : jam_work.Params)
+  (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M × ctx.AccCtx)
+  := do
+  let o ← Array.index_usize regs 7#usize
+  let z ← Array.index_usize regs 8#usize
+  let o1 ← host.accumulate.mul_gas 302#u64 z
+  let o2 ← host.general.add_gas 1100#u64 o1
+  let o3 ← host.general.charge gas o2
+  match o3 with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
+  | some left =>
+    let o4 ← host.accumulate.mul_gas 336#u64 z
+    match o4 with
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+    | some l =>
+      let o5 ← host.general.read_mem jam_pvmmemMemInst m o l
+      match o5 with
+      | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+      | some v =>
+        let i ← lift (UScalar.cast .U64 params.core_count)
+        let b ← host.accumulate.valid_key_count i z
+        if b
+        then
+          if c.x.id != c.x.state.delegator
+          then
+            let i1 ← host.general.HUH
+            let regs1 ← Array.update regs 7#usize i1
+            ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+          else
+            let s := alloc.vec.Vec.deref v
+            let v1 ← host.accumulate.chunks336 s z
+            let regs1 ← Array.update regs 7#usize host.general.OK
+            ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+              {
+                c
+                  with
+                  x := { c.x with state := { c.x.state with staging := v1 } }
+              })
+        else
+          let i1 ← host.general.HUH
+          let regs1 ← Array.update regs 7#usize i1
+          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+
 /-- [jam_accumulate::host::general::WHAT]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 20:0-20:35
     Visibility: public -/
@@ -464,12 +1572,6 @@ def host.general.WHAT : Result Std.U64 := core.num.U64.MAX - 1#u64
     Visibility: public -/
 @[global_simps, irreducible]
 def host.general.OOB : Result Std.U64 := core.num.U64.MAX - 2#u64
-
-/-- [jam_accumulate::host::general::CORE]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 28:0-28:35
-    Visibility: public -/
-@[global_simps, irreducible]
-def host.general.CORE : Result Std.U64 := core.num.U64.MAX - 5#u64
 
 /-- [jam_accumulate::host::general::CASH]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 30:0-30:35
