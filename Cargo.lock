@@ -163,8 +163,14 @@ dependencies = [
 name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
+ "blake2",
  "jam-authorization",
  "jam-codec",
+ "jam-collections",
+ "jam-crypto-field",
+ "jam-disputes",
+ "jam-ed25519",
+ "jam-shuffle",
 ]
 
 [[package]]
