@@ -399,4 +399,131 @@ theorem branchImm_ok (h : Hyps B exitStub L P i c s gas φ μ) (op : PVM.RegImmO
     rw [show target.isa.run 1 (target.isa.run 4 s) = target.isa.run 5 s by rw [← run_add]] at e
     rw [e]
 
+theorem branchReg_ok (h : Hyps B exitStub L P i c s gas φ μ) (op : PVM.TwoRegOffsetOp)
+    (a b : PVM.RegIdx) (y : Int) (hins : c.ins = .twoRegOffset op a b y) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  set near := decide (L.code.length ≤ 2 ^ 20)
+  set els := if c.target = B.panicStub L then B.panicStub L else c.contAddr
+  have hemit : emitControl B.panicStub exitStub c =
+      [cmpReg (regMap a) (regMap b)] ++
+        branch2 near (L.entryL i + 4#64) (regCond op) c.target els := by
+    simp only [emitControl, hins, h.layout, h.ci, near, els]
+  have hasm : AsmAt s (L.entryL i) (cmpReg (regMap a) (regMap b) ::
+      (branch2 near (L.entryL i + 4#64) (regCond op) c.target els ++ [])) := by
+    rw [List.append_nil]; have := h.asm; rw [hemit] at this; exact this
+  have hlen : (emitControl B.panicStub exitStub c).length =
+      1 + (branch2 near (L.entryL i + 4#64) (regCond op) c.target els).length := by
+    rw [hemit]; simp; omega
+  have hterm : PVM.isTerminator (P.zeta i) = true := by
+    rw [h.term, hins]; simp [Spec.Recomp.ctrlTerm]
+  have hct : c.term = true := by rw [h.ctx.2.2.2.1, hterm]
+  have hr : resolveC P i c.ins = some (P.branch i y true) := by rw [hins]; rfl
+  obtain ⟨hin, -, -⟩ := h.target hr
+  have herr' : ∀ {s'}, Frame s s' → read_err s' = StateError.None := fun hF => hF.2.2.trans h.err
+  -- CMP φ_a, φ_b
+  obtain ⟨S1, p1, g1, fn, fz, fc, fv⟩ := flagWrite_run hasm h.pc h.err
+    (exec_cmpReg _ _ _ (regMap_ne_31 a) (regMap_ne_31 b))
+  have hcf : CmpFlags (target.isa.run 1 s) (φ.get a).toBitVec (φ.get b).toBitVec :=
+    have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := h.inv.2.2.1 a
+    have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := h.inv.2.2.1 b
+    cmpFlags_of (by rw [ha, hb]) fn fz fc fv
+  -- the branch
+  have hasm2 := AsmAt.of_frame S1.frame hasm.tail
+  have hl2 := branch2_length near (L.entryL i + 4#64) (regCond op) c.target els
+  obtain ⟨n2, hR2⟩ := branch2_reach hasm2 p1 (herr' S1.frame) (regCond_neg op _)
+    (fun hn => ⟨by
+        rw [show L.entryL i + 4#64 = L.entryL i + BitVec.ofNat 64 (4 * 1) by rfl]
+        exact h.near_ok (by rw [hlen, hl2, show near = true from hn]; decide) hin hn,
+      by
+        rw [show L.entryL i + 4#64 + 4#64 = L.entryL i + BitVec.ofNat 64 (4 * 2) by addr_eq]
+        exact h.near_ok (by rw [hlen, hl2, show near = true from hn]; decide)
+          (els_inCode h hct) hn⟩)
+    (fun k hk => by
+      have := h.exit (1 + k) (by rw [hlen]; omega)
+      rwa [show L.entryL i + BitVec.ofNat 64 (4 * (1 + k)) = L.entryL i + 4#64 +
+        BitVec.ofNat 64 (4 * k) by addr_eq] at this)
+  obtain ⟨hn, hseg, hp, hF, hg⟩ := reach_prefix S1 (fun k hk => h.exit k (by rw [hlen]; omega)) hR2
+  refine post_branch h hr (cb := Spec.Recomp.regCondBv op (φ.get a).toBitVec (φ.get b).toBitVec)
+    ?_ hterm ⟨hn, hseg, ?_, inv_frame h.inv (by rw [run_add]; exact S1.frame.trans hR2.2.2.2.1)
+      (fun r hk => (hg r (keep16 hk) (keep17 hk)).trans (g1 r))⟩
+  · rw [h.free, hins, Spec.Pvm.exec_twoRegOffset, Spec.Recomp.twoRegBranchCond_bv]
+  · rw [hp, regCond_holds hcf op]
+
+/-! ## `ecalli` -/
+
+theorem ecalli_ok (h : Hyps B exitStub L P i c s gas φ μ) (x : UInt64)
+    (hins : c.ins = .oneImm .ecalli x) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  set near := decide (L.code.length ≤ 2 ^ 20)
+  have hemit : emitControl B.panicStub exitStub c =
+      movConst (X 14) x.toBitVec ++ (movz (X 13) 0 5#16 :: (movConst (X 15) (BitVec.ofNat 64 i) ++
+        (jumpTo near (L.entryL i + 36#64) (exitStub L) ++ []))) := by
+    simp only [emitControl, hins, h.layout, h.ci, near, List.append_nil, List.singleton_append,
+      List.append_assoc, List.cons_append, List.nil_append]
+  have hasm := h.asm
+  rw [hemit] at hasm
+  have hjl := jumpTo_length_pos near (L.entryL i + 36#64) (exitStub L)
+  have hlen : (emitControl B.panicStub exitStub c).length =
+      9 + (jumpTo near (L.entryL i + 36#64) (exitStub L)).length := by
+    rw [hemit]; simp [movConst]; omega
+  have herr' : ∀ {s'}, Frame s s' → read_err s' = StateError.None := fun hF => hF.2.2.trans h.err
+  -- X14 := x
+  obtain ⟨S1, p1, g1, k1⟩ := movConst_run (by decide) hasm h.pc h.err
+  -- X13 := 5
+  have hasm2 := AsmAt.of_frame S1.frame hasm.append_right
+  rw [show L.entryL i + BitVec.ofNat 64 (4 * (movConst (X 14) x.toBitVec).length) =
+    L.entryL i + BitVec.ofNat 64 16 by simp [movConst]] at hasm2
+  obtain ⟨S2, p2, g2⟩ := regWrite_run hasm2 p1 (herr' S1.frame) (exec_movz0 _ (X 13) (by decide) 5#16)
+  -- X15 := ı
+  have hasm3 := AsmAt.of_frame S2.frame hasm2.tail
+  have F12 := S1.frame.trans S2.frame
+  obtain ⟨S3, p3, g3, k3⟩ := movConst_run (by decide) hasm3 p2 (herr' F12)
+  -- the jump to the exit stub
+  have hasm4 := AsmAt.of_frame S3.frame hasm3.append_right
+  have F13 := F12.trans S3.frame
+  have h36 : L.entryL i + BitVec.ofNat 64 16 + 4#64 +
+      BitVec.ofNat 64 (4 * (movConst (X 15) (BitVec.ofNat 64 i)).length) = L.entryL i + 36#64 := by
+    simp only [movConst, List.length_cons, List.length_nil]; addr_eq
+  rw [h36] at hasm4
+  have hR := reach_jump hasm4 (by rw [p3]; addr_eq) (herr' F13)
+    (fun hn => by
+      rw [show L.entryL i + 36#64 = L.entryL i + BitVec.ofNat 64 (4 * 9) by rfl]
+      exact h.near_ok (by rw [hlen]; omega) h.cc.2.2.1 hn)
+    (fun k hk => by
+      have := h.exit (9 + k) (by rw [hlen]; omega)
+      rwa [show L.entryL i + BitVec.ofNat 64 (4 * (9 + k)) = L.entryL i + 36#64 +
+        BitVec.ofNat 64 (4 * k) by addr_eq] at this)
+  -- assemble the prefix
+  have e9 : target.isa.run 9 s = target.isa.run 4 (target.isa.run 1 (target.isa.run 4 s)) := by
+    rw [← run_add, ← run_add]
+  have S9 : Straight s (L.entryL i) 9 (target.isa.run 9 s) := by
+    rw [e9]
+    exact Straight.append (Straight.append S1 (Straight.cast S2 (by addr_eq)))
+      (Straight.cast S3 (by addr_eq))
+  rw [← e9] at hR g3 k3
+  have hk9 : ∀ r, r ≠ X 13 → r ≠ X 14 → r ≠ X 15 →
+      read_gpr 64 r (target.isa.run 9 s) = read_gpr 64 r s := by
+    intro r h13 h14 h15
+    rw [k3 r h15, g2, if_neg h13, k1 r h14]
+  have hx14 : read_gpr 64 (X 14) (target.isa.run 9 s) = x.toBitVec := by
+    rw [k3 _ (by decide), g2, if_neg (by decide), g1]
+  have hx13 : read_gpr 64 (X 13) (target.isa.run 9 s) = 5#64 := by
+    rw [k3 _ (by decide), g2, if_pos rfl]; decide
+  obtain ⟨hn, hseg, hp, hF, hg⟩ := reach_prefix S9 (fun k hk => h.exit k (by rw [hlen]; omega)) hR
+  have hterm : PVM.isTerminator (P.zeta i) = false := by rw [h.term, hins]; rfl
+  have hi : Inv L (target.isa.run (9 + (jumpTo near (L.entryL i + 36#64) (exitStub L)).length) s)
+      gas φ μ := by
+    refine inv_frame h.inv (by rw [run_add]; exact S9.frame.trans hR.2.2.2.1) (fun r hk => ?_)
+    rw [hg r (keep16 hk) (keep17 hk)]
+    apply hk9 <;> rintro rfl <;> rcases hk with hk | hk <;> simp_all
+  have hpost := exit_of (r := ⟨.host x, i, gas, true, φ, μ⟩) h.exitOK hn hseg hp hi
+    (by rw [hg _ (by decide) (by decide), hx13]; rfl)
+    (by rw [hg _ (by decide) (by decide), hx14]; rfl)
+    (by rw [hg _ (by decide) (by decide), g3])
+    rfl
+  obtain ⟨n', hn', hseg', hat⟩ := hpost
+  refine ⟨n', hn', hseg', ?_⟩
+  simp only [InstrPost, h.free, hins, Spec.Pvm.exec_ecalli, hterm, Bool.false_and, Bool.not_false]
+  exact hat
+
 end Recomp.Arm64.Control
