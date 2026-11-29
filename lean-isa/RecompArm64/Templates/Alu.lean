@@ -1142,7 +1142,7 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
 /-- **The ALU group's assembly-level obligation** for the rows covered so far, for every
     backend. With the encoder theorem, `templateOKOn_of_asm` turns it into `TemplateOKOn`. -/
 theorem alu_templateOKAsm (B : Backend) : TemplateOKAsmOn B AluRows emitAlu :=
-  fun _ _ _ _ hrows hctx hexit _ _ hcont _ _ _ _ _ hasm _ hat =>
+  fun _ _ _ _ hrows hctx hexit _ _ _ hcont _ _ _ _ hasm _ hat =>
     alu_rows_template hrows hctx hasm hat hexit hcont
 
 end Recomp.Arm64
