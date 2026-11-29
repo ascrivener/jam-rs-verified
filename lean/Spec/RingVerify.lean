@@ -44,6 +44,57 @@ theorem shake128_length_le (m : List UInt8) (n : Nat) : (shake128 m n).length �
     split <;> simp only [Id.run, ForInStep.value, Array.size_push] <;> omega
   split <;> exact hin _ _ hs
 
+/-- A `for` loop over `List.range' a k` whose body always yields keeps an index-dependent invariant. -/
+theorem forIn_range'_inv' {σ : Type} (P : Nat → σ → Prop) (a k : Nat) (init : σ)
+    (b : Nat → σ → Id (ForInStep σ)) (h0 : P a init)
+    (hb : ∀ i s, a ≤ i → i < a + k → P i s → ∃ s', b i s = ForInStep.yield s' ∧ P (i + 1) s') :
+    P (a + k) (forIn (m := Id) (List.range' a k) init b).run := by
+  induction k generalizing a init with
+  | zero => simpa using h0
+  | succ k ih =>
+    rw [List.range'_succ, List.forIn_cons]
+    obtain ⟨s', hs', hp⟩ := hb a init (by omega) (by omega) h0
+    rw [hs']
+    have := ih (a + 1) s' hp (fun i s h1 h2 hs => hb i s (by omega) (by omega) hs)
+    rw [show a + 1 + k = a + (k + 1) by omega] at this
+    exact this
+
+theorem forIn_range'_ind {σ : Type} (P : Nat → σ → Prop) (Q : σ → Prop) (a k : Nat) (init : σ)
+    (b : Nat → σ → Id (ForInStep σ)) (h0 : P a init)
+    (hb : ∀ i s, a ≤ i → i < a + k → P i s → ∃ s', b i s = ForInStep.yield s' ∧ P (i + 1) s')
+    (hQ : ∀ s, P (a + k) s → Q s) : Q (forIn (m := Id) (List.range' a k) init b).run :=
+  hQ _ (forIn_range'_inv' P a k init b h0 hb)
+
+/-- SHAKE128 returns exactly the octets asked for. -/
+theorem shake128_length (m : List UInt8) (n : Nat) : (shake128 m n).length = n := by
+  unfold shake128
+  simp only [Id.run, bind, pure]
+  rw [Array.length_toList]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range']
+  have hin : ∀ (a : Array UInt64) (o : Array UInt8) (c : Nat), o.size = min n c →
+      (forIn (m := Id) [:168] o fun k o' =>
+        if o'.size < n then ForInStep.yield (o'.push (a[k / 8]! >>> (8 * (k % 8)).toUInt64).toUInt8)
+        else ForInStep.yield o').run.size = min n (c + 168) := by
+    intro a o c ho
+    rw [Std.Legacy.Range.forIn_eq_forIn_range']
+    refine forIn_range'_ind (P := fun j (o : Array UInt8) => o.size = min n (c + j))
+      (Q := fun (o : Array UInt8) => o.size = min n (c + 168)) 0 _ o _ (by simpa using ho) ?_ ?_
+    · intro j o' _ _ ho'
+      split
+      · exact ⟨_, rfl, by simp only [Array.size_push]; omega⟩
+      · exact ⟨_, rfl, by omega⟩
+    · intro o' h; simpa [Std.Legacy.Range.size] using h
+  refine forIn_range'_ind (P := fun i (s : Array UInt64 × Array UInt8) => s.2.size = min n (168 * i))
+    (Q := fun (s : Array UInt64 × Array UInt8) => s.2.size = n) 0 _ _ _ (by simp) ?_ ?_
+  · intro i s _ _ hs
+    split
+    · exact ⟨_, rfl, (hin s.1 s.2 _ hs).trans (by congr 1)⟩
+    · exact ⟨_, rfl, (hin s.1 s.2 _ hs).trans (by congr 1)⟩
+  · intro s h
+    simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one, Nat.zero_add] at h
+    rw [h]
+    omega
+
 /-! ## The transcript on its octets -/
 
 theorem write_rev (t : Transcript) (bs : List UInt8) : (t.write bs).rev = bs.reverse ++ t.rev := rfl
