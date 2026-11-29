@@ -16,6 +16,7 @@ pub mod decode;
 pub mod exec;
 pub mod exec_mem;
 pub mod gas;
+pub mod gas_charge;
 pub mod instr;
 pub mod memory;
 pub mod operands;

@@ -14,7 +14,8 @@
 | `exec.rs` | `Exec.lean` | one instruction's regular execution; later $\Psi_1$, $\Psi$ | PVM lead |
 | `memory.rs` | `Memory.lean` | $\mu$, loads and stores | memory/blob child |
 | `exec_mem.rs` | `ExecMem.lean` | the 30 memory instructions with $\varepsilon^\mu$ | exec-mem child |
-| `gas.rs` | `Gas.lean` | instruction and block costs | gas child |
+| `gas.rs` | `Gas.lean`, `GasSim.lean` | instruction and block costs | gas child |
+| `gas_charge.rs` | `GasCharge.lean` | the gas stage of $\Psi_1$ | gas child |
 | `blob.rs` | `Blob.lean` | deblob, program setup | memory/blob child |
 
 Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`, `Refines.JamPvmExecMem.*`).
@@ -88,13 +89,32 @@ offsets equal as integers.
 | `zeta_int`, `branch_cost` ($\mathfrak{b}$) | `Program.zetaInt`, `Program.branchCost` | `zeta_int_spec`, `branch_cost_spec` |
 | `eval_cost` (one table cell) | `Program.evalCost` | `eval_cost_spec` |
 | `instr_cost` ($(\check{c}, \check{d}, \check{x})$ of the instruction at $\imath$) | `Program.instrCost?` | `instr_cost_spec` |
-| bridges | lossless | `costExpr_injective`, `costRow_injective`, `regSet_injective`, `units_injective`, `instrCost_injective` (`Bridge.Pvm.Gas.*`) |
+| `ready_to_start` ($\mathfrak{S}$), `start_step` ($\mathfrak{X}''$) | `Sim.readyToStart`, `Sim.startStep` | `ready_to_start_spec`, `start_step_spec` |
+| `decode_move`, `decode_instr`, `decode_step` ($\mathfrak{X}'$) | `Sim.decodeMove`, `Sim.decodeInstr`, `Sim.decodeStep` | `decode_move_spec`, `decode_instr_spec`, `decode_step_spec` |
+| `cycle_step` ($\mathfrak{X}'''$) | `Sim.cycleStep` | `cycle_step_spec` |
+| `transition` | `Sim.transition` | `transition_spec` |
+| `run` ($\mathfrak{X}$ with fuel) | `Sim.run` | `run_spec` |
+| `block_cost_opt` ($\varrho^\Delta$, GP eq. (A.54)) | `Program.blockCost?` | `block_cost_opt_spec` |
+| `block_cost` | `Program.blockCost` | `block_cost_spec` |
+| `gas_charge::charge_gas` (the gas stage of $\Psi_1$, eq. (A.8)) | `Program.chargeGas` | `Refines.JamPvm.charge_gas_spec` |
+| bridges | lossless | `costExpr_injective`, `costRow_injective`, `regSet_injective`, `units_injective`, `robState_injective`, `robEntry_injective`, `simState_injective`, `instrCost_injective`, `step_injective` (`Bridge.Pvm.Gas.*`) |
 
 `cost_row_spec` and `instr_cost_spec` have no hypotheses: for every opcode, and every program and
 index, the Rust returns without panicking and its value, read through the bridges, is jam-lean's.
 The table check is `Spec.Pvm.Gas.costRow?_eq_costTable` (kernel `decide` over all 256 opcodes), the
-only place jam-lean's table is unfolded. The block cost (`block_cost`, refining
-`Program.blockCost`) is not proved yet: the pipeline simulation it runs is the next step.
+only place jam-lean's table is unfolded. 
+
+`block_cost_spec` and `block_cost_opt_spec` say `block_cost prog i` (resp. `block_cost_opt`)
+returns without panicking and equals jam-lean's `Program.blockCost` (resp. `blockCost?`) at
+every index `i`, under one hypothesis, `256 · (|c| + 2) ≤ usize::MAX` (`hlen`; it holds for every
+program of at most $2^{23}$ octets on every platform, `Refines.JamPvm.Gas.hlen_of_small`, and at
+$\Psi$ it follows from deblob's $|\mathbf{c}| \le Z_C = 2^{25}$ and the platform fact $2^{32} <$ `usize::MAX`,
+`Refines.JamPvm.Gas.hlen_of_deblob`). The
+Rust counters are `u64` and the buffer a `Vec`; `run_spec` keeps them from overflowing by carrying
+jam-lean's simulation invariant `Sim.Inv` (preserved by `Sim.transition_spec`, cited through
+`lean/Spec/JamPvm/GasSim.lean`): the available plus freed units stay within the initial units
+(`Spec.Pvm.Gas.Inv.units_freed`), and each transition adds at most one cycle and one buffer entry
+(`Spec.Pvm.Gas.transition_bounds`), within the fuel $256 \cdot (|\mathbf{c}| - \imath + 2)$.
 
 **Hypotheses.**
 

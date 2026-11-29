@@ -479,6 +479,8 @@ pub fn live(x: &SimState) -> usize {
 use crate::decode::decode;
 use crate::operands::{skip, zeta};
 use crate::program::Program;
+use crate::control::next;
+use crate::terminator::is_terminator;
 
 /// The memory-access cost $\mathfrak{m}$ (GP §A.10; jam-lean's `PVM.memoryCost`).
 pub const MEMORY_COST: u64 = 25;
@@ -592,6 +594,315 @@ pub fn instr_cost(prog: &Program, i: usize) -> Option<(Instr, InstrCost)> {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The simulation (GP §A.9)
+// ---------------------------------------------------------------------------------------------
+
+/// Whether dependency `k` has zero cycles left, $r_{k,c} = 0$; an index outside the reorder buffer
+/// counts as done.
+///
+/// Refines `PVM.Sim.depDone x k` (on `x.rob`).
+pub fn dep_done(rob: &Vec<RobEntry>, k: usize) -> bool {
+    if k < rob.len() {
+        rob[k].cycles == 0
+    } else {
+        true
+    }
+}
+
+/// Whether every dependency in `deps` is done.
+fn deps_done(rob: &Vec<RobEntry>, deps: &Vec<usize>) -> bool {
+    let mut i = 0;
+    while i < deps.len() {
+        if !dep_done(rob, deps[i]) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Whether a state is WAIT.
+fn is_wait(s: RobState) -> bool {
+    match s {
+        RobState::Wait => true,
+        _ => false,
+    }
+}
+
+/// $\mathfrak{S}(\mathbf{x})$ (GP §A.9): the least index of a WAIT entry whose units fit and whose
+/// dependencies are all done, if any.
+///
+/// Refines `PVM.Sim.readyToStart x`.
+pub fn ready_to_start(x: &SimState) -> Option<usize> {
+    let mut j = 0;
+    while j < x.rob.len() {
+        if is_wait(x.rob[j].state) && units_le(x.rob[j].units, x.units) && deps_done(&x.rob, &x.rob[j].deps) {
+            return Some(j);
+        }
+        j += 1;
+    }
+    None
+}
+
+/// $\mathfrak{X}''$ (GP §A.9): start executing entry `n` (an index into the reorder buffer).
+///
+/// Refines `PVM.Sim.startStep x n`.
+pub fn start_step(mut x: SimState, n: usize) -> SimState {
+    x.start_slots = sat_sub(x.start_slots, 1);
+    x.units = units_sub(x.units, x.rob[n].units);
+    x.rob[n].state = RobState::Exe;
+    x
+}
+
+
+/// Whether a state is DEC.
+fn is_dec(s: RobState) -> bool {
+    match s {
+        RobState::Dec => true,
+        _ => false,
+    }
+}
+
+/// Whether a state is EXE.
+fn is_exe(s: RobState) -> bool {
+    match s {
+        RobState::Exe => true,
+        _ => false,
+    }
+}
+
+/// Whether a state is FIN or $\emptyset$.
+fn is_done(s: RobState) -> bool {
+    match s {
+        RobState::Fin => true,
+        RobState::Empty => true,
+        _ => false,
+    }
+}
+
+/// The opcode of `move_reg`.
+const MOVE_REG: u8 = 100;
+
+/// $\mathfrak{X}^{\text{mov}}$ (GP §A.9): `move_reg` renames registers in the front end.
+///
+/// Refines `PVM.Sim.decodeMove P x i ins`.
+pub fn decode_move(prog: &Program, mut x: SimState, i: usize, ins: &Instr) -> SimState {
+    let s = src(ins);
+    let d = dst(ins);
+    x.pc = Some(next(*prog, i));
+    x.decode_slots = sat_sub(x.decode_slots, 1);
+    rename_regs(&mut x.rob, s, d);
+    x
+}
+
+/// Each entry's registers $r$ become $r \cup d$ if $r$ meets `s`, else $r \setminus d$ (a loop of its own:
+/// Aeneas does not support loops in functions that take the borrowed `Program`).
+fn rename_regs(rob: &mut Vec<RobEntry>, s: u16, d: u16) {
+    let mut j = 0;
+    while j < rob.len() {
+        let r = rob[j].regs;
+        rob[j].regs = if r & s != 0 { r | d } else { r & (ALL_REGS ^ d) };
+        j += 1;
+    }
+}
+
+/// Each entry's registers $r$ become $r \setminus d$.
+fn clear_regs(rob: &mut Vec<RobEntry>, d: u16) {
+    let mut j = 0;
+    while j < rob.len() {
+        rob[j].regs &= ALL_REGS ^ d;
+        j += 1;
+    }
+}
+
+/// $\mathbb{N}_{13}$ as a register set, $2^{13} - 1$.
+const ALL_REGS: u16 = 0x1fff;
+
+/// The indices of the entries whose registers meet `s`, in order.
+fn deps_of(x: &SimState, s: u16) -> Vec<usize> {
+    let mut deps = Vec::new();
+    let mut j = 0;
+    while j < x.rob.len() {
+        if s & x.rob[j].regs != 0 {
+            deps.push(j);
+        }
+        j += 1;
+    }
+    deps
+}
+
+/// $\mathfrak{X}^{\text{dec}}$ (GP §A.9): decode an instruction into a new reorder-buffer entry.
+///
+/// Refines `PVM.Sim.decodeInstr P x i ins cost`.
+pub fn decode_instr(prog: &Program, mut x: SimState, i: usize, ins: &Instr, cost: InstrCost) -> SimState {
+    let d = dst(ins);
+    let deps = deps_of(&x, src(ins));
+    clear_regs(&mut x.rob, d);
+    x.pc = if is_terminator(zeta(prog.code, i, 0)) { None } else { Some(next(*prog, i)) };
+    x.decode_slots = sat_sub(x.decode_slots, cost.decode_slots);
+    x.rob.push(RobEntry {
+        state: RobState::Dec,
+        cycles: cost.cycles,
+        deps,
+        regs: d,
+        units: cost.units,
+    });
+    x
+}
+
+/// $\mathfrak{X}'$ (GP §A.9): `move_reg` (inside the code) goes to $\mathfrak{X}^{\text{mov}}$, everything else to
+/// $\mathfrak{X}^{\text{dec}}$.
+///
+/// Refines `PVM.Sim.decodeStep P x i ins cost`.
+pub fn decode_step(prog: &Program, x: SimState, i: usize, ins: &Instr, cost: InstrCost) -> SimState {
+    if i < prog.code.len() && prog.code[i] == MOVE_REG {
+        decode_move(prog, x, i, ins)
+    } else {
+        decode_instr(prog, x, i, ins, cost)
+    }
+}
+
+/// The units freed this cycle: $\Sigma\, r_t$ over entries in EXE with one cycle left.
+fn freed_units(x: &SimState) -> Units {
+    let mut u = units_zero();
+    let mut j = 0;
+    while j < x.rob.len() {
+        if is_exe(x.rob[j].state) && x.rob[j].cycles == 1 {
+            u = units_add(u, x.rob[j].units);
+        }
+        j += 1;
+    }
+    u
+}
+
+/// $\mathfrak{X}'''$ (GP §A.9): advance one cycle.
+///
+/// Refines `PVM.Sim.cycleStep x`.
+pub fn cycle_step(mut x: SimState) -> SimState {
+    let freed = freed_units(&x);
+    cycle_entries(&mut x.rob);
+    x.decode_slots = 4;
+    x.start_slots = 5;
+    x.cycle += 1;
+    x.units = units_add(x.units, freed);
+    x
+}
+
+/// $\mathfrak{X}'''$ on the reorder buffer: retire the prefix of FIN/$\emptyset$ entries, move DEC to WAIT, EXE with
+/// no cycles left to FIN, and count down EXE entries' cycles.
+fn cycle_entries(rob: &mut Vec<RobEntry>) {
+    // `ok`: every entry up to and including `j` was FIN or ∅ before this step.
+    let mut ok = true;
+    let mut j = 0;
+    while j < rob.len() {
+        let st = rob[j].state;
+        let c = rob[j].cycles;
+        ok = ok && is_done(st);
+        rob[j].state = if ok {
+            RobState::Empty
+        } else if is_dec(st) {
+            RobState::Wait
+        } else if is_exe(st) && c == 0 {
+            RobState::Fin
+        } else {
+            st
+        };
+        rob[j].cycles = if is_exe(st) && c > 0 { c - 1 } else { c };
+        j += 1;
+    }
+}
+
+/// The outcome of one transition: continue with a state, or stop with the final one.
+pub enum Step {
+    /// Continue with this state.
+    Continue(SimState),
+    /// The final state.
+    Done(SimState),
+}
+
+/// One transition of $\mathfrak{X}$ (GP §A.9); `None` if the instruction at $\mathbf{x}_\imath$ has no cost (its
+/// opcode is not in $U$).
+///
+/// Refines `PVM.Sim.transition P x`.
+pub fn transition(prog: &Program, x: SimState) -> Option<Step> {
+    let l = live(&x);
+    match x.pc {
+        None => Some(after_decode(x, l)),
+        Some(i) => match instr_cost(prog, i) {
+            None => None,
+            Some(p) => {
+                if p.1.decode_slots <= x.decode_slots && l < 32 {
+                    Some(Step::Continue(decode_step(prog, x, i, &p.0, p.1)))
+                } else {
+                    Some(after_decode(x, l))
+                }
+            }
+        },
+    }
+}
+
+/// The cases of a transition after decoding: start an entry, stop, or advance a cycle (`l` is
+/// `live(&x)`).
+fn after_decode(x: SimState, l: usize) -> Step {
+    match ready_to_start(&x) {
+        Some(n) if x.start_slots > 0 => Step::Continue(start_step(x, n)),
+        _ => {
+            if x.pc.is_none() && l == 0 {
+                Step::Done(x)
+            } else {
+                Step::Continue(cycle_step(x))
+            }
+        }
+    }
+}
+
+/// $\mathfrak{X}$ with at most `fuel` transitions; `None` if the fuel runs out or an opcode outside $U$
+/// is met.
+///
+/// Refines `PVM.Sim.run P fuel x`.
+pub fn run(prog: &Program, fuel: u64, x: SimState) -> Option<SimState> {
+    if fuel == 0 {
+        return None;
+    }
+    match transition(prog, x) {
+        None => None,
+        Some(Step::Done(y)) => Some(y),
+        Some(Step::Continue(y)) => run(prog, fuel - 1, y),
+    }
+}
+
+/// The fuel given to $\mathfrak{X}$: $256 \cdot (|\mathbf{c}| - \imath + 2)$ (truncating subtraction).
+///
+/// Refines `PVM.Sim.fuel P i`.
+pub fn sim_fuel(prog: &Program, i: usize) -> u64 {
+    256 * (sat_sub(prog.code.len() as u64, i as u64) + 2)
+}
+
+/// $\varrho^\Delta(\mathbf{c}, \mathbf{k}, \imath) = \max(\mathbf{x}^{\text{final}}_c - 3, 1)$ (GP eq. (A.54)); `None` if the
+/// simulation meets an opcode outside $U$.
+///
+/// Refines `PVM.Program.blockCost? P i`.
+pub fn block_cost_opt(prog: &Program, i: usize) -> Option<u64> {
+    match run(prog, sim_fuel(prog, i), sim_init(i)) {
+        None => None,
+        Some(x) => {
+            let c = sat_sub(x.cycle, 3);
+            Some(if c < 1 { 1 } else { c })
+        }
+    }
+}
+
+/// The gas cost of the block at $\imath$ (GP eq. (A.54)): $\varrho^\Delta$, or 1 if undefined.
+///
+/// Refines `PVM.Program.blockCost P i`.
+pub fn block_cost(prog: &Program, i: usize) -> u64 {
+    match block_cost_opt(prog, i) {
+        None => 1,
+        Some(c) => c,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -684,4 +995,48 @@ mod tests {
         assert_eq!(sat_sub(3, 5), 0);
         assert_eq!(sat_sub(5, 3), 2);
     }
+
+    fn bc(code: &[u8], m: &str, i: usize) -> Option<u64> {
+        let mask = mask(m);
+        block_cost_opt(&Program { code, mask: &mask, jump_table: &[] }, i)
+    }
+
+    /// Block costs, with the expected values computed by jam-lean's `Program.blockCost?` (`#eval`).
+    #[test]
+    fn block_costs_match_jam_lean() {
+        assert_eq!(bc(&[0], "1", 0), Some(2));
+        assert_eq!(bc(&[1], "1", 0), Some(2));
+        assert_eq!(bc(&[200, 0x21, 3, 200, 0x43, 5, 0], "1001001", 0), Some(3));
+        assert_eq!(bc(&[52, 1, 0, 0], "1001", 0), Some(25));
+        assert_eq!(bc(&[170, 0x10, 3, 0], "1001", 0), Some(1));
+        assert_eq!(bc(&[170, 0x10, 3, 1], "1001", 0), Some(20));
+        // Past the code: ζ = 0, a lone `trap`.
+        assert_eq!(bc(&[0], "1", 10), Some(2));
+        // Dependent divisions and a `move_reg` (renamed in the front end).
+        assert_eq!(bc(&[203, 0x21, 3, 203, 0x43, 5, 100, 0x12, 0], "100100101", 0), Some(120));
+        // `ecalli` is not a terminator.
+        assert_eq!(bc(&[10, 0, 200, 0x21, 3, 0], "110011", 0), Some(100));
+        // 40 independent additions: more than the 32 live entries the buffer admits.
+        let mut code = Vec::new();
+        let mut m = String::new();
+        for _ in 0..40 {
+            code.extend([200, 0x21, 3]);
+            m.push_str("100");
+        }
+        code.push(0);
+        m.push('1');
+        assert_eq!(bc(&code, &m, 0), Some(22));
+    }
+
+    /// An opcode outside $U$ in the block: no cost, and `block_cost` falls back to 1.
+    #[test]
+    fn block_cost_undefined() {
+        assert_eq!(bc(&[3], "1", 0), None);
+        let mask = mask("1");
+        assert_eq!(block_cost(&Program { code: &[3], mask: &mask, jump_table: &[] }, 0), 1);
+    }
+
+    // The `max(c - 3, 1)` floor matters only for blocks whose simulation ends within 3 cycles;
+    // none of the blocks above does (a one-cycle branch ends at cycle 4), so the floor is covered
+    // by `block_cost_opt_spec`, not by these tests.
 }
