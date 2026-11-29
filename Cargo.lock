@@ -147,6 +147,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-reports"
+version = "0.0.0"
+dependencies = [
+ "jam-account",
+ "jam-codec",
+ "jam-collections",
+ "jam-ed25519",
+ "jam-shuffle",
+ "jam-work",
+]
+
+[[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
