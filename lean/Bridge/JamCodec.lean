@@ -3,6 +3,8 @@ import Bridge.Bytes
 import JAM.Work
 import JAM.Disputes
 import Spec.Sets
+import JAM.History
+import Bridge.JamCollections
 
 /-! # The Rust codec's types read as jam-lean's
 
@@ -332,5 +334,38 @@ theorem availAssignment_injective_of_sorted {a b : jam_codec.AvailAssignment}
   simp only at ha hb
   obtain ⟨h1, h2⟩ := e
   rw [guarantee_injective_of_sorted ha hb h1, scalar_val_injective h2]
+
+/-! ## Recent blocks -/
+
+section RecentBlock
+
+open Bridge.JamCollections
+
+/-- `hashList` is jam-collections' `octets32` (the key bridge of a map of hashes). -/
+theorem hashList_eq_octets32 : hashList = octets32 := by
+  funext h; simp [hashList, octets32]
+
+/-- A recent-block entry $\beta_H[i]$ as jam-lean's `RecentBlock`, field by field; the reported
+    packages through jam-collections' map bridge (jam-lean's `ofList` of the entries). -/
+def recentBlock (b : jam_codec.RecentBlock) : JAM.RecentBlock where
+  headerHash := hashList b.header_hash
+  stateRoot := hashList b.state_root
+  accRoot := hashList b.acc_root
+  slot := b.slot.val
+  reported := sortedMap octets32 octets32 b.reported
+
+/-- `recentBlock` is injective on entries whose reported map carries the map invariant (strictly
+    ascending keys), which every map built through jam-collections' API does. -/
+theorem recentBlock_injective_of_inv {a b : jam_codec.RecentBlock}
+    (ha : MapInv octets32 a.reported) (hb : MapInv octets32 b.reported)
+    (h : recentBlock a = recentBlock b) : a = b := by
+  obtain ⟨a1, a2, a3, a4, a5⟩ := a
+  obtain ⟨b1, b2, b3, b4, b5⟩ := b
+  simp only [recentBlock, JAM.RecentBlock.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  rw [hashList_injective h1, hashList_injective h2, hashList_injective h3, scalar_val_injective h4,
+    sortedMap_injective octets32 octets32 octets32_injective octets32_injective a5 b5 ha hb h5]
+
+end RecentBlock
 
 end Bridge
