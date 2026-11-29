@@ -21,6 +21,112 @@ set_option maxRecDepth 2048
 
 namespace jam_recomp_rt
 
+/-- [jam_recomp_rt::native_mem::REGION_LEN]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 15:0-15:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def native_mem.REGION_LEN : Result Std.Usize := 1#usize <<< 32#i32
+
+/-- [jam_recomp_rt::native_mem::PAGES]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 18:0-18:33
+    Visibility: public -/
+@[global_simps, irreducible]
+def native_mem.PAGES : Result Std.Usize := 1#usize <<< 20#i32
+
+/-- [jam_recomp_rt::native_mem::perm_byte]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 29:0-35:1
+    Visibility: public -/
+def native_mem.perm_byte (p : jam_pvm.memory.Perm) : Result Std.U8 := do
+  match p with
+  | jam_pvm.memory.Perm.None => ok 0#u8
+  | jam_pvm.memory.Perm.Read => ok 1#u8
+  | jam_pvm.memory.Perm.Write => ok 2#u8
+
+/-- [jam_recomp_rt::native_mem::{jam_recomp_rt::native_mem::NativeMem}::new]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 39:4-41:5
+    Visibility: public -/
+def native_mem.NativeMem.new : Result native_mem.NativeMem := do
+  let i ← native_mem.REGION_LEN
+  let v ← alloc.vec.from_elem_global core.clone.CloneU8 0#u8 i
+  let i1 ← native_mem.PAGES
+  let v1 ← alloc.vec.from_elem_global core.clone.CloneU8 0#u8 i1
+  ok { region := v, perms := v1 }
+
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::set_page]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 57:4-59:5
+    Visibility: public -/
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.set_page
+  (self : native_mem.NativeMem) (a : Std.U32) (perm : jam_pvm.memory.Perm) :
+  Result native_mem.NativeMem
+  := do
+  let i ← native_mem.perm_byte perm
+  let i1 ← a / 4096#u32
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let (_, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+      self.perms i2
+  let v := index_mut_back i
+  ok { self with perms := v }
+
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::writable]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 54:4-56:5
+    Visibility: public -/
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.writable
+  (self : native_mem.NativeMem) (a : Std.U32) : Result Bool := do
+  let i ← a / 4096#u32
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+      self.perms i1
+  ok (i2 = 2#u8)
+
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::readable]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 51:4-53:5
+    Visibility: public -/
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.readable
+  (self : native_mem.NativeMem) (a : Std.U32) : Result Bool := do
+  let i ← a / 4096#u32
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+      self.perms i1
+  ok (i2 != 0#u8)
+
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::write]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 48:4-50:5
+    Visibility: public -/
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.write
+  (self : native_mem.NativeMem) (a : Std.U32) (v : Std.U8) :
+  Result native_mem.NativeMem
+  := do
+  let i ← lift (UScalar.cast .Usize a)
+  let (_, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+      self.region i
+  let v1 := index_mut_back v
+  ok { self with region := v1 }
+
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::read]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 45:4-47:5
+    Visibility: public -/
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.read
+  (self : native_mem.NativeMem) (a : Std.U32) : Result Std.U8 := do
+  let i ← lift (UScalar.cast .Usize a)
+  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+    self.region i
+
+/-- Trait implementation: [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 44:0-60:1 -/
+@[reducible]
+def native_mem.NativeMem.Insts.Jam_pvmMemMem : jam_pvm.mem.Mem
+  native_mem.NativeMem := {
+  read := native_mem.NativeMem.Insts.Jam_pvmMemMem.read
+  write := native_mem.NativeMem.Insts.Jam_pvmMemMem.write
+  readable := native_mem.NativeMem.Insts.Jam_pvmMemMem.readable
+  writable := native_mem.NativeMem.Insts.Jam_pvmMemMem.writable
+  set_page := native_mem.NativeMem.Insts.Jam_pvmMemMem.set_page
+}
+
 /-- [jam_recomp_rt::place::REGION_SIZE]
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 11:0-11:37
     Visibility: public -/
