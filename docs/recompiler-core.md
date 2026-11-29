@@ -606,12 +606,32 @@ not with this docs PR.
 | D6 (**decided: (a)**, @parent) | **Moving the interface into the main build** needs LNSym as a `lean/` dependency, which is a new dependency. Pieces 2–5 then depend on it | (a) a separate `lean-isa/` package for LNSym-dependent proofs, with the core in `lean/`; (b) everything in `lean/` | **(a)**: the core stays ISA-free, and its build stays fast |
 | D7 (**decided: (a)**, @parent) | **Template layout** | (a) fixed-size templates with the branch form chosen by a distance bound (two passes); (b) relaxation to a fixed point | **(a)**: simpler to prove; the compiler and encoder children decide the details |
 
-## 9. Unconfirmed
+## 9. Confirmed since review, and still open
 
-- What `Cfg` must contain for LNSym beyond "no error": whether LNSym's alignment checks or PSTATE
-  fields matter for the instructions we emit. To check with the LNSym extension child.
-- That LNSym's `stepi` leaves the error field unset for every emitted instruction under `Cfg`
-  (needed by every template).
-- The exact `HostRefinesNative` form. It depends on the page-table memory child's accessors.
-- Whether a 20-word context block is enough: the stubs may also need to save callee-saved
-  registers, which can go on the native stack instead. Piece 2d decides.
+**`Cfg` for LNSym** (answered by the LNSym extension child, against `ascrivener/LNSym` at `ff95be4`):
+- **The error field is the only configuration.** `Cfg s := read_err s = .None`. Add
+  `Aligned (read_gpr 64 31#5 s) 4` (16-byte SP alignment) only if a template or stub uses SP as a
+  base register.
+- `stepi` is a no-op once an error is set. Every emitted instruction keeps the error unset exactly
+  when its encoding avoids its class's `Unimplemented`/`Illegal` branches. That is a syntactic side
+  condition on the encoder, proved once per encoding class. The only state-dependent check is SP
+  alignment.
+- **No PSTATE configuration is modelled.** There is no EL, endianness, SCTLR, MMU or alignment
+  fault. NZCV is data, not configuration. Memory is a flat map with no faults, so PVM checks must be
+  explicit, as designed.
+- **Fetch reads `s.program`**, LNSym's separate program map, so `CodeAt` is "`s.program` holds the
+  emitted words". The loader's assumption that the memory image equals `s.program` belongs to
+  `NativeCall` (H6, item 3 in §8).
+- **Register 31** is XZR or SP depending on the instruction, so `regMap` and the scratch registers
+  avoid it.
+
+**Done since review:**
+- §6.2 items 6 and 7 are proved: `Spec.Recomp.invocationResult_congr32` and
+  `Spec.Recomp.psi_agree32`.
+- The core obligations are shown satisfiable by a toy PVM-level target:
+  `RecompilerCore.Toy.toy_obligations`, applied in `toy_simulation` and `toy_psi`.
+
+**Still open:**
+- The exact `HostRefinesNative` form, which depends on the page-table memory child's accessors.
+- Whether a 20-word context block is enough. The stubs may also need to save callee-saved
+  registers; with SP-based saves, `Cfg` gains the alignment conjunct. Piece 2d decides.
