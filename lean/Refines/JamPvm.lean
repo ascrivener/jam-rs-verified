@@ -2,6 +2,7 @@ import Refines.JamPvm.Operands
 import Refines.JamPvm.Decode
 import Refines.JamPvm.Alu
 import Refines.JamPvm.Program
+import Refines.JamPvm.Terminator
 import Refines.JamPvm.Memory
 import Refines.JamPvm.Terminator
 import Refines.JamPvm.Blob

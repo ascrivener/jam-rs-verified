@@ -4021,4 +4021,32 @@ def program.ProgramBuf.as_program
   let s2 := alloc.vec.Vec.deref self.jump_table
   ok { code := s, mask := s1, jump_table := s2 }
 
+/-- [jam_pvm::terminator::is_terminator]:
+    Source: 'crates/jam-pvm/src/terminator.rs', lines 8:0-13:1
+    Visibility: public -/
+def terminator.is_terminator (op : Std.U8) : Result Bool := do
+  match op with
+  | 0#uscalar => ok true
+  | 1#uscalar => ok true
+  | 40#uscalar => ok true
+  | 50#uscalar => ok true
+  | 180#uscalar => ok true
+  | _ =>
+    if 80#u8 <= op
+    then
+      if op <= 90#u8
+      then ok true
+      else
+        if 170#u8 <= op
+        then if op <= 175#u8
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 170#u8 <= op
+      then if op <= 175#u8
+           then ok true
+           else ok false
+      else ok false
+
 end jam_pvm
