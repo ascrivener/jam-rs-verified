@@ -595,4 +595,118 @@ theorem store_loop {L : Layout} (hd : LayoutDisjoint L) {μ : PVM.Memory} {Lq : 
       refine (seg_straight S5 fun k hk => ?_).trans (S5.1 ▸ segr)
       rw [add4_one']; exact hex (k + 1) (by omega)
 
+/-! ## The stub's page checks -/
+
+/-- X17 := perm[src >> 12]; branch by `off` if the page does not allow the access. -/
+def chkCode (w : Bool) (src : BitVec 5) (off : BitVec 19) : List ArmInst :=
+  [lsrImm (X 17) src 12#6, ldstReg 0#2 1#2 (X 17) permBaseReg (X 17)] ++
+  (if w then [cmpImm (X 17) 2#12 0#1, bCond 0b0001#4 off] else [cbzW (X 17) off])
+
+theorem commonR_eq : commonR = chkCode false (X 13) (off19 18 50) ++
+    [addRegW (X 17) (X 13) (X 16), subImmW (X 17) (X 17) 1#12] ++
+    chkCode false (X 17) (off19 23 47) ++ [movz (X 15) 0 0#16] ++ loadLoop := rfl
+
+theorem commonW_eq : commonW = chkCode true (X 13) (off19 34 50) ++
+    [addRegW (X 17) (X 13) (X 16), subImmW (X 17) (X 17) 1#12] ++
+    chkCode true (X 17) (off19 40 47) ++ storeLoop := rfl
+
+/-- The page check of the address in `src` (= q < 2^32): falls through when the page allows the
+    access, else branches to `here + 4·(len − 1) + off`. Only X17 and the flags change. -/
+theorem chk_block (w : Bool) {src : BitVec 5} (hsrc : 13 ≤ src.toNat ∧ src.toNat < 18)
+    (off : BitVec 19) {L : Layout} {μ : PVM.Memory} {s : ArmState} {here : BitVec 64}
+    (hpc : read_pc s = here) (herr : read_err s = StateError.None)
+    (hasm : AsmAt s here (chkCode w src off)) (hfix : Fixed target L s)
+    (hmem : MemRel target L s μ) {q : Nat} (hq : q < 2 ^ 32)
+    (hv : read_gpr 64 src s = BitVec.ofNat 64 q) :
+    let m := (chkCode w src off).length
+    Straight s here m (target.isa.run m s) ∧ KeepS s (target.isa.run m s) ∧
+      (∀ r, r ≠ X 17 → read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s) ∧
+      read_pc (target.isa.run m s) =
+        if Spec.Pvm.accessible μ w q then here + BitVec.ofNat 64 (4 * m)
+        else here + BitVec.ofNat 64 (4 * (m - 1)) + (off ++ 0b00#2).signExtend 64 := by
+  intro m
+  have hsrc31 : src ≠ 31#5 := fun e => by subst e; simp at hsrc
+  have hw1 : RegWrite s (exec_inst (lsrImm (X 17) src 12#6) s) (X 17)
+      (read_gpr 64 src s >>> (12#6 : BitVec 6).toNat) := by
+    rw [exec_lsrImm _ _ _ _ (by decide) hsrc31]; exact regWrite_regStep _ _ _
+  obtain ⟨T1, G1, O1⟩ := (STrack.start hpc).scratch hasm (by cases w <;> simp [chkCode]) herr
+    (r := X 17) (by decide) (by simpa [chkCode] using hw1)
+  have v1 : read_gpr 64 (X 17) (stepi s) = BitVec.ofNat 64 (q / 4096) := by
+    rw [G1, hv]; apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
+  have hp : q / 4096 < numPages := by simp [numPages]; omega
+  have hw2 := regWrite_gpr_pc (stepi s) (X 17)
+    ((read_mem_bytes 1 (read_gpr 64 permBaseReg (stepi s) + read_gpr 64 (X 17) (stepi s))
+      (stepi s)).setWidth 64)
+  rw [read_pc_write_gpr] at hw2
+  obtain ⟨T2, G2, O2⟩ := T1.scratch hasm (by cases w <;> simp [chkCode]) herr (r := X 17)
+    (by decide) (by
+      show RegWrite _ (exec_inst (ldstReg 0#2 1#2 (X 17) permBaseReg (X 17)) _) _ _
+      rw [exec_ldrbReg _ _ _ _ (by decide) (by decide) (by decide)]; exact hw2)
+  have hT : read_gpr 64 permBaseReg (stepi s) = L.permBase := by
+    rw [O1 _ (by decide)]; exact hfix.2.2.2.1
+  have v2 : read_gpr 64 (X 17) (stepi (stepi s)) =
+      (permByte (μ.pages.get? (q / 4096))).setWidth 64 := by
+    rw [G2, hT, v1, read_mem_bytes_one]
+    have := hmem.2 (q / 4096) hp
+    simp only [target, isa] at this
+    rw [T1.frame.2.1, this]
+  have hO : ∀ r, r ≠ X 17 → read_gpr 64 r (stepi (stepi s)) = read_gpr 64 r s := fun r hr => by
+    rw [O2 r hr, O1 r hr]
+  have hacc := accessible_permByte μ w q
+  cases w
+  · have hm : m = 3 := by simp [m, chkCode]
+    simp only [Bool.false_eq_true, if_false] at hacc
+    have hx3 := exec_cbzW (stepi (stepi s)) (X 17) off (by decide)
+    have hz : read_gpr 32 (X 17) (stepi (stepi s)) = 0#32 ↔
+        permByte (μ.pages.get? (q / 4096)) = 0#8 := by
+      rw [read_gpr32, v2]; constructor <;> intro h
+      · apply BitVec.eq_of_toNat_eq; have := congrArg BitVec.toNat h
+        have hl := (permByte (μ.pages.get? (q / 4096))).isLt
+        simp at this ⊢; omega
+      · rw [h]; rfl
+    have hrun : target.isa.run m s = stepi (stepi (stepi s)) := by rw [hm]; rfl
+    rw [hrun, hm, hacc]
+    by_cases hb : permByte (μ.pages.get? (q / 4096)) = 0#8
+    · rw [if_pos (hz.mpr hb)] at hx3
+      obtain ⟨S3, P3, G3, K3⟩ := T2.jump hasm (by simp [chkCode]) herr (by simpa [chkCode] using hx3)
+      refine ⟨S3, K3, fun r hr => (G3 r).trans (hO r hr), ?_⟩
+      rw [P3, T2.pc, if_neg (by simpa using hb)]
+    · rw [if_neg (fun h => hb (hz.mp h))] at hx3
+      obtain ⟨T3, G3⟩ := T2.fall hasm (by simp [chkCode]) herr (by simpa [chkCode] using hx3)
+      refine ⟨T3.straight, T3.keep, fun r hr => (G3 r).trans (hO r hr), ?_⟩
+      rw [T3.pc, if_pos (by simpa using hb)]
+  · have hm : m = 4 := by simp [m, chkCode]
+    simp only [if_true] at hacc
+    obtain ⟨T3, G3, F3⟩ := T2.flag hasm (by simp [chkCode]) herr
+      (by simpa [chkCode] using exec_cmpImm (stepi (stepi s)) (X 17) 2#12 0#1)
+    have hZ : read_flag .Z (stepi (stepi (stepi s))) =
+        if permByte (μ.pages.get? (q / 4096)) = 2#8 then 1#1 else 0#1 := by
+      rw [F3.2.2.2.2.1, v2]
+      have : (18446744073709551613#64 : BitVec 64) = ~~~(2#64) := by decide
+      simp only [this, cmp_z]
+      have hiff : (BitVec.setWidth 64 (permByte (μ.pages.get? (q / 4096))) = 2#64) ↔
+          permByte (μ.pages.get? (q / 4096)) = 2#8 := by
+        constructor <;> intro h
+        · apply BitVec.eq_of_toNat_eq; have := congrArg BitVec.toNat h
+          have hl := (permByte (μ.pages.get? (q / 4096))).isLt
+          simp at this ⊢; omega
+        · rw [h]; rfl
+      by_cases hb : permByte (μ.pages.get? (q / 4096)) = 2#8
+      · rw [if_pos (hiff.mpr hb), if_pos hb]
+      · rw [if_neg (fun h => hb (hiff.mp h)), if_neg hb]
+    have hx4 := exec_bCond (stepi (stepi (stepi s))) 0b0001#4 off
+    rw [cond_ne, hZ] at hx4
+    have hrun : target.isa.run m s = stepi (stepi (stepi (stepi s))) := by rw [hm]; rfl
+    rw [hrun, hm, hacc]
+    by_cases hb : permByte (μ.pages.get? (q / 4096)) = 2#8
+    · simp only [hb, if_true] at hx4
+      obtain ⟨T4, G4⟩ := T3.fall hasm (by simp [chkCode]) herr (by simpa [chkCode] using hx4)
+      refine ⟨T4.straight, T4.keep, fun r hr => (G4 r).trans ((G3 r).trans (hO r hr)), ?_⟩
+      rw [T4.pc, if_pos (by simpa using hb)]
+    · simp only [hb, if_false] at hx4
+      obtain ⟨S4, P4, G4, K4⟩ := T3.jump hasm (by simp [chkCode]) herr (by simpa [chkCode] using hx4)
+      refine ⟨S4, K4, fun r hr => (G4 r).trans ((G3 r).trans (hO r hr)), ?_⟩
+      rw [P4, T3.pc, if_neg (by simpa using hb)]
+
 end Recomp.Arm64.Mem
