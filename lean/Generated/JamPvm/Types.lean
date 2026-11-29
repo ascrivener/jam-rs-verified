@@ -67,6 +67,33 @@ inductive instr.ThreeRegOp where
 | Min : instr.ThreeRegOp
 | MinU : instr.ThreeRegOp
 
+/-- [jam_pvm::program::ProgramBuf]
+    Source: 'crates/jam-pvm/src/program.rs', lines 20:0-27:1
+    Visibility: public -/
+structure program.ProgramBuf where
+  code : alloc.vec.Vec Std.U8
+  mask : alloc.vec.Vec Bool
+  jump_table : alloc.vec.Vec Std.U32
+
+/-- [jam_pvm::instr::ArgFormat]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 11:0-25:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.ArgFormat where
+| NoArgs : instr.ArgFormat
+| OneImm : instr.ArgFormat
+| RegExtImm : instr.ArgFormat
+| TwoImm : instr.ArgFormat
+| OneOffset : instr.ArgFormat
+| RegImm : instr.ArgFormat
+| RegTwoImm : instr.ArgFormat
+| RegImmOffset : instr.ArgFormat
+| TwoReg : instr.ArgFormat
+| TwoRegImm : instr.ArgFormat
+| TwoRegOffset : instr.ArgFormat
+| TwoRegTwoImm : instr.ArgFormat
+| ThreeReg : instr.ArgFormat
+
 /-- [jam_pvm::instr::Reg]
     Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
     Visibility: public -/
@@ -306,25 +333,6 @@ inductive instr.Instr where
   instr.Reg →
   instr.Instr
 
-/-- [jam_pvm::instr::ArgFormat]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 11:0-25:1
-    Visibility: public -/
-@[discriminant isize]
-inductive instr.ArgFormat where
-| NoArgs : instr.ArgFormat
-| OneImm : instr.ArgFormat
-| RegExtImm : instr.ArgFormat
-| TwoImm : instr.ArgFormat
-| OneOffset : instr.ArgFormat
-| RegImm : instr.ArgFormat
-| RegTwoImm : instr.ArgFormat
-| RegImmOffset : instr.ArgFormat
-| TwoReg : instr.ArgFormat
-| TwoRegImm : instr.ArgFormat
-| TwoRegOffset : instr.ArgFormat
-| TwoRegTwoImm : instr.ArgFormat
-| ThreeReg : instr.ArgFormat
-
 /-- [jam_pvm::exec::Status]
     Source: 'crates/jam-pvm/src/exec.rs', lines 9:0-22:1
     Visibility: public -/
@@ -374,13 +382,5 @@ structure program.Program where
   code : Slice Std.U8
   mask : Slice Bool
   jump_table : Slice Std.U32
-
-/-- [jam_pvm::program::ProgramBuf]
-    Source: 'crates/jam-pvm/src/program.rs', lines 20:0-27:1
-    Visibility: public -/
-structure program.ProgramBuf where
-  code : alloc.vec.Vec Std.U8
-  mask : alloc.vec.Vec Bool
-  jump_table : alloc.vec.Vec Std.U32
 
 end jam_pvm
