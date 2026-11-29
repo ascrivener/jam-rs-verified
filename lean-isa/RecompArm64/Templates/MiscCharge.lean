@@ -201,4 +201,152 @@ theorem charge_prefix (L : Layout) (a : BitVec 64) (cost : Nat) (hcost : cost < 
   · rw [e6, read_gpr_write_pc, r5.2.2.1, g4 q hq]
   · rw [e6, read_gpr_write_pc, r5.2.2.1, c4]
 
+theorem gas_sub (gas : UInt64) (cost : Nat) (hcost : cost < 2 ^ 64) (hle : cost ≤ gas.toNat) :
+    gas.toBitVec - BitVec.ofNat 64 cost = (UInt64.ofNat (gas.toNat - cost)).toBitVec := by
+  apply BitVec.eq_of_toNat_eq
+  have := gas.toNat_lt
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, UInt64.toNat_toBitVec, UInt64.toNat_ofNat']
+  rw [Nat.mod_eq_of_lt hcost]
+  omega
+
+/-- **The charge sequence at assembly level.** -/
+theorem charge_ok (L : Layout) (i cost : Nat) (hcost : cost < 2 ^ 64) (hi : i < 2 ^ 32)
+    (jl : Nat) (bw : BitVec 19) (hbw : (bw ++ 0b00#2).signExtend 64 = BitVec.ofNat 64 (8 + 4 * jl))
+    (e : BitVec 64) (hE : ExitOK L e)
+    (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory)
+    (hat : AtPvm target L s i gas false φ μ)
+    (hasmH : AsmAt s (L.entryC i) (chargeHead (BitVec.ofNat 64 cost) bw))
+    (hJ1 : JumpOK s (L.entryC i + BitVec.ofNat 64 (4 * 7)) (L.entryL i) jl)
+    (hasmO : AsmAt s (L.entryC i + BitVec.ofNat 64 (28 + 4 * jl)) (chargeOog i))
+    (hJ2 : JumpOK s (L.entryC i + BitVec.ofNat 64 (28 + 4 * jl + 16)) e jl)
+    (hx : ∀ k, k < 11 + 2 * jl → L.entryC i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧
+      (cost ≤ gas.toNat →
+        AtPvm target L (target.isa.run n s) i (UInt64.ofNat (gas.toNat - cost)) true φ μ) ∧
+      (gas.toNat < cost → AtExit target L (target.isa.run n s) ⟨.oog, i, gas, false, φ, μ⟩) := by
+  obtain ⟨hF, hpc, hgas, hR, hM⟩ := hat
+  set a := L.entryC i
+  replace hpc : read_pc s = a := hpc
+  replace hgas : read_gpr 64 (X 19) s = gas.toBitVec := hgas
+  have herr : read_err s = StateError.None := hF.2.2.2.2.2.2
+  obtain ⟨S6, F6, G6, C6, P6⟩ := charge_prefix L a cost hcost jl bw hbw s gas hpc herr hasmH hgas
+    (fun k hk => hx k (by omega))
+  set s6 := target.isa.run 6 s
+  by_cases hle : cost ≤ gas.toNat
+  · -- enough gas: SUB, then jump to the no-charge entry
+    have hnlt : ¬ gas.toNat < cost := by omega
+    rw [if_neg hnlt] at P6
+    have r7 := exec_subReg s6 (X 19) (X 19) (X 13) (by decide) (by decide) (by decide)
+    rw [← step_asm (asm_fetch (asm_drop hasmH 6) F6.1) P6 (F6.2.2.trans herr), ← run_succ'] at r7
+    set s7 := target.isa.run 7 s
+    have pc7 : read_pc s7 = a + BitVec.ofNat 64 (4 * 7) := by rw [r7.2.1, P6, pc4]
+    have F7 := F6.trans r7.1
+    obtain ⟨-, hj⟩ := hJ1
+    obtain ⟨jp, jf, jt, jg⟩ := hj s7 pc7 (F7.2.2.trans herr) F7.1
+    refine ⟨7 + jl, by omega, ?_, fun _ => ?_, fun h => absurd h hnlt⟩
+    · refine Segment.trans (seg_snoc S6 (by rw [P6]; exact hx 6 (by omega)) r7.1.2.1) ?_
+      refine seg_of_store_run jp (fun k hk b _ => (jf k hk).2.1 b) (fun k hk => ?_)
+      rw [BitVec.add_assoc, show BitVec.ofNat 64 (4 * 7) + BitVec.ofNat 64 (4 * k) =
+        BitVec.ofNat 64 (4 * (7 + k)) by apply BitVec.eq_of_toNat_eq; simp; omega]
+      exact hx (7 + k) (by omega)
+    rw [run_add]
+    set sE := target.isa.run jl s7
+    have FE : Frame s sE := F7.trans (jf jl (Nat.le_refl _))
+    have gE : ∀ q, q ≠ X 16 → q ≠ X 17 → q ≠ X 19 → q ≠ X 13 →
+        read_gpr 64 q sE = read_gpr 64 q s := fun q h16 h17 h19 h13 => by
+      rw [jg q h16 h17, r7.2.2, if_neg h19, G6 q h13]
+    refine ⟨fixed_frame FE (fun r h1 h2 => gE r ?_ ?_ ?_ ?_ ) hF, jt, ?_, fun k => ?_,
+      memRel_frame FE hM⟩
+    all_goals try (intro e; subst e; simp [X] at *)
+    · show read_gpr 64 (X 19) sE = _
+      rw [jg _ (by decide) (by decide), r7.2.2, if_pos rfl, G6 _ (by decide), hgas, C6,
+        gas_sub gas cost hcost hle]
+    · show read_gpr 64 (regMap k) sE = _
+      have hk := regMap_lt k
+      rw [gE _ (fun e => by rw [e] at hk; simp [X] at hk) (fun e => by rw [e] at hk; simp [X] at hk)
+        (fun e => by rw [e] at hk; simp [X] at hk) (fun e => by rw [e] at hk; simp [X] at hk)]
+      exact hR k
+  · -- out of gas: X13 := 3, X14 := 0, X15 := ı, jump to the exit stub
+    have hlt : gas.toNat < cost := by omega
+    rw [if_pos hlt] at P6
+    have ao := asm_fetch hasmO F6.1
+    have q0 : a + BitVec.ofNat 64 (28 + 4 * jl) = a + BitVec.ofNat 64 (4 * (7 + jl)) := by
+      congr 1; apply BitVec.eq_of_toNat_eq; simp; omega
+    -- step 7: X13 := 3
+    have r7 := exec_movz0 s6 (X 13) (by decide) 3#16
+    rw [← step_asm ao P6 (F6.2.2.trans herr), ← run_succ'] at r7
+    have F7 := F6.trans r7.1
+    have pc7 : read_pc (target.isa.run 7 s) = a + BitVec.ofNat 64 (28 + 4 * jl) + 4#64 := by
+      rw [r7.2.1, P6]
+    -- step 8: X14 := 0
+    have r8 := exec_movz0 (target.isa.run 7 s) (X 14) (by decide) 0#16
+    rw [← step_asm (asm_fetch ao.tail r7.1.1) pc7 (F7.2.2.trans herr), ← run_succ'] at r8
+    have F8 := F7.trans r8.1
+    have pc8 : read_pc (target.isa.run 8 s) = a + BitVec.ofNat 64 (28 + 4 * jl) + 4#64 + 4#64 := by
+      rw [r8.2.1, pc7]
+    -- step 9: X15 := ı (low half)
+    have r9 := regWrite_movz (target.isa.run 8 s) (X 15) (by decide) 0
+      ((BitVec.ofNat 64 i).extractLsb' 0 16)
+    rw [← step_asm (asm_fetch ao.tail.tail (fun x => (r8.1.1 x).trans (r7.1.1 x))) pc8
+      (F8.2.2.trans herr), ← run_succ'] at r9
+    have F9 := F8.trans r9.1
+    have pc9 : read_pc (target.isa.run 9 s) =
+        a + BitVec.ofNat 64 (28 + 4 * jl) + 4#64 + 4#64 + 4#64 := by
+      rw [r9.2.1, pc8]
+    -- step 10: X15 high half
+    have r10 := regWrite_movk (target.isa.run 9 s) (X 15) (by decide) 1
+      ((BitVec.ofNat 64 i).extractLsb' 16 16)
+    rw [← step_asm (asm_fetch ao.tail.tail.tail
+      (fun x => (r9.1.1 x).trans ((r8.1.1 x).trans (r7.1.1 x)))) pc9
+      (F9.2.2.trans herr), ← run_succ'] at r10
+    have F10 := F9.trans r10.1
+    have pc10 : read_pc (target.isa.run 10 s) = a + BitVec.ofNat 64 (28 + 4 * jl + 16) := by
+      rw [r10.2.1, pc9, BitVec.add_assoc, BitVec.add_assoc, BitVec.add_assoc, BitVec.add_assoc]
+      congr 1; apply BitVec.eq_of_toNat_eq; simp
+    -- the jump
+    obtain ⟨-, hj⟩ := hJ2
+    obtain ⟨jp, jf, jt, jg⟩ := hj (target.isa.run 10 s) pc10 (F10.2.2.trans herr) F10.1
+    set sJ := target.isa.run jl (target.isa.run 10 s)
+    have FJ : Frame s sJ := F10.trans (jf jl (Nat.le_refl _))
+    have gJ : ∀ q, q ≠ X 16 → q ≠ X 17 → q ≠ X 13 → q ≠ X 14 → q ≠ X 15 →
+        read_gpr 64 q sJ = read_gpr 64 q s := fun q h16 h17 h13 h14 h15 => by
+      rw [jg q h16 h17, r10.2.2, if_neg h15, r9.2.2, if_neg h15, r8.2.2, if_neg h14, r7.2.2,
+        if_neg h13, G6 q h13]
+    have ne : ∀ (q r : BitVec 5), q.toNat < 13 ∨ 18 < q.toNat → 13 ≤ r.toNat → r.toNat ≤ 17 → q ≠ r :=
+      fun q r hq h1 h2 e => by subst e; omega
+    obtain ⟨m, hm, hseg, hexit⟩ := hE sJ ⟨.oog, i, gas, false, φ, μ⟩ jt
+      (fixed_frame FJ (fun r h1 h2 => gJ r (ne r _ (by omega) (by decide) (by decide))
+        (ne r _ (by omega) (by decide) (by decide)) (ne r _ (by omega) (by decide) (by decide))
+        (ne r _ (by omega) (by decide) (by decide)) (ne r _ (by omega) (by decide) (by decide))) hF)
+      (fun k => by
+        show read_gpr 64 (regMap k) sJ = _
+        have hk := regMap_lt k
+        rw [gJ _ (ne _ _ (by omega) (by decide) (by decide)) (ne _ _ (by omega) (by decide) (by decide))
+          (ne _ _ (by omega) (by decide) (by decide)) (ne _ _ (by omega) (by decide) (by decide))
+          (ne _ _ (by omega) (by decide) (by decide))]
+        exact hR k)
+      (memRel_frame FJ hM)
+      (by show read_gpr 64 (X 19) sJ = _
+          rw [gJ _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hgas)
+      (by rw [jg _ (by decide) (by decide), r10.2.2, if_neg (by decide), r9.2.2, if_neg (by decide),
+            r8.2.2, if_neg (by decide), r7.2.2, if_pos rfl]; rfl)
+      (by rw [jg _ (by decide) (by decide), r10.2.2, if_neg (by decide), r9.2.2, if_neg (by decide),
+            r8.2.2, if_pos rfl]; rfl)
+      (by rw [jg _ (by decide) (by decide), r10.2.2, if_pos rfl, r9.2.2, if_pos rfl]
+          exact half_install i hi)
+      rfl
+    refine ⟨10 + jl + m, by omega, ?_, fun h => absurd h (by omega), fun _ => ?_⟩
+    · refine Segment.trans (Segment.trans ?_ ?_) (by rw [run_add]; exact hseg)
+      · refine seg_snoc (seg_snoc (seg_snoc (seg_snoc S6 ?_ r7.1.2.1) ?_ r8.1.2.1) ?_ r9.1.2.1) ?_
+          r10.1.2.1
+        · rw [P6, q0]; exact hx _ (by omega)
+        · rw [pc7, q0, pc4]; exact hx _ (by omega)
+        · rw [pc8, q0, pc4, pc4]; exact hx _ (by omega)
+        · rw [pc9, q0, pc4, pc4, pc4]; exact hx _ (by omega)
+      · refine seg_of_store_run jp (fun k hk b _ => (jf k hk).2.1 b) (fun k hk => ?_)
+        rw [BitVec.add_assoc, show BitVec.ofNat 64 (28 + 4 * jl + 16) + BitVec.ofNat 64 (4 * k) =
+          BitVec.ofNat 64 (4 * (11 + jl + k)) by apply BitVec.eq_of_toNat_eq; simp; omega]
+        exact hx _ (by omega)
+    · rw [run_add, run_add]; exact hexit
+
 end Recomp.Arm64.Misc
