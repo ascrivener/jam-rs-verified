@@ -132,13 +132,13 @@ inductive instr.TwoRegOp where
 | ZeroExtend16 : instr.TwoRegOp
 | ReverseBytes : instr.TwoRegOp
 
-/-- [jam_pvm::program::Program]
-    Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
+/-- [jam_pvm::program::ProgramBuf]
+    Source: 'crates/jam-pvm/src/program.rs', lines 20:0-27:1
     Visibility: public -/
-structure program.Program where
-  code : Slice Std.U8
-  mask : Slice Bool
-  jump_table : Slice Std.U32
+structure program.ProgramBuf where
+  code : alloc.vec.Vec Std.U8
+  mask : alloc.vec.Vec Bool
+  jump_table : alloc.vec.Vec Std.U32
 
 /-- [jam_pvm::instr::ArgFormat]
     Source: 'crates/jam-pvm/src/instr.rs', lines 11:0-25:1
@@ -158,6 +158,14 @@ inductive instr.ArgFormat where
 | TwoRegOffset : instr.ArgFormat
 | TwoRegTwoImm : instr.ArgFormat
 | ThreeReg : instr.ArgFormat
+
+/-- [jam_pvm::program::Program]
+    Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
+    Visibility: public -/
+structure program.Program where
+  code : Slice Std.U8
+  mask : Slice Bool
+  jump_table : Slice Std.U32
 
 /-- [jam_pvm::exec::Status]
     Source: 'crates/jam-pvm/src/exec.rs', lines 23:0-36:1
@@ -462,13 +470,5 @@ inductive memory.MemCheck where
 inductive exec_mem.MemOp where
 | Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
 | Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
-
-/-- [jam_pvm::program::ProgramBuf]
-    Source: 'crates/jam-pvm/src/program.rs', lines 20:0-27:1
-    Visibility: public -/
-structure program.ProgramBuf where
-  code : alloc.vec.Vec Std.U8
-  mask : alloc.vec.Vec Bool
-  jump_table : alloc.vec.Vec Std.U32
 
 end jam_pvm
