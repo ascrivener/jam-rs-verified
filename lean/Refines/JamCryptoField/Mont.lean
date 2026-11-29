@@ -392,4 +392,119 @@ theorem ts_order_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
 termination_by mm.val - i.val
 decreasing_by clear hk; scalar_tac
 
+theorem untilLoop_fst_le (p k i w : Nat) :
+    (Spec.CryptoField.untilLoop (fun x => x.2 == 1) (fun x => (x.1 + 1, x.2 * x.2 % p)) k (i, w)).1
+      ≤ i + k := by
+  induction k generalizing i w with
+  | zero => simp [Spec.CryptoField.untilLoop]
+  | succ k ih =>
+    simp only [Spec.CryptoField.untilLoop]
+    split
+    · omega
+    · have := ih (i + 1) (w * w % p); omega
+
+theorem ts_exp_spec (mm1 i i1 : U32) (hi1 : i1.val = i.val + 1) (hile : i.val ≤ mm1.val) :
+    (if mm1 > i1 then (do let i2 ← mm1 - i; i2 - 1#u32) else ok 0#u32) ⦃ e =>
+      e.val = mm1.val - i.val - 1 ⦄ := by
+  split
+  · step*
+  · simp only [WP.spec_ok]; scalar_tac
+
+theorem sqrt_ts_loop_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p) (hp1 : 1 < p)
+    (S mm1 : U32) (c u r : Std.Array U64 N) (k : U32) (cv uv rv : Nat)
+    (hc : Repr p c cv) (hu : Repr p u uv) (hr : Repr p r rv) (hk : k.val ≤ S.val)
+    (hm : mm1.val ≤ S.val) (hS : S.val < 2 ^ 32 - 1) :
+    mont.sqrt_ts_loop m S mm1 c u r k ⦃ res => res.1 = m ∧
+      Repr p res.2 (Spec.CryptoField.untilLoop (fun st => st.2.2.1 == 1) (Spec.CryptoField.tsStep p)
+        (S.val - k.val) (mm1.val, cv, uv, rv)).2.2.2 ⦄ := by
+  unfold mont.sqrt_ts_loop
+  split
+  · have hk1 : S.val - k.val = (S.val - k.val - 1) + 1 := by scalar_tac
+    step as ⟨b, hb⟩
+    have hb' : b = decide (uv = 1) := by
+      rw [hb]; simp only [decide_eq_decide]; exact repr_eq_iff h hu (repr_one h hp1)
+    by_cases hu1 : uv = 1
+    · simp only [hb', hu1, decide_true, ↓reduceIte, WP.spec_ok]
+      rw [hk1, Spec.CryptoField.untilLoop]
+      simp only [beq_self_eq_true, ↓reduceIte]
+      exact ⟨trivial, hr⟩
+    · simp only [hb', hu1, decide_false, ↓reduceIte, Bool.false_eq_true]
+      unfold mont.ts_order
+      step with ts_order_spec h hp1 mm1 0#u32 u uv hu (by simp) as ⟨i, hi⟩
+      have hile : i.val ≤ mm1.val := by
+        rw [hi]; have := untilLoop_fst_le p (mm1.val - 0) 0 uv; simp at this ⊢; omega
+      step as ⟨i1, hi1⟩
+      step with ts_exp_spec mm1 i i1 hi1 hile as ⟨e, he2⟩
+      unfold mont.sq_n
+      step with sq_n_spec h e 0#u32 c cv hc (by simp) as ⟨b1, hb1⟩
+      step with mont_mul_repr h hb1 hb1 as ⟨c1, hc1⟩
+      step with mont_mul_repr h hu hc1 as ⟨u1, hu1'⟩
+      step with mont_mul_repr h hr hb1 as ⟨r1, hr1⟩
+      step as ⟨k1, hk1'⟩
+      step with sqrt_ts_loop_spec h hp1 S i c1 u1 r1 k1 _ _ _ hc1 hu1' hr1 (by scalar_tac) (by omega) hS
+        as ⟨res, hres1, hres2⟩
+      refine ⟨hres1, ?_⟩
+      rw [hk1, Spec.CryptoField.untilLoop]
+      simp only [beq_iff_eq, hu1, ↓reduceIte]
+      have hS1 : S.val - k.val - 1 = S.val - k1.val := by clear hk1; scalar_tac
+      rw [hS1]
+      simp only [Nat.sub_zero] at hi
+      have hstep : Spec.CryptoField.tsStep p (mm1.val, cv, uv, rv) =
+          (i.val, cv ^ 2 ^ e.val % p * (cv ^ 2 ^ e.val % p) % p,
+            uv * (cv ^ 2 ^ e.val % p * (cv ^ 2 ^ e.val % p) % p) % p, rv * (cv ^ 2 ^ e.val % p) % p) := by
+        simp only [Spec.CryptoField.tsStep, Spec.CryptoField.tsInner]
+        rw [← hi, he2]
+      rw [hstep]
+      simpa using hres2
+  · have : S.val - k.val = 0 := by scalar_tac
+    simp only [WP.spec_ok, this, Spec.CryptoField.untilLoop]
+    exact ⟨trivial, hr⟩
+termination_by S.val - k.val
+decreasing_by clear hk1; scalar_tac
+
+/-- A Rust optional element and a jam-lean optional value agree: both absent, or the element
+    represents the value. -/
+def OptRepr {N : Usize} (p : Nat) (o : Option (Std.Array U64 N)) (v : Option Nat) : Prop :=
+  match o, v with
+  | none, none => True
+  | some a, some y => Repr p a y
+  | _, _ => False
+
+/-- **Square root**: the Rust Tonelli–Shanks returns what jam-lean's `sqrtTS p s t z x` returns. -/
+theorem sqrt_ts_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p) (hp1 : 1 < p)
+    (ts : mont.TsParams N) (t z : Nat) (hS : ts.s.val < 2 ^ 32 - 1)
+    (ht : limbsVal ts.t.val = t) (ht1h : limbsVal ts.t1h.val = (t + 1) / 2)
+    (hhalf : limbsVal ts.half.val = (p - 1) / 2) (hz : Repr p ts.z z)
+    {n : Std.Array U64 N} {x : Nat} (hn : Repr p n x) :
+    mont.sqrt_ts m ts n ⦃ o => OptRepr p o (JamCrypto.Modular.sqrtTS p ts.s.val t z x) ⦄ := by
+  unfold mont.sqrt_ts
+  rw [Spec.CryptoField.sqrtTS_eq, Nat.mod_eq_of_lt hn.2]
+  step with is_zero_spec h hn as ⟨b, hb⟩
+  by_cases hx : x = 0
+  · simp only [hb, hx, decide_true, ↓reduceIte, WP.spec_ok, OptRepr]
+    exact repr_zero h.pos
+  · simp only [hb, hx, decide_false, ↓reduceIte, Bool.false_eq_true]
+    step with is_square_spec h hp1 hn ts.half hhalf as ⟨b1, hb1⟩
+    by_cases hsq : JamCrypto.Modular.isSquare x p = true
+    · simp only [hb1, hsq, ↓reduceIte, Bool.true_eq_false]
+      step with pow_spec h hp1 hz ts.t as ⟨c, hc⟩
+      step with pow_spec h hp1 hn ts.t as ⟨u, hu⟩
+      step with pow_spec h hp1 hn ts.t1h as ⟨r, hr⟩
+      rw [ht] at hc hu
+      rw [ht1h] at hr
+      step with sqrt_ts_loop_spec h hp1 ts.s ts.s c u r 0#u32 _ _ _ hc hu hr (by simp) (le_refl _) hS
+        as ⟨m1, r1, hm1, hr1⟩
+      simp only [Nat.sub_zero] at hr1
+      subst hm1
+      step with mont_mul_repr h hr1 hr1 as ⟨a, ha⟩
+      step as ⟨b2, hb2⟩
+      generalize Spec.CryptoField.untilLoop _ _ _ _ = st at hr1 ha ⊢
+      have hb2' : b2 = decide (st.2.2.2 * st.2.2.2 % p = x) := by
+        rw [hb2]; simp only [decide_eq_decide]; exact repr_eq_iff h ha hn
+      by_cases hfin : st.2.2.2 * st.2.2.2 % p = x
+      · simp only [hb2', hfin, decide_true, ↓reduceIte, WP.spec_ok, OptRepr]; exact hr1
+      · simp only [hb2', hfin, decide_false, ↓reduceIte, WP.spec_ok, OptRepr, Bool.false_eq_true]
+    · have hsq' : JamCrypto.Modular.isSquare x p = false := by simpa using hsq
+      simp only [hb1, hsq', ↓reduceIte, WP.spec_ok, OptRepr, Bool.false_eq_true]
+
 end Refines.JamCryptoField
