@@ -718,3 +718,18 @@ mod alu_two {
         }
     }
 }
+
+mod terminator {
+    use crate::terminator::is_terminator;
+
+    #[test]
+    fn exactly_the_paper_set() {
+        let t = [
+            0u8, 1, 40, 50, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 170, 171, 172, 173, 174,
+            175, 180,
+        ];
+        for op in 0..=255u8 {
+            assert_eq!(is_terminator(op), t.contains(&op), "op = {op}");
+        }
+    }
+}
