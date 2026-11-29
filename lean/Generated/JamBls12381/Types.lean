@@ -59,4 +59,12 @@ structure g1.Jac where
   y : jam_crypto_field.fq.Fq
   z : jam_crypto_field.fq.Fq
 
+/-- [jam_bls12381::pairing::G2]
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 20:0-24:1
+    Visibility: public -/
+structure pairing.G2 where
+  x : fq2.Fq2
+  y : fq2.Fq2
+  inf : Bool
+
 end jam_bls12381

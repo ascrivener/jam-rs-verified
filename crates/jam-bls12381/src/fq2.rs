@@ -75,3 +75,18 @@ pub fn conj(x: &Fq2) -> Fq2 {
 pub fn eq(x: &Fq2, y: &Fq2) -> bool {
     fq::eq(&x.a, &y.a) && fq::eq(&x.b, &y.b)
 }
+
+/// $x^e$ by square-and-multiply from the top bit, as jam-lean's `Fq2.pow`.
+pub fn pow<const K: usize>(x: &Fq2, e: &[u64; K]) -> Fq2 {
+    let n = jam_crypto_field::limbs::log2_n(e) + 1;
+    let mut acc = one();
+    let mut i = 0;
+    while i < n {
+        acc = sq(&acc);
+        if jam_crypto_field::limbs::bit_n(e, n - 1 - i) == 1 {
+            acc = mul(&acc, x);
+        }
+        i += 1;
+    }
+    acc
+}

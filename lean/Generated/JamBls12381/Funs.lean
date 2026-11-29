@@ -429,6 +429,39 @@ def fq2.conj (x : fq2.Fq2) : Result fq2.Fq2 := do
   let f ← jam_crypto_field.fq.neg x.b
   ok { x with b := f }
 
+/-- [jam_bls12381::fq2::pow]: loop 0:
+    Source: 'crates/jam-bls12381/src/fq2.rs', lines 84:4-90:5
+    Visibility: public -/
+@[rust_loop]
+def fq2.pow_loop
+  {K : Std.Usize} (x : fq2.Fq2) (e : Array Std.U64 K) (n : Std.Usize)
+  (acc : fq2.Fq2) (i : Std.Usize) :
+  Result fq2.Fq2
+  := do
+  if i < n
+  then
+    let acc1 ← fq2.sq acc
+    let i1 ← n - 1#usize
+    let i2 ← i1 - i
+    let i3 ← jam_crypto_field.limbs.bit_n e i2
+    let acc2 ← if i3 = 1#u64
+                 then fq2.mul acc1 x
+                 else ok acc1
+    let i4 ← i + 1#usize
+    fq2.pow_loop x e n acc2 i4
+  else ok acc
+partial_fixpoint
+
+/-- [jam_bls12381::fq2::pow]:
+    Source: 'crates/jam-bls12381/src/fq2.rs', lines 80:0-92:1
+    Visibility: public -/
+def fq2.pow
+  {K : Std.Usize} (x : fq2.Fq2) (e : Array Std.U64 K) : Result fq2.Fq2 := do
+  let i ← jam_crypto_field.limbs.log2_n e
+  let n ← i + 1#usize
+  let acc ← fq2.one
+  fq2.pow_loop x e n acc 0#usize
+
 /-- [jam_bls12381::fq6::{impl core::clone::Clone for jam_bls12381::fq6::Fq6}::clone]:
     Source: 'crates/jam-bls12381/src/fq6.rs', lines 7:9-7:14
     Visibility: public -/
@@ -908,5 +941,436 @@ def g1.decompress (bs : Slice Std.U8) : Result (Option g1.Aff) := do
             else ok none
           else ok none
         else ok none
+
+/-- [jam_bls12381::pairing::BLS_X]
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 13:0-13:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def pairing.BLS_X : Array Std.U64 1#usize :=
+  Array.make 1#usize [ 15132376222941642752#u64 ]
+
+/-- [jam_bls12381::pairing::GAMMA_EXP]
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 16:0-16:153
+    Visibility: public -/
+@[global_simps, irreducible]
+def pairing.GAMMA_EXP : Array Std.U64 6#usize :=
+  Array.make 6#usize [
+    5308195848297902535#u64, 368356918586201429#u64, 16611565823685306630#u64,
+    16578843054827078431#u64, 902017296411783715#u64, 312299769607923311#u64
+    ]
+
+/-- [jam_bls12381::pairing::{impl core::clone::Clone for jam_bls12381::pairing::G2}::clone]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 19:9-19:14
+    Visibility: public -/
+def pairing.G2.Insts.CoreCloneClone.clone
+  (self : pairing.G2) : Result pairing.G2 := do
+  ok self
+
+/-- Trait implementation: [jam_bls12381::pairing::{impl core::clone::Clone for jam_bls12381::pairing::G2}]
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 19:9-19:14 -/
+@[reducible]
+def pairing.G2.Insts.CoreCloneClone : core.clone.Clone pairing.G2 := {
+  clone := pairing.G2.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_bls12381::pairing::{impl core::marker::Copy for jam_bls12381::pairing::G2}]
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 19:16-19:20 -/
+@[reducible]
+def pairing.G2.Insts.CoreMarkerCopy : core.marker.Copy pairing.G2 := {
+  cloneInst := pairing.G2.Insts.CoreCloneClone
+}
+
+/-- [jam_bls12381::pairing::w]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 27:0-29:1
+    Visibility: public -/
+def pairing.w : Result fq12.Fq12 := do
+  let f ← fq6.zero
+  let f1 ← fq6.one
+  ok { d0 := f, d1 := f1 }
+
+/-- [jam_bls12381::pairing::num]: loop 0:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 36:4-39:5 -/
+@[rust_loop]
+def pairing.num_loop
+  (bs : Slice Std.U8) (off : Std.Usize) (buf : Array Std.U8 48#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 48#usize)
+  := do
+  if i < 48#usize
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize bs i1
+    let a ← Array.update buf i i2
+    let i3 ← i + 1#usize
+    pairing.num_loop bs off a i3
+  else ok buf
+partial_fixpoint
+
+/-- [jam_bls12381::pairing::num]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 33:0-44:1 -/
+def pairing.num
+  (bs : Slice Std.U8) (off : Std.Usize) (mask : Bool) :
+  Result (Array Std.U64 6#usize)
+  := do
+  let buf := Array.repeat 48#usize 0#u8
+  let buf1 ← pairing.num_loop bs off buf 0#usize
+  let buf2 ←
+    if mask
+    then
+      do
+      let i ← Array.index_usize buf1 0#usize
+      let i1 ← lift (i &&& 31#u8)
+      Array.update buf1 0#usize i1
+    else ok buf1
+  let s ← lift (Array.to_slice buf2)
+  jam_crypto_field.mont.limbs_from_be 6#usize s 0#usize
+
+/-- [jam_bls12381::pairing::g2_decode]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 48:0-77:1
+    Visibility: public -/
+def pairing.g2_decode (bs : Slice Std.U8) : Result (Option pairing.G2) := do
+  let i := Slice.len bs
+  if i != 192#usize
+  then ok none
+  else
+    let b0 ← Slice.index_usize bs 0#usize
+    let i1 ← lift (b0 &&& 128#u8)
+    if i1 != 0#u8
+    then ok none
+    else
+      let x1 ← pairing.num bs 0#usize true
+      let x0 ← pairing.num bs 48#usize false
+      let y1 ← pairing.num bs 96#usize false
+      let y0 ← pairing.num bs 144#usize false
+      let i2 ← lift (b0 &&& 64#u8)
+      if i2 != 0#u8
+      then
+        let b ← jam_crypto_field.limbs.is_zero_n x0
+        if b
+        then
+          let b1 ← jam_crypto_field.limbs.is_zero_n x1
+          if b1
+          then
+            let b2 ← jam_crypto_field.limbs.is_zero_n y0
+            if b2
+            then
+              let b3 ← jam_crypto_field.limbs.is_zero_n y1
+              if b3
+              then let f ← fq2.zero
+                   ok (some { x := f, y := f, inf := true })
+              else ok none
+            else ok none
+          else ok none
+        else ok none
+      else
+        let b ← jam_crypto_field.fq.is_canonical x0
+        if b
+        then
+          let b1 ← jam_crypto_field.fq.is_canonical x1
+          if b1
+          then
+            let b2 ← jam_crypto_field.fq.is_canonical y0
+            if b2
+            then
+              let b3 ← jam_crypto_field.fq.is_canonical y1
+              if b3
+              then
+                let f ← jam_crypto_field.fq.from_int x0
+                let f1 ← jam_crypto_field.fq.from_int x1
+                let f2 ← jam_crypto_field.fq.from_int y0
+                let f3 ← jam_crypto_field.fq.from_int y1
+                let f4 ← jam_crypto_field.fq.from_u64 4#u64
+                let f5 ← jam_crypto_field.fq.zero
+                let b21 ← fq2.mul_xi { a := f4, b := f5 }
+                let f6 ← fq2.sq { a := f2, b := f3 }
+                let f7 ← fq2.sq { a := f, b := f1 }
+                let f8 ← fq2.mul f7 { a := f, b := f1 }
+                let f9 ← fq2.add f8 b21
+                let b4 ← fq2.eq f6 f9
+                if b4
+                then
+                  ok (some
+                    {
+                      x := { a := f, b := f1 },
+                      y := { a := f2, b := f3 },
+                      inf := false
+                    })
+                else ok none
+              else ok none
+            else ok none
+          else ok none
+        else ok none
+
+/-- [jam_bls12381::pairing::coeffs]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 80:0-85:1 -/
+def pairing.coeffs
+  (lam : fq2.Fq2) (xt : fq2.Fq2) (yt : fq2.Fq2) (w_inv : fq12.Fq12)
+  (w_inv3 : fq12.Fq12) :
+  Result (fq12.Fq12 × fq12.Fq12)
+  := do
+  let f ← fq2.neg lam
+  let f1 ← fq12.of_fq2 f
+  let f2 ← fq12.mul f1 w_inv
+  let f3 ← fq2.mul lam xt
+  let f4 ← fq2.sub f3 yt
+  let f5 ← fq12.of_fq2 f4
+  let f6 ← fq12.mul f5 w_inv3
+  ok (f2, f6)
+
+/-- [jam_bls12381::pairing::lines]: loop 0:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 98:4-114:5
+    Visibility: public -/
+@[rust_loop]
+def pairing.lines_loop
+  (tx : fq2.Fq2) (ty : fq2.Fq2) (w_inv : fq12.Fq12) (w_inv3 : fq12.Fq12)
+  (three : jam_crypto_field.fq.Fq)
+  (out : alloc.vec.Vec (fq12.Fq12 × fq12.Fq12)) (tx1 : fq2.Fq2)
+  (ty1 : fq2.Fq2) (n : Std.Usize) (i : Std.Usize) :
+  Result (alloc.vec.Vec (fq12.Fq12 × fq12.Fq12))
+  := do
+  if i < n
+  then
+    let f ← fq2.sq tx1
+    let f1 ← fq2.scale f three
+    let f2 ← fq2.add ty1 ty1
+    let f3 ← fq2.inv f2
+    let lam ← fq2.mul f1 f3
+    let p ← pairing.coeffs lam tx1 ty1 w_inv w_inv3
+    let out1 ← alloc.vec.Vec.push out p
+    let f4 ← fq2.sq lam
+    let f5 ← fq2.add tx1 tx1
+    let x3 ← fq2.sub f4 f5
+    let f6 ← fq2.sub tx1 x3
+    let f7 ← fq2.mul lam f6
+    let y3 ← fq2.sub f7 ty1
+    let i1 ← n - 1#usize
+    let i2 ← i1 - i
+    let i3 ← jam_crypto_field.limbs.bit_n pairing.BLS_X i2
+    let (out2, tx2, ty2) ←
+      if i3 = 1#u64
+      then
+        do
+        let f8 ← fq2.sub ty y3
+        let f9 ← fq2.sub tx x3
+        let f10 ← fq2.inv f9
+        let lam1 ← fq2.mul f8 f10
+        let p1 ← pairing.coeffs lam1 x3 y3 w_inv w_inv3
+        let out3 ← alloc.vec.Vec.push out1 p1
+        let f11 ← fq2.sq lam1
+        let f12 ← fq2.sub f11 x3
+        let x31 ← fq2.sub f12 tx
+        let f13 ← fq2.sub x3 x31
+        let f14 ← fq2.mul lam1 f13
+        let y31 ← fq2.sub f14 y3
+        ok (out3, x31, y31)
+      else ok (out1, x3, y3)
+    let i4 ← i + 1#usize
+    pairing.lines_loop tx ty w_inv w_inv3 three out2 tx2 ty2 n i4
+  else ok out
+partial_fixpoint
+
+/-- [jam_bls12381::pairing::lines]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 89:0-116:1
+    Visibility: public -/
+def pairing.lines
+  (q : pairing.G2) : Result (alloc.vec.Vec (fq12.Fq12 × fq12.Fq12)) := do
+  let f ← pairing.w
+  let w_inv ← fq12.inv f
+  let f1 ← fq12.mul w_inv w_inv
+  let w_inv3 ← fq12.mul w_inv f1
+  let three ← jam_crypto_field.fq.from_u64 3#u64
+  let n ← jam_crypto_field.limbs.log2_n pairing.BLS_X
+  pairing.lines_loop q.x q.y w_inv w_inv3 three (alloc.vec.Vec.new (fq12.Fq12
+    × fq12.Fq12)) q.x q.y n 0#usize
+
+/-- [jam_bls12381::pairing::eval_line]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 119:0-123:1 -/
+def pairing.eval_line
+  (l : (fq12.Fq12 × fq12.Fq12)) (p : g1.Aff) : Result fq12.Fq12 := do
+  let (f, f1) := l
+  let f2 ← fq12.scale f p.x
+  let m ← fq12.add f1 f2
+  let f3 ← jam_crypto_field.fq.zero
+  let c0 ← fq2.add m.d0.c0 { a := p.y, b := f3 }
+  ok { m with d0 := { m.d0 with c0 } }
+
+/-- [jam_bls12381::pairing::miller]: loop 0:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 135:4-143:5
+    Visibility: public -/
+@[rust_loop]
+def pairing.miller_loop
+  (f : jam_crypto_field.fq.Fq) (f1 : jam_crypto_field.fq.Fq) (b : Bool)
+  (ls : alloc.vec.Vec (fq12.Fq12 × fq12.Fq12)) (f2 : fq12.Fq12)
+  (k : Std.Usize) (n : Std.Usize) (i : Std.Usize) :
+  Result fq12.Fq12
+  := do
+  if i < n
+  then
+    let f3 ← fq12.sq f2
+    let p ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (fq12.Fq12 ×
+        fq12.Fq12)) ls k
+    let f4 ← pairing.eval_line p { x := f, y := f1, inf := b }
+    let f5 ← fq12.mul f3 f4
+    let k1 ← k + 1#usize
+    let i1 ← n - 1#usize
+    let i2 ← i1 - i
+    let i3 ← jam_crypto_field.limbs.bit_n pairing.BLS_X i2
+    let (f6, k2) ←
+      if i3 = 1#u64
+      then
+        do
+        let p1 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (fq12.Fq12
+            × fq12.Fq12)) ls k1
+        let f7 ← pairing.eval_line p1 { x := f, y := f1, inf := b }
+        let f8 ← fq12.mul f5 f7
+        let k3 ← k1 + 1#usize
+        ok (f8, k3)
+      else ok (f5, k1)
+    let i4 ← i + 1#usize
+    pairing.miller_loop f f1 b ls f6 k2 n i4
+  else ok f2
+partial_fixpoint
+
+/-- [jam_bls12381::pairing::miller]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 126:0-145:1
+    Visibility: public -/
+def pairing.miller (p : g1.Aff) (q : pairing.G2) : Result fq12.Fq12 := do
+  if p.inf
+  then fq12.one
+  else
+    if q.inf
+    then fq12.one
+    else
+      let ls ← pairing.lines q
+      let f ← fq12.one
+      let n ← jam_crypto_field.limbs.log2_n pairing.BLS_X
+      let f1 ← pairing.miller_loop p.x p.y p.inf ls f 0#usize n 0#usize
+      fq12.conj f1
+
+/-- [jam_bls12381::pairing::frob_gammas]: loop 0:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 152:4-155:5
+    Visibility: public -/
+@[rust_loop]
+def pairing.frob_gammas_loop
+  (gamma : fq2.Fq2) (g : Array fq2.Fq2 6#usize) (i : Std.Usize) :
+  Result (Array fq2.Fq2 6#usize)
+  := do
+  if i < 6#usize
+  then
+    let i1 ← i - 1#usize
+    let f ← Array.index_usize g i1
+    let f1 ← fq2.mul f gamma
+    let a ← Array.update g i f1
+    let i2 ← i + 1#usize
+    pairing.frob_gammas_loop gamma a i2
+  else ok g
+partial_fixpoint
+
+/-- [jam_bls12381::pairing::frob_gammas]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 148:0-157:1
+    Visibility: public -/
+def pairing.frob_gammas : Result (Array fq2.Fq2 6#usize) := do
+  let f ← jam_crypto_field.fq.one
+  let gamma ← fq2.pow { a := f, b := f } pairing.GAMMA_EXP
+  let f1 ← fq2.one
+  let g := Array.repeat 6#usize f1
+  pairing.frob_gammas_loop gamma g 1#usize
+
+/-- [jam_bls12381::pairing::frob]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 160:0-174:1
+    Visibility: public -/
+def pairing.frob (f : fq12.Fq12) : Result fq12.Fq12 := do
+  let g ← pairing.frob_gammas
+  let f1 ← fq2.conj f.d0.c0
+  let f2 ← Array.index_usize g 0#usize
+  let f3 ← fq2.mul f1 f2
+  let f4 ← fq2.conj f.d0.c1
+  let f5 ← Array.index_usize g 2#usize
+  let f6 ← fq2.mul f4 f5
+  let f7 ← fq2.conj f.d0.c2
+  let f8 ← Array.index_usize g 4#usize
+  let f9 ← fq2.mul f7 f8
+  let f10 ← fq2.conj f.d1.c0
+  let f11 ← Array.index_usize g 1#usize
+  let f12 ← fq2.mul f10 f11
+  let f13 ← fq2.conj f.d1.c1
+  let f14 ← Array.index_usize g 3#usize
+  let f15 ← fq2.mul f13 f14
+  let f16 ← fq2.conj f.d1.c2
+  let f17 ← Array.index_usize g 5#usize
+  let f18 ← fq2.mul f16 f17
+  ok
+    {
+      d0 := { c0 := f3, c1 := f6, c2 := f9 },
+      d1 := { c0 := f12, c1 := f15, c2 := f18 }
+    }
+
+/-- [jam_bls12381::pairing::pow_x]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 177:0-179:1
+    Visibility: public -/
+def pairing.pow_x (f : fq12.Fq12) : Result fq12.Fq12 := do
+  let f1 ← fq12.pow f pairing.BLS_X
+  fq12.conj f1
+
+/-- [jam_bls12381::pairing::final_exp]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 182:0-190:1
+    Visibility: public -/
+def pairing.final_exp (f : fq12.Fq12) : Result fq12.Fq12 := do
+  let f1 ← fq12.conj f
+  let f2 ← fq12.inv f
+  let f11 ← fq12.mul f1 f2
+  let f3 ← pairing.frob f11
+  let f4 ← pairing.frob f3
+  let f21 ← fq12.mul f4 f11
+  let f5 ← pairing.pow_x f21
+  let f6 ← fq12.conj f21
+  let t0 ← fq12.mul f5 f6
+  let f7 ← pairing.pow_x t0
+  let f8 ← fq12.conj t0
+  let t1 ← fq12.mul f7 f8
+  let f9 ← pairing.pow_x t1
+  let f10 ← pairing.frob t1
+  let t2 ← fq12.mul f9 f10
+  let f12 ← pairing.pow_x t2
+  let f13 ← pairing.pow_x f12
+  let f14 ← pairing.frob t2
+  let f15 ← pairing.frob f14
+  let f16 ← fq12.mul f13 f15
+  let f17 ← fq12.conj t2
+  let t3 ← fq12.mul f16 f17
+  let f18 ← fq12.sq f21
+  let f19 ← fq12.mul f18 f21
+  fq12.mul t3 f19
+
+/-- [jam_bls12381::pairing::pairing_check]: loop 0:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 196:4-199:5
+    Visibility: public -/
+@[rust_loop]
+def pairing.pairing_check_loop
+  (pairs : Slice (g1.Aff × pairing.G2)) (acc : fq12.Fq12) (i : Std.Usize) :
+  Result fq12.Fq12
+  := do
+  let i1 := Slice.len pairs
+  if i < i1
+  then
+    let (a, g) ← Slice.index_usize pairs i
+    let f ← pairing.miller a g
+    let acc1 ← fq12.mul acc f
+    let i2 ← i + 1#usize
+    pairing.pairing_check_loop pairs acc1 i2
+  else ok acc
+partial_fixpoint
+
+/-- [jam_bls12381::pairing::pairing_check]:
+    Source: 'crates/jam-bls12381/src/pairing.rs', lines 193:0-201:1
+    Visibility: public -/
+def pairing.pairing_check
+  (pairs : Slice (g1.Aff × pairing.G2)) : Result Bool := do
+  let acc ← fq12.one
+  let acc1 ← pairing.pairing_check_loop pairs acc 0#usize
+  let f ← pairing.final_exp acc1
+  fq12.eq f acc
 
 end jam_bls12381
