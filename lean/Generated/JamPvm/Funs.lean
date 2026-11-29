@@ -2432,35 +2432,35 @@ def decode.decode
         ok (some (instr.Instr.ThreeReg o2 lo hi r))
 
 /-- [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}::clone]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:9-8:14
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:9-16:14
     Visibility: public -/
 def exec.Status.Insts.CoreCloneClone.clone
   (self : exec.Status) : Result exec.Status := do
   ok self
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:9-8:14 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:9-16:14 -/
 @[reducible]
 def exec.Status.Insts.CoreCloneClone : core.clone.Clone exec.Status := {
   clone := exec.Status.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::marker::Copy for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:16-8:20 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:16-16:20 -/
 @[reducible]
 def exec.Status.Insts.CoreMarkerCopy : core.marker.Copy exec.Status := {
   cloneInst := exec.Status.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::marker::StructuralPartialEq for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:22-8:31 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:22-16:31 -/
 @[reducible]
 def exec.Status.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq exec.Status := {
 }
 
 /-- [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}::eq]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:22-8:31
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:22-16:31
     Visibility: public -/
 def exec.Status.Insts.CoreCmpPartialEqStatus.eq
   (self : exec.Status) (other : exec.Status) : Result Bool := do
@@ -2494,7 +2494,7 @@ def exec.Status.Insts.CoreCmpPartialEqStatus.eq
   else ok false
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:22-8:31 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:22-16:31 -/
 @[reducible]
 def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
   exec.Status := {
@@ -2502,19 +2502,247 @@ def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
 }
 
 /-- [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}::assert_fields_are_eq]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:33-8:35
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:33-16:35
     Visibility: public -/
 def exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
   (self : exec.Status) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 8:33-8:35 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 16:33-16:35 -/
 @[reducible]
 def exec.Status.Insts.CoreCmpEq : core.cmp.Eq exec.Status := {
   partialEqInst := exec.Status.Insts.CoreCmpPartialEqStatus
   assert_fields_are_eq := exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
 }
+
+/-- [jam_pvm::instr::{jam_pvm::instr::Reg}::index]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 810:4-826:5
+    Visibility: public -/
+def instr.Reg.index (self : instr.Reg) : Result Std.Usize := do
+  match self with
+  | instr.Reg.R0 => ok 0#usize
+  | instr.Reg.R1 => ok 1#usize
+  | instr.Reg.R2 => ok 2#usize
+  | instr.Reg.R3 => ok 3#usize
+  | instr.Reg.R4 => ok 4#usize
+  | instr.Reg.R5 => ok 5#usize
+  | instr.Reg.R6 => ok 6#usize
+  | instr.Reg.R7 => ok 7#usize
+  | instr.Reg.R8 => ok 8#usize
+  | instr.Reg.R9 => ok 9#usize
+  | instr.Reg.R10 => ok 10#usize
+  | instr.Reg.R11 => ok 11#usize
+  | instr.Reg.R12 => ok 12#usize
+
+/-- [jam_pvm::exec::get]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 33:0-35:1 -/
+def exec.get
+  (regs : Array Std.U64 13#usize) (k : instr.Reg) : Result Std.U64 := do
+  let i ← instr.Reg.index k
+  Array.index_usize regs i
+
+/-- [jam_pvm::exec::set]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 38:0-42:1 -/
+def exec.set
+  (regs : Array Std.U64 13#usize) (k : instr.Reg) (v : Std.U64) :
+  Result (Array Std.U64 13#usize)
+  := do
+  let i ← instr.Reg.index k
+  Array.update regs i v
+
+/-- [jam_pvm::exec::jump_addr]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 45:0-47:1 -/
+def exec.jump_addr (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← lift (core.num.U64.wrapping_add a b)
+  let i1 ← 1#u64 <<< 32#i32
+  i % i1
+
+/-- [jam_pvm::exec::reg_imm_branch_cond]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 53:0-67:1
+    Visibility: public -/
+def exec.reg_imm_branch_cond
+  (op : instr.RegImmOffsetOp) (a : Std.U64) (x : Std.U64) : Result Bool := do
+  match op with
+  | instr.RegImmOffsetOp.LoadImmJump => ok false
+  | instr.RegImmOffsetOp.BranchEqImm => ok (a = x)
+  | instr.RegImmOffsetOp.BranchNeImm => ok (a != x)
+  | instr.RegImmOffsetOp.BranchLtUImm => ok (a < x)
+  | instr.RegImmOffsetOp.BranchLeUImm => ok (a <= x)
+  | instr.RegImmOffsetOp.BranchGeUImm => ok (a >= x)
+  | instr.RegImmOffsetOp.BranchGtUImm => ok (a > x)
+  | instr.RegImmOffsetOp.BranchLtSImm =>
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
+    ok (i < i1)
+  | instr.RegImmOffsetOp.BranchLeSImm =>
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
+    ok (i <= i1)
+  | instr.RegImmOffsetOp.BranchGeSImm =>
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
+    ok (i >= i1)
+  | instr.RegImmOffsetOp.BranchGtSImm =>
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
+    ok (i > i1)
+
+/-- [jam_pvm::exec::two_reg_branch_cond]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 72:0-81:1
+    Visibility: public -/
+def exec.two_reg_branch_cond
+  (op : instr.TwoRegOffsetOp) (a : Std.U64) (b : Std.U64) : Result Bool := do
+  match op with
+  | instr.TwoRegOffsetOp.BranchEq => ok (a = b)
+  | instr.TwoRegOffsetOp.BranchNe => ok (a != b)
+  | instr.TwoRegOffsetOp.BranchLtU => ok (a < b)
+  | instr.TwoRegOffsetOp.BranchLtS =>
+    let i ← alu.s64 a
+    let i1 ← alu.s64 b
+    ok (i < i1)
+  | instr.TwoRegOffsetOp.BranchGeU => ok (a >= b)
+  | instr.TwoRegOffsetOp.BranchGeS =>
+    let i ← alu.s64 a
+    let i1 ← alu.s64 b
+    ok (i >= i1)
+
+/-- [jam_pvm::exec::exec_reg]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 89:0-146:1
+    Visibility: public -/
+def exec.exec_reg
+  (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
+  (regs : Array Std.U64 13#usize) :
+  Result (exec.Status × Std.Usize × (Array Std.U64 13#usize))
+  := do
+  let n ← control.next prog i
+  match ins with
+  | instr.Instr.NoArgs nao =>
+    match nao with
+    | instr.NoArgsOp.Trap => ok (exec.Status.Panic, n, regs)
+    | instr.NoArgsOp.Fallthrough =>
+      let i1 ← lift (UScalar.hcast .I128 n)
+      let (s, pc) ← control.sjump prog i i1
+      ok (s, pc, regs)
+    | instr.NoArgsOp.Unlikely => ok (exec.Status.Cont, n, regs)
+  | instr.Instr.OneImm _ x => ok (exec.Status.Host x, n, regs)
+  | instr.Instr.RegExtImm _ a x =>
+    let a1 ← exec.set regs a x
+    ok (exec.Status.Cont, n, a1)
+  | instr.Instr.TwoImm _ _ _ => ok (exec.Status.Panic, i, regs)
+  | instr.Instr.OneOffset _ x =>
+    let (s, pc) ← control.sjump prog i x
+    ok (s, pc, regs)
+  | instr.Instr.RegImm rio a x =>
+    match rio with
+    | instr.RegImmOp.JumpInd =>
+      let i1 ← exec.get regs a
+      let i2 ← exec.jump_addr i1 x
+      let (s, pc) ← control.djump prog i i2
+      ok (s, pc, regs)
+    | instr.RegImmOp.LoadImm =>
+      let a1 ← exec.set regs a x
+      ok (exec.Status.Cont, n, a1)
+    | instr.RegImmOp.LoadU8 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.LoadI8 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.LoadU16 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.LoadI16 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.LoadU32 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.LoadI32 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.LoadU64 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.StoreU8 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.StoreU16 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.StoreU32 => ok (exec.Status.Panic, i, regs)
+    | instr.RegImmOp.StoreU64 => ok (exec.Status.Panic, i, regs)
+  | instr.Instr.RegTwoImm _ _ _ _ => ok (exec.Status.Panic, i, regs)
+  | instr.Instr.RegImmOffset rioo a x y =>
+    match rioo with
+    | instr.RegImmOffsetOp.LoadImmJump =>
+      let (s, pc) ← control.sjump prog i y
+      let a1 ← exec.set regs a x
+      ok (s, pc, a1)
+    | instr.RegImmOffsetOp.BranchEqImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchEqImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchNeImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchNeImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchLtUImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchLtUImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchLeUImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchLeUImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchGeUImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchGeUImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchGtUImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchGtUImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchLtSImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchLtSImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchLeSImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchLeSImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchGeSImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchGeSImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+    | instr.RegImmOffsetOp.BranchGtSImm =>
+      let i1 ← exec.get regs a
+      let b ← exec.reg_imm_branch_cond instr.RegImmOffsetOp.BranchGtSImm i1 x
+      let (s, pc) ← control.branch prog i y b
+      ok (s, pc, regs)
+  | instr.Instr.TwoReg op d a =>
+    let i1 ← exec.get regs a
+    let i2 ← alu.two_reg_alu op i1
+    let a1 ← exec.set regs d i2
+    ok (exec.Status.Cont, n, a1)
+  | instr.Instr.TwoRegImm op a b x =>
+    let i1 ← exec.get regs a
+    let i2 ← exec.get regs b
+    let o ← alu.two_reg_imm_alu op i1 i2 x
+    match o with
+    | none => ok (exec.Status.Panic, i, regs)
+    | some v => let a1 ← exec.set regs a v
+                ok (exec.Status.Cont, n, a1)
+  | instr.Instr.TwoRegOffset op a b x =>
+    let i1 ← exec.get regs a
+    let i2 ← exec.get regs b
+    let b1 ← exec.two_reg_branch_cond op i1 i2
+    let (s, pc) ← control.branch prog i x b1
+    ok (s, pc, regs)
+  | instr.Instr.TwoRegTwoImm _ a b x y =>
+    let i1 ← exec.get regs b
+    let i2 ← exec.jump_addr i1 y
+    let (s, pc) ← control.djump prog i i2
+    let a1 ← exec.set regs a x
+    ok (s, pc, a1)
+  | instr.Instr.ThreeReg op a b d =>
+    let i1 ← exec.get regs a
+    let i2 ← exec.get regs b
+    let i3 ← exec.get regs d
+    let i4 ← alu.three_reg_alu op i1 i2 i3
+    let a1 ← exec.set regs d i4
+    ok (exec.Status.Cont, n, a1)
 
 /-- [jam_pvm::exec_mem::is_mem_instr]:
     Source: 'crates/jam-pvm/src/exec_mem.rs', lines 22:0-47:1
@@ -2610,25 +2838,6 @@ def exec_mem.reg_two_imm_width
   | instr.RegTwoImmOp.StoreImmIndU16 => ok 2#usize
   | instr.RegTwoImmOp.StoreImmIndU32 => ok 4#usize
   | instr.RegTwoImmOp.StoreImmIndU64 => ok 8#usize
-
-/-- [jam_pvm::instr::{jam_pvm::instr::Reg}::index]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 810:4-826:5
-    Visibility: public -/
-def instr.Reg.index (self : instr.Reg) : Result Std.Usize := do
-  match self with
-  | instr.Reg.R0 => ok 0#usize
-  | instr.Reg.R1 => ok 1#usize
-  | instr.Reg.R2 => ok 2#usize
-  | instr.Reg.R3 => ok 3#usize
-  | instr.Reg.R4 => ok 4#usize
-  | instr.Reg.R5 => ok 5#usize
-  | instr.Reg.R6 => ok 6#usize
-  | instr.Reg.R7 => ok 7#usize
-  | instr.Reg.R8 => ok 8#usize
-  | instr.Reg.R9 => ok 9#usize
-  | instr.Reg.R10 => ok 10#usize
-  | instr.Reg.R11 => ok 11#usize
-  | instr.Reg.R12 => ok 12#usize
 
 /-- [jam_pvm::exec_mem::mem_op]:
     Source: 'crates/jam-pvm/src/exec_mem.rs', lines 78:0-127:1 -/
