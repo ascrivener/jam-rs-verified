@@ -78,7 +78,10 @@ pub struct Entry<K, V> {
 /// [`SortedMap::remove`].)
 impl<K: Key, V: Clone> Clone for Entry<K, V> {
     fn clone(&self) -> Entry<K, V> {
-        Entry { key: self.key, value: self.value.clone() }
+        Entry {
+            key: self.key,
+            value: self.value.clone(),
+        }
     }
 }
 

@@ -141,23 +141,42 @@ fn map_insert_positions() {
 #[test]
 fn map_from_sorted_accepts_ascending() {
     assert!(SortedMap::<u32, u32>::from_sorted(vec![]).is_some());
-    assert!(SortedMap::from_sorted(vec![Entry { key: 4u32, value: 0u32 }]).is_some());
-    assert!(SortedMap::from_sorted(vec![Entry { key: 1u32, value: 9u32 }, Entry { key: 2, value: 0 }])
-        .is_some());
+    assert!(SortedMap::from_sorted(vec![Entry {
+        key: 4u32,
+        value: 0u32
+    }])
+    .is_some());
+    assert!(SortedMap::from_sorted(vec![
+        Entry {
+            key: 1u32,
+            value: 9u32
+        },
+        Entry { key: 2, value: 0 }
+    ])
+    .is_some());
 }
 
 /// Rejection: a repeated key (equal, not descending).
 #[test]
 fn map_from_sorted_rejects_duplicate() {
-    assert!(SortedMap::from_sorted(vec![Entry { key: 1u32, value: 0u32 }, Entry { key: 1, value: 1 }])
-        .is_none());
+    assert!(SortedMap::from_sorted(vec![
+        Entry {
+            key: 1u32,
+            value: 0u32
+        },
+        Entry { key: 1, value: 1 }
+    ])
+    .is_none());
 }
 
 /// Rejection: a descending pair (late in the sequence, after an ascending prefix).
 #[test]
 fn map_from_sorted_rejects_descending() {
     assert!(SortedMap::from_sorted(vec![
-        Entry { key: 1u32, value: 0u32 },
+        Entry {
+            key: 1u32,
+            value: 0u32
+        },
         Entry { key: 3, value: 0 },
         Entry { key: 2, value: 0 },
     ])

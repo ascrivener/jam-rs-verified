@@ -1327,6 +1327,10 @@ theorem cloneTotal_vec_u8 : CloneTotal (core.clone.CloneallocvecVec core.clone.C
   simp only [alloc.vec.CloneVec.clone]
   exact WP.spec_bind h (fun _ _ => by simp)
 
+/-- Cloning a `u32` never fails. -/
+theorem cloneTotal_u32 : CloneTotal core.clone.CloneU32 := by
+  intro x; simp [liftFun1]
+
 /-- `insert` on a map with `u32` keys (service ids) refines `ExtTreeMap.insert` on `Nat` keys. -/
 theorem sortedMap_insert_u32 {V V' : Type} (bv : V → V') (m : SortedMap Std.U32 V) (k : Std.U32)
     (v : V) (h : MapInv u32Nat m) (hcap : m.val.length < Usize.max) :

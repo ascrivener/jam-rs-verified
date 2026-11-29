@@ -91,7 +91,7 @@ def key_lt {K : Type _} (KeyInst : Key K) (a : K) (b : K) : Result Bool := do
   | Ordering.gt => ok false
 
 /-- [jam_collections::{impl core::clone::Clone for jam_collections::Entry<K, V>}::clone]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 80:4-82:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 80:4-85:5
     Visibility: public -/
 def Entry.Insts.CoreCloneClone.clone
   {K : Type _} {V : Type _} (KeyInst : Key K) (corecloneCloneInst :
@@ -102,7 +102,7 @@ def Entry.Insts.CoreCloneClone.clone
   ok { self with value := t }
 
 /-- Trait implementation: [jam_collections::{impl core::clone::Clone for jam_collections::Entry<K, V>}]
-    Source: 'crates/jam-collections/src/lib.rs', lines 79:0-83:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 79:0-86:1 -/
 @[reducible]
 def Entry.Insts.CoreCloneClone {K : Type _} {V : Type _} (KeyInst : Key K)
   (corecloneCloneInst : core.clone.Clone V) : core.clone.Clone (Entry K V) := {
@@ -110,7 +110,7 @@ def Entry.Insts.CoreCloneClone {K : Type _} {V : Type _} (KeyInst : Key K)
 }
 
 /-- [jam_collections::entries_strictly_ascending]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 93:4-100:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 96:4-103:1 -/
 @[rust_loop]
 def entries_strictly_ascending_loop
   {K : Type _} {V : Type _} (KeyInst : Key K) (v : Slice (Entry K V))
@@ -132,7 +132,7 @@ def entries_strictly_ascending_loop
 partial_fixpoint
 
 /-- [jam_collections::entries_strictly_ascending]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 91:0-100:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 94:0-103:1 -/
 @[reducible]
 def entries_strictly_ascending
   {K : Type _} {V : Type _} (KeyInst : Key K) (v : Slice (Entry K V)) :
@@ -141,14 +141,14 @@ def entries_strictly_ascending
   entries_strictly_ascending_loop KeyInst v 1#usize
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::empty]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 104:4-106:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 107:4-109:5
     Visibility: public -/
 def SortedMap.empty
   {K : Type _} (V : Type _) (KeyInst : Key K) : Result (SortedMap K V) := do
   ok (alloc.vec.Vec.new (Entry K V))
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::from_sorted]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 109:4-115:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 112:4-118:5
     Visibility: public -/
 def SortedMap.from_sorted
   {K : Type _} {V : Type _} (KeyInst : Key K) (v : alloc.vec.Vec (Entry K V)) :
@@ -161,7 +161,7 @@ def SortedMap.from_sorted
   else ok none
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::find]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 122:8-131:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 125:8-134:5 -/
 @[rust_loop]
 def SortedMap.find_loop
   {K : Type _} {V : Type _} (KeyInst : Key K) (v : alloc.vec.Vec (Entry K V))
@@ -187,7 +187,7 @@ def SortedMap.find_loop
 partial_fixpoint
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::find]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 119:4-131:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 122:4-134:5 -/
 def SortedMap.find
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) (k : K) :
   Result (Bool × Std.Usize)
@@ -196,7 +196,7 @@ def SortedMap.find
   SortedMap.find_loop KeyInst self k 0#usize hi
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::get]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 134:4-141:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 137:4-144:5
     Visibility: public -/
 def SortedMap.get
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) (k : K) :
@@ -212,7 +212,7 @@ def SortedMap.get
   else ok none
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::contains]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 144:4-147:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 147:4-150:5
     Visibility: public -/
 def SortedMap.contains
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) (k : K) :
@@ -222,7 +222,7 @@ def SortedMap.contains
   ok found
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::insert]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 150:4-159:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 153:4-162:5
     Visibility: public -/
 def SortedMap.insert
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) 
@@ -249,7 +249,7 @@ def SortedMap.insert
       ok v1
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::len]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 162:4-164:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 165:4-167:5
     Visibility: public -/
 def SortedMap.len
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) :
@@ -258,7 +258,7 @@ def SortedMap.len
   ok (alloc.vec.Vec.len self)
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::is_empty]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 167:4-169:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 170:4-172:5
     Visibility: public -/
 def SortedMap.is_empty
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) :
@@ -268,7 +268,7 @@ def SortedMap.is_empty
   ok (i = 0#usize)
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::as_slice]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 172:4-174:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 175:4-177:5
     Visibility: public -/
 def SortedMap.as_slice
   {K : Type _} {V : Type _} (KeyInst : Key K) (self : SortedMap K V) :
@@ -277,7 +277,7 @@ def SortedMap.as_slice
   ok (alloc.vec.Vec.deref self)
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::remove]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 191:8-194:9
+    Source: 'crates/jam-collections/src/lib.rs', lines 194:8-197:9
     Visibility: public -/
 @[rust_loop]
 def SortedMap.remove_loop
@@ -296,7 +296,7 @@ def SortedMap.remove_loop
 partial_fixpoint
 
 /-- [jam_collections::{jam_collections::SortedMap<K, V>}::remove]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 184:4-198:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 187:4-201:5
     Visibility: public -/
 def SortedMap.remove
   {K : Type _} {V : Type _} (KeyInst : Key K) (corecloneCloneInst :
@@ -321,7 +321,7 @@ def SortedMap.remove
   else ok (false, self)
 
 /-- [jam_collections::strictly_ascending]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 213:4-220:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 216:4-223:1 -/
 @[rust_loop]
 def strictly_ascending_loop
   {K : Type _} (KeyInst : Key K) (v : Slice K) (i : Std.Usize) :
@@ -342,20 +342,20 @@ def strictly_ascending_loop
 partial_fixpoint
 
 /-- [jam_collections::strictly_ascending]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 211:0-220:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 214:0-223:1 -/
 @[reducible]
 def strictly_ascending
   {K : Type _} (KeyInst : Key K) (v : Slice K) : Result Bool := do
   strictly_ascending_loop KeyInst v 1#usize
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::empty]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 224:4-226:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 227:4-229:5
     Visibility: public -/
 def SortedSet.empty {K : Type _} (KeyInst : Key K) : Result (SortedSet K) := do
   ok (alloc.vec.Vec.new K)
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::from_sorted]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 229:4-235:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 232:4-238:5
     Visibility: public -/
 def SortedSet.from_sorted
   {K : Type _} (KeyInst : Key K) (v : alloc.vec.Vec K) :
@@ -368,7 +368,7 @@ def SortedSet.from_sorted
   else ok none
 
 /-- [jam_collections::merge]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 1:0-325:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 1:0-328:5 -/
 @[rust_loop]
 def merge_loop0
   {K : Type _} (KeyInst : Key K) (a : Slice K) (b : Slice K)
@@ -398,7 +398,7 @@ def merge_loop0
 partial_fixpoint
 
 /-- [jam_collections::merge]: loop 1:
-    Source: 'crates/jam-collections/src/lib.rs', lines 326:4-329:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 329:4-332:5 -/
 @[rust_loop]
 def merge_loop1
   {K : Type _} (a : Slice K) (out : alloc.vec.Vec K) (i : Std.Usize) :
@@ -415,7 +415,7 @@ def merge_loop1
 partial_fixpoint
 
 /-- [jam_collections::merge]: loop 2:
-    Source: 'crates/jam-collections/src/lib.rs', lines 330:4-333:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 333:4-336:5 -/
 @[rust_loop]
 def merge_loop2
   {K : Type _} (b : Slice K) (out : alloc.vec.Vec K) (j : Std.Usize) :
@@ -432,7 +432,7 @@ def merge_loop2
 partial_fixpoint
 
 /-- [jam_collections::merge]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 313:0-335:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 316:0-338:1 -/
 def merge
   {K : Type _} (KeyInst : Key K) (a : Slice K) (b : Slice K) :
   Result (alloc.vec.Vec K)
@@ -443,7 +443,7 @@ def merge
   merge_loop2 b out1 j
 
 /-- [jam_collections::merge_sort_range]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 338:0-351:1 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 341:0-354:1 -/
 def merge_sort_range
   {K : Type _} (KeyInst : Key K) (v : Slice K) (lo : Std.Usize)
   (hi : Std.Usize) :
@@ -468,7 +468,7 @@ def merge_sort_range
 partial_fixpoint
 
 /-- [jam_collections::merge_sort]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 354:0-356:1
+    Source: 'crates/jam-collections/src/lib.rs', lines 357:0-359:1
     Visibility: public -/
 def merge_sort
   {K : Type _} (KeyInst : Key K) (v : Slice K) : Result (alloc.vec.Vec K) := do
@@ -476,7 +476,7 @@ def merge_sort
   merge_sort_range KeyInst v 0#usize i
 
 /-- [jam_collections::sort_dedup]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 364:4-369:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 367:4-372:5
     Visibility: public -/
 @[rust_loop]
 def sort_dedup_loop
@@ -513,7 +513,7 @@ def sort_dedup_loop
 partial_fixpoint
 
 /-- [jam_collections::sort_dedup]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 360:0-371:1
+    Source: 'crates/jam-collections/src/lib.rs', lines 363:0-374:1
     Visibility: public -/
 def sort_dedup
   {K : Type _} (KeyInst : Key K) (v : Slice K) : Result (alloc.vec.Vec K) := do
@@ -521,7 +521,7 @@ def sort_dedup
   sort_dedup_loop KeyInst s (alloc.vec.Vec.new K) 0#usize
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::from_vec]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 238:4-240:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 241:4-243:5
     Visibility: public -/
 def SortedSet.from_vec
   {K : Type _} (KeyInst : Key K) (v : Slice K) : Result (SortedSet K) := do
@@ -529,7 +529,7 @@ def SortedSet.from_vec
   ok v1
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::find]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 246:8-255:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 249:8-258:5 -/
 @[rust_loop]
 def SortedSet.find_loop
   {K : Type _} (KeyInst : Key K) (v : alloc.vec.Vec K) (k : K) (lo : Std.Usize)
@@ -554,7 +554,7 @@ def SortedSet.find_loop
 partial_fixpoint
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::find]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 243:4-255:5 -/
+    Source: 'crates/jam-collections/src/lib.rs', lines 246:4-258:5 -/
 def SortedSet.find
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) (k : K) :
   Result (Bool × Std.Usize)
@@ -563,7 +563,7 @@ def SortedSet.find
   SortedSet.find_loop KeyInst self k 0#usize hi
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::contains]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 258:4-261:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 261:4-264:5
     Visibility: public -/
 def SortedSet.contains
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) (k : K) :
@@ -573,7 +573,7 @@ def SortedSet.contains
   ok found
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::insert]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 264:4-272:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 267:4-275:5
     Visibility: public -/
 def SortedSet.insert
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) (k : K) :
@@ -591,7 +591,7 @@ def SortedSet.insert
          ok v
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::remove]: loop 0:
-    Source: 'crates/jam-collections/src/lib.rs', lines 283:8-286:9
+    Source: 'crates/jam-collections/src/lib.rs', lines 286:8-289:9
     Visibility: public -/
 @[rust_loop]
 def SortedSet.remove_loop
@@ -609,7 +609,7 @@ def SortedSet.remove_loop
 partial_fixpoint
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::remove]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 276:4-290:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 279:4-293:5
     Visibility: public -/
 def SortedSet.remove
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) (k : K) :
@@ -630,14 +630,14 @@ def SortedSet.remove
   else ok (false, self)
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::len]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 293:4-295:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 296:4-298:5
     Visibility: public -/
 def SortedSet.len
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) : Result Std.Usize := do
   ok (alloc.vec.Vec.len self)
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::is_empty]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 298:4-300:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 301:4-303:5
     Visibility: public -/
 def SortedSet.is_empty
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) : Result Bool := do
@@ -645,7 +645,7 @@ def SortedSet.is_empty
   ok (i = 0#usize)
 
 /-- [jam_collections::{jam_collections::SortedSet<K>}::as_slice]:
-    Source: 'crates/jam-collections/src/lib.rs', lines 303:4-305:5
+    Source: 'crates/jam-collections/src/lib.rs', lines 306:4-308:5
     Visibility: public -/
 def SortedSet.as_slice
   {K : Type _} (KeyInst : Key K) (self : SortedSet K) : Result (Slice K) := do

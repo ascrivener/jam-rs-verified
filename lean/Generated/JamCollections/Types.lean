@@ -35,13 +35,13 @@ structure Entry (K : Type _) (V : Type _) where
   value : V
 
 /-- [jam_collections::SortedMap]
-    Source: 'crates/jam-collections/src/lib.rs', lines 88:0-88:45
+    Source: 'crates/jam-collections/src/lib.rs', lines 91:0-91:45
     Visibility: public -/
 @[reducible]
 def SortedMap (K : Type _) (V : Type _) := alloc.vec.Vec (Entry K V)
 
 /-- [jam_collections::SortedSet]
-    Source: 'crates/jam-collections/src/lib.rs', lines 208:0-208:32
+    Source: 'crates/jam-collections/src/lib.rs', lines 211:0-211:32
     Visibility: public -/
 @[reducible]
 def SortedSet (K : Type _) := alloc.vec.Vec K

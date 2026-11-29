@@ -65,6 +65,7 @@ version = "0.0.0"
 dependencies = [
  "blake2",
  "jam-codec",
+ "jam-collections",
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",
