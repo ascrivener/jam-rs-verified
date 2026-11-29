@@ -1052,3 +1052,39 @@ theorem host_bless_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Mem
               simp [ctxOf, implicationsOf, partialStateOf, hiv, hi1v, hi2v]
 
 end Refines.JamAccumulate
+
+/-! `henv` only names the environment the parameters come from: every environment `e` with its
+parameters replaced by `paramsOf params` meets it. -/
+
+namespace Refines.JamAccumulate
+
+open jam_accumulate Bridge Bridge.Pvm Bridge.Acc
+
+theorem host_bless_env {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (params : jam_work.Params) (e : JAM.AccEnv) (c : ctx.AccCtx) (hc : CtxInv c)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_bless inst gas regs m params c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.bless { e with params := Bridge.Work.paramsOf params } gas.val (regsOf regs) μ
+        (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_bless_spec inst R hok gas regs m μ hR params _ rfl c hc h64
+
+theorem host_assign_env {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (params : jam_work.Params) (e : JAM.AccEnv) (c : ctx.AccCtx) (hc : CtxInv c)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_assign inst gas regs m params c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.assign { e with params := Bridge.Work.paramsOf params } gas.val (regsOf regs) μ
+        (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_assign_spec inst R hok gas regs m μ hR params _ rfl c hc h64
+
+theorem host_designate_env {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (params : jam_work.Params) (e : JAM.AccEnv) (c : ctx.AccCtx) (hc : CtxInv c)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_designate inst gas regs m params c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.designate { e with params := Bridge.Work.paramsOf params } gas.val
+        (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_designate_spec inst R hok gas regs m μ hR params _ rfl c hc h64
+
+end Refines.JamAccumulate

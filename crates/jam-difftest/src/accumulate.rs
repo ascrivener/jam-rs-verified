@@ -586,3 +586,238 @@ fn ctx_digest(c: &jam_accumulate::ctx::AccCtx) -> String {
         join(&ym)
     )
 }
+
+/// The privileged accumulate host functions (`bless`, `assign`, `designate`):
+///
+/// `acc_priv <fn> <pages> <blobs> <regs> <gas> <C> <Q> <xid> <priv> <status> <gas'> <regs'> <digest>`
+///
+/// `blobs` is `;`-separated `<addr>@<hex>`, octets written in order from `addr`. `C` and `Q` are the
+/// core count and authorizer queue size (every other parameter 0). `priv` is $x$'s privileges
+/// `<manager>:<delegator>:<registrar>:<assigners>:<always>`, assigners comma-separated (one per core),
+/// always-accumulate entries `<id>.<gas>` comma-separated (ascending); the authorizer queue starts
+/// as `C` queues of `Q` zero hashes and the staging keys empty. `digest` is the privileges afterwards
+/// in the same form, then `|` the staging keys and `|` the queue, each as concatenated hex.
+pub fn priv_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
+    use jam_accumulate::ctx::{AccCtx, Implications, PartialState};
+    use jam_accumulate::host::accumulate::{host_assign, host_bless, host_designate};
+    use jam_collections::SortedSet;
+    let count = if crate::full_scale() { n / 4 } else { n / 40 };
+    for k in 0..count {
+        let f = ["bless", "bless", "assign", "designate"][k % 4];
+        let cores = below(rng, 3) as u32 + 1;
+        let q = below(rng, 3) as u32 + 1;
+        let mut p = zero_params();
+        p.core_count = cores;
+        p.auth_queue_size = q;
+        let xid = below(rng, 4) as u32;
+        let who = |rng: &mut Lcg| if below(rng, 2) == 0 { xid } else { below(rng, 4) as u32 };
+        let manager = who(rng);
+        let delegator = who(rng);
+        let registrar = who(rng);
+        let assigners: Vec<u32> = (0..cores).map(|_| who(rng)).collect();
+        let mut always: SortedMap<u32, u64> = SortedMap::empty();
+        for _ in 0..below(rng, 3) {
+            always.insert(below(rng, 4) as u32, rng.spread());
+        }
+        let mut pages = Vec::new();
+        let mut page_strs = Vec::new();
+        for pg in 0..3u32 {
+            let perm = match below(rng, 6) {
+                0 => continue,
+                1 => Perm::Read,
+                _ => Perm::Write,
+            };
+            pages.push(BASE + pg * 4096);
+            page_strs.push(format!("{}:{}", BASE + pg * 4096, if perm == Perm::Read { "r" } else { "w" }));
+        }
+        let mut m = Memory::empty();
+        for (i, &a) in pages.iter().enumerate() {
+            let perm = if page_strs[i].ends_with('r') { Perm::Read } else { Perm::Write };
+            Mem::set_page(&mut m, a, perm);
+        }
+        let mut blobs: Vec<String> = Vec::new();
+        let mut put = |m: &mut Memory, rng: &mut Lcg, bs: &[u8]| -> u64 {
+            let at = match below(rng, 5) {
+                0 => BASE + below(rng, 3 * 4096) as u32,
+                _ => BASE + below(rng, 3 * 4096 - bs.len().min(3 * 4096 - 1) as u64) as u32,
+            };
+            for (j, &b) in bs.iter().enumerate() {
+                m.write(at.wrapping_add(j as u32), b);
+            }
+            blobs.push(format!("{at}@{}", hex(bs)));
+            at as u64
+        };
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = reg(rng);
+        }
+        let role = |rng: &mut Lcg, old: u32| -> u64 {
+            match below(rng, 6) {
+                0 | 1 => u64::MAX,
+                2 => old as u64,
+                3 => below(rng, 4),
+                4 => (1u64 << 32) + below(rng, 2),
+                _ => rng.spread(),
+            }
+        };
+        match f {
+            "bless" => {
+                regs[7] = role(rng, manager);
+                regs[9] = role(rng, delegator);
+                regs[10] = role(rng, registrar);
+                if below(rng, 5) != 0 {
+                    let mut b = Vec::new();
+                    for &a in &assigners {
+                        let v = match below(rng, 4) {
+                            0 | 1 => a,
+                            2 => u32::MAX,
+                            _ => below(rng, 4) as u32,
+                        };
+                        b.extend_from_slice(&v.to_le_bytes());
+                    }
+                    regs[8] = put(&mut m, rng, &b);
+                } else if below(rng, 2) == 0 {
+                    regs[8] = u64::MAX;
+                }
+                if below(rng, 5) != 0 {
+                    let mut es: Vec<(u32, u64)> = if below(rng, 2) == 0 {
+                        always.as_slice().iter().map(|e| (e.key, e.value)).collect()
+                    } else {
+                        (0..below(rng, 3)).map(|_| (below(rng, 4) as u32, rng.spread())).collect()
+                    };
+                    if below(rng, 4) == 0 {
+                        es.reverse();
+                    }
+                    let mut b = Vec::new();
+                    for (id, g) in &es {
+                        b.extend_from_slice(&id.to_le_bytes());
+                        b.extend_from_slice(&g.to_le_bytes());
+                    }
+                    regs[11] = put(&mut m, rng, &b);
+                    regs[12] = match below(rng, 5) {
+                        0 => es.len() as u64 + 1,
+                        _ => es.len() as u64,
+                    };
+                } else {
+                    if below(rng, 2) == 0 {
+                        regs[11] = u64::MAX;
+                    }
+                    regs[12] = below(rng, 3);
+                }
+            }
+            "assign" => {
+                regs[7] = match below(rng, 4) {
+                    0 => rng.spread(),
+                    _ => below(rng, cores as u64 + 1),
+                };
+                if below(rng, 5) != 0 {
+                    let b: Vec<u8> = (0..32 * q).map(|_| (rng.next() >> 56) as u8).collect();
+                    regs[8] = put(&mut m, rng, &b);
+                }
+                regs[9] = role(rng, xid);
+            }
+            _ => {
+                let z = match below(rng, 4) {
+                    0 => below(rng, 10),
+                    1 => rng.spread(),
+                    _ => 3 * (below(rng, cores as u64) + 2),
+                };
+                regs[8] = z;
+                if below(rng, 5) != 0 && z <= 9 {
+                    let b: Vec<u8> = (0..336 * z).map(|_| (rng.next() >> 56) as u8).collect();
+                    regs[7] = put(&mut m, rng, &b);
+                }
+            }
+        }
+        let gas = match below(rng, 6) {
+            0 => below(rng, 3000),
+            1 => rng.spread(),
+            _ => 1_000_000_000,
+        };
+        let state = PartialState {
+            accounts: SortedMap::empty(),
+            staging: Vec::new(),
+            auth_queue: (0..cores).map(|_| vec![[0u8; 32]; q as usize]).collect(),
+            manager,
+            assigners: assigners.clone(),
+            delegator,
+            registrar,
+            always_acc: always.clone(),
+        };
+        let x = Implications {
+            id: xid,
+            state,
+            next_free: 0,
+            xfers: Vec::new(),
+            yield_: None,
+            provisions: Vec::new(),
+            modified: SortedSet::empty(),
+        };
+        let y = Implications { id: 0, ..x.clone() };
+        let mut c = AccCtx { x, y };
+        let priv0 = priv_str(&c.x.state);
+        let regs0 = regs;
+        let (s, g) = match f {
+            "bless" => host_bless(gas, &mut regs, &mut m, &p, &mut c),
+            "assign" => host_assign(gas, &mut regs, &mut m, &p, &mut c),
+            _ => host_designate(gas, &mut regs, &mut m, &p, &mut c),
+        };
+        let st = &c.x.state;
+        let staging: Vec<u8> = st.staging.iter().flat_map(|k| k.iter().copied()).collect();
+        let queue: Vec<u8> = st.auth_queue.iter().flat_map(|qs| qs.iter().flat_map(|h| h.iter().copied())).collect();
+        writeln!(
+            w,
+            "acc_priv {f} {} {} {} {gas} {cores} {q} {xid} {priv0} {} {g} {} {}|{}|{}",
+            join(&page_strs),
+            if blobs.is_empty() { "-".to_string() } else { blobs.join(";") },
+            join(&regs0),
+            status_str(s),
+            join(&regs),
+            priv_str(st),
+            hex(&staging),
+            hex(&queue)
+        )?;
+    }
+    Ok(())
+}
+
+/// `<manager>:<delegator>:<registrar>:<assigners>:<always>` (see [`priv_cases`]).
+fn priv_str(s: &jam_accumulate::ctx::PartialState) -> String {
+    let z: Vec<String> = s.always_acc.as_slice().iter().map(|e| format!("{}.{}", e.key, e.value)).collect();
+    format!("{}:{}:{}:{}:{}", s.manager, s.delegator, s.registrar, join(&s.assigners), join(&z))
+}
+
+/// Every parameter 0.
+fn zero_params() -> Params {
+    Params {
+        item_deposit: 0,
+        byte_deposit: 0,
+        base_deposit: 0,
+        core_count: 0,
+        expunge_period: 0,
+        epoch_len: 0,
+        report_acc_gas: 0,
+        package_auth_gas: 0,
+        package_ref_gas: 0,
+        block_acc_gas: 0,
+        recent_history_len: 0,
+        max_package_items: 0,
+        max_report_deps: 0,
+        max_block_tickets: 0,
+        max_lookup_anchor_age: 0,
+        auth_pool_size: 0,
+        slot_seconds: 0,
+        auth_queue_size: 0,
+        rotation_period: 0,
+        max_package_xts: 0,
+        assurance_timeout: 0,
+        max_auth_code_size: 0,
+        max_input_size: 0,
+        max_service_code_size: 0,
+        max_package_imports: 0,
+        max_report_var_size: 0,
+        memo_size: 0,
+        max_package_exports: 0,
+        epoch_tail_start: 0,
+    }
+}
