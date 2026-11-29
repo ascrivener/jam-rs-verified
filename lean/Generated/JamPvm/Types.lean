@@ -20,25 +20,6 @@ set_option maxRecDepth 2048
 
 namespace jam_pvm
 
-/-- [jam_pvm::instr::Reg]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
-    Visibility: public -/
-@[discriminant isize]
-inductive instr.Reg where
-| R0 : instr.Reg
-| R1 : instr.Reg
-| R2 : instr.Reg
-| R3 : instr.Reg
-| R4 : instr.Reg
-| R5 : instr.Reg
-| R6 : instr.Reg
-| R7 : instr.Reg
-| R8 : instr.Reg
-| R9 : instr.Reg
-| R10 : instr.Reg
-| R11 : instr.Reg
-| R12 : instr.Reg
-
 /-- [jam_pvm::instr::ThreeRegOp]
     Source: 'crates/jam-pvm/src/instr.rs', lines 639:0-722:1
     Visibility: public -/
@@ -85,6 +66,25 @@ inductive instr.ThreeRegOp where
 | MaxU : instr.ThreeRegOp
 | Min : instr.ThreeRegOp
 | MinU : instr.ThreeRegOp
+
+/-- [jam_pvm::instr::Reg]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.Reg where
+| R0 : instr.Reg
+| R1 : instr.Reg
+| R2 : instr.Reg
+| R3 : instr.Reg
+| R4 : instr.Reg
+| R5 : instr.Reg
+| R6 : instr.Reg
+| R7 : instr.Reg
+| R8 : instr.Reg
+| R9 : instr.Reg
+| R10 : instr.Reg
+| R11 : instr.Reg
+| R12 : instr.Reg
 
 /-- [jam_pvm::instr::TwoRegTwoImmOp]
     Source: 'crates/jam-pvm/src/instr.rs', lines 622:0-625:1

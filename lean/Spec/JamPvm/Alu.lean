@@ -189,4 +189,74 @@ theorem u64_s64 (a : Nat) (h : a < 2 ^ 64) : u64 (s64 a) = a := by
   rw [u64_eq, s64_eq a h, Int.bmod_def]
   split <;> omega
 
+/-! ## The 32-bit rows of §A.5.13 -/
+
+section rows32
+variable (a b d : Nat)
+theorem row_add32 : threeRegAlu .add32 a b d = sext 4 ((a + b) % 2 ^ 32) := rfl
+theorem row_sub32 : threeRegAlu .sub32 a b d = sext 4 ((a + 2 ^ 32 - b % 2 ^ 32) % 2 ^ 32) := rfl
+theorem row_mul32 : threeRegAlu .mul32 a b d = sext 4 ((a * b) % 2 ^ 32) := rfl
+theorem row_divU32 : threeRegAlu .divU32 a b d =
+    if b % 2 ^ 32 = 0 then 2 ^ 64 - 1 else sext 4 (a % 2 ^ 32 / (b % 2 ^ 32)) := rfl
+theorem row_divS32 : threeRegAlu .divS32 a b d =
+    if signed 4 (b % 2 ^ 32) = 0 then 2 ^ 64 - 1
+    else if signed 4 (a % 2 ^ 32) = -2 ^ 31 ∧ signed 4 (b % 2 ^ 32) = -1 then u64 (signed 4 (a % 2 ^ 32))
+    else u64 (divRtz (signed 4 (a % 2 ^ 32)) (signed 4 (b % 2 ^ 32))) := rfl
+theorem row_remU32 : threeRegAlu .remU32 a b d =
+    if b % 2 ^ 32 = 0 then sext 4 (a % 2 ^ 32) else sext 4 (a % 2 ^ 32 % (b % 2 ^ 32)) := rfl
+theorem row_remS32 : threeRegAlu .remS32 a b d =
+    if signed 4 (a % 2 ^ 32) = -2 ^ 31 ∧ signed 4 (b % 2 ^ 32) = -1 then 0
+    else u64 (smod (signed 4 (a % 2 ^ 32)) (signed 4 (b % 2 ^ 32))) := rfl
+theorem row_shloL32 : threeRegAlu .shloL32 a b d = sext 4 ((a * 2 ^ (b % 32)) % 2 ^ 32) := rfl
+theorem row_shloR32 : threeRegAlu .shloR32 a b d = sext 4 (a % 2 ^ 32 / 2 ^ (b % 32)) := rfl
+theorem row_sharR32 : threeRegAlu .sharR32 a b d =
+    u64 (floorShift (signed 4 (a % 2 ^ 32)) (b % 32)) := rfl
+theorem row_rotL32 : threeRegAlu .rotL32 a b d = sext 4 (rotl 32 a b) := rfl
+theorem row_rotR32 : threeRegAlu .rotR32 a b d = sext 4 (rotr 32 a b) := rfl
+end rows32
+
+/-- $\mathcal{Z}_4(a \bmod 2^{32})$ is the balanced residue of $a$ modulo $2^{32}$. -/
+theorem s32_eq (a : Nat) : signed 4 (a % 2 ^ 32) = Int.bmod a (2 ^ 32) := by
+  simp only [signed]
+  rw [Int.bmod_def]
+  have : (a : Int) % (2 ^ 32 : Nat) = ((a % 2 ^ 32 : Nat) : Int) := by push_cast; rfl
+  push_cast at this ⊢
+  rw [this]
+  have := Nat.mod_lt a (show 0 < 2 ^ 32 by decide)
+  split <;> split <;> omega
+
+/-- Rotating the low 32 bits left by `s` is `BitVec.rotateLeft` by `s mod 32`. -/
+theorem rotl32_eq (a s : Nat) :
+    rotl 32 a s = ((BitVec.ofNat 32 a).rotateLeft (s % 32)).toNat := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  simp only [rotl, Num.testBit_ofBits, Num.bit_eq_testBit, BitVec.testBit_toNat]
+  by_cases hi : i < 32
+  · rw [BitVec.getLsbD_rotateLeft]
+    have ht : s % 32 < 32 := Nat.mod_lt _ (by decide)
+    simp only [BitVec.getLsbD_ofNat, hi, decide_true, Bool.true_and, Nat.mod_mod]
+    split
+    · rw [show (i + 32 - s % 32) % 32 = 32 - s % 32 + i by omega]
+      simp [show 32 - s % 32 + i < 32 by omega]
+    · rw [show (i + 32 - s % 32) % 32 = i - s % 32 by omega]
+      simp [show i - s % 32 < 32 by omega]
+  · simp [hi, BitVec.getLsbD_of_ge _ _ (by omega : 32 ≤ i)]
+
+/-- Rotating the low 32 bits right by `s` is `BitVec.rotateRight` by `s mod 32`. -/
+theorem rotr32_eq (a s : Nat) :
+    rotr 32 a s = ((BitVec.ofNat 32 a).rotateRight (s % 32)).toNat := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  simp only [rotr, Num.testBit_ofBits, Num.bit_eq_testBit, BitVec.testBit_toNat]
+  by_cases hi : i < 32
+  · rw [BitVec.getLsbD_rotateRight]
+    have ht : s % 32 < 32 := Nat.mod_lt _ (by decide)
+    simp only [BitVec.getLsbD_ofNat, hi, decide_true, Bool.true_and, Nat.mod_mod]
+    split
+    · rw [show (i + s) % 32 = s % 32 + i by omega]
+      simp [show s % 32 + i < 32 by omega]
+    · rw [show (i + s) % 32 = i - (32 - s % 32) by omega]
+      simp [show i - (32 - s % 32) < 32 by omega]
+  · simp [hi, BitVec.getLsbD_of_ge _ _ (by omega : 32 ≤ i)]
+
 end Spec.Pvm
