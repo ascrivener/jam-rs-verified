@@ -15,7 +15,7 @@ CI. One line per crate; each crate's page lists its theorems, hypotheses and tes
 |---|---|---|---|
 | `crates/jam-codec` | Appendix C | ℰ, ℰ_l, var/seq/varSeq, the ℰ decoder, and the work-result, work-digest, refinement-context, work-item, availability-spec and work-report encoders | [docs/jam-codec.md](docs/jam-codec.md) |
 | `crates/jam-shuffle` | Appendix F | ℱ, 𝒬_l and ℱ(s, h), the hash a parameter | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
-| `crates/jam-pvm` | Appendix A | operand helpers: sext, ζ, mask extension, skip, LE immediates | [docs/jam-pvm.md](docs/jam-pvm.md) |
+| `crates/jam-pvm` | Appendix A | operand helpers (sext, ζ, mask extension, skip, LE immediates and offsets) and instruction decode (all 13 formats) | [docs/jam-pvm.md](docs/jam-pvm.md) |
 
 **Preconditions to discharge.** Every hypothesis of a theorem beyond "the output fits", with the
 theorems that carry it and how it is (or will be) discharged:

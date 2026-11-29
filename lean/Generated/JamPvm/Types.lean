@@ -20,4 +20,285 @@ set_option maxRecDepth 2048
 
 namespace jam_pvm
 
+/-- [jam_pvm::instr::ArgFormat]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 16:0-30:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.ArgFormat where
+| NoArgs : instr.ArgFormat
+| OneImm : instr.ArgFormat
+| RegExtImm : instr.ArgFormat
+| TwoImm : instr.ArgFormat
+| OneOffset : instr.ArgFormat
+| RegImm : instr.ArgFormat
+| RegTwoImm : instr.ArgFormat
+| RegImmOffset : instr.ArgFormat
+| TwoReg : instr.ArgFormat
+| TwoRegImm : instr.ArgFormat
+| TwoRegOffset : instr.ArgFormat
+| TwoRegTwoImm : instr.ArgFormat
+| ThreeReg : instr.ArgFormat
+
+/-- [jam_pvm::instr::NoArgsOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 182:0-189:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.NoArgsOp where
+| Trap : instr.NoArgsOp
+| Fallthrough : instr.NoArgsOp
+| Unlikely : instr.NoArgsOp
+
+/-- [jam_pvm::instr::OneImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 205:0-208:1
+    Visibility: public -/
+@[discriminant isize [10]]
+inductive instr.OneImmOp where
+| Ecalli : instr.OneImmOp
+
+/-- [jam_pvm::instr::RegExtImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 222:0-225:1
+    Visibility: public -/
+@[discriminant isize [20]]
+inductive instr.RegExtImmOp where
+| LoadImm64 : instr.RegExtImmOp
+
+/-- [jam_pvm::instr::TwoImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 239:0-248:1
+    Visibility: public -/
+@[discriminant isize [30,31,32,33]]
+inductive instr.TwoImmOp where
+| StoreImmU8 : instr.TwoImmOp
+| StoreImmU16 : instr.TwoImmOp
+| StoreImmU32 : instr.TwoImmOp
+| StoreImmU64 : instr.TwoImmOp
+
+/-- [jam_pvm::instr::OneOffsetOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 265:0-268:1
+    Visibility: public -/
+@[discriminant isize [40]]
+inductive instr.OneOffsetOp where
+| Jump : instr.OneOffsetOp
+
+/-- [jam_pvm::instr::RegImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 282:0-309:1
+    Visibility: public -/
+@[discriminant isize [50,51,52,53,54,55,56,57,58,59,60,61,62]]
+inductive instr.RegImmOp where
+| JumpInd : instr.RegImmOp
+| LoadImm : instr.RegImmOp
+| LoadU8 : instr.RegImmOp
+| LoadI8 : instr.RegImmOp
+| LoadU16 : instr.RegImmOp
+| LoadI16 : instr.RegImmOp
+| LoadU32 : instr.RegImmOp
+| LoadI32 : instr.RegImmOp
+| LoadU64 : instr.RegImmOp
+| StoreU8 : instr.RegImmOp
+| StoreU16 : instr.RegImmOp
+| StoreU32 : instr.RegImmOp
+| StoreU64 : instr.RegImmOp
+
+/-- [jam_pvm::instr::RegTwoImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 335:0-344:1
+    Visibility: public -/
+@[discriminant isize [70,71,72,73]]
+inductive instr.RegTwoImmOp where
+| StoreImmIndU8 : instr.RegTwoImmOp
+| StoreImmIndU16 : instr.RegTwoImmOp
+| StoreImmIndU32 : instr.RegTwoImmOp
+| StoreImmIndU64 : instr.RegTwoImmOp
+
+/-- [jam_pvm::instr::RegImmOffsetOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 361:0-384:1
+    Visibility: public -/
+@[discriminant isize [80,81,82,83,84,85,86,87,88,89,90]]
+inductive instr.RegImmOffsetOp where
+| LoadImmJump : instr.RegImmOffsetOp
+| BranchEqImm : instr.RegImmOffsetOp
+| BranchNeImm : instr.RegImmOffsetOp
+| BranchLtUImm : instr.RegImmOffsetOp
+| BranchLeUImm : instr.RegImmOffsetOp
+| BranchGeUImm : instr.RegImmOffsetOp
+| BranchGtUImm : instr.RegImmOffsetOp
+| BranchLtSImm : instr.RegImmOffsetOp
+| BranchLeSImm : instr.RegImmOffsetOp
+| BranchGeSImm : instr.RegImmOffsetOp
+| BranchGtSImm : instr.RegImmOffsetOp
+
+/-- [jam_pvm::instr::TwoRegOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 408:0-431:1
+    Visibility: public -/
+@[discriminant isize [100,101,102,103,104,105,106,107,108,109,110]]
+inductive instr.TwoRegOp where
+| MoveReg : instr.TwoRegOp
+| CountSetBits64 : instr.TwoRegOp
+| CountSetBits32 : instr.TwoRegOp
+| LeadingZeroBits64 : instr.TwoRegOp
+| LeadingZeroBits32 : instr.TwoRegOp
+| TrailingZeroBits64 : instr.TwoRegOp
+| TrailingZeroBits32 : instr.TwoRegOp
+| SignExtend8 : instr.TwoRegOp
+| SignExtend16 : instr.TwoRegOp
+| ZeroExtend16 : instr.TwoRegOp
+| ReverseBytes : instr.TwoRegOp
+
+/-- [jam_pvm::instr::TwoRegImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 455:0-540:1
+    Visibility: public -/
+@[discriminant isize [120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161]]
+inductive instr.TwoRegImmOp where
+| StoreIndU8 : instr.TwoRegImmOp
+| StoreIndU16 : instr.TwoRegImmOp
+| StoreIndU32 : instr.TwoRegImmOp
+| StoreIndU64 : instr.TwoRegImmOp
+| LoadIndU8 : instr.TwoRegImmOp
+| LoadIndI8 : instr.TwoRegImmOp
+| LoadIndU16 : instr.TwoRegImmOp
+| LoadIndI16 : instr.TwoRegImmOp
+| LoadIndU32 : instr.TwoRegImmOp
+| LoadIndI32 : instr.TwoRegImmOp
+| LoadIndU64 : instr.TwoRegImmOp
+| AddImm32 : instr.TwoRegImmOp
+| AndImm : instr.TwoRegImmOp
+| XorImm : instr.TwoRegImmOp
+| OrImm : instr.TwoRegImmOp
+| MulImm32 : instr.TwoRegImmOp
+| SetLtUImm : instr.TwoRegImmOp
+| SetLtSImm : instr.TwoRegImmOp
+| ShloLImm32 : instr.TwoRegImmOp
+| ShloRImm32 : instr.TwoRegImmOp
+| SharRImm32 : instr.TwoRegImmOp
+| NegAddImm32 : instr.TwoRegImmOp
+| SetGtUImm : instr.TwoRegImmOp
+| SetGtSImm : instr.TwoRegImmOp
+| ShloLImmAlt32 : instr.TwoRegImmOp
+| ShloRImmAlt32 : instr.TwoRegImmOp
+| SharRImmAlt32 : instr.TwoRegImmOp
+| CmovIzImm : instr.TwoRegImmOp
+| CmovNzImm : instr.TwoRegImmOp
+| AddImm64 : instr.TwoRegImmOp
+| MulImm64 : instr.TwoRegImmOp
+| ShloLImm64 : instr.TwoRegImmOp
+| ShloRImm64 : instr.TwoRegImmOp
+| SharRImm64 : instr.TwoRegImmOp
+| NegAddImm64 : instr.TwoRegImmOp
+| ShloLImmAlt64 : instr.TwoRegImmOp
+| ShloRImmAlt64 : instr.TwoRegImmOp
+| SharRImmAlt64 : instr.TwoRegImmOp
+| RotR64Imm : instr.TwoRegImmOp
+| RotR64ImmAlt : instr.TwoRegImmOp
+| RotR32Imm : instr.TwoRegImmOp
+| RotR32ImmAlt : instr.TwoRegImmOp
+
+/-- [jam_pvm::instr::TwoRegOffsetOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 595:0-608:1
+    Visibility: public -/
+@[discriminant isize [170,171,172,173,174,175]]
+inductive instr.TwoRegOffsetOp where
+| BranchEq : instr.TwoRegOffsetOp
+| BranchNe : instr.TwoRegOffsetOp
+| BranchLtU : instr.TwoRegOffsetOp
+| BranchLtS : instr.TwoRegOffsetOp
+| BranchGeU : instr.TwoRegOffsetOp
+| BranchGeS : instr.TwoRegOffsetOp
+
+/-- [jam_pvm::instr::TwoRegTwoImmOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 627:0-630:1
+    Visibility: public -/
+@[discriminant isize [180]]
+inductive instr.TwoRegTwoImmOp where
+| LoadImmJumpInd : instr.TwoRegTwoImmOp
+
+/-- [jam_pvm::instr::ThreeRegOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 644:0-727:1
+    Visibility: public -/
+@[discriminant isize [190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230]]
+inductive instr.ThreeRegOp where
+| Add32 : instr.ThreeRegOp
+| Sub32 : instr.ThreeRegOp
+| Mul32 : instr.ThreeRegOp
+| DivU32 : instr.ThreeRegOp
+| DivS32 : instr.ThreeRegOp
+| RemU32 : instr.ThreeRegOp
+| RemS32 : instr.ThreeRegOp
+| ShloL32 : instr.ThreeRegOp
+| ShloR32 : instr.ThreeRegOp
+| SharR32 : instr.ThreeRegOp
+| Add64 : instr.ThreeRegOp
+| Sub64 : instr.ThreeRegOp
+| Mul64 : instr.ThreeRegOp
+| DivU64 : instr.ThreeRegOp
+| DivS64 : instr.ThreeRegOp
+| RemU64 : instr.ThreeRegOp
+| RemS64 : instr.ThreeRegOp
+| ShloL64 : instr.ThreeRegOp
+| ShloR64 : instr.ThreeRegOp
+| SharR64 : instr.ThreeRegOp
+| And : instr.ThreeRegOp
+| Xor : instr.ThreeRegOp
+| Or : instr.ThreeRegOp
+| MulUpperSS : instr.ThreeRegOp
+| MulUpperUU : instr.ThreeRegOp
+| MulUpperSU : instr.ThreeRegOp
+| SetLtU : instr.ThreeRegOp
+| SetLtS : instr.ThreeRegOp
+| CmovIz : instr.ThreeRegOp
+| CmovNz : instr.ThreeRegOp
+| RotL64 : instr.ThreeRegOp
+| RotL32 : instr.ThreeRegOp
+| RotR64 : instr.ThreeRegOp
+| RotR32 : instr.ThreeRegOp
+| AndInv : instr.ThreeRegOp
+| OrInv : instr.ThreeRegOp
+| Xnor : instr.ThreeRegOp
+| Max : instr.ThreeRegOp
+| MaxU : instr.ThreeRegOp
+| Min : instr.ThreeRegOp
+| MinU : instr.ThreeRegOp
+
+/-- [jam_pvm::instr::Instr]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 788:0-815:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.Instr where
+| NoArgs : instr.NoArgsOp → instr.Instr
+| OneImm : instr.OneImmOp → Std.U64 → instr.Instr
+| RegExtImm : instr.RegExtImmOp → Std.U8 → Std.U64 → instr.Instr
+| TwoImm : instr.TwoImmOp → Std.U64 → Std.U64 → instr.Instr
+| OneOffset : instr.OneOffsetOp → Std.I128 → instr.Instr
+| RegImm : instr.RegImmOp → Std.U8 → Std.U64 → instr.Instr
+| RegTwoImm :
+  instr.RegTwoImmOp →
+  Std.U8 →
+  Std.U64 →
+  Std.U64 →
+  instr.Instr
+| RegImmOffset :
+  instr.RegImmOffsetOp →
+  Std.U8 →
+  Std.U64 →
+  Std.I128 →
+  instr.Instr
+| TwoReg : instr.TwoRegOp → Std.U8 → Std.U8 → instr.Instr
+| TwoRegImm :
+  instr.TwoRegImmOp →
+  Std.U8 →
+  Std.U8 →
+  Std.U64 →
+  instr.Instr
+| TwoRegOffset :
+  instr.TwoRegOffsetOp →
+  Std.U8 →
+  Std.U8 →
+  Std.I128 →
+  instr.Instr
+| TwoRegTwoImm :
+  instr.TwoRegTwoImmOp →
+  Std.U8 →
+  Std.U8 →
+  Std.U64 →
+  Std.U64 →
+  instr.Instr
+| ThreeReg : instr.ThreeRegOp → Std.U8 → Std.U8 → Std.U8 → instr.Instr
+
 end jam_pvm

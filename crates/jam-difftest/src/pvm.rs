@@ -2,9 +2,12 @@
 //!
 //! Lines: `sext n x out`, `zeta code i off out`, `mask_ext mask i off out`, `skip mask i out`,
 //! `read_le code i off n out`, `imm_at code i off n out`. `code` is hex (`-` for empty), `mask` a
-//! string of `0`/`1` (`-` for empty), booleans `0`/`1`.
+//! string of `0`/`1` (`-` for empty), booleans `0`/`1`. `offset_at code i off n out` and
+//! `decode code mask i out`, where a decoded instruction is `-` for none, else its opcode then its
+//! operands in order, comma-separated.
 
 use super::{hex, Lcg};
+use jam_pvm::instr::{self, Instr};
 use std::io::{self, Write};
 
 fn bits(mask: &[bool]) -> String {
@@ -33,6 +36,42 @@ fn index(rng: &mut Lcg, len: usize) -> usize {
     }
 }
 
+fn render(r: Option<Instr>) -> String {
+    let Some(ins) = r else { return "-".to_string() };
+    let f: Vec<String> = match ins {
+        Instr::NoArgs(o) => vec![(o as u8).to_string()],
+        Instr::OneImm(o, x) => vec![(o as u8).to_string(), x.to_string()],
+        Instr::RegExtImm(o, a, x) => vec![(o as u8).to_string(), a.to_string(), x.to_string()],
+        Instr::TwoImm(o, x, y) => vec![(o as u8).to_string(), x.to_string(), y.to_string()],
+        Instr::OneOffset(o, x) => vec![(o as u8).to_string(), x.to_string()],
+        Instr::RegImm(o, a, x) => vec![(o as u8).to_string(), a.to_string(), x.to_string()],
+        Instr::RegTwoImm(o, a, x, y) => {
+            vec![(o as u8).to_string(), a.to_string(), x.to_string(), y.to_string()]
+        }
+        Instr::RegImmOffset(o, a, x, y) => {
+            vec![(o as u8).to_string(), a.to_string(), x.to_string(), y.to_string()]
+        }
+        Instr::TwoReg(o, d, a) => vec![(o as u8).to_string(), d.to_string(), a.to_string()],
+        Instr::TwoRegImm(o, a, b, x) => {
+            vec![(o as u8).to_string(), a.to_string(), b.to_string(), x.to_string()]
+        }
+        Instr::TwoRegOffset(o, a, b, x) => {
+            vec![(o as u8).to_string(), a.to_string(), b.to_string(), x.to_string()]
+        }
+        Instr::TwoRegTwoImm(o, a, b, x, y) => vec![
+            (o as u8).to_string(),
+            a.to_string(),
+            b.to_string(),
+            x.to_string(),
+            y.to_string(),
+        ],
+        Instr::ThreeReg(o, a, b, d) => {
+            vec![(o as u8).to_string(), a.to_string(), b.to_string(), d.to_string()]
+        }
+    };
+    f.join(",")
+}
+
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     let mut xs = vec![0u64, 1, u64::MAX];
     for k in 1..64 {
@@ -59,6 +98,21 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let ln = (rng.next() % 9) as usize;
         writeln!(w, "read_le {c} {i} {off} {ln} {}", jam_pvm::read_le(&code, i, off, ln))?;
         writeln!(w, "imm_at {c} {i} {off} {ln} {}", jam_pvm::imm_at(&code, i, off, ln))?;
+        let on = (rng.next() % 5) as usize;
+        writeln!(w, "offset_at {c} {i} {off} {on} {}", instr::offset_at(&code, i, off, on))?;
+        writeln!(w, "decode {c} {k} {i} {}", render(instr::decode(&code, &mask, i)))?;
+    }
+    // Every opcode octet at index 0, with random operands and skip.
+    for op in 0..=255u8 {
+        for _ in 0..(n / 200).max(4) {
+            let (mut code, mask) = random_program(rng);
+            if code.is_empty() {
+                code.push(0);
+            }
+            code[0] = op;
+            let (c, k) = (hex(&code), bits(&mask));
+            writeln!(w, "decode {c} {k} 0 {}", render(instr::decode(&code, &mask, 0)))?;
+        }
     }
     Ok(())
 }
