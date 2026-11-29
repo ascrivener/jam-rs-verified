@@ -20,6 +20,7 @@
 //! Each crate's cases live in their own module (`src/<crate>.rs`, checked by
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
+mod authorization;
 mod codec;
 mod collections;
 mod pvm;
@@ -125,5 +126,6 @@ fn main() -> io::Result<()> {
     trie::cases(&mut w, &mut rng, n)?;
     collections::cases(&mut w, &mut rng, n)?;
     pvm_memory::cases(&mut w, &mut rng, n)?;
+    authorization::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
