@@ -255,7 +255,7 @@ def checks.results_size
   checks.results_size_loop ds 0#u128 0#usize
 
 /-- [jam_reports::checks::sums]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 52:4-61:5
+    Source: 'crates/jam-reports/src/checks.rs', lines 53:4-62:5
     Visibility: public -/
 @[rust_loop]
 def checks.sums_loop
@@ -289,7 +289,7 @@ def checks.sums_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::sums]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 49:0-63:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 50:0-64:1
     Visibility: public -/
 def checks.sums (ds : Slice jam_codec.WorkDigest) : Result checks.Sums := do
   let (i, i1, i2, i3, i4, i5) ←
@@ -305,7 +305,7 @@ def checks.sums (ds : Slice jam_codec.WorkDigest) : Result checks.Sums := do
     }
 
 /-- [jam_reports::checks::check_report_shape]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 66:0-81:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 67:0-82:1
     Visibility: public -/
 def checks.check_report_shape
   (params : jam_work.Params) (r : jam_codec.WorkReport) :
@@ -341,7 +341,7 @@ def checks.check_report_shape
   else ok (core.result.Result.Err ReportsError.MissingWorkResults)
 
 /-- [jam_reports::checks::check_report_load]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 84:0-112:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 85:0-113:1
     Visibility: public -/
 def checks.check_report_load
   (params : jam_work.Params) (r : jam_codec.WorkReport) :
@@ -381,7 +381,7 @@ def checks.check_report_load
                 else ok (core.result.Result.Ok ())
 
 /-- [jam_reports::checks::hash_eq]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 116:4-123:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 117:4-124:1 -/
 @[rust_loop]
 def checks.hash_eq_loop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -399,14 +399,14 @@ def checks.hash_eq_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::hash_eq]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 114:0-123:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 115:0-124:1 -/
 @[reducible]
 def checks.hash_eq
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
   checks.hash_eq_loop a b 0#usize
 
 /-- [jam_reports::checks::anchor_flags]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 159:0-167:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 160:0-168:1 -/
 def checks.anchor_flags
   (y : RecentBlock) (x : jam_codec.RefineContext) :
   Result (Bool × Bool × Bool × Bool)
@@ -425,7 +425,7 @@ def checks.anchor_flags
   else ok (false, false, false, false)
 
 /-- [jam_reports::checks::check_anchor]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 134:4-141:5
+    Source: 'crates/jam-reports/src/checks.rs', lines 135:4-142:5
     Visibility: public -/
 @[rust_loop]
 def checks.check_anchor_loop
@@ -456,7 +456,7 @@ def checks.check_anchor_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::check_anchor]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 128:0-155:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 129:0-156:1
     Visibility: public -/
 def checks.check_anchor
   (recent : Slice RecentBlock) (x : jam_codec.RefineContext) :

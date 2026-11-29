@@ -35,8 +35,9 @@ fn results_size(ds: &[WorkDigest]) -> u128 {
 
 /// The six sums over the digests that `checkReportLoad` bounds: $\sum u$, $\sum i$, $\sum e$, $\sum x$,
 /// $\sum (z + i \cdot \mathsf{W}_F)$, and $\sum g$ (the gas limits, for `checkGuarantees`).
-/// Each is `u128`: every term is a `u64` field (or $z + i \cdot 4488$ with `u32`/`u64` fields), and
-/// jam-lean's `Nat` sum of up to $2^{64}$ such terms can exceed $2^{64}$ but stays below $2^{128}$.
+/// Each is `u128`: every term is below $2^{77}$ (a `u64` field, or $z + i \cdot 4488$ with `u64`
+/// fields), so jam-lean's `Nat` sum can exceed $2^{64}$. Every caller runs after `check_report_shape`
+/// has bounded the digest count by `max_package_items` (a `u32`), so the sums stay below $2^{109}$.
 pub struct Sums {
     pub gas_used: u128,
     pub imports: u128,

@@ -46,6 +46,9 @@ theorem checkReportShape_eq (params : Params) (r : WorkReport) : checkReportShap
   simp [h1, h2, h3] <;> rfl
 
 /-- `checkReportLoad`, restated as a chain of conditions in the paper's order. -/
+theorem segmentfootprint_eq : Constants.Csegmentfootprint = 4488 := rfl
+theorem maxbundlesize_eq : Constants.Cmaxbundlesize = 13904950 := rfl
+
 theorem checkReportLoad_eq (params : Params) (r : WorkReport) : checkReportLoad params r =
     let sum (f : WorkDigest → Nat) := (r.digests.map f).sum
     if ¬ sum (·.gasUsed) ≤ params.packageRefGas then .error .refineLoadTooHigh

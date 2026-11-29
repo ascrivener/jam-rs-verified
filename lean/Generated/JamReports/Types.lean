@@ -60,7 +60,7 @@ structure ReportsInput where
   known : jam_collections.SortedSet (Array Std.U8 32#usize)
 
 /-- [jam_reports::checks::Sums]
-    Source: 'crates/jam-reports/src/checks.rs', lines 40:0-47:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 41:0-48:1
     Visibility: public -/
 structure checks.Sums where
   gas_used : Std.U128
