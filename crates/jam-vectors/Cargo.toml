@@ -9,13 +9,12 @@ publish = false
 jam-codec = { path = "../jam-codec" }
 
 [dev-dependencies]
-blake2 = "=0.10.6"
 jam-authorization = { path = "../jam-authorization" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
 jam-disputes = { path = "../jam-disputes" }
 jam-ed25519 = { path = "../jam-ed25519" }
-jam-shuffle = { path = "../jam-shuffle" }
+jam-hash = { path = "../jam-hash" }
 
 # A test harness: not extracted to Lean by scripts/extract.sh.
 [package.metadata.jam]

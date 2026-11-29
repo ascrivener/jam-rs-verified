@@ -8,7 +8,7 @@
 //! Unlike jam-lean's harness (`Tests/DisputesHarness.lean`), which reads the signature verdict from
 //! the expected output, this test checks the signatures themselves: Ed25519 is the proved
 //! `jam_ed25519::Zip215` instance over the FIPS 180-4 SHA-512 of jam-ed25519's tests, and Blake2b
-//! (for 𝓗(ℰ(r)) of each report in ρ) is the `blake2` crate's.
+//! (for 𝓗(ℰ(r)) of each report in ρ) is jam-hash's proved `Blake2b`.
 //!
 //! jam-lean records no v0.8.1 change to §10 that alters these vectors' expected outputs
 //! (`docs/gp-v0.8.1-migration.md`), so the v0.8.0 expected outputs apply unedited.
@@ -20,17 +20,11 @@ use jam_codec::{AvailAssignment, Credential, Culprit, Disputes, Encode, Fault, G
 use jam_collections::SortedSet;
 use jam_disputes::{disputes_transition, DisputesError, DisputesOutput, DisputesState};
 use jam_ed25519::Zip215;
-use jam_shuffle::Hasher;
 use jam_vectors::{arr, stf_dir, work_report, Json};
 use std::fs;
 
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
+/// jam-hash's proved Blake2b-256.
+type Blake2b256 = jam_hash::Blake2b;
 
 type Ed = Zip215<common::TestSha>;
 
