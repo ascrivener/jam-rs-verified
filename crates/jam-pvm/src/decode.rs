@@ -11,7 +11,7 @@ use crate::operands::{imm_at, read_le, skip, zeta};
 /// $\max(0, a - b)$ on naturals. Written out rather than `saturating_sub`, to stay in the
 /// arithmetic Aeneas models directly.
 #[allow(clippy::manual_saturating_arithmetic, clippy::implicit_saturating_sub)]
-fn sub_sat(a: usize, b: usize) -> usize {
+pub(crate) fn sub_sat(a: usize, b: usize) -> usize {
     if a >= b {
         a - b
     } else {
@@ -20,7 +20,7 @@ fn sub_sat(a: usize, b: usize) -> usize {
 }
 
 /// $\min(4, x)$, the cap on immediate lengths.
-fn min4(x: usize) -> usize {
+pub(crate) fn min4(x: usize) -> usize {
     if x < 4 {
         x
     } else {
