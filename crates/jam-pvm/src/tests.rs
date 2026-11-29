@@ -155,3 +155,89 @@ mod decode {
         assert_eq!(n, 139);
     }
 }
+
+mod alu64 {
+    use crate::alu::*;
+
+    // Reference formulas from GP §A.5.13, over i128/u128 as the paper's ℤ and ℕ.
+    fn z(a: u64) -> i128 {
+        if a < 1 << 63 {
+            a as i128
+        } else {
+            a as i128 - (1i128 << 64)
+        }
+    }
+    fn zi(x: i128) -> u64 {
+        x.rem_euclid(1i128 << 64) as u64
+    }
+    fn fdiv64(x: i128) -> i128 {
+        x.div_euclid(1i128 << 64) // 2^64 > 0, so Euclidean = floor
+    }
+    fn smod(a: i128, b: i128) -> i128 {
+        if b == 0 {
+            a
+        } else {
+            a.signum() * (a.abs() % b.abs())
+        }
+    }
+
+    fn check(a: u64, b: u64, d: u64) {
+        let (au, bu) = (a as u128, b as u128);
+        let m = 1u128 << 64;
+        assert_eq!(add_64(a, b) as u128, (au + bu) % m);
+        assert_eq!(sub_64(a, b) as u128, (au + m - bu) % m);
+        assert_eq!(mul_64(a, b) as u128, (au * bu) % m);
+        assert_eq!(div_u_64(a, b), if b == 0 { u64::MAX } else { a / b });
+        let ds = if b == 0 {
+            u64::MAX
+        } else if z(a) == -(1 << 63) && z(b) == -1 {
+            a
+        } else {
+            zi(z(a) / z(b))
+        };
+        assert_eq!(div_s_64(a, b), ds);
+        assert_eq!(rem_u_64(a, b), if b == 0 { a } else { a % b });
+        let rs = if z(a) == -(1 << 63) && z(b) == -1 { 0 } else { zi(smod(z(a), z(b))) };
+        assert_eq!(rem_s_64(a, b), rs);
+        let s = (b % 64) as u32;
+        assert_eq!(shlo_l_64(a, b) as u128, (au << s) % m);
+        assert_eq!(shlo_r_64(a, b), a >> s);
+        assert_eq!(shar_r_64(a, b), zi(z(a) >> s));
+        assert_eq!(mul_upper_u_u(a, b) as u128, au * bu / m);
+        assert_eq!(mul_upper_s_s(a, b), zi(fdiv64(z(a) * z(b))));
+        assert_eq!(mul_upper_s_u(a, b), zi(fdiv64(z(a) * b as i128)));
+        assert_eq!(set_lt_u(a, b), (a < b) as u64);
+        assert_eq!(set_lt_s(a, b), (z(a) < z(b)) as u64);
+        assert_eq!(cmov_iz(a, b, d), if b == 0 { a } else { d });
+        assert_eq!(cmov_nz(a, b, d), if b != 0 { a } else { d });
+        // Rotations bit by bit: result bit i is bit (i + s) mod 64 (right) / (i - s) mod 64 (left).
+        for i in 0..64u32 {
+            assert_eq!(rot_r_64(a, b) >> i & 1, a >> ((i + s) % 64) & 1);
+            assert_eq!(rot_l_64(a, b) >> i & 1, a >> ((i + 64 - s) % 64) & 1);
+        }
+        assert_eq!(max(a, b), zi(z(a).max(z(b))));
+        assert_eq!(min(a, b), zi(z(a).min(z(b))));
+        assert_eq!(max_u(a, b), a.max(b));
+        assert_eq!(min_u(a, b), a.min(b));
+        assert_eq!(and_inv(a, b), a & !b);
+        assert_eq!(or_inv(a, b), a | !b);
+        assert_eq!(xnor(a, b), !(a ^ b));
+    }
+
+    #[test]
+    fn matches_paper_formulas() {
+        let edge = [0u64, 1, 2, 63, 64, 65, 1 << 63, (1 << 63) - 1, u64::MAX, u64::MAX - 1];
+        for &a in &edge {
+            for &b in &edge {
+                check(a, b, 0xdead_beef);
+            }
+        }
+        let mut x: u64 = 3;
+        for _ in 0..20_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let a = x >> (x % 61);
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            check(a, x, a ^ x);
+        }
+    }
+}

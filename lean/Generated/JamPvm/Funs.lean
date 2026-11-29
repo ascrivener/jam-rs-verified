@@ -21,6 +21,277 @@ set_option maxRecDepth 2048
 
 namespace jam_pvm
 
+/-- [jam_pvm::alu::s64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 10:0-12:1 -/
+def alu.s64 (a : Std.U64) : Result Std.I64 := do
+  ok (UScalar.hcast .I64 a)
+
+/-- [jam_pvm::alu::add_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 15:0-17:1
+    Visibility: public -/
+def alu.add_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  ok (core.num.U64.wrapping_add a b)
+
+/-- [jam_pvm::alu::sub_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 20:0-22:1
+    Visibility: public -/
+def alu.sub_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  ok (core.num.U64.wrapping_sub a b)
+
+/-- [jam_pvm::alu::mul_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 25:0-27:1
+    Visibility: public -/
+def alu.mul_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  ok (core.num.U64.wrapping_mul a b)
+
+/-- [jam_pvm::alu::div_u_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 30:0-36:1
+    Visibility: public -/
+def alu.div_u_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if b = 0#u64
+  then ok core.num.U64.MAX
+  else a / b
+
+/-- [jam_pvm::alu::div_s_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 40:0-48:1
+    Visibility: public -/
+def alu.div_s_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if b = 0#u64
+  then ok core.num.U64.MAX
+  else
+    let i ← 1#u64 <<< 63#i32
+    if a = i
+    then
+      if b = core.num.U64.MAX
+      then ok a
+      else
+        let i1 ← alu.s64 a
+        let i2 ← alu.s64 b
+        let i3 ← i1 / i2
+        ok (IScalar.hcast .U64 i3)
+    else
+      let i1 ← alu.s64 a
+      let i2 ← alu.s64 b
+      let i3 ← i1 / i2
+      ok (IScalar.hcast .U64 i3)
+
+/-- [jam_pvm::alu::rem_u_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 51:0-57:1
+    Visibility: public -/
+def alu.rem_u_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if b = 0#u64
+  then ok a
+  else a % b
+
+/-- [jam_pvm::alu::rem_s_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 61:0-69:1
+    Visibility: public -/
+def alu.rem_s_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← 1#u64 <<< 63#i32
+  if a = i
+  then
+    if b = core.num.U64.MAX
+    then ok 0#u64
+    else
+      if b = 0#u64
+      then ok a
+      else
+        let i1 ← alu.s64 a
+        let i2 ← alu.s64 b
+        let i3 ← i1 % i2
+        ok (IScalar.hcast .U64 i3)
+  else
+    if b = 0#u64
+    then ok a
+    else
+      let i1 ← alu.s64 a
+      let i2 ← alu.s64 b
+      let i3 ← i1 % i2
+      ok (IScalar.hcast .U64 i3)
+
+/-- [jam_pvm::alu::shlo_l_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 72:0-74:1
+    Visibility: public -/
+def alu.shlo_l_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← b % 64#u64
+  a <<< i
+
+/-- [jam_pvm::alu::shlo_r_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 77:0-79:1
+    Visibility: public -/
+def alu.shlo_r_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← b % 64#u64
+  a >>> i
+
+/-- [jam_pvm::alu::shar_r_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 82:0-84:1
+    Visibility: public -/
+def alu.shar_r_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← alu.s64 a
+  let i1 ← b % 64#u64
+  let i2 ← i >>> i1
+  ok (IScalar.hcast .U64 i2)
+
+/-- [jam_pvm::alu::and]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 87:0-89:1
+    Visibility: public -/
+def alu.and (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  ok (a &&& b)
+
+/-- [jam_pvm::alu::xor]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 92:0-94:1
+    Visibility: public -/
+def alu.xor (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  ok (a ^^^ b)
+
+/-- [jam_pvm::alu::or]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 97:0-99:1
+    Visibility: public -/
+def alu.or (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  ok (a ||| b)
+
+/-- [jam_pvm::alu::and_inv]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 102:0-104:1
+    Visibility: public -/
+def alu.and_inv (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← lift (~~~ b)
+  ok (a &&& i)
+
+/-- [jam_pvm::alu::or_inv]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 107:0-109:1
+    Visibility: public -/
+def alu.or_inv (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← lift (~~~ b)
+  ok (a ||| i)
+
+/-- [jam_pvm::alu::xnor]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 112:0-114:1
+    Visibility: public -/
+def alu.xnor (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← lift (a ^^^ b)
+  ok (~~~ i)
+
+/-- [jam_pvm::alu::mul_upper_s_s]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 117:0-119:1
+    Visibility: public -/
+def alu.mul_upper_s_s (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← alu.s64 a
+  let i1 ← lift (IScalar.cast .I128 i)
+  let i2 ← alu.s64 b
+  let i3 ← lift (IScalar.cast .I128 i2)
+  let i4 ← i1 * i3
+  let i5 ← i4 >>> 64#i32
+  ok (IScalar.hcast .U64 i5)
+
+/-- [jam_pvm::alu::mul_upper_u_u]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 122:0-124:1
+    Visibility: public -/
+def alu.mul_upper_u_u (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← lift (UScalar.cast .U128 a)
+  let i1 ← lift (UScalar.cast .U128 b)
+  let i2 ← i * i1
+  let i3 ← i2 >>> 64#i32
+  ok (UScalar.cast .U64 i3)
+
+/-- [jam_pvm::alu::mul_upper_s_u]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 127:0-129:1
+    Visibility: public -/
+def alu.mul_upper_s_u (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← alu.s64 a
+  let i1 ← lift (IScalar.cast .I128 i)
+  let i2 ← lift (UScalar.hcast .I128 b)
+  let i3 ← i1 * i2
+  let i4 ← i3 >>> 64#i32
+  ok (IScalar.hcast .U64 i4)
+
+/-- [jam_pvm::alu::set_lt_u]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 132:0-138:1
+    Visibility: public -/
+def alu.set_lt_u (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if a < b
+  then ok 1#u64
+  else ok 0#u64
+
+/-- [jam_pvm::alu::set_lt_s]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 141:0-147:1
+    Visibility: public -/
+def alu.set_lt_s (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← alu.s64 a
+  let i1 ← alu.s64 b
+  if i < i1
+  then ok 1#u64
+  else ok 0#u64
+
+/-- [jam_pvm::alu::cmov_iz]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 150:0-156:1
+    Visibility: public -/
+def alu.cmov_iz
+  (a : Std.U64) (b : Std.U64) (d : Std.U64) : Result Std.U64 := do
+  if b = 0#u64
+  then ok a
+  else ok d
+
+/-- [jam_pvm::alu::cmov_nz]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 159:0-165:1
+    Visibility: public -/
+def alu.cmov_nz
+  (a : Std.U64) (b : Std.U64) (d : Std.U64) : Result Std.U64 := do
+  if b != 0#u64
+  then ok a
+  else ok d
+
+/-- [jam_pvm::alu::rot_l_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 168:0-170:1
+    Visibility: public -/
+def alu.rot_l_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← b % 64#u64
+  let i1 ← lift (UScalar.cast .U32 i)
+  ok (core.num.U64.rotate_left a i1)
+
+/-- [jam_pvm::alu::rot_r_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 173:0-175:1
+    Visibility: public -/
+def alu.rot_r_64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← b % 64#u64
+  let i1 ← lift (UScalar.cast .U32 i)
+  ok (core.num.U64.rotate_right a i1)
+
+/-- [jam_pvm::alu::max]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 178:0-184:1
+    Visibility: public -/
+def alu.max (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← alu.s64 a
+  let i1 ← alu.s64 b
+  if i < i1
+  then ok b
+  else ok a
+
+/-- [jam_pvm::alu::max_u]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 187:0-193:1
+    Visibility: public -/
+def alu.max_u (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if a < b
+  then ok b
+  else ok a
+
+/-- [jam_pvm::alu::min]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 196:0-202:1
+    Visibility: public -/
+def alu.min (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← alu.s64 a
+  let i1 ← alu.s64 b
+  if i < i1
+  then ok a
+  else ok b
+
+/-- [jam_pvm::alu::min_u]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 205:0-211:1
+    Visibility: public -/
+def alu.min_u (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if a < b
+  then ok a
+  else ok b
+
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 15:9-15:14
     Visibility: public -/

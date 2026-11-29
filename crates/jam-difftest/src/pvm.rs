@@ -4,9 +4,10 @@
 //! `read_le code i off n out`, `imm_at code i off n out`. `code` is hex (`-` for empty), `mask` a
 //! string of `0`/`1` (`-` for empty), booleans `0`/`1`. `offset_at code i off n out` and
 //! `decode code mask i out`, where a decoded instruction is `-` for none, else its opcode then its
-//! operands in order, comma-separated.
+//! operands in order, comma-separated. `alu op a b d out` for the functions of `jam_pvm::alu`.
 
 use super::{hex, Lcg};
+use jam_pvm::alu;
 use jam_pvm::instr::{self, Instr};
 use std::io::{self, Write};
 
@@ -72,6 +73,44 @@ fn render(r: Option<Instr>) -> String {
     f.join(",")
 }
 
+/// The register-arithmetic functions of `jam_pvm::alu` by name.
+const ALU: [&str; 29] = ["add_64", "sub_64", "mul_64", "div_u_64", "div_s_64", "rem_u_64", "rem_s_64", "shlo_l_64", "shlo_r_64", "shar_r_64", "and", "xor", "or", "and_inv", "or_inv", "xnor", "mul_upper_s_s", "mul_upper_u_u", "mul_upper_s_u", "set_lt_u", "set_lt_s", "rot_l_64", "rot_r_64", "max", "max_u", "min", "min_u", "cmov_iz", "cmov_nz"];
+
+fn alu_apply(op: &str, a: u64, b: u64, d: u64) -> u64 {
+    match op {
+        "add_64" => alu::add_64(a, b),
+        "sub_64" => alu::sub_64(a, b),
+        "mul_64" => alu::mul_64(a, b),
+        "div_u_64" => alu::div_u_64(a, b),
+        "div_s_64" => alu::div_s_64(a, b),
+        "rem_u_64" => alu::rem_u_64(a, b),
+        "rem_s_64" => alu::rem_s_64(a, b),
+        "shlo_l_64" => alu::shlo_l_64(a, b),
+        "shlo_r_64" => alu::shlo_r_64(a, b),
+        "shar_r_64" => alu::shar_r_64(a, b),
+        "and" => alu::and(a, b),
+        "xor" => alu::xor(a, b),
+        "or" => alu::or(a, b),
+        "and_inv" => alu::and_inv(a, b),
+        "or_inv" => alu::or_inv(a, b),
+        "xnor" => alu::xnor(a, b),
+        "mul_upper_s_s" => alu::mul_upper_s_s(a, b),
+        "mul_upper_u_u" => alu::mul_upper_u_u(a, b),
+        "mul_upper_s_u" => alu::mul_upper_s_u(a, b),
+        "set_lt_u" => alu::set_lt_u(a, b),
+        "set_lt_s" => alu::set_lt_s(a, b),
+        "rot_l_64" => alu::rot_l_64(a, b),
+        "rot_r_64" => alu::rot_r_64(a, b),
+        "max" => alu::max(a, b),
+        "max_u" => alu::max_u(a, b),
+        "min" => alu::min(a, b),
+        "min_u" => alu::min_u(a, b),
+        "cmov_iz" => alu::cmov_iz(a, b, d),
+        "cmov_nz" => alu::cmov_nz(a, b, d),
+        _ => unreachable!(),
+    }
+}
+
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     let mut xs = vec![0u64, 1, u64::MAX];
     for k in 1..64 {
@@ -101,6 +140,19 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let on = (rng.next() % 5) as usize;
         writeln!(w, "offset_at {c} {i} {off} {on} {}", instr::offset_at(&code, i, off, on))?;
         writeln!(w, "decode {c} {k} {i} {}", render(instr::decode(&code, &mask, i)))?;
+    }
+    // Register arithmetic: `alu <op> a b d out`, on boundary values and random operands.
+    let edge = [0u64, 1, 2, 63, 64, 65, 1 << 31, 1 << 32, 1 << 63, (1 << 63) - 1, u64::MAX];
+    for op in ALU {
+        for &a in &edge {
+            for &b in &edge {
+                writeln!(w, "alu {op} {a} {b} 7 {}", alu_apply(op, a, b, 7))?;
+            }
+        }
+        for _ in 0..(n / 20).max(10) {
+            let (a, b, d) = (rng.spread(), rng.spread(), rng.next());
+            writeln!(w, "alu {op} {a} {b} {d} {}", alu_apply(op, a, b, d))?;
+        }
     }
     // Every opcode octet at index 0, with random operands and skip.
     for op in 0..=255u8 {
