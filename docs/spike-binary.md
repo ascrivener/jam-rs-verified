@@ -244,7 +244,8 @@ The exec errors are:
   epilogue.
 
 LNSym#9 merged (`ff24e6a`) with all checks green, including the hardware co-simulation of
-CCMP/CCMN on Linux and macOS; the sail-arm diff on main covers TBZ/TBNZ and CCMP/CCMN.
+CCMP/CCMN on Linux and macOS; the sail-arm differential test on main, whose generators now draw TBZ/TBNZ and CCMP/CCMN, passed
+(run 46297460143, 2026-11-29).
 
 **Next gaps** (not touched; adding them needs @parent's OK):
 1. the `LDUR`/`STUR` family, about 1.3% of instructions, used for stack spills and struct fields;
