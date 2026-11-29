@@ -1,4 +1,5 @@
 import RecompArm64
+import BinarySpike
 
 /-! The axiom check (CLAUDE.md, "Axioms").
 
@@ -29,7 +30,7 @@ partial def leanModulesUnder (dir : System.FilePath) : IO (Array Name) := do
   return out
 
 /-- The layers whose modules are checked. -/
-def checkedLayers : List Name := [`RecompArm64]
+def checkedLayers : List Name := [`RecompArm64, `BinarySpike]
 
 syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
 
@@ -40,7 +41,7 @@ syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
   for layer in checkedLayers do
     for m in ← leanModulesUnder (System.FilePath.mk layer.toString) do
       unless loaded.contains m do
-        logError m!"module {m} is not imported by RecompArm64.lean, so the axiom check would miss it"
+        logError m!"module {m} is not imported by {layer}.lean, so the axiom check would miss it"
   -- 2. Axioms.
   let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
   let mut checked : Nat := 0
