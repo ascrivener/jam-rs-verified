@@ -13,6 +13,7 @@ jam-collections = { path = "../jam-collections" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-pvm = { path = "../jam-pvm" }
 jam-trie = { path = "../jam-trie" }
+jam-work = { path = "../jam-work" }
 
 # A test harness: not extracted to Lean by scripts/extract.sh.
 [package.metadata.jam]
