@@ -1,0 +1,95 @@
+//! Compares the page-based memory (`pmem::PMem`) with the sorted-map memory (`memory::Memory`) on a
+//! multi-megabyte image. Run with `cargo run --release -p jam-pvm --example mem_bench [MiB]`.
+//!
+//! Three workloads, each reported in ns per operation:
+//! - `init`: write an image of the given size octet by octet, in ascending order, as `standard_init`
+//!   writes the program's data sections;
+//! - `load`: 8-octet loads at random addresses inside the image;
+//! - `store`: 8-octet stores at random addresses in a fresh (never written) region, as a program's
+//!   stack and heap are written. Each sorted-map store to a fresh address shifts the entries above it.
+//!
+//! The sorted-map memory runs fewer operations where it is slow; the per-operation figures compare.
+
+use jam_pvm::memory::Memory;
+use jam_pvm::pmem::PMem;
+use std::hint::black_box;
+use std::time::Instant;
+
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 >> 16
+    }
+}
+
+const BASE: u32 = 0x1_0000; // image start
+const FRESH: u32 = 0x8000_0000; // fresh region start
+const FRESH_LEN: u32 = 1 << 20;
+
+fn ns_per(start: Instant, ops: usize) -> f64 {
+    start.elapsed().as_nanos() as f64 / ops as f64
+}
+
+fn main() {
+    let mib: u32 = std::env::args().nth(1).map_or(4, |s| s.parse().expect("MiB"));
+    let len = mib << 20;
+    let loads = 1_000_000;
+    let fast_stores = 1_000_000;
+    let slow_stores = 2_000;
+
+    // PMem
+    let t = Instant::now();
+    let mut p = PMem::empty();
+    let p_empty = t.elapsed();
+    let t = Instant::now();
+    for k in 0..len {
+        p.write(BASE + k, k as u8);
+    }
+    let p_init = ns_per(t, len as usize);
+    let mut rng = Lcg(1);
+    let t = Instant::now();
+    let mut acc = 0u64;
+    for _ in 0..loads {
+        acc = acc.wrapping_add(p.load(BASE + (rng.next() % (len as u64 - 8)) as u32, 8));
+    }
+    let p_load = ns_per(t, loads);
+    black_box(acc);
+    let t = Instant::now();
+    for _ in 0..fast_stores {
+        p.store(FRESH + (rng.next() % (FRESH_LEN as u64 - 8)) as u32, 8, rng.next());
+    }
+    let p_store = ns_per(t, fast_stores);
+
+    // Sorted-map Memory
+    let mut m = Memory::empty();
+    let t = Instant::now();
+    for k in 0..len {
+        m.write(BASE + k, k as u8);
+    }
+    let m_init = ns_per(t, len as usize);
+    let mut rng = Lcg(1);
+    let t = Instant::now();
+    let mut acc = 0u64;
+    for _ in 0..loads {
+        acc = acc.wrapping_add(m.load(BASE + (rng.next() % (len as u64 - 8)) as u32, 8));
+    }
+    let m_load = ns_per(t, loads);
+    black_box(acc);
+    let t = Instant::now();
+    for _ in 0..slow_stores {
+        m.store(FRESH + (rng.next() % (FRESH_LEN as u64 - 8)) as u32, 8, rng.next());
+    }
+    let m_store = ns_per(t, slow_stores);
+
+    // The two agree on what they hold.
+    for k in (0..len).step_by(4093) {
+        assert_eq!(p.read(BASE + k), m.read(BASE + k));
+    }
+
+    println!("image {mib} MiB; PMem::empty() {:.2} ms", p_empty.as_secs_f64() * 1e3);
+    println!("{:<8} {:>14} {:>14} {:>9}", "op", "sorted ns/op", "paged ns/op", "speed-up");
+    for (name, a, b) in [("init", m_init, p_init), ("load", m_load, p_load), ("store", m_store, p_store)] {
+        println!("{name:<8} {a:>14.1} {b:>14.1} {:>8.1}x", a / b);
+    }
+}
