@@ -344,6 +344,9 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - **`ChargeTemplateOK` gains `L.InCode (L.entryL i)`**, which the core discharges from `CtxFor`,
     and **`L.InCode (L.entryC i)`** (C1', requested by 2d), which `LayoutSpec` states for every
     valid i: charge sequences sit at 4-aligned code offsets.
+  - **`Layout.CodeHas a bs` requires a 4-aligned offset and `bs.length % 4 = 0`** (found by 2d):
+    without it `CodeSub` is false for a word-based `CodeAt` such as ARM64's. Every target's
+    instructions are 4-byte words, and the compiler lays everything out at multiples of 4.
   - The compiler can promise the second because templates are laid out contiguously:
     `[stubs][L_0 L_1 …][C_0 C_1 …]`, with each charge sequence `C_i` ending in a branch to its
     template. For a valid blob, a non-terminator's next index is always a valid start: 𝔳_blob's
