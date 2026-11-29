@@ -1,0 +1,64 @@
+# Handoff
+
+State of the project for sessions picking up work. Update it before compacting a session.
+
+## Goal (Adam, 2026-11-29)
+
+**A block-import binary that is itself proved equal to jam-lean's `importBlock`**, running PVM
+code through the proved ARM64 recompiler. Nothing is announced until this is done, including the
+PVM results already on main.
+
+The plan, in order (Adam, 2026-11-29):
+
+1. **Aeneas first.** Prove block import's Rust equal to jam-lean through Aeneas, recompiler
+   included. This makes Charon, Aeneas and rustc part of the trusted base for now.
+2. **Binary next.** Prove rustc's ARM64 output equal to the Aeneas Lean, function by function,
+   using LNSym. Chained with step 1, that gives binary = jam-lean, and removes Charon, Aeneas and
+   rustc from the trusted base. A spike comes first, once step 1 is close.
+3. **Crypto.** Crypto stays a parameter while building (`importBlockWith c`). Adam's position is
+   that it should not stay a parameter in the end, so proved crypto replaces it before any
+   announcement.
+
+So that step 2 stays tractable, new Rust follows `docs/binary-friendly.md` once Adam approves it
+(the draft is pending).
+
+## What remains for step 1
+
+- **Done on main:** the codec, collections, shuffle, trie/Merkle and erasure coding; the PVM
+  interpreter (Ψ, Ψ₁, Ψ_H, Ψ_M); and the recompiler core and encoder.
+- **Recompiler (pieces 2a–2d, 4, 5):**
+  - ALU, memory, control, and charge/stubs templates, Lean and Rust;
+  - the compiler proof (CompileSpec);
+  - page-table memory (#72, then the swap into the interpreter);
+  - the runtime (piece 4);
+  - assembly, then an end-to-end audit.
+- **Not started:**
+  - the state-transition functions (Safrole, disputes, reports, assurances, preimages, statistics,
+    authorisation, history, accumulation);
+  - the accumulate and refine host calls;
+  - header and block validation;
+  - assembling `importBlockWith c`.
+
+## Standing decisions (Adam)
+
+- **ARM64 first, against LNSym.**
+  - LNSym is extended in the fork ascrivener/LNSym, on its `main` branch.
+  - Its additions are cross-checked against sail-arm and against hardware (the ARM64 runner).
+- **Kernel-only tactics:** no `bv_decide`, `native_decide` or `bv_check`.
+- **Recompiler decisions:**
+  - D1: memory is related up to `Equiv32`.
+  - D2: ı is a u64 at the boundary.
+  - D3: the native call is a trusted hypothesis. The trampoline sets X20–X24, with X24 holding
+    the exit address (A1).
+  - D5: the trusted-base additions in the README.
+- **The interpreter is kept,** fully proved.
+- **Parallel sessions:** at most 7 children.
+
+## Where things are
+
+Branches and PRs in flight are listed in each child's handoff note:
+
+- core: §10 of `docs/recompiler-core.md`;
+- ALU: `docs/recomp-alu-handoff.md`;
+- page memory: a comment on #72;
+- LNSym: `PVMDiff/HANDOFF.md` on the fork's `diff-sail` branch.
