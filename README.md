@@ -77,7 +77,10 @@ Aeneas's models of the Rust standard library are trusted, not proved. So is cryp
 takes hashes through traits, and the theorems assume the implementation computes jam-lean's function
 (`Bridge.HashRefines`). The implementation used in tests and the differential test, the `blake2`
 crate, is trusted and tested (the differential test checks it against jam-lean's Blake2b), not
-proved.
+proved. The Lean kernel and toolchain (Lean v4 at the pinned version, which checks every proof) are
+trusted too. Finally, the theorems say the Rust equals jam-lean; that jam-lean faithfully models the
+Gray Paper v0.8.1 is assumed here, not proved (jam-lean is tested against the paper's test vectors,
+which is evidence, not proof).
 
 **Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
 functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
