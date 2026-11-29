@@ -249,6 +249,7 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
   - `standard_init`'s fit check: `>` → `==`/`>=` at $2^{32}$, and `*` → `+`/`/` in $5\mathsf{Z}_Z$ and $z \cdot \mathsf{Z}_P$ (each only lowers the sum). `Spec.Pvm.standardInit_fit_never_fails` proves the sum is below $2^{32}$, so none can change the result.
   The other survivors of the first run were test gaps, now covered: `parse_jam_blob_base_past_end`, `parse_std_longer_sections`, `reject_huge_metadata_length`, `init_rw_after_one_zone_of_ro` and `init_fit_check_extremes`.
 - **Performance.** All writes and page settings go in ascending address order, so each `SortedMap::insert` takes the push-at-end path (a binary search plus a push): $O(n \log n)$ for $n$ octets.
+- **Difftest scope.** `pvm_std` skips accepted blobs with more than 16 heap pages or a stack over 64 KiB: the Lean interpreter's list-based maps build such a RAM far too slowly. Those inputs are covered by `standard_init_spec`, not by the difftest; rejected blobs are always kept. The Rust tests `init_fit_check_unreachable` (z = 2^16 − 1 with s = 2^24 − 1) and `init_fit_check_extremes` run `standard_init` on maximum-size heap and stack blobs, which checks the Rust performance there.
 
 **Memory instructions** (`exec_mem.rs`; Lean `{Spec,Refines}/JamPvm/ExecMem.lean`).
 
