@@ -133,7 +133,8 @@ def StubsAt (B : Backend) (s : T.isa.State) : Prop := T.isa.CodeAt s (B.stubBase
 def TemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) P i c, CtxFor L (B.panicStub L) P i c →
     L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
-    ExitOutsideCode L →
+    ExitOutsideCode L → LayoutDisjoint L →
+    (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length) →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt T L B s →
       AtPvm T L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧ InstrPost T L P i gas φ μ (T.isa.run n s)
@@ -144,7 +145,7 @@ def TemplateOK (B : Backend) : Prop :=
 def ChargeTemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) (i cost : Nat), cost < 2 ^ 64 →
     L.CodeHas (L.entryC i) (B.emitCharge L i cost) → L.CodeHas (B.stubBase L) (B.stubs L) →
-    ExitOutsideCode L →
+    ExitOutsideCode L → LayoutDisjoint L →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryC i) (B.emitCharge L i cost) → StubsAt T L B s →
       AtPvm T L s i gas false φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧
@@ -157,11 +158,11 @@ def ChargeTemplateOK (B : Backend) : Prop :=
     are internal to the target and covered by `TemplateOK`. -/
 def StubsOK (B : Backend) : Prop :=
   (∀ (L : Layout) s i gas ch φ μ, L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
-      StubsAt T L B s → L.entry ch i = B.panicStub L →
+      LayoutDisjoint L → StubsAt T L B s → L.entry ch i = B.panicStub L →
       AtPvm T L s i gas ch φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧ AtExit T L (T.isa.run n s) ⟨.panic, 0, gas, false, φ, μ⟩) ∧
   (∀ (L : Layout), L.callAddr = B.stubBase L → L.CodeHas (B.stubBase L) (B.stubs L) →
-      ExitOutsideCode L → CallOK T L)
+      ExitOutsideCode L → LayoutDisjoint L → CallOK T L)
 
 /-! ## The compiler's obligation -/
 
@@ -175,12 +176,16 @@ def StubsOK (B : Backend) : Prop :=
 * the djump table has |𝐣| entries; entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub;
 * entries of distinct valid indices, and the two entries of one index, are distinct
   (so `AtPvm` determines (ı, ϱ̃) on valid indices);
-* the return address is outside the code (`ExitOutsideCode`). -/
+* the return address is outside the code (`ExitOutsideCode`), and the regions are disjoint
+  (`LayoutDisjoint`, from the runtime's checked bases);
+* after a non-terminator, its continuation is the next byte (templates are contiguous; for a valid
+  blob, a non-terminator's next index is always a valid start). -/
 def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
   L.CodeHas (B.stubBase L) (B.stubs L) ∧ L.callAddr = B.stubBase L ∧
   (∀ i, deblob p i = none → L.entryL i = B.panicStub L ∧ L.entryC i = B.panicStub L) ∧
   (∀ i P, deblob p i = some P →
-    (∃ c, CtxFor L (B.panicStub L) P i c ∧ L.CodeHas (L.entryL i) (B.emitInstr c)) ∧
+    (∃ c, CtxFor L (B.panicStub L) P i c ∧ L.CodeHas (L.entryL i) (B.emitInstr c) ∧
+      (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length)) ∧
     L.CodeHas (L.entryC i) (B.emitCharge L i (P.blockCost (P.blockStartOf i))) ∧
     P.blockCost (P.blockStartOf i) < 2 ^ 64) ∧
   (∀ P, Blob.parse? p = some P → P.vBlob = true →
@@ -192,6 +197,6 @@ def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
   (∀ i j P Q, deblob p i = some P → deblob p j = some Q →
     (L.entryL i = L.entryL j → i = j) ∧ (L.entryC i = L.entryC j → i = j) ∧
     L.entryL i ≠ L.entryC j) ∧
-  ExitOutsideCode L
+  ExitOutsideCode L ∧ LayoutDisjoint L
 
 end RecompilerCore

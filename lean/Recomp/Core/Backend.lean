@@ -22,14 +22,14 @@ theorem obligations_of_backend (B : Backend) (p : ByteArray) (hsub : CodeSub T)
     (hL : LayoutSpec L B p) (hT : TemplateOK T B) (hCh : ChargeTemplateOK T B)
     (hS : StubsOK T B) :
     (∀ i, ChargeOK T L p i ∧ InstrOK T L p i ∧ PanicEntryOK T L p i) ∧ CallOK T L := by
-  obtain ⟨hstubs, hcall, hinv, hvalid, -, -, hexit⟩ := hL
+  obtain ⟨hstubs, hcall, hinv, hvalid, -, -, hexit, hdisj⟩ := hL
   have stubsAt : ∀ s, Fixed T L s → StubsAt T L B s := fun s hF => hsub s L _ _ hF.1 hstubs
-  refine ⟨fun i => ⟨?_, ?_, ?_⟩, hS.2 L hcall hstubs hexit⟩
+  refine ⟨fun i => ⟨?_, ?_, ?_⟩, hS.2 L hcall hstubs hexit hdisj⟩
   · -- the gas stage
     intro P hP s gas φ μ hs
     obtain ⟨-, hcharge, hlt⟩ := hvalid i P hP
     obtain ⟨n, hn, hseg, h1, h2⟩ :=
-      hCh L i _ hlt hcharge hstubs hexit s gas φ μ (hsub s L _ _ hs.1.1 hcharge) (stubsAt s hs.1) hs
+      hCh L i _ hlt hcharge hstubs hexit hdisj s gas φ μ (hsub s L _ _ hs.1.1 hcharge) (stubsAt s hs.1) hs
     refine ⟨n, hn, hseg, ?_⟩
     dsimp only
     rw [Spec.Pvm.GasCharge.chargeGas_eq]
@@ -41,12 +41,12 @@ theorem obligations_of_backend (B : Backend) (p : ByteArray) (hsub : CodeSub T)
       exact fun _ => h2 (by omega)
   · -- one instruction
     intro P hP s gas φ μ hs
-    obtain ⟨⟨c, hc, hcode⟩, -, -⟩ := hvalid i P hP
-    exact hT L P i c hc hcode hstubs hexit s gas φ μ (hsub s L _ _ hs.1.1 hcode) (stubsAt s hs.1) hs
+    obtain ⟨⟨c, hc, hcode, hcont⟩, -, -⟩ := hvalid i P hP
+    exact hT L P i c hc hcode hstubs hexit hdisj hcont s gas φ μ (hsub s L _ _ hs.1.1 hcode) (stubsAt s hs.1) hs
   · -- deblob fails
     intro hP s gas ch φ μ hs
     obtain ⟨hl, hc⟩ := hinv i hP
-    refine hS.1 L s i gas ch φ μ hstubs hexit (stubsAt s hs.1) ?_ hs
+    refine hS.1 L s i gas ch φ μ hstubs hexit hdisj (stubsAt s hs.1) ?_ hs
     cases ch <;> simp [Layout.entry, hl, hc]
 
 /-- From the entry stub. -/
