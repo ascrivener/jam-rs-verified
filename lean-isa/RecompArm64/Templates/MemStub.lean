@@ -1186,4 +1186,59 @@ theorem common_w_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
       (by rw [O1 _ (by decide), h13]) (by rw [O1 _ (by decide), h14]) fix1 regs1 mem1 gas1
     exact ⟨4 + m, by omega, seg1.trans segm, by rw [Isa.run_add]; exact hatm⟩
 
+/-! ## The slow path's contract -/
+
+theorem slowIndex_lt (n : Nat) (w : Bool) : slowIndex n w < 8 := by
+  unfold slowIndex; split <;> cases w <;> simp
+
+/-- **The slow-path stub meets `SlowPathOK`**, given its code at `S`, the panic and exit stubs'
+    contracts (`PanicOK`, `ExitOK`, agreed with 2c), the branch fields to them, `LayoutDisjoint` and
+    that none of its addresses is the return address. -/
+theorem slowPathOK_holds {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : BitVec 26}
+    {panicA exitA : BitVec 64} (F : StubFacts L S panicF exitF panicA exitA) :
+    SlowPathOK L (slowEntryAt S) := by
+  intro n w hn s a i gas φ μ v ret ha _hi hpc hfix hregs hmem hgas h13 h14 h15 h30
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have hn' : 1 ≤ n ∧ n ≤ 8 := by rcases hn with h | h | h | h <;> omega
+  obtain ⟨S2, P2, X2, O2⟩ := entry_block n w hn panicF exitF (F.code s hfix) hpc herr
+  set s2 := target.isa.run 2 s
+  have K2 : KeepS s s2 := fun q hq => O2 q (fun e => by subst e; simp at hq)
+  obtain ⟨fix2, regs2, mem2, gas2⟩ := keepS_inv S2.frame K2 hfix hregs hmem hgas
+  have seg2 : Segment target L s 2 := seg_straight S2 fun k hk => by
+    simp only [slowEntryAt]; rw [show 8 * slowIndex n w = 4 * (2 * slowIndex n w) by ring, add4]
+    exact F.noexit _ (by have := slowIndex_lt n w; omega)
+  have x13 : read_gpr 64 (X 13) s2 = BitVec.ofNat 64 a := by rw [O2 _ (by decide), h13]
+  have x14 : read_gpr 64 (X 14) s2 = BitVec.ofNat 64 i := by rw [O2 _ (by decide), h14]
+  have x30 : read_gpr 64 linkReg s2 = ret := by rw [O2 _ (by decide), h30]
+  -- the common part, then back to `s`
+  have lift : CommonOK L w n a i gas φ μ v ret s2 →
+      ∃ m, 0 < m ∧ Segment target L s m ∧
+        match accessExc μ w a n with
+        | none =>
+          read_pc (target.isa.run m s) = ret ∧ Fixed target L (target.isa.run m s) ∧
+          (∀ x, fetch_inst x (target.isa.run m s) = fetch_inst x s) ∧
+          RegsRel target (target.isa.run m s) φ ∧
+          (∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 28 →
+            read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s) ∧
+          (if w then
+            MemRel target L (target.isa.run m s) (μ.writeN a (PVM.Num.encodeLE n v.toNat))
+          else
+            MemRel target L (target.isa.run m s) μ ∧
+            read_gpr 64 (X 15) (target.isa.run m s) =
+              BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN a n)))
+        | some e => AtExit target L (target.isa.run m s) (excExit i gas φ μ e) := by
+    intro ⟨m, hm0, segm, res⟩
+    refine ⟨2 + m, by omega, seg2.trans segm, ?_⟩
+    rw [Isa.run_add]
+    revert res
+    rcases accessExc μ w a n with _ | e
+    · intro ⟨p, fx, fe, rg, hi19, mr⟩
+      exact ⟨p, fx, fun x => (fe x).trans (S2.frame.1 x), rg,
+        fun r h1 h2 => (hi19 r h1 h2).trans (K2 r (.inr (by omega))), mr⟩
+    · exact id
+  cases w
+  · exact lift (common_r_ok F (by rw [P2]; rfl) hn'.1 hn'.2 ha fix2 regs2 mem2 gas2 x13 x14 X2 x30)
+  · exact lift (common_w_ok F (by rw [P2]; rfl) hn'.1 hn'.2 ha fix2 regs2 mem2 gas2 x13 x14 X2 x30
+      (by rw [O2 _ (by decide)]; exact h15 rfl))
+
 end Recomp.Arm64.Mem
