@@ -119,6 +119,28 @@ jam-lean's simulation invariant `Sim.Inv` (preserved by `Sim.transition_spec`, c
 (`Spec.Pvm.Gas.Inv.units_freed`), and each transition adds at most one cycle and one buffer entry
 (`Spec.Pvm.Gas.transition_bounds`), within the fuel $256 \cdot (|\mathbf{c}| - \imath + 2)$.
 
+**Gas: mutation testing** (`cargo mutants`, run of 2026-11-29). The gas tests compare
+`gas.rs` against jam-lean on two data files, both generated from the model by scripts, so a reader
+can regenerate and diff them:
+- the whole cost table (`scripts/gen-cost-table.lean`, `crates/jam-pvm/tests/data/cost_table.txt`);
+- block and instruction costs of 400 pseudo-random and 27 hand-picked programs
+  (`scripts/gen-gas-oracle.lean`, `crates/jam-pvm/tests/data/gas_oracle.txt`).
+
+They kill 54 of the run's 67 surviving `gas.rs` mutants. The other 13 are equivalent, or
+unreachable and covered only by the proofs:
+
+| Mutant | Why it survives |
+|---|---|
+| `set1`, `set2`, `set3`: the first `0 \| a` → `0 ^ a` (3) | equivalent: `0 ^ a = 0 \| a` |
+| `regs_ad`: delete the `TwoReg` arm | unreachable: $\mathfrak{P}_S$ cells occur only in three-register rows (jam-lean `costRow_overlapShift_format`) |
+| `eval_cost`: the fallback target `-1` → `1` | unreachable: $\mathfrak{b}$ cells occur only for instructions with a static target (jam-lean `branchTarget?_of_branch`) |
+| `dst`: delete the `LoadImmJump` arm | `load_imm_jump` is a terminator: no later instruction of the block reads the buffer's registers |
+| `dep_done`: `k < len` → `k <= len` | unreachable: dependencies point to earlier entries (jam-lean `Sim.Inv.deps`) |
+| `run`: `fuel - 1` → `fuel + 1`, `fuel / 1` (2) | the fuel never runs out from $\mathbf{x}^{\text{init}}$ (jam-lean `run_fuel_eq`), so more fuel changes nothing |
+| `after_decode`: the start-slot guard → `true`, `> 0` → `>= 0` (2) | no program found where more than 5 entries are ready in one cycle (3,000 random blocks searched against jam-lean's model with the check removed); covered by `transition_spec` |
+| `block_cost_opt`: `c < 1` → `c <= 1` | equivalent: both give 1 for c ≤ 1 |
+| `block_cost_opt`: `c < 1` → `c == 1` | differs only when the simulation ends by cycle 3, which no block found does (the least seen is 4); covered by `block_cost_opt_spec` |
+
 **Hypotheses.**
 
 | Hypothesis | Carried by | Discharged by |
