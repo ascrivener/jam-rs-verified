@@ -8,6 +8,7 @@ import Recomp.Core.Backend
 import Spec.Recomp.Invocation
 import Spec.Recomp.Congr
 import Spec.Recomp.Walk
+import Spec.Recomp.AluBv
 import Recomp.Toy.Witness
 
 /-! The recompiler's target-neutral core (`docs/recompiler-core.md`). `AxiomCheck.lean` imports

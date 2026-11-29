@@ -105,7 +105,8 @@ def Fixed (s : T.isa.State) : Prop :=
   (∀ k (h : k < L.djumpTable.length),
     T.isa.readWord s (L.djumpBase + BitVec.ofNat 64 (8 * k)) = L.djumpTable[k]) ∧
   T.isa.gpr s T.memBaseReg = L.memBase ∧ T.isa.gpr s T.permBaseReg = L.permBase ∧
-  T.isa.gpr s T.djumpBaseReg = L.djumpBase ∧ T.isa.gpr s T.ctxBaseReg = L.ctxBase ∧ T.Cfg s
+  T.isa.gpr s T.djumpBaseReg = L.djumpBase ∧ T.isa.gpr s T.ctxBaseReg = L.ctxBase ∧
+  T.isa.gpr s T.exitReg = L.exitAddr ∧ T.Cfg s
 
 /-- **AtPvm**: `s` is about to run PVM index `i` with gas, charged flag, registers and memory
     (ı, ϱ, ϱ̃, φ, μ). ϱ̃ is not stored: it is which of the two entries the pc is at. -/
@@ -134,6 +135,7 @@ def Called (s : T.isa.State) (i : UInt64) (gas : UInt64) (ch : Bool) (φ : Regs)
   T.isa.readWord s (L.ctxWord 3) = gas.toBitVec ∧
   T.isa.readWord s (L.ctxWord 4) = (if ch then 1 else 0) ∧
   (∀ k : Fin 13, T.isa.readWord s (L.ctxWord (5 + k.val)) = (φ.get k).toBitVec) ∧
+  T.isa.readWord s (L.ctxWord 18) = L.entry ch i.toNat ∧
   MemRel T L s μ
 
 /-! ## Run segments: no early return, writes confined -/

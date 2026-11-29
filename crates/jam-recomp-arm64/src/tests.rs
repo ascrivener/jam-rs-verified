@@ -1332,62 +1332,110 @@ fn offset_helpers() {
     }
 }
 
-// The long jump: ADRP page arithmetic plus the low 12 bits reach `to`, across a wide range.
+// The far jump: ADR's own address plus the MOVZ/MOVK constant reaches `to`, at any distance,
+// including across the whole 64-bit space.
 #[test]
-fn jump_long_reaches_target() {
+fn jump_far_reaches_target() {
     let from = 0x7f00_1234_5678u64 & !3;
     for d in [
         0i64,
         4,
+        -4,
         4096,
-        -4096,
         0x1234_5678,
         -0x1234_5678,
-        (1 << 32) - 4096 - 4,
-        -(1 << 32),
+        1 << 40,
+        -(1 << 40),
+        i64::MAX & !3,
+        i64::MIN,
     ] {
         let to = from.wrapping_add(d as u64);
-        let [adrp, add, br] = jump_long(from, to).unwrap();
-        let x16 = match adrp {
+        let insts = jump_far(from, to);
+        let x16 = match insts[0] {
             Inst::Adr {
-                page: true,
+                page: false,
                 immlo,
                 immhi,
                 rd: X16,
-            } => {
-                let imm = ((immhi.get() as u64) << 2) | immlo.get() as u64;
-                (from & !0xfff).wrapping_add(sext(imm, 21) << 12)
-            }
+            } if immlo.get() == 0 && immhi.get() == 0 => from,
             _ => panic!(),
         };
-        let x16 = match add {
-            Inst::AddSubImm {
+        let mut x17 = 0u64;
+        for (k, inst) in insts[1..5].iter().enumerate() {
+            match *inst {
+                Inst::MovWide {
+                    sf: Sf::X,
+                    op,
+                    hw,
+                    imm16,
+                    rd: X17,
+                } => {
+                    let sh = 16 * k as u32;
+                    assert_eq!(hw_bits(hw), k as u32);
+                    assert_eq!(op, if k == 0 { MovOp::Movz } else { MovOp::Movk });
+                    x17 = (x17 & !(0xffffu64 << sh)) | ((imm16 as u64) << sh);
+                }
+                _ => panic!(),
+            }
+        }
+        assert_eq!(
+            insts[5],
+            Inst::AddSubReg {
                 sf: Sf::X,
                 sub: false,
                 setflags: false,
-                lsl12: false,
-                imm12,
+                shift: AddShift::Lsl,
+                rm: X17,
+                imm6: Imm6::ZERO,
                 rn: X16,
-                rd: X16,
-            } => x16.wrapping_add(imm12.get() as u64),
-            _ => panic!(),
-        };
-        assert_eq!(x16, to, "d = {d:#x}");
+                rd: X16
+            }
+        );
+        assert_eq!(x16.wrapping_add(x17), to, "d = {d:#x}");
         assert_eq!(
-            br,
+            insts[6],
             Inst::BrReg {
                 op: BrOp::Br,
                 rn: X16
             }
         );
     }
-    // out of range by one page each way
-    assert!(jump_long(from & !0xfff, (from & !0xfff).wrapping_add(1 << 32)).is_none());
-    assert!(jump_long(
-        from & !0xfff,
-        (from & !0xfff).wrapping_sub((1 << 32) + 4096)
-    )
-    .is_none());
+}
+
+// The far jump's instructions as LLVM assembles them.
+#[test]
+fn jump_far_llvm_mc() {
+    let insts = jump_far(0x1000, 0x1000 + 0x1234_5678_9abc_def0);
+    let asm = [
+        "adr x16, #0",
+        "movz x17, #0xdef0",
+        "movk x17, #0x9abc, lsl #16",
+        "movk x17, #0x5678, lsl #32",
+        "movk x17, #0x1234, lsl #48",
+        "add x16, x16, x17",
+        "br x16",
+    ];
+    let mc = find_llvm_mc().expect("llvm-mc not found");
+    let src: String = asm.iter().map(|s| format!("{s}\n")).collect();
+    let mut child = Command::new(&mc)
+        .args(["-triple=aarch64", "-show-encoding"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    use std::io::Write;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(src.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let encs = parse_encodings(&String::from_utf8_lossy(&out.stdout));
+    assert_eq!(encs.len(), 7);
+    for (x, e) in insts.iter().zip(encs.iter()) {
+        assert_eq!(&encode_le(x), e, "{x:?}");
+    }
 }
 
 // The literal constructors agree with the checked ones.

@@ -41,7 +41,9 @@ one field of the instruction word.
 **Branch forms** (decision D7):
 - `b_short`, `bcond_short` and `cbz_short` give the short form when the distance allows
   (±128 MiB, ±1 MiB, ±1 MiB).
-- `jump_long` gives `ADRP X16 ; ADD X16, X16, #lo12 ; BR X16` (±4 GiB, position-independent).
+- `jump_far` gives `ADR X16, #0 ; MOVZ X17, #d0 ; MOVK X17, #d1, LSL #16 ; MOVK X17, #d2, LSL #32 ;
+  MOVK X17, #d3, LSL #48 ; ADD X16, X16, X17 ; BR X16` with `d = to − from`. It is always 7
+  instructions, position-independent, and reaches any distance; it clobbers X16 and X17.
 
 ## What is proved
 
@@ -56,7 +58,7 @@ one field of the instruction word.
 | `Imm2_lit_spec` … `Imm26_lit_spec`, `Imm*_zero_val` | literals: `ImmN::lit v` returns `v` when `v < 2^N` (a `const fn`, so an out-of-range literal in a `const` is a compile error), and `ImmN::ZERO` is 0 |
 | `toWf`, `toWf_val` | a list of emitted instructions, each with its `WF` proof, as a `List WfInst` whose values are the original list |
 | `imm26_offset_spec`, `imm19_offset_spec` | `Some` exactly when `to − from` (mod 2^64) is a multiple of 4 in range. The field is then well formed and satisfies `from + signExtend 64 (imm : 00) = to`, which is LNSym's branch target |
-| `jump_long_spec` | `Some` exactly when the page distance fits 21 signed bits. It is then the three instructions above, with well-formed fields, and `(from >>> 12 <<< 12) + signExtend 64 (immhi : immlo : 0¹²) + lo12 = to` |
+| `jump_far_spec` | `jump_far from to` is exactly those 7 instructions, with `d0`..`d3` the 16-bit pieces of `to − from` |
 | `b_short_spec`, `bcond_short_spec`, `cbz_short_spec` | each short form is its variant with the offset helper's field |
 
 **LNSym part, in `lean-isa/RecompArm64/`** (decision D6). The subset type is the subtype
@@ -67,7 +69,8 @@ one field of the instruction word.
 | `Encode.decode_encWord` | for every `x : WfInst`, `decode_raw_inst (encWord x.1) = some (lnsymOf x)` |
 | `Encode.encode_correct` | for every `x : WfInst`, `∃ w, encode x.1 = ok w ∧ decode_raw_inst w.bv = some (lnsymOf x)` |
 | `Encode.lnsymOf_injective` | `Function.Injective lnsymOf` |
-| `JumpLong.jump_long_steps` | if `jump_long from to = Some [i0, i1, i2]`, the state is error-free with `pc = from`, and the program holds `encWord i0/i1/i2` at `from`, `from+4`, `from+8`, then the first two steps are error-free at `pc = from+4` and `from+8`, and three `stepi`s give exactly `write_pc to (write_gpr 64 16 to s)`: only X16 and the PC change |
+| `JumpFar.jump_far_steps` | if `jump_far from to = [i0, …, i6]`, the state is error-free with `pc = from`, and the program holds `encWord ik` at `from + 4k`, then each of the first 7 steps is error-free at `pc = from + 4k`, and after 7 steps the state is exactly `write_pc to (write_gpr 64 16 to (write_gpr 64 17 (to − from) s))`: only X16, X17 and the PC change |
+| `JumpFar.step_adr0`, `step_movz`, `step_movk`, `step_add1617`, `step_br16`, `stepi_of_fetch` | one LNSym step of each of those instructions, from the state's own fetch |
 
 **The bridge `lnsymOf : WfInst → ArmInst`.**
 - It goes constructor by constructor to LNSym's `ArmInst`, field to field.
@@ -90,7 +93,7 @@ with `simp +decide`.
 
 - That LNSym's **execution** of these instructions is right. LNSym's semantics is in the trusted
   base (recompiler-core.md §4); the templates prove their behaviour over it. The one execution
-  result here is `jump_long_steps`.
+  results here are `jump_far_steps` and its step lemmas.
 - **Register-offset loads and stores with UXTW, SXTW or SXTX.** These decode, but LNSym executes
   only `option = LSL`.
 - **Semantic validity beyond decoding.** Some reserved encodings decode in LNSym, for example a
@@ -108,7 +111,8 @@ with `simp +decide`.
   - every checked constructor at its first out-of-range value;
   - each offset helper past each end of its range;
   - each offset helper on a misaligned target.
-- `jump_long_reaches_target` checks the ADRP arithmetic across ±4 GiB.
+- `jump_far_reaches_target` checks the far jump's arithmetic at distances up to ±2^63, and
+  `jump_far_llvm_mc` byte-checks its 7 instructions against llvm-mc.
 
 ## Building `lean-isa`
 

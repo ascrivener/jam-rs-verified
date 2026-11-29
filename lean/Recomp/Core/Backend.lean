@@ -27,9 +27,10 @@ theorem obligations_of_backend (B : Backend) (p : ByteArray) (hsub : CodeSub T)
   refine ⟨fun i => ⟨?_, ?_, ?_⟩, hS.2 L hcall hstubs hexit hdisj hsb⟩
   · -- the gas stage
     intro P hP s gas φ μ hs
-    obtain ⟨-, hcharge, hlt, hi32⟩ := hvalid i P hP
+    obtain ⟨⟨c, hc, -, -⟩, hcharge, hlt, hi32⟩ := hvalid i P hP
+    have hin : L.InCode (L.entryL i) := hc.2.2.2.2.2.2.1
     obtain ⟨n, hn, hseg, h1, h2⟩ :=
-      hCh L i _ hlt hcharge hstubs hexit hdisj hsb hi32 s gas φ μ (hsub s L _ _ hs.1.1 hcharge) (stubsAt s hs.1) hs
+      hCh L i _ hlt hcharge hstubs hexit hdisj hsb hi32 hin s gas φ μ (hsub s L _ _ hs.1.1 hcharge) (stubsAt s hs.1) hs
     refine ⟨n, hn, hseg, ?_⟩
     dsimp only
     rw [Spec.Pvm.GasCharge.chargeGas_eq]

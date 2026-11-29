@@ -76,7 +76,7 @@ structure Isa where
 structure Target where
   isa : Isa
   regMap : Fin 13 → isa.Reg                   -- φ_k lives in regMap k
-  gasReg memBaseReg permBaseReg djumpBaseReg ctxBaseReg : isa.Reg
+  gasReg memBaseReg permBaseReg djumpBaseReg ctxBaseReg exitReg : isa.Reg
   Cfg : isa.State → Prop                      -- LNSym: no error recorded; Sail: U-mode, bare, …
 ```
 
@@ -117,10 +117,10 @@ structure Layout where
 |---|---|---|
 | `RegsRel s φ` | `gpr s (regMap k) = (φ.get k).toBitVec` for all 13 k | projection; injective because `regMap` is |
 | `MemRel s μ` | `readByte s (B + a) = μ.read a` for every a < 2^32; `readByte s (T + k) = permByte (μ.pages.get? k)` for every k < 2^20 | projection; determines μ up to `Equiv32` |
-| `Fixed s` | the code is installed, the djump table is in memory, the base registers (B, T, djump table, context block) hold their bases, and `Cfg s` holds | not about PVM state |
+| `Fixed s` | the code is installed, the djump table is in memory, the base registers (B, T, djump table, context block) hold their bases, `exitReg` holds `exitAddr`, and `Cfg s` holds | not about PVM state |
 | `AtPvm s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = entry ϱ̃ i`, `gpr gasReg = ϱ`, `RegsRel`, `MemRel` | ϱ̃ is read from which entry the pc is at |
 | `AtExit s r` | `Fixed`, `pc = exitAddr`, and the context block holds (`statusWords r.status`, r.pc, r.gas, r.charged, r.regs); `MemRel s r.mem` | `statusWords` is injective by construction |
-| `Called s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = callAddr`, and the context block holds (ı : u64, ϱ, ϱ̃, φ); `MemRel` | what the host loop writes before a call |
+| `Called s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = callAddr`, and the context block holds (ı : u64, ϱ, ϱ̃, φ) and, in word 18, the entry address `entry ϱ̃ ı`; `MemRel` | what the host loop writes before a call (word 18 from the module's entry tables with the panic stub beyond them, as `place` does) |
 | `Segment s n` | the first n steps never reach `exitAddr`, and every byte outside the writable area is unchanged at every step ≤ n | — |
 
 **Determinacy (the analogue of bridge injectivity), owed by the core child:**
@@ -334,6 +334,14 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - **`i < 2^32`**, given to `TemplateOK` and `ChargeTemplateOK`: `EmitCtx.i` is a `u32`, and fault
     and host exits report ı exactly. The compiler gets it from deblob's |𝐜| ≤ 2^25.
   - Both are conjuncts of `LayoutSpec`.
+- **Three more, approved by @parent and Adam (2026-11-29, from 2d):**
+  - **`Target.exitReg`** (X24 on ARM64). `Fixed` says it holds `exitAddr`, so the exit stub can return
+    with `BR exitReg`. `WellFormed` says it is distinct from the PVM registers, ϱ and the bases. The
+    trampoline sets it (`NativeCall`, item 1).
+  - **`Called` gains `readWord (ctxWord 18) = L.entry ϱ̃ ı`**: the host loop writes the entry address
+    into context word 18 (from the entry tables, the panic stub beyond them, as `place` computes it),
+    so the entry stub needs no table lookup. Word 19 stays unused.
+  - **`ChargeTemplateOK` gains `L.InCode (L.entryL i)`**, which the core discharges from `CtxFor`.
   - The compiler can promise the second because templates are laid out contiguously:
     `[stubs][L_0 L_1 …][C_0 C_1 …]`, with each charge sequence `C_i` ending in a branch to its
     template. For a valid blob, a non-terminator's next index is always a valid start: 𝔳_blob's
@@ -602,7 +610,8 @@ the Lean ISA model to the running node. `runNative s` equals the LNSym model run
 first arrival at `exitAddr`. Assuming this assumes all of the following at once:
 1. **The Rust-to-native ABI handoff.**
    - Rust's `extern "C"` call reaches `callAddr` with the context block as the host loop wrote it,
-     and with the base registers set up as `Fixed` requires.
+     and with the base registers set up as `Fixed` requires. The trampoline also sets `exitReg`
+     (X24 on ARM64) to `exitAddr`.
    - Control returns to Rust at the first arrival at `exitAddr`, and Rust reads the context block
      and the region with the agreed layout.
    - The entry and exit stubs themselves are emitted code and are *proved*; only the call

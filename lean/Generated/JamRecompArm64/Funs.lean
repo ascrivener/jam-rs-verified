@@ -2055,35 +2055,37 @@ def encode.cbz_short
   | none => ok none
   | some imm19 => ok (some (encode.Inst.Cbz sf nonzero imm19 rt))
 
-/-- [jam_recomp_arm64::encode::jump_long]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1103:1
+/-- [jam_recomp_arm64::encode::jump_far]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1125:1
     Visibility: public -/
-def encode.jump_long
+def encode.jump_far
   («from» : Std.U64) («to» : Std.U64) :
-  Result (Option (Array encode.Inst 3#usize))
+  Result (Array encode.Inst 7#usize)
   := do
-  let i ← «to» >>> 12#i32
-  let i1 ← «from» >>> 12#i32
-  let pages ← lift (core.num.U64.wrapping_sub i i1)
-  let i2 ← 1#u64 <<< 20#i32
-  let i3 ← lift (core.num.U64.wrapping_add pages i2)
-  let i4 ← 1#u64 <<< 21#i32
-  if i3 < i4
-  then
-    let i5 ← lift (pages &&& 3#u64)
-    let i6 ← lift (UScalar.cast .U8 i5)
-    let i7 ← pages >>> 2#i32
-    let i8 ← lift (i7 &&& 524287#u64)
-    let i9 ← lift (UScalar.cast .U32 i8)
-    let i10 ← lift («to» &&& 4095#u64)
-    let i11 ← lift (UScalar.cast .U16 i10)
-    ok (some
-      (Array.make 3#usize [
-        encode.Inst.Adr true i6 i9 encode.Gpr.X16, encode.Inst.AddSubImm
-        encode.Sf.X false false false i11 encode.Gpr.X16 encode.Gpr.X16,
-        encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16
-        ]))
-  else ok none
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 65535#u64)
+  let i1 ← lift (UScalar.cast .U16 i)
+  let i2 ← d >>> 16#i32
+  let i3 ← lift (i2 &&& 65535#u64)
+  let i4 ← lift (UScalar.cast .U16 i3)
+  let i5 ← d >>> 32#i32
+  let i6 ← lift (i5 &&& 65535#u64)
+  let i7 ← lift (UScalar.cast .U16 i6)
+  let i8 ← d >>> 48#i32
+  let i9 ← lift (i8 &&& 65535#u64)
+  let i10 ← lift (UScalar.cast .U16 i9)
+  ok
+    (Array.make 7#usize [
+      encode.Inst.Adr false 0#u8 0#u32 encode.Gpr.X16, encode.Inst.MovWide
+      encode.Sf.X encode.MovOp.Movz encode.Hw.H0 i1 encode.Gpr.X17,
+      encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk encode.Hw.H1 i4
+      encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk
+      encode.Hw.H2 i7 encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X
+      encode.MovOp.Movk encode.Hw.H3 i10 encode.Gpr.X17, encode.Inst.AddSubReg
+      encode.Sf.X false false encode.AddShift.Lsl encode.Gpr.X17 0#u8
+      encode.Gpr.X16 encode.Gpr.X16, encode.Inst.BrReg encode.BrOp.Br
+      encode.Gpr.X16
+      ])
 
 /-- [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::StubOffsets}::clone]:
     Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:9-8:14
