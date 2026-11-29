@@ -565,4 +565,11 @@ theorem Instr.toLean_injective : Function.Injective Instr.toLean := by
     NoArgsOp.toLean_injective.eq_iff, OneImmOp.toLean_injective.eq_iff, RegExtImmOp.toLean_injective.eq_iff, TwoImmOp.toLean_injective.eq_iff, OneOffsetOp.toLean_injective.eq_iff, RegImmOp.toLean_injective.eq_iff, RegTwoImmOp.toLean_injective.eq_iff, RegImmOffsetOp.toLean_injective.eq_iff, TwoRegOp.toLean_injective.eq_iff, TwoRegImmOp.toLean_injective.eq_iff, TwoRegOffsetOp.toLean_injective.eq_iff, TwoRegTwoImmOp.toLean_injective.eq_iff, ThreeRegOp.toLean_injective.eq_iff, reg_injective.eq_iff, u64_ofNat_inj, i128_val_inj] at h ⊢ <;>
     simp_all
 
+/-- An immediate read back from jam-lean's `UInt64` is the Rust value: so the immediate `x` that
+    `decode` produces (as `UInt64.ofNat x.val` in `Instr.toLean`) is passed to jam-lean's `exec` rows as
+    `x.val`. -/
+theorem imm_toNat (x : U64) : (UInt64.ofNat x.val).toNat = x.val := by
+  have hx : x.val < 2 ^ 64 := by have := x.hBounds; simpa [U64.size, U64.numBits] using this
+  simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hx]
+
 end Bridge.Pvm

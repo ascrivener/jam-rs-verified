@@ -574,4 +574,365 @@ theorem three_reg_alu_spec (op : instr.ThreeRegOp) (a b d : U64) :
   case Min => exact min_spec a b d
   case MinU => exact min_u_spec a b d
 
+/-! ## §A.5.10: two registers and one immediate -/
+
+theorem add_imm_32_spec (a b x : U64) :
+    alu.add_imm_32 a b x ⦃ r => Exec.twoRegImmAlu .addImm32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.add_imm_32
+  rw [imm_addImm32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (add_32_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem and_imm_spec (a b x : U64) :
+    alu.and_imm a b x ⦃ r => Exec.twoRegImmAlu .andImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.and_imm
+  rw [imm_andImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (and_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem xor_imm_spec (a b x : U64) :
+    alu.xor_imm a b x ⦃ r => Exec.twoRegImmAlu .xorImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.xor_imm
+  rw [imm_xorImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (xor_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem or_imm_spec (a b x : U64) :
+    alu.or_imm a b x ⦃ r => Exec.twoRegImmAlu .orImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.or_imm
+  rw [imm_orImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (or_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem mul_imm_32_spec (a b x : U64) :
+    alu.mul_imm_32 a b x ⦃ r => Exec.twoRegImmAlu .mulImm32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.mul_imm_32
+  rw [imm_mulImm32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (mul_32_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem set_lt_u_imm_spec (a b x : U64) :
+    alu.set_lt_u_imm a b x ⦃ r => Exec.twoRegImmAlu .setLtUImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.set_lt_u_imm
+  rw [imm_setLtUImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (set_lt_u_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem set_lt_s_imm_spec (a b x : U64) :
+    alu.set_lt_s_imm a b x ⦃ r => Exec.twoRegImmAlu .setLtSImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.set_lt_s_imm
+  rw [imm_setLtSImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (set_lt_s_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_l_imm_32_spec (a b x : U64) :
+    alu.shlo_l_imm_32 a b x ⦃ r => Exec.twoRegImmAlu .shloLImm32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_l_imm_32
+  rw [imm_shloLImm32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_l_32_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_r_imm_32_spec (a b x : U64) :
+    alu.shlo_r_imm_32 a b x ⦃ r => Exec.twoRegImmAlu .shloRImm32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_r_imm_32
+  rw [imm_shloRImm32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_r_32_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem shar_r_imm_32_spec (a b x : U64) :
+    alu.shar_r_imm_32 a b x ⦃ r => Exec.twoRegImmAlu .sharRImm32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shar_r_imm_32
+  rw [imm_sharRImm32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shar_r_32_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem neg_add_imm_32_spec (a b x : U64) :
+    alu.neg_add_imm_32 a b x ⦃ r => Exec.twoRegImmAlu .negAddImm32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.neg_add_imm_32
+  rw [imm_negAddImm32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (sub_32_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem set_gt_u_imm_spec (a b x : U64) :
+    alu.set_gt_u_imm a b x ⦃ r => Exec.twoRegImmAlu .setGtUImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.set_gt_u_imm
+  rw [imm_setGtUImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (set_lt_u_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem set_gt_s_imm_spec (a b x : U64) :
+    alu.set_gt_s_imm a b x ⦃ r => Exec.twoRegImmAlu .setGtSImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.set_gt_s_imm
+  rw [imm_setGtSImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (set_lt_s_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_l_imm_alt_32_spec (a b x : U64) :
+    alu.shlo_l_imm_alt_32 a b x ⦃ r => Exec.twoRegImmAlu .shloLImmAlt32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_l_imm_alt_32
+  rw [imm_shloLImmAlt32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_l_32_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_r_imm_alt_32_spec (a b x : U64) :
+    alu.shlo_r_imm_alt_32 a b x ⦃ r => Exec.twoRegImmAlu .shloRImmAlt32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_r_imm_alt_32
+  rw [imm_shloRImmAlt32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_r_32_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem shar_r_imm_alt_32_spec (a b x : U64) :
+    alu.shar_r_imm_alt_32 a b x ⦃ r => Exec.twoRegImmAlu .sharRImmAlt32 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shar_r_imm_alt_32
+  rw [imm_sharRImmAlt32 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shar_r_32_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem cmov_iz_imm_spec (a b x : U64) :
+    alu.cmov_iz_imm a b x ⦃ r => Exec.twoRegImmAlu .cmovIzImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.cmov_iz_imm
+  rw [imm_cmovIzImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (cmov_iz_spec x b a)
+  intro r hr; simp [hr]
+
+theorem cmov_nz_imm_spec (a b x : U64) :
+    alu.cmov_nz_imm a b x ⦃ r => Exec.twoRegImmAlu .cmovNzImm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.cmov_nz_imm
+  rw [imm_cmovNzImm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (cmov_nz_spec x b a)
+  intro r hr; simp [hr]
+
+theorem add_imm_64_spec (a b x : U64) :
+    alu.add_imm_64 a b x ⦃ r => Exec.twoRegImmAlu .addImm64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.add_imm_64
+  rw [imm_addImm64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (add_64_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem mul_imm_64_spec (a b x : U64) :
+    alu.mul_imm_64 a b x ⦃ r => Exec.twoRegImmAlu .mulImm64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.mul_imm_64
+  rw [imm_mulImm64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (mul_64_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_l_imm_64_spec (a b x : U64) :
+    alu.shlo_l_imm_64 a b x ⦃ r => Exec.twoRegImmAlu .shloLImm64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_l_imm_64
+  rw [imm_shloLImm64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_l_64_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_r_imm_64_spec (a b x : U64) :
+    alu.shlo_r_imm_64 a b x ⦃ r => Exec.twoRegImmAlu .shloRImm64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_r_imm_64
+  rw [imm_shloRImm64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_r_64_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem shar_r_imm_64_spec (a b x : U64) :
+    alu.shar_r_imm_64 a b x ⦃ r => Exec.twoRegImmAlu .sharRImm64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shar_r_imm_64
+  rw [imm_sharRImm64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shar_r_64_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem neg_add_imm_64_spec (a b x : U64) :
+    alu.neg_add_imm_64 a b x ⦃ r => Exec.twoRegImmAlu .negAddImm64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.neg_add_imm_64
+  rw [imm_negAddImm64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (sub_64_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_l_imm_alt_64_spec (a b x : U64) :
+    alu.shlo_l_imm_alt_64 a b x ⦃ r => Exec.twoRegImmAlu .shloLImmAlt64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_l_imm_alt_64
+  rw [imm_shloLImmAlt64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_l_64_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem shlo_r_imm_alt_64_spec (a b x : U64) :
+    alu.shlo_r_imm_alt_64 a b x ⦃ r => Exec.twoRegImmAlu .shloRImmAlt64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shlo_r_imm_alt_64
+  rw [imm_shloRImmAlt64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shlo_r_64_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem shar_r_imm_alt_64_spec (a b x : U64) :
+    alu.shar_r_imm_alt_64 a b x ⦃ r => Exec.twoRegImmAlu .sharRImmAlt64 a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.shar_r_imm_alt_64
+  rw [imm_sharRImmAlt64 _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (shar_r_64_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem rot_r_64_imm_spec (a b x : U64) :
+    alu.rot_r_64_imm a b x ⦃ r => Exec.twoRegImmAlu .rotR64Imm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.rot_r_64_imm
+  rw [imm_rotR64Imm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (rot_r_64_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem rot_r_64_imm_alt_spec (a b x : U64) :
+    alu.rot_r_64_imm_alt a b x ⦃ r => Exec.twoRegImmAlu .rotR64ImmAlt a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.rot_r_64_imm_alt
+  rw [imm_rotR64ImmAlt _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (rot_r_64_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+theorem rot_r_32_imm_spec (a b x : U64) :
+    alu.rot_r_32_imm a b x ⦃ r => Exec.twoRegImmAlu .rotR32Imm a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.rot_r_32_imm
+  rw [imm_rotR32Imm _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (rot_r_32_spec b x 0#u64)
+  intro r hr; simp [hr]
+
+theorem rot_r_32_imm_alt_spec (a b x : U64) :
+    alu.rot_r_32_imm_alt a b x ⦃ r => Exec.twoRegImmAlu .rotR32ImmAlt a.val b.val x.val = some r.val ⦄ := by
+  unfold alu.rot_r_32_imm_alt
+  rw [imm_rotR32ImmAlt _ _ _ (lt64 b) (lt64 x)]
+  apply WP.spec_mono (rot_r_32_spec x b 0#u64)
+  intro r hr; simp [hr]
+
+/-- §A.5.10: `two_reg_imm_alu op a b x` is `Exec.twoRegImmAlu op a b x`, for every operation: `none`
+    exactly on the loads and stores, and otherwise the row's value. -/
+theorem two_reg_imm_alu_spec (op : instr.TwoRegImmOp) (a b x : U64) :
+    alu.two_reg_imm_alu op a b x ⦃ r =>
+      r.map (·.val) = Exec.twoRegImmAlu (Bridge.Pvm.TwoRegImmOp.toLean op) a.val b.val x.val ⦄ := by
+  cases op
+  case AddImm32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with add_imm_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case AndImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with and_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case XorImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with xor_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case OrImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with or_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case MulImm32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with mul_imm_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SetLtUImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with set_lt_u_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SetLtSImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with set_lt_s_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloLImm32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_l_imm_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloRImm32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_r_imm_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SharRImm32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shar_r_imm_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case NegAddImm32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with neg_add_imm_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SetGtUImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with set_gt_u_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SetGtSImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with set_gt_s_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloLImmAlt32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_l_imm_alt_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloRImmAlt32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_r_imm_alt_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SharRImmAlt32 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shar_r_imm_alt_32_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case CmovIzImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with cmov_iz_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case CmovNzImm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with cmov_nz_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case AddImm64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with add_imm_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case MulImm64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with mul_imm_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloLImm64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_l_imm_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloRImm64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_r_imm_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SharRImm64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shar_r_imm_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case NegAddImm64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with neg_add_imm_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloLImmAlt64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_l_imm_alt_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case ShloRImmAlt64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shlo_r_imm_alt_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case SharRImmAlt64 =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with shar_r_imm_alt_64_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case RotR64Imm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with rot_r_64_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case RotR64ImmAlt =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with rot_r_64_imm_alt_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case RotR32Imm =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with rot_r_32_imm_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case RotR32ImmAlt =>
+    dsimp only [alu.two_reg_imm_alu]
+    step with rot_r_32_imm_alt_spec a b x as ⟨r, hr⟩
+    simp [Bridge.Pvm.TwoRegImmOp.toLean, hr]
+  case StoreIndU8 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_storeIndU8]
+  case StoreIndU16 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_storeIndU16]
+  case StoreIndU32 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_storeIndU32]
+  case StoreIndU64 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_storeIndU64]
+  case LoadIndU8 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndU8]
+  case LoadIndI8 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndI8]
+  case LoadIndU16 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndU16]
+  case LoadIndI16 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndI16]
+  case LoadIndU32 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndU32]
+  case LoadIndI32 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndI32]
+  case LoadIndU64 => simp [alu.two_reg_imm_alu, Bridge.Pvm.TwoRegImmOp.toLean, imm_loadIndU64]
+
 end Refines.JamPvmAlu
