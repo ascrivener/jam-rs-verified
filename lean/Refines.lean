@@ -1,5 +1,6 @@
 import Refines.JamAccount
 import Refines.JamWork
+import Refines.JamAccumulate.General
 import Refines.JamCodec
 import Refines.JamShuffle
 import Refines.JamPvm

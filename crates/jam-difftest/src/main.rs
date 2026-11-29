@@ -20,6 +20,7 @@
 //! Each crate's cases live in their own module (`src/<crate>.rs`, checked by
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
+mod accumulate;
 mod authorization;
 mod account;
 mod codec;
@@ -133,5 +134,6 @@ fn main() -> io::Result<()> {
     crypto_field::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
+    accumulate::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

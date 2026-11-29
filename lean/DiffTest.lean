@@ -11,6 +11,7 @@ import DiffTest.JamCryptoField
 import DiffTest.JamWork
 import DiffTest.JamAuthorization
 import DiffTest.JamAccount
+import DiffTest.JamAccumulate
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -39,7 +40,8 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamCryptoField.tags, DiffTest.JamCryptoField.runCase),
    (DiffTest.JamAuthorization.tags, DiffTest.JamAuthorization.runCase),
    (DiffTest.JamAccount.tags, DiffTest.JamAccount.runCase),
-   (DiffTest.JamWork.tags, DiffTest.JamWork.runCase)]
+   (DiffTest.JamWork.tags, DiffTest.JamWork.runCase),
+   (DiffTest.JamAccumulate.tags, DiffTest.JamAccumulate.runCase)]
 
 /-- Run one case line: `none` if no checker takes its tag or it does not parse. -/
 def runLine (line : String) : Option Bool := do
