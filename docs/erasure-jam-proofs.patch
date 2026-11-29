@@ -1,0 +1,38 @@
+diff --git a/lean/lake-manifest.json b/lean/lake-manifest.json
+index 9496d74..4df8438 100644
+--- a/lean/lake-manifest.json
++++ b/lean/lake-manifest.json
+@@ -21,6 +21,16 @@
+    "inputRev": "b434e6e83413c88a359dd15a2068885ccc4744c2",
+    "inherited": false,
+    "configFile": "lakefile.lean"},
++  {"url": "https://github.com/ascrivener/jam-lean",
++   "type": "git",
++   "subDir": "proofs",
++   "scope": "",
++   "rev": "8525c994935e321184c98f1469f4ed75e5024a73",
++   "name": "«jam-proofs»",
++   "manifestFile": "lake-manifest.json",
++   "inputRev": "8525c994935e321184c98f1469f4ed75e5024a73",
++   "inherited": false,
++   "configFile": "lakefile.lean"},
+   {"url": "https://github.com/leanprover-community/mathlib4.git",
+    "type": "git",
+    "subDir": null,
+diff --git a/lean/lakefile.lean b/lean/lakefile.lean
+index 57ec838..61dcf01 100644
+--- a/lean/lakefile.lean
++++ b/lean/lakefile.lean
+@@ -10,6 +10,12 @@ open Lake DSL
+ 
+ Pins: Aeneas and the Lean toolchain as in `../tools/aeneas-pin`; jam-lean at a fixed commit. -/
+ 
++-- jam-lean's Mathlib proofs about the model (its `proofs/` package, `ErasureProofs`), at the same
++-- commit as the model. Lake gives later requires precedence for shared dependencies, so this comes
++-- first: Aeneas's Mathlib (v4.36.0) is used, not jam-proofs's v4.36.0-rc1.
++require «jam-proofs» from git
++  "https://github.com/ascrivener/jam-lean" @ "8525c994935e321184c98f1469f4ed75e5024a73" / "proofs"
++
+ -- Aeneas's Lean library (pulls in Mathlib v4.36.0).
+ require aeneas from git
+   "https://github.com/AeneasVerif/aeneas" @ "b434e6e83413c88a359dd15a2068885ccc4744c2" / "backends/lean"
