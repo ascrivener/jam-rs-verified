@@ -1,6 +1,6 @@
 import Spec.JamPvm.Alu
 import Spec.JamPvm.Exec
-import PVM.Logic.Free
+import Spec.Recomp.Step
 
 /-! # The ALU rows as `BitVec 64` operations (docs/recompiler-core.md §6.2 item 3)
 
@@ -32,30 +32,26 @@ theorem regs_get_set (ω : Regs) (d k : RegIdx) (v : UInt64) :
 
 `Program.freeStep` (Ψ₁ without the gas stage) on a three-register, two-register or
 two-register-immediate ALU row: ▸ to ı + 1 + skip(ı), one register written, memory unchanged.
-These are the non-memory corollaries of the general `freeStep` characterisation. -/
+Corollaries of the core's `Spec.Recomp.freeStep_nonmem`. -/
 
 theorem freeStep_threeReg (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (op : ThreeRegOp)
     (a b d : RegIdx) (h : P.decode i = some (.threeReg op a b d)) :
     P.freeStep i ω μ = (.cont, P.next i,
       ω.set d (UInt64.ofNat (threeRegAlu op (ω.get a).toNat (ω.get b).toNat (ω.get d).toNat)), μ) := by
-  simp only [Program.freeStep, h, Option.getD_some, exec_threeReg, memoryException_nil, Program.finalState]
-  simp
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h rfl, exec_threeReg]
 
 theorem freeStep_twoReg (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (op : TwoRegOp)
     (d a : RegIdx) (h : P.decode i = some (.twoReg op d a)) :
     P.freeStep i ω μ = (.cont, P.next i,
       ω.set d (UInt64.ofNat (twoRegAlu op (ω.get a).toNat)), μ) := by
-  simp only [Program.freeStep, h, Option.getD_some, exec_twoReg, memoryException_nil, Program.finalState]
-  simp
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h rfl, exec_twoReg]
 
 theorem freeStep_twoRegImm (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (op : TwoRegImmOp)
     (a b : RegIdx) (x : UInt64) (v : Nat)
     (hv : twoRegImmAlu op (ω.get a).toNat (ω.get b).toNat x.toNat = some v)
     (h : P.decode i = some (.twoRegImm op a b x)) :
     P.freeStep i ω μ = (.cont, P.next i, ω.set a (UInt64.ofNat v), μ) := by
-  simp only [Program.freeStep, h, Option.getD_some, exec_twoRegImm P i ω μ op a b x v hv,
-    memoryException_nil, Program.finalState]
-  simp
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h (by cases op <;> first | rfl | simp [twoRegImmAlu] at hv), exec_twoRegImm P i ω μ op a b x v hv]
 
 /-! ## ALU rows do not end a block -/
 
