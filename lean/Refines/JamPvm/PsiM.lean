@@ -112,7 +112,7 @@ abbrev psiMOf {H : Type} (f : PVM.HostFn H) (b : Slice U8) (i : Usize) (gas : U6
     which never returns more gas than it was given (`hf`), `psi_m` returns without panicking, so it
     terminates, and its gas used, output and final handler state are jam-lean's `psiM`. The only
     other hypothesis is `h64`. -/
-theorem psi_m_spec {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
+theorem psi_m_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
     (hf : f.GasNonIncreasing) (hhost : HostRefines inst f) (b a : Slice U8) (i : Usize) (gas : U64)
     (x : H) (h64 : 2 ^ 32 < Usize.max) :
     psi_m.psi_m inst b i gas a x ⦃ r =>
@@ -209,7 +209,7 @@ theorem psi_m_spec {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
 /-- `psi_m_spec` applied to `NullHost` (which refines `nullHostFn`): the theorem is not vacuous. -/
 theorem psi_m_null (b a : Slice U8) (i : Usize) (gas : U64) (x : psi_h.NullHost)
     (h64 : 2 ^ 32 < Usize.max) :
-    psi_m.psi_m psi_h.NullHost.Insts.Jam_pvmPsi_hHost b i gas a x ⦃ r =>
+    psi_m.psi_m (psi_h.NullHost.Insts.Jam_pvmPsi_hHost memory.Memory.Insts.Jam_pvmMemMem) b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf nullHostFn b i gas a x).1 ∧
       invOutputOf r.1.2 = (psiMOf nullHostFn b i gas a x).2.1 ∧
       r.2 = (psiMOf nullHostFn b i gas a x).2.2 ⦄ :=
@@ -218,7 +218,7 @@ theorem psi_m_null (b a : Slice U8) (i : Usize) (gas : U64) (x : psi_h.NullHost)
 /-- `psi_m_spec` applied to `PanicHost` (which refines `panicHostFn`). -/
 theorem psi_m_panic (b a : Slice U8) (i : Usize) (gas : U64) (x : psi_h.PanicHost)
     (h64 : 2 ^ 32 < Usize.max) :
-    psi_m.psi_m psi_h.PanicHost.Insts.Jam_pvmPsi_hHost b i gas a x ⦃ r =>
+    psi_m.psi_m (psi_h.PanicHost.Insts.Jam_pvmPsi_hHost memory.Memory.Insts.Jam_pvmMemMem) b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf panicHostFn b i gas a x).1 ∧
       invOutputOf r.1.2 = (psiMOf panicHostFn b i gas a x).2.1 ∧
       r.2 = (psiMOf panicHostFn b i gas a x).2.2 ⦄ :=

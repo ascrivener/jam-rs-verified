@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/jam-codec", "crates/jam-collections", "crates/jam-authorization", "crates/jam-statistics", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie"]
+members = ["crates/jam-codec", "crates/jam-collections", "crates/jam-authorization", "crates/jam-statistics", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-recomp-rt", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie"]
 
 [workspace.package]
 edition = "2021"

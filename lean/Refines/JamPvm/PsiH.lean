@@ -25,7 +25,7 @@ theorem uint64_ofNat_toNat (g : U64) : (UInt64.ofNat g.val).toNat = g.val := by
 theorem uint64_eq_ofNat {u : UInt64} {g : U64} (h : g.val = u.toNat) : UInt64.ofNat g.val = u := by
   apply UInt64.toNat_inj.mp; rw [uint64_ofNat_toNat]; exact h
 
-theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
+theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
     (hf : f.GasNonIncreasing) (hhost : HostRefines inst f) (p : Slice U8) (prog : program.Program)
     (hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog)) (hvb : (programOf prog).vBlob = true)
     (h64 : 2 ^ 32 < Usize.max) :
@@ -117,7 +117,7 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
     panicking, and its exit reason, index, gas, charged flag, registers, memory and handler state
     are jam-lean's `psiHStar`; the memory keeps `MemInv`. `h64` and `hinv` are as for `psi_spec`.
     Nothing here is about a particular host function: `f` is a parameter. -/
-theorem psi_h_star_spec {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
+theorem psi_h_star_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
     (hf : f.GasNonIncreasing) (hhost : HostRefines inst f)
     (p : Slice U8) (i : Usize) (gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize)
     (mem : memory.Memory) (x : H) (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
@@ -183,7 +183,7 @@ abbrev psiHOf {H : Type} (f : PVM.HostFn H) (p : Slice U8) (i : Usize) (gas : U6
 
 /-- $\Psi_H$ (GP v0.8.1 §A.6): `psi_h` is jam-lean's `psiH`, under the hypotheses of
     `psi_h_star_spec`. -/
-theorem psi_h_spec {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
+theorem psi_h_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
     (hf : f.GasNonIncreasing) (hhost : HostRefines inst f)
     (p : Slice U8) (i : Usize) (gas : U64) (regs : Std.Array U64 13#usize)
     (mem : memory.Memory) (x : H) (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
@@ -216,22 +216,36 @@ theorem panicHostFn_gasNonIncreasing {X : Type} : (panicHostFn (X := X)).GasNonI
 
 /-- The Rust `NullHost` refines `nullHostFn`: `HostRefines` is satisfiable. -/
 theorem null_host_refines :
-    HostRefines psi_h.NullHost.Insts.Jam_pvmPsi_hHost (nullHostFn (X := psi_h.NullHost)) := by
+    HostRefines (psi_h.NullHost.Insts.Jam_pvmPsi_hHost memory.Memory.Insts.Jam_pvmMemMem) (nullHostFn (X := psi_h.NullHost)) := by
   intro x h g regs mem hinv
   simp [psi_h.NullHost.Insts.Jam_pvmPsi_hHost, psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call,
     nullHostFn, hostStatusOf, uint64_ofNat_toNat, hinv]
 
 /-- The Rust `PanicHost` refines `panicHostFn`. -/
 theorem panic_host_refines :
-    HostRefines psi_h.PanicHost.Insts.Jam_pvmPsi_hHost (panicHostFn (X := psi_h.PanicHost)) := by
+    HostRefines (psi_h.PanicHost.Insts.Jam_pvmPsi_hHost memory.Memory.Insts.Jam_pvmMemMem) (panicHostFn (X := psi_h.PanicHost)) := by
   intro x h g regs mem hinv
   simp [psi_h.PanicHost.Insts.Jam_pvmPsi_hHost, psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call,
     panicHostFn, hostStatusOf, uint64_ofNat_toNat, hinv]
 
+/-- `NullHost` refines `nullHostFn` over any memory and any representation relation. -/
+theorem null_host_refines_with {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop) :
+    HostRefinesWith (psi_h.NullHost.Insts.Jam_pvmPsi_hHost inst) R (nullHostFn (X := psi_h.NullHost)) := by
+  intro x h g regs m μ hR
+  simp [psi_h.NullHost.Insts.Jam_pvmPsi_hHost, psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call,
+    nullHostFn, hostStatusOf, uint64_ofNat_toNat, hR]
+
+/-- `PanicHost` refines `panicHostFn` over any memory and any representation relation. -/
+theorem panic_host_refines_with {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop) :
+    HostRefinesWith (psi_h.PanicHost.Insts.Jam_pvmPsi_hHost inst) R (panicHostFn (X := psi_h.PanicHost)) := by
+  intro x h g regs m μ hR
+  simp [psi_h.PanicHost.Insts.Jam_pvmPsi_hHost, psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call,
+    panicHostFn, hostStatusOf, uint64_ofNat_toNat, hR]
+
 /-- `psi_h_spec` applied to `NullHost`: the theorem is not vacuous. -/
 theorem psi_h_null (p : Slice U8) (i : Usize) (gas : U64) (regs : Std.Array U64 13#usize)
     (mem : memory.Memory) (x : psi_h.NullHost) (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
-    psi_h.psi_h psi_h.NullHost.Insts.Jam_pvmPsi_hHost p i gas regs mem x ⦃ r =>
+    psi_h.psi_h (psi_h.NullHost.Insts.Jam_pvmPsi_hHost memory.Memory.Insts.Jam_pvmMemMem) p i gas regs mem x ⦃ r =>
       statusOf r.1.1 = (psiHOf nullHostFn p i gas regs mem x).status ∧
       r.1.2.1.val = (psiHOf nullHostFn p i gas regs mem x).pc ∧
       r.1.2.2.1.val = (psiHOf nullHostFn p i gas regs mem x).gas.toNat ∧
@@ -245,7 +259,7 @@ theorem psi_h_null (p : Slice U8) (i : Usize) (gas : U64) (regs : Std.Array U64 
 /-- `psi_h_spec` applied to `PanicHost`. -/
 theorem psi_h_panic (p : Slice U8) (i : Usize) (gas : U64) (regs : Std.Array U64 13#usize)
     (mem : memory.Memory) (x : psi_h.PanicHost) (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
-    psi_h.psi_h psi_h.PanicHost.Insts.Jam_pvmPsi_hHost p i gas regs mem x ⦃ r =>
+    psi_h.psi_h (psi_h.PanicHost.Insts.Jam_pvmPsi_hHost memory.Memory.Insts.Jam_pvmMemMem) p i gas regs mem x ⦃ r =>
       statusOf r.1.1 = (psiHOf panicHostFn p i gas regs mem x).status ∧
       r.1.2.1.val = (psiHOf panicHostFn p i gas regs mem x).pc ∧
       r.1.2.2.1.val = (psiHOf panicHostFn p i gas regs mem x).gas.toNat ∧

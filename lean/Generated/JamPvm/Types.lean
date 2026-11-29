@@ -503,8 +503,18 @@ inductive exec_mem.MemOp where
 | Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
 | Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
 
+/-- Trait declaration: [jam_pvm::mem::Mem]
+    Source: 'crates/jam-pvm/src/mem.rs', lines 13:0-24:1
+    Visibility: public -/
+structure mem.Mem (Self : Type _) where
+  read : Self → Std.U32 → Result Std.U8
+  write : Self → Std.U32 → Std.U8 → Result Self
+  readable : Self → Std.U32 → Result Bool
+  writable : Self → Std.U32 → Result Bool
+  set_page : Self → Std.U32 → memory.Perm → Result Self
+
 /-- [jam_pvm::psi_h::HostStatus]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 14:0-21:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 15:0-22:1
     Visibility: public -/
 @[discriminant isize]
 inductive psi_h.HostStatus where
@@ -513,27 +523,28 @@ inductive psi_h.HostStatus where
 | Oog : psi_h.HostStatus
 
 /-- Trait declaration: [jam_pvm::psi_h::Host]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 24:0-28:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 27:0-31:1
     Visibility: public -/
-structure psi_h.Host (Self : Type _) where
-  call : Self → Std.U64 → Std.U64 → Array Std.U64 13#usize →
-    memory.Memory → Result ((psi_h.HostStatus × Std.U64) × Self × (Array
-    Std.U64 13#usize) × memory.Memory)
+structure psi_h.Host (Self : Type _) (M : Type _) where
+  memMemInst : mem.Mem M
+  call : Self → Std.U64 → Std.U64 → Array Std.U64 13#usize → M →
+    Result ((psi_h.HostStatus × Std.U64) × Self × (Array Std.U64 13#usize)
+    × M)
 
 /-- [jam_pvm::psi_h::NullHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 104:0-104:20
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 107:0-107:20
     Visibility: public -/
 @[reducible]
 def psi_h.NullHost := Unit
 
 /-- [jam_pvm::psi_h::PanicHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 113:0-113:21
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 116:0-116:21
     Visibility: public -/
 @[reducible]
 def psi_h.PanicHost := Unit
 
 /-- [jam_pvm::psi_h::CountingHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 125:0-128:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 128:0-131:1
     Visibility: public -/
 structure psi_h.CountingHost where
   calls : Std.U64
