@@ -1,6 +1,7 @@
 import Spec.JamPvm.Memory
 import Spec.JamPvm.ExecMem
 import Spec.Recomp.Step
+import Spec.Recomp.AluBv
 
 /-!
 # The memory-access exception for one access, page by page (recompiler, group 2b)
@@ -274,5 +275,37 @@ theorem freeStep_of_accOf {P : Program} {i : Nat} {ω : Regs} {μ : Memory} {ins
   unfold Acc.post Acc.w
   split at he <;> rename_i hk <;> simp only [hk] <;>
     first | rw [freeStep_load hd he] | rw [freeStep_store hd he]
+
+/-! ## Memory rows do not end a block -/
+
+/-- The check, per opcode: every memory-row opcode is a non-terminator. -/
+def memOpcodeOK (n : Nat) : Bool :=
+  (match TwoImmOp.ofOpcode? n with | some _ => !isTerminator n | none => true) &&
+  (match RegImmOp.ofOpcode? n with
+    | some o => !Spec.Pvm.isMemRow (.regImm o 0 0) || !isTerminator n
+    | none => true) &&
+  (match RegTwoImmOp.ofOpcode? n with | some _ => !isTerminator n | none => true) &&
+  (match TwoRegImmOp.ofOpcode? n with
+    | some o => !Spec.Pvm.isMemRow (.twoRegImm o 0 0 0) || !isTerminator n
+    | none => true)
+
+theorem memOpcodeOK_all : ∀ n, n < 256 → memOpcodeOK n = true := by decide +kernel
+
+/-- **A memory row is not a terminator** (ζ_ı ∉ T), so it continues at `next ı` with ϱ̃ = ⊤. -/
+theorem isTerminator_of_memRow (P : Program) (i : Nat) {ins : Instr}
+    (hd : P.decode i = some ins) (hm : Spec.Pvm.isMemRow ins = true) :
+    isTerminator (P.zeta i) = false := by
+  have hk := memOpcodeOK_all (P.zeta i) (Spec.Pvm.zeta_lt P i)
+  unfold memOpcodeOK at hk
+  unfold Program.decode at hd
+  dsimp only at hd
+  split at hd
+  · simp at hd
+  all_goals
+    simp only [Option.map_eq_some_iff] at hd
+    obtain ⟨o, ho, rfl⟩ := hd
+    first
+    | (simp [Spec.Pvm.isMemRow] at hm; done)
+    | (simp only [ho] at hk; cases o <;> simp_all [Spec.Pvm.isMemRow])
 
 end Spec.Recomp
