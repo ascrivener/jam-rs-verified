@@ -1,4 +1,4 @@
-import Recomp.Arm64.Target
+import RecompArm64.Target
 
 /-!
 # One LNSym step, and what it leaves alone
@@ -89,6 +89,26 @@ theorem regStep_pc (s : ArmState) (d : BitVec 5) (v : BitVec 64) :
 theorem regStep_gpr (s : ArmState) (d r : BitVec 5) (v : BitVec 64) :
     read_gpr 64 r (regStep s d v) = if r = d then v else read_gpr 64 r s := by
   simp only [regStep, read_gpr_write_gpr, read_gpr_write_pc]
+
+/-! ## Steps that write one register
+
+`RegWrite s s' r v`: `s'` is `s` with `Xr := v` and the pc advanced by 4, memory, code and
+error field unchanged. Covers both write orders LNSym uses. -/
+
+/-- One register written, pc + 4, nothing else changed. -/
+def RegWrite (s s' : ArmState) (r : BitVec 5) (v : BitVec 64) : Prop :=
+  Frame s s' ∧ read_pc s' = read_pc s + 4#64 ∧
+    ∀ q, read_gpr 64 q s' = if q = r then v else read_gpr 64 q s
+
+theorem regWrite_gpr_pc (s : ArmState) (r : BitVec 5) (v : BitVec 64) :
+    RegWrite s (write_pc (read_pc (write_gpr 64 r v s) + 4#64) (write_gpr 64 r v s)) r v := by
+  refine ⟨(Frame.write_gpr _ _ _).trans (Frame.write_pc _ _), ?_, fun q => ?_⟩
+  · rw [read_pc_write_pc, read_pc_write_gpr]
+  · rw [read_gpr_write_pc, read_gpr_write_gpr]
+
+theorem regWrite_regStep (s : ArmState) (r : BitVec 5) (v : BitVec 64) :
+    RegWrite s (regStep s r v) r v :=
+  ⟨regStep_frame _ _ _, regStep_pc _ _ _, fun q => regStep_gpr s r q v⟩
 
 /-! ## The program-map view of code -/
 
