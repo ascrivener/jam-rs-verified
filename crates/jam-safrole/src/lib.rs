@@ -325,9 +325,12 @@ pub fn fallback_keys<H: Hasher>(epoch_len: u32, r: &Hash, k: &[ValidatorKey]) ->
     while i < epoch_len {
         let mut m: Vec<u8> = Vec::new();
         m.extend_from_slice(r);
-        m.extend_from_slice(&i.to_le_bytes());
+        m.push((i % 256) as u8);
+        m.push((i / 256 % 256) as u8);
+        m.push((i / 65536 % 256) as u8);
+        m.push((i / 16777216) as u8);
         let h = H::hash256(&m);
-        let j = u32::from_le_bytes([h[0], h[1], h[2], h[3]]);
+        let j = h[0] as u32 + 256 * h[1] as u32 + 65536 * h[2] as u32 + 16777216 * h[3] as u32;
         if k.is_empty() {
             out.push(key_bs(&null_key()));
         } else {
