@@ -219,11 +219,111 @@ pub fn decode_always(b: &[u8], n: u64) -> SortedMap<u32, u64> {
     z
 }
 
+/// `bless`'s new assigners: kept for $2^{64} - 1$, else read at `aw`; `None` if unreadable.
+pub fn bless_assigners<M: Mem>(m: &M, aw: u64, old: &[u32], cores: u64) -> Option<Vec<u32>> {
+    if aw == u64::MAX {
+        let mut v: Vec<u32> = Vec::new();
+        v.extend_from_slice(old);
+        Some(v)
+    } else {
+        match read_mem(m, aw, 4 * cores) {
+            None => None,
+            Some(b) => Some(decode_assigners(&b, old, cores)),
+        }
+    }
+}
+
+/// `bless`'s new always-accumulate map: kept for $2^{64} - 1$, else $n$ entries read at `ow`; `None`
+/// if unreadable (including a length of $2^{64}$ or more).
+pub fn bless_always<M: Mem>(m: &M, ow: u64, n: u64, old: &SortedMap<u32, u64>) -> Option<SortedMap<u32, u64>> {
+    if ow == u64::MAX {
+        Some(old.clone())
+    } else {
+        match mul_gas(12, n) {
+            None => None,
+            Some(len) => match read_mem(m, ow, len) {
+                None => None,
+                Some(b) => Some(decode_always(&b, n)),
+            },
+        }
+    }
+}
+
+/// `bless`'s permission: the manager may set anything; another service only hands over the roles it
+/// holds and changes nothing else.
+pub fn bless_allowed(
+    x: &Implications,
+    cores: u64,
+    m2: u64,
+    v2: u64,
+    r2: u64,
+    assigners: &[u32],
+    z: &SortedMap<u32, u64>,
+) -> bool {
+    let p = &x.state;
+    if x.id == p.manager {
+        return true;
+    }
+    if m2 != p.manager as u64 {
+        return false;
+    }
+    if !assigners_ok(assigners, &p.assigners, cores, x.id) {
+        return false;
+    }
+    if v2 != p.delegator as u64 && x.id != p.delegator {
+        return false;
+    }
+    if r2 != p.registrar as u64 && x.id != p.registrar {
+        return false;
+    }
+    maps_equal(z, &p.always_acc)
+}
+
+/// `bless`'s HUH test: not allowed, or $\mathbf{z}$ read from memory has fewer than $n$ distinct services.
+pub fn bless_refused(
+    x: &Implications,
+    cores: u64,
+    m2: u64,
+    v2: u64,
+    r2: u64,
+    assigners: &[u32],
+    z: &SortedMap<u32, u64>,
+    ow: u64,
+    n: u64,
+) -> bool {
+    if !bless_allowed(x, cores, m2, v2, r2, assigners, z) {
+        return true;
+    }
+    if ow == u64::MAX {
+        return false;
+    }
+    if z.len() as u64 != n {
+        true
+    } else {
+        false
+    }
+}
+
+/// `bless`'s WHO test: $m$, $v$ or $r$ is not a service id ($\ge 2^{32}$).
+pub fn not_service_ids(m2: u64, v2: u64, r2: u64) -> bool {
+    if m2 > u32::MAX as u64 {
+        return true;
+    }
+    if v2 > u32::MAX as u64 {
+        return true;
+    }
+    if r2 > u32::MAX as u64 {
+        true
+    } else {
+        false
+    }
+}
+
 /// $\Omega_B$, `bless` = 16: set the privileges $m = \varphi_7$, $\mathbf{a}$ (at $\varphi_8$), $v = \varphi_9$,
 /// $r = \varphi_{10}$ and $\mathbf{z}$ ($\varphi_{12}$ entries at $\varphi_{11}$); each is kept for $2^{64} - 1$ and
-/// each assigner entry for $2^{32} - 1$. The manager may set anything; another service only hands over
-/// the roles it holds. HUH if not allowed or $\mathbf{z}$ has repeated services; WHO if $m$, $v$ or $r$ is
-/// not a service id. $g = \mathsf{M}_{B,c} + \varphi_{12} \cdot \mathsf{M}_{B,\ell}$.
+/// each assigner entry for $2^{32} - 1$. HUH if not allowed ([`bless_allowed`]) or $\mathbf{z}$ has
+/// repeated services; WHO if $m$, $v$ or $r$ is not a service id.
+/// $g = \mathsf{M}_{B,c} + \varphi_{12} \cdot \mathsf{M}_{B,\ell}$.
 ///
 /// Refines `JAM.AccHost.bless`.
 pub fn host_bless<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, params: &Params, c: &mut AccCtx) -> (HostStatus, u64) {
@@ -232,43 +332,22 @@ pub fn host_bless<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, params: &Params,
     match charge(gas, add_gas(422, mul_gas(20, n))) {
         None => (HostStatus::Oog, 0),
         Some(left) => {
-            let manager = c.x.state.manager;
-            let delegator = c.x.state.delegator;
-            let registrar = c.x.state.registrar;
-            let m2 = if mw == u64::MAX { manager as u64 } else { mw };
-            let v2 = if vw == u64::MAX { delegator as u64 } else { vw };
-            let r2 = if rw == u64::MAX { registrar as u64 } else { rw };
-            let assigners = if aw == u64::MAX {
-                c.x.state.assigners.clone()
-            } else {
-                match read_mem(m, aw, 4 * cores) {
-                    None => return (HostStatus::Panic, left),
-                    Some(b) => decode_assigners(&b, &c.x.state.assigners, cores),
-                }
+            let assigners = match bless_assigners(m, aw, &c.x.state.assigners, cores) {
+                None => return (HostStatus::Panic, left),
+                Some(a) => a,
             };
-            let z = if ow == u64::MAX {
-                c.x.state.always_acc.clone()
-            } else {
-                match mul_gas(12, n) {
-                    None => return (HostStatus::Panic, left),
-                    Some(len) => match read_mem(m, ow, len) {
-                        None => return (HostStatus::Panic, left),
-                        Some(b) => decode_always(&b, n),
-                    },
-                }
+            let z = match bless_always(m, ow, n, &c.x.state.always_acc) {
+                None => return (HostStatus::Panic, left),
+                Some(z) => z,
             };
-            let id = c.x.id;
-            let allowed = id == manager
-                || (m2 == manager as u64
-                    && assigners_ok(&assigners, &c.x.state.assigners, cores, id)
-                    && (v2 == delegator as u64 || id == delegator)
-                    && (r2 == registrar as u64 || id == registrar)
-                    && maps_equal(&z, &c.x.state.always_acc));
-            if !allowed || (ow != u64::MAX && z.len() as u64 != n) {
+            let m2 = if mw == u64::MAX { c.x.state.manager as u64 } else { mw };
+            let v2 = if vw == u64::MAX { c.x.state.delegator as u64 } else { vw };
+            let r2 = if rw == u64::MAX { c.x.state.registrar as u64 } else { rw };
+            if bless_refused(&c.x, cores, m2, v2, r2, &assigners, &z, ow, n) {
                 regs[7] = HUH;
                 return (HostStatus::Cont, left);
             }
-            if m2 > u32::MAX as u64 || v2 > u32::MAX as u64 || r2 > u32::MAX as u64 {
+            if not_service_ids(m2, v2, r2) {
                 regs[7] = WHO;
                 return (HostStatus::Cont, left);
             }
