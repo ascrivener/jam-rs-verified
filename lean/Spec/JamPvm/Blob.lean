@@ -118,4 +118,9 @@ theorem jumpEntries_lt (l : List UInt8) (pos jLen z : Nat) (hz : z ≤ 4) :
     _ ≤ 256 ^ 4 := Nat.pow_le_pow_right (by decide) h2
     _ = 2 ^ 32 := by decide
 
+/-- $\mathfrak{v}_{\text{inst}}$ (GP §A.1), as the conjunction of its four conditions. -/
+theorem vInst_eq (P : Program) (i : Nat) :
+    P.vInst i = (P.mask.size == P.code.size && decide (i < P.mask.size) && P.mask.getD i false &&
+      (formatOf? (P.zeta i)).isSome) := rfl
+
 end Spec.Pvm

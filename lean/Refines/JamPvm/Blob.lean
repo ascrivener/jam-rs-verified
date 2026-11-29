@@ -714,4 +714,45 @@ theorem parse_spec (p : Slice U8) :
                         simp [Spec.Pvm.jumpEntries, hjl1v, hzv, List.range_eq_range']
                     · rfl
 
+/-! ## Validity -/
+
+/-- $\mathfrak{v}_{\text{inst}}(\mathbf{c}, \mathbf{k}, \imath)$ (GP §A.1): `v_inst code mask i` is `P.vInst i` for the
+    program `P` whose $\mathbf{c}$ and $\mathbf{k}$ these slices hold. -/
+theorem v_inst_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
+    (hc : P.code = Bridge.Pvm.byteArray code) (hk : P.mask = mask.val.toArray) (i : Usize) :
+    v_inst code mask i ⦃ b => b = P.vInst i.val ⦄ := by
+  unfold v_inst
+  rw [Spec.Pvm.vInst_eq, hc, hk]
+  simp only [Bridge.Pvm.byteArray_size, List.size_toArray]
+  by_cases hl : Slice.len mask != Slice.len code
+  · simp only [hl, ite_true, WP.spec_ok]
+    have : mask.val.length ≠ code.length := by
+      intro h; apply (bne_iff_ne.mp hl); apply UScalar.eq_of_val_eq; simpa [Slice.length] using h
+    simp [this, Slice.length]
+  · have hlen : mask.val.length = code.length := by
+      have := (Bool.not_eq_true _ ▸ hl : (Slice.len mask != Slice.len code) = false)
+      simp at this; simpa [Slice.length] using congrArg UScalar.val this
+    simp only [Bool.not_eq_true] at hl
+    simp only [hl, Bool.false_eq_true, ite_false]
+    by_cases hi : i ≥ Slice.len mask
+    · simp only [hi, ite_true, WP.spec_ok]
+      have : ¬ i.val < mask.val.length := by scalar_tac
+      simp [this]
+    · simp only [hi, ite_false]
+      have hil : i.val < mask.val.length := by scalar_tac
+      step as ⟨b, hb⟩
+      have hmb : mask.val.toArray.getD i.val false = b := by
+        simp [Array.getD_eq_getD_getElem?, List.getElem?_eq_getElem hil, hb]
+      rw [hmb]
+      split
+      · rename_i hbt
+        step with Refines.JamPvm.zeta_spec P code hc i 0#usize as ⟨z, hz⟩
+        step with Refines.JamPvm.format_of_spec z as ⟨o, ho⟩
+        have hz' : P.zeta i.val = z.val := by simpa using hz.symm
+        rw [hz', ← ho]
+        have hic : i.val < code.val.length := by have := hlen; simp only [Slice.length] at this; omega
+        cases o <;> simp [hlen, hil, hic, hbt, Slice.length]
+      · rename_i hbt
+        simp [hbt]
+
 end Refines.JamPvmBlob
