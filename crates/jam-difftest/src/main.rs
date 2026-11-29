@@ -17,6 +17,7 @@
 mod codec;
 mod collections;
 mod pvm;
+mod pvm_memory;
 mod shuffle;
 mod trie;
 
@@ -58,6 +59,7 @@ fn main() -> io::Result<()> {
     codec::cases(&mut w, &mut rng, n)?;
     shuffle::cases(&mut w, &mut rng, n)?;
     pvm::cases(&mut w, &mut rng, n)?;
+    pvm_memory::cases(&mut w, &mut rng, n)?;
     trie::cases(&mut w, &mut rng, n)?;
     collections::cases(&mut w, &mut rng, n)?;
     w.flush()
