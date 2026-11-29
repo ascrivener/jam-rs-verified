@@ -25,6 +25,7 @@ mod account;
 mod codec;
 mod collections;
 mod crypto_field;
+mod hash;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -135,5 +136,6 @@ fn main() -> io::Result<()> {
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
     statistics::cases(&mut w, &mut rng, n)?;
+    hash::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
