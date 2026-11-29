@@ -74,7 +74,10 @@ case analysis; and `lean/Spec/Sha512.lean` (`hash_length`).
 - Differential test (`crates/jam-difftest/src/bandersnatch.rs`, `lean/DiffTest/JamBandersnatch.lean`):
   hash_to_curve, verification and output on the vectors and on cases with one octet of the key,
   context, message or signature changed, compiled Rust (test SHA-512) against the generated Lean
-  (jam-lean's SHA-512).
+  (jam-lean's SHA-512). The generated Lean runs interpreted, about a minute per full verification,
+  so CI runs a reduced set of 15 cases (about 4 minutes) in the parallel difftest job with the
+  memory-heavy PVM tags (`BANDERSNATCH_TAGS` in `.github/workflows/ci.yml`); the nightly
+  `DIFFTEST_SCALE=full` run checks all 93.
 
 ## What it does not prove
 
