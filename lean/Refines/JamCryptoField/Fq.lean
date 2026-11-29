@@ -85,6 +85,16 @@ theorem fq_one_repr : FqRepr fq.ONE 1 := by
 @[step] theorem fq_one_spec : fq.one ⦃ c => FqRepr c 1 ⦄ := by
   unfold fq.one; simp only [WP.spec_ok]; exact fq_one_repr
 
+/-- The element of the small integer `v` ($v < 2^{64} < P$). -/
+@[step] theorem fq_from_u64_spec (v : U64) : fq.from_u64 v ⦃ c => FqRepr c v.val ⦄ := by
+  unfold fq.from_u64
+  step as ⟨a, ha⟩
+  have hv : limbsVal a.val = v.val := by
+    rw [ha, Std.Array.set_val_eq, Std.Array.repeat_val]
+    simp [List.replicate_succ, limbsVal]
+  step with fq_from_int_spec a (by rw [hv, Spec.Bls12381.P_eq]; scalar_tac) as ⟨c, hc⟩
+  rw [hv] at hc; exact hc
+
 /-- 𝔽_r of BLS12-381 is Bandersnatch's base field: the same modulus. -/
 theorem fr_R_eq : JamCrypto.Fr.R = JamCrypto.Bandersnatch.q := by
   rw [Spec.Bls12381.R_eq, Spec.Bandersnatch.q_eq]
@@ -95,5 +105,11 @@ theorem fr_R_eq : JamCrypto.Fr.R = JamCrypto.Bandersnatch.q := by
   unfold fr.inv_euclid
   step with inv_euclid_spec fr_ok q_gt_one (by scalar_tac) ha as ⟨c, hc⟩
   rw [Spec.Bls12381.fr_inv_eq, fr_R_eq]; exact hc
+
+/-- The 𝔽_r modulus limbs: $r$ = jam-lean's BLS12-381 `Fr.R`. -/
+theorem fr_modulus_spec : fr.modulus ⦃ a => limbsVal a.val = JamCrypto.Fr.R ⦄ := by
+  unfold fr.modulus
+  simp only [WP.spec_ok]
+  rw [fr_R_eq]; exact fr_ok.hp
 
 end Refines.JamCryptoField

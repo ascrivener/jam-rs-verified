@@ -163,4 +163,90 @@ theorem fq12_pow_eq (x : Fq12) (e : Nat) :
 
 end Tower
 
+/-! ## G1 (`JamCrypto.G1`), without `let`s -/
+
+section G1
+open JamCrypto.G1
+
+theorem jac_zero_eq : Jac.zero = ⟨1, 1, 0⟩ := rfl
+theorem aff_toJac_eq (p : Aff) : p.toJac = if p.inf = true then Jac.zero else ⟨p.x, p.y, 1⟩ := rfl
+theorem onCurve_eq (p : Aff) : onCurve p = (p.inf || Fq.sq p.y == Fq.add (Fq.mul (Fq.sq p.x) p.x) 4) := rfl
+theorem negJ_eq (p : Jac) : negJ p = ⟨p.x, Fq.neg p.y, p.z⟩ := rfl
+
+/-- The pieces of `dbl` (dbl-2009-l). -/
+def dblC (p : Jac) : Nat := Fq.sq (Fq.sq p.y)
+def dblD0 (p : Jac) : Nat := Fq.sub (Fq.sub (Fq.sq (Fq.add p.x (Fq.sq p.y))) (Fq.sq p.x)) (dblC p)
+def dblD (p : Jac) : Nat := Fq.add (dblD0 p) (dblD0 p)
+def dblE (p : Jac) : Nat := Fq.add (Fq.add (Fq.sq p.x) (Fq.sq p.x)) (Fq.sq p.x)
+def dblX (p : Jac) : Nat := Fq.sub (Fq.sq (dblE p)) (Fq.add (dblD p) (dblD p))
+def dblC8 (p : Jac) : Nat :=
+  Fq.add (Fq.add (Fq.add (dblC p) (dblC p)) (Fq.add (dblC p) (dblC p))) (Fq.add (Fq.add (dblC p) (dblC p)) (Fq.add (dblC p) (dblC p)))
+def dblY (p : Jac) : Nat := Fq.sub (Fq.mul (dblE p) (Fq.sub (dblD p) (dblX p))) (dblC8 p)
+def dblZ (p : Jac) : Nat := Fq.mul (Fq.add p.y p.y) p.z
+
+theorem dbl_eq (p : Jac) : dbl p =
+    if (p.z == 0 || p.y == 0) = true then Jac.zero else ⟨dblX p, dblY p, dblZ p⟩ := rfl
+
+/-- The pieces of `addMixed` (madd-2007-bl). -/
+def maddZ1 (p : Jac) : Nat := Fq.sq p.z
+def maddH (p : Jac) (q : Aff) : Nat := Fq.sub (Fq.mul q.x (maddZ1 p)) p.x
+def maddR0 (p : Jac) (q : Aff) : Nat := Fq.sub (Fq.mul (Fq.mul q.y p.z) (maddZ1 p)) p.y
+def maddR (p : Jac) (q : Aff) : Nat := Fq.add (maddR0 p q) (maddR0 p q)
+def maddHH (p : Jac) (q : Aff) : Nat := Fq.sq (maddH p q)
+def maddI (p : Jac) (q : Aff) : Nat := Fq.add (Fq.add (maddHH p q) (maddHH p q)) (Fq.add (maddHH p q) (maddHH p q))
+def maddJ (p : Jac) (q : Aff) : Nat := Fq.mul (maddH p q) (maddI p q)
+def maddV (p : Jac) (q : Aff) : Nat := Fq.mul p.x (maddI p q)
+def maddX (p : Jac) (q : Aff) : Nat := Fq.sub (Fq.sub (Fq.sq (maddR p q)) (maddJ p q)) (Fq.add (maddV p q) (maddV p q))
+def maddYJ (p : Jac) (q : Aff) : Nat := Fq.mul p.y (maddJ p q)
+def maddY (p : Jac) (q : Aff) : Nat :=
+  Fq.sub (Fq.mul (maddR p q) (Fq.sub (maddV p q) (maddX p q))) (Fq.add (maddYJ p q) (maddYJ p q))
+def maddZ (p : Jac) (q : Aff) : Nat := Fq.sub (Fq.sub (Fq.sq (Fq.add p.z (maddH p q))) (maddZ1 p)) (maddHH p q)
+
+theorem addMixed_eq (p : Jac) (q : Aff) : addMixed p q =
+    if q.inf = true then p else if (p.z == 0) = true then q.toJac else
+    if (maddH p q == 0) = true then (if (maddR p q == 0) = true then dbl p else Jac.zero) else
+    ⟨maddX p q, maddY p q, maddZ p q⟩ := rfl
+
+/-- The pieces of `addJ` (add-2007-bl). -/
+def addZ1 (p : Jac) : Nat := Fq.sq p.z
+def addZ2 (q : Jac) : Nat := Fq.sq q.z
+def addU1 (p q : Jac) : Nat := Fq.mul p.x (addZ2 q)
+def addS1 (p q : Jac) : Nat := Fq.mul (Fq.mul p.y q.z) (addZ2 q)
+def addH (p q : Jac) : Nat := Fq.sub (Fq.mul q.x (addZ1 p)) (addU1 p q)
+def addR0 (p q : Jac) : Nat := Fq.sub (Fq.mul (Fq.mul q.y p.z) (addZ1 p)) (addS1 p q)
+def addR (p q : Jac) : Nat := Fq.add (addR0 p q) (addR0 p q)
+def addI (p q : Jac) : Nat := Fq.sq (Fq.add (addH p q) (addH p q))
+def addJJ (p q : Jac) : Nat := Fq.mul (addH p q) (addI p q)
+def addV (p q : Jac) : Nat := Fq.mul (addU1 p q) (addI p q)
+def addX (p q : Jac) : Nat := Fq.sub (Fq.sub (Fq.sq (addR p q)) (addJJ p q)) (Fq.add (addV p q) (addV p q))
+def addSJ (p q : Jac) : Nat := Fq.mul (addS1 p q) (addJJ p q)
+def addY (p q : Jac) : Nat :=
+  Fq.sub (Fq.mul (addR p q) (Fq.sub (addV p q) (addX p q))) (Fq.add (addSJ p q) (addSJ p q))
+def addZ (p q : Jac) : Nat := Fq.mul (Fq.sub (Fq.sub (Fq.sq (Fq.add p.z q.z)) (addZ1 p)) (addZ2 q)) (addH p q)
+
+theorem addJ_eq (p q : Jac) : addJ p q =
+    if (p.z == 0) = true then q else if (q.z == 0) = true then p else
+    if (addH p q == 0) = true then (if (addR p q == 0) = true then dbl p else Jac.zero) else
+    ⟨addX p q, addY p q, addZ p q⟩ := rfl
+
+theorem toAff_eq (p : Jac) : p.toAff =
+    if (p.z == 0) = true then ⟨0, 0, true⟩ else
+    ⟨Fq.mul p.x (Fq.sq (Fq.inv p.z)), Fq.mul p.y (Fq.mul (Fq.sq (Fq.inv p.z)) (Fq.inv p.z)), false⟩ := rfl
+
+/-- One round of `G1.smul`: double, then add $p$ if bit $n - 1 - i$ of $k$ is set. -/
+def smulStep (p : Jac) (k n : Nat) (acc : Jac) (i : Nat) : Jac :=
+  if (k >>> (n - 1 - i)) % 2 == 1 then addJ (dbl acc) p else dbl acc
+
+theorem smul_eq (p : Jac) (k : Nat) :
+    smul p k = (List.range' 0 (k.log2 + 1)).foldl (smulStep p k (k.log2 + 1)) Jac.zero := by
+  unfold smul
+  simp only [Id.run]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', forIn_ite_idx]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
+  rfl
+
+theorem inSubgroup_eq (p : Aff) : inSubgroup p = (p.inf || (smul p.toJac Fr.R).z == 0) := rfl
+
+end G1
+
 end Spec.Bls12381
