@@ -134,11 +134,11 @@ theorem addr32 (addr : U64) (a32 : U32) (A : Nat) (ha : a32 = UScalar.cast .U32 
 
     Hypotheses: `hinv` (the memory's maps have strictly ascending keys, established by
     `Memory::empty` and kept by every Rust operation, `Refines/JamPvm/Memory.lean`); `hi` (the next
-    index fits a `usize`); `h64` (a 64-bit target). -/
+    index fits a `usize`). -/
 theorem exec_mem_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     (regs : Std.Array U64 13#usize) (mem : memory.Memory)
     (hm : exec_mem.is_mem_instr ins = ok true) (hinv : MemInv mem)
-    (hi : i.val + 25 ≤ Usize.max) (h64 : 2 ^ 32 < Usize.max) :
+    (hi : i.val + 25 ≤ Usize.max) :
     exec_mem.exec_mem prog i ins regs mem ⦃ r => MemInv r.2.2 ∧
       (statusOf r.1.1, r.1.2.val, regsOf r.2.1, memoryOf r.2.2) =
         PVM.Program.finalState .cont i.val (regsOf regs) (memoryOf mem)
@@ -201,7 +201,7 @@ theorem exec_mem_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
       simp only [memCheckOf] at hc
       simp only [mutOf, storeMut, hc.symm, finalState_none]
       step as ⟨a32, ha32⟩
-      step with store_spec mem a32 n v hinv h64 as ⟨m', hinv', hm'⟩
+      step with store_spec mem a32 n v hinv as ⟨m', hinv', hm'⟩
       step as ⟨i1, hi1⟩
       step with skip_spec (programOf prog) prog.mask (programOf_mask prog) i as ⟨i2, hi2⟩
       step as ⟨i3, hi3⟩

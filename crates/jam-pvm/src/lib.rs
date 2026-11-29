@@ -20,7 +20,6 @@ pub mod gas_charge;
 pub mod instr;
 pub mod memory;
 pub mod operands;
-pub mod pmem;
 pub mod program;
 pub mod psi_h;
 pub mod psi_m;

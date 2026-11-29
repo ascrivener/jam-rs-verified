@@ -242,7 +242,7 @@ theorem step_flag_spec (prog : program.Program) (i : Usize) (s : exec.Status) (p
 theorem step_cont_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     (regs : Std.Array U64 13#usize) (mem : memory.Memory) (g1 : U64) (ch : Bool)
     (hc : prog.code.length + 25 ≤ Usize.max) (hi : i.val + 25 ≤ Usize.max)
-    (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
+    (hinv : MemInv mem) :
     (do
       let x_1 ← exec_mem.is_mem_instr ins
       let (regs1, mem1, (s, pc)) ←
@@ -273,7 +273,7 @@ theorem step_cont_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
   · rename_i hb1
     have hm : exec_mem.is_mem_instr ins = ok true := by
       rw [(Refines.JamPvmExecMem.exec_mem_rows ins)]; rw [← hb, hb1]
-    step with Refines.JamPvmExecMem.exec_mem_spec prog i ins regs mem hm hinv hi h64 as
+    step with Refines.JamPvmExecMem.exec_mem_spec prog i ins regs mem hm hinv hi as
       ⟨p, hinv2, heq⟩
     obtain ⟨⟨s2, pc2⟩, regs2, mem2⟩ := p
     try simp only [bind_tc_ok]
@@ -325,7 +325,7 @@ theorem step_spec (prog : program.Program) (i : Usize) (gas : U64) (charged : Bo
       have hd : ((programOf prog).decode i.val).getD (.noArgs .trap) =
           Instr.toLean (.NoArgs .Trap) := by rw [← ho]; rfl
       simp only [hd, Std.bind_ok]
-      refine WP.spec_mono (step_cont_spec prog i (.NoArgs .Trap) regs mem g1 ch hc hi h64 hinv) ?_
+      refine WP.spec_mono (step_cont_spec prog i (.NoArgs .Trap) regs mem g1 ch hc hi hinv) ?_
       rintro r ⟨hinv1, heq, hg', hch'⟩
       rw [← heq, ← hch, ← hch', hg', hg1]
       exact ⟨hinv1, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -333,7 +333,7 @@ theorem step_spec (prog : program.Program) (i : Usize) (gas : U64) (charged : Bo
       have hd : ((programOf prog).decode i.val).getD (.noArgs .trap) = Instr.toLean x := by
         rw [← ho]; rfl
       simp only [hd, Std.bind_ok]
-      refine WP.spec_mono (step_cont_spec prog i x regs mem g1 ch hc hi h64 hinv) ?_
+      refine WP.spec_mono (step_cont_spec prog i x regs mem g1 ch hc hi hinv) ?_
       rintro r ⟨hinv1, heq, hg', hch'⟩
       rw [← heq, ← hch, ← hch', hg', hg1]
       exact ⟨hinv1, rfl, rfl, rfl, rfl, rfl, rfl⟩

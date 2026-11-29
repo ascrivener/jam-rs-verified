@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
 
+env:
+  # The memory-heavy PVM difftest tags, run in their own job (`difftest-pvm`) in parallel with the
+  # rest, which `lean` runs. Each memory write rebuilds a 4096-entry page in the generated Lean, whose
+  # arrays are lists (docs/jam-pvm.md, "Differential test counts").
+  PVM_MEMORY_TAGS: psi,psim,pvm_std,pvm_xmem,pvm_mem
+
 jobs:
   rust:
     name: cargo test
@@ -74,9 +80,40 @@ jobs:
         run: lake build
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
-      - name: Differential test (generated Lean vs compiled Rust)
+      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM ones)
+        env:
+          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
+          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
+
+  difftest-pvm:
+    name: differential test (memory-heavy PVM tags)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lean
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: lean/.lake/packages
+          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      - name: Fetch the Mathlib cache
+        run: lake exe cache get
+      - name: lake build (the generated Lean and the checkers)
+        run: lake build DiffTestLib
+      - name: Differential test (memory-heavy PVM tags)
+        env:
+          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+        run: |
+          cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
+          cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
           lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
 
   lean-isa:

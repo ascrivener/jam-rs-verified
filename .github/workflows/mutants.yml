@@ -9,7 +9,7 @@ on:
     inputs:
       files:
         description: >-
-          Optional: space-separated source files to mutate (e.g. crates/jam-pvm/src/pmem.rs), each
+          Optional: space-separated source files to mutate (e.g. crates/jam-pvm/src/memory.rs), each
           passed to cargo mutants as --file; only their crates run. Empty: every file of every crate.
         required: false
         default: ""
