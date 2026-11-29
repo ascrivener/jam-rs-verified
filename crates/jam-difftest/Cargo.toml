@@ -10,6 +10,7 @@ blake2 = "=0.10.6"
 jam-authorization = { path = "../jam-authorization" }
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
+jam-crypto-field = { path = "../jam-crypto-field" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-pvm = { path = "../jam-pvm" }
 jam-trie = { path = "../jam-trie" }
