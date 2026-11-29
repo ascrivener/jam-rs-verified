@@ -1370,6 +1370,9 @@ mod ci_mutant_kills {
         assert!(!is_block_start(q, 0));
         assert_eq!(block_start_of(q, 0), 0);
         assert_eq!(block_start_of(q, 1), 0);
+    }
+}
+
 mod psi_m {
     use crate::blob::{encode_fixed, encode_nat};
     use crate::memory::Memory;
