@@ -479,7 +479,7 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     // Ψ_M with the null handler: `psim blob i gas args out`, `blob` a standard program blob around
     // a Ψ test blob (random data sections, heap, stack and metadata; sometimes corrupted), `out`
     // `u:O`, `u:P` or `u:K<hex>` (`-` for no octets).
-    let psim_count = if crate::full_scale() { (n / 10).max(100) } else { (n * 3 / 200).max(100) };
+    let psim_count = if crate::full_scale() { (n / 10).max(100) } else { (n / 100).max(100) };
     for _ in 0..psim_count {
         let p = psi_blob(rng);
         let mut b = Vec::new();
@@ -502,7 +502,8 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         }
         let args: Vec<u8> = (0..rng.next() % 6).map(|_| rng.next() as u8).collect();
         let i = if rng.next() % 8 == 0 { (rng.next() % 40) as usize } else { 0 };
-        let gas = rng.next() % 4096;
+        // Sometimes little gas, so ∞ (out of gas) is reached even at the reduced CI count.
+        let gas = if (rng.next() >> 32) % 8 == 0 { (rng.next() >> 32) % 32 } else { rng.next() % 4096 };
         let (u, out) = jam_pvm::psi_m::psi_m(&b, i, gas, &args, &mut jam_pvm::psi_h::NullHost);
         let o = match out {
             jam_pvm::psi_m::InvOutput::Oog => "O".to_string(),

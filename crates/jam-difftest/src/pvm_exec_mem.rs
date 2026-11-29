@@ -59,17 +59,17 @@ fn instr(kind: u64, op: u8, ra: u8, rb: u8, x: u64, y: u64) -> Instr {
 }
 
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
-    let count = if crate::full_scale() { n / 4 } else { n / 10 };
+    let count = if crate::full_scale() { n / 4 } else { n / 20 };
     for _ in 0..count {
         // A window of pages: near the bottom (panics), the middle, or the top (wrapping).
-        let base: u32 = match rng.next() % 3 {
-            0 => (rng.next() % 24) as u32,
-            1 => (rng.next() % (1 << 20)) as u32,
-            _ => (1 << 20) - 1 - (rng.next() % 4) as u32,
+        let base: u32 = match (rng.next() >> 32) % 3 {
+            0 => ((rng.next() >> 32) % 24) as u32,
+            1 => ((rng.next() >> 32) % (1 << 20)) as u32,
+            _ => (1 << 20) - 1 - ((rng.next() >> 32) % 4) as u32,
         };
         let mut pages = Vec::new();
         for k in 0..4u32 {
-            match rng.next() % 4 {
+            match (rng.next() >> 32) % 4 {
                 0 => {}
                 1 => pages.push((base.wrapping_add(k) % (1 << 20), Perm::Read)),
                 _ => pages.push((base.wrapping_add(k) % (1 << 20), Perm::Write)),
@@ -77,30 +77,30 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         }
         // Addresses often near a page boundary, so accesses straddle pages.
         let addr = |rng: &mut Lcg| -> u32 {
-            let page = base.wrapping_add((rng.next() % 4) as u32).wrapping_mul(4096);
-            if rng.next() % 2 == 0 {
-                page.wrapping_sub((rng.next() % 8) as u32)
+            let page = base.wrapping_add(((rng.next() >> 32) % 4) as u32).wrapping_mul(4096);
+            if (rng.next() >> 32) % 2 == 0 {
+                page.wrapping_sub(((rng.next() >> 32) % 8) as u32)
             } else {
-                page.wrapping_add((rng.next() % 4096) as u32)
+                page.wrapping_add(((rng.next() >> 32) % 4096) as u32)
             }
         };
         let mut writes = Vec::new();
 
-        let kind = rng.next() % 4;
+        let kind = (rng.next() >> 32) % 4;
         let op: u8 = match kind {
-            0 => 30 + (rng.next() % 4) as u8,
-            1 => 50 + (rng.next() % 13) as u8,
-            2 => 70 + (rng.next() % 4) as u8,
+            0 => 30 + ((rng.next() >> 32) % 4) as u8,
+            1 => 50 + ((rng.next() >> 32) % 13) as u8,
+            2 => 70 + ((rng.next() >> 32) % 4) as u8,
             _ => {
-                if rng.next() % 8 == 0 {
-                    120 + (rng.next() % 42) as u8 // occasionally an ALU row
+                if (rng.next() >> 32) % 8 == 0 {
+                    120 + ((rng.next() >> 32) % 42) as u8 // occasionally an ALU row
                 } else {
-                    120 + (rng.next() % 11) as u8
+                    120 + ((rng.next() >> 32) % 11) as u8
                 }
             }
         };
-        let ra = (rng.next() % 16) as u8;
-        let rb = (rng.next() % 16) as u8;
+        let ra = ((rng.next() >> 32) % 16) as u8;
+        let rb = ((rng.next() >> 32) % 16) as u8;
         let mut regs = [0u64; 13];
         for r in regs.iter_mut() {
             *r = rng.spread();
@@ -110,12 +110,12 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let target = addr(rng) as u64;
         // Up to two octets in the window around the target, so loads read data and stores overwrite
         // it. (Few: each write rebuilds a 4096-entry page in the generated Lean, which is a list.)
-        for _ in 0..(rng.next() % 3) {
-            let k = (rng.next() % 12) as u32;
-            writes.push(((target as u32).wrapping_sub(2).wrapping_add(k), (rng.next() % 256) as u8));
+        for _ in 0..((rng.next() >> 32) % 3) {
+            let k = ((rng.next() >> 32) % 12) as u32;
+            writes.push(((target as u32).wrapping_sub(2).wrapping_add(k), ((rng.next() >> 32) % 256) as u8));
         }
-        let high = match rng.next() % 4 {
-            0 => (rng.next() % 4) << 32,
+        let high = match (rng.next() >> 32) % 4 {
+            0 => ((rng.next() >> 32) % 4) << 32,
             1 => 0xffff_ffff_0000_0000,
             _ => 0,
         };
@@ -129,8 +129,8 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             }
         }
         let y = rng.spread();
-        let mask: Vec<bool> = (0..8).map(|_| rng.next() % 3 != 0).collect();
-        let i = (rng.next() % 4) as usize;
+        let mask: Vec<bool> = (0..8).map(|_| (rng.next() >> 32) % 3 != 0).collect();
+        let i = ((rng.next() >> 32) % 4) as usize;
 
         let ins = instr(kind, op, ra, rb, x, y);
         let mut m = build(&pages, &writes);

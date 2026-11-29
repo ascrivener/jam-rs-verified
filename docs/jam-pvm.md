@@ -312,16 +312,19 @@ memory on the small memories the tests build. So CI runs the memory-heavy PVM ta
 counts, chosen so that each tag still reaches every exit; `DIFFTEST_SCALE=full` restores the full
 counts, which the nightly workflow `difftest-full.yml` runs (about an hour).
 
-| Tag | CI (N = 20000) | Nightly full | Exits reached at the CI count |
-|---|---|---|---|
-| `psi` | 1500 (3N/40) | 10000 (N/2) | all five statuses (☇, ∞, ∎, ħ, F), each at least 15 times |
-| `psim` | 300 (3N/200) | 2000 (N/10) | ☇, ∞ and a result, each at least 3 times |
-| `pvm_std` | 100 (N/200) | 500 (N/40) | accepted and rejected blobs (about 40 rejected) |
-| `pvm_xmem` | 2000 (N/10) | 5000 (N/4) | every format × status; opcode × status nearly complete (2 of 74 rare pairs can be missing) |
-| `pvm_mem` | 320 (N/62.5) | 320 | every operation and path above |
+| Tag | CI (N = 20000) | Nightly full | Classes reached in CI | Only the nightly run guarantees |
+|---|---|---|---|---|
+| `psi` | 1500 (3N/40) | 10000 (N/2) | all five statuses (☇, ∞, ∎, ħ, F), each at least 22 times | — |
+| `psim` | 200 (N/100) | 2000 (N/10) | ☇, ∞ and a result (at least 8 each) | — |
+| `pvm_std` | 60 (3N/1000) | 500 (N/40) | accepted (37) and rejected (23) blobs | — |
+| `pvm_xmem` | 1000 (N/20) | 5000 (N/4) | every format × status (12 classes, at least 41 each); 91 of the 92 memory-row opcode × status pairs the full run reaches; the non-memory path (☇) through 13 opcodes | the pair (129 `load_ind_i32`, ☇), and the non-memory path through the other ALU opcodes |
+| `pvm_mem` | 320 (N/62.5) | 320 | every operation and path above | — |
 
 `pvm_xmem` writes at most two octets per case, in the window the instruction touches (before the
-swap it wrote about 22). TIMINGLINE
+swap it wrote about 22), and draws its choices from the generator's high bits: with fewer draws per
+case, the LCG's low bits fell into a short cycle and every case came out as formats 2 and 3 with
+status `cont`. `psim` gives one case in eight at most 31 gas, so ∞ is reached at the CI count.
+TIMINGLINE
 
 **Blob** (`blob.rs`; Lean `{Spec,Bridge,Refines}/JamPvm/Blob.lean`).
 - `parse_spec` is an exact equality with jam-lean's `Blob.parse?`. Every bound and check of the encoding is inside it: $\mathsf{Z}_J$, $\mathsf{Z}_C$, $z \le 4$, the lengths, exactly $\lceil |\mathbf{c}|/8 \rceil$ mask octets, and zero padding bits.
