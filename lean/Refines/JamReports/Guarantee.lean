@@ -307,4 +307,138 @@ theorem check_credentials_loop_spec {E : Type} (einst : jam_ed25519.EdVerify E) 
 termination_by cs.length - j.val
 decreasing_by scalar_decr_tac
 
+/-- **One guarantee's conditions** (jam-lean `checkGuarantee`), given $\mathbf{M}$ and $\mathbf{M}^\ast$,
+    for a report carrying its order invariants whose encoding fits in a `usize`. -/
+@[step] theorem check_guarantee_spec {H E : Type} (hinst : jam_shuffle.Hasher H)
+    (hH : HashRefines hinst.hash256) (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto)
+    (hE : EdVerifyRefines einst.ed_verify c) (params : jam_work.Params) (i : ReportsInput)
+    (g : JAM.RefineContext → Bool) (cur prior : assign.Assignments)
+    (hcur : AssignAgrees cur (JAM.assignments (paramsOf params) (reportsInput i g)))
+    (hprior : AssignAgrees prior (JAM.priorAssignments (paramsOf params) (reportsInput i g)))
+    (gu : jam_codec.Guarantee) (hs : ReportSorted gu.report)
+    (hfit : (workReport gu.report).encode.length ≤ Usize.max) :
+    check_guarantee hinst einst params i cur prior gu ⦃ res =>
+      keysRes res = JAM.checkGuarantee (paramsOf params) c (reportsInput i g) (guarantee gu) ⦄ := by
+  rw [Spec.Reports.checkGuarantee_eq]
+  have e1 : (guarantee gu).report.core = gu.report.core.val := rfl
+  have e2 : (paramsOf params).coreCount = params.core_count.val := rfl
+  have e3 : (guarantee gu).credential.length = gu.credential.val.length := by simp [guarantee]
+  have e4 : (guarantee gu).slot = gu.slot.val := rfl
+  have e5 : (reportsInput i g).slot = i.slot.val := rfl
+  have e6 : (paramsOf params).rotationPeriod = params.rotation_period.val := rfl
+  have hgs := u32_lt gu.slot
+  have his := u32_lt i.slot
+  have hn : ∀ (P : Prop) [Decidable P], ¬ P → ∀ (a b : Except JAM.ReportsError (List (List UInt8))),
+      (if ¬ P then a else b) = a := by intro P _ hp a b; simp [hp]
+  have hy : ∀ (P : Prop) [Decidable P], P → ∀ (a b : Except JAM.ReportsError (List (List UInt8))),
+      (if ¬ P then a else b) = b := by intro P _ hp a b; simp [hp]
+  unfold check_guarantee
+  step as ⟨i1, hi1⟩
+  step as ⟨i2, hi2⟩
+  split
+  · rename_i h1
+    simp only [ge_iff_le, UScalar.le_equiv, hi1, hi2, cast_u64_u16, cast_u64_u32] at h1
+    rw [hn _ (by rw [e1, e2]; omega)]; simp [keysRes, reportsError]
+  rename_i h1
+  simp only [ge_iff_le, UScalar.le_equiv, hi1, hi2, cast_u64_u16, cast_u64_u32, not_le] at h1
+  rw [hy _ (by rw [e1, e2]; omega)]
+  split
+  · rename_i h2
+    split
+    · rename_i h3
+      rw [hy _ (by simp only [UScalar.le_equiv, alloc.vec.Vec.len_val, vec_length] at h2 h3; rw [e3]; scalar_tac)]
+      step with credential_ordered_spec (alloc.vec.Vec.deref gu.credential) as ⟨b, hb⟩
+      have hb' : b = JAM.orderedUniqByNat (·.1) (guarantee gu).credential := by
+        rw [hb]; simp [guarantee]
+      split
+      · rename_i hb1
+        rw [hb1] at hb'
+        rw [hy _ hb'.symm]
+        split
+        · rename_i h4
+          simp only [gt_iff_lt, UScalar.lt_equiv] at h4
+          have : (guarantee gu).slot > (reportsInput i g).slot := by rw [e4, e5]; omega
+          simp only [this, ↓reduceIte]; simp [keysRes, reportsError]
+        rename_i h4
+        simp only [gt_iff_lt, UScalar.lt_equiv, not_lt] at h4
+        have : ¬ (guarantee gu).slot > (reportsInput i g).slot := by rw [e4, e5]; omega
+        simp only [this, ↓reduceIte]
+        step as ⟨rp, hrp⟩
+        step as ⟨i3, hi3⟩
+        step as ⟨q, hq⟩
+        have hrpv : rp.val = params.rotation_period.val := by rw [hrp, cast_u64_u32]
+        have hi3v : i3.val = i.slot.val := by rw [hi3, cast_u64_u32]
+        apply Aeneas.Std.WP.spec_bind (Pₘ := fun qm : U64 => qm.val = q.val - 1)
+        · split
+          · step as ⟨qm, hqm⟩; exact hqm
+          · rename_i hq0; simp only [ge_iff_le, UScalar.le_equiv, not_le] at hq0; simp; scalar_tac
+        intro qm hqm
+        have hmul : rp.val * qm.val ≤ i.slot.val := by
+          rw [hqm, hq, hi3v, hrpv]
+          calc params.rotation_period.val * (i.slot.val / params.rotation_period.val - 1)
+              ≤ params.rotation_period.val * (i.slot.val / params.rotation_period.val) :=
+                Nat.mul_le_mul_left _ (Nat.sub_le _ _)
+            _ ≤ i.slot.val := Nat.mul_div_le _ _
+        step as ⟨i4, hi4⟩
+        step as ⟨i5, hi5⟩
+        have hi5v : i5.val = gu.slot.val := by rw [hi5, cast_u64_u32]
+        split
+        · rename_i h5
+          simp only [gt_iff_lt, UScalar.lt_equiv] at h5
+          rw [hi4, hi5v, hqm, hq, hi3v, hrpv] at h5
+          rw [hn _ (by rw [e4, e5, e6]; omega)]; simp [keysRes, reportsError]
+        rename_i h5
+        simp only [gt_iff_lt, UScalar.lt_equiv, not_lt] at h5
+        rw [hi4, hi5v, hqm, hq, hi3v, hrpv] at h5
+        rw [hy _ (by rw [e4, e5, e6]; omega)]
+        step as ⟨i6, hi6⟩
+        step as ⟨i7, hi7⟩
+        have hi7v : i7.val = gu.slot.val / params.rotation_period.val := by
+          rw [hi7, hi6, cast_u64_u32, hrpv]
+        have hqv : q.val = i.slot.val / params.rotation_period.val := by rw [hq, hi3v, hrpv]
+        apply Aeneas.Std.WP.spec_bind (Pₘ := fun mm : assign.Assignments => AssignAgrees mm
+          (if (reportsInput i g).slot / (paramsOf params).rotationPeriod =
+              (guarantee gu).slot / (paramsOf params).rotationPeriod
+            then JAM.assignments (paramsOf params) (reportsInput i g)
+            else JAM.priorAssignments (paramsOf params) (reportsInput i g)))
+        · split
+          · rename_i hqq
+            have : (reportsInput i g).slot / (paramsOf params).rotationPeriod =
+                (guarantee gu).slot / (paramsOf params).rotationPeriod := by
+              rw [e4, e5, e6, ← hqv, ← hi7v, hqq]
+            simp only [WP.spec_ok, this, ↓reduceIte]; exact hcur
+          · rename_i hqq
+            have : ¬ (reportsInput i g).slot / (paramsOf params).rotationPeriod =
+                (guarantee gu).slot / (paramsOf params).rotationPeriod := by
+              rw [e4, e5, e6, ← hqv, ← hi7v]; intro e; exact hqq (UScalar.eq_of_val_eq e)
+            simp only [WP.spec_ok, this, ↓reduceIte]; exact hprior
+        intro mm hmm
+        step with guarantee_message_spec hinst hH gu.report hs hfit as ⟨msg, hmsg, hml⟩
+        have hsm : sbytes (alloc.vec.Vec.deref msg) = JAM.Xguarantee ++
+            (JAM.Blake2b.hash256 ⟨(workReport gu.report).encode.toArray⟩).toList := by
+          rw [← hmsg]; simp [alloc.vec.Vec.deref]
+        unfold check_credentials
+        apply WP.spec_mono (check_credentials_loop_spec einst c hE i g mm _ hmm gu.report
+          (alloc.vec.Vec.deref msg) _ hsm (by simp [alloc.vec.Vec.deref, hml])
+          (alloc.vec.Vec.deref gu.credential) (alloc.vec.Vec.new _) 0#usize (by simp) (by simp))
+        intro res hres
+        rw [hres]
+        have h0 : (0#usize : Usize).val = 0 := rfl
+        simp only [deref_val, h0, List.drop_zero]
+        have hnew : List.map octets32 (alloc.vec.Vec.new (Std.Array U8 32#usize)).val = [] := rfl
+        have hmap : ∀ (e : Except JAM.ReportsError (List (List UInt8))),
+            Except.map (fun x => [] ++ x) e = e := by intro e; cases e <;> rfl
+        rw [hnew, hmap]
+        rfl
+      · rename_i hb1
+        simp only [Bool.not_eq_true] at hb1
+        rw [hb1] at hb'
+        rw [hn _ (by rw [← hb']; simp)]; simp [keysRes, reportsError]
+    · rename_i h3
+      rw [hn _ (by simp only [UScalar.le_equiv, alloc.vec.Vec.len_val, vec_length] at h2 h3; rw [e3]; scalar_tac)]
+      simp [keysRes, reportsError]
+  · rename_i h2
+    rw [hn _ (by simp only [UScalar.le_equiv, alloc.vec.Vec.len_val, vec_length] at h2; rw [e3]; scalar_tac)]
+    simp [keysRes, reportsError]
+
 end Refines.JamReports
