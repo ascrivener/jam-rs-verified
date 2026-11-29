@@ -1,5 +1,5 @@
-//! Compares the page-based memory (`pmem::PMem`) with the sorted-map memory (`memory::Memory`) on a
-//! multi-megabyte image. Run with `cargo run --release -p jam-pvm --example mem_bench [MiB]`.
+//! Compares the PVM memory (`memory::Memory`, page-based) with the sorted-map memory it replaced
+//! (`sorted.rs`, a copy of the old `memory.rs`) on a multi-megabyte image. Run with `cargo run --release -p jam-pvm --example mem_bench [MiB]`.
 //!
 //! `empty()` (the cost of a fresh memory per invocation), then three workloads, each reported in ns
 //! per operation:
@@ -13,8 +13,10 @@
 //!
 //! The sorted-map memory runs fewer operations where it is slow; the per-operation figures compare.
 
-use jam_pvm::memory::{Access, MemCheck, Memory};
-use jam_pvm::pmem::{PMem, Perm};
+mod sorted;
+
+use jam_pvm::memory::{MemCheck, Memory as Paged, Perm};
+use sorted::{Access, Memory};
 use std::hint::black_box;
 use std::time::Instant;
 
@@ -45,7 +47,7 @@ fn main() {
     let empties = 1000;
     let t = Instant::now();
     for _ in 0..empties {
-        black_box(PMem::empty());
+        black_box(Paged::empty());
     }
     let p_empty = ns_per(t, empties);
     let t = Instant::now();
@@ -54,8 +56,8 @@ fn main() {
     }
     let m_empty = ns_per(t, empties);
 
-    // PMem
-    let mut p = PMem::empty();
+    // Page memory
+    let mut p = Paged::empty();
     let t = Instant::now();
     for k in 0..len {
         p.write(BASE + k, k as u8);

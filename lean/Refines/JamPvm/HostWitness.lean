@@ -6,8 +6,8 @@ import Refines.JamPvm.PsiM
 `NullHost` and `PanicHost` show that `HostRefines` and `GasNonIncreasing` can be met, but neither
 changes anything. `psi_h::CountingHost` (extracted from Rust) changes everything a handler may: it
 charges 10 gas (saturating at 0), sets φ₇ := h, writes octet 1 at address 0, and counts its calls in
-its context. It refines `countingHostFn` under `h64`, which the memory write needs (`write_spec`), so a
-memory-writing handler meets `HostRefines` only on a 64-bit target. Adapted from the Ψ_H/Ψ_M delta
+its context. It refines `countingHostFn` with no hypotheses (the memory write, `write_spec`, needs
+none). Adapted from the Ψ_H/Ψ_M delta
 audit's witness (finding m2). -/
 
 open Aeneas Aeneas.Std Result
@@ -29,8 +29,8 @@ theorem countingHostFn_gasNonIncreasing : countingHostFn.GasNonIncreasing := by
   rw [UInt64.toNat_ofNat']
   omega
 
-/-- The Rust `CountingHost` refines `countingHostFn`, given `h64` (needed by the memory write). -/
-theorem counting_host_refines (h64 : 2 ^ 32 < Usize.max) :
+/-- The Rust `CountingHost` refines `countingHostFn`. -/
+theorem counting_host_refines :
     HostRefines psi_h.CountingHost.Insts.Jam_pvmPsi_hHost countingHostFn := by
   intro x h g regs mem hinv
   simp only [psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call]
@@ -40,7 +40,7 @@ theorem counting_host_refines (h64 : 2 ^ 32 < Usize.max) :
     · simp only [WP.spec_ok]; scalar_tac
   step with hu as ⟨g', hg'⟩
   step with regs_set_spec as ⟨r, hr⟩
-  step with write_spec mem 0#u32 1#u8 hinv h64 as ⟨m', hm', hmw⟩
+  step with write_spec mem 0#u32 1#u8 hinv as ⟨m', hm', hmw⟩
   simp only [lift, Std.bind_ok]
   simp only [WP.spec_ok, hostStatusOf, countingHostFn]
   refine ⟨trivial, ?_, trivial, ?_, ?_, hm'⟩
@@ -62,7 +62,7 @@ theorem psi_h_counting (p : Slice U8) (i : Usize) (gas : U64) (regs : Std.Array 
       memoryOf r.2.2.1 = (psiHOf countingHostFn p i gas regs mem x).mem ∧
       r.2.2.2 = (psiHOf countingHostFn p i gas regs mem x).ctx ∧
       MemInv r.2.2.1 ⦄ :=
-  psi_h_spec _ _ countingHostFn_gasNonIncreasing (counting_host_refines h64) p i gas regs mem x h64
+  psi_h_spec _ _ countingHostFn_gasNonIncreasing counting_host_refines p i gas regs mem x h64
     hinv
 
 /-- `psi_m_spec` applied to `CountingHost`: only `h64` remains. -/
@@ -72,6 +72,6 @@ theorem psi_m_counting (b a : Slice U8) (i : Usize) (gas : U64) (x : psi_h.Count
       r.1.1.val = (psiMOf countingHostFn b i gas a x).1 ∧
       invOutputOf r.1.2 = (psiMOf countingHostFn b i gas a x).2.1 ∧
       r.2 = (psiMOf countingHostFn b i gas a x).2.2 ⦄ :=
-  psi_m_spec _ _ countingHostFn_gasNonIncreasing (counting_host_refines h64) b a i gas x h64
+  psi_m_spec _ _ countingHostFn_gasNonIncreasing counting_host_refines b a i gas x h64
 
 end Refines.JamPvm

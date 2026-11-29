@@ -14,7 +14,7 @@ use super::{hex, Lcg};
 use jam_pvm::alu;
 use jam_pvm::control;
 use jam_pvm::exec::Status;
-use jam_pvm::memory::{Access, Memory};
+use jam_pvm::memory::{Memory, Perm};
 use jam_pvm::program::Program;
 use jam_pvm::decode;
 use jam_pvm::instr::{self, Instr};
@@ -419,7 +419,8 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     // every exit (☇ from invalid blobs and jumps, ∎ via the halt address, ħ, ∞ at block boundaries,
     // page faults at page edges), plus corrupted blobs. `pages` is `page:r|w` comma-separated (`-` for
     // none); `out` is `status:pc:gas:charged:regs:probes`, `probes` the octets at PROBES afterwards.
-    for _ in 0..(n / 2).max(200) {
+    let psi_count = if crate::full_scale() { (n / 2).max(200) } else { (n * 3 / 40).max(200) };
+    for _ in 0..psi_count {
         let p = psi_blob(rng);
         let i = if rng.next() % 8 == 0 { (rng.next() % 40) as usize } else { 0 };
         let gas = match rng.next() % 4 {
@@ -442,11 +443,11 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             match rng.next() % 3 {
                 0 => {}
                 1 => {
-                    mem.set_page(pg, Access::Read);
+                    mem.set_page(pg * 4096, Perm::Read);
                     pages.push(format!("{pg}:r"));
                 }
                 _ => {
-                    mem.set_page(pg, Access::Write);
+                    mem.set_page(pg * 4096, Perm::Write);
                     pages.push(format!("{pg}:w"));
                 }
             }
@@ -478,7 +479,8 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     // Ψ_M with the null handler: `psim blob i gas args out`, `blob` a standard program blob around
     // a Ψ test blob (random data sections, heap, stack and metadata; sometimes corrupted), `out`
     // `u:O`, `u:P` or `u:K<hex>` (`-` for no octets).
-    for _ in 0..(n / 10).max(100) {
+    let psim_count = if crate::full_scale() { (n / 10).max(100) } else { (n * 3 / 200).max(100) };
+    for _ in 0..psim_count {
         let p = psi_blob(rng);
         let mut b = Vec::new();
         let meta = (rng.next() % 3) as usize;

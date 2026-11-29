@@ -230,5 +230,5 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             writeln!(w, "pvm_deblob {} {i} {r}", hex(&p))?;
         }
     }
-    std_cases(w, rng, n / 40)
+    std_cases(w, rng, if crate::full_scale() { n / 40 } else { n / 200 })
 }

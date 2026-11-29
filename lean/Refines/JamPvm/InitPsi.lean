@@ -32,7 +32,7 @@ theorem psi_standard_init (b a : Slice U8) (h64 : 2 ^ 32 < Usize.max)
         charged (regsOf t.2.1) (memoryOf t.2.2)).regs ∧
       memoryOf r.2.2 = (PVM.psi (byteArray (alloc.vec.Vec.deref t.1)) i.val (UInt64.ofNat gas.val)
         charged (regsOf t.2.1) (memoryOf t.2.2)).mem ⦄ := by
-  have hY := Refines.JamPvmInit.standard_init_spec b a h64
+  have hY := Refines.JamPvmInit.standard_init_spec b a
   rw [ht, WP.spec_ok] at hY
   obtain ⟨hEq, hInv⟩ := hY
   refine ⟨hEq.symm, ?_⟩

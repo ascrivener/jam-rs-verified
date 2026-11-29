@@ -121,7 +121,7 @@ theorem psi_m_spec {H : Type} (inst : psi_h.Host H) (f : PVM.HostFn H)
   unfold psi_m.psi_m
   simp only [psiMOf]
   rw [Spec.Pvm.PsiM.psiM_eq]
-  step with Refines.JamPvmInit.standard_init_spec b a h64 as ⟨o, ho, hinv⟩
+  step with Refines.JamPvmInit.standard_init_spec b a as ⟨o, ho, hinv⟩
   cases o with
   | none =>
     rw [← ho]

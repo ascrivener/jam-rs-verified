@@ -201,14 +201,14 @@ def runCase (ws : List String) : Option Bool :=
     let rl ← (rs.splitOn ",").mapM (fun t => do pure (⟨BitVec.ofNat 64 (← t.toNat?)⟩ : U64))
     let regs : Std.Array U64 13#usize ←
       if h : rl.length = (13#usize).val then pure (Array.make 13#usize rl h) else none
-    let ps : List (Nat × jam_pvm.memory.Access) ← if pages == "-" then pure [] else
+    let ps : List (Nat × jam_pvm.memory.Perm) ← if pages == "-" then pure [] else
       (pages.splitOn ",").mapM fun t => do
         match t.splitOn ":" with
         | [pg, "r"] => pure ((← pg.toNat?), .Read)
         | [pg, "w"] => pure ((← pg.toNat?), .Write)
         | _ => none
     let mem ← ps.foldlM (fun m (pg, acc) =>
-      okVal (jam_pvm.memory.Memory.set_page m ⟨BitVec.ofNat 32 pg⟩ acc)) (← okVal jam_pvm.memory.Memory.empty)
+      okVal (jam_pvm.memory.Memory.set_page m ⟨BitVec.ofNat 32 (pg * 4096)⟩ acc)) (← okVal jam_pvm.memory.Memory.empty)
     let ((s, pc, g, c), r, m) ← okVal (jam_pvm.exec.psi p i gas (ch == "1") regs mem)
     let st := match s with
       | .Cont => "C" | .Halt => "H" | .Panic => "P" | .Oog => "O"

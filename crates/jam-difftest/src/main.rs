@@ -9,6 +9,11 @@
 //! standard-library models).
 //!
 //! Usage: `cargo run -p jam-difftest -- [N]` (N random cases per function, default 20000).
+//!
+//! The memory-heavy PVM tags (`psi`, `psim`, `pvm_std`, `pvm_xmem`) run fewer cases than N suggests,
+//! because each memory write rebuilds a 4096-entry page in the generated Lean, which is a list (see
+//! `docs/jam-pvm.md`). `DIFFTEST_SCALE=full` restores their full counts; the nightly
+//! `difftest-full` workflow runs that way.
 
 //!
 //! Each crate's cases live in their own module (`src/<crate>.rs`, checked by
@@ -19,7 +24,6 @@ mod collections;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
-mod pvm_pmem;
 mod pvm_gas;
 mod pvm_exec_mem;
 mod shuffle;
@@ -27,6 +31,11 @@ mod trie;
 
 use std::fmt::Write as _;
 use std::io::{self, BufWriter, Write};
+
+/// Whether `DIFFTEST_SCALE=full` is set: the memory-heavy tags run their full case counts.
+fn full_scale() -> bool {
+    std::env::var("DIFFTEST_SCALE").map_or(false, |v| v == "full")
+}
 
 /// A fixed-seed 64-bit LCG (Knuth's MMIX constants), so the cases are reproducible.
 struct Lcg(u64);
@@ -63,12 +72,11 @@ fn main() -> io::Result<()> {
     codec::cases(&mut w, &mut rng, n)?;
     shuffle::cases(&mut w, &mut rng, n)?;
     pvm::cases(&mut w, &mut rng, n)?;
-    pvm_memory::cases(&mut w, &mut rng, n)?;
     pvm_blob::cases(&mut w, &mut rng, n)?;
     pvm_gas::cases(&mut w, &mut rng, n)?;
     pvm_exec_mem::cases(&mut w, &mut rng, n)?;
     trie::cases(&mut w, &mut rng, n)?;
     collections::cases(&mut w, &mut rng, n)?;
-    pvm_pmem::cases(&mut w, &mut rng, n)?;
+    pvm_memory::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
