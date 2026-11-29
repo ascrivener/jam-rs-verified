@@ -110,4 +110,14 @@ theorem instrCost_injective : Function.Injective instrCost := by
   obtain ⟨rfl, rfl, h3⟩ := h
   rw [units_injective h3]
 
+/-- A transition's outcome as jam-lean's `SimState ⊕ SimState` (`Continue` is `inl`, `Done` is `inr`). -/
+def step : jam_pvm.gas.Step → PVM.SimState ⊕ PVM.SimState
+  | .Continue x => .inl (simState x)
+  | .Done x => .inr (simState x)
+
+theorem step_injective : Function.Injective step := by
+  intro a b h
+  cases a <;> cases b <;> simp only [step, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq] at h <;>
+    rw [simState_injective h]
+
 end Bridge.Pvm.Gas

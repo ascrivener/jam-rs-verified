@@ -3,10 +3,11 @@
 //! Lines: `cost_row op out`, where `out` is `-` for none, else the seven cells comma-separated, a
 //! cell being `C<n>`, `O<a>:<b>`, `S<a>:<b>`, `M` or `B`; and `instr_cost code mask i out`, where
 //! `code` is hex and `mask` a string of `0`/`1` (`-` for empty), and `out` is `-` for none, else
-//! cycles, decode slots and the five unit counts, comma-separated.
+//! cycles, decode slots and the five unit counts, comma-separated; `block_cost code mask i out`, where
+//! `out` is `block_cost_opt` (`-` for none) then `block_cost`, comma-separated.
 
 use super::{hex, Lcg};
-use jam_pvm::gas::{cost_row, instr_cost, CostExpr};
+use jam_pvm::gas::{block_cost, block_cost_opt, cost_row, instr_cost, CostExpr};
 use jam_pvm::program::Program;
 use std::io::{self, Write};
 
@@ -66,6 +67,10 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             }
         };
         writeln!(w, "instr_cost {} {} {i} {out}", hex(&code), bits(&mask))?;
+        if rng.next() % 8 == 0 {
+            let opt = block_cost_opt(&prog, i).map_or("-".to_string(), |c| c.to_string());
+            writeln!(w, "block_cost {} {} {i} {opt},{}", hex(&code), bits(&mask), block_cost(&prog, i))?;
+        }
     }
     Ok(())
 }
