@@ -1,10 +1,12 @@
 import Refines
+import Recomp
 
 /-! The axiom check (CLAUDE.md, "Axioms").
 
-1. **Coverage.** Every `.lean` file under `Refines/`, `Spec/` and `Bridge/` must be loaded, i.e.
-   imported (directly or not) by `Refines.lean`, which lists one module per crate. A file missing
-   from the import graph would otherwise escape the check.
+1. **Coverage.** Every `.lean` file under `Refines/`, `Spec/`, `Bridge/` and `Recomp/` must be
+   loaded, i.e. imported (directly or not) by `Refines.lean`, which lists one module per crate, or
+   by `Recomp.lean`, the recompiler core. A file missing from the import graph would otherwise
+   escape the check.
 2. **Axioms.** Every theorem declared in those modules may depend only on `propext`,
    `Classical.choice` and `Quot.sound`. In particular no `sorryAx`, no `Lean.ofReduceBool` (the
    axiom behind kernel-skipping evaluation) and none of Aeneas's library axioms.
@@ -27,7 +29,7 @@ partial def leanModulesUnder (dir : System.FilePath) : IO (Array Name) := do
   return out
 
 /-- The layers whose modules are checked. -/
-def checkedLayers : List Name := [`Refines, `Spec, `Bridge]
+def checkedLayers : List Name := [`Refines, `Spec, `Bridge, `Recomp]
 
 syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
 
@@ -38,7 +40,7 @@ syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
   for layer in checkedLayers do
     for m in ← leanModulesUnder (System.FilePath.mk layer.toString) do
       unless loaded.contains m do
-        logError m!"module {m} is not imported by Refines.lean, so the axiom check would miss it"
+        logError m!"module {m} is not imported by Refines.lean or Recomp.lean, so the axiom check would miss it"
   -- 2. Axioms.
   let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
   let mut checked : Nat := 0
