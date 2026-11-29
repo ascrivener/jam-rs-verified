@@ -2304,6 +2304,2380 @@ def exec.Status.Insts.CoreCmpEq : core.cmp.Eq exec.Status := {
   assert_fields_are_eq := exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreCloneClone.clone
+  (self : gas.CostExpr) : Result gas.CostExpr := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreCloneClone : core.clone.Clone gas.CostExpr := {
+  clone := gas.CostExpr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:16-5:20 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreMarkerCopy : core.marker.Copy gas.CostExpr := {
+  cloneInst := gas.CostExpr.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::StructuralPartialEq for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq gas.CostExpr := {
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostExpr> for jam_pvm::gas::CostExpr}::eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq
+  (self : gas.CostExpr) (other : gas.CostExpr) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | gas.CostExpr.Const __self_0 =>
+      match other with
+      | gas.CostExpr.Const __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+      | gas.CostExpr.Overlap _ _ => ok true
+      | gas.CostExpr.OverlapShift _ _ => ok true
+      | gas.CostExpr.Memory => ok true
+      | gas.CostExpr.Branch => ok true
+    | gas.CostExpr.Overlap __self_0 __self_1 =>
+      match other with
+      | gas.CostExpr.Const _ => ok true
+      | gas.CostExpr.Overlap __arg1_0 __arg1_1 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+        if b
+        then lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
+        else ok false
+      | gas.CostExpr.OverlapShift _ _ => ok true
+      | gas.CostExpr.Memory => ok true
+      | gas.CostExpr.Branch => ok true
+    | gas.CostExpr.OverlapShift __self_0 __self_1 =>
+      match other with
+      | gas.CostExpr.Const _ => ok true
+      | gas.CostExpr.Overlap _ _ => ok true
+      | gas.CostExpr.OverlapShift __arg1_0 __arg1_1 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+        if b
+        then lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
+        else ok false
+      | gas.CostExpr.Memory => ok true
+      | gas.CostExpr.Branch => ok true
+    | gas.CostExpr.Memory => ok true
+    | gas.CostExpr.Branch => ok true
+  else ok false
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostExpr> for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreCmpPartialEqCostExpr : core.cmp.PartialEq
+  gas.CostExpr gas.CostExpr := {
+  eq := gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostExpr}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:33-5:35
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : gas.CostExpr) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:33-5:35 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreCmpEq : core.cmp.Eq gas.CostExpr := {
+  partialEqInst := gas.CostExpr.Insts.CoreCmpPartialEqCostExpr
+  assert_fields_are_eq := gas.CostExpr.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostExpr}::fmt]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:37-5:42
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreFmtDebug.fmt
+  (self : gas.CostExpr) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | gas.CostExpr.Const __self_0 =>
+    let __self_01 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_0
+    core.fmt.Formatter.debug_struct_field1_finish f (toStr "Const") __self_01
+  | gas.CostExpr.Overlap __self_0 __self_1 =>
+    let __self_01 := Dyn.mk _ core.fmt.DebugU64 __self_0
+    let __self_11 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_1
+    core.fmt.Formatter.debug_struct_field2_finish f (toStr "Overlap") __self_01
+      __self_11
+  | gas.CostExpr.OverlapShift __self_0 __self_1 =>
+    let __self_01 := Dyn.mk _ core.fmt.DebugU64 __self_0
+    let __self_11 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_1
+    core.fmt.Formatter.debug_struct_field2_finish f (toStr "OverlapShift")
+      __self_01 __self_11
+  | gas.CostExpr.Memory => core.fmt.Formatter.write_str f (toStr "Memory")
+  | gas.CostExpr.Branch => core.fmt.Formatter.write_str f (toStr "Branch")
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:37-5:42 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreFmtDebug : core.fmt.Debug gas.CostExpr := {
+  fmt := gas.CostExpr.Insts.CoreFmtDebug.fmt
+}
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostRow}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:9-22:14
+    Visibility: public -/
+def gas.CostRow.Insts.CoreCloneClone.clone
+  (self : gas.CostRow) : Result gas.CostRow := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:9-22:14 -/
+@[reducible]
+def gas.CostRow.Insts.CoreCloneClone : core.clone.Clone gas.CostRow := {
+  clone := gas.CostRow.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:16-22:20 -/
+@[reducible]
+def gas.CostRow.Insts.CoreMarkerCopy : core.marker.Copy gas.CostRow := {
+  cloneInst := gas.CostRow.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::StructuralPartialEq for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31 -/
+@[reducible]
+def gas.CostRow.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq gas.CostRow := {
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostRow> for jam_pvm::gas::CostRow}::eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31
+    Visibility: public -/
+def gas.CostRow.Insts.CoreCmpPartialEqCostRow.eq
+  (self : gas.CostRow) (other : gas.CostRow) : Result Bool := do
+  let b ←
+    gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.cycles other.cycles
+  if b
+  then
+    let b1 ←
+      gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.decode_slots
+        other.decode_slots
+    if b1
+    then
+      let b2 ←
+        gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.alu other.alu
+      if b2
+      then
+        let b3 ←
+          gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.load other.load
+        if b3
+        then
+          let b4 ←
+            gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.store
+              other.store
+          if b4
+          then
+            let b5 ←
+              gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.mul other.mul
+            if b5
+            then
+              gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.div other.div
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostRow> for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31 -/
+@[reducible]
+def gas.CostRow.Insts.CoreCmpPartialEqCostRow : core.cmp.PartialEq gas.CostRow
+  gas.CostRow := {
+  eq := gas.CostRow.Insts.CoreCmpPartialEqCostRow.eq
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostRow}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:33-22:35
+    Visibility: public -/
+def gas.CostRow.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : gas.CostRow) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:33-22:35 -/
+@[reducible]
+def gas.CostRow.Insts.CoreCmpEq : core.cmp.Eq gas.CostRow := {
+  partialEqInst := gas.CostRow.Insts.CoreCmpPartialEqCostRow
+  assert_fields_are_eq := gas.CostRow.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostRow}::fmt]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:37-22:42
+    Visibility: public -/
+def gas.CostRow.Insts.CoreFmtDebug.fmt
+  (self : gas.CostRow) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.cycles
+  let dyn1 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.decode_slots
+  let dyn2 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.alu
+  let dyn3 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.load
+  let dyn4 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.store
+  let dyn5 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.mul
+  let dyn6 :=
+    Dyn.mk _ (core.fmt.DebugShared gas.CostExpr.Insts.CoreFmtDebug) self.div
+  let s :=
+    Array.to_slice
+      (Array.make 7#usize [ dyn, dyn1, dyn2, dyn3, dyn4, dyn5, dyn6 ])
+  core.fmt.Formatter.debug_struct_fields_finish f (toStr
+    "CostRow cycles decode_slots alu load store mul div") s
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:37-22:42 -/
+@[reducible]
+def gas.CostRow.Insts.CoreFmtDebug : core.fmt.Debug gas.CostRow := {
+  fmt := gas.CostRow.Insts.CoreFmtDebug.fmt
+}
+
+/-- [jam_pvm::gas::cost_row]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 45:0-188:1
+    Visibility: public -/
+def gas.cost_row (op : Std.U8) : Result (Option gas.CostRow) := do
+  match op with
+  | 0#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 1#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 2#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 40#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 10#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 100#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 20#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 2#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 30#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 31#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 32#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 33#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 40#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 15#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 50#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 22#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 51#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 52#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 53#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 54#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 55#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 56#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 57#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 58#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 59#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 60#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 61#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 62#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 70#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 71#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 72#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 73#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 80#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 15#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 81#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 82#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 83#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 84#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 85#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 86#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 87#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 88#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 89#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 90#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 100#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 0#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 101#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 102#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 103#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 104#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 105#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 2#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 106#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 2#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 107#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 108#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 109#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 110#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 120#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 121#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 122#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 123#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 25#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 1#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 124#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 125#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 126#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 127#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 128#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 129#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 130#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Memory,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 1#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 131#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 132#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 133#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 134#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 135#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 4#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 136#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 137#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 138#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 139#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 140#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 141#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 142#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 143#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 144#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 145#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 146#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 147#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 148#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 149#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 150#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 151#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 152#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 153#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 154#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 155#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 156#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 157#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 158#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 159#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 160#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 161#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 170#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 171#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 172#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 173#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 174#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 175#uscalar =>
+    ok (some
+      {
+        cycles := gas.CostExpr.Branch,
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 180#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 22#u64),
+        decode_slots := (gas.CostExpr.Const 1#u64),
+        alu := (gas.CostExpr.Const 0#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 190#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 191#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 192#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 4#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 193#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 194#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 195#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 196#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 197#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 3#u64 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 198#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 3#u64 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 199#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 3#u64 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 200#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 201#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 202#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 203#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 204#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 205#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 206#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 60#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 1#u64)
+      })
+  | 207#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 208#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 209#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 210#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 211#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 212#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.Overlap 1#u64 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 213#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 4#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 214#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 4#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 215#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 6#u64),
+        decode_slots := (gas.CostExpr.Const 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 1#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 216#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 217#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 218#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 219#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 2#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 220#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 221#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 3#u64 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 222#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 1#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 223#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.OverlapShift 3#u64 4#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 224#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 225#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Const 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 226#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 2#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 227#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 228#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 229#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | 230#uscalar =>
+    ok (some
+      {
+        cycles := (gas.CostExpr.Const 3#u64),
+        decode_slots := (gas.CostExpr.Overlap 2#u64 3#u64),
+        alu := (gas.CostExpr.Const 1#u64),
+        load := (gas.CostExpr.Const 0#u64),
+        store := (gas.CostExpr.Const 0#u64),
+        mul := (gas.CostExpr.Const 0#u64),
+        div := (gas.CostExpr.Const 0#u64)
+      })
+  | _ => ok none
+
+/-- [jam_pvm::gas::reg_bit]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 194:0-210:1
+    Visibility: public -/
+def gas.reg_bit (r : instr.Reg) : Result Std.U16 := do
+  match r with
+  | instr.Reg.R0 => ok 1#u16
+  | instr.Reg.R1 => ok 2#u16
+  | instr.Reg.R2 => ok 4#u16
+  | instr.Reg.R3 => ok 8#u16
+  | instr.Reg.R4 => ok 16#u16
+  | instr.Reg.R5 => ok 32#u16
+  | instr.Reg.R6 => ok 64#u16
+  | instr.Reg.R7 => ok 128#u16
+  | instr.Reg.R8 => ok 256#u16
+  | instr.Reg.R9 => ok 512#u16
+  | instr.Reg.R10 => ok 1024#u16
+  | instr.Reg.R11 => ok 2048#u16
+  | instr.Reg.R12 => ok 4096#u16
+
+/-- [jam_pvm::gas::set1]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 213:0-215:1 -/
+def gas.set1 (a : instr.Reg) : Result Std.U16 := do
+  let i ← gas.reg_bit a
+  ok (0#u16 ||| i)
+
+/-- [jam_pvm::gas::set2]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 218:0-220:1 -/
+def gas.set2 (a : instr.Reg) (b : instr.Reg) : Result Std.U16 := do
+  let i ← gas.reg_bit a
+  let i1 ← lift (0#u16 ||| i)
+  let i2 ← gas.reg_bit b
+  ok (i1 ||| i2)
+
+/-- [jam_pvm::gas::set3]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 223:0-225:1 -/
+def gas.set3
+  (a : instr.Reg) (b : instr.Reg) (d : instr.Reg) : Result Std.U16 := do
+  let i ← gas.reg_bit a
+  let i1 ← lift (0#u16 ||| i)
+  let i2 ← gas.reg_bit b
+  let i3 ← lift (i1 ||| i2)
+  let i4 ← gas.reg_bit d
+  ok (i3 ||| i4)
+
+/-- [jam_pvm::gas::src]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 230:0-266:1
+    Visibility: public -/
+def gas.src (ins : instr.Instr) : Result Std.U16 := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok 0#u16
+  | instr.Instr.OneImm _ _ => ok 0#u16
+  | instr.Instr.RegExtImm _ _ _ => ok 0#u16
+  | instr.Instr.TwoImm _ _ _ => ok 0#u16
+  | instr.Instr.OneOffset _ _ => ok 0#u16
+  | instr.Instr.RegImm op a _ =>
+    match op with
+    | instr.RegImmOp.JumpInd => gas.set1 a
+    | instr.RegImmOp.LoadImm => ok 0#u16
+    | instr.RegImmOp.LoadU8 => ok 0#u16
+    | instr.RegImmOp.LoadI8 => ok 0#u16
+    | instr.RegImmOp.LoadU16 => ok 0#u16
+    | instr.RegImmOp.LoadI16 => ok 0#u16
+    | instr.RegImmOp.LoadU32 => ok 0#u16
+    | instr.RegImmOp.LoadI32 => ok 0#u16
+    | instr.RegImmOp.LoadU64 => ok 0#u16
+    | instr.RegImmOp.StoreU8 => gas.set1 a
+    | instr.RegImmOp.StoreU16 => gas.set1 a
+    | instr.RegImmOp.StoreU32 => gas.set1 a
+    | instr.RegImmOp.StoreU64 => gas.set1 a
+  | instr.Instr.RegTwoImm _ a _ _ => gas.set1 a
+  | instr.Instr.RegImmOffset op a _ _ =>
+    match op with
+    | instr.RegImmOffsetOp.LoadImmJump => ok 0#u16
+    | instr.RegImmOffsetOp.BranchEqImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchNeImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLtUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLeUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGeUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGtUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLtSImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLeSImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGeSImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGtSImm => gas.set1 a
+  | instr.Instr.TwoReg _ _ a => gas.set1 a
+  | instr.Instr.TwoRegImm op a b _ =>
+    match op with
+    | instr.TwoRegImmOp.StoreIndU8 => gas.set2 a b
+    | instr.TwoRegImmOp.StoreIndU16 => gas.set2 a b
+    | instr.TwoRegImmOp.StoreIndU32 => gas.set2 a b
+    | instr.TwoRegImmOp.StoreIndU64 => gas.set2 a b
+    | instr.TwoRegImmOp.LoadIndU8 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndI8 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndU16 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndI16 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndU32 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndI32 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndU64 => gas.set1 b
+    | instr.TwoRegImmOp.AddImm32 => gas.set1 b
+    | instr.TwoRegImmOp.AndImm => gas.set1 b
+    | instr.TwoRegImmOp.XorImm => gas.set1 b
+    | instr.TwoRegImmOp.OrImm => gas.set1 b
+    | instr.TwoRegImmOp.MulImm32 => gas.set1 b
+    | instr.TwoRegImmOp.SetLtUImm => gas.set1 b
+    | instr.TwoRegImmOp.SetLtSImm => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImm32 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImm32 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImm32 => gas.set1 b
+    | instr.TwoRegImmOp.NegAddImm32 => gas.set1 b
+    | instr.TwoRegImmOp.SetGtUImm => gas.set1 b
+    | instr.TwoRegImmOp.SetGtSImm => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImmAlt32 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImmAlt32 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImmAlt32 => gas.set1 b
+    | instr.TwoRegImmOp.CmovIzImm => gas.set2 a b
+    | instr.TwoRegImmOp.CmovNzImm => gas.set2 a b
+    | instr.TwoRegImmOp.AddImm64 => gas.set1 b
+    | instr.TwoRegImmOp.MulImm64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImm64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImm64 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImm64 => gas.set1 b
+    | instr.TwoRegImmOp.NegAddImm64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImmAlt64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImmAlt64 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImmAlt64 => gas.set1 b
+    | instr.TwoRegImmOp.RotR64Imm => gas.set1 b
+    | instr.TwoRegImmOp.RotR64ImmAlt => gas.set1 b
+    | instr.TwoRegImmOp.RotR32Imm => gas.set1 b
+    | instr.TwoRegImmOp.RotR32ImmAlt => gas.set1 b
+  | instr.Instr.TwoRegOffset _ a b _ => gas.set2 a b
+  | instr.Instr.TwoRegTwoImm _ _ b _ _ => gas.set1 b
+  | instr.Instr.ThreeReg op a b d =>
+    match op with
+    | instr.ThreeRegOp.Add32 => gas.set2 a b
+    | instr.ThreeRegOp.Sub32 => gas.set2 a b
+    | instr.ThreeRegOp.Mul32 => gas.set2 a b
+    | instr.ThreeRegOp.DivU32 => gas.set2 a b
+    | instr.ThreeRegOp.DivS32 => gas.set2 a b
+    | instr.ThreeRegOp.RemU32 => gas.set2 a b
+    | instr.ThreeRegOp.RemS32 => gas.set2 a b
+    | instr.ThreeRegOp.ShloL32 => gas.set2 a b
+    | instr.ThreeRegOp.ShloR32 => gas.set2 a b
+    | instr.ThreeRegOp.SharR32 => gas.set2 a b
+    | instr.ThreeRegOp.Add64 => gas.set2 a b
+    | instr.ThreeRegOp.Sub64 => gas.set2 a b
+    | instr.ThreeRegOp.Mul64 => gas.set2 a b
+    | instr.ThreeRegOp.DivU64 => gas.set2 a b
+    | instr.ThreeRegOp.DivS64 => gas.set2 a b
+    | instr.ThreeRegOp.RemU64 => gas.set2 a b
+    | instr.ThreeRegOp.RemS64 => gas.set2 a b
+    | instr.ThreeRegOp.ShloL64 => gas.set2 a b
+    | instr.ThreeRegOp.ShloR64 => gas.set2 a b
+    | instr.ThreeRegOp.SharR64 => gas.set2 a b
+    | instr.ThreeRegOp.And => gas.set2 a b
+    | instr.ThreeRegOp.Xor => gas.set2 a b
+    | instr.ThreeRegOp.Or => gas.set2 a b
+    | instr.ThreeRegOp.MulUpperSS => gas.set2 a b
+    | instr.ThreeRegOp.MulUpperUU => gas.set2 a b
+    | instr.ThreeRegOp.MulUpperSU => gas.set2 a b
+    | instr.ThreeRegOp.SetLtU => gas.set2 a b
+    | instr.ThreeRegOp.SetLtS => gas.set2 a b
+    | instr.ThreeRegOp.CmovIz => gas.set3 a b d
+    | instr.ThreeRegOp.CmovNz => gas.set3 a b d
+    | instr.ThreeRegOp.RotL64 => gas.set2 a b
+    | instr.ThreeRegOp.RotL32 => gas.set2 a b
+    | instr.ThreeRegOp.RotR64 => gas.set2 a b
+    | instr.ThreeRegOp.RotR32 => gas.set2 a b
+    | instr.ThreeRegOp.AndInv => gas.set2 a b
+    | instr.ThreeRegOp.OrInv => gas.set2 a b
+    | instr.ThreeRegOp.Xnor => gas.set2 a b
+    | instr.ThreeRegOp.Max => gas.set2 a b
+    | instr.ThreeRegOp.MaxU => gas.set2 a b
+    | instr.ThreeRegOp.Min => gas.set2 a b
+    | instr.ThreeRegOp.MinU => gas.set2 a b
+
+/-- [jam_pvm::gas::dst]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 271:0-303:1
+    Visibility: public -/
+def gas.dst (ins : instr.Instr) : Result Std.U16 := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok 0#u16
+  | instr.Instr.OneImm _ _ => ok 0#u16
+  | instr.Instr.RegExtImm _ a _ => gas.set1 a
+  | instr.Instr.TwoImm _ _ _ => ok 0#u16
+  | instr.Instr.OneOffset _ _ => ok 0#u16
+  | instr.Instr.RegImm op a _ =>
+    match op with
+    | instr.RegImmOp.JumpInd => ok 0#u16
+    | instr.RegImmOp.LoadImm => gas.set1 a
+    | instr.RegImmOp.LoadU8 => gas.set1 a
+    | instr.RegImmOp.LoadI8 => gas.set1 a
+    | instr.RegImmOp.LoadU16 => gas.set1 a
+    | instr.RegImmOp.LoadI16 => gas.set1 a
+    | instr.RegImmOp.LoadU32 => gas.set1 a
+    | instr.RegImmOp.LoadI32 => gas.set1 a
+    | instr.RegImmOp.LoadU64 => gas.set1 a
+    | instr.RegImmOp.StoreU8 => ok 0#u16
+    | instr.RegImmOp.StoreU16 => ok 0#u16
+    | instr.RegImmOp.StoreU32 => ok 0#u16
+    | instr.RegImmOp.StoreU64 => ok 0#u16
+  | instr.Instr.RegTwoImm _ _ _ _ => ok 0#u16
+  | instr.Instr.RegImmOffset op a _ _ =>
+    match op with
+    | instr.RegImmOffsetOp.LoadImmJump => gas.set1 a
+    | instr.RegImmOffsetOp.BranchEqImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchNeImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLtUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLeUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGeUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGtUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLtSImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLeSImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGeSImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGtSImm => ok 0#u16
+  | instr.Instr.TwoReg _ d _ => gas.set1 d
+  | instr.Instr.TwoRegImm op a _ _ =>
+    match op with
+    | instr.TwoRegImmOp.StoreIndU8 => ok 0#u16
+    | instr.TwoRegImmOp.StoreIndU16 => ok 0#u16
+    | instr.TwoRegImmOp.StoreIndU32 => ok 0#u16
+    | instr.TwoRegImmOp.StoreIndU64 => ok 0#u16
+    | instr.TwoRegImmOp.LoadIndU8 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndI8 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndU16 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndI16 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndU32 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndI32 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndU64 => gas.set1 a
+    | instr.TwoRegImmOp.AddImm32 => gas.set1 a
+    | instr.TwoRegImmOp.AndImm => gas.set1 a
+    | instr.TwoRegImmOp.XorImm => gas.set1 a
+    | instr.TwoRegImmOp.OrImm => gas.set1 a
+    | instr.TwoRegImmOp.MulImm32 => gas.set1 a
+    | instr.TwoRegImmOp.SetLtUImm => gas.set1 a
+    | instr.TwoRegImmOp.SetLtSImm => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImm32 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImm32 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImm32 => gas.set1 a
+    | instr.TwoRegImmOp.NegAddImm32 => gas.set1 a
+    | instr.TwoRegImmOp.SetGtUImm => gas.set1 a
+    | instr.TwoRegImmOp.SetGtSImm => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImmAlt32 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImmAlt32 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImmAlt32 => gas.set1 a
+    | instr.TwoRegImmOp.CmovIzImm => gas.set1 a
+    | instr.TwoRegImmOp.CmovNzImm => gas.set1 a
+    | instr.TwoRegImmOp.AddImm64 => gas.set1 a
+    | instr.TwoRegImmOp.MulImm64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImm64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImm64 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImm64 => gas.set1 a
+    | instr.TwoRegImmOp.NegAddImm64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImmAlt64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImmAlt64 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImmAlt64 => gas.set1 a
+    | instr.TwoRegImmOp.RotR64Imm => gas.set1 a
+    | instr.TwoRegImmOp.RotR64ImmAlt => gas.set1 a
+    | instr.TwoRegImmOp.RotR32Imm => gas.set1 a
+    | instr.TwoRegImmOp.RotR32ImmAlt => gas.set1 a
+  | instr.Instr.TwoRegOffset _ _ _ _ => ok 0#u16
+  | instr.Instr.TwoRegTwoImm _ a _ _ _ => gas.set1 a
+  | instr.Instr.ThreeReg _ _ _ d => gas.set1 d
+
+/-- [jam_pvm::gas::regs_ad]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 308:0-314:1
+    Visibility: public -/
+def gas.regs_ad
+  (ins : instr.Instr) : Result (Option (instr.Reg × instr.Reg)) := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok none
+  | instr.Instr.OneImm _ _ => ok none
+  | instr.Instr.RegExtImm _ _ _ => ok none
+  | instr.Instr.TwoImm _ _ _ => ok none
+  | instr.Instr.OneOffset _ _ => ok none
+  | instr.Instr.RegImm _ _ _ => ok none
+  | instr.Instr.RegTwoImm _ _ _ _ => ok none
+  | instr.Instr.RegImmOffset _ _ _ _ => ok none
+  | instr.Instr.TwoReg _ d a => ok (some (a, d))
+  | instr.Instr.TwoRegImm _ _ _ _ => ok none
+  | instr.Instr.TwoRegOffset _ _ _ _ => ok none
+  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | instr.Instr.ThreeReg _ a _ d => ok (some (a, d))
+
+/-- [jam_pvm::gas::branch_target]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 319:0-325:1
+    Visibility: public -/
+def gas.branch_target (ins : instr.Instr) : Result (Option Std.I128) := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok none
+  | instr.Instr.OneImm _ _ => ok none
+  | instr.Instr.RegExtImm _ _ _ => ok none
+  | instr.Instr.TwoImm _ _ _ => ok none
+  | instr.Instr.OneOffset _ _ => ok none
+  | instr.Instr.RegImm _ _ _ => ok none
+  | instr.Instr.RegTwoImm _ _ _ _ => ok none
+  | instr.Instr.RegImmOffset _ _ _ y => ok (some y)
+  | instr.Instr.TwoReg _ _ _ => ok none
+  | instr.Instr.TwoRegImm _ _ _ _ => ok none
+  | instr.Instr.TwoRegOffset _ _ _ x => ok (some x)
+  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | instr.Instr.ThreeReg _ _ _ _ => ok none
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::Units}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 332:9-332:14
+    Visibility: public -/
+def gas.Units.Insts.CoreCloneClone.clone
+  (self : gas.Units) : Result gas.Units := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::Units}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 332:9-332:14 -/
+@[reducible]
+def gas.Units.Insts.CoreCloneClone : core.clone.Clone gas.Units := {
+  clone := gas.Units.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::Units}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 332:16-332:20 -/
+@[reducible]
+def gas.Units.Insts.CoreMarkerCopy : core.marker.Copy gas.Units := {
+  cloneInst := gas.Units.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::gas::sat_sub]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 347:0-353:1 -/
+def gas.sat_sub (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if a >= b
+  then a - b
+  else ok 0#u64
+
+/-- [jam_pvm::gas::units_add]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 356:0-364:1
+    Visibility: public -/
+def gas.units_add (a : gas.Units) (b : gas.Units) : Result gas.Units := do
+  let i ← a.alu + b.alu
+  let i1 ← a.load + b.load
+  let i2 ← a.store + b.store
+  let i3 ← a.mul + b.mul
+  let i4 ← a.div + b.div
+  ok { alu := i, load := i1, store := i2, mul := i3, div := i4 }
+
+/-- [jam_pvm::gas::units_sub]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 367:0-375:1
+    Visibility: public -/
+def gas.units_sub (a : gas.Units) (b : gas.Units) : Result gas.Units := do
+  let i ← gas.sat_sub a.alu b.alu
+  let i1 ← gas.sat_sub a.load b.load
+  let i2 ← gas.sat_sub a.store b.store
+  let i3 ← gas.sat_sub a.mul b.mul
+  let i4 ← gas.sat_sub a.div b.div
+  ok { alu := i, load := i1, store := i2, mul := i3, div := i4 }
+
+/-- [jam_pvm::gas::units_le]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 378:0-380:1
+    Visibility: public -/
+def gas.units_le (a : gas.Units) (b : gas.Units) : Result Bool := do
+  if a.alu <= b.alu
+  then
+    if a.load <= b.load
+    then
+      if a.store <= b.store
+      then if a.mul <= b.mul
+           then ok (a.div <= b.div)
+           else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [jam_pvm::gas::units_zero]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 383:0-385:1
+    Visibility: public -/
+def gas.units_zero : Result gas.Units := do
+  ok
+    { alu := 0#u64, load := 0#u64, store := 0#u64, mul := 0#u64, div := 0#u64 }
+
+/-- [jam_pvm::gas::units_initial]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 388:0-390:1
+    Visibility: public -/
+def gas.units_initial : Result gas.Units := do
+  ok
+    { alu := 4#u64, load := 4#u64, store := 4#u64, mul := 1#u64, div := 1#u64 }
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::RobState}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 394:9-394:14
+    Visibility: public -/
+def gas.RobState.Insts.CoreCloneClone.clone
+  (self : gas.RobState) : Result gas.RobState := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::RobState}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 394:9-394:14 -/
+@[reducible]
+def gas.RobState.Insts.CoreCloneClone : core.clone.Clone gas.RobState := {
+  clone := gas.RobState.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::RobState}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 394:16-394:20 -/
+@[reducible]
+def gas.RobState.Insts.CoreMarkerCopy : core.marker.Copy gas.RobState := {
+  cloneInst := gas.RobState.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::gas::is_empty]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 409:0-414:1 -/
+def gas.is_empty (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok true
+
+/-- [jam_pvm::gas::sim_init]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 449:0-458:1
+    Visibility: public -/
+def gas.sim_init (i : Std.Usize) : Result gas.SimState := do
+  let u ← gas.units_initial
+  ok
+    {
+      pc := (some i),
+      cycle := 0#u64,
+      decode_slots := 4#u64,
+      start_slots := 5#u64,
+      units := u,
+      rob := (alloc.vec.Vec.new gas.RobEntry)
+    }
+
+/-- [jam_pvm::gas::live]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 466:4-471:5
+    Visibility: public -/
+@[rust_loop]
+def gas.live_loop
+  (x : gas.SimState) (n : Std.Usize) (j : Std.Usize) : Result Std.Usize := do
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let b ← gas.is_empty re.state
+    let n1 ← if b
+               then ok n
+               else n + 1#usize
+    let j1 ← j + 1#usize
+    gas.live_loop x n1 j1
+  else ok n
+partial_fixpoint
+
+/-- [jam_pvm::gas::live]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 463:0-473:1
+    Visibility: public -/
+@[reducible]
+def gas.live (x : gas.SimState) : Result Std.Usize := do
+  gas.live_loop x 0#usize 0#usize
+
+/-- [jam_pvm::gas::MEMORY_COST]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 484:0-484:32
+    Visibility: public -/
+@[global_simps, irreducible] def gas.MEMORY_COST : Std.U64 := 25#u64
+
+/-- [jam_pvm::gas::zeta_int]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 489:0-497:1
+    Visibility: public -/
+def gas.zeta_int (code : Slice Std.U8) (t : Std.I128) : Result Std.U8 := do
+  if t < 0#i128
+  then ok 0#u8
+  else
+    let i ← lift (IScalar.hcast .U128 t)
+    let i1 := Slice.len code
+    let i2 ← lift (UScalar.cast .U128 i1)
+    if i < i2
+    then let i3 ← lift (IScalar.hcast .Usize t)
+         Slice.index_usize code i3
+    else ok 0#u8
+
+/-- [jam_pvm::gas::cheap]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 500:0-502:1 -/
+def gas.cheap (n : Std.U8) : Result Bool := do
+  if n = 2#u8
+  then ok true
+  else ok (n = 0#u8)
+
+/-- [jam_pvm::gas::branch_cost]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 508:0-515:1
+    Visibility: public -/
+def gas.branch_cost
+  (prog : program.Program) (i : Std.Usize) (target : Std.I128) :
+  Result Std.U64
+  := do
+  let s ← operands.skip prog.mask i
+  let i1 ← 1#usize + s
+  let i2 ← operands.zeta prog.code i i1
+  let b ← gas.cheap i2
+  if b
+  then ok 1#u64
+  else
+    let i3 ← gas.zeta_int prog.code target
+    let b1 ← gas.cheap i3
+    if b1
+    then ok 1#u64
+    else ok 20#u64
+
+/-- [jam_pvm::gas::reg_eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 518:0-520:1 -/
+def gas.reg_eq (a : instr.Reg) (b : instr.Reg) : Result Bool := do
+  let i ← gas.reg_bit a
+  let i1 ← gas.reg_bit b
+  ok (i = i1)
+
+/-- [jam_pvm::gas::eval_cost]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 525:0-554:1
+    Visibility: public -/
+def gas.eval_cost
+  (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
+  (e : gas.CostExpr) :
+  Result Std.U64
+  := do
+  match e with
+  | gas.CostExpr.Const n => ok n
+  | gas.CostExpr.Overlap a b =>
+    let i1 ← gas.src ins
+    let i2 ← gas.dst ins
+    let i3 ← lift (i1 &&& i2)
+    if i3 != 0#u16
+    then ok a
+    else ok b
+  | gas.CostExpr.OverlapShift a b =>
+    let o ← gas.regs_ad ins
+    match o with
+    | none => ok b
+    | some p =>
+      let (ra, rd) := p
+      let b1 ← gas.reg_eq ra rd
+      if b1
+      then ok a
+      else ok b
+  | gas.CostExpr.Memory => ok gas.MEMORY_COST
+  | gas.CostExpr.Branch =>
+    let o ← gas.branch_target ins
+    match o with
+    | none => gas.branch_cost prog i (-1)#i128
+    | some t => gas.branch_cost prog i t
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 558:9-558:14
+    Visibility: public -/
+def gas.InstrCost.Insts.CoreCloneClone.clone
+  (self : gas.InstrCost) : Result gas.InstrCost := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 558:9-558:14 -/
+@[reducible]
+def gas.InstrCost.Insts.CoreCloneClone : core.clone.Clone gas.InstrCost := {
+  clone := gas.InstrCost.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::InstrCost}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 558:16-558:20 -/
+@[reducible]
+def gas.InstrCost.Insts.CoreMarkerCopy : core.marker.Copy gas.InstrCost := {
+  cloneInst := gas.InstrCost.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::gas::instr_cost]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 572:0-593:1
+    Visibility: public -/
+def gas.instr_cost
+  (prog : program.Program) (i : Std.Usize) :
+  Result (Option (instr.Instr × gas.InstrCost))
+  := do
+  let o ← decode.decode prog.code prog.mask i
+  match o with
+  | none => ok none
+  | some ins =>
+    let i1 ← operands.zeta prog.code i 0#usize
+    let o1 ← gas.cost_row i1
+    match o1 with
+    | none => ok none
+    | some row =>
+      let i2 ← gas.eval_cost prog i ins row.cycles
+      let i3 ← gas.eval_cost prog i ins row.decode_slots
+      let i4 ← gas.eval_cost prog i ins row.alu
+      let i5 ← gas.eval_cost prog i ins row.load
+      let i6 ← gas.eval_cost prog i ins row.store
+      let i7 ← gas.eval_cost prog i ins row.mul
+      let i8 ← gas.eval_cost prog i ins row.div
+      ok (some (ins,
+        {
+          cycles := i2,
+          decode_slots := i3,
+          units := { alu := i4, load := i5, store := i6, mul := i7, div := i8 }
+        }))
+
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 10:9-10:14
     Visibility: public -/

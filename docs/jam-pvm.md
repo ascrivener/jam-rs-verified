@@ -75,6 +75,24 @@ jam-lean's image: same opcode, the same registers (a Rust `Reg` has 13 variants,
 operand is in $\mathbb{N}_{13}$ by type; `Refines.JamPvm.reg_injective`), immediates equal mod $2^{64}$ and
 offsets equal as integers.
 
+**Gas** (`gas.rs`; GP §A.9–§A.10, jam-lean's `PVM.Gas`). Theorems are in `Refines.JamPvm.Gas`.
+
+| Rust (`jam_pvm::gas`) | jam-lean | Theorem |
+|---|---|---|
+| `cost_row` (139 rows, generated from jam-lean's table) | `PVM.costRow?` | `cost_row_spec` |
+| `src`, `dst` (register sets as 13-bit masks) | `Instr.src`, `Instr.dst` | `src_spec`, `dst_spec` |
+| `regs_ad`, `branch_target` | `Instr.regsAD?`, `Instr.branchTarget?` | `regs_ad_spec`, `branch_target_spec` |
+| `zeta_int`, `branch_cost` ($\mathfrak{b}$) | `Program.zetaInt`, `Program.branchCost` | `zeta_int_spec`, `branch_cost_spec` |
+| `eval_cost` (one table cell) | `Program.evalCost` | `eval_cost_spec` |
+| `instr_cost` ($(\check{c}, \check{d}, \check{x})$ of the instruction at $\imath$) | `Program.instrCost?` | `instr_cost_spec` |
+| bridges | lossless | `costExpr_injective`, `costRow_injective`, `regSet_injective`, `units_injective`, `instrCost_injective` (`Bridge.Pvm.Gas.*`) |
+
+`cost_row_spec` and `instr_cost_spec` have no hypotheses: for every opcode, and every program and
+index, the Rust returns without panicking and its value, read through the bridges, is jam-lean's.
+The table check is `Spec.Pvm.Gas.costRow?_eq_costTable` (kernel `decide` over all 256 opcodes), the
+only place jam-lean's table is unfolded. The block cost (`block_cost`, refining
+`Program.blockCost`) is not proved yet: the pipeline simulation it runs is the next step.
+
 **Hypotheses.**
 
 | Hypothesis | Carried by | Discharged by |
