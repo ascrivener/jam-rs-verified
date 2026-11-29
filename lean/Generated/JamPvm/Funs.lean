@@ -3036,6 +3036,446 @@ def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
   assert_fields_are_eq := instr.Instr.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
+/-- [jam_pvm::memory::PAGE_SIZE]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 11:0-11:32
+    Visibility: public -/
+@[global_simps, irreducible] def memory.PAGE_SIZE : Std.U32 := 4096#u32
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::new]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 21:4-23:5
+    Visibility: public -/
+def memory.SortedMap.new
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V) :
+  Result (memory.SortedMap V)
+  := do
+  ok { entries := (alloc.vec.Vec.new (Std.U32 × V)) }
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::len]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 26:4-28:5
+    Visibility: public -/
+def memory.SortedMap.len
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) :
+  Result Std.Usize
+  := do
+  ok (alloc.vec.Vec.len self.entries)
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::lower_bound]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 34:8-41:9 -/
+@[rust_loop]
+def memory.SortedMap.lower_bound_loop
+  {V : Type _} (v : alloc.vec.Vec (Std.U32 × V)) (k : Std.U32)
+  (lo : Std.Usize) (hi : Std.Usize) :
+  Result Std.Usize
+  := do
+  if lo < hi
+  then
+    let i ← hi - lo
+    let i1 ← i / 2#usize
+    let mid ← lo + i1
+    let (i2, _) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        V)) v mid
+    if i2 < k
+    then let lo1 ← mid + 1#usize
+         memory.SortedMap.lower_bound_loop v k lo1 hi
+    else memory.SortedMap.lower_bound_loop v k lo mid
+  else ok lo
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::lower_bound]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 31:4-43:5 -/
+def memory.SortedMap.lower_bound
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) (k : Std.U32) :
+  Result Std.Usize
+  := do
+  let hi := alloc.vec.Vec.len self.entries
+  memory.SortedMap.lower_bound_loop self.entries k 0#usize hi
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::get]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 46:4-53:5
+    Visibility: public -/
+def memory.SortedMap.get
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) (k : Std.U32) :
+  Result (Option V)
+  := do
+  let i ← memory.SortedMap.lower_bound coremarkerCopyInst self k
+  let i1 := alloc.vec.Vec.len self.entries
+  if i < i1
+  then
+    let (i2, t) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        V)) self.entries i
+    if i2 = k
+    then ok (some t)
+    else ok none
+  else ok none
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::insert]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 56:4-69:5
+    Visibility: public -/
+def memory.SortedMap.insert
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) (k : Std.U32) (v : V) :
+  Result (memory.SortedMap V)
+  := do
+  let i ← memory.SortedMap.lower_bound coremarkerCopyInst self k
+  let i1 := alloc.vec.Vec.len self.entries
+  if i < i1
+  then
+    let (i2, _) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        V)) self.entries i
+    if i2 = k
+    then
+      let ((i3, _), index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Std.U32
+          × V)) self.entries i
+      let v1 := index_mut_back (i3, v)
+      ok { entries := v1 }
+    else
+      let v1 ← alloc.vec.Vec.insert self.entries i (k, v)
+      ok { entries := v1 }
+  else let v1 ← alloc.vec.Vec.push self.entries (k, v)
+       ok { entries := v1 }
+
+/-- [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}::clone]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14
+    Visibility: public -/
+def memory.Access.Insts.CoreCloneClone.clone
+  (self : memory.Access) : Result memory.Access := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14 -/
+@[reducible]
+def memory.Access.Insts.CoreCloneClone : core.clone.Clone memory.Access := {
+  clone := memory.Access.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::marker::Copy for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:16-74:20 -/
+@[reducible]
+def memory.Access.Insts.CoreMarkerCopy : core.marker.Copy memory.Access := {
+  cloneInst := memory.Access.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::marker::StructuralPartialEq for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:22-74:31 -/
+@[reducible]
+def memory.Access.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq memory.Access := {
+}
+
+/-- [jam_pvm::memory::{impl core::cmp::PartialEq<jam_pvm::memory::Access> for jam_pvm::memory::Access}::eq]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:22-74:31
+    Visibility: public -/
+def memory.Access.Insts.CoreCmpPartialEqAccess.eq
+  (self : memory.Access) (other : memory.Access) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::cmp::PartialEq<jam_pvm::memory::Access> for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:22-74:31 -/
+@[reducible]
+def memory.Access.Insts.CoreCmpPartialEqAccess : core.cmp.PartialEq
+  memory.Access memory.Access := {
+  eq := memory.Access.Insts.CoreCmpPartialEqAccess.eq
+}
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::cmp::Eq for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:33-74:35 -/
+@[reducible]
+impl_def memory.Access.Insts.CoreCmpEq : core.cmp.Eq memory.Access := {
+  partialEqInst := memory.Access.Insts.CoreCmpPartialEqAccess
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    memory.Access.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::MemCheck}::clone]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:9-88:14
+    Visibility: public -/
+def memory.MemCheck.Insts.CoreCloneClone.clone
+  (self : memory.MemCheck) : Result memory.MemCheck := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::MemCheck}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:9-88:14 -/
+@[reducible]
+def memory.MemCheck.Insts.CoreCloneClone : core.clone.Clone memory.MemCheck
+  := {
+  clone := memory.MemCheck.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::marker::Copy for jam_pvm::memory::MemCheck}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:16-88:20 -/
+@[reducible]
+def memory.MemCheck.Insts.CoreMarkerCopy : core.marker.Copy memory.MemCheck
+  := {
+  cloneInst := memory.MemCheck.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::marker::StructuralPartialEq for jam_pvm::memory::MemCheck}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:22-88:31 -/
+@[reducible]
+def memory.MemCheck.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq memory.MemCheck := {
+}
+
+/-- [jam_pvm::memory::{impl core::cmp::PartialEq<jam_pvm::memory::MemCheck> for jam_pvm::memory::MemCheck}::eq]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:22-88:31
+    Visibility: public -/
+def memory.MemCheck.Insts.CoreCmpPartialEqMemCheck.eq
+  (self : memory.MemCheck) (other : memory.MemCheck) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | memory.MemCheck.Ok => ok true
+    | memory.MemCheck.Panic => ok true
+    | memory.MemCheck.Fault __self_0 =>
+      match other with
+      | memory.MemCheck.Ok => ok true
+      | memory.MemCheck.Panic => ok true
+      | memory.MemCheck.Fault __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+  else ok false
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::cmp::PartialEq<jam_pvm::memory::MemCheck> for jam_pvm::memory::MemCheck}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:22-88:31 -/
+@[reducible]
+def memory.MemCheck.Insts.CoreCmpPartialEqMemCheck : core.cmp.PartialEq
+  memory.MemCheck memory.MemCheck := {
+  eq := memory.MemCheck.Insts.CoreCmpPartialEqMemCheck.eq
+}
+
+/-- [jam_pvm::memory::{impl core::cmp::Eq for jam_pvm::memory::MemCheck}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:33-88:35
+    Visibility: public -/
+def memory.MemCheck.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : memory.MemCheck) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::cmp::Eq for jam_pvm::memory::MemCheck}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 88:33-88:35 -/
+@[reducible]
+def memory.MemCheck.Insts.CoreCmpEq : core.cmp.Eq memory.MemCheck := {
+  partialEqInst := memory.MemCheck.Insts.CoreCmpPartialEqMemCheck
+  assert_fields_are_eq := memory.MemCheck.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::empty]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 99:4-101:5
+    Visibility: public -/
+def memory.Memory.empty : Result memory.Memory := do
+  let sm ← memory.SortedMap.new core.marker.CopyU8
+  let sm1 ← memory.SortedMap.new memory.Access.Insts.CoreMarkerCopy
+  ok { bytes := sm, pages := sm1 }
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 106:4-111:5
+    Visibility: public -/
+def memory.Memory.read
+  (self : memory.Memory) (a : Std.U32) : Result Std.U8 := do
+  let o ← memory.SortedMap.get core.marker.CopyU8 self.bytes a
+  match o with
+  | none => ok 0#u8
+  | some v => ok v
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::write]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 116:4-118:5
+    Visibility: public -/
+def memory.Memory.write
+  (self : memory.Memory) (a : Std.U32) (v : Std.U8) :
+  Result memory.Memory
+  := do
+  let sm ← memory.SortedMap.insert core.marker.CopyU8 self.bytes a v
+  ok { self with bytes := sm }
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::readable]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 123:4-128:5
+    Visibility: public -/
+def memory.Memory.readable
+  (self : memory.Memory) (a : Std.U32) : Result Bool := do
+  let i ← a / memory.PAGE_SIZE
+  let o ←
+    memory.SortedMap.get memory.Access.Insts.CoreMarkerCopy self.pages i
+  match o with
+  | none => ok false
+  | some _ => ok true
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::writable]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 133:4-138:5
+    Visibility: public -/
+def memory.Memory.writable
+  (self : memory.Memory) (a : Std.U32) : Result Bool := do
+  let i ← a / memory.PAGE_SIZE
+  let o ←
+    memory.SortedMap.get memory.Access.Insts.CoreMarkerCopy self.pages i
+  match o with
+  | none => ok false
+  | some a1 =>
+    match a1 with
+    | memory.Access.Read => ok false
+    | memory.Access.Write => ok true
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::set_page]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 141:4-143:5
+    Visibility: public -/
+def memory.Memory.set_page
+  (self : memory.Memory) (p : Std.U32) (acc : memory.Access) :
+  Result memory.Memory
+  := do
+  let sm ←
+    memory.SortedMap.insert memory.Access.Insts.CoreMarkerCopy self.pages p acc
+  ok { self with pages := sm }
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read_n]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 150:8-153:9
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.read_n_loop
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize)
+  (out : alloc.vec.Vec Std.U8) (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < n
+  then
+    let i ← lift (UScalar.cast .U32 k)
+    let i1 ← lift (core.num.U32.wrapping_add a i)
+    let i2 ← memory.Memory.read self i1
+    let out1 ← alloc.vec.Vec.push out i2
+    let k1 ← k + 1#usize
+    memory.Memory.read_n_loop self a n out1 k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read_n]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 148:4-154:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.read_n
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize)
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  memory.Memory.read_n_loop self a n out 0#usize
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 163:8-166:9
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.load_loop
+  (self : memory.Memory) (a : Std.U32) (x : Std.U64) (k : Std.Usize) :
+  Result Std.U64
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let i ← x * 256#u64
+    let i1 ← lift (UScalar.cast .U32 k1)
+    let i2 ← lift (core.num.U32.wrapping_add a i1)
+    let i3 ← memory.Memory.read self i2
+    let i4 ← lift (UScalar.cast .U64 i3)
+    let x1 ← i + i4
+    memory.Memory.load_loop self a x1 k1
+  else ok x
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 160:4-168:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.load
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) : Result Std.U64 := do
+  memory.Memory.load_loop self a 0#u64 n
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 176:8-180:9
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.store_loop
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (k : Std.Usize)
+  (x : Std.U64) :
+  Result memory.Memory
+  := do
+  if k < n
+  then
+    let i ← lift (UScalar.cast .U32 k)
+    let i1 ← lift (core.num.U32.wrapping_add a i)
+    let i2 ← x % 256#u64
+    let i3 ← lift (UScalar.cast .U8 i2)
+    let self1 ← memory.Memory.write self i1 i3
+    let x1 ← x / 256#u64
+    let k1 ← k + 1#usize
+    memory.Memory.store_loop self1 a n k1 x1
+  else ok self
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 173:4-181:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.store
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (v : Std.U64) :
+  Result memory.Memory
+  := do
+  memory.Memory.store_loop self a n 0#usize v
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 194:8-206:5
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.memory_exception_loop
+  (self : memory.Memory) (start : Std.U64) (n : Std.U64) (write : Bool)
+  (k : Std.U64) :
+  Result memory.MemCheck
+  := do
+  if k < n
+  then
+    let i ← 1#u64 <<< 32#i32
+    if k < i
+    then
+      let i1 ← lift (core.num.U64.wrapping_add start k)
+      let a ← lift (UScalar.cast .U32 i1)
+      let ok1 ←
+        if write
+        then memory.Memory.writable self a
+        else memory.Memory.readable self a
+      if ok1
+      then
+        let i2 ← a % memory.PAGE_SIZE
+        let i3 ← memory.PAGE_SIZE - i2
+        let i4 ← lift (UScalar.cast .U64 i3)
+        let k1 ← k + i4
+        memory.Memory.memory_exception_loop self start n write k1
+      else
+        let i2 ← 1#u32 <<< 16#i32
+        if a < i2
+        then ok memory.MemCheck.Panic
+        else
+          let i3 ← a / memory.PAGE_SIZE
+          let i4 ← i3 * memory.PAGE_SIZE
+          let i5 ← lift (UScalar.cast .U64 i4)
+          ok (memory.MemCheck.Fault i5)
+    else ok memory.MemCheck.Ok
+  else ok memory.MemCheck.Ok
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 192:4-206:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.memory_exception
+  (self : memory.Memory) (start : Std.U64) (n : Std.U64) (write : Bool) :
+  Result memory.MemCheck
+  := do
+  memory.Memory.memory_exception_loop self start n write 0#u64
+
 /-- [jam_pvm::program::{impl core::clone::Clone for jam_pvm::program::Program<'a>}::clone]:
     Source: 'crates/jam-pvm/src/program.rs', lines 9:9-9:14
     Visibility: public -/

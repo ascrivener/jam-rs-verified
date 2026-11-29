@@ -3,6 +3,7 @@ import Refines.JamPvm.Decode
 import Refines.JamPvm.Alu
 import Refines.JamPvm.Program
 import Refines.JamPvm.Terminator
+import Refines.JamPvm.Memory
 
 /-! The `jam-pvm` refinement theorems, one file per Rust module (`crates/jam-pvm/src/<module>.rs` ↦
 `Refines/JamPvm/<Module>.lean`). -/
