@@ -222,4 +222,54 @@ mod tests {
         assert!(matches!(s, Status::Panic));
         assert_eq!(host.calls, 0);
     }
+
+    /// A handler that charges 7 units, then stops with ☇ (`oog = false`) or ∞ (`oog = true`).
+    struct ChargeThenStop {
+        oog: bool,
+    }
+
+    impl Host for ChargeThenStop {
+        fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
+            (if self.oog { HostStatus::Oog } else { HostStatus::Panic }, gas - 7)
+        }
+    }
+
+    /// A handler's ☇ or ∞ returns the gas the handler left, not the gas before the call.
+    #[test]
+    fn handler_stop_returns_handler_gas() {
+        for oog in [false, true] {
+            let mut regs = [0u64; 13];
+            let mut mem = Memory::empty();
+            let (s, _, g, _) = psi_h(&BLOB, 0, 1000, &mut regs, &mut mem, &mut ChargeThenStop { oog });
+            assert_eq!(matches!(s, Status::Oog), oog);
+            assert_eq!(g, 1000 - cost() - 7);
+        }
+    }
+
+    /// Code `[ecalli 5; load_imm r7, 9; trap]`, k = 0b100101: continuing re-enters at
+    /// ı' + 1 + skip(ı') = 2, so `load_imm` runs. Re-entering at ı' + 1 would land inside `ecalli`'s
+    /// immediate and panic with r7 unset.
+    #[test]
+    fn continue_reenters_after_the_immediate() {
+        let blob = [0u8, 0, 6, 10, 5, 51, 7, 9, 0, 0b100101];
+        let mut regs = [0u64; 13];
+        let mut mem = Memory::empty();
+        let (s, _, _, _) = psi_h(&blob, 0, 1000, &mut regs, &mut mem, &mut NullHost);
+        assert!(matches!(s, Status::Panic));
+        assert_eq!(regs[7], 9);
+    }
+
+    /// Ψ_H's fallback is Ψ's: an unparsable or invalid blob gives ☇ at index 0 with ⊥ charged,
+    /// whatever index and charged flag Ψ_H was entered with.
+    #[test]
+    fn fallback_resets_index_and_charged() {
+        for blob in [&[0xffu8][..], &[0, 0, 2, 10, 5, 0b01][..]] {
+            let mut regs = [0u64; 13];
+            let mut mem = Memory::empty();
+            let mut host = Count { calls: 0, last: 0 };
+            let (s, pc, g, ch) = psi_h_star(blob, 3, 1000, true, &mut regs, &mut mem, &mut host);
+            assert!(matches!(s, Status::Panic));
+            assert_eq!((pc, g, ch, host.calls), (0, 1000, false, 0));
+        }
+    }
 }
