@@ -260,3 +260,106 @@ unchanged. `place` still checks `ExitOutsideCode`.
 3. **`Installed` and the accessor clauses folded into H6.** They make H6 larger than the
    docs' `NativeCall`, but every clause is part of §8 items 1 and 3. (Recommendation: accept, and
    list them under H6 in README.)
+
+## 6. Revision after review: one `Host` trait over a memory trait (proposal, @parent point A)
+
+`NativeHost` is dropped. Instead, jam-pvm gains a small memory-access trait. `psi_h::Host` becomes
+generic over it. The page memory (`memory::Memory`) is one instance and the native region is the
+other. A handler written once, against the trait, serves both the interpreter and the
+recompiler.
+
+### 6.1 Rust (`crates/jam-pvm/src/mem.rs`, new)
+
+```rust
+/// The memory a host-call handler sees: the five operations of PVM RAM it may use.
+pub trait Mem {
+    fn read(&self, a: u32) -> u8;
+    fn write(&mut self, a: u32, v: u8);
+    fn readable(&self, a: u32) -> bool;
+    fn writable(&self, a: u32) -> bool;
+    fn set_page(&mut self, a: u32, perm: Perm);
+}
+impl Mem for Memory { /* each method calls the inherent one */ }
+
+/// Generic helpers over any `Mem`, proved once: read_n, load, store, memory_exception, and a
+/// range check like psi_m's range_readable.
+pub fn read_n<M: Mem>(m: &M, a: u32, n: usize, out: &mut Vec<u8>) { … }
+…
+```
+
+In `psi_h.rs`:
+
+```rust
+pub trait Host<M: Mem> {
+    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut M) -> (HostStatus, u64);
+}
+pub fn psi_h_star<H: Host<Memory>>(…)    // the interpreter loop: M := Memory
+pub fn psi_h<H: Host<Memory>>(…)
+```
+
+The same change applies to `psi_m<H: Host<Memory>>`. `NullHost`, `PanicHost` and `CountingHost`
+become `impl<M: Mem> Host<M>`, generic in the memory. The interpreter's loop and `exec` keep the
+concrete `Memory`. Nothing else in jam-pvm changes.
+
+### 6.2 Lean: the bridge relation and the memory contract
+
+The bridge relation goes in `lean/Bridge/JamPvm/Mem.lean`.
+
+```lean
+/-- `R m μ`: Rust memory `m` represents jam-lean memory μ. `MemOK inst R`: each operation of the
+    `Mem` instance is jam-lean's through R, and returns `ok`. -/
+def MemOK {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop) : Prop :=
+  (∀ m μ a, R m μ → inst.read m a ⦃ v => byte v = μ.read a.val ⦄) ∧
+  (∀ m μ a, R m μ → inst.readable m a ⦃ b => b = μ.readable a.val ⦄) ∧
+  (∀ m μ a, R m μ → inst.writable m a ⦃ b => b = μ.writable a.val ⦄) ∧
+  (∀ m μ a v, R m μ → inst.write m a v ⦃ m' => R m' (μ.write a.val (byte v)) ⦄) ∧
+  (∀ m μ a p, R m μ → inst.set_page m a p ⦃ m' => R m' (μ.setPages (a.val / 4096) 1 (permOf p)) ⦄)
+
+/-- The page memory's relation: exactly the existing `MemInv` plus `memoryOf`. -/
+def memRel (m : memory.Memory) (μ : PVM.Memory) : Prop := MemInv m ∧ memoryOf m = μ
+theorem memory_memOK : MemOK memory.MemMemory memRel     -- from read_spec, write_spec, … (no new proof)
+
+/-- The handler hypothesis, generic in the memory. -/
+def HostRefinesWith {H M} (instM : mem.Mem M) (R : M → PVM.Memory → Prop)
+    (inst : psi_h.Host H M) (f : PVM.HostFn H) : Prop :=
+  ∀ x h g regs m μ, R m μ → inst.call x h g regs m ⦃ r =>
+    let y := f h.val (UInt64.ofNat g.val) (regsOf regs) μ x
+    hostStatusOf r.1.1 = y.status ∧ r.1.2.val = y.gas.toNat ∧ r.2.1 = y.ctx ∧
+    regsOf r.2.2.1 = y.regs ∧ R r.2.2.2 y.mem ⦄
+
+/-- Today's hypothesis is the page-memory instance of it. -/
+def HostRefines (inst : psi_h.Host H memory.Memory) f := HostRefinesWith memory.MemMemory memRel inst f
+```
+
+With `μ := memoryOf m`, `HostRefines` unfolds to exactly today's definition. **The text of
+`psi_h_spec`, `psi_h_star_spec` and `psi_m_spec` is unchanged.** Only the type of their `inst`
+argument becomes `psi_h.Host H memory.Memory`, because the trait gains its memory parameter.
+`null_host_refines`, `panic_host_refines` and `counting_host_refines` keep their statements.
+
+**How a handler is proved once, for both memories.** The accumulation child proves its handler
+for every memory satisfying the contract:
+
+```lean
+theorem acc_host_refines : ∀ {M} (instM : mem.Mem M) R, MemOK instM R →
+  HostRefinesWith instM R (accHost.Insts… instM) accFn
+```
+
+- **Interpreter:** apply it to `memory_memOK`.
+- **Recompiler:** apply it to `native_memOK`. Its relation is
+  `R n μ := Installed L (σ n) ∧ MemRel T L (σ n) μ ∧ ctxWordsOf (σ n) = w`, for a fixed `w`. The
+  `w` part is how the proof knows the handler leaves the context block alone. `native_memOK`
+  follows from H6's accessor clauses, with no change to the handler's proof.
+- `psi_h_native_spec` takes `HostRefinesWith nativeMem (R_w) hi f` for every `w`, in place of
+  `HostRefinesNative`.
+
+The handler may use only the `Mem` methods and the generic helpers. A handler that needs a new
+memory operation adds a generic helper, proved once from `MemOK`.
+
+### 6.3 What stays as it was
+
+- every existing jam-pvm theorem's statement, up to the `inst` type;
+- the page memory's proofs;
+- `MemInv`;
+- `memoryOf`.
+
+The refactor regenerates `lean/Generated/JamPvm` (CI checks it), and the difftest is unchanged.
