@@ -1948,35 +1948,35 @@ def decode.decode
         ok (some (instr.Instr.ThreeReg o2 lo hi r))
 
 /-- [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}::clone]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:9-16:14
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:9-22:14
     Visibility: public -/
 def exec.Status.Insts.CoreCloneClone.clone
   (self : exec.Status) : Result exec.Status := do
   ok self
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:9-16:14 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:9-22:14 -/
 @[reducible]
 def exec.Status.Insts.CoreCloneClone : core.clone.Clone exec.Status := {
   clone := exec.Status.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::marker::Copy for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:16-16:20 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:16-22:20 -/
 @[reducible]
 def exec.Status.Insts.CoreMarkerCopy : core.marker.Copy exec.Status := {
   cloneInst := exec.Status.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::marker::StructuralPartialEq for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:22-16:31 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:22-22:31 -/
 @[reducible]
 def exec.Status.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq exec.Status := {
 }
 
 /-- [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}::eq]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:22-16:31
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:22-22:31
     Visibility: public -/
 def exec.Status.Insts.CoreCmpPartialEqStatus.eq
   (self : exec.Status) (other : exec.Status) : Result Bool := do
@@ -2010,7 +2010,7 @@ def exec.Status.Insts.CoreCmpPartialEqStatus.eq
   else ok false
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:22-16:31 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:22-22:31 -/
 @[reducible]
 def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
   exec.Status := {
@@ -2018,14 +2018,14 @@ def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
 }
 
 /-- [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}::assert_fields_are_eq]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:33-16:35
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:33-22:35
     Visibility: public -/
 def exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
   (self : exec.Status) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 16:33-16:35 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 22:33-22:35 -/
 @[reducible]
 def exec.Status.Insts.CoreCmpEq : core.cmp.Eq exec.Status := {
   partialEqInst := exec.Status.Insts.CoreCmpPartialEqStatus
@@ -2052,14 +2052,14 @@ def instr.Reg.index (self : instr.Reg) : Result Std.Usize := do
   | instr.Reg.R12 => ok 12#usize
 
 /-- [jam_pvm::exec::get]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 33:0-35:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 39:0-41:1 -/
 def exec.get
   (regs : Array Std.U64 13#usize) (k : instr.Reg) : Result Std.U64 := do
   let i ← instr.Reg.index k
   Array.index_usize regs i
 
 /-- [jam_pvm::exec::set]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 38:0-42:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 44:0-48:1 -/
 def exec.set
   (regs : Array Std.U64 13#usize) (k : instr.Reg) (v : Std.U64) :
   Result (Array Std.U64 13#usize)
@@ -2068,14 +2068,14 @@ def exec.set
   Array.update regs i v
 
 /-- [jam_pvm::exec::jump_addr]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 45:0-47:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 51:0-53:1 -/
 def exec.jump_addr (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let i ← lift (core.num.U64.wrapping_add a b)
   let i1 ← 1#u64 <<< 32#i32
   i % i1
 
 /-- [jam_pvm::exec::reg_imm_branch_cond]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 53:0-67:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 59:0-73:1
     Visibility: public -/
 def exec.reg_imm_branch_cond
   (op : instr.RegImmOffsetOp) (a : Std.U64) (x : Std.U64) : Result Bool := do
@@ -2105,7 +2105,7 @@ def exec.reg_imm_branch_cond
     ok (i > i1)
 
 /-- [jam_pvm::exec::two_reg_branch_cond]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 72:0-81:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 78:0-87:1
     Visibility: public -/
 def exec.two_reg_branch_cond
   (op : instr.TwoRegOffsetOp) (a : Std.U64) (b : Std.U64) : Result Bool := do
@@ -2124,7 +2124,7 @@ def exec.two_reg_branch_cond
     ok (i >= i1)
 
 /-- [jam_pvm::exec::exec_reg]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 89:0-146:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 95:0-152:1
     Visibility: public -/
 def exec.exec_reg
   (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
@@ -2260,767 +2260,934 @@ def exec.exec_reg
     let a1 ← exec.set regs d i4
     ok (exec.Status.Cont, n, a1)
 
-/-- [jam_pvm::exec_mem::is_mem_instr]:
-    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 22:0-47:1
+/-- [jam_pvm::exec::continues_or_host]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 158:0-164:1
     Visibility: public -/
-def exec_mem.is_mem_instr (ins : instr.Instr) : Result Bool := do
-  match ins with
-  | instr.Instr.NoArgs _ => ok false
-  | instr.Instr.OneImm _ _ => ok false
-  | instr.Instr.RegExtImm _ _ _ => ok false
-  | instr.Instr.TwoImm _ _ _ => ok true
-  | instr.Instr.OneOffset _ _ => ok false
-  | instr.Instr.RegImm op _ _ =>
-    match op with
-    | instr.RegImmOp.JumpInd => ok false
-    | instr.RegImmOp.LoadImm => ok false
-    | instr.RegImmOp.LoadU8 => ok true
-    | instr.RegImmOp.LoadI8 => ok true
-    | instr.RegImmOp.LoadU16 => ok true
-    | instr.RegImmOp.LoadI16 => ok true
-    | instr.RegImmOp.LoadU32 => ok true
-    | instr.RegImmOp.LoadI32 => ok true
-    | instr.RegImmOp.LoadU64 => ok true
-    | instr.RegImmOp.StoreU8 => ok true
-    | instr.RegImmOp.StoreU16 => ok true
-    | instr.RegImmOp.StoreU32 => ok true
-    | instr.RegImmOp.StoreU64 => ok true
-  | instr.Instr.RegTwoImm _ _ _ _ => ok true
-  | instr.Instr.RegImmOffset _ _ _ _ => ok false
-  | instr.Instr.TwoReg _ _ _ => ok false
-  | instr.Instr.TwoRegImm op _ _ _ =>
-    match op with
-    | instr.TwoRegImmOp.StoreIndU8 => ok true
-    | instr.TwoRegImmOp.StoreIndU16 => ok true
-    | instr.TwoRegImmOp.StoreIndU32 => ok true
-    | instr.TwoRegImmOp.StoreIndU64 => ok true
-    | instr.TwoRegImmOp.LoadIndU8 => ok true
-    | instr.TwoRegImmOp.LoadIndI8 => ok true
-    | instr.TwoRegImmOp.LoadIndU16 => ok true
-    | instr.TwoRegImmOp.LoadIndI16 => ok true
-    | instr.TwoRegImmOp.LoadIndU32 => ok true
-    | instr.TwoRegImmOp.LoadIndI32 => ok true
-    | instr.TwoRegImmOp.LoadIndU64 => ok true
-    | instr.TwoRegImmOp.AddImm32 => ok false
-    | instr.TwoRegImmOp.AndImm => ok false
-    | instr.TwoRegImmOp.XorImm => ok false
-    | instr.TwoRegImmOp.OrImm => ok false
-    | instr.TwoRegImmOp.MulImm32 => ok false
-    | instr.TwoRegImmOp.SetLtUImm => ok false
-    | instr.TwoRegImmOp.SetLtSImm => ok false
-    | instr.TwoRegImmOp.ShloLImm32 => ok false
-    | instr.TwoRegImmOp.ShloRImm32 => ok false
-    | instr.TwoRegImmOp.SharRImm32 => ok false
-    | instr.TwoRegImmOp.NegAddImm32 => ok false
-    | instr.TwoRegImmOp.SetGtUImm => ok false
-    | instr.TwoRegImmOp.SetGtSImm => ok false
-    | instr.TwoRegImmOp.ShloLImmAlt32 => ok false
-    | instr.TwoRegImmOp.ShloRImmAlt32 => ok false
-    | instr.TwoRegImmOp.SharRImmAlt32 => ok false
-    | instr.TwoRegImmOp.CmovIzImm => ok false
-    | instr.TwoRegImmOp.CmovNzImm => ok false
-    | instr.TwoRegImmOp.AddImm64 => ok false
-    | instr.TwoRegImmOp.MulImm64 => ok false
-    | instr.TwoRegImmOp.ShloLImm64 => ok false
-    | instr.TwoRegImmOp.ShloRImm64 => ok false
-    | instr.TwoRegImmOp.SharRImm64 => ok false
-    | instr.TwoRegImmOp.NegAddImm64 => ok false
-    | instr.TwoRegImmOp.ShloLImmAlt64 => ok false
-    | instr.TwoRegImmOp.ShloRImmAlt64 => ok false
-    | instr.TwoRegImmOp.SharRImmAlt64 => ok false
-    | instr.TwoRegImmOp.RotR64Imm => ok false
-    | instr.TwoRegImmOp.RotR64ImmAlt => ok false
-    | instr.TwoRegImmOp.RotR32Imm => ok false
-    | instr.TwoRegImmOp.RotR32ImmAlt => ok false
-  | instr.Instr.TwoRegOffset _ _ _ _ => ok false
-  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok false
-  | instr.Instr.ThreeReg _ _ _ _ => ok false
+def exec.continues_or_host (s : exec.Status) : Result Bool := do
+  match s with
+  | exec.Status.Cont => ok true
+  | exec.Status.Halt => ok false
+  | exec.Status.Panic => ok false
+  | exec.Status.Oog => ok false
+  | exec.Status.Fault _ => ok false
+  | exec.Status.Host _ => ok true
 
-/-- [jam_pvm::exec_mem::two_imm_width]:
-    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 57:0-64:1 -/
-def exec_mem.two_imm_width (op : instr.TwoImmOp) : Result Std.Usize := do
-  match op with
-  | instr.TwoImmOp.StoreImmU8 => ok 1#usize
-  | instr.TwoImmOp.StoreImmU16 => ok 2#usize
-  | instr.TwoImmOp.StoreImmU32 => ok 4#usize
-  | instr.TwoImmOp.StoreImmU64 => ok 8#usize
+/-- [jam_pvm::gas::sat_sub]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 347:0-353:1 -/
+def gas.sat_sub (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  if a >= b
+  then a - b
+  else ok 0#u64
 
-/-- [jam_pvm::exec_mem::reg_two_imm_width]:
-    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 67:0-74:1 -/
-def exec_mem.reg_two_imm_width
-  (op : instr.RegTwoImmOp) : Result Std.Usize := do
-  match op with
-  | instr.RegTwoImmOp.StoreImmIndU8 => ok 1#usize
-  | instr.RegTwoImmOp.StoreImmIndU16 => ok 2#usize
-  | instr.RegTwoImmOp.StoreImmIndU32 => ok 4#usize
-  | instr.RegTwoImmOp.StoreImmIndU64 => ok 8#usize
-
-/-- [jam_pvm::exec_mem::mem_op]:
-    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 78:0-127:1 -/
-def exec_mem.mem_op
-  (ins : instr.Instr) (regs : Array Std.U64 13#usize) :
-  Result (Option exec_mem.MemOp)
-  := do
-  match ins with
-  | instr.Instr.NoArgs _ => ok none
-  | instr.Instr.OneImm _ _ => ok none
-  | instr.Instr.RegExtImm _ _ _ => ok none
-  | instr.Instr.TwoImm op x y =>
-    let i ← exec_mem.two_imm_width op
-    ok (some (exec_mem.MemOp.Store x i y))
-  | instr.Instr.OneOffset _ _ => ok none
-  | instr.Instr.RegImm op a x =>
-    let i ← instr.Reg.index a
-    let ra ← Array.index_usize regs i
-    match op with
-    | instr.RegImmOp.JumpInd => ok none
-    | instr.RegImmOp.LoadImm => ok none
-    | instr.RegImmOp.LoadU8 =>
-      ok (some (exec_mem.MemOp.Load a x 1#usize false))
-    | instr.RegImmOp.LoadI8 => ok (some (exec_mem.MemOp.Load a x 1#usize true))
-    | instr.RegImmOp.LoadU16 =>
-      ok (some (exec_mem.MemOp.Load a x 2#usize false))
-    | instr.RegImmOp.LoadI16 =>
-      ok (some (exec_mem.MemOp.Load a x 2#usize true))
-    | instr.RegImmOp.LoadU32 =>
-      ok (some (exec_mem.MemOp.Load a x 4#usize false))
-    | instr.RegImmOp.LoadI32 =>
-      ok (some (exec_mem.MemOp.Load a x 4#usize true))
-    | instr.RegImmOp.LoadU64 =>
-      ok (some (exec_mem.MemOp.Load a x 8#usize false))
-    | instr.RegImmOp.StoreU8 => ok (some (exec_mem.MemOp.Store x 1#usize ra))
-    | instr.RegImmOp.StoreU16 => ok (some (exec_mem.MemOp.Store x 2#usize ra))
-    | instr.RegImmOp.StoreU32 => ok (some (exec_mem.MemOp.Store x 4#usize ra))
-    | instr.RegImmOp.StoreU64 => ok (some (exec_mem.MemOp.Store x 8#usize ra))
-  | instr.Instr.RegTwoImm op a x y =>
-    let i ← instr.Reg.index a
-    let i1 ← Array.index_usize regs i
-    let addr ← lift (core.num.U64.wrapping_add i1 x)
-    let i2 ← exec_mem.reg_two_imm_width op
-    ok (some (exec_mem.MemOp.Store addr i2 y))
-  | instr.Instr.RegImmOffset _ _ _ _ => ok none
-  | instr.Instr.TwoReg _ _ _ => ok none
-  | instr.Instr.TwoRegImm op a b x =>
-    let i ← instr.Reg.index a
-    let ra ← Array.index_usize regs i
-    let i1 ← instr.Reg.index b
-    let i2 ← Array.index_usize regs i1
-    let addr ← lift (core.num.U64.wrapping_add i2 x)
-    match op with
-    | instr.TwoRegImmOp.StoreIndU8 =>
-      ok (some (exec_mem.MemOp.Store addr 1#usize ra))
-    | instr.TwoRegImmOp.StoreIndU16 =>
-      ok (some (exec_mem.MemOp.Store addr 2#usize ra))
-    | instr.TwoRegImmOp.StoreIndU32 =>
-      ok (some (exec_mem.MemOp.Store addr 4#usize ra))
-    | instr.TwoRegImmOp.StoreIndU64 =>
-      ok (some (exec_mem.MemOp.Store addr 8#usize ra))
-    | instr.TwoRegImmOp.LoadIndU8 =>
-      ok (some (exec_mem.MemOp.Load a addr 1#usize false))
-    | instr.TwoRegImmOp.LoadIndI8 =>
-      ok (some (exec_mem.MemOp.Load a addr 1#usize true))
-    | instr.TwoRegImmOp.LoadIndU16 =>
-      ok (some (exec_mem.MemOp.Load a addr 2#usize false))
-    | instr.TwoRegImmOp.LoadIndI16 =>
-      ok (some (exec_mem.MemOp.Load a addr 2#usize true))
-    | instr.TwoRegImmOp.LoadIndU32 =>
-      ok (some (exec_mem.MemOp.Load a addr 4#usize false))
-    | instr.TwoRegImmOp.LoadIndI32 =>
-      ok (some (exec_mem.MemOp.Load a addr 4#usize true))
-    | instr.TwoRegImmOp.LoadIndU64 =>
-      ok (some (exec_mem.MemOp.Load a addr 8#usize false))
-    | instr.TwoRegImmOp.AddImm32 => ok none
-    | instr.TwoRegImmOp.AndImm => ok none
-    | instr.TwoRegImmOp.XorImm => ok none
-    | instr.TwoRegImmOp.OrImm => ok none
-    | instr.TwoRegImmOp.MulImm32 => ok none
-    | instr.TwoRegImmOp.SetLtUImm => ok none
-    | instr.TwoRegImmOp.SetLtSImm => ok none
-    | instr.TwoRegImmOp.ShloLImm32 => ok none
-    | instr.TwoRegImmOp.ShloRImm32 => ok none
-    | instr.TwoRegImmOp.SharRImm32 => ok none
-    | instr.TwoRegImmOp.NegAddImm32 => ok none
-    | instr.TwoRegImmOp.SetGtUImm => ok none
-    | instr.TwoRegImmOp.SetGtSImm => ok none
-    | instr.TwoRegImmOp.ShloLImmAlt32 => ok none
-    | instr.TwoRegImmOp.ShloRImmAlt32 => ok none
-    | instr.TwoRegImmOp.SharRImmAlt32 => ok none
-    | instr.TwoRegImmOp.CmovIzImm => ok none
-    | instr.TwoRegImmOp.CmovNzImm => ok none
-    | instr.TwoRegImmOp.AddImm64 => ok none
-    | instr.TwoRegImmOp.MulImm64 => ok none
-    | instr.TwoRegImmOp.ShloLImm64 => ok none
-    | instr.TwoRegImmOp.ShloRImm64 => ok none
-    | instr.TwoRegImmOp.SharRImm64 => ok none
-    | instr.TwoRegImmOp.NegAddImm64 => ok none
-    | instr.TwoRegImmOp.ShloLImmAlt64 => ok none
-    | instr.TwoRegImmOp.ShloRImmAlt64 => ok none
-    | instr.TwoRegImmOp.SharRImmAlt64 => ok none
-    | instr.TwoRegImmOp.RotR64Imm => ok none
-    | instr.TwoRegImmOp.RotR64ImmAlt => ok none
-    | instr.TwoRegImmOp.RotR32Imm => ok none
-    | instr.TwoRegImmOp.RotR32ImmAlt => ok none
-  | instr.Instr.TwoRegOffset _ _ _ _ => ok none
-  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
-  | instr.Instr.ThreeReg _ _ _ _ => ok none
-
-/-- [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}::clone]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14
+/-- [jam_pvm::gas::sim_fuel]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 878:0-880:1
     Visibility: public -/
-def memory.Access.Insts.CoreCloneClone.clone
-  (self : memory.Access) : Result memory.Access := do
-  ok self
+def gas.sim_fuel
+  (prog : program.Program) (i : Std.Usize) : Result Std.U64 := do
+  let i1 := Slice.len prog.code
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let i3 ← lift (UScalar.cast .U64 i)
+  let i4 ← gas.sat_sub i2 i3
+  let i5 ← i4 + 2#u64
+  256#u64 * i5
 
-/-- Trait implementation: [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14 -/
-@[reducible]
-def memory.Access.Insts.CoreCloneClone : core.clone.Clone memory.Access := {
-  clone := memory.Access.Insts.CoreCloneClone.clone
-}
+/-- [jam_pvm::gas::is_done]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 676:0-682:1 -/
+def gas.is_done (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok true
+  | gas.RobState.Empty => ok true
 
-/-- Trait implementation: [jam_pvm::memory::{impl core::marker::Copy for jam_pvm::memory::Access}]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 74:16-74:20 -/
-@[reducible]
-def memory.Access.Insts.CoreMarkerCopy : core.marker.Copy memory.Access := {
-  cloneInst := memory.Access.Insts.CoreCloneClone
-}
+/-- [jam_pvm::gas::is_exe]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 668:0-673:1 -/
+def gas.is_exe (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok true
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok false
 
-/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::lower_bound]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 34:8-41:9 -/
+/-- [jam_pvm::gas::is_dec]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 660:0-665:1 -/
+def gas.is_dec (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok true
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok false
+
+/-- [jam_pvm::gas::cycle_entries]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 798:4-813:5 -/
 @[rust_loop]
-def memory.SortedMap.lower_bound_loop
-  {V : Type _} (v : alloc.vec.Vec (Std.U32 × V)) (k : Std.U32)
-  (lo : Std.Usize) (hi : Std.Usize) :
-  Result Std.Usize
+def gas.cycle_entries_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (ok1 : Bool) (j : Std.Usize) :
+  Result (alloc.vec.Vec gas.RobEntry)
   := do
-  if lo < hi
+  let i := alloc.vec.Vec.len rob
+  if j < i
   then
-    let i ← hi - lo
-    let i1 ← i / 2#usize
-    let mid ← lo + i1
-    let (i2, _) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        V)) v mid
-    if i2 < k
-    then let lo1 ← mid + 1#usize
-         memory.SortedMap.lower_bound_loop v k lo1 hi
-    else memory.SortedMap.lower_bound_loop v k lo mid
-  else ok lo
-partial_fixpoint
-
-/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::lower_bound]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 31:4-43:5 -/
-def memory.SortedMap.lower_bound
-  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
-  (self : memory.SortedMap V) (k : Std.U32) :
-  Result Std.Usize
-  := do
-  let hi := alloc.vec.Vec.len self.entries
-  memory.SortedMap.lower_bound_loop self.entries k 0#usize hi
-
-/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::get]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 46:4-53:5
-    Visibility: public -/
-def memory.SortedMap.get
-  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
-  (self : memory.SortedMap V) (k : Std.U32) :
-  Result (Option V)
-  := do
-  let i ← memory.SortedMap.lower_bound coremarkerCopyInst self k
-  let i1 := alloc.vec.Vec.len self.entries
-  if i < i1
-  then
-    let (i2, t) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        V)) self.entries i
-    if i2 = k
-    then ok (some t)
-    else ok none
-  else ok none
-
-/-- [jam_pvm::memory::PAGE_SIZE]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 11:0-11:32
-    Visibility: public -/
-@[global_simps, irreducible] def memory.PAGE_SIZE : Std.U32 := 4096#u32
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::writable]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 133:4-138:5
-    Visibility: public -/
-def memory.Memory.writable
-  (self : memory.Memory) (a : Std.U32) : Result Bool := do
-  let i ← a / memory.PAGE_SIZE
-  let o ←
-    memory.SortedMap.get memory.Access.Insts.CoreMarkerCopy self.pages i
-  match o with
-  | none => ok false
-  | some a1 =>
-    match a1 with
-    | memory.Access.Read => ok false
-    | memory.Access.Write => ok true
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::readable]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 123:4-128:5
-    Visibility: public -/
-def memory.Memory.readable
-  (self : memory.Memory) (a : Std.U32) : Result Bool := do
-  let i ← a / memory.PAGE_SIZE
-  let o ←
-    memory.SortedMap.get memory.Access.Insts.CoreMarkerCopy self.pages i
-  match o with
-  | none => ok false
-  | some _ => ok true
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 194:8-206:5
-    Visibility: public -/
-@[rust_loop]
-def memory.Memory.memory_exception_loop
-  (self : memory.Memory) (start : Std.U64) (n : Std.U64) (write : Bool)
-  (k : Std.U64) :
-  Result memory.MemCheck
-  := do
-  if k < n
-  then
-    let i ← 1#u64 <<< 32#i32
-    if k < i
-    then
-      let i1 ← lift (core.num.U64.wrapping_add start k)
-      let a ← lift (UScalar.cast .U32 i1)
-      let ok1 ←
-        if write
-        then memory.Memory.writable self a
-        else memory.Memory.readable self a
-      if ok1
-      then
-        let i2 ← a % memory.PAGE_SIZE
-        let i3 ← memory.PAGE_SIZE - i2
-        let i4 ← lift (UScalar.cast .U64 i3)
-        let k1 ← k + i4
-        memory.Memory.memory_exception_loop self start n write k1
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        rob j
+    let ok2 ← if ok1
+                then gas.is_done re.state
+                else ok false
+    let st ←
+      if ok2
+      then ok gas.RobState.Empty
       else
-        let i2 ← 1#u32 <<< 16#i32
-        if a < i2
-        then ok memory.MemCheck.Panic
+        do
+        let b ← gas.is_dec re.state
+        if b
+        then ok gas.RobState.Wait
         else
-          let i3 ← a / memory.PAGE_SIZE
-          let i4 ← i3 * memory.PAGE_SIZE
-          let i5 ← lift (UScalar.cast .U64 i4)
-          ok (memory.MemCheck.Fault i5)
-    else ok memory.MemCheck.Ok
-  else ok memory.MemCheck.Ok
+          let b1 ← gas.is_exe re.state
+          if b1
+          then if re.cycles = 0#u64
+               then ok gas.RobState.Fin
+               else ok re.state
+          else ok re.state
+    let (re1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob j
+    let b ← gas.is_exe re.state
+    let (rob1, c) ←
+      if b
+      then
+        if re.cycles > 0#u64
+        then
+          do
+          let c1 ← re.cycles - 1#u64
+          let rob2 := index_mut_back { re1 with state := st }
+          ok (rob2, c1)
+        else
+          let rob2 := index_mut_back { re1 with state := st }
+          ok (rob2, re.cycles)
+      else
+        let rob2 := index_mut_back { re1 with state := st }
+        ok (rob2, re.cycles)
+    let (re2, index_mut_back1) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob1 j
+    let j1 ← j + 1#usize
+    let rob2 := index_mut_back1 { re2 with cycles := c }
+    gas.cycle_entries_loop rob2 ok2 j1
+  else ok rob
 partial_fixpoint
 
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 192:4-206:5
-    Visibility: public -/
+/-- [jam_pvm::gas::cycle_entries]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 794:0-814:1 -/
 @[reducible]
-def memory.Memory.memory_exception
-  (self : memory.Memory) (start : Std.U64) (n : Std.U64) (write : Bool) :
-  Result memory.MemCheck
+def gas.cycle_entries
+  (rob : alloc.vec.Vec gas.RobEntry) :
+  Result (alloc.vec.Vec gas.RobEntry)
   := do
-  memory.Memory.memory_exception_loop self start n write 0#u64
+  gas.cycle_entries_loop rob true 0#usize
 
-/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::insert]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 56:4-69:5
+/-- [jam_pvm::gas::units_zero]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 383:0-385:1
     Visibility: public -/
-def memory.SortedMap.insert
-  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
-  (self : memory.SortedMap V) (k : Std.U32) (v : V) :
-  Result (memory.SortedMap V)
+def gas.units_zero : Result gas.Units := do
+  ok
+    { alu := 0#u64, load := 0#u64, store := 0#u64, mul := 0#u64, div := 0#u64 }
+
+/-- [jam_pvm::gas::units_add]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 356:0-364:1
+    Visibility: public -/
+def gas.units_add (a : gas.Units) (b : gas.Units) : Result gas.Units := do
+  let i ← a.alu + b.alu
+  let i1 ← a.load + b.load
+  let i2 ← a.store + b.store
+  let i3 ← a.mul + b.mul
+  let i4 ← a.div + b.div
+  ok { alu := i, load := i1, store := i2, mul := i3, div := i4 }
+
+/-- [jam_pvm::gas::freed_units]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 770:4-775:5 -/
+@[rust_loop]
+def gas.freed_units_loop
+  (x : gas.SimState) (u : gas.Units) (j : Std.Usize) : Result gas.Units := do
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let b ← gas.is_exe re.state
+    let u1 ←
+      if b
+      then if re.cycles = 1#u64
+           then gas.units_add u re.units
+           else ok u
+      else ok u
+    let j1 ← j + 1#usize
+    gas.freed_units_loop x u1 j1
+  else ok u
+partial_fixpoint
+
+/-- [jam_pvm::gas::freed_units]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 767:0-777:1 -/
+def gas.freed_units (x : gas.SimState) : Result gas.Units := do
+  let u ← gas.units_zero
+  gas.freed_units_loop x u 0#usize
+
+/-- [jam_pvm::gas::cycle_step]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 782:0-790:1
+    Visibility: public -/
+def gas.cycle_step (x : gas.SimState) : Result gas.SimState := do
+  let freed ← gas.freed_units x
+  let v ← gas.cycle_entries x.rob
+  let i ← x.cycle + 1#u64
+  let u ← gas.units_add x.units freed
+  ok
+    {
+      x
+        with
+        cycle := i,
+        decode_slots := 4#u64,
+        start_slots := 5#u64,
+        units := u,
+        rob := v
+    }
+
+/-- [jam_pvm::gas::units_sub]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 367:0-375:1
+    Visibility: public -/
+def gas.units_sub (a : gas.Units) (b : gas.Units) : Result gas.Units := do
+  let i ← gas.sat_sub a.alu b.alu
+  let i1 ← gas.sat_sub a.load b.load
+  let i2 ← gas.sat_sub a.store b.store
+  let i3 ← gas.sat_sub a.mul b.mul
+  let i4 ← gas.sat_sub a.div b.div
+  ok { alu := i, load := i1, store := i2, mul := i3, div := i4 }
+
+/-- [jam_pvm::gas::start_step]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 651:0-656:1
+    Visibility: public -/
+def gas.start_step
+  (x : gas.SimState) (n : Std.Usize) : Result gas.SimState := do
+  let i ← gas.sat_sub x.start_slots 1#u64
+  let re ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+      x.rob n
+  let u ← gas.units_sub x.units re.units
+  let (re1, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      gas.RobEntry) x.rob n
+  let v := index_mut_back { re1 with state := gas.RobState.Exe }
+  ok { x with start_slots := i, units := u, rob := v }
+
+/-- [jam_pvm::gas::is_wait]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 626:0-631:1 -/
+def gas.is_wait (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok true
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok false
+
+/-- [jam_pvm::gas::dep_done]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 605:0-611:1
+    Visibility: public -/
+def gas.dep_done
+  (rob : alloc.vec.Vec gas.RobEntry) (k : Std.Usize) : Result Bool := do
+  let i := alloc.vec.Vec.len rob
+  if k < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        rob k
+    ok (re.cycles = 0#u64)
+  else ok true
+
+/-- [jam_pvm::gas::deps_done]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 616:4-623:1 -/
+@[rust_loop]
+def gas.deps_done_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (deps : alloc.vec.Vec Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
   := do
-  let i ← memory.SortedMap.lower_bound coremarkerCopyInst self k
-  let i1 := alloc.vec.Vec.len self.entries
+  let i1 := alloc.vec.Vec.len deps
   if i < i1
   then
-    let (i2, _) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        V)) self.entries i
-    if i2 = k
-    then
-      let ((i3, _), index_mut_back) ←
-        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Std.U32
-          × V)) self.entries i
-      let v1 := index_mut_back (i3, v)
-      ok { entries := v1 }
-    else
-      let v1 ← alloc.vec.Vec.insert self.entries i (k, v)
-      ok { entries := v1 }
-  else let v1 ← alloc.vec.Vec.push self.entries (k, v)
-       ok { entries := v1 }
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::write]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 116:4-118:5
-    Visibility: public -/
-def memory.Memory.write
-  (self : memory.Memory) (a : Std.U32) (v : Std.U8) :
-  Result memory.Memory
-  := do
-  let sm ← memory.SortedMap.insert core.marker.CopyU8 self.bytes a v
-  ok { self with bytes := sm }
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 176:8-180:9
-    Visibility: public -/
-@[rust_loop]
-def memory.Memory.store_loop
-  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (k : Std.Usize)
-  (x : Std.U64) :
-  Result memory.Memory
-  := do
-  if k < n
-  then
-    let i ← lift (UScalar.cast .U32 k)
-    let i1 ← lift (core.num.U32.wrapping_add a i)
-    let i2 ← x % 256#u64
-    let i3 ← lift (UScalar.cast .U8 i2)
-    let self1 ← memory.Memory.write self i1 i3
-    let x1 ← x / 256#u64
-    let k1 ← k + 1#usize
-    memory.Memory.store_loop self1 a n k1 x1
-  else ok self
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        deps i
+    let b ← gas.dep_done rob i2
+    if b
+    then let i3 ← i + 1#usize
+         gas.deps_done_loop rob deps i3
+    else ok false
+  else ok true
 partial_fixpoint
 
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 173:4-181:5
-    Visibility: public -/
+/-- [jam_pvm::gas::deps_done]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 614:0-623:1 -/
 @[reducible]
-def memory.Memory.store
-  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (v : Std.U64) :
-  Result memory.Memory
+def gas.deps_done
+  (rob : alloc.vec.Vec gas.RobEntry) (deps : alloc.vec.Vec Std.Usize) :
+  Result Bool
   := do
-  memory.Memory.store_loop self a n 0#usize v
+  gas.deps_done_loop rob deps 0#usize
 
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 106:4-111:5
+/-- [jam_pvm::gas::units_le]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 378:0-380:1
     Visibility: public -/
-def memory.Memory.read
-  (self : memory.Memory) (a : Std.U32) : Result Std.U8 := do
-  let o ← memory.SortedMap.get core.marker.CopyU8 self.bytes a
-  match o with
-  | none => ok 0#u8
-  | some v => ok v
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 163:8-166:9
-    Visibility: public -/
-@[rust_loop]
-def memory.Memory.load_loop
-  (self : memory.Memory) (a : Std.U32) (x : Std.U64) (k : Std.Usize) :
-  Result Std.U64
-  := do
-  if k > 0#usize
+def gas.units_le (a : gas.Units) (b : gas.Units) : Result Bool := do
+  if a.alu <= b.alu
   then
-    let k1 ← k - 1#usize
-    let i ← x * 256#u64
-    let i1 ← lift (UScalar.cast .U32 k1)
-    let i2 ← lift (core.num.U32.wrapping_add a i1)
-    let i3 ← memory.Memory.read self i2
-    let i4 ← lift (UScalar.cast .U64 i3)
-    let x1 ← i + i4
-    memory.Memory.load_loop self a x1 k1
-  else ok x
-partial_fixpoint
-
-/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 160:4-168:5
-    Visibility: public -/
-@[reducible]
-def memory.Memory.load
-  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) : Result Std.U64 := do
-  memory.Memory.load_loop self a 0#u64 n
-
-/-- [jam_pvm::exec_mem::exec_mem]:
-    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 141:0-169:1
-    Visibility: public -/
-def exec_mem.exec_mem
-  (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
-  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
-  Result ((exec.Status × Std.Usize) × (Array Std.U64 13#usize) ×
-    memory.Memory)
-  := do
-  let o ← exec_mem.mem_op ins regs
-  match o with
-  | none => ok ((exec.Status.Panic, i), regs, mem)
-  | some op =>
-    let check ←
-      match op with
-      | exec_mem.MemOp.Load _ addr n _ =>
-        do
-        let i1 ← lift (UScalar.cast .U64 n)
-        memory.Memory.memory_exception mem addr i1 false
-      | exec_mem.MemOp.Store addr n _ =>
-        do
-        let i1 ← lift (UScalar.cast .U64 n)
-        memory.Memory.memory_exception mem addr i1 true
-    match check with
-    | memory.MemCheck.Ok =>
-      let (regs1, mem1) ←
-        match op with
-        | exec_mem.MemOp.Load d addr n signed =>
-          do
-          let i1 ← lift (UScalar.cast .U32 addr)
-          let v ← memory.Memory.load mem i1 n
-          let v1 ← if signed
-                     then operands.sext n v
-                     else ok v
-          let i2 ← instr.Reg.index d
-          let a ← Array.update regs i2 v1
-          ok (a, mem)
-        | exec_mem.MemOp.Store addr n v =>
-          do
-          let i1 ← lift (UScalar.cast .U32 addr)
-          let mem2 ← memory.Memory.store mem i1 n v
-          ok (regs, mem2)
-      let i1 ← i + 1#usize
-      let i2 ← operands.skip prog.mask i
-      let i3 ← i1 + i2
-      ok ((exec.Status.Cont, i3), regs1, mem1)
-    | memory.MemCheck.Panic => ok ((exec.Status.Panic, i), regs, mem)
-    | memory.MemCheck.Fault a => ok ((exec.Status.Fault a, i), regs, mem)
-
-/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}::clone]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14
-    Visibility: public -/
-def gas.CostExpr.Insts.CoreCloneClone.clone
-  (self : gas.CostExpr) : Result gas.CostExpr := do
-  ok self
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14 -/
-@[reducible]
-def gas.CostExpr.Insts.CoreCloneClone : core.clone.Clone gas.CostExpr := {
-  clone := gas.CostExpr.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::CostExpr}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:16-5:20 -/
-@[reducible]
-def gas.CostExpr.Insts.CoreMarkerCopy : core.marker.Copy gas.CostExpr := {
-  cloneInst := gas.CostExpr.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::StructuralPartialEq for jam_pvm::gas::CostExpr}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31 -/
-@[reducible]
-def gas.CostExpr.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq gas.CostExpr := {
-}
-
-/-- [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostExpr> for jam_pvm::gas::CostExpr}::eq]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31
-    Visibility: public -/
-def gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq
-  (self : gas.CostExpr) (other : gas.CostExpr) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  if self1 = other1
-  then
-    match self with
-    | gas.CostExpr.Const __self_0 =>
-      match other with
-      | gas.CostExpr.Const __arg1_0 =>
-        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
-      | gas.CostExpr.Overlap _ _ => ok true
-      | gas.CostExpr.OverlapShift _ _ => ok true
-      | gas.CostExpr.Memory => ok true
-      | gas.CostExpr.Branch => ok true
-    | gas.CostExpr.Overlap __self_0 __self_1 =>
-      match other with
-      | gas.CostExpr.Const _ => ok true
-      | gas.CostExpr.Overlap __arg1_0 __arg1_1 =>
-        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
-        if b
-        then lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
-        else ok false
-      | gas.CostExpr.OverlapShift _ _ => ok true
-      | gas.CostExpr.Memory => ok true
-      | gas.CostExpr.Branch => ok true
-    | gas.CostExpr.OverlapShift __self_0 __self_1 =>
-      match other with
-      | gas.CostExpr.Const _ => ok true
-      | gas.CostExpr.Overlap _ _ => ok true
-      | gas.CostExpr.OverlapShift __arg1_0 __arg1_1 =>
-        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
-        if b
-        then lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
-        else ok false
-      | gas.CostExpr.Memory => ok true
-      | gas.CostExpr.Branch => ok true
-    | gas.CostExpr.Memory => ok true
-    | gas.CostExpr.Branch => ok true
-  else ok false
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostExpr> for jam_pvm::gas::CostExpr}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31 -/
-@[reducible]
-def gas.CostExpr.Insts.CoreCmpPartialEqCostExpr : core.cmp.PartialEq
-  gas.CostExpr gas.CostExpr := {
-  eq := gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq
-}
-
-/-- [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostExpr}::assert_fields_are_eq]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:33-5:35
-    Visibility: public -/
-def gas.CostExpr.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : gas.CostExpr) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostExpr}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:33-5:35 -/
-@[reducible]
-def gas.CostExpr.Insts.CoreCmpEq : core.cmp.Eq gas.CostExpr := {
-  partialEqInst := gas.CostExpr.Insts.CoreCmpPartialEqCostExpr
-  assert_fields_are_eq := gas.CostExpr.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostExpr}::fmt]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:37-5:42
-    Visibility: public -/
-def gas.CostExpr.Insts.CoreFmtDebug.fmt
-  (self : gas.CostExpr) (f : core.fmt.Formatter) :
-  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
-  := do
-  match self with
-  | gas.CostExpr.Const __self_0 =>
-    let __self_01 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_0
-    core.fmt.Formatter.debug_struct_field1_finish f (toStr "Const") __self_01
-  | gas.CostExpr.Overlap __self_0 __self_1 =>
-    let __self_01 := Dyn.mk _ core.fmt.DebugU64 __self_0
-    let __self_11 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_1
-    core.fmt.Formatter.debug_struct_field2_finish f (toStr "Overlap") __self_01
-      __self_11
-  | gas.CostExpr.OverlapShift __self_0 __self_1 =>
-    let __self_01 := Dyn.mk _ core.fmt.DebugU64 __self_0
-    let __self_11 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_1
-    core.fmt.Formatter.debug_struct_field2_finish f (toStr "OverlapShift")
-      __self_01 __self_11
-  | gas.CostExpr.Memory => core.fmt.Formatter.write_str f (toStr "Memory")
-  | gas.CostExpr.Branch => core.fmt.Formatter.write_str f (toStr "Branch")
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostExpr}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 5:37-5:42 -/
-@[reducible]
-def gas.CostExpr.Insts.CoreFmtDebug : core.fmt.Debug gas.CostExpr := {
-  fmt := gas.CostExpr.Insts.CoreFmtDebug.fmt
-}
-
-/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostRow}::clone]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:9-22:14
-    Visibility: public -/
-def gas.CostRow.Insts.CoreCloneClone.clone
-  (self : gas.CostRow) : Result gas.CostRow := do
-  ok self
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostRow}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:9-22:14 -/
-@[reducible]
-def gas.CostRow.Insts.CoreCloneClone : core.clone.Clone gas.CostRow := {
-  clone := gas.CostRow.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::CostRow}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:16-22:20 -/
-@[reducible]
-def gas.CostRow.Insts.CoreMarkerCopy : core.marker.Copy gas.CostRow := {
-  cloneInst := gas.CostRow.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::StructuralPartialEq for jam_pvm::gas::CostRow}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31 -/
-@[reducible]
-def gas.CostRow.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq gas.CostRow := {
-}
-
-/-- [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostRow> for jam_pvm::gas::CostRow}::eq]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31
-    Visibility: public -/
-def gas.CostRow.Insts.CoreCmpPartialEqCostRow.eq
-  (self : gas.CostRow) (other : gas.CostRow) : Result Bool := do
-  let b ←
-    gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.cycles other.cycles
-  if b
-  then
-    let b1 ←
-      gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.decode_slots
-        other.decode_slots
-    if b1
+    if a.load <= b.load
     then
-      let b2 ←
-        gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.alu other.alu
-      if b2
-      then
-        let b3 ←
-          gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.load other.load
-        if b3
-        then
-          let b4 ←
-            gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.store
-              other.store
-          if b4
-          then
-            let b5 ←
-              gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.mul other.mul
-            if b5
-            then
-              gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.div other.div
-            else ok false
-          else ok false
-        else ok false
+      if a.store <= b.store
+      then if a.mul <= b.mul
+           then ok (a.div <= b.div)
+           else ok false
       else ok false
     else ok false
   else ok false
 
-/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostRow> for jam_pvm::gas::CostRow}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31 -/
-@[reducible]
-def gas.CostRow.Insts.CoreCmpPartialEqCostRow : core.cmp.PartialEq gas.CostRow
-  gas.CostRow := {
-  eq := gas.CostRow.Insts.CoreCmpPartialEqCostRow.eq
-}
-
-/-- [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostRow}::assert_fields_are_eq]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:33-22:35
+/-- [jam_pvm::gas::ready_to_start]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 639:4-646:1
     Visibility: public -/
-def gas.CostRow.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : gas.CostRow) : Result Unit := do
-  ok ()
+@[rust_loop]
+def gas.ready_to_start_loop
+  (x : gas.SimState) (j : Std.Usize) : Result (Option Std.Usize) := do
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let b ← gas.is_wait re.state
+    if b
+    then
+      let b1 ← gas.units_le re.units x.units
+      if b1
+      then
+        let b2 ← gas.deps_done x.rob re.deps
+        if b2
+        then ok (some j)
+        else let j1 ← j + 1#usize
+             gas.ready_to_start_loop x j1
+      else let j1 ← j + 1#usize
+           gas.ready_to_start_loop x j1
+    else let j1 ← j + 1#usize
+         gas.ready_to_start_loop x j1
+  else ok none
+partial_fixpoint
 
-/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostRow}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:33-22:35 -/
-@[reducible]
-def gas.CostRow.Insts.CoreCmpEq : core.cmp.Eq gas.CostRow := {
-  partialEqInst := gas.CostRow.Insts.CoreCmpPartialEqCostRow
-  assert_fields_are_eq := gas.CostRow.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostRow}::fmt]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:37-22:42
+/-- [jam_pvm::gas::ready_to_start]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 637:0-646:1
     Visibility: public -/
-def gas.CostRow.Insts.CoreFmtDebug.fmt
-  (self : gas.CostRow) (f : core.fmt.Formatter) :
-  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+@[reducible]
+def gas.ready_to_start (x : gas.SimState) : Result (Option Std.Usize) := do
+  gas.ready_to_start_loop x 0#usize
+
+/-- [jam_pvm::gas::after_decode]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 847:0-858:1 -/
+def gas.after_decode (x : gas.SimState) (l : Std.Usize) : Result gas.Step := do
+  let o ← gas.ready_to_start x
+  match o with
+  | none =>
+    let b := core.option.Option.is_none x.pc
+    if b
+    then
+      if l = 0#usize
+      then ok (gas.Step.Done x)
+      else let ss ← gas.cycle_step x
+           ok (gas.Step.Continue ss)
+    else let ss ← gas.cycle_step x
+         ok (gas.Step.Continue ss)
+  | some n =>
+    if x.start_slots > 0#u64
+    then let ss ← gas.start_step x n
+         ok (gas.Step.Continue ss)
+    else
+      let b := core.option.Option.is_none x.pc
+      if b
+      then
+        if l = 0#usize
+        then ok (gas.Step.Done x)
+        else let ss ← gas.cycle_step x
+             ok (gas.Step.Continue ss)
+      else let ss ← gas.cycle_step x
+           ok (gas.Step.Continue ss)
+
+/-- [jam_pvm::gas::deps_of]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 726:4-731:5 -/
+@[rust_loop]
+def gas.deps_of_loop
+  (x : gas.SimState) (s : Std.U16) (deps : alloc.vec.Vec Std.Usize)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
   := do
-  let dyn := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.cycles
-  let dyn1 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.decode_slots
-  let dyn2 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.alu
-  let dyn3 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.load
-  let dyn4 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.store
-  let dyn5 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.mul
-  let dyn6 :=
-    Dyn.mk _ (core.fmt.DebugShared gas.CostExpr.Insts.CoreFmtDebug) self.div
-  let s :=
-    Array.to_slice
-      (Array.make 7#usize [ dyn, dyn1, dyn2, dyn3, dyn4, dyn5, dyn6 ])
-  core.fmt.Formatter.debug_struct_fields_finish f (toStr
-    "CostRow cycles decode_slots alu load store mul div") s
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let i1 ← lift (s &&& re.regs)
+    let deps1 ← if i1 != 0#u16
+                  then alloc.vec.Vec.push deps j
+                  else ok deps
+    let j1 ← j + 1#usize
+    gas.deps_of_loop x s deps1 j1
+  else ok deps
+partial_fixpoint
 
-/-- Trait implementation: [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostRow}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 22:37-22:42 -/
+/-- [jam_pvm::gas::deps_of]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 723:0-733:1 -/
 @[reducible]
-def gas.CostRow.Insts.CoreFmtDebug : core.fmt.Debug gas.CostRow := {
-  fmt := gas.CostRow.Insts.CoreFmtDebug.fmt
-}
+def gas.deps_of
+  (x : gas.SimState) (s : Std.U16) : Result (alloc.vec.Vec Std.Usize) := do
+  gas.deps_of_loop x s (alloc.vec.Vec.new Std.Usize) 0#usize
+
+/-- [jam_pvm::gas::ALL_REGS]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 720:0-720:29 -/
+@[global_simps, irreducible] def gas.ALL_REGS : Std.U16 := 8191#u16
+
+/-- [jam_pvm::gas::clear_regs]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 713:4-716:5 -/
+@[rust_loop]
+def gas.clear_regs_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (d : Std.U16) (j : Std.Usize) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  let i := alloc.vec.Vec.len rob
+  if j < i
+  then
+    let i1 ← lift (gas.ALL_REGS ^^^ d)
+    let (re, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob j
+    let i2 ← lift (re.regs &&& i1)
+    let j1 ← j + 1#usize
+    let rob1 := index_mut_back { re with regs := i2 }
+    gas.clear_regs_loop rob1 d j1
+  else ok rob
+partial_fixpoint
+
+/-- [jam_pvm::gas::clear_regs]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 711:0-717:1 -/
+@[reducible]
+def gas.clear_regs
+  (rob : alloc.vec.Vec gas.RobEntry) (d : Std.U16) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  gas.clear_regs_loop rob d 0#usize
+
+/-- [jam_pvm::gas::reg_bit]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 194:0-210:1
+    Visibility: public -/
+def gas.reg_bit (r : instr.Reg) : Result Std.U16 := do
+  match r with
+  | instr.Reg.R0 => ok 1#u16
+  | instr.Reg.R1 => ok 2#u16
+  | instr.Reg.R2 => ok 4#u16
+  | instr.Reg.R3 => ok 8#u16
+  | instr.Reg.R4 => ok 16#u16
+  | instr.Reg.R5 => ok 32#u16
+  | instr.Reg.R6 => ok 64#u16
+  | instr.Reg.R7 => ok 128#u16
+  | instr.Reg.R8 => ok 256#u16
+  | instr.Reg.R9 => ok 512#u16
+  | instr.Reg.R10 => ok 1024#u16
+  | instr.Reg.R11 => ok 2048#u16
+  | instr.Reg.R12 => ok 4096#u16
+
+/-- [jam_pvm::gas::set1]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 213:0-215:1 -/
+def gas.set1 (a : instr.Reg) : Result Std.U16 := do
+  let i ← gas.reg_bit a
+  ok (0#u16 ||| i)
+
+/-- [jam_pvm::gas::dst]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 271:0-303:1
+    Visibility: public -/
+def gas.dst (ins : instr.Instr) : Result Std.U16 := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok 0#u16
+  | instr.Instr.OneImm _ _ => ok 0#u16
+  | instr.Instr.RegExtImm _ a _ => gas.set1 a
+  | instr.Instr.TwoImm _ _ _ => ok 0#u16
+  | instr.Instr.OneOffset _ _ => ok 0#u16
+  | instr.Instr.RegImm op a _ =>
+    match op with
+    | instr.RegImmOp.JumpInd => ok 0#u16
+    | instr.RegImmOp.LoadImm => gas.set1 a
+    | instr.RegImmOp.LoadU8 => gas.set1 a
+    | instr.RegImmOp.LoadI8 => gas.set1 a
+    | instr.RegImmOp.LoadU16 => gas.set1 a
+    | instr.RegImmOp.LoadI16 => gas.set1 a
+    | instr.RegImmOp.LoadU32 => gas.set1 a
+    | instr.RegImmOp.LoadI32 => gas.set1 a
+    | instr.RegImmOp.LoadU64 => gas.set1 a
+    | instr.RegImmOp.StoreU8 => ok 0#u16
+    | instr.RegImmOp.StoreU16 => ok 0#u16
+    | instr.RegImmOp.StoreU32 => ok 0#u16
+    | instr.RegImmOp.StoreU64 => ok 0#u16
+  | instr.Instr.RegTwoImm _ _ _ _ => ok 0#u16
+  | instr.Instr.RegImmOffset op a _ _ =>
+    match op with
+    | instr.RegImmOffsetOp.LoadImmJump => gas.set1 a
+    | instr.RegImmOffsetOp.BranchEqImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchNeImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLtUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLeUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGeUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGtUImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLtSImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchLeSImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGeSImm => ok 0#u16
+    | instr.RegImmOffsetOp.BranchGtSImm => ok 0#u16
+  | instr.Instr.TwoReg _ d _ => gas.set1 d
+  | instr.Instr.TwoRegImm op a _ _ =>
+    match op with
+    | instr.TwoRegImmOp.StoreIndU8 => ok 0#u16
+    | instr.TwoRegImmOp.StoreIndU16 => ok 0#u16
+    | instr.TwoRegImmOp.StoreIndU32 => ok 0#u16
+    | instr.TwoRegImmOp.StoreIndU64 => ok 0#u16
+    | instr.TwoRegImmOp.LoadIndU8 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndI8 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndU16 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndI16 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndU32 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndI32 => gas.set1 a
+    | instr.TwoRegImmOp.LoadIndU64 => gas.set1 a
+    | instr.TwoRegImmOp.AddImm32 => gas.set1 a
+    | instr.TwoRegImmOp.AndImm => gas.set1 a
+    | instr.TwoRegImmOp.XorImm => gas.set1 a
+    | instr.TwoRegImmOp.OrImm => gas.set1 a
+    | instr.TwoRegImmOp.MulImm32 => gas.set1 a
+    | instr.TwoRegImmOp.SetLtUImm => gas.set1 a
+    | instr.TwoRegImmOp.SetLtSImm => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImm32 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImm32 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImm32 => gas.set1 a
+    | instr.TwoRegImmOp.NegAddImm32 => gas.set1 a
+    | instr.TwoRegImmOp.SetGtUImm => gas.set1 a
+    | instr.TwoRegImmOp.SetGtSImm => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImmAlt32 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImmAlt32 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImmAlt32 => gas.set1 a
+    | instr.TwoRegImmOp.CmovIzImm => gas.set1 a
+    | instr.TwoRegImmOp.CmovNzImm => gas.set1 a
+    | instr.TwoRegImmOp.AddImm64 => gas.set1 a
+    | instr.TwoRegImmOp.MulImm64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImm64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImm64 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImm64 => gas.set1 a
+    | instr.TwoRegImmOp.NegAddImm64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloLImmAlt64 => gas.set1 a
+    | instr.TwoRegImmOp.ShloRImmAlt64 => gas.set1 a
+    | instr.TwoRegImmOp.SharRImmAlt64 => gas.set1 a
+    | instr.TwoRegImmOp.RotR64Imm => gas.set1 a
+    | instr.TwoRegImmOp.RotR64ImmAlt => gas.set1 a
+    | instr.TwoRegImmOp.RotR32Imm => gas.set1 a
+    | instr.TwoRegImmOp.RotR32ImmAlt => gas.set1 a
+  | instr.Instr.TwoRegOffset _ _ _ _ => ok 0#u16
+  | instr.Instr.TwoRegTwoImm _ a _ _ _ => gas.set1 a
+  | instr.Instr.ThreeReg _ _ _ d => gas.set1 d
+
+/-- [jam_pvm::gas::set3]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 223:0-225:1 -/
+def gas.set3
+  (a : instr.Reg) (b : instr.Reg) (d : instr.Reg) : Result Std.U16 := do
+  let i ← gas.reg_bit a
+  let i1 ← lift (0#u16 ||| i)
+  let i2 ← gas.reg_bit b
+  let i3 ← lift (i1 ||| i2)
+  let i4 ← gas.reg_bit d
+  ok (i3 ||| i4)
+
+/-- [jam_pvm::gas::set2]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 218:0-220:1 -/
+def gas.set2 (a : instr.Reg) (b : instr.Reg) : Result Std.U16 := do
+  let i ← gas.reg_bit a
+  let i1 ← lift (0#u16 ||| i)
+  let i2 ← gas.reg_bit b
+  ok (i1 ||| i2)
+
+/-- [jam_pvm::gas::src]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 230:0-266:1
+    Visibility: public -/
+def gas.src (ins : instr.Instr) : Result Std.U16 := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok 0#u16
+  | instr.Instr.OneImm _ _ => ok 0#u16
+  | instr.Instr.RegExtImm _ _ _ => ok 0#u16
+  | instr.Instr.TwoImm _ _ _ => ok 0#u16
+  | instr.Instr.OneOffset _ _ => ok 0#u16
+  | instr.Instr.RegImm op a _ =>
+    match op with
+    | instr.RegImmOp.JumpInd => gas.set1 a
+    | instr.RegImmOp.LoadImm => ok 0#u16
+    | instr.RegImmOp.LoadU8 => ok 0#u16
+    | instr.RegImmOp.LoadI8 => ok 0#u16
+    | instr.RegImmOp.LoadU16 => ok 0#u16
+    | instr.RegImmOp.LoadI16 => ok 0#u16
+    | instr.RegImmOp.LoadU32 => ok 0#u16
+    | instr.RegImmOp.LoadI32 => ok 0#u16
+    | instr.RegImmOp.LoadU64 => ok 0#u16
+    | instr.RegImmOp.StoreU8 => gas.set1 a
+    | instr.RegImmOp.StoreU16 => gas.set1 a
+    | instr.RegImmOp.StoreU32 => gas.set1 a
+    | instr.RegImmOp.StoreU64 => gas.set1 a
+  | instr.Instr.RegTwoImm _ a _ _ => gas.set1 a
+  | instr.Instr.RegImmOffset op a _ _ =>
+    match op with
+    | instr.RegImmOffsetOp.LoadImmJump => ok 0#u16
+    | instr.RegImmOffsetOp.BranchEqImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchNeImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLtUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLeUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGeUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGtUImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLtSImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchLeSImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGeSImm => gas.set1 a
+    | instr.RegImmOffsetOp.BranchGtSImm => gas.set1 a
+  | instr.Instr.TwoReg _ _ a => gas.set1 a
+  | instr.Instr.TwoRegImm op a b _ =>
+    match op with
+    | instr.TwoRegImmOp.StoreIndU8 => gas.set2 a b
+    | instr.TwoRegImmOp.StoreIndU16 => gas.set2 a b
+    | instr.TwoRegImmOp.StoreIndU32 => gas.set2 a b
+    | instr.TwoRegImmOp.StoreIndU64 => gas.set2 a b
+    | instr.TwoRegImmOp.LoadIndU8 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndI8 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndU16 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndI16 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndU32 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndI32 => gas.set1 b
+    | instr.TwoRegImmOp.LoadIndU64 => gas.set1 b
+    | instr.TwoRegImmOp.AddImm32 => gas.set1 b
+    | instr.TwoRegImmOp.AndImm => gas.set1 b
+    | instr.TwoRegImmOp.XorImm => gas.set1 b
+    | instr.TwoRegImmOp.OrImm => gas.set1 b
+    | instr.TwoRegImmOp.MulImm32 => gas.set1 b
+    | instr.TwoRegImmOp.SetLtUImm => gas.set1 b
+    | instr.TwoRegImmOp.SetLtSImm => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImm32 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImm32 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImm32 => gas.set1 b
+    | instr.TwoRegImmOp.NegAddImm32 => gas.set1 b
+    | instr.TwoRegImmOp.SetGtUImm => gas.set1 b
+    | instr.TwoRegImmOp.SetGtSImm => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImmAlt32 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImmAlt32 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImmAlt32 => gas.set1 b
+    | instr.TwoRegImmOp.CmovIzImm => gas.set2 a b
+    | instr.TwoRegImmOp.CmovNzImm => gas.set2 a b
+    | instr.TwoRegImmOp.AddImm64 => gas.set1 b
+    | instr.TwoRegImmOp.MulImm64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImm64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImm64 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImm64 => gas.set1 b
+    | instr.TwoRegImmOp.NegAddImm64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloLImmAlt64 => gas.set1 b
+    | instr.TwoRegImmOp.ShloRImmAlt64 => gas.set1 b
+    | instr.TwoRegImmOp.SharRImmAlt64 => gas.set1 b
+    | instr.TwoRegImmOp.RotR64Imm => gas.set1 b
+    | instr.TwoRegImmOp.RotR64ImmAlt => gas.set1 b
+    | instr.TwoRegImmOp.RotR32Imm => gas.set1 b
+    | instr.TwoRegImmOp.RotR32ImmAlt => gas.set1 b
+  | instr.Instr.TwoRegOffset _ a b _ => gas.set2 a b
+  | instr.Instr.TwoRegTwoImm _ _ b _ _ => gas.set1 b
+  | instr.Instr.ThreeReg op a b d =>
+    match op with
+    | instr.ThreeRegOp.Add32 => gas.set2 a b
+    | instr.ThreeRegOp.Sub32 => gas.set2 a b
+    | instr.ThreeRegOp.Mul32 => gas.set2 a b
+    | instr.ThreeRegOp.DivU32 => gas.set2 a b
+    | instr.ThreeRegOp.DivS32 => gas.set2 a b
+    | instr.ThreeRegOp.RemU32 => gas.set2 a b
+    | instr.ThreeRegOp.RemS32 => gas.set2 a b
+    | instr.ThreeRegOp.ShloL32 => gas.set2 a b
+    | instr.ThreeRegOp.ShloR32 => gas.set2 a b
+    | instr.ThreeRegOp.SharR32 => gas.set2 a b
+    | instr.ThreeRegOp.Add64 => gas.set2 a b
+    | instr.ThreeRegOp.Sub64 => gas.set2 a b
+    | instr.ThreeRegOp.Mul64 => gas.set2 a b
+    | instr.ThreeRegOp.DivU64 => gas.set2 a b
+    | instr.ThreeRegOp.DivS64 => gas.set2 a b
+    | instr.ThreeRegOp.RemU64 => gas.set2 a b
+    | instr.ThreeRegOp.RemS64 => gas.set2 a b
+    | instr.ThreeRegOp.ShloL64 => gas.set2 a b
+    | instr.ThreeRegOp.ShloR64 => gas.set2 a b
+    | instr.ThreeRegOp.SharR64 => gas.set2 a b
+    | instr.ThreeRegOp.And => gas.set2 a b
+    | instr.ThreeRegOp.Xor => gas.set2 a b
+    | instr.ThreeRegOp.Or => gas.set2 a b
+    | instr.ThreeRegOp.MulUpperSS => gas.set2 a b
+    | instr.ThreeRegOp.MulUpperUU => gas.set2 a b
+    | instr.ThreeRegOp.MulUpperSU => gas.set2 a b
+    | instr.ThreeRegOp.SetLtU => gas.set2 a b
+    | instr.ThreeRegOp.SetLtS => gas.set2 a b
+    | instr.ThreeRegOp.CmovIz => gas.set3 a b d
+    | instr.ThreeRegOp.CmovNz => gas.set3 a b d
+    | instr.ThreeRegOp.RotL64 => gas.set2 a b
+    | instr.ThreeRegOp.RotL32 => gas.set2 a b
+    | instr.ThreeRegOp.RotR64 => gas.set2 a b
+    | instr.ThreeRegOp.RotR32 => gas.set2 a b
+    | instr.ThreeRegOp.AndInv => gas.set2 a b
+    | instr.ThreeRegOp.OrInv => gas.set2 a b
+    | instr.ThreeRegOp.Xnor => gas.set2 a b
+    | instr.ThreeRegOp.Max => gas.set2 a b
+    | instr.ThreeRegOp.MaxU => gas.set2 a b
+    | instr.ThreeRegOp.Min => gas.set2 a b
+    | instr.ThreeRegOp.MinU => gas.set2 a b
+
+/-- [jam_pvm::gas::decode_instr]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 738:0-752:1
+    Visibility: public -/
+def gas.decode_instr
+  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
+  (ins : instr.Instr) (cost : gas.InstrCost) :
+  Result gas.SimState
+  := do
+  let d ← gas.dst ins
+  let i1 ← gas.src ins
+  let deps ← gas.deps_of x i1
+  let v ← gas.clear_regs x.rob d
+  let i2 ← operands.zeta prog.code i 0#usize
+  let b ← terminator.is_terminator i2
+  if b
+  then
+    let i3 ← gas.sat_sub x.decode_slots cost.decode_slots
+    let v1 ←
+      alloc.vec.Vec.push v
+        ({
+           state := gas.RobState.Dec,
+           cycles := cost.cycles,
+           deps,
+           regs := d,
+           units := cost.units
+         } : gas.RobEntry)
+    ok { x with pc := none, decode_slots := i3, rob := v1 }
+  else
+    let i3 ← control.next prog i
+    let i4 ← gas.sat_sub x.decode_slots cost.decode_slots
+    let v1 ←
+      alloc.vec.Vec.push v
+        ({
+           state := gas.RobState.Dec,
+           cycles := cost.cycles,
+           deps,
+           regs := d,
+           units := cost.units
+         } : gas.RobEntry)
+    ok { x with pc := (some i3), decode_slots := i4, rob := v1 }
+
+/-- [jam_pvm::gas::rename_regs]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 703:4-707:5 -/
+@[rust_loop]
+def gas.rename_regs_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (s : Std.U16) (d : Std.U16)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  let i := alloc.vec.Vec.len rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        rob j
+    let i1 ← lift (re.regs &&& s)
+    let i2 ←
+      if i1 != 0#u16
+      then ok (re.regs ||| d)
+      else do
+           let i3 ← lift (gas.ALL_REGS ^^^ d)
+           ok (re.regs &&& i3)
+    let (re1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob j
+    let j1 ← j + 1#usize
+    let rob1 := index_mut_back { re1 with regs := i2 }
+    gas.rename_regs_loop rob1 s d j1
+  else ok rob
+partial_fixpoint
+
+/-- [jam_pvm::gas::rename_regs]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 701:0-708:1 -/
+@[reducible]
+def gas.rename_regs
+  (rob : alloc.vec.Vec gas.RobEntry) (s : Std.U16) (d : Std.U16) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  gas.rename_regs_loop rob s d 0#usize
+
+/-- [jam_pvm::gas::decode_move]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 690:0-697:1
+    Visibility: public -/
+def gas.decode_move
+  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
+  (ins : instr.Instr) :
+  Result gas.SimState
+  := do
+  let s ← gas.src ins
+  let d ← gas.dst ins
+  let i1 ← control.next prog i
+  let i2 ← gas.sat_sub x.decode_slots 1#u64
+  let v ← gas.rename_regs x.rob s d
+  ok { x with pc := (some i1), decode_slots := i2, rob := v }
+
+/-- [jam_pvm::gas::MOVE_REG]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 685:0-685:25 -/
+@[global_simps, irreducible] def gas.MOVE_REG : Std.U8 := 100#u8
+
+/-- [jam_pvm::gas::decode_step]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 758:0-764:1
+    Visibility: public -/
+def gas.decode_step
+  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
+  (ins : instr.Instr) (cost : gas.InstrCost) :
+  Result gas.SimState
+  := do
+  let i1 := Slice.len prog.code
+  if i < i1
+  then
+    let i2 ← Slice.index_usize prog.code i
+    if i2 = gas.MOVE_REG
+    then gas.decode_move prog x i ins
+    else gas.decode_instr prog x i ins cost
+  else gas.decode_instr prog x i ins cost
+
+/-- [jam_pvm::gas::reg_eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 520:0-522:1 -/
+def gas.reg_eq (a : instr.Reg) (b : instr.Reg) : Result Bool := do
+  let i ← gas.reg_bit a
+  let i1 ← gas.reg_bit b
+  ok (i = i1)
+
+/-- [jam_pvm::gas::cheap]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 502:0-504:1 -/
+def gas.cheap (n : Std.U8) : Result Bool := do
+  if n = 2#u8
+  then ok true
+  else ok (n = 0#u8)
+
+/-- [jam_pvm::gas::zeta_int]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 491:0-499:1
+    Visibility: public -/
+def gas.zeta_int (code : Slice Std.U8) (t : Std.I128) : Result Std.U8 := do
+  if t < 0#i128
+  then ok 0#u8
+  else
+    let i ← lift (IScalar.hcast .U128 t)
+    let i1 := Slice.len code
+    let i2 ← lift (UScalar.cast .U128 i1)
+    if i < i2
+    then let i3 ← lift (IScalar.hcast .Usize t)
+         Slice.index_usize code i3
+    else ok 0#u8
+
+/-- [jam_pvm::gas::branch_cost]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 510:0-517:1
+    Visibility: public -/
+def gas.branch_cost
+  (prog : program.Program) (i : Std.Usize) (target : Std.I128) :
+  Result Std.U64
+  := do
+  let s ← operands.skip prog.mask i
+  let i1 ← 1#usize + s
+  let i2 ← operands.zeta prog.code i i1
+  let b ← gas.cheap i2
+  if b
+  then ok 1#u64
+  else
+    let i3 ← gas.zeta_int prog.code target
+    let b1 ← gas.cheap i3
+    if b1
+    then ok 1#u64
+    else ok 20#u64
+
+/-- [jam_pvm::gas::MEMORY_COST]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 486:0-486:32
+    Visibility: public -/
+@[global_simps, irreducible] def gas.MEMORY_COST : Std.U64 := 25#u64
+
+/-- [jam_pvm::gas::branch_target]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 319:0-325:1
+    Visibility: public -/
+def gas.branch_target (ins : instr.Instr) : Result (Option Std.I128) := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok none
+  | instr.Instr.OneImm _ _ => ok none
+  | instr.Instr.RegExtImm _ _ _ => ok none
+  | instr.Instr.TwoImm _ _ _ => ok none
+  | instr.Instr.OneOffset _ _ => ok none
+  | instr.Instr.RegImm _ _ _ => ok none
+  | instr.Instr.RegTwoImm _ _ _ _ => ok none
+  | instr.Instr.RegImmOffset _ _ _ y => ok (some y)
+  | instr.Instr.TwoReg _ _ _ => ok none
+  | instr.Instr.TwoRegImm _ _ _ _ => ok none
+  | instr.Instr.TwoRegOffset _ _ _ x => ok (some x)
+  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | instr.Instr.ThreeReg _ _ _ _ => ok none
+
+/-- [jam_pvm::gas::regs_ad]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 308:0-314:1
+    Visibility: public -/
+def gas.regs_ad
+  (ins : instr.Instr) : Result (Option (instr.Reg × instr.Reg)) := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok none
+  | instr.Instr.OneImm _ _ => ok none
+  | instr.Instr.RegExtImm _ _ _ => ok none
+  | instr.Instr.TwoImm _ _ _ => ok none
+  | instr.Instr.OneOffset _ _ => ok none
+  | instr.Instr.RegImm _ _ _ => ok none
+  | instr.Instr.RegTwoImm _ _ _ _ => ok none
+  | instr.Instr.RegImmOffset _ _ _ _ => ok none
+  | instr.Instr.TwoReg _ d a => ok (some (a, d))
+  | instr.Instr.TwoRegImm _ _ _ _ => ok none
+  | instr.Instr.TwoRegOffset _ _ _ _ => ok none
+  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | instr.Instr.ThreeReg _ a _ d => ok (some (a, d))
+
+/-- [jam_pvm::gas::eval_cost]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 527:0-556:1
+    Visibility: public -/
+def gas.eval_cost
+  (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
+  (e : gas.CostExpr) :
+  Result Std.U64
+  := do
+  match e with
+  | gas.CostExpr.Const n => ok n
+  | gas.CostExpr.Overlap a b =>
+    let i1 ← gas.src ins
+    let i2 ← gas.dst ins
+    let i3 ← lift (i1 &&& i2)
+    if i3 != 0#u16
+    then ok a
+    else ok b
+  | gas.CostExpr.OverlapShift a b =>
+    let o ← gas.regs_ad ins
+    match o with
+    | none => ok b
+    | some p =>
+      let (ra, rd) := p
+      let b1 ← gas.reg_eq ra rd
+      if b1
+      then ok a
+      else ok b
+  | gas.CostExpr.Memory => ok gas.MEMORY_COST
+  | gas.CostExpr.Branch =>
+    let o ← gas.branch_target ins
+    match o with
+    | none => gas.branch_cost prog i (-1)#i128
+    | some t => gas.branch_cost prog i t
 
 /-- [jam_pvm::gas::cost_row]:
     Source: 'crates/jam-pvm/src/gas.rs', lines 45:0-188:1
@@ -4558,570 +4725,6 @@ def gas.cost_row (op : Std.U8) : Result (Option gas.CostRow) := do
       })
   | _ => ok none
 
-/-- [jam_pvm::gas::reg_bit]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 194:0-210:1
-    Visibility: public -/
-def gas.reg_bit (r : instr.Reg) : Result Std.U16 := do
-  match r with
-  | instr.Reg.R0 => ok 1#u16
-  | instr.Reg.R1 => ok 2#u16
-  | instr.Reg.R2 => ok 4#u16
-  | instr.Reg.R3 => ok 8#u16
-  | instr.Reg.R4 => ok 16#u16
-  | instr.Reg.R5 => ok 32#u16
-  | instr.Reg.R6 => ok 64#u16
-  | instr.Reg.R7 => ok 128#u16
-  | instr.Reg.R8 => ok 256#u16
-  | instr.Reg.R9 => ok 512#u16
-  | instr.Reg.R10 => ok 1024#u16
-  | instr.Reg.R11 => ok 2048#u16
-  | instr.Reg.R12 => ok 4096#u16
-
-/-- [jam_pvm::gas::set1]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 213:0-215:1 -/
-def gas.set1 (a : instr.Reg) : Result Std.U16 := do
-  let i ← gas.reg_bit a
-  ok (0#u16 ||| i)
-
-/-- [jam_pvm::gas::set2]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 218:0-220:1 -/
-def gas.set2 (a : instr.Reg) (b : instr.Reg) : Result Std.U16 := do
-  let i ← gas.reg_bit a
-  let i1 ← lift (0#u16 ||| i)
-  let i2 ← gas.reg_bit b
-  ok (i1 ||| i2)
-
-/-- [jam_pvm::gas::set3]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 223:0-225:1 -/
-def gas.set3
-  (a : instr.Reg) (b : instr.Reg) (d : instr.Reg) : Result Std.U16 := do
-  let i ← gas.reg_bit a
-  let i1 ← lift (0#u16 ||| i)
-  let i2 ← gas.reg_bit b
-  let i3 ← lift (i1 ||| i2)
-  let i4 ← gas.reg_bit d
-  ok (i3 ||| i4)
-
-/-- [jam_pvm::gas::src]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 230:0-266:1
-    Visibility: public -/
-def gas.src (ins : instr.Instr) : Result Std.U16 := do
-  match ins with
-  | instr.Instr.NoArgs _ => ok 0#u16
-  | instr.Instr.OneImm _ _ => ok 0#u16
-  | instr.Instr.RegExtImm _ _ _ => ok 0#u16
-  | instr.Instr.TwoImm _ _ _ => ok 0#u16
-  | instr.Instr.OneOffset _ _ => ok 0#u16
-  | instr.Instr.RegImm op a _ =>
-    match op with
-    | instr.RegImmOp.JumpInd => gas.set1 a
-    | instr.RegImmOp.LoadImm => ok 0#u16
-    | instr.RegImmOp.LoadU8 => ok 0#u16
-    | instr.RegImmOp.LoadI8 => ok 0#u16
-    | instr.RegImmOp.LoadU16 => ok 0#u16
-    | instr.RegImmOp.LoadI16 => ok 0#u16
-    | instr.RegImmOp.LoadU32 => ok 0#u16
-    | instr.RegImmOp.LoadI32 => ok 0#u16
-    | instr.RegImmOp.LoadU64 => ok 0#u16
-    | instr.RegImmOp.StoreU8 => gas.set1 a
-    | instr.RegImmOp.StoreU16 => gas.set1 a
-    | instr.RegImmOp.StoreU32 => gas.set1 a
-    | instr.RegImmOp.StoreU64 => gas.set1 a
-  | instr.Instr.RegTwoImm _ a _ _ => gas.set1 a
-  | instr.Instr.RegImmOffset op a _ _ =>
-    match op with
-    | instr.RegImmOffsetOp.LoadImmJump => ok 0#u16
-    | instr.RegImmOffsetOp.BranchEqImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchNeImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchLtUImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchLeUImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchGeUImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchGtUImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchLtSImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchLeSImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchGeSImm => gas.set1 a
-    | instr.RegImmOffsetOp.BranchGtSImm => gas.set1 a
-  | instr.Instr.TwoReg _ _ a => gas.set1 a
-  | instr.Instr.TwoRegImm op a b _ =>
-    match op with
-    | instr.TwoRegImmOp.StoreIndU8 => gas.set2 a b
-    | instr.TwoRegImmOp.StoreIndU16 => gas.set2 a b
-    | instr.TwoRegImmOp.StoreIndU32 => gas.set2 a b
-    | instr.TwoRegImmOp.StoreIndU64 => gas.set2 a b
-    | instr.TwoRegImmOp.LoadIndU8 => gas.set1 b
-    | instr.TwoRegImmOp.LoadIndI8 => gas.set1 b
-    | instr.TwoRegImmOp.LoadIndU16 => gas.set1 b
-    | instr.TwoRegImmOp.LoadIndI16 => gas.set1 b
-    | instr.TwoRegImmOp.LoadIndU32 => gas.set1 b
-    | instr.TwoRegImmOp.LoadIndI32 => gas.set1 b
-    | instr.TwoRegImmOp.LoadIndU64 => gas.set1 b
-    | instr.TwoRegImmOp.AddImm32 => gas.set1 b
-    | instr.TwoRegImmOp.AndImm => gas.set1 b
-    | instr.TwoRegImmOp.XorImm => gas.set1 b
-    | instr.TwoRegImmOp.OrImm => gas.set1 b
-    | instr.TwoRegImmOp.MulImm32 => gas.set1 b
-    | instr.TwoRegImmOp.SetLtUImm => gas.set1 b
-    | instr.TwoRegImmOp.SetLtSImm => gas.set1 b
-    | instr.TwoRegImmOp.ShloLImm32 => gas.set1 b
-    | instr.TwoRegImmOp.ShloRImm32 => gas.set1 b
-    | instr.TwoRegImmOp.SharRImm32 => gas.set1 b
-    | instr.TwoRegImmOp.NegAddImm32 => gas.set1 b
-    | instr.TwoRegImmOp.SetGtUImm => gas.set1 b
-    | instr.TwoRegImmOp.SetGtSImm => gas.set1 b
-    | instr.TwoRegImmOp.ShloLImmAlt32 => gas.set1 b
-    | instr.TwoRegImmOp.ShloRImmAlt32 => gas.set1 b
-    | instr.TwoRegImmOp.SharRImmAlt32 => gas.set1 b
-    | instr.TwoRegImmOp.CmovIzImm => gas.set2 a b
-    | instr.TwoRegImmOp.CmovNzImm => gas.set2 a b
-    | instr.TwoRegImmOp.AddImm64 => gas.set1 b
-    | instr.TwoRegImmOp.MulImm64 => gas.set1 b
-    | instr.TwoRegImmOp.ShloLImm64 => gas.set1 b
-    | instr.TwoRegImmOp.ShloRImm64 => gas.set1 b
-    | instr.TwoRegImmOp.SharRImm64 => gas.set1 b
-    | instr.TwoRegImmOp.NegAddImm64 => gas.set1 b
-    | instr.TwoRegImmOp.ShloLImmAlt64 => gas.set1 b
-    | instr.TwoRegImmOp.ShloRImmAlt64 => gas.set1 b
-    | instr.TwoRegImmOp.SharRImmAlt64 => gas.set1 b
-    | instr.TwoRegImmOp.RotR64Imm => gas.set1 b
-    | instr.TwoRegImmOp.RotR64ImmAlt => gas.set1 b
-    | instr.TwoRegImmOp.RotR32Imm => gas.set1 b
-    | instr.TwoRegImmOp.RotR32ImmAlt => gas.set1 b
-  | instr.Instr.TwoRegOffset _ a b _ => gas.set2 a b
-  | instr.Instr.TwoRegTwoImm _ _ b _ _ => gas.set1 b
-  | instr.Instr.ThreeReg op a b d =>
-    match op with
-    | instr.ThreeRegOp.Add32 => gas.set2 a b
-    | instr.ThreeRegOp.Sub32 => gas.set2 a b
-    | instr.ThreeRegOp.Mul32 => gas.set2 a b
-    | instr.ThreeRegOp.DivU32 => gas.set2 a b
-    | instr.ThreeRegOp.DivS32 => gas.set2 a b
-    | instr.ThreeRegOp.RemU32 => gas.set2 a b
-    | instr.ThreeRegOp.RemS32 => gas.set2 a b
-    | instr.ThreeRegOp.ShloL32 => gas.set2 a b
-    | instr.ThreeRegOp.ShloR32 => gas.set2 a b
-    | instr.ThreeRegOp.SharR32 => gas.set2 a b
-    | instr.ThreeRegOp.Add64 => gas.set2 a b
-    | instr.ThreeRegOp.Sub64 => gas.set2 a b
-    | instr.ThreeRegOp.Mul64 => gas.set2 a b
-    | instr.ThreeRegOp.DivU64 => gas.set2 a b
-    | instr.ThreeRegOp.DivS64 => gas.set2 a b
-    | instr.ThreeRegOp.RemU64 => gas.set2 a b
-    | instr.ThreeRegOp.RemS64 => gas.set2 a b
-    | instr.ThreeRegOp.ShloL64 => gas.set2 a b
-    | instr.ThreeRegOp.ShloR64 => gas.set2 a b
-    | instr.ThreeRegOp.SharR64 => gas.set2 a b
-    | instr.ThreeRegOp.And => gas.set2 a b
-    | instr.ThreeRegOp.Xor => gas.set2 a b
-    | instr.ThreeRegOp.Or => gas.set2 a b
-    | instr.ThreeRegOp.MulUpperSS => gas.set2 a b
-    | instr.ThreeRegOp.MulUpperUU => gas.set2 a b
-    | instr.ThreeRegOp.MulUpperSU => gas.set2 a b
-    | instr.ThreeRegOp.SetLtU => gas.set2 a b
-    | instr.ThreeRegOp.SetLtS => gas.set2 a b
-    | instr.ThreeRegOp.CmovIz => gas.set3 a b d
-    | instr.ThreeRegOp.CmovNz => gas.set3 a b d
-    | instr.ThreeRegOp.RotL64 => gas.set2 a b
-    | instr.ThreeRegOp.RotL32 => gas.set2 a b
-    | instr.ThreeRegOp.RotR64 => gas.set2 a b
-    | instr.ThreeRegOp.RotR32 => gas.set2 a b
-    | instr.ThreeRegOp.AndInv => gas.set2 a b
-    | instr.ThreeRegOp.OrInv => gas.set2 a b
-    | instr.ThreeRegOp.Xnor => gas.set2 a b
-    | instr.ThreeRegOp.Max => gas.set2 a b
-    | instr.ThreeRegOp.MaxU => gas.set2 a b
-    | instr.ThreeRegOp.Min => gas.set2 a b
-    | instr.ThreeRegOp.MinU => gas.set2 a b
-
-/-- [jam_pvm::gas::dst]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 271:0-303:1
-    Visibility: public -/
-def gas.dst (ins : instr.Instr) : Result Std.U16 := do
-  match ins with
-  | instr.Instr.NoArgs _ => ok 0#u16
-  | instr.Instr.OneImm _ _ => ok 0#u16
-  | instr.Instr.RegExtImm _ a _ => gas.set1 a
-  | instr.Instr.TwoImm _ _ _ => ok 0#u16
-  | instr.Instr.OneOffset _ _ => ok 0#u16
-  | instr.Instr.RegImm op a _ =>
-    match op with
-    | instr.RegImmOp.JumpInd => ok 0#u16
-    | instr.RegImmOp.LoadImm => gas.set1 a
-    | instr.RegImmOp.LoadU8 => gas.set1 a
-    | instr.RegImmOp.LoadI8 => gas.set1 a
-    | instr.RegImmOp.LoadU16 => gas.set1 a
-    | instr.RegImmOp.LoadI16 => gas.set1 a
-    | instr.RegImmOp.LoadU32 => gas.set1 a
-    | instr.RegImmOp.LoadI32 => gas.set1 a
-    | instr.RegImmOp.LoadU64 => gas.set1 a
-    | instr.RegImmOp.StoreU8 => ok 0#u16
-    | instr.RegImmOp.StoreU16 => ok 0#u16
-    | instr.RegImmOp.StoreU32 => ok 0#u16
-    | instr.RegImmOp.StoreU64 => ok 0#u16
-  | instr.Instr.RegTwoImm _ _ _ _ => ok 0#u16
-  | instr.Instr.RegImmOffset op a _ _ =>
-    match op with
-    | instr.RegImmOffsetOp.LoadImmJump => gas.set1 a
-    | instr.RegImmOffsetOp.BranchEqImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchNeImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchLtUImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchLeUImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchGeUImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchGtUImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchLtSImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchLeSImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchGeSImm => ok 0#u16
-    | instr.RegImmOffsetOp.BranchGtSImm => ok 0#u16
-  | instr.Instr.TwoReg _ d _ => gas.set1 d
-  | instr.Instr.TwoRegImm op a _ _ =>
-    match op with
-    | instr.TwoRegImmOp.StoreIndU8 => ok 0#u16
-    | instr.TwoRegImmOp.StoreIndU16 => ok 0#u16
-    | instr.TwoRegImmOp.StoreIndU32 => ok 0#u16
-    | instr.TwoRegImmOp.StoreIndU64 => ok 0#u16
-    | instr.TwoRegImmOp.LoadIndU8 => gas.set1 a
-    | instr.TwoRegImmOp.LoadIndI8 => gas.set1 a
-    | instr.TwoRegImmOp.LoadIndU16 => gas.set1 a
-    | instr.TwoRegImmOp.LoadIndI16 => gas.set1 a
-    | instr.TwoRegImmOp.LoadIndU32 => gas.set1 a
-    | instr.TwoRegImmOp.LoadIndI32 => gas.set1 a
-    | instr.TwoRegImmOp.LoadIndU64 => gas.set1 a
-    | instr.TwoRegImmOp.AddImm32 => gas.set1 a
-    | instr.TwoRegImmOp.AndImm => gas.set1 a
-    | instr.TwoRegImmOp.XorImm => gas.set1 a
-    | instr.TwoRegImmOp.OrImm => gas.set1 a
-    | instr.TwoRegImmOp.MulImm32 => gas.set1 a
-    | instr.TwoRegImmOp.SetLtUImm => gas.set1 a
-    | instr.TwoRegImmOp.SetLtSImm => gas.set1 a
-    | instr.TwoRegImmOp.ShloLImm32 => gas.set1 a
-    | instr.TwoRegImmOp.ShloRImm32 => gas.set1 a
-    | instr.TwoRegImmOp.SharRImm32 => gas.set1 a
-    | instr.TwoRegImmOp.NegAddImm32 => gas.set1 a
-    | instr.TwoRegImmOp.SetGtUImm => gas.set1 a
-    | instr.TwoRegImmOp.SetGtSImm => gas.set1 a
-    | instr.TwoRegImmOp.ShloLImmAlt32 => gas.set1 a
-    | instr.TwoRegImmOp.ShloRImmAlt32 => gas.set1 a
-    | instr.TwoRegImmOp.SharRImmAlt32 => gas.set1 a
-    | instr.TwoRegImmOp.CmovIzImm => gas.set1 a
-    | instr.TwoRegImmOp.CmovNzImm => gas.set1 a
-    | instr.TwoRegImmOp.AddImm64 => gas.set1 a
-    | instr.TwoRegImmOp.MulImm64 => gas.set1 a
-    | instr.TwoRegImmOp.ShloLImm64 => gas.set1 a
-    | instr.TwoRegImmOp.ShloRImm64 => gas.set1 a
-    | instr.TwoRegImmOp.SharRImm64 => gas.set1 a
-    | instr.TwoRegImmOp.NegAddImm64 => gas.set1 a
-    | instr.TwoRegImmOp.ShloLImmAlt64 => gas.set1 a
-    | instr.TwoRegImmOp.ShloRImmAlt64 => gas.set1 a
-    | instr.TwoRegImmOp.SharRImmAlt64 => gas.set1 a
-    | instr.TwoRegImmOp.RotR64Imm => gas.set1 a
-    | instr.TwoRegImmOp.RotR64ImmAlt => gas.set1 a
-    | instr.TwoRegImmOp.RotR32Imm => gas.set1 a
-    | instr.TwoRegImmOp.RotR32ImmAlt => gas.set1 a
-  | instr.Instr.TwoRegOffset _ _ _ _ => ok 0#u16
-  | instr.Instr.TwoRegTwoImm _ a _ _ _ => gas.set1 a
-  | instr.Instr.ThreeReg _ _ _ d => gas.set1 d
-
-/-- [jam_pvm::gas::regs_ad]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 308:0-314:1
-    Visibility: public -/
-def gas.regs_ad
-  (ins : instr.Instr) : Result (Option (instr.Reg × instr.Reg)) := do
-  match ins with
-  | instr.Instr.NoArgs _ => ok none
-  | instr.Instr.OneImm _ _ => ok none
-  | instr.Instr.RegExtImm _ _ _ => ok none
-  | instr.Instr.TwoImm _ _ _ => ok none
-  | instr.Instr.OneOffset _ _ => ok none
-  | instr.Instr.RegImm _ _ _ => ok none
-  | instr.Instr.RegTwoImm _ _ _ _ => ok none
-  | instr.Instr.RegImmOffset _ _ _ _ => ok none
-  | instr.Instr.TwoReg _ d a => ok (some (a, d))
-  | instr.Instr.TwoRegImm _ _ _ _ => ok none
-  | instr.Instr.TwoRegOffset _ _ _ _ => ok none
-  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
-  | instr.Instr.ThreeReg _ a _ d => ok (some (a, d))
-
-/-- [jam_pvm::gas::branch_target]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 319:0-325:1
-    Visibility: public -/
-def gas.branch_target (ins : instr.Instr) : Result (Option Std.I128) := do
-  match ins with
-  | instr.Instr.NoArgs _ => ok none
-  | instr.Instr.OneImm _ _ => ok none
-  | instr.Instr.RegExtImm _ _ _ => ok none
-  | instr.Instr.TwoImm _ _ _ => ok none
-  | instr.Instr.OneOffset _ _ => ok none
-  | instr.Instr.RegImm _ _ _ => ok none
-  | instr.Instr.RegTwoImm _ _ _ _ => ok none
-  | instr.Instr.RegImmOffset _ _ _ y => ok (some y)
-  | instr.Instr.TwoReg _ _ _ => ok none
-  | instr.Instr.TwoRegImm _ _ _ _ => ok none
-  | instr.Instr.TwoRegOffset _ _ _ x => ok (some x)
-  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
-  | instr.Instr.ThreeReg _ _ _ _ => ok none
-
-/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::Units}::clone]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 332:9-332:14
-    Visibility: public -/
-def gas.Units.Insts.CoreCloneClone.clone
-  (self : gas.Units) : Result gas.Units := do
-  ok self
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::Units}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 332:9-332:14 -/
-@[reducible]
-def gas.Units.Insts.CoreCloneClone : core.clone.Clone gas.Units := {
-  clone := gas.Units.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::Units}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 332:16-332:20 -/
-@[reducible]
-def gas.Units.Insts.CoreMarkerCopy : core.marker.Copy gas.Units := {
-  cloneInst := gas.Units.Insts.CoreCloneClone
-}
-
-/-- [jam_pvm::gas::sat_sub]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 347:0-353:1 -/
-def gas.sat_sub (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
-  if a >= b
-  then a - b
-  else ok 0#u64
-
-/-- [jam_pvm::gas::units_add]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 356:0-364:1
-    Visibility: public -/
-def gas.units_add (a : gas.Units) (b : gas.Units) : Result gas.Units := do
-  let i ← a.alu + b.alu
-  let i1 ← a.load + b.load
-  let i2 ← a.store + b.store
-  let i3 ← a.mul + b.mul
-  let i4 ← a.div + b.div
-  ok { alu := i, load := i1, store := i2, mul := i3, div := i4 }
-
-/-- [jam_pvm::gas::units_sub]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 367:0-375:1
-    Visibility: public -/
-def gas.units_sub (a : gas.Units) (b : gas.Units) : Result gas.Units := do
-  let i ← gas.sat_sub a.alu b.alu
-  let i1 ← gas.sat_sub a.load b.load
-  let i2 ← gas.sat_sub a.store b.store
-  let i3 ← gas.sat_sub a.mul b.mul
-  let i4 ← gas.sat_sub a.div b.div
-  ok { alu := i, load := i1, store := i2, mul := i3, div := i4 }
-
-/-- [jam_pvm::gas::units_le]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 378:0-380:1
-    Visibility: public -/
-def gas.units_le (a : gas.Units) (b : gas.Units) : Result Bool := do
-  if a.alu <= b.alu
-  then
-    if a.load <= b.load
-    then
-      if a.store <= b.store
-      then if a.mul <= b.mul
-           then ok (a.div <= b.div)
-           else ok false
-      else ok false
-    else ok false
-  else ok false
-
-/-- [jam_pvm::gas::units_zero]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 383:0-385:1
-    Visibility: public -/
-def gas.units_zero : Result gas.Units := do
-  ok
-    { alu := 0#u64, load := 0#u64, store := 0#u64, mul := 0#u64, div := 0#u64 }
-
-/-- [jam_pvm::gas::units_initial]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 388:0-390:1
-    Visibility: public -/
-def gas.units_initial : Result gas.Units := do
-  ok
-    { alu := 4#u64, load := 4#u64, store := 4#u64, mul := 1#u64, div := 1#u64 }
-
-/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::RobState}::clone]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 394:9-394:14
-    Visibility: public -/
-def gas.RobState.Insts.CoreCloneClone.clone
-  (self : gas.RobState) : Result gas.RobState := do
-  ok self
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::RobState}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 394:9-394:14 -/
-@[reducible]
-def gas.RobState.Insts.CoreCloneClone : core.clone.Clone gas.RobState := {
-  clone := gas.RobState.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::RobState}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 394:16-394:20 -/
-@[reducible]
-def gas.RobState.Insts.CoreMarkerCopy : core.marker.Copy gas.RobState := {
-  cloneInst := gas.RobState.Insts.CoreCloneClone
-}
-
-/-- [jam_pvm::gas::is_empty]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 409:0-414:1 -/
-def gas.is_empty (s : gas.RobState) : Result Bool := do
-  match s with
-  | gas.RobState.Dec => ok false
-  | gas.RobState.Wait => ok false
-  | gas.RobState.Exe => ok false
-  | gas.RobState.Fin => ok false
-  | gas.RobState.Empty => ok true
-
-/-- [jam_pvm::gas::sim_init]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 449:0-458:1
-    Visibility: public -/
-def gas.sim_init (i : Std.Usize) : Result gas.SimState := do
-  let u ← gas.units_initial
-  ok
-    {
-      pc := (some i),
-      cycle := 0#u64,
-      decode_slots := 4#u64,
-      start_slots := 5#u64,
-      units := u,
-      rob := (alloc.vec.Vec.new gas.RobEntry)
-    }
-
-/-- [jam_pvm::gas::live]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 466:4-471:5
-    Visibility: public -/
-@[rust_loop]
-def gas.live_loop
-  (x : gas.SimState) (n : Std.Usize) (j : Std.Usize) : Result Std.Usize := do
-  let i := alloc.vec.Vec.len x.rob
-  if j < i
-  then
-    let re ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-        x.rob j
-    let b ← gas.is_empty re.state
-    let n1 ← if b
-               then ok n
-               else n + 1#usize
-    let j1 ← j + 1#usize
-    gas.live_loop x n1 j1
-  else ok n
-partial_fixpoint
-
-/-- [jam_pvm::gas::live]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 463:0-473:1
-    Visibility: public -/
-@[reducible]
-def gas.live (x : gas.SimState) : Result Std.Usize := do
-  gas.live_loop x 0#usize 0#usize
-
-/-- [jam_pvm::gas::MEMORY_COST]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 486:0-486:32
-    Visibility: public -/
-@[global_simps, irreducible] def gas.MEMORY_COST : Std.U64 := 25#u64
-
-/-- [jam_pvm::gas::zeta_int]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 491:0-499:1
-    Visibility: public -/
-def gas.zeta_int (code : Slice Std.U8) (t : Std.I128) : Result Std.U8 := do
-  if t < 0#i128
-  then ok 0#u8
-  else
-    let i ← lift (IScalar.hcast .U128 t)
-    let i1 := Slice.len code
-    let i2 ← lift (UScalar.cast .U128 i1)
-    if i < i2
-    then let i3 ← lift (IScalar.hcast .Usize t)
-         Slice.index_usize code i3
-    else ok 0#u8
-
-/-- [jam_pvm::gas::cheap]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 502:0-504:1 -/
-def gas.cheap (n : Std.U8) : Result Bool := do
-  if n = 2#u8
-  then ok true
-  else ok (n = 0#u8)
-
-/-- [jam_pvm::gas::branch_cost]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 510:0-517:1
-    Visibility: public -/
-def gas.branch_cost
-  (prog : program.Program) (i : Std.Usize) (target : Std.I128) :
-  Result Std.U64
-  := do
-  let s ← operands.skip prog.mask i
-  let i1 ← 1#usize + s
-  let i2 ← operands.zeta prog.code i i1
-  let b ← gas.cheap i2
-  if b
-  then ok 1#u64
-  else
-    let i3 ← gas.zeta_int prog.code target
-    let b1 ← gas.cheap i3
-    if b1
-    then ok 1#u64
-    else ok 20#u64
-
-/-- [jam_pvm::gas::reg_eq]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 520:0-522:1 -/
-def gas.reg_eq (a : instr.Reg) (b : instr.Reg) : Result Bool := do
-  let i ← gas.reg_bit a
-  let i1 ← gas.reg_bit b
-  ok (i = i1)
-
-/-- [jam_pvm::gas::eval_cost]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 527:0-556:1
-    Visibility: public -/
-def gas.eval_cost
-  (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
-  (e : gas.CostExpr) :
-  Result Std.U64
-  := do
-  match e with
-  | gas.CostExpr.Const n => ok n
-  | gas.CostExpr.Overlap a b =>
-    let i1 ← gas.src ins
-    let i2 ← gas.dst ins
-    let i3 ← lift (i1 &&& i2)
-    if i3 != 0#u16
-    then ok a
-    else ok b
-  | gas.CostExpr.OverlapShift a b =>
-    let o ← gas.regs_ad ins
-    match o with
-    | none => ok b
-    | some p =>
-      let (ra, rd) := p
-      let b1 ← gas.reg_eq ra rd
-      if b1
-      then ok a
-      else ok b
-  | gas.CostExpr.Memory => ok gas.MEMORY_COST
-  | gas.CostExpr.Branch =>
-    let o ← gas.branch_target ins
-    match o with
-    | none => gas.branch_cost prog i (-1)#i128
-    | some t => gas.branch_cost prog i t
-
-/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}::clone]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 560:9-560:14
-    Visibility: public -/
-def gas.InstrCost.Insts.CoreCloneClone.clone
-  (self : gas.InstrCost) : Result gas.InstrCost := do
-  ok self
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 560:9-560:14 -/
-@[reducible]
-def gas.InstrCost.Insts.CoreCloneClone : core.clone.Clone gas.InstrCost := {
-  clone := gas.InstrCost.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::InstrCost}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 560:16-560:20 -/
-@[reducible]
-def gas.InstrCost.Insts.CoreMarkerCopy : core.marker.Copy gas.InstrCost := {
-  cloneInst := gas.InstrCost.Insts.CoreCloneClone
-}
-
 /-- [jam_pvm::gas::instr_cost]:
     Source: 'crates/jam-pvm/src/gas.rs', lines 574:0-595:1
     Visibility: public -/
@@ -5152,469 +4755,43 @@ def gas.instr_cost
           units := { alu := i4, load := i5, store := i6, mul := i7, div := i8 }
         }))
 
-/-- [jam_pvm::gas::dep_done]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 605:0-611:1
-    Visibility: public -/
-def gas.dep_done
-  (rob : alloc.vec.Vec gas.RobEntry) (k : Std.Usize) : Result Bool := do
-  let i := alloc.vec.Vec.len rob
-  if k < i
-  then
-    let re ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-        rob k
-    ok (re.cycles = 0#u64)
-  else ok true
-
-/-- [jam_pvm::gas::deps_done]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 616:4-623:1 -/
-@[rust_loop]
-def gas.deps_done_loop
-  (rob : alloc.vec.Vec gas.RobEntry) (deps : alloc.vec.Vec Std.Usize)
-  (i : Std.Usize) :
-  Result Bool
-  := do
-  let i1 := alloc.vec.Vec.len deps
-  if i < i1
-  then
-    let i2 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
-        deps i
-    let b ← gas.dep_done rob i2
-    if b
-    then let i3 ← i + 1#usize
-         gas.deps_done_loop rob deps i3
-    else ok false
-  else ok true
-partial_fixpoint
-
-/-- [jam_pvm::gas::deps_done]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 614:0-623:1 -/
-@[reducible]
-def gas.deps_done
-  (rob : alloc.vec.Vec gas.RobEntry) (deps : alloc.vec.Vec Std.Usize) :
-  Result Bool
-  := do
-  gas.deps_done_loop rob deps 0#usize
-
-/-- [jam_pvm::gas::is_wait]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 626:0-631:1 -/
-def gas.is_wait (s : gas.RobState) : Result Bool := do
-  match s with
-  | gas.RobState.Dec => ok false
-  | gas.RobState.Wait => ok true
-  | gas.RobState.Exe => ok false
-  | gas.RobState.Fin => ok false
-  | gas.RobState.Empty => ok false
-
-/-- [jam_pvm::gas::ready_to_start]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 639:4-646:1
-    Visibility: public -/
-@[rust_loop]
-def gas.ready_to_start_loop
-  (x : gas.SimState) (j : Std.Usize) : Result (Option Std.Usize) := do
-  let i := alloc.vec.Vec.len x.rob
-  if j < i
-  then
-    let re ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-        x.rob j
-    let b ← gas.is_wait re.state
-    if b
-    then
-      let b1 ← gas.units_le re.units x.units
-      if b1
-      then
-        let b2 ← gas.deps_done x.rob re.deps
-        if b2
-        then ok (some j)
-        else let j1 ← j + 1#usize
-             gas.ready_to_start_loop x j1
-      else let j1 ← j + 1#usize
-           gas.ready_to_start_loop x j1
-    else let j1 ← j + 1#usize
-         gas.ready_to_start_loop x j1
-  else ok none
-partial_fixpoint
-
-/-- [jam_pvm::gas::ready_to_start]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 637:0-646:1
-    Visibility: public -/
-@[reducible]
-def gas.ready_to_start (x : gas.SimState) : Result (Option Std.Usize) := do
-  gas.ready_to_start_loop x 0#usize
-
-/-- [jam_pvm::gas::start_step]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 651:0-656:1
-    Visibility: public -/
-def gas.start_step
-  (x : gas.SimState) (n : Std.Usize) : Result gas.SimState := do
-  let i ← gas.sat_sub x.start_slots 1#u64
-  let re ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-      x.rob n
-  let u ← gas.units_sub x.units re.units
-  let (re1, index_mut_back) ←
-    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-      gas.RobEntry) x.rob n
-  let v := index_mut_back { re1 with state := gas.RobState.Exe }
-  ok { x with start_slots := i, units := u, rob := v }
-
-/-- [jam_pvm::gas::is_dec]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 660:0-665:1 -/
-def gas.is_dec (s : gas.RobState) : Result Bool := do
-  match s with
-  | gas.RobState.Dec => ok true
-  | gas.RobState.Wait => ok false
-  | gas.RobState.Exe => ok false
-  | gas.RobState.Fin => ok false
-  | gas.RobState.Empty => ok false
-
-/-- [jam_pvm::gas::is_exe]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 668:0-673:1 -/
-def gas.is_exe (s : gas.RobState) : Result Bool := do
-  match s with
-  | gas.RobState.Dec => ok false
-  | gas.RobState.Wait => ok false
-  | gas.RobState.Exe => ok true
-  | gas.RobState.Fin => ok false
-  | gas.RobState.Empty => ok false
-
-/-- [jam_pvm::gas::is_done]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 676:0-682:1 -/
-def gas.is_done (s : gas.RobState) : Result Bool := do
+/-- [jam_pvm::gas::is_empty]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 409:0-414:1 -/
+def gas.is_empty (s : gas.RobState) : Result Bool := do
   match s with
   | gas.RobState.Dec => ok false
   | gas.RobState.Wait => ok false
   | gas.RobState.Exe => ok false
-  | gas.RobState.Fin => ok true
+  | gas.RobState.Fin => ok false
   | gas.RobState.Empty => ok true
 
-/-- [jam_pvm::gas::MOVE_REG]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 685:0-685:25 -/
-@[global_simps, irreducible] def gas.MOVE_REG : Std.U8 := 100#u8
-
-/-- [jam_pvm::gas::ALL_REGS]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 720:0-720:29 -/
-@[global_simps, irreducible] def gas.ALL_REGS : Std.U16 := 8191#u16
-
-/-- [jam_pvm::gas::rename_regs]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 703:4-707:5 -/
-@[rust_loop]
-def gas.rename_regs_loop
-  (rob : alloc.vec.Vec gas.RobEntry) (s : Std.U16) (d : Std.U16)
-  (j : Std.Usize) :
-  Result (alloc.vec.Vec gas.RobEntry)
-  := do
-  let i := alloc.vec.Vec.len rob
-  if j < i
-  then
-    let re ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-        rob j
-    let i1 ← lift (re.regs &&& s)
-    let i2 ←
-      if i1 != 0#u16
-      then ok (re.regs ||| d)
-      else do
-           let i3 ← lift (gas.ALL_REGS ^^^ d)
-           ok (re.regs &&& i3)
-    let (re1, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        gas.RobEntry) rob j
-    let j1 ← j + 1#usize
-    let rob1 := index_mut_back { re1 with regs := i2 }
-    gas.rename_regs_loop rob1 s d j1
-  else ok rob
-partial_fixpoint
-
-/-- [jam_pvm::gas::rename_regs]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 701:0-708:1 -/
-@[reducible]
-def gas.rename_regs
-  (rob : alloc.vec.Vec gas.RobEntry) (s : Std.U16) (d : Std.U16) :
-  Result (alloc.vec.Vec gas.RobEntry)
-  := do
-  gas.rename_regs_loop rob s d 0#usize
-
-/-- [jam_pvm::gas::decode_move]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 690:0-697:1
+/-- [jam_pvm::gas::live]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 466:4-471:5
     Visibility: public -/
-def gas.decode_move
-  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
-  (ins : instr.Instr) :
-  Result gas.SimState
-  := do
-  let s ← gas.src ins
-  let d ← gas.dst ins
-  let i1 ← control.next prog i
-  let i2 ← gas.sat_sub x.decode_slots 1#u64
-  let v ← gas.rename_regs x.rob s d
-  ok { x with pc := (some i1), decode_slots := i2, rob := v }
-
-/-- [jam_pvm::gas::clear_regs]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 713:4-716:5 -/
 @[rust_loop]
-def gas.clear_regs_loop
-  (rob : alloc.vec.Vec gas.RobEntry) (d : Std.U16) (j : Std.Usize) :
-  Result (alloc.vec.Vec gas.RobEntry)
-  := do
-  let i := alloc.vec.Vec.len rob
-  if j < i
-  then
-    let i1 ← lift (gas.ALL_REGS ^^^ d)
-    let (re, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        gas.RobEntry) rob j
-    let i2 ← lift (re.regs &&& i1)
-    let j1 ← j + 1#usize
-    let rob1 := index_mut_back { re with regs := i2 }
-    gas.clear_regs_loop rob1 d j1
-  else ok rob
-partial_fixpoint
-
-/-- [jam_pvm::gas::clear_regs]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 711:0-717:1 -/
-@[reducible]
-def gas.clear_regs
-  (rob : alloc.vec.Vec gas.RobEntry) (d : Std.U16) :
-  Result (alloc.vec.Vec gas.RobEntry)
-  := do
-  gas.clear_regs_loop rob d 0#usize
-
-/-- [jam_pvm::gas::deps_of]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 726:4-731:5 -/
-@[rust_loop]
-def gas.deps_of_loop
-  (x : gas.SimState) (s : Std.U16) (deps : alloc.vec.Vec Std.Usize)
-  (j : Std.Usize) :
-  Result (alloc.vec.Vec Std.Usize)
-  := do
+def gas.live_loop
+  (x : gas.SimState) (n : Std.Usize) (j : Std.Usize) : Result Std.Usize := do
   let i := alloc.vec.Vec.len x.rob
   if j < i
   then
     let re ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
         x.rob j
-    let i1 ← lift (s &&& re.regs)
-    let deps1 ← if i1 != 0#u16
-                  then alloc.vec.Vec.push deps j
-                  else ok deps
+    let b ← gas.is_empty re.state
+    let n1 ← if b
+               then ok n
+               else n + 1#usize
     let j1 ← j + 1#usize
-    gas.deps_of_loop x s deps1 j1
-  else ok deps
+    gas.live_loop x n1 j1
+  else ok n
 partial_fixpoint
 
-/-- [jam_pvm::gas::deps_of]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 723:0-733:1 -/
+/-- [jam_pvm::gas::live]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 463:0-473:1
+    Visibility: public -/
 @[reducible]
-def gas.deps_of
-  (x : gas.SimState) (s : Std.U16) : Result (alloc.vec.Vec Std.Usize) := do
-  gas.deps_of_loop x s (alloc.vec.Vec.new Std.Usize) 0#usize
-
-/-- [jam_pvm::gas::decode_instr]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 738:0-752:1
-    Visibility: public -/
-def gas.decode_instr
-  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
-  (ins : instr.Instr) (cost : gas.InstrCost) :
-  Result gas.SimState
-  := do
-  let d ← gas.dst ins
-  let i1 ← gas.src ins
-  let deps ← gas.deps_of x i1
-  let v ← gas.clear_regs x.rob d
-  let i2 ← operands.zeta prog.code i 0#usize
-  let b ← terminator.is_terminator i2
-  if b
-  then
-    let i3 ← gas.sat_sub x.decode_slots cost.decode_slots
-    let v1 ←
-      alloc.vec.Vec.push v
-        ({
-           state := gas.RobState.Dec,
-           cycles := cost.cycles,
-           deps,
-           regs := d,
-           units := cost.units
-         } : gas.RobEntry)
-    ok { x with pc := none, decode_slots := i3, rob := v1 }
-  else
-    let i3 ← control.next prog i
-    let i4 ← gas.sat_sub x.decode_slots cost.decode_slots
-    let v1 ←
-      alloc.vec.Vec.push v
-        ({
-           state := gas.RobState.Dec,
-           cycles := cost.cycles,
-           deps,
-           regs := d,
-           units := cost.units
-         } : gas.RobEntry)
-    ok { x with pc := (some i3), decode_slots := i4, rob := v1 }
-
-/-- [jam_pvm::gas::decode_step]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 758:0-764:1
-    Visibility: public -/
-def gas.decode_step
-  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
-  (ins : instr.Instr) (cost : gas.InstrCost) :
-  Result gas.SimState
-  := do
-  let i1 := Slice.len prog.code
-  if i < i1
-  then
-    let i2 ← Slice.index_usize prog.code i
-    if i2 = gas.MOVE_REG
-    then gas.decode_move prog x i ins
-    else gas.decode_instr prog x i ins cost
-  else gas.decode_instr prog x i ins cost
-
-/-- [jam_pvm::gas::freed_units]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 770:4-775:5 -/
-@[rust_loop]
-def gas.freed_units_loop
-  (x : gas.SimState) (u : gas.Units) (j : Std.Usize) : Result gas.Units := do
-  let i := alloc.vec.Vec.len x.rob
-  if j < i
-  then
-    let re ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-        x.rob j
-    let b ← gas.is_exe re.state
-    let u1 ←
-      if b
-      then if re.cycles = 1#u64
-           then gas.units_add u re.units
-           else ok u
-      else ok u
-    let j1 ← j + 1#usize
-    gas.freed_units_loop x u1 j1
-  else ok u
-partial_fixpoint
-
-/-- [jam_pvm::gas::freed_units]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 767:0-777:1 -/
-def gas.freed_units (x : gas.SimState) : Result gas.Units := do
-  let u ← gas.units_zero
-  gas.freed_units_loop x u 0#usize
-
-/-- [jam_pvm::gas::cycle_entries]: loop 0:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 798:4-813:5 -/
-@[rust_loop]
-def gas.cycle_entries_loop
-  (rob : alloc.vec.Vec gas.RobEntry) (ok1 : Bool) (j : Std.Usize) :
-  Result (alloc.vec.Vec gas.RobEntry)
-  := do
-  let i := alloc.vec.Vec.len rob
-  if j < i
-  then
-    let re ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
-        rob j
-    let ok2 ← if ok1
-                then gas.is_done re.state
-                else ok false
-    let st ←
-      if ok2
-      then ok gas.RobState.Empty
-      else
-        do
-        let b ← gas.is_dec re.state
-        if b
-        then ok gas.RobState.Wait
-        else
-          let b1 ← gas.is_exe re.state
-          if b1
-          then if re.cycles = 0#u64
-               then ok gas.RobState.Fin
-               else ok re.state
-          else ok re.state
-    let (re1, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        gas.RobEntry) rob j
-    let b ← gas.is_exe re.state
-    let (rob1, c) ←
-      if b
-      then
-        if re.cycles > 0#u64
-        then
-          do
-          let c1 ← re.cycles - 1#u64
-          let rob2 := index_mut_back { re1 with state := st }
-          ok (rob2, c1)
-        else
-          let rob2 := index_mut_back { re1 with state := st }
-          ok (rob2, re.cycles)
-      else
-        let rob2 := index_mut_back { re1 with state := st }
-        ok (rob2, re.cycles)
-    let (re2, index_mut_back1) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        gas.RobEntry) rob1 j
-    let j1 ← j + 1#usize
-    let rob2 := index_mut_back1 { re2 with cycles := c }
-    gas.cycle_entries_loop rob2 ok2 j1
-  else ok rob
-partial_fixpoint
-
-/-- [jam_pvm::gas::cycle_entries]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 794:0-814:1 -/
-@[reducible]
-def gas.cycle_entries
-  (rob : alloc.vec.Vec gas.RobEntry) :
-  Result (alloc.vec.Vec gas.RobEntry)
-  := do
-  gas.cycle_entries_loop rob true 0#usize
-
-/-- [jam_pvm::gas::cycle_step]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 782:0-790:1
-    Visibility: public -/
-def gas.cycle_step (x : gas.SimState) : Result gas.SimState := do
-  let freed ← gas.freed_units x
-  let v ← gas.cycle_entries x.rob
-  let i ← x.cycle + 1#u64
-  let u ← gas.units_add x.units freed
-  ok
-    {
-      x
-        with
-        cycle := i,
-        decode_slots := 4#u64,
-        start_slots := 5#u64,
-        units := u,
-        rob := v
-    }
-
-/-- [jam_pvm::gas::after_decode]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 847:0-858:1 -/
-def gas.after_decode (x : gas.SimState) (l : Std.Usize) : Result gas.Step := do
-  let o ← gas.ready_to_start x
-  match o with
-  | none =>
-    let b := core.option.Option.is_none x.pc
-    if b
-    then
-      if l = 0#usize
-      then ok (gas.Step.Done x)
-      else let ss ← gas.cycle_step x
-           ok (gas.Step.Continue ss)
-    else let ss ← gas.cycle_step x
-         ok (gas.Step.Continue ss)
-  | some n =>
-    if x.start_slots > 0#u64
-    then let ss ← gas.start_step x n
-         ok (gas.Step.Continue ss)
-    else
-      let b := core.option.Option.is_none x.pc
-      if b
-      then
-        if l = 0#usize
-        then ok (gas.Step.Done x)
-        else let ss ← gas.cycle_step x
-             ok (gas.Step.Continue ss)
-      else let ss ← gas.cycle_step x
-           ok (gas.Step.Continue ss)
+def gas.live (x : gas.SimState) : Result Std.Usize := do
+  gas.live_loop x 0#usize 0#usize
 
 /-- [jam_pvm::gas::transition]:
     Source: 'crates/jam-pvm/src/gas.rs', lines 828:0-843:1
@@ -5662,17 +4839,27 @@ def gas.run
       | gas.Step.Done y => ok (some y)
 partial_fixpoint
 
-/-- [jam_pvm::gas::sim_fuel]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 878:0-880:1
+/-- [jam_pvm::gas::units_initial]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 388:0-390:1
     Visibility: public -/
-def gas.sim_fuel
-  (prog : program.Program) (i : Std.Usize) : Result Std.U64 := do
-  let i1 := Slice.len prog.code
-  let i2 ← lift (UScalar.cast .U64 i1)
-  let i3 ← lift (UScalar.cast .U64 i)
-  let i4 ← gas.sat_sub i2 i3
-  let i5 ← i4 + 2#u64
-  256#u64 * i5
+def gas.units_initial : Result gas.Units := do
+  ok
+    { alu := 4#u64, load := 4#u64, store := 4#u64, mul := 1#u64, div := 1#u64 }
+
+/-- [jam_pvm::gas::sim_init]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 449:0-458:1
+    Visibility: public -/
+def gas.sim_init (i : Std.Usize) : Result gas.SimState := do
+  let u ← gas.units_initial
+  ok
+    {
+      pc := (some i),
+      cycle := 0#u64,
+      decode_slots := 4#u64,
+      start_slots := 5#u64,
+      units := u,
+      rob := (alloc.vec.Vec.new gas.RobEntry)
+    }
 
 /-- [jam_pvm::gas::block_cost_opt]:
     Source: 'crates/jam-pvm/src/gas.rs', lines 886:0-894:1
@@ -5716,6 +4903,873 @@ def gas_charge.charge_gas
     then let i2 ← rho - cost
          ok (exec.Status.Cont, i2, true)
     else ok (exec.Status.Oog, rho, false)
+
+/-- [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}::clone]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14
+    Visibility: public -/
+def memory.Access.Insts.CoreCloneClone.clone
+  (self : memory.Access) : Result memory.Access := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14 -/
+@[reducible]
+def memory.Access.Insts.CoreCloneClone : core.clone.Clone memory.Access := {
+  clone := memory.Access.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::memory::{impl core::marker::Copy for jam_pvm::memory::Access}]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:16-74:20 -/
+@[reducible]
+def memory.Access.Insts.CoreMarkerCopy : core.marker.Copy memory.Access := {
+  cloneInst := memory.Access.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::lower_bound]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 34:8-41:9 -/
+@[rust_loop]
+def memory.SortedMap.lower_bound_loop
+  {V : Type _} (v : alloc.vec.Vec (Std.U32 × V)) (k : Std.U32)
+  (lo : Std.Usize) (hi : Std.Usize) :
+  Result Std.Usize
+  := do
+  if lo < hi
+  then
+    let i ← hi - lo
+    let i1 ← i / 2#usize
+    let mid ← lo + i1
+    let (i2, _) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        V)) v mid
+    if i2 < k
+    then let lo1 ← mid + 1#usize
+         memory.SortedMap.lower_bound_loop v k lo1 hi
+    else memory.SortedMap.lower_bound_loop v k lo mid
+  else ok lo
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::lower_bound]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 31:4-43:5 -/
+def memory.SortedMap.lower_bound
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) (k : Std.U32) :
+  Result Std.Usize
+  := do
+  let hi := alloc.vec.Vec.len self.entries
+  memory.SortedMap.lower_bound_loop self.entries k 0#usize hi
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::get]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 46:4-53:5
+    Visibility: public -/
+def memory.SortedMap.get
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) (k : Std.U32) :
+  Result (Option V)
+  := do
+  let i ← memory.SortedMap.lower_bound coremarkerCopyInst self k
+  let i1 := alloc.vec.Vec.len self.entries
+  if i < i1
+  then
+    let (i2, t) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        V)) self.entries i
+    if i2 = k
+    then ok (some t)
+    else ok none
+  else ok none
+
+/-- [jam_pvm::memory::PAGE_SIZE]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 11:0-11:32
+    Visibility: public -/
+@[global_simps, irreducible] def memory.PAGE_SIZE : Std.U32 := 4096#u32
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::writable]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 133:4-138:5
+    Visibility: public -/
+def memory.Memory.writable
+  (self : memory.Memory) (a : Std.U32) : Result Bool := do
+  let i ← a / memory.PAGE_SIZE
+  let o ←
+    memory.SortedMap.get memory.Access.Insts.CoreMarkerCopy self.pages i
+  match o with
+  | none => ok false
+  | some a1 =>
+    match a1 with
+    | memory.Access.Read => ok false
+    | memory.Access.Write => ok true
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::readable]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 123:4-128:5
+    Visibility: public -/
+def memory.Memory.readable
+  (self : memory.Memory) (a : Std.U32) : Result Bool := do
+  let i ← a / memory.PAGE_SIZE
+  let o ←
+    memory.SortedMap.get memory.Access.Insts.CoreMarkerCopy self.pages i
+  match o with
+  | none => ok false
+  | some _ => ok true
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 194:8-206:5
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.memory_exception_loop
+  (self : memory.Memory) (start : Std.U64) (n : Std.U64) (write : Bool)
+  (k : Std.U64) :
+  Result memory.MemCheck
+  := do
+  if k < n
+  then
+    let i ← 1#u64 <<< 32#i32
+    if k < i
+    then
+      let i1 ← lift (core.num.U64.wrapping_add start k)
+      let a ← lift (UScalar.cast .U32 i1)
+      let ok1 ←
+        if write
+        then memory.Memory.writable self a
+        else memory.Memory.readable self a
+      if ok1
+      then
+        let i2 ← a % memory.PAGE_SIZE
+        let i3 ← memory.PAGE_SIZE - i2
+        let i4 ← lift (UScalar.cast .U64 i3)
+        let k1 ← k + i4
+        memory.Memory.memory_exception_loop self start n write k1
+      else
+        let i2 ← 1#u32 <<< 16#i32
+        if a < i2
+        then ok memory.MemCheck.Panic
+        else
+          let i3 ← a / memory.PAGE_SIZE
+          let i4 ← i3 * memory.PAGE_SIZE
+          let i5 ← lift (UScalar.cast .U64 i4)
+          ok (memory.MemCheck.Fault i5)
+    else ok memory.MemCheck.Ok
+  else ok memory.MemCheck.Ok
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 192:4-206:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.memory_exception
+  (self : memory.Memory) (start : Std.U64) (n : Std.U64) (write : Bool) :
+  Result memory.MemCheck
+  := do
+  memory.Memory.memory_exception_loop self start n write 0#u64
+
+/-- [jam_pvm::memory::{jam_pvm::memory::SortedMap<V>}::insert]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 56:4-69:5
+    Visibility: public -/
+def memory.SortedMap.insert
+  {V : Type _} (coremarkerCopyInst : core.marker.Copy V)
+  (self : memory.SortedMap V) (k : Std.U32) (v : V) :
+  Result (memory.SortedMap V)
+  := do
+  let i ← memory.SortedMap.lower_bound coremarkerCopyInst self k
+  let i1 := alloc.vec.Vec.len self.entries
+  if i < i1
+  then
+    let (i2, _) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        V)) self.entries i
+    if i2 = k
+    then
+      let ((i3, _), index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Std.U32
+          × V)) self.entries i
+      let v1 := index_mut_back (i3, v)
+      ok { entries := v1 }
+    else
+      let v1 ← alloc.vec.Vec.insert self.entries i (k, v)
+      ok { entries := v1 }
+  else let v1 ← alloc.vec.Vec.push self.entries (k, v)
+       ok { entries := v1 }
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::write]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 116:4-118:5
+    Visibility: public -/
+def memory.Memory.write
+  (self : memory.Memory) (a : Std.U32) (v : Std.U8) :
+  Result memory.Memory
+  := do
+  let sm ← memory.SortedMap.insert core.marker.CopyU8 self.bytes a v
+  ok { self with bytes := sm }
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 176:8-180:9
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.store_loop
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (k : Std.Usize)
+  (x : Std.U64) :
+  Result memory.Memory
+  := do
+  if k < n
+  then
+    let i ← lift (UScalar.cast .U32 k)
+    let i1 ← lift (core.num.U32.wrapping_add a i)
+    let i2 ← x % 256#u64
+    let i3 ← lift (UScalar.cast .U8 i2)
+    let self1 ← memory.Memory.write self i1 i3
+    let x1 ← x / 256#u64
+    let k1 ← k + 1#usize
+    memory.Memory.store_loop self1 a n k1 x1
+  else ok self
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 173:4-181:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.store
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (v : Std.U64) :
+  Result memory.Memory
+  := do
+  memory.Memory.store_loop self a n 0#usize v
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 106:4-111:5
+    Visibility: public -/
+def memory.Memory.read
+  (self : memory.Memory) (a : Std.U32) : Result Std.U8 := do
+  let o ← memory.SortedMap.get core.marker.CopyU8 self.bytes a
+  match o with
+  | none => ok 0#u8
+  | some v => ok v
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 163:8-166:9
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.load_loop
+  (self : memory.Memory) (a : Std.U32) (x : Std.U64) (k : Std.Usize) :
+  Result Std.U64
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let i ← x * 256#u64
+    let i1 ← lift (UScalar.cast .U32 k1)
+    let i2 ← lift (core.num.U32.wrapping_add a i1)
+    let i3 ← memory.Memory.read self i2
+    let i4 ← lift (UScalar.cast .U64 i3)
+    let x1 ← i + i4
+    memory.Memory.load_loop self a x1 k1
+  else ok x
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 160:4-168:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.load
+  (self : memory.Memory) (a : Std.U32) (n : Std.Usize) : Result Std.U64 := do
+  memory.Memory.load_loop self a 0#u64 n
+
+/-- [jam_pvm::exec_mem::reg_two_imm_width]:
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 67:0-74:1 -/
+def exec_mem.reg_two_imm_width
+  (op : instr.RegTwoImmOp) : Result Std.Usize := do
+  match op with
+  | instr.RegTwoImmOp.StoreImmIndU8 => ok 1#usize
+  | instr.RegTwoImmOp.StoreImmIndU16 => ok 2#usize
+  | instr.RegTwoImmOp.StoreImmIndU32 => ok 4#usize
+  | instr.RegTwoImmOp.StoreImmIndU64 => ok 8#usize
+
+/-- [jam_pvm::exec_mem::two_imm_width]:
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 57:0-64:1 -/
+def exec_mem.two_imm_width (op : instr.TwoImmOp) : Result Std.Usize := do
+  match op with
+  | instr.TwoImmOp.StoreImmU8 => ok 1#usize
+  | instr.TwoImmOp.StoreImmU16 => ok 2#usize
+  | instr.TwoImmOp.StoreImmU32 => ok 4#usize
+  | instr.TwoImmOp.StoreImmU64 => ok 8#usize
+
+/-- [jam_pvm::exec_mem::mem_op]:
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 78:0-127:1 -/
+def exec_mem.mem_op
+  (ins : instr.Instr) (regs : Array Std.U64 13#usize) :
+  Result (Option exec_mem.MemOp)
+  := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok none
+  | instr.Instr.OneImm _ _ => ok none
+  | instr.Instr.RegExtImm _ _ _ => ok none
+  | instr.Instr.TwoImm op x y =>
+    let i ← exec_mem.two_imm_width op
+    ok (some (exec_mem.MemOp.Store x i y))
+  | instr.Instr.OneOffset _ _ => ok none
+  | instr.Instr.RegImm op a x =>
+    let i ← instr.Reg.index a
+    let ra ← Array.index_usize regs i
+    match op with
+    | instr.RegImmOp.JumpInd => ok none
+    | instr.RegImmOp.LoadImm => ok none
+    | instr.RegImmOp.LoadU8 =>
+      ok (some (exec_mem.MemOp.Load a x 1#usize false))
+    | instr.RegImmOp.LoadI8 => ok (some (exec_mem.MemOp.Load a x 1#usize true))
+    | instr.RegImmOp.LoadU16 =>
+      ok (some (exec_mem.MemOp.Load a x 2#usize false))
+    | instr.RegImmOp.LoadI16 =>
+      ok (some (exec_mem.MemOp.Load a x 2#usize true))
+    | instr.RegImmOp.LoadU32 =>
+      ok (some (exec_mem.MemOp.Load a x 4#usize false))
+    | instr.RegImmOp.LoadI32 =>
+      ok (some (exec_mem.MemOp.Load a x 4#usize true))
+    | instr.RegImmOp.LoadU64 =>
+      ok (some (exec_mem.MemOp.Load a x 8#usize false))
+    | instr.RegImmOp.StoreU8 => ok (some (exec_mem.MemOp.Store x 1#usize ra))
+    | instr.RegImmOp.StoreU16 => ok (some (exec_mem.MemOp.Store x 2#usize ra))
+    | instr.RegImmOp.StoreU32 => ok (some (exec_mem.MemOp.Store x 4#usize ra))
+    | instr.RegImmOp.StoreU64 => ok (some (exec_mem.MemOp.Store x 8#usize ra))
+  | instr.Instr.RegTwoImm op a x y =>
+    let i ← instr.Reg.index a
+    let i1 ← Array.index_usize regs i
+    let addr ← lift (core.num.U64.wrapping_add i1 x)
+    let i2 ← exec_mem.reg_two_imm_width op
+    ok (some (exec_mem.MemOp.Store addr i2 y))
+  | instr.Instr.RegImmOffset _ _ _ _ => ok none
+  | instr.Instr.TwoReg _ _ _ => ok none
+  | instr.Instr.TwoRegImm op a b x =>
+    let i ← instr.Reg.index a
+    let ra ← Array.index_usize regs i
+    let i1 ← instr.Reg.index b
+    let i2 ← Array.index_usize regs i1
+    let addr ← lift (core.num.U64.wrapping_add i2 x)
+    match op with
+    | instr.TwoRegImmOp.StoreIndU8 =>
+      ok (some (exec_mem.MemOp.Store addr 1#usize ra))
+    | instr.TwoRegImmOp.StoreIndU16 =>
+      ok (some (exec_mem.MemOp.Store addr 2#usize ra))
+    | instr.TwoRegImmOp.StoreIndU32 =>
+      ok (some (exec_mem.MemOp.Store addr 4#usize ra))
+    | instr.TwoRegImmOp.StoreIndU64 =>
+      ok (some (exec_mem.MemOp.Store addr 8#usize ra))
+    | instr.TwoRegImmOp.LoadIndU8 =>
+      ok (some (exec_mem.MemOp.Load a addr 1#usize false))
+    | instr.TwoRegImmOp.LoadIndI8 =>
+      ok (some (exec_mem.MemOp.Load a addr 1#usize true))
+    | instr.TwoRegImmOp.LoadIndU16 =>
+      ok (some (exec_mem.MemOp.Load a addr 2#usize false))
+    | instr.TwoRegImmOp.LoadIndI16 =>
+      ok (some (exec_mem.MemOp.Load a addr 2#usize true))
+    | instr.TwoRegImmOp.LoadIndU32 =>
+      ok (some (exec_mem.MemOp.Load a addr 4#usize false))
+    | instr.TwoRegImmOp.LoadIndI32 =>
+      ok (some (exec_mem.MemOp.Load a addr 4#usize true))
+    | instr.TwoRegImmOp.LoadIndU64 =>
+      ok (some (exec_mem.MemOp.Load a addr 8#usize false))
+    | instr.TwoRegImmOp.AddImm32 => ok none
+    | instr.TwoRegImmOp.AndImm => ok none
+    | instr.TwoRegImmOp.XorImm => ok none
+    | instr.TwoRegImmOp.OrImm => ok none
+    | instr.TwoRegImmOp.MulImm32 => ok none
+    | instr.TwoRegImmOp.SetLtUImm => ok none
+    | instr.TwoRegImmOp.SetLtSImm => ok none
+    | instr.TwoRegImmOp.ShloLImm32 => ok none
+    | instr.TwoRegImmOp.ShloRImm32 => ok none
+    | instr.TwoRegImmOp.SharRImm32 => ok none
+    | instr.TwoRegImmOp.NegAddImm32 => ok none
+    | instr.TwoRegImmOp.SetGtUImm => ok none
+    | instr.TwoRegImmOp.SetGtSImm => ok none
+    | instr.TwoRegImmOp.ShloLImmAlt32 => ok none
+    | instr.TwoRegImmOp.ShloRImmAlt32 => ok none
+    | instr.TwoRegImmOp.SharRImmAlt32 => ok none
+    | instr.TwoRegImmOp.CmovIzImm => ok none
+    | instr.TwoRegImmOp.CmovNzImm => ok none
+    | instr.TwoRegImmOp.AddImm64 => ok none
+    | instr.TwoRegImmOp.MulImm64 => ok none
+    | instr.TwoRegImmOp.ShloLImm64 => ok none
+    | instr.TwoRegImmOp.ShloRImm64 => ok none
+    | instr.TwoRegImmOp.SharRImm64 => ok none
+    | instr.TwoRegImmOp.NegAddImm64 => ok none
+    | instr.TwoRegImmOp.ShloLImmAlt64 => ok none
+    | instr.TwoRegImmOp.ShloRImmAlt64 => ok none
+    | instr.TwoRegImmOp.SharRImmAlt64 => ok none
+    | instr.TwoRegImmOp.RotR64Imm => ok none
+    | instr.TwoRegImmOp.RotR64ImmAlt => ok none
+    | instr.TwoRegImmOp.RotR32Imm => ok none
+    | instr.TwoRegImmOp.RotR32ImmAlt => ok none
+  | instr.Instr.TwoRegOffset _ _ _ _ => ok none
+  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | instr.Instr.ThreeReg _ _ _ _ => ok none
+
+/-- [jam_pvm::exec_mem::exec_mem]:
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 141:0-169:1
+    Visibility: public -/
+def exec_mem.exec_mem
+  (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  Result ((exec.Status × Std.Usize) × (Array Std.U64 13#usize) ×
+    memory.Memory)
+  := do
+  let o ← exec_mem.mem_op ins regs
+  match o with
+  | none => ok ((exec.Status.Panic, i), regs, mem)
+  | some op =>
+    let check ←
+      match op with
+      | exec_mem.MemOp.Load _ addr n _ =>
+        do
+        let i1 ← lift (UScalar.cast .U64 n)
+        memory.Memory.memory_exception mem addr i1 false
+      | exec_mem.MemOp.Store addr n _ =>
+        do
+        let i1 ← lift (UScalar.cast .U64 n)
+        memory.Memory.memory_exception mem addr i1 true
+    match check with
+    | memory.MemCheck.Ok =>
+      let (regs1, mem1) ←
+        match op with
+        | exec_mem.MemOp.Load d addr n signed =>
+          do
+          let i1 ← lift (UScalar.cast .U32 addr)
+          let v ← memory.Memory.load mem i1 n
+          let v1 ← if signed
+                     then operands.sext n v
+                     else ok v
+          let i2 ← instr.Reg.index d
+          let a ← Array.update regs i2 v1
+          ok (a, mem)
+        | exec_mem.MemOp.Store addr n v =>
+          do
+          let i1 ← lift (UScalar.cast .U32 addr)
+          let mem2 ← memory.Memory.store mem i1 n v
+          ok (regs, mem2)
+      let i1 ← i + 1#usize
+      let i2 ← operands.skip prog.mask i
+      let i3 ← i1 + i2
+      ok ((exec.Status.Cont, i3), regs1, mem1)
+    | memory.MemCheck.Panic => ok ((exec.Status.Panic, i), regs, mem)
+    | memory.MemCheck.Fault a => ok ((exec.Status.Fault a, i), regs, mem)
+
+/-- [jam_pvm::exec_mem::is_mem_instr]:
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 22:0-47:1
+    Visibility: public -/
+def exec_mem.is_mem_instr (ins : instr.Instr) : Result Bool := do
+  match ins with
+  | instr.Instr.NoArgs _ => ok false
+  | instr.Instr.OneImm _ _ => ok false
+  | instr.Instr.RegExtImm _ _ _ => ok false
+  | instr.Instr.TwoImm _ _ _ => ok true
+  | instr.Instr.OneOffset _ _ => ok false
+  | instr.Instr.RegImm op _ _ =>
+    match op with
+    | instr.RegImmOp.JumpInd => ok false
+    | instr.RegImmOp.LoadImm => ok false
+    | instr.RegImmOp.LoadU8 => ok true
+    | instr.RegImmOp.LoadI8 => ok true
+    | instr.RegImmOp.LoadU16 => ok true
+    | instr.RegImmOp.LoadI16 => ok true
+    | instr.RegImmOp.LoadU32 => ok true
+    | instr.RegImmOp.LoadI32 => ok true
+    | instr.RegImmOp.LoadU64 => ok true
+    | instr.RegImmOp.StoreU8 => ok true
+    | instr.RegImmOp.StoreU16 => ok true
+    | instr.RegImmOp.StoreU32 => ok true
+    | instr.RegImmOp.StoreU64 => ok true
+  | instr.Instr.RegTwoImm _ _ _ _ => ok true
+  | instr.Instr.RegImmOffset _ _ _ _ => ok false
+  | instr.Instr.TwoReg _ _ _ => ok false
+  | instr.Instr.TwoRegImm op _ _ _ =>
+    match op with
+    | instr.TwoRegImmOp.StoreIndU8 => ok true
+    | instr.TwoRegImmOp.StoreIndU16 => ok true
+    | instr.TwoRegImmOp.StoreIndU32 => ok true
+    | instr.TwoRegImmOp.StoreIndU64 => ok true
+    | instr.TwoRegImmOp.LoadIndU8 => ok true
+    | instr.TwoRegImmOp.LoadIndI8 => ok true
+    | instr.TwoRegImmOp.LoadIndU16 => ok true
+    | instr.TwoRegImmOp.LoadIndI16 => ok true
+    | instr.TwoRegImmOp.LoadIndU32 => ok true
+    | instr.TwoRegImmOp.LoadIndI32 => ok true
+    | instr.TwoRegImmOp.LoadIndU64 => ok true
+    | instr.TwoRegImmOp.AddImm32 => ok false
+    | instr.TwoRegImmOp.AndImm => ok false
+    | instr.TwoRegImmOp.XorImm => ok false
+    | instr.TwoRegImmOp.OrImm => ok false
+    | instr.TwoRegImmOp.MulImm32 => ok false
+    | instr.TwoRegImmOp.SetLtUImm => ok false
+    | instr.TwoRegImmOp.SetLtSImm => ok false
+    | instr.TwoRegImmOp.ShloLImm32 => ok false
+    | instr.TwoRegImmOp.ShloRImm32 => ok false
+    | instr.TwoRegImmOp.SharRImm32 => ok false
+    | instr.TwoRegImmOp.NegAddImm32 => ok false
+    | instr.TwoRegImmOp.SetGtUImm => ok false
+    | instr.TwoRegImmOp.SetGtSImm => ok false
+    | instr.TwoRegImmOp.ShloLImmAlt32 => ok false
+    | instr.TwoRegImmOp.ShloRImmAlt32 => ok false
+    | instr.TwoRegImmOp.SharRImmAlt32 => ok false
+    | instr.TwoRegImmOp.CmovIzImm => ok false
+    | instr.TwoRegImmOp.CmovNzImm => ok false
+    | instr.TwoRegImmOp.AddImm64 => ok false
+    | instr.TwoRegImmOp.MulImm64 => ok false
+    | instr.TwoRegImmOp.ShloLImm64 => ok false
+    | instr.TwoRegImmOp.ShloRImm64 => ok false
+    | instr.TwoRegImmOp.SharRImm64 => ok false
+    | instr.TwoRegImmOp.NegAddImm64 => ok false
+    | instr.TwoRegImmOp.ShloLImmAlt64 => ok false
+    | instr.TwoRegImmOp.ShloRImmAlt64 => ok false
+    | instr.TwoRegImmOp.SharRImmAlt64 => ok false
+    | instr.TwoRegImmOp.RotR64Imm => ok false
+    | instr.TwoRegImmOp.RotR64ImmAlt => ok false
+    | instr.TwoRegImmOp.RotR32Imm => ok false
+    | instr.TwoRegImmOp.RotR32ImmAlt => ok false
+  | instr.Instr.TwoRegOffset _ _ _ _ => ok false
+  | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok false
+  | instr.Instr.ThreeReg _ _ _ _ => ok false
+
+/-- [jam_pvm::exec::step]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 175:0-202:1
+    Visibility: public -/
+def exec.step
+  (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  let (eg, gas1, ch1) ← gas_charge.charge_gas prog i gas charged
+  let (regs1, mem1, (s, pc)) ←
+    match eg with
+    | exec.Status.Cont =>
+      do
+      let o ← decode.decode prog.code prog.mask i
+      let ins ←
+        match o with
+        | none => ok (instr.Instr.NoArgs instr.NoArgsOp.Trap)
+        | some x => ok x
+      let b ← exec_mem.is_mem_instr ins
+      if b
+      then
+        let (p, regs2, mem2) ← exec_mem.exec_mem prog i ins regs mem
+        ok (regs2, mem2, p)
+      else
+        let (s1, pc1, r) ← exec.exec_reg prog i ins regs
+        ok (r, mem, (s1, pc1))
+    | exec.Status.Halt => ok (regs, mem, (exec.Status.Halt, i))
+    | exec.Status.Panic => ok (regs, mem, (exec.Status.Panic, i))
+    | exec.Status.Oog => ok (regs, mem, (exec.Status.Oog, i))
+    | exec.Status.Fault _ => ok (regs, mem, (eg, i))
+    | exec.Status.Host _ => ok (regs, mem, (eg, i))
+  if ch1
+  then
+    let i1 ← operands.zeta prog.code i 0#usize
+    let b ← terminator.is_terminator i1
+    let b1 ← if b
+               then exec.continues_or_host s
+               else ok false
+    ok ((s, pc, gas1, ¬ b1), regs1, mem1)
+  else ok ((s, pc, gas1, false), regs1, mem1)
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreCloneClone.clone
+  (self : gas.CostExpr) : Result gas.CostExpr := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreCloneClone : core.clone.Clone gas.CostExpr := {
+  clone := gas.CostExpr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:16-5:20 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreMarkerCopy : core.marker.Copy gas.CostExpr := {
+  cloneInst := gas.CostExpr.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::StructuralPartialEq for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq gas.CostExpr := {
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostExpr> for jam_pvm::gas::CostExpr}::eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq
+  (self : gas.CostExpr) (other : gas.CostExpr) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | gas.CostExpr.Const __self_0 =>
+      match other with
+      | gas.CostExpr.Const __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+      | gas.CostExpr.Overlap _ _ => ok true
+      | gas.CostExpr.OverlapShift _ _ => ok true
+      | gas.CostExpr.Memory => ok true
+      | gas.CostExpr.Branch => ok true
+    | gas.CostExpr.Overlap __self_0 __self_1 =>
+      match other with
+      | gas.CostExpr.Const _ => ok true
+      | gas.CostExpr.Overlap __arg1_0 __arg1_1 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+        if b
+        then lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
+        else ok false
+      | gas.CostExpr.OverlapShift _ _ => ok true
+      | gas.CostExpr.Memory => ok true
+      | gas.CostExpr.Branch => ok true
+    | gas.CostExpr.OverlapShift __self_0 __self_1 =>
+      match other with
+      | gas.CostExpr.Const _ => ok true
+      | gas.CostExpr.Overlap _ _ => ok true
+      | gas.CostExpr.OverlapShift __arg1_0 __arg1_1 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+        if b
+        then lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
+        else ok false
+      | gas.CostExpr.Memory => ok true
+      | gas.CostExpr.Branch => ok true
+    | gas.CostExpr.Memory => ok true
+    | gas.CostExpr.Branch => ok true
+  else ok false
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostExpr> for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:22-5:31 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreCmpPartialEqCostExpr : core.cmp.PartialEq
+  gas.CostExpr gas.CostExpr := {
+  eq := gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostExpr}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:33-5:35
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : gas.CostExpr) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:33-5:35 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreCmpEq : core.cmp.Eq gas.CostExpr := {
+  partialEqInst := gas.CostExpr.Insts.CoreCmpPartialEqCostExpr
+  assert_fields_are_eq := gas.CostExpr.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostExpr}::fmt]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:37-5:42
+    Visibility: public -/
+def gas.CostExpr.Insts.CoreFmtDebug.fmt
+  (self : gas.CostExpr) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | gas.CostExpr.Const __self_0 =>
+    let __self_01 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_0
+    core.fmt.Formatter.debug_struct_field1_finish f (toStr "Const") __self_01
+  | gas.CostExpr.Overlap __self_0 __self_1 =>
+    let __self_01 := Dyn.mk _ core.fmt.DebugU64 __self_0
+    let __self_11 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_1
+    core.fmt.Formatter.debug_struct_field2_finish f (toStr "Overlap") __self_01
+      __self_11
+  | gas.CostExpr.OverlapShift __self_0 __self_1 =>
+    let __self_01 := Dyn.mk _ core.fmt.DebugU64 __self_0
+    let __self_11 := Dyn.mk _ (core.fmt.DebugShared core.fmt.DebugU64) __self_1
+    core.fmt.Formatter.debug_struct_field2_finish f (toStr "OverlapShift")
+      __self_01 __self_11
+  | gas.CostExpr.Memory => core.fmt.Formatter.write_str f (toStr "Memory")
+  | gas.CostExpr.Branch => core.fmt.Formatter.write_str f (toStr "Branch")
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostExpr}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 5:37-5:42 -/
+@[reducible]
+def gas.CostExpr.Insts.CoreFmtDebug : core.fmt.Debug gas.CostExpr := {
+  fmt := gas.CostExpr.Insts.CoreFmtDebug.fmt
+}
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostRow}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:9-22:14
+    Visibility: public -/
+def gas.CostRow.Insts.CoreCloneClone.clone
+  (self : gas.CostRow) : Result gas.CostRow := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:9-22:14 -/
+@[reducible]
+def gas.CostRow.Insts.CoreCloneClone : core.clone.Clone gas.CostRow := {
+  clone := gas.CostRow.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:16-22:20 -/
+@[reducible]
+def gas.CostRow.Insts.CoreMarkerCopy : core.marker.Copy gas.CostRow := {
+  cloneInst := gas.CostRow.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::StructuralPartialEq for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31 -/
+@[reducible]
+def gas.CostRow.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq gas.CostRow := {
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostRow> for jam_pvm::gas::CostRow}::eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31
+    Visibility: public -/
+def gas.CostRow.Insts.CoreCmpPartialEqCostRow.eq
+  (self : gas.CostRow) (other : gas.CostRow) : Result Bool := do
+  let b ←
+    gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.cycles other.cycles
+  if b
+  then
+    let b1 ←
+      gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.decode_slots
+        other.decode_slots
+    if b1
+    then
+      let b2 ←
+        gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.alu other.alu
+      if b2
+      then
+        let b3 ←
+          gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.load other.load
+        if b3
+        then
+          let b4 ←
+            gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.store
+              other.store
+          if b4
+          then
+            let b5 ←
+              gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.mul other.mul
+            if b5
+            then
+              gas.CostExpr.Insts.CoreCmpPartialEqCostExpr.eq self.div other.div
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::PartialEq<jam_pvm::gas::CostRow> for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:22-22:31 -/
+@[reducible]
+def gas.CostRow.Insts.CoreCmpPartialEqCostRow : core.cmp.PartialEq gas.CostRow
+  gas.CostRow := {
+  eq := gas.CostRow.Insts.CoreCmpPartialEqCostRow.eq
+}
+
+/-- [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostRow}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:33-22:35
+    Visibility: public -/
+def gas.CostRow.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : gas.CostRow) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::cmp::Eq for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:33-22:35 -/
+@[reducible]
+def gas.CostRow.Insts.CoreCmpEq : core.cmp.Eq gas.CostRow := {
+  partialEqInst := gas.CostRow.Insts.CoreCmpPartialEqCostRow
+  assert_fields_are_eq := gas.CostRow.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostRow}::fmt]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:37-22:42
+    Visibility: public -/
+def gas.CostRow.Insts.CoreFmtDebug.fmt
+  (self : gas.CostRow) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  let dyn := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.cycles
+  let dyn1 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.decode_slots
+  let dyn2 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.alu
+  let dyn3 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.load
+  let dyn4 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.store
+  let dyn5 := Dyn.mk _ gas.CostExpr.Insts.CoreFmtDebug self.mul
+  let dyn6 :=
+    Dyn.mk _ (core.fmt.DebugShared gas.CostExpr.Insts.CoreFmtDebug) self.div
+  let s :=
+    Array.to_slice
+      (Array.make 7#usize [ dyn, dyn1, dyn2, dyn3, dyn4, dyn5, dyn6 ])
+  core.fmt.Formatter.debug_struct_fields_finish f (toStr
+    "CostRow cycles decode_slots alu load store mul div") s
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::fmt::Debug for jam_pvm::gas::CostRow}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 22:37-22:42 -/
+@[reducible]
+def gas.CostRow.Insts.CoreFmtDebug : core.fmt.Debug gas.CostRow := {
+  fmt := gas.CostRow.Insts.CoreFmtDebug.fmt
+}
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::Units}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 332:9-332:14
+    Visibility: public -/
+def gas.Units.Insts.CoreCloneClone.clone
+  (self : gas.Units) : Result gas.Units := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::Units}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 332:9-332:14 -/
+@[reducible]
+def gas.Units.Insts.CoreCloneClone : core.clone.Clone gas.Units := {
+  clone := gas.Units.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::Units}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 332:16-332:20 -/
+@[reducible]
+def gas.Units.Insts.CoreMarkerCopy : core.marker.Copy gas.Units := {
+  cloneInst := gas.Units.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::RobState}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 394:9-394:14
+    Visibility: public -/
+def gas.RobState.Insts.CoreCloneClone.clone
+  (self : gas.RobState) : Result gas.RobState := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::RobState}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 394:9-394:14 -/
+@[reducible]
+def gas.RobState.Insts.CoreCloneClone : core.clone.Clone gas.RobState := {
+  clone := gas.RobState.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::RobState}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 394:16-394:20 -/
+@[reducible]
+def gas.RobState.Insts.CoreMarkerCopy : core.marker.Copy gas.RobState := {
+  cloneInst := gas.RobState.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}::clone]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 560:9-560:14
+    Visibility: public -/
+def gas.InstrCost.Insts.CoreCloneClone.clone
+  (self : gas.InstrCost) : Result gas.InstrCost := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 560:9-560:14 -/
+@[reducible]
+def gas.InstrCost.Insts.CoreCloneClone : core.clone.Clone gas.InstrCost := {
+  clone := gas.InstrCost.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::InstrCost}]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 560:16-560:20 -/
+@[reducible]
+def gas.InstrCost.Insts.CoreMarkerCopy : core.marker.Copy gas.InstrCost := {
+  cloneInst := gas.InstrCost.Insts.CoreCloneClone
+}
 
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 10:9-10:14

@@ -1,6 +1,8 @@
 import Refines.JamPvm.Control
 import Refines.JamPvm.Alu
 import Spec.JamPvm.Exec
+import Refines.JamPvm.ExecMem
+import Refines.JamPvm.GasCharge
 
 /-! # Rust regular execution refines jam-lean's on the non-memory rows (GP v0.8.1 §A.5)
 
@@ -190,5 +192,155 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     step with regs_set_spec as ⟨r, hr⟩
     simp only [Instr.toLean, Spec.Pvm.exec_threeReg, statusOf, hn, true_and]
     rw [hr, hw, hv, hv', hv'']
+
+/-! ## $\Psi_1$ -/
+
+theorem continues_or_host_spec (s : exec.Status) :
+    exec.continues_or_host s ⦃ r => r = PVM.Program.Status.continuesOrHost (statusOf s) ⦄ := by
+  rw [Spec.Pvm.continuesOrHost_eq]
+  cases s <;> simp [exec.continues_or_host, statusOf]
+
+theorem is_mem_instr_spec (ins : instr.Instr) :
+    exec_mem.is_mem_instr ins ⦃ r => r = Spec.Pvm.isMemRow (Instr.toLean ins) ⦄ := by
+  cases ins with
+  | RegImm op _ _ =>
+    cases op <;> simp [exec_mem.is_mem_instr, Spec.Pvm.isMemRow, Instr.toLean, RegImmOp.toLean]
+  | TwoRegImm op _ _ _ =>
+    cases op <;> simp [exec_mem.is_mem_instr, Spec.Pvm.isMemRow, Instr.toLean, TwoRegImmOp.toLean]
+  | _ => simp [exec_mem.is_mem_instr, Spec.Pvm.isMemRow, Instr.toLean]
+
+/-- The charged flag of $\Psi_1$: $\tilde\varrho^\ast = \tilde\varrho' \wedge \neg(\mathbf{c}_\imath \in T \wedge \varepsilon^\ast \in \{\blacktriangleright\} \cup \{\hbar\})$. -/
+theorem step_flag_spec (prog : program.Program) (i : Usize) (s : exec.Status) (pc : Usize)
+    (g1 : U64) (ch : Bool) (regs1 : Std.Array U64 13#usize) (mem1 : memory.Memory) :
+    (if ch = true then do
+        let i1 ← operands.zeta prog.code i 0#usize
+        let b ← terminator.is_terminator i1
+        let b1 ← if b = true then exec.continues_or_host s else ok false
+        ok ((s, pc, g1, decide ¬b1 = true), regs1, mem1)
+      else ok ((s, pc, g1, false), regs1, mem1) : Result _) ⦃ r =>
+      r = ((s, pc, g1, ch && !(PVM.isTerminator ((programOf prog).zeta i.val) &&
+        PVM.Program.Status.continuesOrHost (statusOf s))), regs1, mem1) ⦄ := by
+  split
+  · rename_i hch
+    step with zeta_spec (programOf prog) prog.code rfl i 0#usize as ⟨z, hz⟩
+    step with is_terminator_spec as ⟨t, ht⟩
+    have hz' : (programOf prog).zeta i.val = z.val := by rw [hz]; simp
+    rw [hz', ← ht, hch]
+    split
+    · rename_i ht1
+      step with continues_or_host_spec as ⟨b1, hb1⟩
+      rw [← hb1, ht1]; simp
+    · rename_i ht1
+      simp [ht1]
+  · rename_i hch
+    simp [hch]
+
+/-- $\Psi_1$ after gas charging continues, for the decoded instruction `ins`. -/
+theorem step_cont_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory) (g1 : U64) (ch : Bool)
+    (hc : prog.code.length + 25 ≤ Usize.max) (hi : i.val + 25 ≤ Usize.max)
+    (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
+    (do
+      let x_1 ← exec_mem.is_mem_instr ins
+      let (regs1, mem1, (s, pc)) ←
+        if x_1 = true then do
+            let (p, regs2, mem2) ← exec_mem.exec_mem prog i ins regs mem
+            ok (regs2, mem2, p)
+          else do
+            let (s1, pc1, r) ← exec.exec_reg prog i ins regs
+            ok (r, mem, s1, pc1)
+      if ch = true then do
+          let i1 ← operands.zeta prog.code i 0#usize
+          let b ← terminator.is_terminator i1
+          let b1 ← if b = true then exec.continues_or_host s else ok false
+          ok ((s, pc, g1, decide ¬b1 = true), regs1, mem1)
+        else ok ((s, pc, g1, false), regs1, mem1) : Result _) ⦃ r =>
+      MemInv r.2.2 ∧
+      (statusOf r.1.1, r.1.2.1.val, regsOf r.2.1, memoryOf r.2.2) =
+        PVM.Program.finalState .cont i.val (regsOf regs) (memoryOf mem)
+          ((programOf prog).exec i.val (Instr.toLean ins) (regsOf regs) (memoryOf mem))
+          (PVM.memoryException (memoryOf mem)
+            ((programOf prog).exec i.val (Instr.toLean ins) (regsOf regs) (memoryOf mem)).reads
+            ((programOf prog).exec i.val (Instr.toLean ins) (regsOf regs) (memoryOf mem)).writes) ∧
+      r.1.2.2.1 = g1 ∧
+      r.1.2.2.2 = (ch && !(PVM.isTerminator ((programOf prog).zeta i.val) &&
+        PVM.Program.Status.continuesOrHost (statusOf r.1.1))) ⦄ := by
+  step with is_mem_instr_spec as ⟨b, hb⟩
+  split
+  · rename_i hb1
+    have hm : exec_mem.is_mem_instr ins = ok true := by
+      rw [(Refines.JamPvmExecMem.exec_mem_rows ins)]; rw [← hb, hb1]
+    step with Refines.JamPvmExecMem.exec_mem_spec prog i ins regs mem hm hinv hi h64 as
+      ⟨p, hinv2, heq⟩
+    obtain ⟨⟨s2, pc2⟩, regs2, mem2⟩ := p
+    try simp only [bind_tc_ok]
+    step with step_flag_spec as ⟨r, hr⟩
+    rw [hr]
+    exact ⟨hinv2, heq, rfl, rfl⟩
+  · rename_i hb1
+    have hm : Spec.Pvm.isMemRow (Instr.toLean ins) = false := by rw [← hb]; simpa using hb1
+    step with exec_reg_spec prog i ins regs (memoryOf mem) hc hi hm as ⟨t, hs, hpc, hr⟩
+    obtain ⟨s1, pc1, r⟩ := t
+    try simp only [bind_tc_ok]
+    obtain ⟨hμ, hrd, hwr⟩ := Spec.Pvm.exec_nonmem_frame (programOf prog) i.val (regsOf regs)
+      (memoryOf mem) _ hm
+    step with step_flag_spec as ⟨r', hr'⟩
+    rw [hr', hrd, hwr, Spec.Pvm.memoryException_nil, Spec.Pvm.finalState_none, hμ, hs, hpc, hr]
+    exact ⟨hinv, rfl, rfl, rfl⟩
+
+/-- P1: $\Psi_1$. -/
+theorem step_spec (prog : program.Program) (i : Usize) (gas : U64) (charged : Bool)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory)
+    (hc : prog.code.length + 25 ≤ Usize.max) (hi : i.val + 25 ≤ Usize.max)
+    (hlen : 256 * (prog.code.length + 2) ≤ Usize.max) (h64 : 2 ^ 32 < Usize.max)
+    (hinv : MemInv mem) :
+    exec.step prog i gas charged regs mem ⦃ r =>
+      MemInv r.2.2 ∧
+      statusOf r.1.1 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).status ∧
+      r.1.2.1.val = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).pc ∧
+      r.1.2.2.1.val = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).gas.toNat ∧
+      r.1.2.2.2 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).charged ∧
+      regsOf r.2.1 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).regs ∧
+      memoryOf r.2.2 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).mem ⦄ := by
+  unfold exec.step
+  rw [Spec.Pvm.step_eq]
+  step with charge_gas_spec as ⟨g, g1, ch, hg, hg1, hch⟩
+  generalize hG : (programOf prog).chargeGas i.val (UInt64.ofNat gas.val) charged = G at hg hg1 hch ⊢
+  cases g
+  case Cont =>
+    have hG1 : G.1 = .cont := by rw [← hg]; rfl
+    rw [hG1]
+    step with decode_spec (programOf prog) prog.code prog.mask rfl rfl i as ⟨o, ho⟩
+    cases o with
+    | none =>
+      have hd : ((programOf prog).decode i.val).getD (.noArgs .trap) =
+          Instr.toLean (.NoArgs .Trap) := by rw [← ho]; rfl
+      simp only [hd, Std.bind_ok]
+      refine WP.spec_mono (step_cont_spec prog i (.NoArgs .Trap) regs mem g1 ch hc hi h64 hinv) ?_
+      rintro r ⟨hinv1, heq, hg', hch'⟩
+      rw [← heq, ← hch, ← hch', hg', hg1]
+      exact ⟨hinv1, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    | some x =>
+      have hd : ((programOf prog).decode i.val).getD (.noArgs .trap) = Instr.toLean x := by
+        rw [← ho]; rfl
+      simp only [hd, Std.bind_ok]
+      refine WP.spec_mono (step_cont_spec prog i x regs mem g1 ch hc hi h64 hinv) ?_
+      rintro r ⟨hinv1, heq, hg', hch'⟩
+      rw [← heq, ← hch, ← hch', hg', hg1]
+      exact ⟨hinv1, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  all_goals
+    have hne : G.1 ≠ .cont := by rw [← hg]; simp [statusOf]
+    rw [Spec.Pvm.finalState_ne _ _ _ _ hne]
+    simp only [Std.bind_ok]
+    refine WP.spec_mono (step_flag_spec prog i _ i g1 ch regs mem) ?_
+    rintro r hr
+    rw [hr]
+    exact ⟨hinv, hg, rfl, hg1, by rw [hch, hg], rfl, rfl⟩
 
 end Refines.JamPvm

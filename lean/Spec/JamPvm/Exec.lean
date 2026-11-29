@@ -145,4 +145,46 @@ theorem twoRegImmAlu_isSome (op : TwoRegImmOp) (a b : RegIdx) (x : UInt64) (u v 
     (hm : isMemRow (.twoRegImm op a b x) = false) : (twoRegImmAlu op u v w).isSome := by
   cases op <;> simp_all [isMemRow, twoRegImmAlu]
 
+/-! ## $\Psi_1$ -/
+
+/-- $\Psi_1$ (GP eqs. (A.7)–(A.10)), as jam-lean defines it. -/
+theorem step_eq (gas : UInt64) (charged : Bool) : P.step i gas charged ω μ =
+    { status := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).1,
+      pc := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).2.1,
+      gas := (P.chargeGas i gas charged).2.1,
+      regs := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).2.2.1,
+      mem := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).2.2.2,
+      charged := (P.chargeGas i gas charged).2.2 &&
+        !(isTerminator (P.zeta i) && Program.Status.continuesOrHost
+          (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+            (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+              (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).1) } := by
+  simp only [Program.step, Bool.not_or, Bool.not_not]
+
+/-- When gas charging does not continue, $\Psi_1$ stops at $\imath$ with $\varphi$, $\mu$ unchanged. -/
+theorem finalState_ne (εg : Status) (h : εg ≠ .cont) (m : Mutation) (e : Option (Option Nat)) :
+    Program.finalState εg i ω μ m e = (εg, i, ω, μ) := by
+  simp [Program.finalState, h]
+
+/-- $\varepsilon \in \{\blacktriangleright\} \cup \{\hbar\} \times \mathbb{N}_R$. -/
+theorem continuesOrHost_eq (s : Status) : Program.Status.continuesOrHost s =
+    match s with
+    | .cont => true
+    | .host _ => true
+    | _ => false := by
+  cases s <;> rfl
+
 end Spec.Pvm

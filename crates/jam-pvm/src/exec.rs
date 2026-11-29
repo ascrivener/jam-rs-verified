@@ -6,8 +6,14 @@
 
 use crate::alu::{s64, three_reg_alu, two_reg_alu, two_reg_imm_alu};
 use crate::control::{branch, djump, next, sjump};
+use crate::decode::decode;
+use crate::exec_mem::{exec_mem, is_mem_instr};
+use crate::gas_charge::charge_gas;
 use crate::instr::*;
+use crate::memory::Memory;
+use crate::operands::zeta;
 use crate::program::{Program, Regs};
+use crate::terminator::is_terminator;
 
 /// Exit reasons and the continuation marker (GP §A.1, §A.4): $\blacktriangleright$ (`Cont`), $\blacksquare$
 /// (`Halt`), ☇ (`Panic`), $\infty$ (`Oog`), $\Finv \times a$ (`Fault`), $\hbar \times h$ (`Host`).
@@ -143,4 +149,54 @@ pub fn exec_reg(prog: Program, i: usize, ins: Instr, regs: Regs) -> (Status, usi
         ),
         _ => (Status::Panic, i, regs),
     }
+}
+
+/// $\varepsilon \in \{\blacktriangleright\} \cup \{\hbar\} \times \mathbb{N}_R$: the statuses after which a terminator clears
+/// the gas-charged flag.
+///
+/// Refines `PVM.Program.Status.continuesOrHost`.
+pub fn continues_or_host(s: Status) -> bool {
+    match s {
+        Status::Cont => true,
+        Status::Host(_) => true,
+        _ => false,
+    }
+}
+
+/// $\Psi_1(\mathbf{c}, \mathbf{k}, \mathbf{j}, \imath, \varrho, \tilde\varrho, \varphi, \mu)$ (GP §A.4, eqs. (A.7)–(A.10)): charge gas for the block
+/// (`charge_gas`); if that does not continue, stop at $\imath$ with $\varphi$ and $\mu$ unchanged; otherwise run the
+/// instruction at $\imath$, a memory row through `exec_mem` (which applies $\varepsilon^\mu$) and any other row through
+/// `exec_reg`. Returns $(\varepsilon^\ast, \imath^\ast, \varrho^\ast, \tilde\varrho^\ast)$ and updates `regs` and `mem` in place.
+///
+/// An octet that does not decode is read as `trap`, as jam-lean does; $\Psi$ only steps at indices where
+/// $\mathfrak{v}_{\text{inst}}$ holds, so that default is never used there.
+///
+/// Refines `PVM.Program.step`.
+pub fn step(
+    prog: Program,
+    i: usize,
+    gas: u64,
+    charged: bool,
+    regs: &mut Regs,
+    mem: &mut Memory,
+) -> (Status, usize, u64, bool) {
+    let (eg, gas1, ch1) = charge_gas(prog, i, gas, charged);
+    let (s, pc) = match eg {
+        Status::Cont => {
+            let ins = match decode(prog.code, prog.mask, i) {
+                Some(x) => x,
+                None => Instr::NoArgs(NoArgsOp::Trap),
+            };
+            if is_mem_instr(&ins) {
+                exec_mem(prog, i, ins, regs, mem)
+            } else {
+                let (s, pc, r) = exec_reg(prog, i, ins, *regs);
+                *regs = r;
+                (s, pc)
+            }
+        }
+        _ => (eg, i),
+    };
+    let ch = ch1 && !(is_terminator(zeta(prog.code, i, 0)) && continues_or_host(s));
+    (s, pc, gas1, ch)
 }
