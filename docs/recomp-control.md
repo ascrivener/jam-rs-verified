@@ -159,5 +159,5 @@ from `jump_far_spec`); its execution is `jumpTo_run`, so `jump_far_steps` is not
 - Branch `claude/recomp-control-hemit`: `lean-isa/RecompArm64/Templates/ControlRust.lean` proves
   `control_templateOKOn` (statement approved by @parent; piece 5's #91 consumes it as
   `TemplateOKOn arm64Backend (fun ins => Spec.Recomp.isCtrl ins = true)`, definitionally equal).
-- Open: when #88 lands, replace `RecompArm64/Stubs.lean` by 2d's `StubSpec.lean` (same definitions,
-  namespace `Recomp.Arm64`).
+- #93 merged. The local `RecompArm64/Stubs.lean` is replaced by 2d's `StubSpec.lean` (identical
+  definitions, namespace `Recomp.Arm64`).

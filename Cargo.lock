@@ -99,6 +99,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-recomp-rt"
+version = "0.0.0"
+dependencies = [
+ "jam-recomp-arm64",
+]
+
+[[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
@@ -116,6 +123,7 @@ dependencies = [
 name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
+ "jam-authorization",
  "jam-codec",
 ]
 

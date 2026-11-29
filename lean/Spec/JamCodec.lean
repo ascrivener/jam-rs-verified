@@ -1,5 +1,6 @@
 import JAM.Codec
 import JAM.Work
+import JAM.Block
 import Spec.ByteArray
 
 /-! # Characterisations of jam-lean's codec (GP v0.8.1 Appendix C)
@@ -267,5 +268,19 @@ theorem decodeNat?_ofList (l : List UInt8) (pos : Nat) :
           show pos + (1 + k) - (pos + 1) = k by omega]
       · simp [hk, hb, show ¬ pos + (1 + k) ≤ l.length by omega]
   · simp [hp]
+
+/-- $\mathcal{E}$ of a bit sequence (jam-lean `Codec.bits`), restated: octet $k$ packs bits
+    $8k, \ldots, 8k + 7$ (false past the end), least significant first. -/
+theorem bits_eq (bs : List Bool) : JAM.Codec.bits bs =
+    (List.range ((bs.length + 7) / 8)).map fun k => UInt8.ofNat
+      ((List.range 8).foldl (fun acc i => acc + (if bs.getD (8 * k + i) false then 2 ^ i else 0)) 0) := rfl
+
+/-- $\encodecredentials{a}$ (jam-lean `encodeCredential`). -/
+theorem encodeCredential_eq (a : List (Nat × JAM.Blob)) :
+    JAM.encodeCredential a = JAM.Codec.varSeq (fun p => JAM.Codec.fixed 2 p.1 ++ JAM.Codec.blob p.2) a := rfl
+
+/-- $\mathcal{E}(g)$ for a guarantee (jam-lean `Guarantee.encode`). -/
+theorem guarantee_eq (g : JAM.Guarantee) :
+    g.encode = g.report.encode ++ JAM.Codec.fixed 4 g.slot ++ JAM.encodeCredential g.credential := rfl
 
 end Spec.Codec

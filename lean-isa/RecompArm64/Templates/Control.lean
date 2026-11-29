@@ -1,5 +1,5 @@
 import RecompArm64.Insts
-import RecompArm64.Stubs
+import RecompArm64.StubSpec
 import Spec.Recomp.Control
 
 /-!
@@ -9,7 +9,7 @@ Proved in `ControlOK.lean` (docs/recomp-control.md). Rows: `trap`,
 `fallthrough`, `unlikely`, `ecalli`, `jump`, `jump_ind`, `load_imm_jump`, `load_imm_jump_ind`, the
 ten `branch_*_imm` rows and the six two-register branches.
 
-* `PanicOK`, `ExitOK` (`RecompArm64/Stubs.lean`): the contracts of the two shared stubs, agreed
+* `PanicOK`, `ExitOK` (`RecompArm64/StubSpec.lean`, group 2d): the contracts of the two shared stubs, agreed
   with 2b.
 * `ControlCtxOK`: the stub addresses are 4-aligned code addresses.
 * `emitControl`: the template of every control row.
