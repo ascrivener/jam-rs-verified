@@ -468,3 +468,38 @@ instead of 14 asm instructions, but it costs about a week and makes `exitAddr` a
   `psi_h_native_spec` (no σ bookkeeping), and adds the native memory's `Mem` proof (small).
 - 7.3B is a weakening change to `Called`, with 2d's entry-stub proof redone (about 1–2 days).
 - **Recommendation: adopt 7.1, 7.2(a) and 7.3(B).**
+
+## 8. Status and handoff (2026-11-29, evening)
+
+**Decided (Adam):** 7.1 (Rust-owned buffers), 7.2(a) (`ExecBuf` over libc, in the trusted crate
+only) and 7.3(B) (the entry stub loads the bases; a 14-instruction trampoline). H6 becomes the single
+`NativeCall′` clause. 3(C) is an optional later follow-up. §6 (the `Mem` trait) was approved and is
+merged in #97.
+
+**Landed and open:**
+- #97, merged: the `jam_pvm::mem::Mem` trait, `Host<M: Mem>`, `Bridge.Pvm.MemOK`/`memRel`/
+  `HostRefinesWith`/`hostRefines_iff_with`, `Refines.JamPvm.memory_memOK`, `mem_read_n_spec`,
+  `mem_write_n_spec`, `counting_host_refines_with`, `null_`/`panic_host_refines_with`.
+- #104, open: `crates/jam-recomp-rt` with `place`; `Refines.JamRecompRt.place_spec`, `bases_ok_spec`,
+  `basesProp_iff`, `relocate_spec`, `place_ok_example`; `Bridge.RecompRt.basesOf`/`placedOf`.
+- #108, open: `Recomp.Arm64.arm64_compile_correct'` (h64 only) and `control_stub_facts`, in
+  lean-isa/RecompArm64/EndToEndFinal.lean.
+
+**Next, in order:**
+1. `Called` loses `Fixed`'s register conjuncts, and `ctxWords` goes from 20 to 23 (bases in words
+   19–21). The entry stub becomes `mov x23,x0; mov x24,x30; ldp x20,x21,[x23,#152];
+   ldr x22,[x23,#168]` followed by today's body. Re-prove `call_ok` and `stubsOK` (2d's files, whose
+   owner is archived; @parent approved me editing them). `CTX_WORDS` in place.rs follows.
+2. Buffers in jam-recomp-rt (region `vec![0;2^32]`, page table, djump table, ctx `[u64;23]`), a
+   `Mem` instance on them, and its `MemOK` theorem.
+3. `psi_h_native` and `psi_h_native_spec` over the buffers. The call is the trusted
+   `NativeCall′`, an opaque function with its hypothesis.
+4. The trusted crate `crates/jam-recomp-native`: `ExecBuf`, the call cast and `trampoline.S`, with
+   exact line counts in the README trusted base. Then send the file paths and `NativeCall′` to the
+   binary-spike child, session_01FAPLsZrN7AnWLzLK9r1vFc.
+5. Ψ_M: `psi_m_native_spec`.
+
+**Build notes:** `export PATH=$HOME/.elan/bin:$PATH`; `scripts/extract.sh` (the tools are in
+tools/bin); `cd lean && lake build && lake env lean AxiomCheck.lean`; `cd lean-isa && lake build`.
+Proof tip: for long `&&` check chains, compute each check into a `let` and combine with `&`, so
+the Aeneas output is straight-line and `step*` plus `simp` closes it.
