@@ -22,6 +22,7 @@ structure Hyps (B : Backend) (exitStub : Layout → BitVec 64) (L : Layout) (P :
     L.code.length
   cont : c.term = false →
     c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitControl B.panicStub exitStub c).length)
+  disj : LayoutDisjoint L
   cc : ControlCtxOK L (B.panicStub L) (exitStub L) P i c
   panic : PanicOK L (B.panicStub L)
   exitOK : ExitOK L (exitStub L)
