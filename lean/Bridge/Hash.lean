@@ -1,5 +1,6 @@
 import Aeneas
 import Spec.Blake2b
+import Spec.Keccak
 
 /-! # The hash parameter: Rust 32-octet hashers ↔ jam-lean's $\mathcal{H}$
 
@@ -33,10 +34,17 @@ theorem byteArr_injective : Function.Injective byteArr := by
   have : x.val = y.val := by rw [← hx, ← hy, hxy]
   exact UScalar.eq_of_val_eq this
 
+/-- The hypothesis on a Rust hash parameter `f` refining a jam-lean hash function `H`: on every
+    input `m` it returns, without panicking, the 32 octets of `H m`. It is satisfiable only when
+    `H` always yields 32 octets (as `JAM.Blake2b.hash256` and `JAM.Keccak.keccak256` do). -/
+def HashRefinesWith (H : ByteArray → ByteArray) (f : Slice U8 → Result (Std.Array U8 32#usize)) :
+    Prop :=
+  ∀ m : Slice U8, ∃ b, f m = ok b ∧ byteArr b.val = H (byteArr m.val)
+
 /-- The hypothesis on a Rust hash parameter: on every input `m` it returns, without panicking,
-    the 32 octets of `JAM.Blake2b.hash256 m`. -/
-def HashRefines (f : Slice U8 → Result (Std.Array U8 32#usize)) : Prop :=
-  ∀ m : Slice U8, ∃ b, f m = ok b ∧ byteArr b.val = JAM.Blake2b.hash256 (byteArr m.val)
+    the 32 octets of `JAM.Blake2b.hash256 m` (`HashRefinesWith` for $\mathcal{H}$). -/
+abbrev HashRefines (f : Slice U8 → Result (Std.Array U8 32#usize)) : Prop :=
+  HashRefinesWith JAM.Blake2b.hash256 f
 
 /-- The octets of a `ByteArray` as Aeneas `u8`s. -/
 def u8s (b : ByteArray) : List U8 := b.data.toList.map fun x => (⟨BitVec.ofNat 8 x.toNat⟩ : U8)
@@ -65,6 +73,18 @@ def model (m : Slice U8) : Result (Std.Array U8 32#usize) :=
 
 /-- `HashRefines` is satisfiable: the model satisfies it. -/
 theorem hashRefines_model : HashRefines model := fun m =>
+  ⟨_, rfl, by simp [Std.Array.make, byteArr_u8s]⟩
+
+theorem length_u8s_keccak256 (m : ByteArray) : (u8s (JAM.Keccak.keccak256 m)).length = 32 := by
+  rw [u8s, List.length_map, Array.length_toList, ByteArray.size_data, Spec.Keccak.keccak256_size]
+
+/-- A model Keccak parameter: jam-lean's $\mathcal{H}_K$ itself, as an Aeneas function. -/
+def keccakModel (m : Slice U8) : Result (Std.Array U8 32#usize) :=
+  ok (Std.Array.make 32#usize (u8s (JAM.Keccak.keccak256 (byteArr m.val)))
+    (length_u8s_keccak256 _))
+
+/-- `HashRefinesWith JAM.Keccak.keccak256` is satisfiable: the Keccak model satisfies it. -/
+theorem hashRefinesWith_keccakModel : HashRefinesWith JAM.Keccak.keccak256 keccakModel := fun m =>
   ⟨_, rfl, by simp [Std.Array.make, byteArr_u8s]⟩
 
 end Bridge

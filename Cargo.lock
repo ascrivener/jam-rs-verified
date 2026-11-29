@@ -67,6 +67,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-merkle"
+version = "0.0.0"
+dependencies = [
+ "blake2",
+]
+
+[[package]]
 name = "jam-pvm"
 version = "0.0.0"
 
