@@ -4954,6 +4954,23 @@ def gas.block_cost
   | none => ok 1#u64
   | some c => ok c
 
+/-- [jam_pvm::gas_charge::charge_gas]:
+    Source: 'crates/jam-pvm/src/gas_charge.rs', lines 14:0-24:1
+    Visibility: public -/
+def gas_charge.charge_gas
+  (prog : program.Program) (i : Std.Usize) (rho : Std.U64) (charged : Bool) :
+  Result (exec.Status × Std.U64 × Bool)
+  := do
+  if charged
+  then ok (exec.Status.Cont, rho, true)
+  else
+    let i1 ← control.block_start_of prog i
+    let cost ← gas.block_cost prog i1
+    if rho >= cost
+    then let i2 ← rho - cost
+         ok (exec.Status.Cont, i2, true)
+    else ok (exec.Status.Oog, rho, false)
+
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 10:9-10:14
     Visibility: public -/

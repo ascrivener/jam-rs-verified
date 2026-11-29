@@ -9,7 +9,7 @@ namespace DiffTest.JamPvmGas
 open DiffTest DiffTest.JamPvm
 
 /-- The case tags this module checks. -/
-def tags : List String := ["cost_row", "instr_cost", "block_cost"]
+def tags : List String := ["cost_row", "instr_cost", "block_cost", "charge_gas"]
 
 /-- A cost-table cell as `pvm_gas.rs` renders it. -/
 def cell : jam_pvm.gas.CostExpr → String
@@ -49,6 +49,16 @@ def runCase (ws : List String) : Option Bool :=
       | none => "-"
       | some v => toString v.val
     pure (s!"{os},{b.val}" == out)
+  | ["charge_gas", c, k, i, g, ch, out] => do
+    let jt ← pvmSliceOf ([] : List U32)
+    let prog : jam_pvm.program.Program := ⟨← codeOf c, ← maskOf k, jt⟩
+    let gv : U64 := ⟨BitVec.ofNat _ (← g.toNat?)⟩
+    let (st, g2, ch2) ← okVal (jam_pvm.gas_charge.charge_gas prog (← usize i) gv (ch == "1"))
+    let sts := match st with
+      | .Cont => "cont"
+      | .Oog => "oog"
+      | _ => "other"
+    pure (s!"{sts},{g2.val},{if ch2 then 1 else 0}" == out)
   | _ => none
 
 end DiffTest.JamPvmGas
