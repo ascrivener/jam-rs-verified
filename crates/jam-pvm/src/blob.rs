@@ -331,6 +331,30 @@ mod tests {
     }
 
     #[test]
+    fn parse_mask_second_octet() {
+        // 10 mask bits in 2 octets: bits 0 and 9 set (bit 9 is bit 1 of the second octet).
+        let b = parse(&blob(0, 0, 10, &[], &[0; 10], &[0b1, 0b10])).expect("valid");
+        let want: Vec<bool> = (0..10).map(|i| i == 0 || i == 9).collect();
+        assert_eq!(b.mask, want);
+    }
+
+    #[test]
+    fn parse_rejects_padding_in_second_octet() {
+        // 9 mask bits: bits 9..15 of the second octet are padding.
+        assert!(parse(&blob(0, 0, 9, &[], &[0; 9], &[0, 0b10])).is_none());
+        assert!(parse(&blob(0, 0, 9, &[], &[0; 9], &[0, 0b1])).is_some());
+    }
+
+    #[test]
+    fn parse_code_size_boundary() {
+        // |c| = Z_C is accepted, |c| = Z_C + 1 rejected, both otherwise well-formed.
+        let n = 1usize << 25;
+        assert!(parse(&blob(0, 0, n as u64, &[], &vec![0; n], &vec![0; n / 8])).is_some());
+        let m = n + 1;
+        assert!(parse(&blob(0, 0, m as u64, &[], &vec![0; m], &vec![0; (m + 7) / 8])).is_none());
+    }
+
+    #[test]
     fn v_inst_checks() {
         let code = [0u8, 1, 255];
         let mask = [true, false, true];
@@ -380,5 +404,149 @@ mod tests {
         assert!(parse(&bad_walk).is_some());
         assert!(deblob(&bad_walk, 0).is_none()); // v_blob fails
         assert!(deblob(&[0, 5], 0).is_none()); // parse fails
+    }
+}
+
+/// Copies of jam-codec's tests for the copied functions (see the module comment).
+#[cfg(test)]
+mod codec_copy_tests {
+    use super::*;
+
+    fn fixed(l: usize, x: u64) -> Vec<u8> {
+        let mut v = Vec::new();
+        encode_fixed(l, x, &mut v);
+        v
+    }
+
+    fn nat(x: u64) -> Vec<u8> {
+        let mut v = Vec::new();
+        encode_nat(x, &mut v);
+        v
+    }
+
+    /// Independent reference straight from the paper's definition, in u128 to avoid overflow.
+    fn nat_ref(x: u64) -> Vec<u8> {
+        let x = x as u128;
+        if x == 0 {
+            return vec![0];
+        }
+        for l in 0..8u32 {
+            if (1u128 << (7 * l)) <= x && x < (1u128 << (7 * (l + 1))) {
+                let mut v = vec![(256 - (1u128 << (8 - l)) + (x >> (8 * l))) as u8];
+                for k in 0..l {
+                    v.push(((x >> (8 * k)) & 0xff) as u8);
+                }
+                return v;
+            }
+        }
+        let mut v = vec![255];
+        for k in 0..8 {
+            v.push(((x >> (8 * k)) & 0xff) as u8);
+        }
+        v
+    }
+
+    #[test]
+    fn nat_examples() {
+        assert_eq!(nat(0), vec![0]);
+        assert_eq!(nat(127), vec![127]);
+        assert_eq!(nat(128), vec![0x80, 0x80]);
+        assert_eq!(nat(0x3fff), vec![0xbf, 0xff]);
+        assert_eq!(nat(0x4000), vec![0xc0, 0x00, 0x40]);
+        assert_eq!(nat(u64::MAX), vec![0xff; 9]);
+    }
+
+    #[test]
+    fn nat_matches_reference() {
+        for k in 0..64 {
+            for d in [0u64, 1, 2] {
+                let a = (1u64 << k).wrapping_sub(d);
+                let b = (1u64 << k).wrapping_add(d);
+                assert_eq!(nat(a), nat_ref(a));
+                assert_eq!(nat(b), nat_ref(b));
+            }
+        }
+        let mut x: u64 = 0;
+        for _ in 0..100_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            assert_eq!(nat(y), nat_ref(y));
+        }
+    }
+
+    #[test]
+    #[test]
+    fn decode_round_trip() {
+        let mut x: u64 = 0;
+        for k in 0..64 {
+            for v in [(1u64 << k).wrapping_sub(1), 1u64 << k, (1u64 << k) + 1] {
+                let mut bs = vec![0xaa];
+                encode_nat(v, &mut bs);
+                bs.push(0x55);
+                assert_eq!(decode_nat(&bs, 1), Some((v, bs.len() - 1)));
+            }
+        }
+        for _ in 0..100_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            let bs = nat(y);
+            assert_eq!(decode_nat(&bs, 0), Some((y, bs.len())));
+        }
+    }
+
+    #[test]
+    fn decode_rejects() {
+        assert_eq!(decode_nat(&[], 0), None);
+        assert_eq!(decode_nat(&[0x80], 0), None); // truncated
+        assert_eq!(decode_nat(&[0x80, 0x05], 0), None); // non-canonical: 5 encodes as [5]
+        assert_eq!(decode_nat(&[0xff, 1, 0, 0, 0, 0, 0, 0, 0], 0), None); // non-canonical: 1 encodes as [1]
+        assert_eq!(decode_nat(&[0xff, 0, 0, 0, 0, 0, 0, 0, 1], 0), Some((1 << 56, 9)));
+        assert_eq!(decode_nat(&[0xff; 8], 0), None); // truncated
+        assert_eq!(decode_nat(&[7], 1), None);
+        assert_eq!(decode_nat(&[7], 0), Some((7, 1)));
+    }
+
+    #[test]
+    #[test]
+    fn fixed_examples() {
+        assert_eq!(fixed(0, 0x1234), Vec::<u8>::new());
+        assert_eq!(fixed(1, 0x1234), vec![0x34]);
+        assert_eq!(fixed(2, 0x1234), vec![0x34, 0x12]);
+        assert_eq!(fixed(4, 0x0102_0304), vec![4, 3, 2, 1]);
+        assert_eq!(fixed(8, u64::MAX), vec![0xff; 8]);
+        assert_eq!(fixed(10, 0x0102), vec![2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn fixed_appends() {
+        let mut v = vec![9, 9];
+        encode_fixed(3, 0x0a0b0c, &mut v);
+        assert_eq!(v, vec![9, 9, 0x0c, 0x0b, 0x0a]);
+    }
+
+    #[test]
+    fn fixed_matches_reference() {
+        // Independent reference from the paper: octet k is floor(x / 256^k) mod 256.
+        let mut x: u64 = 1;
+        for _ in 0..10_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            for l in 0..12usize {
+                let r: Vec<u8> = (0..l)
+                    .map(|k| ((y as u128 >> (8 * k as u32)) & 0xff) as u8)
+                    .collect();
+                assert_eq!(fixed(l, y), r);
+            }
+        }
+    }
+
+    // Tests added for surviving mutants (`cargo mutants`); each targets one check.
+
+    /// Truncation at a nonzero offset: the bound is `bs.len() - pos - 1`, so `pos` must count.
+    #[test]
+    fn decode_rejects_truncated_at_offset() {
+        assert_eq!(decode_nat(&[7, 0x80], 1), None); // one octet missing after pos 1
+        assert_eq!(decode_nat(&[7, 7, 0xc1, 0], 2), None); // needs 2 more octets, has 1
+        assert_eq!(decode_nat(&[7, 0x80, 0x80], 1), Some((0x80, 3))); // complete: accepted
     }
 }

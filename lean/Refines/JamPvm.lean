@@ -4,7 +4,6 @@ import Refines.JamPvm.Alu
 import Refines.JamPvm.Program
 import Refines.JamPvm.Terminator
 import Refines.JamPvm.Memory
-import Refines.JamPvm.Terminator
 import Refines.JamPvm.Blob
 
 /-! The `jam-pvm` refinement theorems, one file per Rust module (`crates/jam-pvm/src/<module>.rs` ↦
