@@ -33,23 +33,48 @@ theorem panic_eq (out : HostOut AccCtx) : panic out = { out with status := .pani
 theorem updX_eq (out : HostOut AccCtx) (x : Implications) :
     updX out x = { out with ctx := (x, out.ctx.2) } := rfl
 
+/-- `write`'s outcome on $x$ for a service $d$ and key/value octets, once both memory reads succeed:
+    the new $\varphi_7$ and the new $x$ (WHO, HUH, FULL with $x$ unchanged; else the previous length,
+    or NONE, and $x$ with the write committed and $d$ marked modified). -/
+def writeStep (X : Implications) (D : Nat) (k v : List UInt8) : Nat × Implications :=
+  match X.state.accounts.get? D with
+  | none => (Result.WHO, X)
+  | some a =>
+    if !mayModify X D then (Result.HUH, X)
+    else if overFull (a.storageWrite k v) then (Result.FULL, X)
+    else ((match a.storageGet k with
+            | some old => old.length
+            | none => Result.NONE),
+          putAcct X D (a.storageWrite k v))
+
 /-- $\Omega_W$, `write`. -/
 theorem write_eq (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx) :
     write gas ω μ c =
       charged (Constants.CgasWconst + memGas Constants.CgasWkeylinear (reg ω 9) +
           memGas Constants.CgasWvallinear (reg ω 11)) gas ω μ c fun out =>
-        match readMem μ (reg ω 8) (reg ω 9), readMem μ (reg ω 10) (reg ω 11) with
-        | some k, some v =>
-          match c.1.state.accounts.get? (tgt (reg ω 7) c.1.id) with
-          | none => r7 out Result.WHO
-          | some a =>
-            if !mayModify c.1 (tgt (reg ω 7) c.1.id) then r7 out Result.HUH
-            else if overFull (a.storageWrite k v) then r7 out Result.FULL
-            else r7 (updX out (putAcct c.1 (tgt (reg ω 7) c.1.id) (a.storageWrite k v)))
-              (match a.storageGet k with
-                | some old => old.length
-                | none => Result.NONE)
-        | _, _ => panic out := rfl
+        if !μ.rangeReadable (reg ω 8) (reg ω 9) || !μ.rangeReadable (reg ω 10) (reg ω 11) then panic out
+        else
+          let s := writeStep c.1 (tgt (reg ω 7) c.1.id) (μ.readN (reg ω 8) (reg ω 9))
+            (μ.readN (reg ω 10) (reg ω 11))
+          { out with regs := setR7 out.regs s.1, ctx := (s.2, out.ctx.2) } := by
+  unfold write charged
+  dsimp only
+  split
+  · rfl
+  · unfold readMem
+    by_cases hk : μ.rangeReadable (reg ω 8) (reg ω 9) <;>
+      by_cases hv : μ.rangeReadable (reg ω 10) (reg ω 11) <;> simp only [hk, hv, ↓reduceIte] <;>
+      try rfl
+    unfold writeStep
+    cases c.1.state.accounts.get? (tgt (reg ω 7) c.1.id) with
+    | none => rfl
+    | some a =>
+      dsimp only
+      split
+      · rfl
+      · split
+        · rfl
+        · rfl
 
 /-- `write`'s gas constants: $\mathsf{M}_{W,c} = 2442$, $\mathsf{M}_{W,k,\ell} = 3358$, $\mathsf{M}_{W,v,\ell} = 216$. -/
 theorem write_consts :
