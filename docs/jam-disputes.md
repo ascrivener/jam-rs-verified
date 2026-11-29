@@ -55,7 +55,8 @@ offenders marker $\mathbf{H}_O$.
   - `StateInv ψ`: the four sets are strictly ascending, a type invariant every `SortedSet`
     operation keeps;
   - `StateCap ψ`: room for the transition's insertions (at most +16 in ψ_G, ψ_B and ψ_W, and +32
-    in ψ_O). It holds for any set that fits in memory;
+    in ψ_O). It is a physical capacity bound: the sets grow by at most 16 or 32 per block, so it
+    holds for any chain shorter than about $2^{59}$ blocks;
   - `RhoInv ρ`, as for assurances. Its `hfit` part is discharged by the reports transition's
     `guarantees_rhoInv`.
 - **Bridges:**
@@ -67,7 +68,7 @@ offenders marker $\mathbf{H}_O$.
   - Blake2b, which is a hypothesis;
   - Ed25519 is proved, but SHA-512 is a hypothesis inside it;
   - encoders for the dispute types;
-  - that ψ′ satisfies `StateCap` (the next block's ψ needs it again; it holds in memory);
+  - that ψ′ satisfies `StateCap` (the next block's ψ needs it again; see the capacity bound above);
   - GP bounds beyond those jam-lean checks.
 
 **`disputes_transition_model`** applies `disputes_transition_spec` at jam-lean's Blake2b and the
