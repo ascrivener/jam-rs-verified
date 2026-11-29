@@ -1492,3 +1492,67 @@ mod psi_m {
         assert!(u >= 10);
     }
 }
+
+/// `range_readable` boundaries, one test per check (the mutation run on `psi_m.rs` found each of these
+/// caught only by `Refines.JamPvm.range_readable_spec`).
+mod range_readable {
+    use crate::memory::{Access, Memory};
+    use crate::psi_m::range_readable;
+
+    const P: u64 = 4096;
+    const TOP: u64 = 1u64 << 32;
+
+    fn mem(pages: &[u32]) -> Memory {
+        let mut m = Memory::empty();
+        for &p in pages {
+            m.set_page(p, Access::Read);
+        }
+        m
+    }
+
+    /// The range must end at or below 2^32: the last page plus one octet is rejected even when the
+    /// address would wrap to a readable page 0 (`n > 2^32 - a`; kills `||`→`&&`, `-`→`+`, `>`→`==`).
+    #[test]
+    fn range_past_top_rejected() {
+        let m = mem(&[0, (TOP / P - 1) as u32]);
+        assert!(!range_readable(&m, TOP - P, P + 1));
+    }
+
+    /// A range ending exactly at 2^32 is accepted (`n = 2^32 - a`; kills `>`→`>=`).
+    #[test]
+    fn range_to_top_accepted() {
+        let m = mem(&[(TOP / P - 1) as u32]);
+        assert!(range_readable(&m, TOP - P, P));
+    }
+
+    /// An address above 2^32 is rejected without computing `2^32 - a`.
+    #[test]
+    fn address_above_top_rejected() {
+        let m = mem(&[0]);
+        assert!(!range_readable(&m, TOP + 1, 1));
+        assert!(!range_readable(&m, TOP, 1));
+        assert!(range_readable(&m, TOP + 1, 0));
+    }
+
+    /// The last page is `(a + n - 1) / P`: a range ending exactly at a page boundary does not look at
+    /// the next page, and a two-page range looks at both.
+    #[test]
+    fn last_page_boundary() {
+        let m = mem(&[0, 1]);
+        assert!(range_readable(&m, 0, P));
+        assert!(range_readable(&m, 0, 2 * P));
+        assert!(!range_readable(&m, 0, 2 * P + 1));
+        let m0 = mem(&[0]);
+        assert!(range_readable(&m0, 0, P));
+        assert!(!range_readable(&m0, 0, P + 1));
+    }
+
+    /// The first page is `a / P`: an unreadable first page is rejected.
+    #[test]
+    fn first_page_checked() {
+        let m = mem(&[0, 2]);
+        assert!(!range_readable(&m, P, 1));
+        assert!(!range_readable(&m, P - 1, 2));
+        assert!(range_readable(&m, 2 * P + 5, 7));
+    }
+}

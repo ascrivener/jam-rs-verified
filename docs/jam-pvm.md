@@ -188,6 +188,7 @@ unreachable and covered only by the proofs:
     - arguments longer than $\mathsf{Z}_I$;
     - a host call that changes the output length.
   - Difftest `psim` runs with `NullHost` on standard blobs around the Ψ test blobs: random metadata, data sections, heap and stack, sometimes corrupted.
+- **Mutation testing** (`cargo mutants -f crates/jam-pvm/src/psi_m.rs`): 35 mutants, 31 caught, 2 unviable, 1 timeout (`k += 1` → `k *= 1` loops forever), 1 missed, which is equivalent: `a > 2^32` → `a >= 2^32` in `range_readable`. At `a = 2^32` the second clause `n > 2^32 - a = 0` already rejects every `n ≥ 1`, and `n = 0` returns earlier. The first run left 10 survivors in `range_readable`, all caught only by `range_readable_spec`; the `range_readable` tests now kill them.
 
 **Host calls $\Psi_H$** (`psi_h.rs`; GP v0.8.1 §A.6, jam-lean's `PVM.psiHStar`, `PVM.psiH`).
 
