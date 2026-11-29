@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamPvm.Types
+public import Generated.JamAccumulate.Types
 public import Generated.JamRecompArm64.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -52,6 +53,19 @@ structure place.Placed where
   panic : Std.U64
   call : Std.U64
 
+/-- [jam_recomp_rt::invoke::Recomp]
+    Source: 'crates/jam-recomp-rt/src/invoke.rs', lines 14:0-16:1
+    Visibility: public -/
+structure invoke.Recomp (R : Type _) where
+  rt : R
+
+/-- Trait declaration: [jam_recomp_rt::psi_m::Runtime]
+    Source: 'crates/jam-recomp-rt/src/psi_m.rs', lines 22:0-24:1
+    Visibility: public -/
+structure psi_m.Runtime (Self : Type _) where
+  host_loopCallInst : host_loop.Call Self
+  install : Self → Slice Std.U8 → Result ((Std.U64 × Std.U64) × Self)
+
 /-- [jam_recomp_rt::place::Bases]
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 22:0-29:1
     Visibility: public -/
@@ -62,12 +76,5 @@ structure place.Bases where
   ctx : Std.U64
   djump : Std.U64
   exit : Std.U64
-
-/-- Trait declaration: [jam_recomp_rt::psi_m::Runtime]
-    Source: 'crates/jam-recomp-rt/src/psi_m.rs', lines 22:0-24:1
-    Visibility: public -/
-structure psi_m.Runtime (Self : Type _) where
-  host_loopCallInst : host_loop.Call Self
-  install : Self → Slice Std.U8 → Result ((Std.U64 × Std.U64) × Self)
 
 end jam_recomp_rt

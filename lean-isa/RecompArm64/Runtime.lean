@@ -1,5 +1,5 @@
 import RecompArm64.EndToEndFinal
-import Refines.JamRecompRt.PsiM
+import Refines.JamRecompRt.Invoke
 
 /-!
 # The native runtime on ARM64 (piece 4)
@@ -73,5 +73,14 @@ theorem psi_m_native_arm64 {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRun
       invOutputOf r.1.2 = (Refines.JamPvm.psiMOf f b i gas a x).2.1 ∧
       r.2.2 = (Refines.JamPvm.psiMOf f b i gas a x).2.2 ⦄ :=
   psi_m_native_spec target rtI hrt (compilerOK_arm64 h64) inst f hf hhost rt b a i gas x h64
+
+/-- **`invokeRefines_recomp_arm64`**: on ARM64, the recompiler over a runtime meeting the trusted
+    `NativeRuntime′` (H6) meets accumulation's `Invoke` contract on the native memory. Only other
+    hypothesis: `h64`. -/
+theorem invokeRefines_recomp_arm64 {R : Type} (rtI : psi_m.Runtime R)
+    (hrt : NativeRuntime' target rtI) (h64 : 2 ^ 32 < Usize.max) :
+    Refines.JamAccumulate.InvokeRefines (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem rtI)
+      nativeRel :=
+  invokeRefines_recomp target rtI hrt (compilerOK_arm64 h64) h64
 
 end Recomp.Arm64

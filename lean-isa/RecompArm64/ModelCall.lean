@@ -492,6 +492,13 @@ theorem psi_m_native_model_counting (rt : List (BitVec 8)) (b a : Slice U8) (i :
   psi_m_native_arm64 _ (modelRuntime_ok h64) _ _ Refines.JamPvm.countingHostFn_gasNonIncreasing
     counting_host_native rt b a i gas x h64
 
+/-- **`InvokeRefines` for the recompiler is satisfiable**: over the model runtime, `Recomp` meets
+    accumulation's `Invoke` contract on the native memory. Only hypothesis: `h64`. -/
+theorem invokeRefines_recomp_model (h64 : 2 ^ 32 < Usize.max) :
+    Refines.JamAccumulate.InvokeRefines
+      (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem (modelRuntime h64)) nativeRel :=
+  invokeRefines_recomp_arm64 _ (modelRuntime_ok h64) h64
+
 end
 
 end Recomp.Arm64.Model

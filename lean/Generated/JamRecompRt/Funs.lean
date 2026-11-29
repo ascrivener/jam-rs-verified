@@ -199,18 +199,6 @@ def host_loop.psi_h_native
       host_loop.run CallInst jam_pvmpsi_hHostHNativeMemInst none pl c ctx mem i
         gas ch regs host
 
-/-- [jam_recomp_rt::native_mem::REGION_LEN]
-    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 15:0-15:38
-    Visibility: public -/
-@[global_simps, irreducible]
-def native_mem.REGION_LEN : Result Std.Usize := 1#usize <<< 32#i32
-
-/-- [jam_recomp_rt::native_mem::PAGES]
-    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 18:0-18:33
-    Visibility: public -/
-@[global_simps, irreducible]
-def native_mem.PAGES : Result Std.Usize := 1#usize <<< 20#i32
-
 /-- [jam_recomp_rt::native_mem::perm_byte]:
     Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 29:0-35:1
     Visibility: public -/
@@ -219,16 +207,6 @@ def native_mem.perm_byte (p : jam_pvm.memory.Perm) : Result Std.U8 := do
   | jam_pvm.memory.Perm.None => ok 0#u8
   | jam_pvm.memory.Perm.Read => ok 1#u8
   | jam_pvm.memory.Perm.Write => ok 2#u8
-
-/-- [jam_recomp_rt::native_mem::{jam_recomp_rt::native_mem::NativeMem}::new]:
-    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 39:4-41:5
-    Visibility: public -/
-def native_mem.NativeMem.new : Result native_mem.NativeMem := do
-  let i ← native_mem.REGION_LEN
-  let v ← alloc.vec.from_elem_global core.clone.CloneU8 0#u8 i
-  let i1 ← native_mem.PAGES
-  let v1 ← alloc.vec.from_elem_global core.clone.CloneU8 0#u8 i1
-  ok { region := v, perms := v1 }
 
 /-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::set_page]:
     Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 57:4-59:5
@@ -305,44 +283,6 @@ def native_mem.NativeMem.Insts.Jam_pvmMemMem : jam_pvm.mem.Mem
   set_page := native_mem.NativeMem.Insts.Jam_pvmMemMem.set_page
 }
 
-/-- [jam_recomp_rt::place::REGION_SIZE]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 11:0-11:37
-    Visibility: public -/
-@[global_simps, irreducible]
-def place.REGION_SIZE : Result Std.U64 := 1#u64 <<< 32#i32
-
-/-- [jam_recomp_rt::place::PAGE_TABLE_SIZE]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 14:0-14:41
-    Visibility: public -/
-@[global_simps, irreducible]
-def place.PAGE_TABLE_SIZE : Result Std.U64 := 1#u64 <<< 20#i32
-
-/-- [jam_recomp_rt::place::CTX_WORDS]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 17:0-17:30
-    Visibility: public -/
-@[global_simps, irreducible] def place.CTX_WORDS : Std.U64 := 20#u64
-
-/-- [jam_recomp_rt::place::{impl core::clone::Clone for jam_recomp_rt::place::Bases}::clone]:
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 21:9-21:14
-    Visibility: public -/
-def place.Bases.Insts.CoreCloneClone.clone
-  (self : place.Bases) : Result place.Bases := do
-  ok self
-
-/-- Trait implementation: [jam_recomp_rt::place::{impl core::clone::Clone for jam_recomp_rt::place::Bases}]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 21:9-21:14 -/
-@[reducible]
-def place.Bases.Insts.CoreCloneClone : core.clone.Clone place.Bases := {
-  clone := place.Bases.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [jam_recomp_rt::place::{impl core::marker::Copy for jam_recomp_rt::place::Bases}]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 21:16-21:20 -/
-@[reducible]
-def place.Bases.Insts.CoreMarkerCopy : core.marker.Copy place.Bases := {
-  cloneInst := place.Bases.Insts.CoreCloneClone
-}
-
 /-- [jam_recomp_rt::place::fits]:
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 46:0-48:1 -/
 def place.fits (base : Std.U64) (size : Std.U128) : Result Bool := do
@@ -351,54 +291,14 @@ def place.fits (base : Std.U64) (size : Std.U128) : Result Bool := do
   let i2 ← 1#u128 <<< 64#i32
   ok (i1 <= i2)
 
-/-- [jam_recomp_rt::place::apart]:
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 51:0-53:1 -/
-def place.apart
-  (a : Std.U64) (n : Std.U128) (b : Std.U64) (m : Std.U128) : Result Bool := do
-  let i ← lift (UScalar.cast .U128 a)
-  let i1 ← i + n
-  let i2 ← lift (UScalar.cast .U128 b)
-  if i1 <= i2
-  then ok true
-  else
-    let i3 ← lift (UScalar.cast .U128 b)
-    let i4 ← i3 + m
-    let i5 ← lift (UScalar.cast .U128 a)
-    ok (i4 <= i5)
-
-/-- [jam_recomp_rt::place::bases_ok]:
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 56:0-80:1 -/
-def place.bases_ok
-  (code_len : Std.U64) (djump_len : Std.U64) (b : place.Bases) :
-  Result Bool
-  := do
-  let i ← place.REGION_SIZE
-  let region ← lift (UScalar.cast .U128 i)
-  let i1 ← place.PAGE_TABLE_SIZE
-  let pages ← lift (UScalar.cast .U128 i1)
-  let i2 ← lift (UScalar.cast .U128 place.CTX_WORDS)
-  let ctx_size ← 8#u128 * i2
-  let i3 ← lift (UScalar.cast .U128 djump_len)
-  let dj_size ← 8#u128 * i3
-  let code_size ← lift (UScalar.cast .U128 code_len)
-  let f1 ← place.fits b.mem region
-  let f2 ← place.fits b.perm pages
-  let f3 ← place.fits b.ctx ctx_size
-  let f4 ← place.fits b.djump dj_size
-  let f5 ← place.fits b.code code_size
-  let a1 ← place.apart b.mem region b.perm pages
-  let a2 ← place.apart b.mem region b.ctx ctx_size
-  let a3 ← place.apart b.mem region b.djump dj_size
-  let a4 ← place.apart b.mem region b.code code_size
-  let a5 ← place.apart b.perm pages b.ctx ctx_size
-  let a6 ← place.apart b.perm pages b.djump dj_size
-  let a7 ← place.apart b.perm pages b.code code_size
-  let a8 ← place.apart b.ctx ctx_size b.djump dj_size
-  let a9 ← place.apart b.ctx ctx_size b.code code_size
-  let a10 ← place.apart b.djump dj_size b.code code_size
-  let i4 ← lift (core.num.U64.wrapping_sub b.exit b.code)
-  ok (((((((((((((((f1 && f2) && f3) && f4) && f5) && a1) && a2) && a3) && a4)
-    && a5) && a6) && a7) && a8) && a9) && a10) && (i4 >= code_len))
+/-- [jam_recomp_rt::place::code_ok]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 112:0-116:1 -/
+def place.code_ok
+  (code_len : Std.U64) (code : Std.U64) (exit : Std.U64) : Result Bool := do
+  let i ← lift (UScalar.cast .U128 code_len)
+  let f ← place.fits code i
+  let i1 ← lift (core.num.U64.wrapping_sub exit code)
+  ok (f && (i1 >= code_len))
 
 /-- [jam_recomp_rt::place::relocate]: loop 0:
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 86:4-89:5 -/
@@ -428,41 +328,6 @@ def place.relocate
   := do
   place.relocate_loop base offs (alloc.vec.Vec.new Std.U64) 0#usize
 
-/-- [jam_recomp_rt::place::place]:
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 97:0-108:1
-    Visibility: public -/
-def place.place
-  (m : jam_recomp_arm64.module.Module) (b : place.Bases) :
-  Result (Option place.Placed)
-  := do
-  let i := alloc.vec.Vec.len m.code
-  let i1 ← lift (UScalar.cast .U64 i)
-  let i2 := alloc.vec.Vec.len m.djump
-  let i3 ← lift (UScalar.cast .U64 i2)
-  let b1 ← place.bases_ok i1 i3 b
-  if b1
-  then
-    let s := alloc.vec.Vec.deref m.entry_l
-    let v ← place.relocate b.code s
-    let s1 := alloc.vec.Vec.deref m.entry_c
-    let v1 ← place.relocate b.code s1
-    let s2 := alloc.vec.Vec.deref m.djump
-    let v2 ← place.relocate b.code s2
-    let i4 ← lift (core.num.U64.wrapping_add b.code m.stubs.panic)
-    let i5 ← lift (core.num.U64.wrapping_add b.code m.stubs.call)
-    ok (some
-      { entry_l := v, entry_c := v1, djump := v2, panic := i4, call := i5 })
-  else ok none
-
-/-- [jam_recomp_rt::place::code_ok]:
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 112:0-116:1 -/
-def place.code_ok
-  (code_len : Std.U64) (code : Std.U64) (exit : Std.U64) : Result Bool := do
-  let i ← lift (UScalar.cast .U128 code_len)
-  let f ← place.fits code i
-  let i1 ← lift (core.num.U64.wrapping_sub exit code)
-  ok (f && (i1 >= code_len))
-
 /-- [jam_recomp_rt::place::place_code]:
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 126:0-137:1
     Visibility: public -/
@@ -486,6 +351,28 @@ def place.place_code
     ok (some
       { entry_l := v, entry_c := v1, djump := v2, panic := i2, call := i3 })
   else ok none
+
+/-- [jam_recomp_rt::native_mem::PAGES]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 18:0-18:33
+    Visibility: public -/
+@[global_simps, irreducible]
+def native_mem.PAGES : Result Std.Usize := 1#usize <<< 20#i32
+
+/-- [jam_recomp_rt::native_mem::REGION_LEN]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 15:0-15:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def native_mem.REGION_LEN : Result Std.Usize := 1#usize <<< 32#i32
+
+/-- [jam_recomp_rt::native_mem::{jam_recomp_rt::native_mem::NativeMem}::new]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 39:4-41:5
+    Visibility: public -/
+def native_mem.NativeMem.new : Result native_mem.NativeMem := do
+  let i ← native_mem.REGION_LEN
+  let v ← alloc.vec.from_elem_global core.clone.CloneU8 0#u8 i
+  let i1 ← native_mem.PAGES
+  let v1 ← alloc.vec.from_elem_global core.clone.CloneU8 0#u8 i1
+  ok { region := v, perms := v1 }
 
 /-- [jam_recomp_rt::psi_m::psi_m_native]:
     Source: 'crates/jam-recomp-rt/src/psi_m.rs', lines 31:0-70:1
@@ -551,5 +438,146 @@ def psi_m.psi_m_native
         ok ((u, jam_pvm.psi_m.InvOutput.Panic), rt2, host1)
       | jam_pvm.exec.Status.Host _ =>
         ok ((u, jam_pvm.psi_m.InvOutput.Panic), rt2, host1)
+
+/-- [jam_recomp_rt::invoke::{impl jam_accumulate::invoke::Invoke<jam_recomp_rt::native_mem::NativeMem> for jam_recomp_rt::invoke::Recomp<R>}::invoke]:
+    Source: 'crates/jam-recomp-rt/src/invoke.rs', lines 19:4-21:5
+    Visibility: public -/
+def invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem.invoke
+  {R : Type _} {H : Type _} (psi_mRuntimeInst : psi_m.Runtime R)
+  (jam_pvmpsi_hHostHNativeMemInst : jam_pvm.psi_h.Host H native_mem.NativeMem)
+  (self : invoke.Recomp R) (b : Slice Std.U8) (i : Std.Usize) (gas : Std.U64)
+  (a : Slice Std.U8) (host : H) :
+  Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × (invoke.Recomp R) × H)
+  := do
+  let (p, t, host1) ←
+    psi_m.psi_m_native psi_mRuntimeInst jam_pvmpsi_hHostHNativeMemInst 
+      self.rt b i gas a host
+  ok (p, { rt := t }, host1)
+
+/-- Trait implementation: [jam_recomp_rt::invoke::{impl jam_accumulate::invoke::Invoke<jam_recomp_rt::native_mem::NativeMem> for jam_recomp_rt::invoke::Recomp<R>}]
+    Source: 'crates/jam-recomp-rt/src/invoke.rs', lines 18:0-22:1 -/
+@[reducible]
+def invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem {R : Type _}
+  (psi_mRuntimeInst : psi_m.Runtime R) : jam_accumulate.invoke.Invoke
+  (invoke.Recomp R) native_mem.NativeMem := {
+  jam_pvmmemMemInst := native_mem.NativeMem.Insts.Jam_pvmMemMem
+  invoke := fun {H : Type} (jam_pvmpsi_hHostPNativeMemInst : jam_pvm.psi_h.Host
+    H native_mem.NativeMem) =>
+    invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem.invoke
+    psi_mRuntimeInst jam_pvmpsi_hHostPNativeMemInst
+}
+
+/-- [jam_recomp_rt::place::REGION_SIZE]
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 11:0-11:37
+    Visibility: public -/
+@[global_simps, irreducible]
+def place.REGION_SIZE : Result Std.U64 := 1#u64 <<< 32#i32
+
+/-- [jam_recomp_rt::place::PAGE_TABLE_SIZE]
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 14:0-14:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def place.PAGE_TABLE_SIZE : Result Std.U64 := 1#u64 <<< 20#i32
+
+/-- [jam_recomp_rt::place::CTX_WORDS]
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 17:0-17:30
+    Visibility: public -/
+@[global_simps, irreducible] def place.CTX_WORDS : Std.U64 := 20#u64
+
+/-- [jam_recomp_rt::place::{impl core::clone::Clone for jam_recomp_rt::place::Bases}::clone]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 21:9-21:14
+    Visibility: public -/
+def place.Bases.Insts.CoreCloneClone.clone
+  (self : place.Bases) : Result place.Bases := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_rt::place::{impl core::clone::Clone for jam_recomp_rt::place::Bases}]
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 21:9-21:14 -/
+@[reducible]
+def place.Bases.Insts.CoreCloneClone : core.clone.Clone place.Bases := {
+  clone := place.Bases.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_rt::place::{impl core::marker::Copy for jam_recomp_rt::place::Bases}]
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 21:16-21:20 -/
+@[reducible]
+def place.Bases.Insts.CoreMarkerCopy : core.marker.Copy place.Bases := {
+  cloneInst := place.Bases.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_rt::place::apart]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 51:0-53:1 -/
+def place.apart
+  (a : Std.U64) (n : Std.U128) (b : Std.U64) (m : Std.U128) : Result Bool := do
+  let i ← lift (UScalar.cast .U128 a)
+  let i1 ← i + n
+  let i2 ← lift (UScalar.cast .U128 b)
+  if i1 <= i2
+  then ok true
+  else
+    let i3 ← lift (UScalar.cast .U128 b)
+    let i4 ← i3 + m
+    let i5 ← lift (UScalar.cast .U128 a)
+    ok (i4 <= i5)
+
+/-- [jam_recomp_rt::place::bases_ok]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 56:0-80:1 -/
+def place.bases_ok
+  (code_len : Std.U64) (djump_len : Std.U64) (b : place.Bases) :
+  Result Bool
+  := do
+  let i ← place.REGION_SIZE
+  let region ← lift (UScalar.cast .U128 i)
+  let i1 ← place.PAGE_TABLE_SIZE
+  let pages ← lift (UScalar.cast .U128 i1)
+  let i2 ← lift (UScalar.cast .U128 place.CTX_WORDS)
+  let ctx_size ← 8#u128 * i2
+  let i3 ← lift (UScalar.cast .U128 djump_len)
+  let dj_size ← 8#u128 * i3
+  let code_size ← lift (UScalar.cast .U128 code_len)
+  let f1 ← place.fits b.mem region
+  let f2 ← place.fits b.perm pages
+  let f3 ← place.fits b.ctx ctx_size
+  let f4 ← place.fits b.djump dj_size
+  let f5 ← place.fits b.code code_size
+  let a1 ← place.apart b.mem region b.perm pages
+  let a2 ← place.apart b.mem region b.ctx ctx_size
+  let a3 ← place.apart b.mem region b.djump dj_size
+  let a4 ← place.apart b.mem region b.code code_size
+  let a5 ← place.apart b.perm pages b.ctx ctx_size
+  let a6 ← place.apart b.perm pages b.djump dj_size
+  let a7 ← place.apart b.perm pages b.code code_size
+  let a8 ← place.apart b.ctx ctx_size b.djump dj_size
+  let a9 ← place.apart b.ctx ctx_size b.code code_size
+  let a10 ← place.apart b.djump dj_size b.code code_size
+  let i4 ← lift (core.num.U64.wrapping_sub b.exit b.code)
+  ok (((((((((((((((f1 && f2) && f3) && f4) && f5) && a1) && a2) && a3) && a4)
+    && a5) && a6) && a7) && a8) && a9) && a10) && (i4 >= code_len))
+
+/-- [jam_recomp_rt::place::place]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 97:0-108:1
+    Visibility: public -/
+def place.place
+  (m : jam_recomp_arm64.module.Module) (b : place.Bases) :
+  Result (Option place.Placed)
+  := do
+  let i := alloc.vec.Vec.len m.code
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 := alloc.vec.Vec.len m.djump
+  let i3 ← lift (UScalar.cast .U64 i2)
+  let b1 ← place.bases_ok i1 i3 b
+  if b1
+  then
+    let s := alloc.vec.Vec.deref m.entry_l
+    let v ← place.relocate b.code s
+    let s1 := alloc.vec.Vec.deref m.entry_c
+    let v1 ← place.relocate b.code s1
+    let s2 := alloc.vec.Vec.deref m.djump
+    let v2 ← place.relocate b.code s2
+    let i4 ← lift (core.num.U64.wrapping_add b.code m.stubs.panic)
+    let i5 ← lift (core.num.U64.wrapping_add b.code m.stubs.call)
+    ok (some
+      { entry_l := v, entry_c := v1, djump := v2, panic := i4, call := i5 })
+  else ok none
 
 end jam_recomp_rt
