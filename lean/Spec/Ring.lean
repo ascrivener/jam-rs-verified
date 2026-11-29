@@ -324,13 +324,19 @@ def decodeAll (bs : ByteArray) (cnt : Nat) : Option (Array G1.Aff) :=
 def g2Blocks (bs : ByteArray) (off n2 : Nat) : Array ByteArray :=
   (List.range' 0 n2).foldl (fun g i => g.push (bs.extract (off + 192 * i) (off + 192 * i + 192))) #[]
 
+/-- The tail of `Srs.parse` after the G1 points: the G2 count and encodings. -/
+def parseG2 (bs : ByteArray) (n1 : Nat) (g1 : Array G1.Aff) : Option JamCrypto.Ring.Srs :=
+  if bs.size < 8 + 96 * n1 + 8 + 192 * u64At bs (8 + 96 * n1) then none else
+  some ⟨g1, g2Blocks bs (8 + 96 * n1 + 8) (u64At bs (8 + 96 * n1)), []⟩
+
+/-- `Srs.parse` after the G1 count `n1`. -/
+def parseTail (bs : ByteArray) (n1 maxG1 : Nat) : Option JamCrypto.Ring.Srs :=
+  if bs.size < 8 + 96 * n1 + 8 then none else
+  (decodeAll bs (min n1 maxG1)).bind (parseG2 bs n1)
+
 /-- `Srs.parse` as an `Option` (which error it throws is not characterised). -/
 def parseOpt (bs : ByteArray) (maxG1 : Nat) : Option JamCrypto.Ring.Srs :=
-  if bs.size < 8 then none else
-  if bs.size < 8 + 96 * u64At bs 0 + 8 then none else
-  (decodeAll bs (min (u64At bs 0) maxG1)).bind fun g1 =>
-    if bs.size < 8 + 96 * u64At bs 0 + 8 + 192 * u64At bs (8 + 96 * u64At bs 0) then none else
-    some ⟨g1, g2Blocks bs (8 + 96 * u64At bs 0 + 8) (u64At bs (8 + 96 * u64At bs 0)), []⟩
+  if bs.size < 8 then none else parseTail bs (u64At bs 0) maxG1
 
 theorem decode_loop (bs : ByteArray) (l : List Nat) (init : Array G1.Aff) :
     (forIn (m := Except String) l init (fun i s =>
@@ -376,7 +382,7 @@ theorem bind_toOption_eq {ε α β : Type} (L : Except ε α) (K : α → Except
 theorem parse_toOption (bs : ByteArray) (maxG1 : Nat) :
     (JamCrypto.Ring.Srs.parse bs maxG1).toOption = parseOpt bs maxG1 := by
   rw [parse_alt]
-  unfold parseAlt parseOpt
+  unfold parseAlt parseOpt parseTail
   simp only []
   by_cases h1 : bs.size < 8
   · simp only [h1, ↓reduceIte]; exact except_throw_bind _ _
@@ -387,6 +393,7 @@ theorem parse_toOption (bs : ByteArray) (maxG1 : Nat) :
       simp only [range_forIn_m, hm]
       refine bind_toOption_eq _ _ _ _ (decode_loop bs _ _) ?_
       intro g1
+      unfold parseG2
       split
       · exact except_throw_bind _ _
       · rw [forIn_yield_foldl_m]
