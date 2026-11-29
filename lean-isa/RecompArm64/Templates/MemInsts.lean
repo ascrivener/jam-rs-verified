@@ -159,4 +159,47 @@ theorem exec_blImm (s : ArmState) (imm26 : BitVec 26) :
   simp only [blImm, exec_inst, BR.exec_uncond_branch_imm]
   simp [BR.Uncond_branch_imm_inst.branch_taken_pc]
 
+/-! ## Loads and stores of every width (register offset) -/
+
+/-- The `size` field of an `n`-octet access (used by the memory templates). -/
+def sizeOf : Nat → BitVec 2
+  | 1 => 0#2 | 2 => 1#2 | 4 => 2#2 | _ => 3#2
+
+theorem exec_load (n : Nat) (hn : n = 1 ∨ n = 2 ∨ n = 4 ∨ n = 8) (s : ArmState) (t b m : BitVec 5)
+    (ht : t ≠ 31#5) (hb : b ≠ 31#5) (hm : m ≠ 31#5) :
+    exec_inst (ldstReg (sizeOf n) 1#2 t b m) s =
+      write_pc (read_pc s + 4#64)
+        (write_gpr 64 t ((read_mem_bytes n (read_gpr 64 b s + read_gpr 64 m s) s).setWidth 64) s) := by
+  have h1 : (1#2 : BitVec 2).lsb 1 = 0#1 := by decide
+  rcases hn with rfl | rfl | rfl | rfl <;>
+    simp only [sizeOf, ldstReg, exec_inst, LDST.exec_reg_reg_offset] <;>
+    simp [LDST.supported_reg_imm, LDST.reg_imm_operation, read_gpr_zr, write_gpr_zr, ht, hb, hm, h1] <;>
+    simp [write_gpr]
+
+theorem exec_loadS (n : Nat) (hn : n = 1 ∨ n = 2 ∨ n = 4) (s : ArmState) (t b m : BitVec 5)
+    (ht : t ≠ 31#5) (hb : b ≠ 31#5) (hm : m ≠ 31#5) :
+    exec_inst (ldstReg (sizeOf n) 2#2 t b m) s =
+      write_pc (read_pc s + 4#64)
+        (write_gpr 64 t ((read_mem_bytes n (read_gpr 64 b s + read_gpr 64 m s) s).signExtend 64) s) := by
+  have h1 : (2#2 : BitVec 2).lsb 1 = 1#1 := by decide
+  have h0 : (2#2 : BitVec 2).lsb 0 = 0#1 := by decide
+  rcases hn with rfl | rfl | rfl <;>
+    simp only [sizeOf, ldstReg, exec_inst, LDST.exec_reg_reg_offset] <;>
+    simp [LDST.supported_reg_imm, LDST.reg_imm_signed_load, read_gpr_zr, write_gpr_zr, ht, hb, hm,
+      h1, h0] <;>
+    (generalize hw : (if (2#2 : BitVec 2).lsb 0 = 0#1 then 64 else 32) = w
+     obtain rfl : w = 64 := by rw [← hw, if_pos h0]
+     rfl)
+
+theorem exec_store (n : Nat) (hn : n = 1 ∨ n = 2 ∨ n = 4 ∨ n = 8) (s : ArmState) (t b m : BitVec 5)
+    (ht : t ≠ 31#5) (hb : b ≠ 31#5) (hm : m ≠ 31#5) :
+    exec_inst (ldstReg (sizeOf n) 0#2 t b m) s =
+      write_pc (read_pc s + 4#64)
+        (write_mem_bytes n (read_gpr 64 b s + read_gpr 64 m s) ((read_gpr 64 t s).setWidth (n * 8)) s) := by
+  rcases hn with rfl | rfl | rfl | rfl <;>
+    simp only [sizeOf, ldstReg, exec_inst, LDST.exec_reg_reg_offset] <;>
+    simp [LDST.supported_reg_imm, LDST.reg_imm_operation, read_gpr_zr, write_gpr_zr, ht, hb, hm,
+      ldst_read] <;>
+    (try congr 2) <;> (try simp [read_gpr])
+
 end Recomp.Arm64

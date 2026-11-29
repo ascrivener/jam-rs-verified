@@ -69,10 +69,6 @@ def SlowPathOK (L : Layout) (entry : Nat → Bool → BitVec 64) : Prop :=
 /-- Bits `[16k, 16k + 16)` of a 64-bit value. -/
 def chunk (v : BitVec 64) (k : Nat) : BitVec 16 := v.extractLsb' (16 * k) 16
 
-/-- The `size` field of an `n`-octet access. -/
-def sizeField : Nat → BitVec 2
-  | 1 => 0#2 | 2 => 1#2 | 4 => 2#2 | _ => 3#2
-
 /-- The stub entry index of (n, w): entries are 8 bytes apart (`mem_slow + 8j`). -/
 def slowIndex (n : Nat) (w : Bool) : Nat :=
   (match n with | 1 => 0 | 2 => 1 | 4 => 2 | _ => 3) + (if w then 4 else 0)
@@ -109,10 +105,10 @@ def permCode (acc : Acc) (δ : Nat) : List ArmInst :=
 /-- The native access at B + a. -/
 def accessInst (acc : Acc) : ArmInst :=
   match acc.kind with
-  | .load d false => ldstReg (sizeField acc.n) 1#2 (regMap d) memBaseReg (X 13)
-  | .load d true => ldstReg (sizeField acc.n) 2#2 (regMap d) memBaseReg (X 13)
-  | .storeReg a => ldstReg (sizeField acc.n) 0#2 (regMap a) memBaseReg (X 13)
-  | .storeImm _ => ldstReg (sizeField acc.n) 0#2 (X 15) memBaseReg (X 13)
+  | .load d false => ldstReg (sizeOf acc.n) 1#2 (regMap d) memBaseReg (X 13)
+  | .load d true => ldstReg (sizeOf acc.n) 2#2 (regMap d) memBaseReg (X 13)
+  | .storeReg a => ldstReg (sizeOf acc.n) 0#2 (regMap a) memBaseReg (X 13)
+  | .storeImm _ => ldstReg (sizeOf acc.n) 0#2 (X 15) memBaseReg (X 13)
 
 /-- The call to the slow path from `here` to `t`: `BL` for near code, else `ADR X30` and a long
     jump through X16. -/
