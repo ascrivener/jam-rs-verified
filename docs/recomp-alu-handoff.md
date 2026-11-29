@@ -5,7 +5,9 @@ Delete this file when piece 2a is finished.
 
 ## Where things stand (2026-11-29)
 
-- **PR #77** (branch `claude/recomp-alu`): the Lean side.
+- **PR #77 merged** (e08ed34). load_imm/load_imm_64 are now proved on `claude/recomp-alu-rust`
+  (`loadImm_template`, `body_movConst`, Spec `freeStep_loadImm*`, `isTerminator_of_decode_loadImm*`).
+- PR #77 (branch `claude/recomp-alu`) was the Lean side.
   - What it adds:
     - lean-isa `Target.lean`, `Step.lean`, `Insts.lean` and `Templates/Alu.lean`;
     - `lean/Spec/Recomp/AluBv.lean`;
@@ -29,7 +31,7 @@ Delete this file when piece 2a is finished.
 
 1. Merge #77. Then open the PR for `claude/recomp-alu-rust`: Claims section, mirroring the PR template.
 2. Add the remaining rows to `AluRows` (approved by the parent):
-   - mulUpperSS/UU/SU, rotL32, div/rem U/S 32, reverseBytes, the leading- and trailing-zero counts (32 and 64), countSetBits32/64, load_imm, load_imm_64.
+   - mulUpperSS/UU/SU, rotL32, div/rem U/S 32, reverseBytes, the leading- and trailing-zero counts (32 and 64), countSetBits32/64 (load_imm/load_imm_64 done).
    - For each: an `exec_*` lemma in `Insts.lean` (kernel-only, no `bv_decide`/`native_decide`), a `row_*_bv` in `AluBv.lean`, then the row in `Templates/Alu.lean` and `AluRust.lean`.
    - The Rust for these is already written (see `alu.rs`). The popcount SWAR is about 33 instructions.
 3. Optional: switch the 32-bit sign extension to SXTW and use the flag lemmas from LNSym `PVMLemmas` (now on the pin, 495319c). This would drop the duplicate flag lemmas in `Insts.lean`.
