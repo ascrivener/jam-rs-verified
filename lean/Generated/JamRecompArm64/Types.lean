@@ -390,7 +390,7 @@ structure module.Module where
   stubs : module.StubOffsets
 
 /-- [jam_recomp_arm64::compile::Layout]
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 58:0-65:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 59:0-66:1
     Visibility: public -/
 structure compile.Layout where
   entry_l : alloc.vec.Vec Std.U64

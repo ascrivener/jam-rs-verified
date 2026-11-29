@@ -52,6 +52,15 @@ theorem mem_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usiz
   unfold templates.mem.emit
   apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
   intro v hv; simp [hv]
+theorem mem_slow_len_ok : ∃ n, templates.mem.slow_len = ok n ∧ n.val ≤ maxLen :=
+  ⟨1#usize, rfl, by simp [maxLen]⟩
+theorem mem_slow_emit_len (near : Bool) (n : Usize) (hn : templates.mem.slow_len = ok n) :
+    templates.mem.emit_slow near ⦃ xs => xs.val.length = n.val ⦄ := by
+  simp only [templates.mem.slow_len] at hn
+  obtain rfl := Result.ok_injective hn
+  unfold templates.mem.emit_slow
+  apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
+  intro v hv; simp [hv]
 end mem_placeholder
 
 section control_placeholder
@@ -159,6 +168,5 @@ theorem emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usize)
 
 theorem charge_len_ok' (near : Bool) :
     ∃ n, templates.charge_len near = ok n ∧ n.val ≤ maxLen := charge_len_ok near
-theorem stubs_len_ok' : ∃ n, templates.stubs_len = ok n ∧ n.val ≤ maxLen := stubs_len_ok
 
 end Refines.JamRecompArm64

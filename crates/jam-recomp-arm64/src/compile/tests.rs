@@ -41,8 +41,9 @@ fn blob_failing_v_blob_gives_stubs_only() {
 fn single_trap() {
     let m = compile(&blob(&[0], &[true]));
     let s = 4 * templates::stubs_len() as u64;
-    assert_eq!(m.entry_c, vec![s]);
-    assert_eq!(m.entry_l, vec![s + 4 * templates::charge_len(true) as u64]);
+    let t = 4 * templates::len(&Instr::NoArgs(jam_pvm::instr::NoArgsOp::Trap), true) as u64;
+    assert_eq!(m.entry_l, vec![s]);
+    assert_eq!(m.entry_c, vec![s + t]);
     let n = templates::stubs_len() + templates::charge_len(true)
         + templates::len(&Instr::NoArgs(jam_pvm::instr::NoArgsOp::Trap), true);
     assert_eq!(m.code.len(), 4 * n);
@@ -64,5 +65,9 @@ fn non_instruction_index_is_panic_stub() {
     }
     assert_ne!(m.entry_l[0], panic);
     assert_ne!(m.entry_l[10], panic);
-    assert!(m.entry_c[10] > m.entry_l[0]);
+    // Templates are contiguous: `load_imm_64` (not a terminator) is followed directly by the
+    // template of the next index, its continuation; the charge sequences come after all templates.
+    let len0 = templates::len(&decode(&c, &k, 0).unwrap(), true) as u64;
+    assert_eq!(m.entry_l[10], m.entry_l[0] + 4 * len0);
+    assert!(m.entry_c[0] > m.entry_l[10] && m.entry_c[10] > m.entry_c[0]);
 }
