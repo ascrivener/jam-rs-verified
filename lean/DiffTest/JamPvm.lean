@@ -12,7 +12,7 @@ open DiffTest
 /-- The case tags this module checks. -/
 def tags : List String :=
   ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "term", "alu", "alu3", "alu2i", "alu2",
-    "ctl"]
+    "ctl", "exec"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -179,6 +179,21 @@ def runCase (ws : List String) : Option Bool :=
       jump (jam_pvm.control.sjump p i b), jump (jam_pvm.control.branch p i b (cnd == "1")),
       jump (jam_pvm.control.djump p i a)]
     pure (fs.mapM id == some (out.splitOn ","))
+  | ["exec", c, k, j, i, rs, out] => do
+    let jt ← if j == "-" then pure [] else
+      (j.splitOn ",").mapM (fun t => do pure (⟨BitVec.ofNat 32 (← t.toNat?)⟩ : U32))
+    let code ← codeOf c
+    let mask ← maskOf k
+    let p : jam_pvm.program.Program := { code := code, mask := mask, jump_table := ← pvmSliceOf jt }
+    let i ← usize i
+    let rl ← (rs.splitOn ",").mapM (fun t => do pure (⟨BitVec.ofNat 64 (← t.toNat?)⟩ : U64))
+    let regs : Std.Array U64 13#usize ← if h : rl.length = (13#usize).val then pure (Array.make 13#usize rl h) else none
+    let ins ← (okVal (jam_pvm.decode.decode code mask i)).join
+    let (s, pc, r) ← okVal (jam_pvm.exec.exec_reg p i ins regs)
+    let st := match s with
+      | .Cont => "C" | .Halt => "H" | .Panic => "P" | .Host h => "h" ++ toString h.val | _ => "?"
+    let rr := ",".intercalate (r.val.map (fun x => toString x.val))
+    pure (st ++ ":" ++ toString pc.val ++ ":" ++ rr == out)
   | _ => none
 
 end DiffTest.JamPvm
