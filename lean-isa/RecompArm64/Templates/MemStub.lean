@@ -426,4 +426,173 @@ theorem load_loop {L : Layout} {μ : PVM.Memory} {Lp : BitVec 64} {n a : Nat} (h
       rw [show 5 * (r + 1) = 5 + 5 * r by ring]
       exact (seg_straight S5 fun k hk => hex k hk).trans (S5.1 ▸ segr)
 
+/-! ## The store loop (words 41–46 of the stub) -/
+
+/-- The store loop and its `RET`. -/
+def storeLoop : List ArmInst :=
+  [ldstReg 0#2 0#2 (X 15) memBaseReg (X 13), addImmW (X 13) (X 13) 1#12,
+   lsrImm (X 15) (X 15) 8#6, subImmW (X 16) (X 16) 1#12, cbnzW (X 16) (off19 45 41),
+   retReg linkReg]
+
+/-- One octet stored at (a + j) mod 2^32 is jam-lean's `writeN` one octet further. -/
+theorem memRel_store_octet (L : Layout) (hd : LayoutDisjoint L) (s : ArmState) (μ : PVM.Memory)
+    (a j : Nat) (v : BitVec 64) (hm : MemRel target L s (μ.writeN a (PVM.Num.encodeLE j v.toNat))) :
+    MemRel target L
+      (write_mem_bytes 1 (L.memBase + BitVec.ofNat 64 ((a + j) % 2 ^ 32))
+        ((v >>> (8 * j)).setWidth (1 * 8)) s)
+      (μ.writeN a (PVM.Num.encodeLE (j + 1) v.toNat)) := by
+  have h := memRel_store L hd 1 s _ ((a + j) % 2 ^ 32) ((v >>> (8 * j)).setWidth (1 * 8)) hm
+    (by have := Nat.mod_lt (a + j) (show 0 < 2 ^ 32 by decide); omega)
+  rw [encodeLE_succ_right, writeN_append, length_encodeLE]
+  convert h using 1
+  rw [Spec.Pvm.encodeLE_succ, Spec.Pvm.encodeLE_zero, Spec.Pvm.writeN_cons, Spec.Pvm.writeN_nil,
+    Spec.Pvm.writeN_cons, Spec.Pvm.writeN_nil, ← Spec.Pvm.write_mod _ (a + j)]
+  congr 2
+  simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.pow_mul]
+
+theorem add4_one' (a : BitVec 64) (k : Nat) :
+    a + 4#64 + BitVec.ofNat 64 (4 * k) = a + BitVec.ofNat 64 (4 * (k + 1)) := by
+  rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp; omega
+
+theorem off19_back45 : BitVec.signExtend 64 (off19 45 41 ++ 0b00#2) = BitVec.ofInt 64 (-16) := by
+  decide
+
+/-- **The store loop**, from X16 = r (1 ≤ r ≤ n ≤ 8) with `j = n − r` octets stored: after `5r`
+    steps it is at the `RET` and the region represents `μ.writeN a (ℰ_n v)`. -/
+theorem store_loop {L : Layout} (hd : LayoutDisjoint L) {μ : PVM.Memory} {Lq : BitVec 64}
+    {n a : Nat} (hn : n ≤ 8) (ha : a < 2 ^ 32) (v : BitVec 64)
+    (hex : ∀ k, k < 5 → Lq + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    ∀ r, 1 ≤ r → r ≤ n → ∀ s : ArmState, read_pc s = Lq → read_err s = StateError.None →
+      AsmAt s Lq storeLoop → Fixed target L s →
+      read_gpr 64 (X 16) s = BitVec.ofNat 64 r →
+      read_gpr 64 (X 13) s = BitVec.ofNat 64 ((a + (n - r)) % 2 ^ 32) →
+      read_gpr 64 (X 15) s = v >>> (8 * (n - r)) →
+      MemRel target L s (μ.writeN a (PVM.Num.encodeLE (n - r) v.toNat)) →
+      Segment target L s (5 * r) ∧
+        (∀ x, fetch_inst x (target.isa.run (5 * r) s) = fetch_inst x s) ∧
+        KeepS s (target.isa.run (5 * r) s) ∧ Fixed target L (target.isa.run (5 * r) s) ∧
+        read_err (target.isa.run (5 * r) s) = StateError.None ∧
+        read_pc (target.isa.run (5 * r) s) = Lq + BitVec.ofNat 64 (4 * 5) ∧
+        MemRel target L (target.isa.run (5 * r) s) (μ.writeN a (PVM.Num.encodeLE n v.toNat)) := by
+  intro r
+  induction r with
+  | zero => intro h; omega
+  | succ r ih =>
+    intro _ hrn s hpc herr hasm hfix h16 h13 h15 hmem
+    set j := n - (r + 1) with hj
+    have hl : storeLoop.length = 6 := rfl
+    -- STRB W15, [X20, X13]
+    have hB : read_gpr 64 memBaseReg s + read_gpr 64 (X 13) s =
+        L.memBase + BitVec.ofNat 64 ((a + j) % 2 ^ 32) := by
+      rw [h13]; congr 1; exact hfix.2.2.1
+    have hs1 : stepi s = write_pc (read_pc s + 4#64) (write_mem_bytes 1
+        (L.memBase + BitVec.ofNat 64 ((a + j) % 2 ^ 32)) ((v >>> (8 * j)).setWidth (1 * 8)) s) := by
+      rw [step_asm hasm hpc herr]
+      have := exec_store 1 (by decide) s (X 15) memBaseReg (X 13) (by decide) (by decide) (by decide)
+      simp only [sizeOf] at this
+      rw [this, hB, h15]
+    have haj : (a + j) % 2 ^ 32 + 1 ≤ 2 ^ 32 := by
+      have := Nat.mod_lt (a + j) (show 0 < 2 ^ 32 by decide); omega
+    have hg1 : ∀ q, read_gpr 64 q (stepi s) = read_gpr 64 q s := fun q => by
+      rw [hs1, read_gpr_write_pc]; simp only [read_gpr, r_of_write_mem_bytes]
+    have hf1 : ∀ x, fetch_inst x (stepi s) = fetch_inst x s := fun x => by
+      rw [hs1]; simp only [write_pc, fetch_inst_of_w, fetch_inst_of_write_mem_bytes]
+    have herr1 : read_err (stepi s) = StateError.None := by
+      rw [hs1, read_err_write_pc]; simp only [read_err, r_of_write_mem_bytes]; exact herr
+    have hpc1 : read_pc (stepi s) = Lq + 4#64 := by rw [hs1, read_pc_write_pc, hpc]
+    have fix1 : Fixed target L (stepi s) := by rw [hs1]; exact fixed_store L hd 1 _ haj _ s _ hfix
+    have mem1 : MemRel target L (stepi s) (μ.writeN a (PVM.Num.encodeLE (j + 1) v.toNat)) := by
+      rw [hs1]; exact memRel_frame (Frame.write_pc _ _) (memRel_store_octet L hd s μ a j v hmem)
+    have seg1 : Segment target L s 1 := seg_one (by rw [hpc]; simpa using hex 0 (by omega))
+      (fun x hx => by
+        rw [hs1]; simp only [write_pc, read_mem_of_w]
+        exact read_mem_store_outside L 1 _ haj _ s x (fun h => hx (.inl h)))
+    -- the rest of the iteration, straight from stepi s
+    have hasm1 : AsmAt (stepi s) (Lq + 4#64) storeLoop.tail := AsmAt.of_fetch hf1 hasm.tail
+    have hl1 : storeLoop.tail.length = 5 := rfl
+    -- X13 := (a + j + 1) mod 2^32
+    have hw2 := regWrite_regStep (stepi s) (X 13)
+      ((read_gpr 32 (X 13) (stepi s) + (1#12 : BitVec 12).setWidth 32).setWidth 64)
+    rw [← exec_addImmW _ _ _ _ (by decide)] at hw2
+    obtain ⟨T2, G2, O2⟩ := (STrack.start hpc1).scratch hasm1 (by rw [hl1]; omega) herr1 (r := X 13)
+      (by decide) (by simpa [storeLoop] using hw2)
+    -- X15 := X15 >>> 8
+    have hw3 := regWrite_regStep (stepi (stepi s)) (X 15)
+      (read_gpr 64 (X 15) (stepi (stepi s)) >>> (8#6 : BitVec 6).toNat)
+    rw [← exec_lsrImm _ _ _ _ (by decide) (by decide)] at hw3
+    obtain ⟨T3, G3, O3⟩ := T2.scratch hasm1 (by rw [hl1]; omega) herr1 (r := X 15) (by decide)
+      (by simpa [storeLoop] using hw3)
+    -- X16 := r
+    have hw4 := regWrite_regStep (stepi (stepi (stepi s))) (X 16)
+      ((read_gpr 32 (X 16) (stepi (stepi (stepi s))) - (1#12 : BitVec 12).setWidth 32).setWidth 64)
+    rw [← exec_subImmW _ _ _ _ (by decide)] at hw4
+    obtain ⟨T4, G4, O4⟩ := T3.scratch hasm1 (by rw [hl1]; omega) herr1 (r := X 16) (by decide)
+      (by simpa [storeLoop] using hw4)
+    set s4 := stepi (stepi (stepi (stepi s)))
+    have v16 : read_gpr 64 (X 16) s4 = BitVec.ofNat 64 r := by
+      rw [G4, read_gpr32, O3 _ (by decide), O2 _ (by decide), hg1, h16]
+      apply BitVec.eq_of_toNat_eq; simp <;> omega
+    have v13 : read_gpr 64 (X 13) s4 = BitVec.ofNat 64 ((a + (n - r)) % 2 ^ 32) := by
+      rw [O4 _ (by decide), O3 _ (by decide), G2, read_gpr32, hg1, h13]
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
+    have v15 : read_gpr 64 (X 15) s4 = v >>> (8 * (n - r)) := by
+      rw [O4 _ (by decide), G3, O2 _ (by decide), hg1, h15, show 8 * (n - r) = 8 * j + 8 by omega]
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul,
+        ← Nat.pow_add]
+    have hx5 := exec_cbnzW s4 (X 16) (off19 45 41) (by decide)
+    have w16 : read_gpr 32 (X 16) s4 = BitVec.ofNat 32 r := by
+      rw [read_gpr32, v16]; apply BitVec.eq_of_toNat_eq; simp <;> omega
+    rw [w16, off19_back45, T4.pc] at hx5
+    have hrun1 : ∀ m, target.isa.run (1 + m) s = target.isa.run m (stepi s) := fun m => by
+      rw [Isa.run_add]; rfl
+    by_cases hr0 : r = 0
+    · subst hr0
+      rw [if_pos (by decide)] at hx5
+      obtain ⟨T5, G5⟩ := T4.fall hasm1 (by rw [hl1]; omega) herr1
+        (by simpa [storeLoop, T4.pc] using hx5)
+      have hrun : target.isa.run (5 * (0 + 1)) s = target.isa.run 4 (stepi s) := hrun1 4
+      rw [hrun, T5.run]
+      have hF := T5.frame
+      refine ⟨?_, fun x => (hF.1 x).trans (hf1 x), fun q hq => ((T5.keep q hq).trans (hg1 q)),
+        fixed_frame hF (fun q h1 _ => T5.keep q (.inr (by omega))) fix1, hF.2.2.trans herr1, ?_,
+        ?_⟩
+      · rw [show 5 * (0 + 1) = 1 + 4 by rfl]
+        refine seg1.trans ?_
+        rw [show target.isa.run 1 s = stepi s from rfl]
+        refine seg_straight T5.straight fun k hk => ?_
+        rw [add4_one']; exact hex (k + 1) (by omega)
+      · rw [T5.pc]
+        rw [BitVec.add_assoc]; congr 1
+      · have := memRel_frame hF mem1
+        rwa [show j + 1 = n by omega] at this
+    · have hne : ¬ BitVec.ofNat 32 r = 0#32 := by
+        intro h; have := congrArg BitVec.toNat h; simp at this; omega
+      rw [if_neg hne] at hx5
+      have hx5' : exec_inst storeLoop.tail[3] s4 = write_pc Lq s4 := by
+        show exec_inst (cbnzW (X 16) (off19 45 41)) s4 = _
+        rw [hx5]
+        have h0 : (4#64 : BitVec 64) + BitVec.ofNat 64 (4 * (0 + 1 + 1 + 1)) + BitVec.ofInt 64 (-16) = 0 := by
+          decide
+        rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.add_assoc 4#64, h0]; simp
+      obtain ⟨S5, P5, G5, K5⟩ := T4.jump hasm1 (by rw [hl1]; omega) herr1 hx5'
+      set s5 := stepi s4
+      have hF5 := S5.frame
+      have fix5 : Fixed target L s5 := fixed_frame hF5 (fun q h1 _ => K5 q (.inr (by omega))) fix1
+      have mem5 : MemRel target L s5 (μ.writeN a (PVM.Num.encodeLE (n - r) v.toNat)) := by
+        have := memRel_frame hF5 mem1; rwa [show j + 1 = n - r by omega] at this
+      obtain ⟨segr, Fr, Kr, fixr, errr, Pr, Mr⟩ := ih (by omega) (by omega) s5 P5
+        (hF5.2.2.trans herr1) (AsmAt.of_fetch (fun x => (hF5.1 x).trans (hf1 x)) hasm) fix5
+        (by rw [G5, v16]) (by rw [G5, v13]) (by rw [G5, v15]) mem5
+      have hrun : target.isa.run (5 * (r + 1)) s = target.isa.run (5 * r) s5 := by
+        rw [show 5 * (r + 1) = 1 + (4 + 5 * r) by ring, hrun1, Isa.run_add, S5.1]
+      rw [hrun]
+      refine ⟨?_, fun x => (Fr x).trans ((hF5.1 x).trans (hf1 x)),
+        fun q hq => (Kr q hq).trans ((K5 q hq).trans (hg1 q)), fixr, errr, Pr, Mr⟩
+      rw [show 5 * (r + 1) = 1 + (4 + 5 * r) by ring]
+      refine seg1.trans ?_
+      rw [show target.isa.run 1 s = stepi s from rfl]
+      refine (seg_straight S5 fun k hk => ?_).trans (S5.1 ▸ segr)
+      rw [add4_one']; exact hex (k + 1) (by omega)
+
 end Recomp.Arm64.Mem

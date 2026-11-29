@@ -333,4 +333,28 @@ theorem accOf_signed {ins : Instr} {acc : Acc} (h : accOf ins = some acc) {d : R
   split at h <;> (try split at h) <;> simp only [Option.some.injEq, reduceCtorEq] at h <;>
     subst h <;> simp_all
 
+/-! ## Writing octet by octet -/
+
+theorem length_encodeLE (j x : Nat) : (Num.encodeLE j x).length = j := by
+  induction j generalizing x with
+  | zero => rfl
+  | succ j ih => rw [Spec.Pvm.encodeLE_succ, List.length_cons, ih]
+
+/-- ℰ_{j+1}(x) is ℰ_j(x) followed by octet `j` of x. -/
+theorem encodeLE_succ_right (j x : Nat) :
+    Num.encodeLE (j + 1) x = Num.encodeLE j x ++ [UInt8.ofNat (x / 256 ^ j % 256)] := by
+  induction j generalizing x with
+  | zero => simp [Spec.Pvm.encodeLE_succ, Spec.Pvm.encodeLE_zero]
+  | succ j ih =>
+    rw [Spec.Pvm.encodeLE_succ, ih, Spec.Pvm.encodeLE_succ, List.cons_append, Nat.div_div_eq_div_mul,
+      ← Nat.pow_succ']
+
+theorem writeN_append (μ : Memory) (a : Nat) (bs cs : List UInt8) :
+    μ.writeN a (bs ++ cs) = (μ.writeN a bs).writeN (a + bs.length) cs := by
+  induction bs generalizing μ a with
+  | nil => simp [Spec.Pvm.writeN_nil]
+  | cons b bs ih =>
+    rw [List.cons_append, Spec.Pvm.writeN_cons, Spec.Pvm.writeN_cons, ih, List.length_cons]
+    congr 1; omega
+
 end Spec.Recomp
