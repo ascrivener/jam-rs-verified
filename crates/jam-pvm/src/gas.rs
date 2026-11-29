@@ -1039,4 +1039,79 @@ mod tests {
     // The `max(c - 3, 1)` floor matters only for blocks whose simulation ends within 3 cycles;
     // none of the blocks above does (a one-cycle branch ends at cycle 4), so the floor is covered
     // by `block_cost_opt_spec`, not by these tests.
+
+    fn cell(e: CostExpr) -> String {
+        match e {
+            CostExpr::Const(n) => format!("C{n}"),
+            CostExpr::Overlap(a, b) => format!("O{a}:{b}"),
+            CostExpr::OverlapShift(a, b) => format!("S{a}:{b}"),
+            CostExpr::Memory => "M".to_string(),
+            CostExpr::Branch => "B".to_string(),
+        }
+    }
+
+    /// The whole cost table, every octet, against jam-lean's `PVM.costRow?` as written by
+    /// `scripts/gen-cost-table.lean` (`tests/data/cost_table.txt`). The proof
+    /// (`Refines.JamPvm.Gas.cost_row_spec`) checks the same; this lets `cargo test` (and
+    /// mutation testing) see every row.
+    #[test]
+    fn cost_table_matches_jam_lean() {
+        let data = include_str!("../tests/data/cost_table.txt");
+        let lines: Vec<&str> = data.lines().collect();
+        assert_eq!(lines.len(), 256);
+        for op in 0..=255u8 {
+            let out = match cost_row(op) {
+                None => "-".to_string(),
+                Some(r) => [r.cycles, r.decode_slots, r.alu, r.load, r.store, r.mul, r.div]
+                    .map(cell)
+                    .join(","),
+            };
+            assert_eq!(lines[op as usize], format!("{op} {out}"), "opcode {op}");
+        }
+    }
+
+
+    fn unhex(s: &str) -> Vec<u8> {
+        if s == "-" {
+            return vec![];
+        }
+        (0..s.len()).step_by(2).map(|j| u8::from_str_radix(&s[j..j + 2], 16).unwrap()).collect()
+    }
+
+    /// Block and instruction costs of pseudo-random and hand-picked programs (the 32-entry live
+    /// limit, dependency chains, `move_reg`, branch targets at 0 and at |c|, a block falling off the
+    /// end, a long block) against jam-lean's `Program.blockCost?` and `instrCost?`, as written by
+    /// `scripts/gen-gas-oracle.lean` (`tests/data/gas_oracle.txt`).
+    #[test]
+    fn costs_match_jam_lean_oracle() {
+        let data = include_str!("../tests/data/gas_oracle.txt");
+        let mut n = 0;
+        for line in data.lines() {
+            let w: Vec<&str> = line.split(' ').collect();
+            assert_eq!(w.len(), 5, "{line}");
+            let code = unhex(w[1]);
+            let mask: Vec<bool> = if w[2] == "-" { vec![] } else { w[2].chars().map(|c| c == '1').collect() };
+            let i: usize = w[3].parse().unwrap();
+            let prog = Program { code: &code, mask: &mask, jump_table: &[] };
+            let out = match w[0] {
+                "block" => {
+                    let b = block_cost_opt(&prog, i);
+                    assert_eq!(block_cost(&prog, i), b.unwrap_or(1), "{line}");
+                    b.map_or("-".to_string(), |c| c.to_string())
+                }
+                "instr" => match instr_cost(&prog, i) {
+                    None => "-".to_string(),
+                    Some((_, c)) => {
+                        let u = c.units;
+                        format!("{},{},{},{},{},{},{}", c.cycles, c.decode_slots, u.alu, u.load, u.store, u.mul, u.div)
+                    }
+                },
+                _ => panic!("{line}"),
+            };
+            assert_eq!(out, w[4], "{line}");
+            n += 1;
+        }
+        assert!(n > 1000);
+    }
+
 }

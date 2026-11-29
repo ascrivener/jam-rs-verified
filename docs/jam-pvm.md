@@ -13,11 +13,12 @@
 | `control.rs` | `Control.lean` | $\varpi$, `sjump`, `branch`, `djump` | PVM lead |
 | `exec.rs` | `Exec.lean` | one instruction's regular execution; later $\Psi_1$, $\Psi$ | PVM lead |
 | `memory.rs` | `Memory.lean` | $\mu$, loads and stores | memory/blob child |
+| `exec_mem.rs` | `ExecMem.lean` | the 30 memory instructions with $\varepsilon^\mu$ | exec-mem child |
 | `gas.rs` | `Gas.lean`, `GasSim.lean` | instruction and block costs | gas child |
 | `gas_charge.rs` | `GasCharge.lean` | the gas stage of $\Psi_1$ | gas child |
 | `blob.rs` | `Blob.lean` | deblob, program setup | memory/blob child |
 
-Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`).
+Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`, `Refines.JamPvmExecMem.*`).
 
 **Shared interface types** (`program.rs`, `exec.rs`), each with a lossless bridge:
 
@@ -123,6 +124,28 @@ jam-lean's simulation invariant `Sim.Inv` (preserved by `Sim.transition_spec`, c
 (`Spec.Pvm.Gas.Inv.units_freed`), and each transition adds at most one cycle and one buffer entry
 (`Spec.Pvm.Gas.transition_bounds`), within the fuel $256 \cdot (|\mathbf{c}| - \imath + 2)$.
 
+**Gas: mutation testing** (`cargo mutants`, run of 2026-11-29). The gas tests compare
+`gas.rs` against jam-lean on two data files, both generated from the model by scripts, so a reader
+can regenerate and diff them:
+- the whole cost table (`scripts/gen-cost-table.lean`, `crates/jam-pvm/tests/data/cost_table.txt`);
+- block and instruction costs of 400 pseudo-random and 27 hand-picked programs
+  (`scripts/gen-gas-oracle.lean`, `crates/jam-pvm/tests/data/gas_oracle.txt`).
+
+They kill 54 of the run's 67 surviving `gas.rs` mutants. The other 13 are equivalent, or
+unreachable and covered only by the proofs:
+
+| Mutant | Why it survives |
+|---|---|
+| `set1`, `set2`, `set3`: the first `0 \| a` → `0 ^ a` (3) | equivalent: `0 ^ a = 0 \| a` |
+| `regs_ad`: delete the `TwoReg` arm | unreachable: $\mathfrak{P}_S$ cells occur only in three-register rows (jam-lean `costRow_overlapShift_format`) |
+| `eval_cost`: the fallback target `-1` → `1` | unreachable: $\mathfrak{b}$ cells occur only for instructions with a static target (jam-lean `branchTarget?_of_branch`) |
+| `dst`: delete the `LoadImmJump` arm | `load_imm_jump` is a terminator: no later instruction of the block reads the buffer's registers |
+| `dep_done`: `k < len` → `k <= len` | unreachable: dependencies point to earlier entries (jam-lean `Sim.Inv.deps`) |
+| `run`: `fuel - 1` → `fuel + 1`, `fuel / 1` (2) | the fuel never runs out from $\mathbf{x}^{\text{init}}$ (jam-lean `run_fuel_eq`), so more fuel changes nothing |
+| `after_decode`: the start-slot guard → `true`, `> 0` → `>= 0` (2) | no program found where more than 5 entries are ready in one cycle (3,000 random blocks searched against jam-lean's model with the check removed); covered by `transition_spec` |
+| `block_cost_opt`: `c < 1` → `c <= 1` | equivalent: both give 1 for c ≤ 1 |
+| `block_cost_opt`: `c < 1` → `c == 1` | differs only when the simulation ends by cycle 3, which no block found does (the least seen is 4); covered by `block_cost_opt_spec` |
+
 **Hypotheses.**
 
 | Hypothesis | Carried by | Discharged by |
@@ -183,3 +206,23 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
   - `standard_init`'s fit check: `>` → `==`/`>=` at $2^{32}$, and `*` → `+`/`/` in $5\mathsf{Z}_Z$ and $z \cdot \mathsf{Z}_P$ (each only lowers the sum). `Spec.Pvm.standardInit_fit_never_fails` proves the sum is below $2^{32}$, so none can change the result.
   The other survivors of the first run were test gaps, now covered: `parse_jam_blob_base_past_end`, `parse_std_longer_sections`, `reject_huge_metadata_length`, `init_rw_after_one_zone_of_ro` and `init_fit_check_extremes`.
 - **Performance.** All writes and page settings go in ascending address order, so each `SortedMap::insert` takes the push-at-end path (a binary search plus a push): $O(n \log n)$ for $n$ octets.
+
+**Memory instructions** (`exec_mem.rs`; Lean `{Spec,Refines}/JamPvm/ExecMem.lean`).
+
+| Rust (`crates/jam-pvm`) | jam-lean | Theorem |
+|---|---|---|
+| `exec_mem::exec_mem` (the 30 rows of §A.5.4, §A.5.6, §A.5.7, §A.5.10 that read or write $\mu$) | $\Psi_1$ once gas is charged: `Program.finalState .cont i φ μ m (memoryException μ m.reads m.writes)`, `m = P.exec i ins φ μ` | `Refines.JamPvmExecMem.exec_mem_spec` |
+| `exec_mem::is_mem_instr` | `Spec.Pvm.isMemRow` (jam-lean's memory rows) | `Refines.JamPvmExecMem.exec_mem_rows` |
+
+- **What `exec_mem_spec` proves.** For every memory instruction, program, index, registers and memory satisfying `MemInv`, the Rust returns without panicking. Its status, next index, registers and memory, read through `statusOf`, `regsOf` and `memoryOf`, equal jam-lean's: ☇ or a page fault with $\imath$, $\varphi$ and $\mu$ unchanged when an index read or written is inaccessible; otherwise the load or store and $\imath + 1 + \text{skip}(\imath)$. The resulting memory satisfies `MemInv`.
+- **What it does not prove.** It says nothing about the gas stage or the other instructions. It also says nothing about what `exec_mem` does on an instruction that is not a memory row (it returns ☇ and changes nothing, which is tested but not proved). Gluing it into $\Psi_1$ is the PVM lead's.
+- **Spec.** `Spec/JamPvm/ExecMem.lean` restates each row as a load (`loadMut`) or a store (`storeMut`) at jam-lean's raw index (possibly $\ge 2^{64}$), with two proved normalisations: $\mathcal{E}_n(v \bmod 2^{8n}) = \mathcal{E}_n(v)$ (`encodeLE_mod`), and §A.5.10's signed loads $\mathcal{Z}^{-1}_8(\mathcal{Z}_n(\cdot))$ written as $\mathcal{X}_n(\cdot)$ (`u64_signed_eq_sext`). The Rust takes the raw index mod $2^{64}$ (`wrapping_add`), which is all `memory_exception_spec` needs, and casts it to `u32` for the octets (`readN_congr`, `writeN_congr`).
+- **Tests.** Each rejection path has its own test in `exec_mem.rs`: load panic below $2^{16}$, load fault, load straddling into an inaccessible page, store to a read-only page (only the write check rejects it), store panic, store straddle, and a non-memory instruction. Further tests cover each row's result, sign extension, stores writing only the low octets, wrapping mod $2^{64}$ and mod $2^{32}$, and the next index through skip. Differential block: `pvm_exec_mem.rs` / `DiffTest/JamPvmExecMem.lean`.
+- **Mutation testing.** `cargo mutants` on `exec_mem.rs`: 46 mutants, 43 caught, 3 unviable, none surviving.
+
+| Hypothesis | Carried by | Discharged by |
+|---|---|---|
+| `hm : is_mem_instr ins = ok true` | `Refines.JamPvmExecMem.exec_mem_spec` | the caller's dispatch: `exec_mem_rows` says it holds exactly on jam-lean's memory rows |
+| `hinv : MemInv mem` | `Refines.JamPvmExecMem.exec_mem_spec` | type invariant; established by `empty_spec` (and the standard init), preserved here: `exec_mem_spec` returns `MemInv` of the new memory |
+| `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvmExecMem.exec_mem_spec` | **to be discharged at $\Psi$**: the deblob bound on the code length, plus `h64` |
+| `h64 : 2^32 < Usize.max` | `Refines.JamPvmExecMem.exec_mem_spec` | **64-bit target; not discharged in Lean**, as for the memory theorems |

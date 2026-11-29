@@ -384,6 +384,22 @@ inductive instr.Instr where
   instr.Reg →
   instr.Instr
 
+/-- [jam_pvm::exec_mem::MemOp]
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 51:0-54:1 -/
+@[discriminant isize]
+inductive exec_mem.MemOp where
+| Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
+| Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
+
+/-- [jam_pvm::memory::MemCheck]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
+    Visibility: public -/
+@[discriminant isize]
+inductive memory.MemCheck where
+| Ok : memory.MemCheck
+| Panic : memory.MemCheck
+| Fault : Std.U64 → memory.MemCheck
+
 /-- [jam_pvm::gas::CostExpr]
     Source: 'crates/jam-pvm/src/gas.rs', lines 6:0-18:1
     Visibility: public -/
@@ -464,14 +480,5 @@ structure gas.InstrCost where
 inductive gas.Step where
 | Continue : gas.SimState → gas.Step
 | Done : gas.SimState → gas.Step
-
-/-- [jam_pvm::memory::MemCheck]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
-    Visibility: public -/
-@[discriminant isize]
-inductive memory.MemCheck where
-| Ok : memory.MemCheck
-| Panic : memory.MemCheck
-| Fault : Std.U64 → memory.MemCheck
 
 end jam_pvm
