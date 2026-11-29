@@ -1,62 +1,16 @@
 import RecompArm64.Step
+import PVMLemmas.Memory
 import Spec.JamPvm.ExecMem
 
 /-!
 # Byte-level memory facts over LNSym, and `MemRel` under loads and stores (group 2b)
 
-Kernel-only. The LNSym-generic lemmas of section 1 (and `read_mem_bytes_succ`) are also in the
-fork's `PVMLemmas.Memory` (LNSym branch `pvm-lemmas`, 0630b41); they are kept here until that
-library is in lean-isa's pinned LNSym commit, then this copy is deleted.
+Kernel-only. The LNSym-generic byte lemmas come from the fork's `PVMLemmas.Memory`.
 -/
 
 namespace Recomp.Arm64.Mem
 
-open RecompilerCore
-
-/-! ### 1. Byte-level frame of `write_mem_bytes` (replaces `Memory.read_write_bytes_different`) -/
-
-theorem read_mem_write_mem (x a : BitVec 64) (v : BitVec 8) (s : ArmState) :
-    read_mem x (write_mem a v s) = if x = a then v else read_mem x s := by
-  simp only [read_mem, write_mem, read_store, write_store]
-
-theorem toNat_sub_succ (x a : BitVec 64) :
-    (x - (a + 1#64)).toNat = ((x - a).toNat + (2 ^ 64 - 1)) % 2 ^ 64 := by
-  simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
-  have := x.isLt; have := a.isLt
-  omega
-
-theorem read_mem_write_mem_bytes_ne (n : Nat) (x a : BitVec 64) (v : BitVec (n * 8))
-    (s : ArmState) (h : n ≤ (x - a).toNat) :
-    read_mem x (write_mem_bytes n a v s) = read_mem x s := by
-  induction n generalizing a s with
-  | zero => rfl
-  | succ n ih =>
-    simp only [write_mem_bytes]
-    rw [ih _ _ _ ?_, read_mem_write_mem, if_neg]
-    · intro e; subst e; simp at h
-    · rw [toNat_sub_succ]; have := (x - a).isLt; omega
-
-/-- Byte `k` of a write of `n` bytes. -/
-theorem read_mem_write_mem_bytes_eq (n k : Nat) (a : BitVec 64) (v : BitVec (n * 8))
-    (s : ArmState) (hk : k < n) (hn : n ≤ 2 ^ 64) :
-    read_mem (a + BitVec.ofNat 64 k) (write_mem_bytes n a v s) = v.extractLsb' (8 * k) 8 := by
-  induction n generalizing a s k with
-  | zero => omega
-  | succ n ih =>
-    simp only [write_mem_bytes]
-    cases k with
-    | zero =>
-      rw [read_mem_write_mem_bytes_ne, read_mem_write_mem, if_pos (by simp)]
-      simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]; have := a.isLt; omega
-    | succ k =>
-      have e : a + BitVec.ofNat 64 (k + 1) = (a + 1#64) + BitVec.ofNat 64 k := by
-        apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
-      rw [e, ih k (a + 1#64) _ _ (by omega) (by omega)]
-      apply BitVec.eq_of_getLsbD_eq; intro j hj
-      simp [BitVec.getLsbD_extractLsb', BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight]
-      rw [show 8 + (8 * k + j) = 8 * (k + 1) + j by omega]
-      simp [show 8 * k + j < n * 8 by omega, show 8 * (k + 1) + j < (n + 1) * 8 by omega]
-
+open RecompilerCore PVMLemmas
 
 /-! ### 2. MemRel: a load of `n` bytes inside the region, a store of `n` bytes -/
 
@@ -173,11 +127,12 @@ theorem outside_region_of_disjoint (L : Layout) (hd : LayoutDisjoint L) (base si
 theorem fixed_store (L : Layout) (hd : LayoutDisjoint L) (n a : Nat) (ha : a + n ≤ 2 ^ 32)
     (v : BitVec (n * 8)) (s : ArmState) (p : BitVec 64) (hf : Fixed target L s) :
     Fixed target L (write_pc p (write_mem_bytes n (L.memBase + BitVec.ofNat 64 a) v s)) := by
-  obtain ⟨hc, hdj, h1, h2, h3, h4, hcfg⟩ := hf
+  obtain ⟨hc, hdj, h1, h2, h3, h4, h5, hcfg⟩ := hf
   have hF : ∀ q, read_gpr 64 q (write_pc p (write_mem_bytes n (L.memBase + BitVec.ofNat 64 a) v s)) =
       read_gpr 64 q s := fun q => by
     rw [read_gpr_write_pc]; simp only [read_gpr, r_of_write_mem_bytes]
-  refine ⟨?_, fun k hk => ?_, (hF _).trans h1, (hF _).trans h2, (hF _).trans h3, (hF _).trans h4, ?_⟩
+  refine ⟨?_, fun k hk => ?_, (hF _).trans h1, (hF _).trans h2, (hF _).trans h3, (hF _).trans h4,
+    (hF _).trans h5, ?_⟩
   · refine ⟨hc.1, fun k hk => ?_⟩
     rw [← hc.2 k hk]
     show fetch_inst _ (write_pc p _) = _

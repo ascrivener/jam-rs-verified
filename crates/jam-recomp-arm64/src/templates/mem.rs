@@ -717,6 +717,7 @@ mod tests {
             i: 0x0001_0002,
             term: false,
             near,
+            djump_len: 0,
             stubs: StubOffsets {
                 panic: 0x40,
                 exit: 0x80,

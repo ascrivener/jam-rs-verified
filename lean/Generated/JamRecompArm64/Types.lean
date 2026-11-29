@@ -380,7 +380,7 @@ structure module.StubOffsets where
   call : Std.U64
 
 /-- [jam_recomp_arm64::module::Module]
-    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 45:0-56:1
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 47:0-58:1
     Visibility: public -/
 structure module.Module where
   code : alloc.vec.Vec Std.U8
@@ -416,7 +416,7 @@ structure templates.mem.Acc where
   kind : templates.mem.AccKind
 
 /-- [jam_recomp_arm64::module::EmitCtx]
-    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 22:0-39:1
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 22:0-41:1
     Visibility: public -/
 structure module.EmitCtx where
   «at» : Std.U64
@@ -426,5 +426,6 @@ structure module.EmitCtx where
   term : Bool
   near : Bool
   stubs : module.StubOffsets
+  djump_len : Std.U64
 
 end jam_recomp_arm64

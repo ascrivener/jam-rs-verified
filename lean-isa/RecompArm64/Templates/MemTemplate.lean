@@ -108,7 +108,7 @@ theorem AsmAt.of_fetch {s s' : ArmState} (h : ∀ x, fetch_inst x s' = fetch_ins
   exact ⟨w, (h _).trans hw, hd⟩
 
 theorem fixed_keep {L : Layout} {s s' : ArmState} (hF : Frame s s')
-    (hk : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 23 → read_gpr 64 r s' = read_gpr 64 r s)
+    (hk : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 24 → read_gpr 64 r s' = read_gpr 64 r s)
     (h : Fixed target L s) : Fixed target L s' := fixed_frame hF hk h
 
 theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L : Layout}
@@ -126,7 +126,7 @@ theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
     (h13 : read_gpr 64 (X 13) sx = BitVec.ofNat 64 (acc.addr φ % 2 ^ 32))
     (h15 : ∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) sx = v.toBitVec) :
     ∃ n, 0 < n ∧ Segment target L sx n ∧ MemPost L P i gas φ μ acc (target.isa.run n sx) := by
-  have herr : read_err sx = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err sx = StateError.None := hfix.2.2.2.2.2.2.2
   set h0 := base + BitVec.ofNat 64 (4 * fastLen acc) with hh0
   have hn := accOf_n hacc
   -- (1) X14 := ı
@@ -220,7 +220,7 @@ theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
       have h' := AsmAt.of_fetch (fun x => (fetch4 x).trans (hF3.1 x)) this
       simp only [List.length_append, List.length_cons, List.length_nil] at h'
       rw [hretE]; convert h' using 2
-    have herr4 : read_err s4 = StateError.None := fix4.2.2.2.2.2.2
+    have herr4 : read_err s4 = StateError.None := fix4.2.2.2.2.2.2.2
     have h15f : ∀ d sg, acc.kind = .load d sg →
         read_gpr 64 (X 15) s4 = BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN (acc.addr φ) acc.n)) := by
       intro d sg hk
@@ -285,7 +285,7 @@ theorem fast_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
     (h15 : ∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) s = v.toBitVec)
     (hexc : accessExc μ acc.w (acc.addr φ) acc.n = none) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ MemPost L P i gas φ μ acc (target.isa.run n s) := by
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2.2
   have D := access_step hacc hd hpc hfix hregs hmem h13 hpage h15
   have hs1 : stepi s = exec_inst (accessInst acc) s := step_asm hasm hpc herr
   rw [← hs1] at D
@@ -415,7 +415,7 @@ theorem memTemplateOK (B : Backend) (slowEntry : Layout → Nat → Bool → Bit
       L.entryL (P.next i) := by rw [← hlen, ← hcont, hcont']
   obtain ⟨hfix, hpc, hgas, hregs, hmem⟩ := hat
   replace hpc : read_pc s = base := hpc
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2.2
   have hn := accOf_n hacc
   have hf := fastLen_lt acc
   rw [memCode_eq] at hasm

@@ -71,3 +71,16 @@ fn non_instruction_index_is_panic_stub() {
     assert_eq!(m.entry_l[10], m.entry_l[0] + 4 * len0);
     assert!(m.entry_c[0] > m.entry_l[10] && m.entry_c[10] > m.entry_c[0]);
 }
+
+#[test]
+fn fallthrough_resolves_to_next_charging_entry() {
+    // `fallthrough` then `trap`: the target of index 0 is index 1's charging entry (index 1
+    // follows a terminator, so it is a block start).
+    let prog_blob = blob(&[1, 0], &[true, true]);
+    let pb = parse(&prog_blob).unwrap();
+    let prog = pb.as_program();
+    let lay = layout(prog, true);
+    let ins = Instr::NoArgs(NoArgsOp::Fallthrough);
+    assert!(matches!(resolve(prog, 0, &ins), Some((Status::Cont, 1))));
+    assert_eq!(static_target(prog, &lay, 0, &ins, 0), lay.entry_c[1]);
+}

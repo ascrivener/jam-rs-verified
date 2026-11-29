@@ -18,6 +18,7 @@ The `Isa` and `Target` instances that every ARM64 template group (2a–2d) prove
 | X21 | T, the page-table base (`permBaseReg`) |
 | X22 | the djump table base (`djumpBaseReg`) |
 | X23 | the context block base (`ctxBaseReg`) |
+| X24 | the return address `exitAddr` (`exitReg`, set by the trampoline) |
 | X30 | link register for `BL` to shared stubs |
 | X18, X29, SP (31) | never used |
 
@@ -44,6 +45,7 @@ def memBaseReg : BitVec 5 := X 20
 def permBaseReg : BitVec 5 := X 21
 def djumpBaseReg : BitVec 5 := X 22
 def ctxBaseReg : BitVec 5 := X 23
+def exitReg : BitVec 5 := X 24
 def scratch0 : BitVec 5 := X 13
 def scratch1 : BitVec 5 := X 14
 def scratch2 : BitVec 5 := X 15
@@ -84,6 +86,7 @@ abbrev target : Target where
   permBaseReg := permBaseReg
   djumpBaseReg := djumpBaseReg
   ctxBaseReg := ctxBaseReg
+  exitReg := exitReg
   Cfg s := read_err s = StateError.None
 
 /-! ## Well-formedness (H4) -/
@@ -105,11 +108,11 @@ theorem regMap_ne_of_ge {k : Fin 13} {r : BitVec 5} (h : 13 ≤ r.toNat) : regMa
   intro e; have := regMap_lt k; rw [e] at this; omega
 
 theorem wellFormed : target.WellFormed := by
-  refine ⟨regMap_injective, fun k => ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨regMap_injective, fun k => ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
     | exact regMap_ne_of_ge (by decide)
     | exact fun h => absurd (congrArg BitVec.toNat h)
-        (by simp [target, isa, gasReg, memBaseReg, permBaseReg, djumpBaseReg, ctxBaseReg, X])
+        (by simp [target, isa, gasReg, memBaseReg, permBaseReg, djumpBaseReg, ctxBaseReg, exitReg, X])
 
 /-! ## Template obligations at assembly level
 
@@ -129,7 +132,7 @@ def AsmAt (s : ArmState) (a : BitVec 64) (xs : List ArmInst) : Prop :=
 def TemplateOKOn (B : Backend) (Rows : PVM.Instr → Prop) : Prop :=
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
     L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
-    ExitOutsideCode L → LayoutDisjoint L →
+    ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → i < 2 ^ 32 →
     (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length) →
     ∀ s gas φ μ, target.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
@@ -143,6 +146,7 @@ def TemplateOKAsmOn (B : Backend) (Rows : PVM.Instr → Prop) (emit : Ctx → Li
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
     (∀ k, k < (emit c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
     L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L → LayoutDisjoint L →
+    L.InCode (B.stubBase L) → i < 2 ^ 32 →
     (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emit c).length)) →
     ∀ s gas φ μ, AsmAt s (L.entryL i) (emit c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
@@ -235,9 +239,9 @@ theorem templateOKOn_of_asm {E : Type} (lnsymOf : E → ArmInst) (encode : E →
     (B : Backend) (Rows : PVM.Instr → Prop) (emitAsm : Ctx → List E)
     (hemit : ∀ c, Rows c.ins → B.emitInstr c = ((emitAsm c).map encode).flatMap leBytes)
     (h : TemplateOKAsmOn B Rows (fun c => (emitAsm c).map lnsymOf)) : TemplateOKOn B Rows := by
-  intro L P i c hrows hctx hcode hstubs hx hdis hcont s gas φ μ hc hst hat
+  intro L P i c hrows hctx hcode hstubs hx hdis hsb hi hcont s gas φ μ hc hst hat
   rw [hemit c hrows] at hcode hc hcont
-  refine h L P i c hrows hctx (fun k hk => exitClear hcode hx k ?_) hstubs hx hdis
+  refine h L P i c hrows hctx (fun k hk => exitClear hcode hx k ?_) hstubs hx hdis hsb hi
     (fun ht => by rw [hcont ht, length_flatMap_leBytes, List.length_map]; simp) s gas φ μ
     (asmAt_of_codeAt lnsymOf encode henc hc) hst hat
   rw [length_flatMap_leBytes]; simp only [List.length_map] at hk ⊢; omega

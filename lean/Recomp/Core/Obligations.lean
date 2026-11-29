@@ -74,12 +74,14 @@ def CallOK : Prop :=
 
 /-- The control-flow facts the compiler resolves at compile time for a static jump or branch at
     `i`: jam-lean's `sjump` for `jump` and `load_imm_jump`, `branch` with the condition taken for
-    the conditional branches (it is (▸, b) exactly when b ∈ ϖ and ı + 1 + skip(ı) ∈ ϖ). -/
+    the conditional branches (it is (▸, b) exactly when b ∈ ϖ and ı + 1 + skip(ı) ∈ ϖ), and
+    `sjump` to ı + 1 + skip(ı) for `fallthrough`. -/
 def staticResolve (P : Program) (i : Nat) : Instr → Option (Status × Nat)
   | .oneOffset _ x => some (P.sjump i x)
   | .regImmOffset .loadImmJump _ _ y => some (P.sjump i y)
   | .regImmOffset _ _ _ y => some (P.branch i y true)
   | .twoRegOffset _ _ _ x => some (P.branch i x true)
+  | .noArgs .fallthrough => some (P.sjump i (P.next i))
   | _ => none
 
 /-- What the backend's `emitInstr` receives for the instruction at `i`. All addresses are
@@ -96,15 +98,33 @@ structure Ctx where
   target : BitVec 64
   layout : Layout
 
+/-- `a` is a 4-aligned address inside the code. -/
+def Layout.InCode (a : BitVec 64) : Prop :=
+  (a - L.codeBase).toNat < L.code.length ∧ (a - L.codeBase).toNat % 4 = 0
+
+/-- The djump table has |𝐣| entries; entry k is the charging entry of 𝐣_k if 𝐣_k ∈ ϖ, else the
+    panic stub. -/
+def DjumpTableFor (panicStub : BitVec 64) (P : Program) : Prop :=
+  L.djumpTable.length = P.jumpTable.size ∧
+  ∀ k (h : k < L.djumpTable.length),
+    L.djumpTable[k] =
+      if P.isBlockStart (P.jumpTable.getD k 0) then L.entryC (P.jumpTable.getD k 0)
+      else panicStub
+
 /-- **CtxFor**: `c` is the right context for index `i` of `P` in layout `L`. The compiler child
     proves its contexts satisfy this (from `decode_spec`, `next_spec`, `is_terminator_spec`,
     `sjump_spec`, `branch_spec`); the template child assumes it. `panicStub` is the layout's
-    panic entry. -/
+    panic entry. A resolved target that continues is never the panic stub; the no-charge entry,
+    a terminator's continuation and every resolved target are 4-aligned code addresses; and the
+    djump table is the one for `P`. -/
 def CtxFor (panicStub : BitVec 64) (P : Program) (i : Nat) (c : Ctx) : Prop :=
   c.i = i ∧ c.layout = L ∧ P.decode i = some c.ins ∧ c.term = isTerminator (P.zeta i) ∧
   c.contAddr = L.entry (!c.term) (P.next i) ∧
   (∀ r, staticResolve P i c.ins = some r →
-    c.target = if r.1 = .cont then L.entryC r.2 else panicStub)
+    c.target = (if r.1 = .cont then L.entryC r.2 else panicStub) ∧
+    (r.1 = .cont → c.target ≠ panicStub) ∧ L.InCode c.target) ∧
+  L.InCode (L.entryL i) ∧ (c.term = true → L.InCode c.contAddr) ∧
+  DjumpTableFor L panicStub P
 
 /-- `bs` occurs in the code at absolute address `a`. -/
 def Layout.CodeHas (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
@@ -133,7 +153,7 @@ def StubsAt (B : Backend) (s : T.isa.State) : Prop := T.isa.CodeAt s (B.stubBase
 def TemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) P i c, CtxFor L (B.panicStub L) P i c →
     L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
-    ExitOutsideCode L → LayoutDisjoint L →
+    ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → i < 2 ^ 32 →
     (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length) →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt T L B s →
       AtPvm T L s i gas true φ μ →
@@ -145,7 +165,8 @@ def TemplateOK (B : Backend) : Prop :=
 def ChargeTemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) (i cost : Nat), cost < 2 ^ 64 →
     L.CodeHas (L.entryC i) (B.emitCharge L i cost) → L.CodeHas (B.stubBase L) (B.stubs L) →
-    ExitOutsideCode L → LayoutDisjoint L →
+    ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → i < 2 ^ 32 →
+    L.InCode (L.entryL i) →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryC i) (B.emitCharge L i cost) → StubsAt T L B s →
       AtPvm T L s i gas false φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧
@@ -158,21 +179,22 @@ def ChargeTemplateOK (B : Backend) : Prop :=
     are internal to the target and covered by `TemplateOK`. -/
 def StubsOK (B : Backend) : Prop :=
   (∀ (L : Layout) s i gas ch φ μ, L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
-      LayoutDisjoint L → StubsAt T L B s → L.entry ch i = B.panicStub L →
+      LayoutDisjoint L → L.InCode (B.stubBase L) → StubsAt T L B s → L.entry ch i = B.panicStub L →
       AtPvm T L s i gas ch φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧ AtExit T L (T.isa.run n s) ⟨.panic, 0, gas, false, φ, μ⟩) ∧
   (∀ (L : Layout), L.callAddr = B.stubBase L → L.CodeHas (B.stubBase L) (B.stubs L) →
-      ExitOutsideCode L → LayoutDisjoint L → CallOK T L)
+      ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → CallOK T L)
 
 /-! ## The compiler's obligation -/
 
 /-- **LayoutSpec**: the module compiled from blob `p` and placed as `L` is laid out as the core
     proof needs. The compiler child proves `compile p = ok m → LayoutSpec B p (place m bases)`.
 
-* the stubs are at `stubBase`, and the entry stub is `callAddr`;
+* the stubs are at `stubBase`, a 4-aligned code address, and the entry stub is `callAddr`;
 * an index where deblob fails has both entries at the panic stub;
 * a valid index `i` has the backend's template for its context at `entryL i`, and the charge
-  sequence for ϱ^Δ(𝔏(i)) at `entryC i`, with ϱ^Δ(𝔏(i)) < 2^64 (from `block_cost_spec`'s `U64`);
+  sequence for ϱ^Δ(𝔏(i)) at `entryC i`, with ϱ^Δ(𝔏(i)) < 2^64 (from `block_cost_spec`'s `U64`)
+  and i < 2^32 (|𝐜| ≤ 2^25 for a blob that parses);
 * the djump table has |𝐣| entries; entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub;
 * entries of distinct valid indices, and the two entries of one index, are distinct
   (so `AtPvm` determines (ı, ϱ̃) on valid indices);
@@ -181,13 +203,13 @@ def StubsOK (B : Backend) : Prop :=
 * after a non-terminator, its continuation is the next byte (templates are contiguous; for a valid
   blob, a non-terminator's next index is always a valid start). -/
 def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
-  L.CodeHas (B.stubBase L) (B.stubs L) ∧ L.callAddr = B.stubBase L ∧
+  L.CodeHas (B.stubBase L) (B.stubs L) ∧ L.InCode (B.stubBase L) ∧ L.callAddr = B.stubBase L ∧
   (∀ i, deblob p i = none → L.entryL i = B.panicStub L ∧ L.entryC i = B.panicStub L) ∧
   (∀ i P, deblob p i = some P →
     (∃ c, CtxFor L (B.panicStub L) P i c ∧ L.CodeHas (L.entryL i) (B.emitInstr c) ∧
       (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length)) ∧
     L.CodeHas (L.entryC i) (B.emitCharge L i (P.blockCost (P.blockStartOf i))) ∧
-    P.blockCost (P.blockStartOf i) < 2 ^ 64) ∧
+    P.blockCost (P.blockStartOf i) < 2 ^ 64 ∧ i < 2 ^ 32) ∧
   (∀ P, Blob.parse? p = some P → P.vBlob = true →
     L.djumpTable.length = P.jumpTable.size ∧
     ∀ k (h : k < L.djumpTable.length),

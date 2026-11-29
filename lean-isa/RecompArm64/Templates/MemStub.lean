@@ -829,7 +829,7 @@ theorem exc_path {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : BitV
     ∃ m, 0 < m ∧ Segment target L s m ∧
       AtExit target L (target.isa.run m s) (excExit i gas φ μ (excOf q)) :=
   exc_block panicF exitF F.hP F.hE F.panic F.exit
-    (fun k hk => by rw [add4]; exact F.noexit _ (by omega)) hpc hfix.2.2.2.2.2.2
+    (fun k hk => by rw [add4]; exact F.noexit _ (by omega)) hpc hfix.2.2.2.2.2.2.2
     (excTail_at (F.code s hfix)) hq h17 h14 hfix hregs hmem hgas
 
 theorem stub_pick {panicF : BitVec 19} {exitF : BitVec 26} {S : BitVec 64} {s : ArmState}
@@ -849,7 +849,7 @@ theorem bad1_path {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : Bit
     (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
     ∃ m, 0 < m ∧ Segment target L s m ∧
       AtExit target L (target.isa.run m s) (excExit i gas φ μ (excOf a)) := by
-  have herr := hfix.2.2.2.2.2.2
+  have herr := hfix.2.2.2.2.2.2.2
   have hasm := stub_pick (F.code s hfix) 50 [lsrImm (X 17) (X 13) 0#6] (by decide)
     (fun i hi => by simp at hi; subst hi; rfl)
   have hw := regWrite_regStep s (X 17) (read_gpr 64 (X 13) s >>> (0#6 : BitVec 6).toNat)
@@ -875,7 +875,7 @@ theorem bad2_path {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : Bit
     (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
     ∃ m, 0 < m ∧ Segment target L s m ∧
       AtExit target L (target.isa.run m s) (excExit i gas φ μ (excOf ((a + n - 1) % 2 ^ 32))) := by
-  have herr := hfix.2.2.2.2.2.2
+  have herr := hfix.2.2.2.2.2.2.2
   have hasm := stub_pick (F.code s hfix) 47 [addRegW (X 17) (X 13) (X 16), subImmW (X 17) (X 17) 1#12,
     bImm (off26 49 51)] (by decide) (fun i hi => by
       simp at hi; interval_cases i <;> rfl)
@@ -962,7 +962,7 @@ theorem common_r_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
     (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a) (h14 : read_gpr 64 (X 14) s = BitVec.ofNat 64 i)
     (h16 : read_gpr 64 (X 16) s = BitVec.ofNat 64 n) (h30 : read_gpr 64 linkReg s = ret) :
     CommonOK L false n a i gas φ μ 0 ret s := by
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2.2
   have code := F.code s hfix
   -- first page check
   have hasm1 := stub_pick code 16 (chkCode false (X 13) (off19 18 50)) (by decide)
@@ -983,11 +983,11 @@ theorem common_r_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
     -- X17 := (a + n − 1) mod 2^32
     have hasm2 := stub_pick (F.code s1 fix1) 19 [addRegW (X 17) (X 13) (X 16),
       subImmW (X 17) (X 17) 1#12] (by decide) (fun j hj => by simp at hj; interval_cases j <;> rfl)
-    obtain ⟨T2, G2, O2⟩ := lastAddr_steps (STrack.start P1) hasm2 (by simp) fix1.2.2.2.2.2.2 rfl rfl
+    obtain ⟨T2, G2, O2⟩ := lastAddr_steps (STrack.start P1) hasm2 (by simp) fix1.2.2.2.2.2.2.2 rfl rfl
       hn0 hn (by rw [O1 _ (by decide), h13]) (by rw [O1 _ (by decide), h16])
     set s2 := stepi (stepi s1)
     obtain ⟨fix2, regs2, mem2, gas2⟩ := keepS_inv T2.frame T2.keep fix1 regs1 mem1 gas1
-    have err2 : read_err s2 = StateError.None := fix2.2.2.2.2.2.2
+    have err2 : read_err s2 = StateError.None := fix2.2.2.2.2.2.2.2
     -- second page check
     have hasm3 := stub_pick (F.code s2 fix2) 21 (chkCode false (X 17) (off19 23 47)) (by decide)
       (fun j hj => by simp [chkCode] at hj; interval_cases j <;> rfl)
@@ -1012,7 +1012,7 @@ theorem common_r_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
     by_cases hB : Spec.Pvm.accessible μ false ((a + n - 1) % 2 ^ 32) = true
     · rw [if_pos hB, add4] at P3
       rw [if_neg (by rw [hB]; decide)]
-      have err3 := fix3.2.2.2.2.2.2
+      have err3 := fix3.2.2.2.2.2.2.2
       -- MOVZ X15, #0
       have hasm4 := stub_pick (F.code s3 fix3) 24 [movz (X 15) 0 0#16] (by decide)
         (fun j hj => by simp at hj; subst hj; rfl)
@@ -1025,7 +1025,7 @@ theorem common_r_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
         (fun j hj => by simp [loadLoop] at hj; interval_cases j <;> rfl)
       obtain ⟨segL, FL, KL, PL, AL, VL⟩ := load_loop (L := L) (μ := μ) hn ha
         (fun k hk => by rw [add4]; exact F.noexit _ (by omega)) n hn0 (le_refl n) s4
-        (by rw [T4.pc, add4]) fix4.2.2.2.2.2.2 hasmL fix4 mem4
+        (by rw [T4.pc, add4]) fix4.2.2.2.2.2.2.2 hasmL fix4 mem4
         (by rw [O4 _ (by decide), x16_3]) (by rw [O4 _ (by decide), x13_3])
         (by rw [G4]; simp [Spec.Pvm.readN_zero, Spec.Pvm.decodeLE_nil])
       set sL := target.isa.run (5 * n) s4
@@ -1033,7 +1033,7 @@ theorem common_r_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
       -- RET
       have hasmR := stub_pick (F.code sL fixL) 30 [retReg linkReg] (by decide)
         (fun j hj => by simp at hj; subst hj; rfl)
-      have hsR := retStep hasmR (by rw [PL, add4]) fixL.2.2.2.2.2.2
+      have hsR := retStep hasmR (by rw [PL, add4]) fixL.2.2.2.2.2.2.2
       have hFR : Frame sL (stepi sL) := hsR ▸ Frame.write_pc _ _
       have hgR : ∀ q, read_gpr 64 q (stepi sL) = read_gpr 64 q sL := fun q => by
         rw [hsR, read_gpr_write_pc]
@@ -1084,7 +1084,7 @@ theorem common_w_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
     (h16 : read_gpr 64 (X 16) s = BitVec.ofNat 64 n) (h30 : read_gpr 64 linkReg s = ret)
     {v : BitVec 64} (h15 : read_gpr 64 (X 15) s = v) :
     CommonOK L true n a i gas φ μ v ret s := by
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2.2
   have code := F.code s hfix
   -- first page check
   have hasm1 := stub_pick code 31 (chkCode true (X 13) (off19 34 50)) (by decide)
@@ -1105,11 +1105,11 @@ theorem common_w_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
     -- X17 := (a + n − 1) mod 2^32
     have hasm2 := stub_pick (F.code s1 fix1) 35 [addRegW (X 17) (X 13) (X 16),
       subImmW (X 17) (X 17) 1#12] (by decide) (fun j hj => by simp at hj; interval_cases j <;> rfl)
-    obtain ⟨T2, G2, O2⟩ := lastAddr_steps (STrack.start P1) hasm2 (by simp) fix1.2.2.2.2.2.2 rfl rfl
+    obtain ⟨T2, G2, O2⟩ := lastAddr_steps (STrack.start P1) hasm2 (by simp) fix1.2.2.2.2.2.2.2 rfl rfl
       hn0 hn (by rw [O1 _ (by decide), h13]) (by rw [O1 _ (by decide), h16])
     set s2 := stepi (stepi s1)
     obtain ⟨fix2, regs2, mem2, gas2⟩ := keepS_inv T2.frame T2.keep fix1 regs1 mem1 gas1
-    have err2 : read_err s2 = StateError.None := fix2.2.2.2.2.2.2
+    have err2 : read_err s2 = StateError.None := fix2.2.2.2.2.2.2.2
     -- second page check
     have hasm3 := stub_pick (F.code s2 fix2) 37 (chkCode true (X 17) (off19 40 47)) (by decide)
       (fun j hj => by simp [chkCode] at hj; interval_cases j <;> rfl)
@@ -1134,7 +1134,7 @@ theorem common_w_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
     by_cases hB : Spec.Pvm.accessible μ true ((a + n - 1) % 2 ^ 32) = true
     · rw [if_pos hB, add4] at P3
       rw [if_neg (by rw [hB]; decide)]
-      have err3 := fix3.2.2.2.2.2.2
+      have err3 := fix3.2.2.2.2.2.2.2
       -- the loop
       have hasmL := stub_pick (F.code s3 fix3) 41 storeLoop (by decide)
         (fun j hj => by simp [storeLoop] at hj; interval_cases j <;> rfl)
@@ -1198,7 +1198,7 @@ theorem slowPathOK_holds {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exit
     {panicA exitA : BitVec 64} (F : StubFacts L S panicF exitF panicA exitA) :
     SlowPathOK L (slowEntryAt S) := by
   intro n w hn s a i gas φ μ v ret ha _hi hpc hfix hregs hmem hgas h13 h14 h15 h30
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2.2
   have hn' : 1 ≤ n ∧ n ≤ 8 := by rcases hn with h | h | h | h <;> omega
   obtain ⟨S2, P2, X2, O2⟩ := entry_block n w hn panicF exitF (F.code s hfix) hpc herr
   set s2 := target.isa.run 2 s

@@ -732,7 +732,7 @@ def templates.misc.stubs_len : Result Std.Usize := do
   ok 4#usize
 
 /-- [jam_recomp_arm64::templates::stub_offsets]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 70:0-73:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 72:0-75:1
     Visibility: public -/
 def templates.stub_offsets : Result module.StubOffsets := do
   let s ← templates.misc.stub_offsets
@@ -1103,7 +1103,7 @@ def templates.mem.emit_slow
                   alloc.vec.Vec.push v32 i37
 
 /-- [jam_recomp_arm64::templates::emit_stubs]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 80:4-83:5
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 82:4-85:5
     Visibility: public -/
 @[rust_loop]
 def templates.emit_stubs_loop
@@ -1124,7 +1124,7 @@ def templates.emit_stubs_loop
 partial_fixpoint
 
 /-- [jam_recomp_arm64::templates::emit_stubs]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 76:0-85:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 78:0-87:1
     Visibility: public -/
 def templates.emit_stubs
   (near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
@@ -1155,7 +1155,7 @@ def templates.mem.slow_len : Result Std.Usize := do
   ok 59#usize
 
 /-- [jam_recomp_arm64::templates::stubs_len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 65:0-67:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 67:0-69:1
     Visibility: public -/
 def templates.stubs_len : Result Std.Usize := do
   let i ← templates.misc.stubs_len
@@ -1169,13 +1169,13 @@ def templates.misc.charge_len (_near : Bool) : Result Std.Usize := do
   ok 1#usize
 
 /-- [jam_recomp_arm64::templates::charge_len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 54:0-56:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 56:0-58:1
     Visibility: public -/
 def templates.charge_len (near : Bool) : Result Std.Usize := do
   templates.misc.charge_len near
 
 /-- [jam_recomp_arm64::templates::group]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 18:0-31:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 19:0-33:1
     Visibility: public -/
 def templates.group (ins : jam_pvm.instr.Instr) : Result Std.U8 := do
   let b ← jam_pvm.exec_mem.is_mem_instr ins
@@ -1183,8 +1183,8 @@ def templates.group (ins : jam_pvm.instr.Instr) : Result Std.U8 := do
   then ok 1#u8
   else
     match ins with
-    | jam_pvm.instr.Instr.NoArgs _ => ok 3#u8
-    | jam_pvm.instr.Instr.OneImm _ _ => ok 3#u8
+    | jam_pvm.instr.Instr.NoArgs _ => ok 2#u8
+    | jam_pvm.instr.Instr.OneImm _ _ => ok 2#u8
     | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok 0#u8
     | jam_pvm.instr.Instr.TwoImm _ _ _ => ok 0#u8
     | jam_pvm.instr.Instr.OneOffset _ _ => ok 2#u8
@@ -1471,7 +1471,7 @@ def templates.alu.len
   ok 1#usize
 
 /-- [jam_recomp_arm64::templates::len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 34:0-41:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 36:0-43:1
     Visibility: public -/
 def templates.len
   (ins : jam_pvm.instr.Instr) (near : Bool) : Result Std.Usize := do
@@ -1596,7 +1596,7 @@ def compile.entry
   else ok panic1
 
 /-- [jam_recomp_arm64::compile::resolve]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-149:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-150:1
     Visibility: public -/
 def compile.resolve
   (prog : jam_pvm.program.Program) (i : Std.Usize) (ins : jam_pvm.instr.Instr)
@@ -1604,7 +1604,15 @@ def compile.resolve
   Result (Option (jam_pvm.exec.Status × Std.Usize))
   := do
   match ins with
-  | jam_pvm.instr.Instr.NoArgs _ => ok none
+  | jam_pvm.instr.Instr.NoArgs nao =>
+    match nao with
+    | jam_pvm.instr.NoArgsOp.Trap => ok none
+    | jam_pvm.instr.NoArgsOp.Fallthrough =>
+      let i1 ← jam_pvm.control.next prog i
+      let i2 ← lift (UScalar.hcast .I128 i1)
+      let p ← jam_pvm.control.sjump prog i i2
+      ok (some p)
+    | jam_pvm.instr.NoArgsOp.Unlikely => ok none
   | jam_pvm.instr.Instr.OneImm _ _ => ok none
   | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok none
   | jam_pvm.instr.Instr.TwoImm _ _ _ => ok none
@@ -1687,7 +1695,7 @@ def templates.misc.emit_charge
   alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
 
 /-- [jam_recomp_arm64::templates::emit_charge]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 60:0-62:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 62:0-64:1
     Visibility: public -/
 def templates.emit_charge
   (cost : Std.U64) (cx : module.EmitCtx) :
@@ -2097,7 +2105,7 @@ def templates.alu.emit
   alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
 
 /-- [jam_recomp_arm64::templates::emit]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 44:0-51:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 46:0-53:1
     Visibility: public -/
 def templates.emit
   (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) :
@@ -2111,7 +2119,7 @@ def templates.emit
   | _ => templates.misc.emit ins cx
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 158:4-180:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 159:4-182:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop0
@@ -2144,6 +2152,8 @@ def compile.emit_all_loop0
             compile.static_target { code := s, mask := s1, jump_table := s2 }
               lay i ins stubs.panic
           let i6 ← lift (UScalar.cast .U32 i)
+          let i7 := Slice.len s2
+          let i8 ← lift (UScalar.cast .U64 i7)
           let ts ←
             templates.emit ins
               {
@@ -2153,7 +2163,8 @@ def compile.emit_all_loop0
                 i := i6,
                 term,
                 near,
-                stubs
+                stubs,
+                djump_len := i8
               }
           let code2 ← compile.push_insts code ts
           ok (lay, stubs, code2)
@@ -2164,7 +2175,7 @@ def compile.emit_all_loop0
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 1:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 182:4-205:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 184:4-208:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop1
@@ -2192,12 +2203,14 @@ def compile.emit_all_loop1
             alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
               lay.entry_l j
           let i3 ← lift (UScalar.cast .U32 j)
-          let i4 ←
+          let i4 := Slice.len s2
+          let i5 ← lift (UScalar.cast .U64 i4)
+          let i6 ←
             jam_pvm.control.block_start_of
               { code := s, mask := s1, jump_table := s2 } j
           let cost ←
             jam_pvm.gas.block_cost { code := s, mask := s1, jump_table := s2 }
-              i4
+              i6
           let cs ←
             templates.emit_charge cost
               {
@@ -2207,7 +2220,8 @@ def compile.emit_all_loop1
                 i := i3,
                 term := false,
                 near,
-                stubs
+                stubs,
+                djump_len := i5
               }
           let code2 ← compile.push_insts code cs
           ok (lay, code2)
@@ -2218,7 +2232,7 @@ def compile.emit_all_loop1
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 2:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 208:4-216:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 211:4-219:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop2
@@ -2248,7 +2262,7 @@ def compile.emit_all_loop2
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 152:0-218:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 153:0-221:1
     Visibility: public -/
 def compile.emit_all
   (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool) :
@@ -2276,7 +2290,7 @@ def compile.emit_all
     }
 
 /-- [jam_recomp_arm64::compile::compile]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 222:0-239:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 225:0-242:1
     Visibility: public -/
 def compile.compile (blob : Slice Std.U8) : Result module.Module := do
   let o ← jam_pvm.blob.parse blob
@@ -2875,35 +2889,37 @@ def encode.cbz_short
   | none => ok none
   | some imm19 => ok (some (encode.Inst.Cbz sf nonzero imm19 rt))
 
-/-- [jam_recomp_arm64::encode::jump_long]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1103:1
+/-- [jam_recomp_arm64::encode::jump_far]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1125:1
     Visibility: public -/
-def encode.jump_long
+def encode.jump_far
   («from» : Std.U64) («to» : Std.U64) :
-  Result (Option (Array encode.Inst 3#usize))
+  Result (Array encode.Inst 7#usize)
   := do
-  let i ← «to» >>> 12#i32
-  let i1 ← «from» >>> 12#i32
-  let pages ← lift (core.num.U64.wrapping_sub i i1)
-  let i2 ← 1#u64 <<< 20#i32
-  let i3 ← lift (core.num.U64.wrapping_add pages i2)
-  let i4 ← 1#u64 <<< 21#i32
-  if i3 < i4
-  then
-    let i5 ← lift (pages &&& 3#u64)
-    let i6 ← lift (UScalar.cast .U8 i5)
-    let i7 ← pages >>> 2#i32
-    let i8 ← lift (i7 &&& 524287#u64)
-    let i9 ← lift (UScalar.cast .U32 i8)
-    let i10 ← lift («to» &&& 4095#u64)
-    let i11 ← lift (UScalar.cast .U16 i10)
-    ok (some
-      (Array.make 3#usize [
-        encode.Inst.Adr true i6 i9 encode.Gpr.X16, encode.Inst.AddSubImm
-        encode.Sf.X false false false i11 encode.Gpr.X16 encode.Gpr.X16,
-        encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16
-        ]))
-  else ok none
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 65535#u64)
+  let i1 ← lift (UScalar.cast .U16 i)
+  let i2 ← d >>> 16#i32
+  let i3 ← lift (i2 &&& 65535#u64)
+  let i4 ← lift (UScalar.cast .U16 i3)
+  let i5 ← d >>> 32#i32
+  let i6 ← lift (i5 &&& 65535#u64)
+  let i7 ← lift (UScalar.cast .U16 i6)
+  let i8 ← d >>> 48#i32
+  let i9 ← lift (i8 &&& 65535#u64)
+  let i10 ← lift (UScalar.cast .U16 i9)
+  ok
+    (Array.make 7#usize [
+      encode.Inst.Adr false 0#u8 0#u32 encode.Gpr.X16, encode.Inst.MovWide
+      encode.Sf.X encode.MovOp.Movz encode.Hw.H0 i1 encode.Gpr.X17,
+      encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk encode.Hw.H1 i4
+      encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk
+      encode.Hw.H2 i7 encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X
+      encode.MovOp.Movk encode.Hw.H3 i10 encode.Gpr.X17, encode.Inst.AddSubReg
+      encode.Sf.X false false encode.AddShift.Lsl encode.Gpr.X17 0#u8
+      encode.Gpr.X16 encode.Gpr.X16, encode.Inst.BrReg encode.BrOp.Br
+      encode.Gpr.X16
+      ])
 
 /-- [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::StubOffsets}::clone]:
     Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:9-8:14
