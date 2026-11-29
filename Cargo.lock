@@ -62,6 +62,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-assurances"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-ed25519",
+ "jam-shuffle",
+]
+
+[[package]]
 name = "jam-authorization"
 version = "0.0.0"
 dependencies = [
