@@ -1,10 +1,11 @@
 import PVM.Machine
 import Spec.JamPvm.Memory
+import Spec.JamPvm.Control
 
 /-! # Characterisation of jam-lean's memory instructions (GP v0.8.1 §A.4–A.5)
 
 The refinement proof of `Refines/JamPvm/ExecMem.lean` uses jam-lean's `Program.exec` (on the 30
-memory rows), `Program.next`, `Program.skip` and `finalState` only through these lemmas.
+memory rows), `finalState` (and `Program.next`, `Program.skip` through `Spec/JamPvm/Control.lean`'s `next_eq` and `Spec/JamPvm/Operands.lean`'s `skip_le`) only through these lemmas.
 
 Each memory row's regular execution is a load (`loadMut`) or a store (`storeMut`) of `n` octets at a
 raw index `addr` (a natural number, possibly $\ge 2^{64}$). The lemmas restate jam-lean's rows in
@@ -196,17 +197,6 @@ theorem writeN_congr (bs : List UInt8) : ∀ (μ : Memory) {a a' : Nat}, a % 2 ^
 
 theorem regs_get_eq (ω : Regs) (r : RegIdx) : ω.get r = ω[r] := rfl
 
-
-theorem next_eq (P : Program) (i : Nat) : P.next i = i + 1 + P.skip i := rfl
-
-theorem skip_le (P : Program) (i : Nat) : P.skip i ≤ 24 := by
-  unfold Program.skip
-  cases h : (List.range 24).find? (fun j => P.maskExt (i + 1 + j)) with
-  | none => simp
-  | some j =>
-    have := List.mem_of_find?_eq_some h
-    simp only [List.mem_range] at this
-    simp only [Option.getD_some]; omega
 
 /-- $(\varepsilon^\ast, \imath^\ast, \varphi^\ast, \mu^\ast)$ once gas is charged ($\varepsilon^\varrho = \blacktriangleright$), by $\varepsilon^\mu$. -/
 theorem finalState_none (i : Nat) (ω : Regs) (μ : Memory) (m : Mutation) :
