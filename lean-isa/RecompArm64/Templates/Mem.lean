@@ -35,7 +35,7 @@ Inputs (set by the template before calling `entry n w`): X13 = a < 2^32, X14 = �
 to store (stores only), X30 = the return address. φ, ϱ and the bases are as in `AtPvm`.
 
 Result, by jam-lean's ε^μ for the access of `n` octets at `a` (`accessExc`):
-* ▸: back at X30 with `Fixed`, φ and X19–X28 unchanged; a load returns `ℰ⁻¹(μ[a..a+n))` in X15
+* ▸: back at X30 with `Fixed`, the program map, φ and X19–X28 unchanged; a load returns `ℰ⁻¹(μ[a..a+n))` in X15
   with μ unchanged; a store leaves the region representing `μ.writeN a (ℰ_n v)`;
 * ☇ or F: at the exit, representing `excExit`.
 Every step stays off `exitAddr` before the last and writes only the region and the context block
@@ -53,6 +53,7 @@ def SlowPathOK (L : Layout) (entry : Nat → Bool → BitVec 64) : Prop :=
       match accessExc μ w a n with
       | none =>
         read_pc (target.isa.run m s) = ret ∧ Fixed target L (target.isa.run m s) ∧
+        (∀ x, fetch_inst x (target.isa.run m s) = fetch_inst x s) ∧
         RegsRel target (target.isa.run m s) φ ∧
         (∀ r : BitVec 5, 19 ≤ r.toNat → r.toNat ≤ 28 →
           read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s) ∧
@@ -138,6 +139,10 @@ def fastLen (acc : Acc) : Nat :=
 def slowLen (near : Bool) (acc : Acc) : Nat :=
   2 + (argCode acc).length + (callCode near 0 0).length + (fixCode acc).length
 
+/-- The address of the call instruction of the slow tail. -/
+def callAt (base : BitVec 64) (acc : Acc) : BitVec 64 :=
+  base + BitVec.ofNat 64 (4 * (fastLen acc + 2 + (argCode acc).length))
+
 /-- **The memory template** for the row with access `acc` at index `i`, placed at `base`, calling
     the slow-path entries `slowEntry`. Branch offsets are in words, from the branch. -/
 def memCode (near : Bool) (slowEntry : Nat → Bool → BitVec 64) (base : BitVec 64) (i : Nat)
@@ -146,13 +151,12 @@ def memCode (near : Bool) (slowEntry : Nat → Bool → BitVec 64) (base : BitVe
   let c := (checkCode acc 0).length
   let q := (permCode acc 0).length
   let f := fastLen acc
-  let callAt := base + BitVec.ofNat 64 (4 * (f + 2 + (argCode acc).length))
   valCode acc ++ addrCode acc ++
   checkCode acc (f - (p + c - 1)) ++
   permCode acc (f - (p + c + q - 1)) ++
   [accessInst acc, bImm (BitVec.ofNat 26 (slowLen near acc + 1))] ++
   [movz (X 14) 0 (chunk (BitVec.ofNat 64 i) 0), movk (X 14) 1 (chunk (BitVec.ofNat 64 i) 1)] ++
-  argCode acc ++ callCode near callAt (slowEntry acc.n acc.w) ++ fixCode acc
+  argCode acc ++ callCode near (callAt base acc) (slowEntry acc.n acc.w) ++ fixCode acc
 
 /-- The template of a context: the memory template if the row is a memory row. `near` is decided
     from the code size, as the backend does. -/
@@ -164,15 +168,21 @@ def emitMem (slowEntry : Layout → Nat → Bool → BitVec 64) (c : Ctx) : List
 
 /-! ## The obligation -/
 
+/-- In near code, the slow entry is in `BL` range of the call. A layout fact: both addresses are
+    word-aligned offsets into code of at most 2^20 bytes; discharged at integration. -/
+def CallFits (L : Layout) (slowEntry : Layout → Nat → Bool → BitVec 64) (c : Ctx) : Prop :=
+  ∀ acc, accOf c.ins = some acc → L.code.length ≤ 2 ^ 20 →
+    bFits (slowEntry L acc.n acc.w - callAt (L.entryL c.i) acc) = true
+
 /-- **MemTemplateOK**: frozen `TemplateOK` for the memory rows, at assembly level, given
-    `LayoutDisjoint L`, that a non-terminator continues at the next byte, and the slow path's
-    contract. -/
+    `LayoutDisjoint L`, that a non-terminator continues at the next byte, the slow path's
+    contract, `i < 2^32` (pending @parent: the emitter context's ı is a u32) and `CallFits`. -/
 def MemTemplateOK (B : Backend) (slowEntry : Layout → Nat → Bool → BitVec 64) : Prop :=
   ∀ (L : Layout) P i c, (accOf c.ins).isSome → CtxFor L (B.panicStub L) P i c →
     (∀ k, k < (emitMem slowEntry c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
     L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L → LayoutDisjoint L →
     c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitMem slowEntry c).length) →
-    SlowPathOK L (slowEntry L) →
+    SlowPathOK L (slowEntry L) → i < 2 ^ 32 → CallFits L slowEntry c →
     ∀ s gas φ μ, AsmAt s (L.entryL i) (emitMem slowEntry c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s)
