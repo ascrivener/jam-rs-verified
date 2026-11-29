@@ -8,5 +8,6 @@ publish = false
 [dependencies]
 blake2 = "=0.10.6"
 jam-codec = { path = "../jam-codec" }
+jam-erasure = { path = "../jam-erasure" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-pvm = { path = "../jam-pvm" }

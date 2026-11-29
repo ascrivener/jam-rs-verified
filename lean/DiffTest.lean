@@ -1,6 +1,7 @@
 import DiffTest.JamCodec
 import DiffTest.JamShuffle
 import DiffTest.JamPvm
+import DiffTest.JamErasure
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -19,7 +20,8 @@ Each crate's checker is `DiffTest/<Crate>.lean`; a new crate adds one import and
 def checkers : List (List String × (List String → Option Bool)) :=
   [(DiffTest.JamCodec.tags, DiffTest.JamCodec.runCase),
    (DiffTest.JamShuffle.tags, DiffTest.JamShuffle.runCase),
-   (DiffTest.JamPvm.tags, DiffTest.JamPvm.runCase)]
+   (DiffTest.JamPvm.tags, DiffTest.JamPvm.runCase),
+   (DiffTest.JamErasure.tags, DiffTest.JamErasure.runCase)]
 
 /-- Run one case line: `none` if no checker takes its tag or it does not parse. -/
 def runLine (line : String) : Option Bool := do

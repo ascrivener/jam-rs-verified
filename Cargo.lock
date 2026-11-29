@@ -61,9 +61,14 @@ version = "0.0.0"
 dependencies = [
  "blake2",
  "jam-codec",
+ "jam-erasure",
  "jam-pvm",
  "jam-shuffle",
 ]
+
+[[package]]
+name = "jam-erasure"
+version = "0.0.0"
 
 [[package]]
 name = "jam-pvm"
