@@ -589,7 +589,7 @@ def outside_in
     Visibility: public -/
 @[rust_loop]
 def fallback_keys_loop
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (epoch_len : Std.U32) (r : Array Std.U8 32#usize)
   (k : Slice (Array Std.U8 336#usize))
   (out : alloc.vec.Vec (Array Std.U8 32#usize)) (i : Std.U32) :
@@ -616,7 +616,7 @@ def fallback_keys_loop
     let i10 ← lift (UScalar.cast .U8 i9)
     let m4 ← alloc.vec.Vec.push m3 i10
     let s1 := alloc.vec.Vec.deref m4
-    let h ← jam_shuffleHasherInst.hash256 s1
+    let h ← jam_hashBlake2b256Inst.hash256 s1
     let i11 ← Array.index_usize h 0#usize
     let i12 ← lift (UScalar.cast .U32 i11)
     let i13 ← Array.index_usize h 1#usize
@@ -647,7 +647,7 @@ def fallback_keys_loop
         let a1 ← key_bs a
         alloc.vec.Vec.push out a1
     let i24 ← i + 1#u32
-    fallback_keys_loop jam_shuffleHasherInst epoch_len r k out1 i24
+    fallback_keys_loop jam_hashBlake2b256Inst epoch_len r k out1 i24
   else ok out
 partial_fixpoint
 
@@ -656,12 +656,12 @@ partial_fixpoint
     Visibility: public -/
 @[reducible]
 def fallback_keys
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (epoch_len : Std.U32) (r : Array Std.U8 32#usize)
   (k : Slice (Array Std.U8 336#usize)) :
   Result (alloc.vec.Vec (Array Std.U8 32#usize))
   := do
-  fallback_keys_loop jam_shuffleHasherInst epoch_len r k (alloc.vec.Vec.new
+  fallback_keys_loop jam_hashBlake2b256Inst epoch_len r k (alloc.vec.Vec.new
     (Array Std.U8 32#usize)) 0#u32
 
 /-- [jam_safrole::max_attempts]:
@@ -807,7 +807,7 @@ def epoch_keys
 /-- [jam_safrole::hash2]:
     Source: 'crates/jam-safrole/src/lib.rs', lines 438:0-440:1 -/
 def hash2
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
   Result (Array Std.U8 32#usize)
   := do
@@ -815,14 +815,14 @@ def hash2
   let s1 ← lift (Array.to_slice b)
   let v ← concat s s1
   let s2 := alloc.vec.Vec.deref v
-  jam_shuffleHasherInst.hash256 s2
+  jam_hashBlake2b256Inst.hash256 s2
 
 /-- [jam_safrole::safrole]:
     Source: 'crates/jam-safrole/src/lib.rs', lines 443:0-549:1
     Visibility: public -/
 def safrole
-  {H : Type _} {V : Type _} {R : Type _} (jam_shuffleHasherInst :
-  jam_shuffle.Hasher H) (BsVrfInst : BsVrf V) (BsRingInst : BsRing R)
+  {H : Type _} {V : Type _} {R : Type _} (jam_hashBlake2b256Inst :
+  jam_hash.Blake2b256 H) (BsVrfInst : BsVrf V) (BsRingInst : BsRing R)
   (params : Params) (s : SafroleState) (i : SafroleInput) :
   Result (core.result.Result (SafroleState × SafroleOutput) SafroleError)
   := do
@@ -847,7 +847,7 @@ def safrole
         ok (p, s.pending, s.active, root)
       else ok (s.pending, s.active, s.prev, s.ring_root)
     let a ← Array.index_usize s.eta 0#usize
-    let eta0 ← hash2 jam_shuffleHasherInst a i.entropy
+    let eta0 ← hash2 jam_hashBlake2b256Inst a i.entropy
     let (eta1, eta2, eta3) ←
       if e2 > e
       then
@@ -930,7 +930,7 @@ def safrole
                           do
                           let s11 := alloc.vec.Vec.deref active2
                           let v ←
-                            fallback_keys jam_shuffleHasherInst
+                            fallback_keys jam_hashBlake2b256Inst
                               params.epoch_len eta2 s11
                           ok (SealKeys.Keys v)
                     else
@@ -940,7 +940,7 @@ def safrole
                         do
                         let s11 := alloc.vec.Vec.deref active2
                         let v ←
-                          fallback_keys jam_shuffleHasherInst params.epoch_len
+                          fallback_keys jam_hashBlake2b256Inst params.epoch_len
                             eta2 s11
                         ok (SealKeys.Keys v)
                   else
@@ -950,7 +950,7 @@ def safrole
                       do
                       let s11 := alloc.vec.Vec.deref active2
                       let v ←
-                        fallback_keys jam_shuffleHasherInst params.epoch_len
+                        fallback_keys jam_hashBlake2b256Inst params.epoch_len
                           eta2 s11
                       ok (SealKeys.Keys v)
                 let epoch_mark ←

@@ -5,7 +5,7 @@
 //! entropy-source conditions.
 //!
 //! The errors and their order are jam-lean's. Cryptography is a parameter: Blake2b-256 through
-//! jam-shuffle's [`Hasher`], the Bandersnatch Thin VRF through [`BsVrf`] and the ring VRF through
+//! jam-hash's [`Blake2b256`], the Bandersnatch Thin VRF through [`BsVrf`] and the ring VRF through
 //! [`BsRing`].
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains, no `dyn`.
@@ -13,7 +13,7 @@
 #![forbid(unsafe_code)]
 
 use jam_codec::{EpochMark, Hash, Ticket, TicketProof, ValidatorKey, ValidatorKeys};
-use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 
 /// The Bandersnatch Thin VRF (GP Appendix G): verification and output.
 pub trait BsVrf {
@@ -345,7 +345,7 @@ pub fn outside_in(s: &[Ticket]) -> Vec<Ticket> {
 }
 
 /// $F(r, \mathbf{k})$, the fallback key sequence, for epochs of `epoch_len` slots.
-pub fn fallback_keys<H: Hasher>(epoch_len: u32, r: &Hash, k: &[ValidatorKey]) -> Vec<Hash> {
+pub fn fallback_keys<H: Blake2b256>(epoch_len: u32, r: &Hash, k: &[ValidatorKey]) -> Vec<Hash> {
     let mut out: Vec<Hash> = Vec::new();
     let mut i: u32 = 0;
     while i < epoch_len {
@@ -435,12 +435,12 @@ fn epoch_keys(k: &[ValidatorKey]) -> Vec<ValidatorKeys> {
 }
 
 /// $\mathcal{H}(a \frown b)$.
-fn hash2<H: Hasher>(a: &Hash, b: &Hash) -> Hash {
+fn hash2<H: Blake2b256>(a: &Hash, b: &Hash) -> Hash {
     H::hash256(&concat(a, b))
 }
 
 /// The Safrole transition (jam-lean `safrole`).
-pub fn safrole<H: Hasher, V: BsVrf, R: BsRing>(
+pub fn safrole<H: Blake2b256, V: BsVrf, R: BsRing>(
     params: &Params,
     s: SafroleState,
     i: &SafroleInput,

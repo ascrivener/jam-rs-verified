@@ -2,6 +2,7 @@
 -- [jam_codec]: type definitions
 module
 public import Aeneas
+public import Generated.JamCodec.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -210,5 +211,16 @@ structure EpochMark where
   entropy : Array Std.U8 32#usize
   tickets_entropy : Array Std.U8 32#usize
   validators : alloc.vec.Vec ValidatorKeys
+
+/-- [jam_codec::RecentBlock]
+    Source: 'crates/jam-codec/src/lib.rs', lines 682:0-688:1
+    Visibility: public -/
+structure RecentBlock where
+  header_hash : Array Std.U8 32#usize
+  state_root : Array Std.U8 32#usize
+  acc_root : Array Std.U8 32#usize
+  slot : Std.U32
+  reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
+    32#usize)
 
 end jam_codec

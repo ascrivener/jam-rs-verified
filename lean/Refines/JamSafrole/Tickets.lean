@@ -42,7 +42,7 @@ theorem X_ENTROPY_bytes : (X_ENTROPY.val.map fun b => UInt8.ofNat b.val) = JAM.X
   rw [bytes_def, hm1, hm, hs, hs1, ticketContext_eq, ← X_TICKET_bytes, alist_val]
   simp
 
-@[step] theorem hash2_spec {H : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+@[step] theorem hash2_spec {H : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (a b : Std.Array U8 32#usize) :
     hash2 hinst a b ⦃ r => alist r = JAM.blake (alist a ++ alist b) ⦄ := by
   unfold hash2

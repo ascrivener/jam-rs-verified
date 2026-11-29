@@ -90,7 +90,7 @@ theorem toNat_ofNat_u8 (x : U8) : (UInt8.ofNat x.val).toNat = x.val :=
 
 set_option maxHeartbeats 1000000 in
 /-- The fallback-key loop body: the hashed index and the key it picks. -/
-theorem fallback_keys_loop_spec {H : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+theorem fallback_keys_loop_spec {H : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (E : U32) (r : Std.Array U8 32#usize) (k : Slice (Std.Array U8 336#usize))
     (out : alloc.vec.Vec (Std.Array U8 32#usize)) (i : U32) (hi : i.val ≤ E.val)
     (hout : out.val.map alist = (List.range i.val).map (fbEntry (alist r) (k.val.map alist)))
@@ -206,7 +206,7 @@ termination_by E.val - i.val
 decreasing_by scalar_decr_tac
 
 /-- $F(r, \kappa')$. -/
-@[step] theorem fallback_keys_spec {H : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+@[step] theorem fallback_keys_spec {H : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (params : JAM.Params) (E : U32) (hE : params.epochLen = E.val) (r : Std.Array U8 32#usize)
     (k : Slice (Std.Array U8 336#usize)) :
     fallback_keys hinst E r k ⦃ x => x.val.map alist = JAM.fallbackKeys params (alist r) (k.val.map alist) ⦄ := by

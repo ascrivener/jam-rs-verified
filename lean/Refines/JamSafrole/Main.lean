@@ -1,4 +1,5 @@
 import Refines.JamSafrole.Parts
+import Refines.JamHash.Blake2b
 
 /-! # Safrole (`crates/jam-safrole`): the transition and the seal check
 
@@ -47,7 +48,7 @@ theorem cast_u64_u32 (x : U32) : (UScalar.cast .U64 x).val = x.val := by
 theorem ite_t {α : Type} {c : Prop} [Decidable c] {a b : α} (h : c) : ite c a b = a := by simp [h]
 theorem ite_f {α : Type} {c : Prop} [Decidable c] {a b : α} (h : ¬ c) : ite c a b = b := by simp [h]
 
-theorem safrole_spec {H V R : Type} (hinst : jam_shuffle.Hasher H) (vinst : BsVrf V) (rinst : BsRing R)
+theorem safrole_spec {H V R : Type} (hinst : jam_hash.Blake2b256 H) (vinst : BsVrf V) (rinst : BsRing R)
     (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
     (params : JAM.Params) (p : Params) (hp : ParamsAgree params p) (s : SafroleState) (i : SafroleInput) :
     safrole hinst vinst rinst p s i ⦃ r => result r = JAM.safrole params c (state s) (input i) ⦄ := by
@@ -473,15 +474,15 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
       subst hok
       exact tail _
 
-/-- The hypotheses of `safrole_spec` are satisfiable: with jam-lean's Blake2b (`Bridge.model`) and the
+/-- The hypotheses of `safrole_spec` are satisfiable: with jam-hash's proved Blake2b and the
     model ring instance computing `c`'s own primitives, for every crypto parameter `c` of the right
     shape (`BsShape`; `shapeWitness_shape` shows one exists). The model ring instance stands in until
     the proved Rust ring VRF lands; it shows the hypothesis consistent, not the ring correct. -/
 theorem safrole_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params) (p : Params)
     (hp : ParamsAgree params p) (s : SafroleState) (i : SafroleInput) :
-    safrole (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit) (modelVrf c) (modelRing c) p s i ⦃ r =>
+    safrole jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 (modelVrf c) (modelRing c) p s i ⦃ r =>
       result r = JAM.safrole params c (state s) (input i) ⦄ :=
-  safrole_spec _ _ _ hashRefines_model c (bsRingRefines_model c hc) params p hp s i
+  safrole_spec _ _ _ Refines.JamHash.Blake2b.blake2b_hashRefines c (bsRingRefines_model c hc) params p hp s i
 
 /-- The hypotheses of `seal_valid_spec` are satisfiable: the model VRF instance, for every crypto
     parameter of the right shape. -/
@@ -494,5 +495,15 @@ theorem seal_valid_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params)
       b = JAM.sealValid params c (sealKeys sk) (alist eta3) (alist author) h ⦄ :=
   seal_valid_spec _ c (bsVrfRefines_model c hc) params p hp sk eta3 author slot unsigned seal_sig vrf_sig h
     hs hu hss hvs
+
+/-- `safrole_spec` with Blake2b discharged by theorem: at jam-hash's proved `Blake2b`
+    (`Refines.JamHash.Blake2b.blake2b_hashRefines`), only the ring hypothesis and `ParamsAgree`
+    remain. -/
+theorem safrole_blake2b {V R : Type} (vinst : BsVrf V) (rinst : BsRing R) (c : JAM.Crypto)
+    (hR : BsRingRefines rinst c) (params : JAM.Params) (p : Params) (hp : ParamsAgree params p)
+    (s : SafroleState) (i : SafroleInput) :
+    safrole jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 vinst rinst p s i ⦃ r =>
+      result r = JAM.safrole params c (state s) (input i) ⦄ :=
+  safrole_spec _ _ _ Refines.JamHash.Blake2b.blake2b_hashRefines c hR params p hp s i
 
 end Refines.JamSafrole

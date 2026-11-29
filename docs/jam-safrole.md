@@ -15,7 +15,8 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
   - In jam-safrole: `SealKeys`, `SafroleState`, `SafroleInput`, `SafroleOutput`, `SafroleError`
     (jam-lean's seven names) and `Params` (E, Y, K).
 - **Crypto is a parameter.**
-  - Blake2b-256 comes through jam-shuffle's `Hasher`.
+  - Blake2b-256 comes through jam-hash's `Blake2b256`. The proved `jam_hash::Blake2b` discharges
+    `HashRefines` by theorem (`safrole_blake2b`); the tests and the difftest use it.
   - The Thin VRF (`bs_verify`, `bs_output`) comes through the trait `BsVrf`.
   - The ring VRF (`ring_root`, `ring_verify`, `ring_output`) comes through the trait `BsRing`.
   - `ring_root` returns a `Vec<u8>` because jam-lean's O returns `[]` for an undersized SRS. With
@@ -55,7 +56,8 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
     injective;
   - jam-codec's `ticket`, `ticketProof`, `validatorKeys` and `epochMark`.
 - **Does not prove:**
-  - the ring VRF and Blake2b themselves, which are hypotheses;
+  - the ring VRF, which is a hypothesis. Blake2b is a hypothesis of `safrole_spec`, discharged in
+    `safrole_blake2b` by jam-hash's proved instance;
   - that the offenders are ψ′_O, or that the entropy input is 𝒴(H_V). Both are block-import
     assembly.
 
@@ -68,6 +70,8 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
   - that the author key is κ′ at H_I.
 
 **Witnesses.**
+- `safrole_blake2b` applies `safrole_spec` at jam-hash's proved `Blake2b`, leaving only the ring
+  hypothesis and `ParamsAgree`.
 - `safrole_model` and `seal_valid_model` apply the theorems to model instances computing `c`'s own
   primitives (`Bridge.modelVrf`, `Bridge.modelRing`). They hold for every `c` of the right shape
   (`BsShape`: 32-octet outputs), and `shapeWitness_shape` exhibits one.

@@ -1,12 +1,6 @@
 use super::*;
 
-struct B;
-impl Hasher for B {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
+type B = jam_hash::Blake2b;
 
 /// A model VRF: a signature verifies unless its first octet is 0xff; its output is octets 1..33.
 struct V;

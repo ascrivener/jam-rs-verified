@@ -13,17 +13,10 @@ use jam_codec::{Hash, Ticket, TicketProof, ValidatorKey};
 use jam_safrole::{
     safrole, seal_valid, BsRing, BsVrf, Params, SafroleError, SafroleInput, SafroleState, SealKeys,
 };
-use jam_shuffle::Hasher;
 
 use crate::{hex, Lcg};
 
-struct Blake;
-impl Hasher for Blake {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
+type Blake = jam_hash::Blake2b;
 
 struct ToyVrf;
 impl BsVrf for ToyVrf {

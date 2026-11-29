@@ -28,6 +28,9 @@ def toyC : JAM.Crypto where
     ((proof.headD 0).toNat + (ctx.getLast?.getD 0).toNat + root.length + msg.length) % 7 != 0
   bsRingOut p := (p.drop 1).take 32
 
+/-- Blake2b-256 on the Lean side: jam-lean's own $\mathcal{H}$ (as in the account cases). -/
+def blakeInst : jam_hash.Blake2b256 Unit := ⟨DiffTest.JamAccount.blake2bInst.hash256⟩
+
 def okv {α : Type} (r : Result α) : Option α :=
   match r.match with
   | .ok v => some v
@@ -133,7 +136,7 @@ def runCase (ws : List String) : Option Bool :=
     let offV ← vec offL
     let i : SafroleInput := { slot := slotV, entropy := entV, tickets := tpsV, offenders := offV }
     let pool := prevK ++ activeK ++ pendingK ++ stagingK
-    let r ← okv (safrole DiffTest.JamAccount.blake2bInst (Bridge.modelVrf toyC) (Bridge.modelRing toyC) params s i)
+    let r ← okv (safrole blakeInst (Bridge.modelVrf toyC) (Bridge.modelRing toyC) params s i)
     let got := match r with
       | .Err err => s!"E{errIndex err}"
       | .Ok (s2, o) =>
