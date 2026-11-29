@@ -29,7 +29,9 @@ fn sext_examples() {
 fn sext_matches_reference() {
     let mut x: u64 = 7;
     for _ in 0..20_000 {
-        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        x = x
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         for n in 0..=10 {
             assert_eq!(sext(n, x), sext_ref(n, x), "n={n} x={x:#x}");
         }
@@ -71,4 +73,78 @@ fn read_le_and_imm() {
     assert_eq!(imm_at(&c, 0, 1, 2), 0x0201);
     let c = [0xffu8; 8];
     assert_eq!(read_le(&c, 0, 0, 8), u64::MAX);
+}
+
+mod decode {
+    use crate::instr::*;
+
+    fn dec(code: &[u8], mask: &[bool], i: usize) -> Option<Instr> {
+        decode(code, mask, i)
+    }
+
+    #[test]
+    fn three_reg() {
+        // add_32 r_A = 1, r_B = 2, r_D = 3
+        let r = dec(&[190, 0x21, 0x03], &[true, false, false], 0);
+        assert!(r == Some(Instr::ThreeReg(ThreeRegOp::Add32, 1, 2, 3)));
+    }
+
+    #[test]
+    fn register_indices_cap_at_12() {
+        let r = dec(&[100, 0xff], &[true, false], 0);
+        assert!(r == Some(Instr::TwoReg(TwoRegOp::MoveReg, 12, 12)));
+    }
+
+    #[test]
+    fn immediates_are_sign_extended() {
+        // load_imm r_A = 5, ℓ = 2, l_X = 1, ν_X = X_1(0xff)
+        let r = dec(&[51, 0x05, 0xff], &[true, false, false], 0);
+        assert!(r == Some(Instr::RegImm(RegImmOp::LoadImm, 5, u64::MAX)));
+        // load_imm_64 reads 8 octets without sign extension
+        let r = dec(&[20, 0x0c, 1, 2, 3, 4, 5, 6, 7, 0x88], &[true; 1], 0);
+        assert!(
+            r == Some(Instr::RegExtImm(
+                RegExtImmOp::LoadImm64,
+                12,
+                0x8807_0605_0403_0201
+            ))
+        );
+    }
+
+    #[test]
+    fn two_immediates() {
+        // store_imm_u8: ℓ = 3, l_X = 1, l_Y = min(4, 3 - 1 - 1) = 1
+        let r = dec(&[30, 0x01, 0x10, 0x20], &[true, false, false, false], 0);
+        assert!(r == Some(Instr::TwoImm(TwoImmOp::StoreImmU8, 0x10, 0x20)));
+    }
+
+    #[test]
+    fn offsets_are_relative_and_signed() {
+        // jump at ı = 2 with offset Z_1(0xfe) = -2
+        let r = dec(&[1, 1, 40, 0xfe], &[true, true, true, false], 2);
+        assert!(r == Some(Instr::OneOffset(OneOffsetOp::Jump, 0)));
+        let r = dec(&[40, 0x10], &[true, false], 0);
+        assert!(r == Some(Instr::OneOffset(OneOffsetOp::Jump, 16)));
+    }
+
+    #[test]
+    fn invalid_opcodes() {
+        for op in [3u8, 9, 11, 255] {
+            assert!(dec(&[op, 0, 0], &[true, false, false], 0).is_none());
+        }
+        // Past the end, ζ reads 0 = trap.
+        assert!(dec(&[], &[], 5) == Some(Instr::NoArgs(NoArgsOp::Trap)));
+    }
+
+    #[test]
+    fn every_valid_opcode_decodes() {
+        let mut n = 0;
+        for op in 0..=255u8 {
+            if format_of(op).is_some() {
+                assert!(dec(&[op, 0, 0, 0], &[true, false, false, false], 0).is_some());
+                n += 1;
+            }
+        }
+        assert_eq!(n, 139);
+    }
 }
