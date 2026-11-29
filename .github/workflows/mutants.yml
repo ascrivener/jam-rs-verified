@@ -10,14 +10,28 @@ on:
     - cron: "17 3 * * *"
 
 jobs:
+  crates:
+    name: list the crates under test
+    runs-on: ubuntu-latest
+    outputs:
+      crates: ${{ steps.list.outputs.crates }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        # Every crate under crates/ except the two test harnesses (they hold no code under proof).
+        run: |
+          crates=$(ls crates | grep -vx -e jam-vectors -e jam-difftest | jq -R . | jq -sc .)
+          echo "crates=$crates" >> "$GITHUB_OUTPUT"; echo "$crates"
+
   mutants:
     name: cargo mutants (${{ matrix.crate }})
+    needs: crates
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        crate: [jam-codec, jam-shuffle, jam-pvm]
+        crate: ${{ fromJSON(needs.crates.outputs.crates) }}
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the davxy codec vectors (pinned as in jam-lean)
