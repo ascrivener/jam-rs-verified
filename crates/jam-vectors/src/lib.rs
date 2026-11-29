@@ -18,6 +18,17 @@ pub fn codec_dir(chain: &str) -> PathBuf {
     root.join("codec").join(chain)
 }
 
+/// The directory of the STF vectors of suite `suite` (e.g. `authorizations`) for `chain`.
+pub fn stf_dir(suite: &str, chain: &str) -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../vendor/jam-test-vectors/stf");
+    assert!(
+        root.join(suite).is_dir(),
+        "test vectors missing: run scripts/fetch-vectors.sh ({})",
+        root.display()
+    );
+    root.join(suite).join(chain)
+}
+
 /// A JSON value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Json {
@@ -222,7 +233,7 @@ pub fn refine_context(j: &Json) -> RefineContext {
     }
 }
 
-fn arr(j: &Json) -> &[Json] {
+pub fn arr(j: &Json) -> &[Json] {
     match j {
         Json::Arr(xs) => xs,
         _ => panic!("not an array: {j:?}"),

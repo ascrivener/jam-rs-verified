@@ -45,7 +45,7 @@ pub fn range_readable(mem: &Memory, a: u64, n: u64) -> bool {
 /// is readable, and the empty blob otherwise.
 ///
 /// Refines `PVM.psiM`.
-pub fn psi_m<H: Host>(b: &[u8], i: usize, gas: u64, a: &[u8], host: &mut H) -> (u64, InvOutput) {
+pub fn psi_m<H: Host<Memory>>(b: &[u8], i: usize, gas: u64, a: &[u8], host: &mut H) -> (u64, InvOutput) {
     let (p, mut regs, mut mem) = match standard_init(b, a) {
         Some(t) => t,
         None => return (0, InvOutput::Panic),

@@ -52,6 +52,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-authorization"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+]
+
+[[package]]
 name = "jam-bandersnatch"
 version = "0.0.0"
 dependencies = [
@@ -75,6 +82,8 @@ name = "jam-difftest"
 version = "0.0.0"
 dependencies = [
  "blake2",
+ "jam-authorization",
+ "jam-bandersnatch",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
@@ -98,6 +107,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-recomp-rt"
+version = "0.0.0"
+dependencies = [
+ "jam-recomp-arm64",
+]
+
+[[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
@@ -115,6 +131,7 @@ dependencies = [
 name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
+ "jam-authorization",
  "jam-codec",
 ]
 

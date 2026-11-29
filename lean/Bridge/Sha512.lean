@@ -1,8 +1,8 @@
 import Bridge.Bytes
 import Spec.Sha512
-import Generated.JamBandersnatch.Types
+import Generated.JamCryptoField.Types
 
-/-! # Bandersnatch crate bridges and the SHA-512 parameter
+/-! # Octet arrays and the SHA-512 parameter
 
 * `abytes`: the octets of a fixed-size Aeneas `[u8; n]` array as jam-lean's `List UInt8` (octet by
   octet, as `Bridge.sbytes` does for slices); injective (`abytes_injective`).
@@ -48,6 +48,6 @@ theorem sha512Refines_model : Sha512Refines sha512Model := fun m =>
   ⟨_, rfl, by simp [abytes, Std.Array.make, map_toU8s]⟩
 
 /-- The model as a Rust trait instance. -/
-def sha512Inst : jam_bandersnatch.Sha512 Unit := ⟨sha512Model⟩
+def sha512Inst : jam_crypto_field.Sha512 Unit := ⟨sha512Model⟩
 
 end Bridge

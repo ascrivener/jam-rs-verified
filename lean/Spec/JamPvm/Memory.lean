@@ -205,4 +205,17 @@ theorem accessible_of_page (μ : Memory) (w : Bool) {a b : Nat} (h : a / 4096 = 
     accessible μ w a = accessible μ w b := by
   cases w <;> simp [accessible, readable_eq, writable_eq, h]
 
+/-- Setting the mode of one page inserts it into the page map, or erases it for $\emptyset$. -/
+theorem setPages_one (μ : Memory) (p : Nat) (acc : Option Access) :
+    μ.setPages p 1 acc =
+      { μ with pages := match acc with
+        | some a => μ.pages.insert p a
+        | none => μ.pages.erase p } := by
+  cases acc <;> simp [Memory.setPages]
+
+/-- One more page: setting `n + 1` pages from `first` is setting `n`, then page `first + n` alone. -/
+theorem setPages_succ_one (μ : Memory) (first n : Nat) (acc : Option Access) :
+    μ.setPages first (n + 1) acc = (μ.setPages first n acc).setPages (first + n) 1 acc := by
+  cases acc <;> simp [Memory.setPages, List.range_succ, List.foldl_append]
+
 end Spec.Pvm

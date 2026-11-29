@@ -709,22 +709,534 @@ def compile.push_insts
   := do
   compile.push_insts_loop code xs 0#usize
 
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 290:4-296:5
+    Visibility: public -/
+def encode.Imm12.new (v : Std.U32) : Result (Option encode.Imm12) := do
+  if v < 4096#u32
+  then let i ← lift (UScalar.cast .U16 v)
+       ok (some i)
+  else ok none
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 280:4-280:37
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm12.ZERO : encode.Imm12 := 0#u16
+
+/-- [jam_recomp_arm64::templates::misc::ctx_word]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 47:0-53:1
+    Visibility: public -/
+def templates.misc.ctx_word
+  (op : encode.LdStOp) (w : Std.U16) (rt : encode.Gpr) :
+  Result encode.Inst
+  := do
+  let i ← lift (UScalar.cast .U32 w)
+  let o ← encode.Imm12.new i
+  match o with
+  | none =>
+    ok (encode.Inst.LdStImm encode.Size.X op encode.Imm12.ZERO encode.Gpr.X23
+      rt)
+  | some x => ok (encode.Inst.LdStImm encode.Size.X op x encode.Gpr.X23 rt)
+
+/-- [jam_recomp_arm64::templates::misc::mov_wide]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 42:0-44:1
+    Visibility: public -/
+def templates.misc.mov_wide
+  (op : encode.MovOp) (hw : encode.Hw) (imm16 : Std.U16) (rd : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.MovWide encode.Sf.X op hw imm16 rd)
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 260:4-263:5
+    Visibility: public -/
+def encode.Imm6.lit (v : Std.U8) : Result encode.Imm6 := do
+  massert (v < 64#u8)
+  ok v
+
 /-- [jam_recomp_arm64::templates::misc::emit_stubs]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 44:0-51:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 161:0-216:1
     Visibility: public -/
 def templates.misc.emit_stubs
   (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
-  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
-  let v1 ← alloc.vec.Vec.push v encode.Inst.Nop
-  let v2 ← alloc.vec.Vec.push v1 encode.Inst.Nop
-  alloc.vec.Vec.push v2 encode.Inst.Nop
+  let i ← templates.misc.ctx_word encode.LdStOp.Ldr 3#u16 encode.Gpr.X19
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) i
+  let i1 ← templates.misc.ctx_word encode.LdStOp.Ldr 5#u16 encode.Gpr.X0
+  let v1 ← alloc.vec.Vec.push v i1
+  let i2 ← templates.misc.ctx_word encode.LdStOp.Ldr 6#u16 encode.Gpr.X1
+  let v2 ← alloc.vec.Vec.push v1 i2
+  let i3 ← templates.misc.ctx_word encode.LdStOp.Ldr 7#u16 encode.Gpr.X2
+  let v3 ← alloc.vec.Vec.push v2 i3
+  let i4 ← templates.misc.ctx_word encode.LdStOp.Ldr 8#u16 encode.Gpr.X3
+  let v4 ← alloc.vec.Vec.push v3 i4
+  let i5 ← templates.misc.ctx_word encode.LdStOp.Ldr 9#u16 encode.Gpr.X4
+  let v5 ← alloc.vec.Vec.push v4 i5
+  let i6 ← templates.misc.ctx_word encode.LdStOp.Ldr 10#u16 encode.Gpr.X5
+  let v6 ← alloc.vec.Vec.push v5 i6
+  let i7 ← templates.misc.ctx_word encode.LdStOp.Ldr 11#u16 encode.Gpr.X6
+  let v7 ← alloc.vec.Vec.push v6 i7
+  let i8 ← templates.misc.ctx_word encode.LdStOp.Ldr 12#u16 encode.Gpr.X7
+  let v8 ← alloc.vec.Vec.push v7 i8
+  let i9 ← templates.misc.ctx_word encode.LdStOp.Ldr 13#u16 encode.Gpr.X8
+  let v9 ← alloc.vec.Vec.push v8 i9
+  let i10 ← templates.misc.ctx_word encode.LdStOp.Ldr 14#u16 encode.Gpr.X9
+  let v10 ← alloc.vec.Vec.push v9 i10
+  let i11 ← templates.misc.ctx_word encode.LdStOp.Ldr 15#u16 encode.Gpr.X10
+  let v11 ← alloc.vec.Vec.push v10 i11
+  let i12 ← templates.misc.ctx_word encode.LdStOp.Ldr 16#u16 encode.Gpr.X11
+  let v12 ← alloc.vec.Vec.push v11 i12
+  let i13 ← templates.misc.ctx_word encode.LdStOp.Ldr 17#u16 encode.Gpr.X12
+  let v13 ← alloc.vec.Vec.push v12 i13
+  let i14 ← templates.misc.ctx_word encode.LdStOp.Ldr 18#u16 encode.Gpr.X16
+  let v14 ← alloc.vec.Vec.push v13 i14
+  let v15 ←
+    alloc.vec.Vec.push v14 (encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16)
+  let i15 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 2#u16 encode.Gpr.X13
+  let v16 ← alloc.vec.Vec.push v15 i15
+  let i16 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 0#u16 encode.Gpr.X14
+  let v17 ← alloc.vec.Vec.push v16 i16
+  let i17 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 0#u16 encode.Gpr.X15
+  let v18 ← alloc.vec.Vec.push v17 i17
+  let i18 ← templates.misc.ctx_word encode.LdStOp.Str 0#u16 encode.Gpr.X13
+  let v19 ← alloc.vec.Vec.push v18 i18
+  let i19 ← templates.misc.ctx_word encode.LdStOp.Str 1#u16 encode.Gpr.X14
+  let v20 ← alloc.vec.Vec.push v19 i19
+  let i20 ← templates.misc.ctx_word encode.LdStOp.Str 2#u16 encode.Gpr.X15
+  let v21 ← alloc.vec.Vec.push v20 i20
+  let i21 ← templates.misc.ctx_word encode.LdStOp.Str 3#u16 encode.Gpr.X19
+  let v22 ← alloc.vec.Vec.push v21 i21
+  let i22 ← encode.Imm6.lit 2#u8
+  let v23 ←
+    alloc.vec.Vec.push v22 (encode.Inst.LogicalReg encode.Sf.X
+      encode.LogicOp.Orr false encode.Shift.Lsr encode.Gpr.X13 i22
+      encode.Gpr.R31 encode.Gpr.X14)
+  let i23 ← templates.misc.ctx_word encode.LdStOp.Str 4#u16 encode.Gpr.X14
+  let v24 ← alloc.vec.Vec.push v23 i23
+  let i24 ← templates.misc.ctx_word encode.LdStOp.Str 5#u16 encode.Gpr.X0
+  let v25 ← alloc.vec.Vec.push v24 i24
+  let i25 ← templates.misc.ctx_word encode.LdStOp.Str 6#u16 encode.Gpr.X1
+  let v26 ← alloc.vec.Vec.push v25 i25
+  let i26 ← templates.misc.ctx_word encode.LdStOp.Str 7#u16 encode.Gpr.X2
+  let v27 ← alloc.vec.Vec.push v26 i26
+  let i27 ← templates.misc.ctx_word encode.LdStOp.Str 8#u16 encode.Gpr.X3
+  let v28 ← alloc.vec.Vec.push v27 i27
+  let i28 ← templates.misc.ctx_word encode.LdStOp.Str 9#u16 encode.Gpr.X4
+  let v29 ← alloc.vec.Vec.push v28 i28
+  let i29 ← templates.misc.ctx_word encode.LdStOp.Str 10#u16 encode.Gpr.X5
+  let v30 ← alloc.vec.Vec.push v29 i29
+  let i30 ← templates.misc.ctx_word encode.LdStOp.Str 11#u16 encode.Gpr.X6
+  let v31 ← alloc.vec.Vec.push v30 i30
+  let i31 ← templates.misc.ctx_word encode.LdStOp.Str 12#u16 encode.Gpr.X7
+  let v32 ← alloc.vec.Vec.push v31 i31
+  let i32 ← templates.misc.ctx_word encode.LdStOp.Str 13#u16 encode.Gpr.X8
+  let v33 ← alloc.vec.Vec.push v32 i32
+  let i33 ← templates.misc.ctx_word encode.LdStOp.Str 14#u16 encode.Gpr.X9
+  let v34 ← alloc.vec.Vec.push v33 i33
+  let i34 ← templates.misc.ctx_word encode.LdStOp.Str 15#u16 encode.Gpr.X10
+  let v35 ← alloc.vec.Vec.push v34 i34
+  let i35 ← templates.misc.ctx_word encode.LdStOp.Str 16#u16 encode.Gpr.X11
+  let v36 ← alloc.vec.Vec.push v35 i35
+  let i36 ← templates.misc.ctx_word encode.LdStOp.Str 17#u16 encode.Gpr.X12
+  let v37 ← alloc.vec.Vec.push v36 i36
+  alloc.vec.Vec.push v37 (encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X24)
+
+/-- [jam_recomp_arm64::templates::misc::stub_offsets]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 156:0-158:1
+    Visibility: public -/
+def templates.misc.stub_offsets : Result module.StubOffsets := do
+  ok { panic := 64#u64, exit := 76#u64, mem_slow := 0#u64, call := 0#u64 }
+
+/-- [jam_recomp_arm64::templates::misc::EXIT_LEN]
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 147:0-147:31
+    Visibility: public -/
+@[global_simps, irreducible]
+def templates.misc.EXIT_LEN : Std.Usize := 20#usize
+
+/-- [jam_recomp_arm64::templates::misc::PANIC_LEN]
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 145:0-145:31
+    Visibility: public -/
+@[global_simps, irreducible]
+def templates.misc.PANIC_LEN : Std.Usize := 3#usize
+
+/-- [jam_recomp_arm64::templates::misc::CALL_LEN]
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 143:0-143:31
+    Visibility: public -/
+@[global_simps, irreducible]
+def templates.misc.CALL_LEN : Std.Usize := 16#usize
+
+/-- [jam_recomp_arm64::templates::misc::stubs_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 150:0-152:1
+    Visibility: public -/
+def templates.misc.stubs_len : Result Std.Usize := do
+  let i ← templates.misc.CALL_LEN + templates.misc.PANIC_LEN
+  i + templates.misc.EXIT_LEN
+
+/-- [jam_recomp_arm64::templates::stub_offsets]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 72:0-75:1
+    Visibility: public -/
+def templates.stub_offsets : Result module.StubOffsets := do
+  let s ← templates.misc.stub_offsets
+  let i ← templates.misc.stubs_len
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← 4#u64 * i1
+  ok { s with mem_slow := i2 }
+
+/-- [jam_recomp_arm64::templates::mem::entry_width]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 564:0-575:1 -/
+def templates.mem.entry_width (j : Std.U32) : Result Std.U16 := do
+  let k ← j % 4#u32
+  if k = 0#u32
+  then ok 1#u16
+  else if k = 1#u32
+       then ok 2#u16
+       else if k = 2#u32
+            then ok 4#u16
+            else ok 8#u16
+
+/-- [jam_recomp_arm64::templates::mem::cbz_w]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 243:0-250:1 -/
+def templates.mem.cbz_w
+  (nonzero : Bool) (rt : encode.Gpr) (imm19 : encode.Imm19) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.Cbz encode.Sf.W nonzero imm19 rt)
+
+/-- [jam_recomp_arm64::templates::mem::ldst]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 230:0-240:1 -/
+def templates.mem.ldst
+  (size : encode.Size) (op : encode.LdStOp) (rt : encode.Gpr) (rn : encode.Gpr)
+  (rm : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.LdStReg size op rm encode.Extend.Lsl false rn rt)
+
+/-- [jam_recomp_arm64::templates::mem::orr]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 197:0-208:1 -/
+def templates.mem.orr
+  (rd : encode.Gpr) (rn : encode.Gpr) (rm : encode.Gpr) (shift : encode.Shift)
+  (k : encode.Imm6) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.LogicalReg encode.Sf.X encode.LogicOp.Orr false shift rm k rn
+    rd)
+
+/-- [jam_recomp_arm64::templates::mem::ZR]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 136:0-136:25 -/
+@[global_simps, irreducible]
+def templates.mem.ZR : encode.Gpr := encode.Gpr.R31
+
+/-- [jam_recomp_arm64::templates::mem::lsr_imm]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 211:0-213:1 -/
+def templates.mem.lsr_imm
+  (rd : encode.Gpr) (rm : encode.Gpr) (k : encode.Imm6) :
+  Result encode.Inst
+  := do
+  templates.mem.orr rd templates.mem.ZR rm encode.Shift.Lsr k
+
+/-- [jam_recomp_arm64::templates::mem::cmp_imm]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 184:0-194:1 -/
+def templates.mem.cmp_imm
+  (rn : encode.Gpr) (imm12 : encode.Imm12) (lsl12 : Bool) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.AddSubImm encode.Sf.X true true lsl12 imm12 rn
+    templates.mem.ZR)
+
+/-- [jam_recomp_arm64::templates::mem::PERM_BASE]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 138:0-138:32 -/
+@[global_simps, irreducible]
+def templates.mem.PERM_BASE : encode.Gpr := encode.Gpr.X21
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 284:4-287:5
+    Visibility: public -/
+def encode.Imm12.lit (v : Std.U16) : Result encode.Imm12 := do
+  massert (v < 4096#u16)
+  ok v
+
+/-- [jam_recomp_arm64::templates::mem::chk]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 548:0-561:1 -/
+def templates.mem.chk
+  (v : alloc.vec.Vec encode.Inst) (w : Bool) (src : encode.Gpr)
+  (off : encode.Imm19) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i ← encode.Imm6.lit 12#u8
+  let i1 ← templates.mem.lsr_imm encode.Gpr.X17 src i
+  let v1 ← alloc.vec.Vec.push v i1
+  let i2 ←
+    templates.mem.ldst encode.Size.B encode.LdStOp.Ldr encode.Gpr.X17
+      templates.mem.PERM_BASE encode.Gpr.X17
+  let v2 ← alloc.vec.Vec.push v1 i2
+  if w
+  then
+    let i3 ← encode.Imm12.lit 2#u16
+    let i4 ← templates.mem.cmp_imm encode.Gpr.X17 i3 false
+    let v3 ← alloc.vec.Vec.push v2 i4
+    alloc.vec.Vec.push v3 (encode.Inst.BCond encode.Cond.Ne off)
+  else
+    let i3 ← templates.mem.cbz_w false encode.Gpr.X17 off
+    alloc.vec.Vec.push v2 i3
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 332:4-335:5
+    Visibility: public -/
+def encode.Imm26.lit (v : Std.U32) : Result encode.Imm26 := do
+  massert (v < 67108864#u32)
+  ok v
+
+/-- [jam_recomp_arm64::templates::mem::off26]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 543:0-545:1 -/
+def templates.mem.off26
+  (fr : Std.U32) («to» : Std.U32) : Result encode.Imm26 := do
+  let i ← lift (core.num.U32.wrapping_sub «to» fr)
+  let i1 ← lift (i &&& 67108863#u32)
+  encode.Imm26.lit i1
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 308:4-311:5
+    Visibility: public -/
+def encode.Imm19.lit (v : Std.U32) : Result encode.Imm19 := do
+  massert (v < 524288#u32)
+  ok v
+
+/-- [jam_recomp_arm64::templates::mem::off19]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 538:0-540:1 -/
+def templates.mem.off19
+  (fr : Std.U32) («to» : Std.U32) : Result encode.Imm19 := do
+  let i ← lift (core.num.U32.wrapping_sub «to» fr)
+  let i1 ← lift (i &&& 524287#u32)
+  encode.Imm19.lit i1
+
+/-- [jam_recomp_arm64::templates::mem::b]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 252:0-254:1 -/
+def templates.mem.b (imm26 : encode.Imm26) : Result encode.Inst := do
+  ok (encode.Inst.B false imm26)
+
+/-- [jam_recomp_arm64::templates::mem::add_imm]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 171:0-181:1 -/
+def templates.mem.add_imm
+  (sf : encode.Sf) (sub : Bool) (rd : encode.Gpr) (rn : encode.Gpr)
+  (imm12 : encode.Imm12) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.AddSubImm sf sub false false imm12 rn rd)
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 256:4-256:35
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm6.ZERO : encode.Imm6 := 0#u8
+
+/-- [jam_recomp_arm64::templates::mem::add_reg]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 157:0-168:1 -/
+def templates.mem.add_reg
+  (sf : encode.Sf) (rd : encode.Gpr) (rn : encode.Gpr) (rm : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.AddSubReg sf false false encode.AddShift.Lsl rm
+    encode.Imm6.ZERO rn rd)
+
+/-- [jam_recomp_arm64::templates::mem::movw]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 146:0-154:1 -/
+def templates.mem.movw
+  (op : encode.MovOp) (hw : encode.Hw) (imm16 : Std.U16) (rd : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.MovWide encode.Sf.X op hw imm16 rd)
+
+/-- [jam_recomp_arm64::templates::mem::LINK]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 139:0-139:27 -/
+@[global_simps, irreducible]
+def templates.mem.LINK : encode.Gpr := encode.Gpr.X30
+
+/-- [jam_recomp_arm64::templates::mem::MEM_BASE]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 137:0-137:31 -/
+@[global_simps, irreducible]
+def templates.mem.MEM_BASE : encode.Gpr := encode.Gpr.X20
+
+/-- [jam_recomp_arm64::encode::imm19_offset]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1031:0-1038:1
+    Visibility: public -/
+def encode.imm19_offset
+  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm19) := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 3#u64)
+  if i = 0#u64
+  then
+    let i1 ← 1#u64 <<< 20#i32
+    let i2 ← lift (core.num.U64.wrapping_add d i1)
+    let i3 ← 1#u64 <<< 21#i32
+    if i2 < i3
+    then
+      let i4 ← d >>> 2#i32
+      let i5 ← lift (i4 &&& 524287#u64)
+      let i6 ← lift (UScalar.cast .U32 i5)
+      ok (some i6)
+    else ok none
+  else ok none
+
+/-- [jam_recomp_arm64::encode::imm26_offset]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1020:0-1027:1
+    Visibility: public -/
+def encode.imm26_offset
+  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm26) := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 3#u64)
+  if i = 0#u64
+  then
+    let i1 ← 1#u64 <<< 27#i32
+    let i2 ← lift (core.num.U64.wrapping_add d i1)
+    let i3 ← 1#u64 <<< 28#i32
+    if i2 < i3
+    then
+      let i4 ← d >>> 2#i32
+      let i5 ← lift (i4 &&& 67108863#u64)
+      let i6 ← lift (UScalar.cast .U32 i5)
+      ok (some i6)
+    else ok none
+  else ok none
+
+/-- [jam_recomp_arm64::templates::mem::emit_slow]: loop 0:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 590:4-596:5
+    Visibility: public -/
+@[rust_loop]
+def templates.mem.emit_slow_loop
+  (v : alloc.vec.Vec encode.Inst) (j : Std.U32) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  if j < 8#u32
+  then
+    let n ← templates.mem.entry_width j
+    let target ← if j < 4#u32
+                   then ok 16#u32
+                   else ok 31#u32
+    let i ←
+      templates.mem.movw encode.MovOp.Movz encode.Hw.H0 n encode.Gpr.X16
+    let v1 ← alloc.vec.Vec.push v i
+    let i1 ← 2#u32 * j
+    let i2 ← i1 + 1#u32
+    let i3 ← templates.mem.off26 i2 target
+    let i4 ← templates.mem.b i3
+    let v2 ← alloc.vec.Vec.push v1 i4
+    let j1 ← j + 1#u32
+    templates.mem.emit_slow_loop v2 j1
+  else ok v
+partial_fixpoint
 
 /-- [jam_recomp_arm64::templates::mem::emit_slow]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 26:0-30:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 580:0-649:1
     Visibility: public -/
 def templates.mem.emit_slow
   (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
-  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  let s ← templates.stub_offsets
+  let v ← templates.mem.emit_slow_loop (alloc.vec.Vec.new encode.Inst) 0#u32
+  let i ← templates.mem.off19 18#u32 50#u32
+  let v1 ← templates.mem.chk v false encode.Gpr.X13 i
+  let i1 ←
+    templates.mem.add_reg encode.Sf.W encode.Gpr.X17 encode.Gpr.X13
+      encode.Gpr.X16
+  let v2 ← alloc.vec.Vec.push v1 i1
+  let i2 ← encode.Imm12.lit 1#u16
+  let i3 ←
+    templates.mem.add_imm encode.Sf.W true encode.Gpr.X17 encode.Gpr.X17 i2
+  let v3 ← alloc.vec.Vec.push v2 i3
+  let i4 ← templates.mem.off19 23#u32 47#u32
+  let v4 ← templates.mem.chk v3 false encode.Gpr.X17 i4
+  let i5 ←
+    templates.mem.movw encode.MovOp.Movz encode.Hw.H0 0#u16 encode.Gpr.X15
+  let v5 ← alloc.vec.Vec.push v4 i5
+  let i6 ←
+    templates.mem.add_imm encode.Sf.W true encode.Gpr.X16 encode.Gpr.X16 i2
+  let v6 ← alloc.vec.Vec.push v5 i6
+  let v7 ← alloc.vec.Vec.push v6 i1
+  let i7 ←
+    templates.mem.ldst encode.Size.B encode.LdStOp.Ldr encode.Gpr.X17
+      templates.mem.MEM_BASE encode.Gpr.X17
+  let v8 ← alloc.vec.Vec.push v7 i7
+  let i8 ← encode.Imm6.lit 8#u8
+  let i9 ←
+    templates.mem.orr encode.Gpr.X15 encode.Gpr.X17 encode.Gpr.X15
+      encode.Shift.Lsl i8
+  let v9 ← alloc.vec.Vec.push v8 i9
+  let i10 ← templates.mem.off19 29#u32 25#u32
+  let i11 ← templates.mem.cbz_w true encode.Gpr.X16 i10
+  let v10 ← alloc.vec.Vec.push v9 i11
+  let v11 ←
+    alloc.vec.Vec.push v10 (encode.Inst.BrReg encode.BrOp.Ret
+      templates.mem.LINK)
+  let i12 ← templates.mem.off19 34#u32 50#u32
+  let v12 ← templates.mem.chk v11 true encode.Gpr.X13 i12
+  let v13 ← alloc.vec.Vec.push v12 i1
+  let i13 ←
+    templates.mem.add_imm encode.Sf.W true encode.Gpr.X17 encode.Gpr.X17 i2
+  let v14 ← alloc.vec.Vec.push v13 i13
+  let i14 ← templates.mem.off19 40#u32 47#u32
+  let v15 ← templates.mem.chk v14 true encode.Gpr.X17 i14
+  let i15 ←
+    templates.mem.ldst encode.Size.B encode.LdStOp.Str encode.Gpr.X15
+      templates.mem.MEM_BASE encode.Gpr.X13
+  let v16 ← alloc.vec.Vec.push v15 i15
+  let i16 ←
+    templates.mem.add_imm encode.Sf.W false encode.Gpr.X13 encode.Gpr.X13 i2
+  let v17 ← alloc.vec.Vec.push v16 i16
+  let i17 ← templates.mem.lsr_imm encode.Gpr.X15 encode.Gpr.X15 i8
+  let v18 ← alloc.vec.Vec.push v17 i17
+  let i18 ←
+    templates.mem.add_imm encode.Sf.W true encode.Gpr.X16 encode.Gpr.X16 i2
+  let v19 ← alloc.vec.Vec.push v18 i18
+  let i19 ← templates.mem.off19 45#u32 41#u32
+  let i20 ← templates.mem.cbz_w true encode.Gpr.X16 i19
+  let v20 ← alloc.vec.Vec.push v19 i20
+  let v21 ←
+    alloc.vec.Vec.push v20 (encode.Inst.BrReg encode.BrOp.Ret
+      templates.mem.LINK)
+  let v22 ← alloc.vec.Vec.push v21 i1
+  let i21 ←
+    templates.mem.add_imm encode.Sf.W true encode.Gpr.X17 encode.Gpr.X17 i2
+  let v23 ← alloc.vec.Vec.push v22 i21
+  let i22 ← templates.mem.off26 49#u32 51#u32
+  let i23 ← templates.mem.b i22
+  let v24 ← alloc.vec.Vec.push v23 i23
+  let i24 ←
+    templates.mem.lsr_imm encode.Gpr.X17 encode.Gpr.X13 encode.Imm6.ZERO
+  let v25 ← alloc.vec.Vec.push v24 i24
+  let i25 ← encode.Imm6.lit 12#u8
+  let i26 ← templates.mem.lsr_imm encode.Gpr.X17 encode.Gpr.X17 i25
+  let v26 ← alloc.vec.Vec.push v25 i26
+  let i27 ←
+    templates.mem.orr encode.Gpr.X17 templates.mem.ZR encode.Gpr.X17
+      encode.Shift.Lsl i25
+  let v27 ← alloc.vec.Vec.push v26 i27
+  let i28 ← encode.Imm12.lit 16#u16
+  let i29 ← templates.mem.cmp_imm encode.Gpr.X17 i28 true
+  let v28 ← alloc.vec.Vec.push v27 i29
+  let i30 ← 4#u64 * 54#u64
+  let i31 ← lift (core.num.U64.wrapping_add s.mem_slow i30)
+  let o ← encode.imm19_offset i31 s.panic
+  let v29 ←
+    match o with
+    | none => alloc.vec.Vec.push v28 encode.Inst.Nop
+    | some imm19 =>
+      alloc.vec.Vec.push v28 (encode.Inst.BCond encode.Cond.Lo imm19)
+  let i32 ←
+    templates.mem.movw encode.MovOp.Movz encode.Hw.H0 4#u16 encode.Gpr.X13
+  let v30 ← alloc.vec.Vec.push v29 i32
+  let i33 ←
+    templates.mem.lsr_imm encode.Gpr.X15 encode.Gpr.X14 encode.Imm6.ZERO
+  let v31 ← alloc.vec.Vec.push v30 i33
+  let i34 ←
+    templates.mem.lsr_imm encode.Gpr.X14 encode.Gpr.X17 encode.Imm6.ZERO
+  let v32 ← alloc.vec.Vec.push v31 i34
+  let i35 ← 4#u64 * 58#u64
+  let i36 ← lift (core.num.U64.wrapping_add s.mem_slow i35)
+  let o1 ← encode.imm26_offset i36 s.exit
+  match o1 with
+  | none => alloc.vec.Vec.push v32 encode.Inst.Nop
+  | some imm26 => let i37 ← templates.mem.b imm26
+                  alloc.vec.Vec.push v32 i37
 
 /-- [jam_recomp_arm64::templates::emit_stubs]: loop 0:
     Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 82:4-85:5
@@ -756,30 +1268,8 @@ def templates.emit_stubs
   let w ← templates.mem.emit_slow near
   templates.emit_stubs_loop v w 0#usize
 
-/-- [jam_recomp_arm64::templates::misc::stub_offsets]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 39:0-41:1
-    Visibility: public -/
-def templates.misc.stub_offsets : Result module.StubOffsets := do
-  ok { panic := 0#u64, exit := 4#u64, mem_slow := 0#u64, call := 12#u64 }
-
-/-- [jam_recomp_arm64::templates::misc::stubs_len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 33:0-35:1
-    Visibility: public -/
-def templates.misc.stubs_len : Result Std.Usize := do
-  ok 4#usize
-
-/-- [jam_recomp_arm64::templates::stub_offsets]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 72:0-75:1
-    Visibility: public -/
-def templates.stub_offsets : Result module.StubOffsets := do
-  let s ← templates.misc.stub_offsets
-  let i ← templates.misc.stubs_len
-  let i1 ← lift (UScalar.cast .U64 i)
-  let i2 ← 4#u64 * i1
-  ok { s with mem_slow := i2 }
-
 /-- [jam_recomp_arm64::compile::stubs_only]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 50:0-55:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 50:0-61:1
     Visibility: public -/
 def compile.stubs_only : Result module.Module := do
   let xs ← templates.emit_stubs true
@@ -795,10 +1285,10 @@ def compile.stubs_only : Result module.Module := do
     }
 
 /-- [jam_recomp_arm64::templates::mem::slow_len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 21:0-23:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 533:0-535:1
     Visibility: public -/
 def templates.mem.slow_len : Result Std.Usize := do
-  ok 1#usize
+  ok 59#usize
 
 /-- [jam_recomp_arm64::templates::stubs_len]:
     Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 67:0-69:1
@@ -808,11 +1298,21 @@ def templates.stubs_len : Result Std.Usize := do
   let i1 ← templates.mem.slow_len
   i + i1
 
-/-- [jam_recomp_arm64::templates::misc::charge_len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 21:0-23:1
+/-- [jam_recomp_arm64::templates::misc::jump_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 65:0-71:1
     Visibility: public -/
-def templates.misc.charge_len (_near : Bool) : Result Std.Usize := do
-  ok 1#usize
+def templates.misc.jump_len (near : Bool) : Result Std.Usize := do
+  if near
+  then ok 1#usize
+  else ok 7#usize
+
+/-- [jam_recomp_arm64::templates::misc::charge_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 90:0-92:1
+    Visibility: public -/
+def templates.misc.charge_len (near : Bool) : Result Std.Usize := do
+  let i ← templates.misc.jump_len near
+  let i1 ← 2#usize * i
+  11#usize + i1
 
 /-- [jam_recomp_arm64::templates::charge_len]:
     Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 56:0-58:1
@@ -858,25 +1358,360 @@ def templates.group (ins : jam_pvm.instr.Instr) : Result Std.U8 := do
     | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok 0#u8
 
 /-- [jam_recomp_arm64::templates::misc::len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 9:0-11:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 30:0-32:1
     Visibility: public -/
 def templates.misc.len
   (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
   ok 1#usize
 
+/-- [jam_recomp_arm64::templates::mem::fix_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 328:0-334:1 -/
+def templates.mem.fix_len (a : templates.mem.Acc) : Result Std.Usize := do
+  match a.kind with
+  | templates.mem.AccKind.Load _ b => if b
+                                      then ok 2#usize
+                                      else ok 1#usize
+  | templates.mem.AccKind.StoreReg _ => ok 0#usize
+  | templates.mem.AccKind.StoreImm _ => ok 0#usize
+
+/-- [jam_recomp_arm64::templates::mem::call_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 320:0-326:1 -/
+def templates.mem.call_len (near : Bool) : Result Std.Usize := do
+  if near
+  then ok 1#usize
+  else ok 8#usize
+
+/-- [jam_recomp_arm64::templates::mem::arg_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 313:0-318:1 -/
+def templates.mem.arg_len (a : templates.mem.Acc) : Result Std.Usize := do
+  match a.kind with
+  | templates.mem.AccKind.Load _ _ => ok 0#usize
+  | templates.mem.AccKind.StoreReg _ => ok 1#usize
+  | templates.mem.AccKind.StoreImm _ => ok 0#usize
+
+/-- [jam_recomp_arm64::templates::mem::slow_part_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 342:0-344:1 -/
+def templates.mem.slow_part_len
+  (near : Bool) (a : templates.mem.Acc) : Result Std.Usize := do
+  let i ← templates.mem.arg_len a
+  let i1 ← 2#usize + i
+  let i2 ← templates.mem.call_len near
+  let i3 ← i1 + i2
+  let i4 ← templates.mem.fix_len a
+  i3 + i4
+
+/-- [jam_recomp_arm64::templates::mem::acc_w]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 49:0-54:1
+    Visibility: public -/
+def templates.mem.acc_w (a : templates.mem.Acc) : Result Bool := do
+  match a.kind with
+  | templates.mem.AccKind.Load _ _ => ok false
+  | templates.mem.AccKind.StoreReg _ => ok true
+  | templates.mem.AccKind.StoreImm _ => ok true
+
+/-- [jam_recomp_arm64::templates::mem::perm_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 305:0-311:1 -/
+def templates.mem.perm_len (a : templates.mem.Acc) : Result Std.Usize := do
+  let b ← templates.mem.acc_w a
+  if b
+  then ok 4#usize
+  else ok 3#usize
+
+/-- [jam_recomp_arm64::templates::mem::check_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 297:0-303:1 -/
+def templates.mem.check_len (a : templates.mem.Acc) : Result Std.Usize := do
+  if a.n = 1#usize
+  then ok 0#usize
+  else ok 4#usize
+
+/-- [jam_recomp_arm64::templates::mem::addr_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 290:0-295:1 -/
+def templates.mem.addr_len (a : templates.mem.Acc) : Result Std.Usize := do
+  match a.base with
+  | none => ok 2#usize
+  | some _ => ok 3#usize
+
+/-- [jam_recomp_arm64::templates::mem::val_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 283:0-288:1 -/
+def templates.mem.val_len (a : templates.mem.Acc) : Result Std.Usize := do
+  match a.kind with
+  | templates.mem.AccKind.Load _ _ => ok 0#usize
+  | templates.mem.AccKind.StoreReg _ => ok 0#usize
+  | templates.mem.AccKind.StoreImm _ => ok 4#usize
+
+/-- [jam_recomp_arm64::templates::mem::fast_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 337:0-339:1 -/
+def templates.mem.fast_len (a : templates.mem.Acc) : Result Std.Usize := do
+  let i ← templates.mem.val_len a
+  let i1 ← templates.mem.addr_len a
+  let i2 ← i + i1
+  let i3 ← templates.mem.check_len a
+  let i4 ← i2 + i3
+  let i5 ← templates.mem.perm_len a
+  let i6 ← i4 + i5
+  i6 + 2#usize
+
+/-- [jam_recomp_arm64::templates::mem::len_acc]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 356:0-358:1
+    Visibility: public -/
+def templates.mem.len_acc
+  (a : templates.mem.Acc) (near : Bool) : Result Std.Usize := do
+  let i ← templates.mem.fast_len a
+  let i1 ← templates.mem.slow_part_len near a
+  i + i1
+
+/-- [jam_recomp_arm64::templates::mem::mk]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 74:0-76:1 -/
+def templates.mem.mk
+  (base : Option jam_pvm.instr.Reg) (off : Std.U64) (n : Std.Usize)
+  (kind : templates.mem.AccKind) :
+  Result (Option templates.mem.Acc)
+  := do
+  ok (some { base, off, n, kind })
+
+/-- [jam_recomp_arm64::templates::mem::reg_two_imm_width]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 65:0-72:1 -/
+def templates.mem.reg_two_imm_width
+  (op : jam_pvm.instr.RegTwoImmOp) : Result Std.Usize := do
+  match op with
+  | jam_pvm.instr.RegTwoImmOp.StoreImmIndU8 => ok 1#usize
+  | jam_pvm.instr.RegTwoImmOp.StoreImmIndU16 => ok 2#usize
+  | jam_pvm.instr.RegTwoImmOp.StoreImmIndU32 => ok 4#usize
+  | jam_pvm.instr.RegTwoImmOp.StoreImmIndU64 => ok 8#usize
+
+/-- [jam_recomp_arm64::templates::mem::two_imm_width]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 56:0-63:1 -/
+def templates.mem.two_imm_width
+  (op : jam_pvm.instr.TwoImmOp) : Result Std.Usize := do
+  match op with
+  | jam_pvm.instr.TwoImmOp.StoreImmU8 => ok 1#usize
+  | jam_pvm.instr.TwoImmOp.StoreImmU16 => ok 2#usize
+  | jam_pvm.instr.TwoImmOp.StoreImmU32 => ok 4#usize
+  | jam_pvm.instr.TwoImmOp.StoreImmU64 => ok 8#usize
+
+/-- [jam_recomp_arm64::templates::mem::acc_of]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 79:0-115:1
+    Visibility: public -/
+def templates.mem.acc_of
+  (ins : jam_pvm.instr.Instr) : Result (Option templates.mem.Acc) := do
+  match ins with
+  | jam_pvm.instr.Instr.NoArgs _ => ok none
+  | jam_pvm.instr.Instr.OneImm _ _ => ok none
+  | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoImm op x y =>
+    let i ← templates.mem.two_imm_width op
+    templates.mem.mk none x i (templates.mem.AccKind.StoreImm y)
+  | jam_pvm.instr.Instr.OneOffset _ _ => ok none
+  | jam_pvm.instr.Instr.RegImm op a x =>
+    match op with
+    | jam_pvm.instr.RegImmOp.JumpInd => ok none
+    | jam_pvm.instr.RegImmOp.LoadImm => ok none
+    | jam_pvm.instr.RegImmOp.LoadU8 =>
+      templates.mem.mk none x 1#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.RegImmOp.LoadI8 =>
+      templates.mem.mk none x 1#usize (templates.mem.AccKind.Load a true)
+    | jam_pvm.instr.RegImmOp.LoadU16 =>
+      templates.mem.mk none x 2#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.RegImmOp.LoadI16 =>
+      templates.mem.mk none x 2#usize (templates.mem.AccKind.Load a true)
+    | jam_pvm.instr.RegImmOp.LoadU32 =>
+      templates.mem.mk none x 4#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.RegImmOp.LoadI32 =>
+      templates.mem.mk none x 4#usize (templates.mem.AccKind.Load a true)
+    | jam_pvm.instr.RegImmOp.LoadU64 =>
+      templates.mem.mk none x 8#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.RegImmOp.StoreU8 =>
+      templates.mem.mk none x 1#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.RegImmOp.StoreU16 =>
+      templates.mem.mk none x 2#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.RegImmOp.StoreU32 =>
+      templates.mem.mk none x 4#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.RegImmOp.StoreU64 =>
+      templates.mem.mk none x 8#usize (templates.mem.AccKind.StoreReg a)
+  | jam_pvm.instr.Instr.RegTwoImm op a x y =>
+    let i ← templates.mem.reg_two_imm_width op
+    templates.mem.mk (some a) x i (templates.mem.AccKind.StoreImm y)
+  | jam_pvm.instr.Instr.RegImmOffset _ _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoReg _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoRegImm op a b x =>
+    match op with
+    | jam_pvm.instr.TwoRegImmOp.StoreIndU8 =>
+      templates.mem.mk (some b) x 1#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.TwoRegImmOp.StoreIndU16 =>
+      templates.mem.mk (some b) x 2#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.TwoRegImmOp.StoreIndU32 =>
+      templates.mem.mk (some b) x 4#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.TwoRegImmOp.StoreIndU64 =>
+      templates.mem.mk (some b) x 8#usize (templates.mem.AccKind.StoreReg a)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndU8 =>
+      templates.mem.mk (some b) x 1#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndI8 =>
+      templates.mem.mk (some b) x 1#usize (templates.mem.AccKind.Load a true)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndU16 =>
+      templates.mem.mk (some b) x 2#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndI16 =>
+      templates.mem.mk (some b) x 2#usize (templates.mem.AccKind.Load a true)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndU32 =>
+      templates.mem.mk (some b) x 4#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndI32 =>
+      templates.mem.mk (some b) x 4#usize (templates.mem.AccKind.Load a true)
+    | jam_pvm.instr.TwoRegImmOp.LoadIndU64 =>
+      templates.mem.mk (some b) x 8#usize (templates.mem.AccKind.Load a false)
+    | jam_pvm.instr.TwoRegImmOp.AddImm32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.AndImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.XorImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.OrImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.MulImm32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.SetLtUImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.SetLtSImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloLImm32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloRImm32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.SharRImm32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.NegAddImm32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.SetGtUImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.SetGtSImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloLImmAlt32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloRImmAlt32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.SharRImmAlt32 => ok none
+    | jam_pvm.instr.TwoRegImmOp.CmovIzImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.CmovNzImm => ok none
+    | jam_pvm.instr.TwoRegImmOp.AddImm64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.MulImm64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloLImm64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloRImm64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.SharRImm64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.NegAddImm64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloLImmAlt64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.ShloRImmAlt64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.SharRImmAlt64 => ok none
+    | jam_pvm.instr.TwoRegImmOp.RotR64Imm => ok none
+    | jam_pvm.instr.TwoRegImmOp.RotR64ImmAlt => ok none
+    | jam_pvm.instr.TwoRegImmOp.RotR32Imm => ok none
+    | jam_pvm.instr.TwoRegImmOp.RotR32ImmAlt => ok none
+  | jam_pvm.instr.Instr.TwoRegOffset _ _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok none
+
 /-- [jam_recomp_arm64::templates::mem::len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 9:0-11:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 348:0-353:1
     Visibility: public -/
 def templates.mem.len
-  (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
-  ok 1#usize
+  (ins : jam_pvm.instr.Instr) (near : Bool) : Result Std.Usize := do
+  let o ← templates.mem.acc_of ins
+  match o with
+  | none => ok 1#usize
+  | some a => templates.mem.len_acc a near
+
+/-- [jam_recomp_arm64::templates::control::DJUMP_BODY]
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 63:0-63:33
+    Visibility: public -/
+@[global_simps, irreducible]
+def templates.control.DJUMP_BODY : Std.Usize := 17#usize
+
+/-- [jam_recomp_arm64::templates::control::jump_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 45:0-51:1
+    Visibility: public -/
+def templates.control.jump_len (near : Bool) : Result Std.Usize := do
+  if near
+  then ok 1#usize
+  else ok 7#usize
+
+/-- [jam_recomp_arm64::templates::control::branch2_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 54:0-60:1
+    Visibility: public -/
+def templates.control.branch2_len (near : Bool) : Result Std.Usize := do
+  if near
+  then ok 2#usize
+  else
+    let i ← templates.control.jump_len false
+    let i1 ← 2#usize * i
+    1#usize + i1
 
 /-- [jam_recomp_arm64::templates::control::len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 9:0-11:1
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 67:0-86:1
     Visibility: public -/
 def templates.control.len
-  (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
-  ok 1#usize
+  (ins : jam_pvm.instr.Instr) (near : Bool) : Result Std.Usize := do
+  match ins with
+  | jam_pvm.instr.Instr.NoArgs op =>
+    match op with
+    | jam_pvm.instr.NoArgsOp.Trap => templates.control.jump_len near
+    | jam_pvm.instr.NoArgsOp.Fallthrough => templates.control.jump_len near
+    | jam_pvm.instr.NoArgsOp.Unlikely => ok 1#usize
+  | jam_pvm.instr.Instr.OneImm _ _ =>
+    let i ← templates.control.jump_len near
+    9#usize + i
+  | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok 1#usize
+  | jam_pvm.instr.Instr.TwoImm _ _ _ => ok 1#usize
+  | jam_pvm.instr.Instr.OneOffset _ _ => templates.control.jump_len near
+  | jam_pvm.instr.Instr.RegImm rio _ _ =>
+    match rio with
+    | jam_pvm.instr.RegImmOp.JumpInd =>
+      let i ← 3#usize + templates.control.DJUMP_BODY
+      let i1 ← i + 3#usize
+      let i2 ← templates.control.jump_len near
+      let i3 ← 2#usize * i2
+      i1 + i3
+    | jam_pvm.instr.RegImmOp.LoadImm => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadU8 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadI8 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadU16 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadI16 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadU32 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadI32 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.LoadU64 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.StoreU8 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.StoreU16 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.StoreU32 => ok 1#usize
+    | jam_pvm.instr.RegImmOp.StoreU64 => ok 1#usize
+  | jam_pvm.instr.Instr.RegTwoImm _ _ _ _ => ok 1#usize
+  | jam_pvm.instr.Instr.RegImmOffset op _ _ _ =>
+    match op with
+    | jam_pvm.instr.RegImmOffsetOp.LoadImmJump =>
+      let i ← templates.control.jump_len near
+      4#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchEqImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchNeImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchLtUImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchLeUImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchGeUImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchGtUImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchLtSImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchLeSImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchGeSImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+    | jam_pvm.instr.RegImmOffsetOp.BranchGtSImm =>
+      let i ← templates.control.branch2_len near
+      5#usize + i
+  | jam_pvm.instr.Instr.TwoReg _ _ _ => ok 1#usize
+  | jam_pvm.instr.Instr.TwoRegImm _ _ _ _ => ok 1#usize
+  | jam_pvm.instr.Instr.TwoRegOffset _ _ _ _ =>
+    let i ← templates.control.branch2_len near
+    1#usize + i
+  | jam_pvm.instr.Instr.TwoRegTwoImm _ _ _ _ _ =>
+    let i ← 7#usize + templates.control.DJUMP_BODY
+    let i1 ← i + 3#usize
+    let i2 ← templates.control.jump_len near
+    let i3 ← 2#usize * i2
+    i1 + i3
+  | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok 1#usize
 
 /-- [jam_recomp_arm64::templates::alu::imm_map]:
     Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 298:0-333:1
@@ -1011,11 +1846,6 @@ def templates.alu.shiftv
   Result encode.Inst
   := do
   ok (encode.Inst.ShiftV sf op rm rn rd)
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::ZERO]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 256:4-256:35
-    Visibility: public -/
-@[global_simps, irreducible] def encode.Imm6.ZERO : encode.Imm6 := 0#u8
 
 /-- [jam_recomp_arm64::templates::alu::logic]:
     Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 49:0-51:1 -/
@@ -1613,7 +2443,7 @@ def templates.len
   | _ => templates.misc.len ins near
 
 /-- [jam_recomp_arm64::compile::layout]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 80:4-97:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 86:4-103:5
     Visibility: public -/
 @[rust_loop]
 def compile.layout_loop0
@@ -1656,7 +2486,7 @@ def compile.layout_loop0
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::layout]: loop 1:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 99:4-107:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 105:4-113:5
     Visibility: public -/
 @[rust_loop]
 def compile.layout_loop1
@@ -1687,7 +2517,7 @@ def compile.layout_loop1
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::layout]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 72:0-109:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 78:0-119:1
     Visibility: public -/
 def compile.layout
   (prog : jam_pvm.program.Program) (near : Bool) : Result compile.Layout := do
@@ -1707,7 +2537,7 @@ def compile.layout
   ok { entry_l, entry_c, size := off2 }
 
 /-- [jam_recomp_arm64::compile::entry]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 112:0-122:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 122:0-132:1
     Visibility: public -/
 def compile.entry
   (lay : compile.Layout) (ch : Bool) (j : Std.Usize) (panic1 : Std.U64) :
@@ -1726,7 +2556,7 @@ def compile.entry
   else ok panic1
 
 /-- [jam_recomp_arm64::compile::resolve]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-150:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 149:0-160:1
     Visibility: public -/
 def compile.resolve
   (prog : jam_pvm.program.Program) (i : Std.Usize) (ins : jam_pvm.instr.Instr)
@@ -1795,7 +2625,7 @@ def compile.resolve
   | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok none
 
 /-- [jam_recomp_arm64::compile::static_target]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 127:0-135:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 137:0-145:1
     Visibility: public -/
 def compile.static_target
   (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
@@ -1815,26 +2645,68 @@ def compile.static_target
     | jam_pvm.exec.Status.Fault _ => ok panic1
     | jam_pvm.exec.Status.Host _ => ok panic1
 
-/-- [jam_recomp_arm64::templates::misc::emit_charge]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 26:0-30:1
+/-- [jam_recomp_arm64::compile::instr_ctx]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 163:0-183:1
     Visibility: public -/
-def templates.misc.emit_charge
-  (_cost : Std.U64) (_cx : module.EmitCtx) :
-  Result (alloc.vec.Vec encode.Inst)
+def compile.instr_ctx
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
+  (ins : jam_pvm.instr.Instr) (near : Bool) (stubs : module.StubOffsets) :
+  Result module.EmitCtx
   := do
-  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  let i1 ← Slice.index_usize prog.code i
+  let term ← jam_pvm.terminator.is_terminator i1
+  let nx ← jam_pvm.control.next prog i
+  let i2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+      lay.entry_l i
+  let i3 ← compile.entry lay (¬ term) nx stubs.panic
+  let i4 ← compile.static_target prog lay i ins stubs.panic
+  let i5 ← lift (UScalar.cast .U32 i)
+  let i6 := Slice.len prog.jump_table
+  let i7 ← lift (UScalar.cast .U64 i6)
+  ok
+    {
+      «at» := i2,
+      cont := i3,
+      target := i4,
+      i := i5,
+      term,
+      near,
+      stubs,
+      djump_len := i7
+    }
 
-/-- [jam_recomp_arm64::templates::emit_charge]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 62:0-64:1
+/-- [jam_recomp_arm64::compile::charge_ctx]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 188:0-205:1
     Visibility: public -/
-def templates.emit_charge
-  (cost : Std.U64) (cx : module.EmitCtx) :
-  Result (alloc.vec.Vec encode.Inst)
+def compile.charge_ctx
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (j : Std.Usize)
+  (near : Bool) (stubs : module.StubOffsets) :
+  Result module.EmitCtx
   := do
-  templates.misc.emit_charge cost cx
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+      lay.entry_c j
+  let i1 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+      lay.entry_l j
+  let i2 ← lift (UScalar.cast .U32 j)
+  let i3 := Slice.len prog.jump_table
+  let i4 ← lift (UScalar.cast .U64 i3)
+  ok
+    {
+      «at» := i,
+      cont := i1,
+      target := 0#u64,
+      i := i2,
+      term := false,
+      near,
+      stubs,
+      djump_len := i4
+    }
 
 /-- [jam_recomp_arm64::templates::misc::emit]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 14:0-18:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 35:0-39:1
     Visibility: public -/
 def templates.misc.emit
   (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
@@ -1842,23 +2714,983 @@ def templates.misc.emit
   := do
   alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
 
+/-- [jam_recomp_arm64::templates::mem::gpr]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 118:0-134:1 -/
+def templates.mem.gpr (r : jam_pvm.instr.Reg) : Result encode.Gpr := do
+  match r with
+  | jam_pvm.instr.Reg.R0 => ok encode.Gpr.X0
+  | jam_pvm.instr.Reg.R1 => ok encode.Gpr.X1
+  | jam_pvm.instr.Reg.R2 => ok encode.Gpr.X2
+  | jam_pvm.instr.Reg.R3 => ok encode.Gpr.X3
+  | jam_pvm.instr.Reg.R4 => ok encode.Gpr.X4
+  | jam_pvm.instr.Reg.R5 => ok encode.Gpr.X5
+  | jam_pvm.instr.Reg.R6 => ok encode.Gpr.X6
+  | jam_pvm.instr.Reg.R7 => ok encode.Gpr.X7
+  | jam_pvm.instr.Reg.R8 => ok encode.Gpr.X8
+  | jam_pvm.instr.Reg.R9 => ok encode.Gpr.X9
+  | jam_pvm.instr.Reg.R10 => ok encode.Gpr.X10
+  | jam_pvm.instr.Reg.R11 => ok encode.Gpr.X11
+  | jam_pvm.instr.Reg.R12 => ok encode.Gpr.X12
+
+/-- [jam_recomp_arm64::templates::mem::fix_code]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 496:0-506:1 -/
+def templates.mem.fix_code
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  match a.kind with
+  | templates.mem.AccKind.Load d b =>
+    if b
+    then
+      let i ← 8#usize * a.n
+      let i1 ← 64#usize - i
+      let i2 ← lift (UScalar.cast .U8 i1)
+      let k ← encode.Imm6.lit i2
+      let g ← templates.mem.gpr d
+      let i3 ←
+        templates.mem.orr g templates.mem.ZR encode.Gpr.X15 encode.Shift.Lsl k
+      let v1 ← alloc.vec.Vec.push v i3
+      let i4 ← templates.mem.orr g templates.mem.ZR g encode.Shift.Asr k
+      alloc.vec.Vec.push v1 i4
+    else
+      let g ← templates.mem.gpr d
+      let i ← templates.mem.lsr_imm g encode.Gpr.X15 encode.Imm6.ZERO
+      alloc.vec.Vec.push v i
+  | templates.mem.AccKind.StoreReg _ => ok v
+  | templates.mem.AccKind.StoreImm _ => ok v
+
+/-- [jam_recomp_arm64::templates::mem::chunk]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 142:0-144:1 -/
+def templates.mem.chunk (v : Std.U64) (k : Std.U32) : Result Std.U16 := do
+  let i ← 16#u32 * k
+  let i1 ← v >>> i
+  let i2 ← lift (i1 &&& 65535#u64)
+  ok (UScalar.cast .U16 i2)
+
+/-- [jam_recomp_arm64::templates::mem::slow_head]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 487:0-493:1 -/
+def templates.mem.slow_head
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) (i : Std.U32) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← templates.mem.chunk i1 0#u32
+  let i3 ←
+    templates.mem.movw encode.MovOp.Movz encode.Hw.H0 i2 encode.Gpr.X14
+  let v1 ← alloc.vec.Vec.push v i3
+  let i4 ← lift (UScalar.cast .U64 i)
+  let i5 ← templates.mem.chunk i4 1#u32
+  let i6 ←
+    templates.mem.movw encode.MovOp.Movk encode.Hw.H1 i5 encode.Gpr.X14
+  let v2 ← alloc.vec.Vec.push v1 i6
+  match a.kind with
+  | templates.mem.AccKind.Load _ _ => ok v2
+  | templates.mem.AccKind.StoreReg r =>
+    let g ← templates.mem.gpr r
+    let i7 ← templates.mem.lsr_imm encode.Gpr.X15 g encode.Imm6.ZERO
+    alloc.vec.Vec.push v2 i7
+  | templates.mem.AccKind.StoreImm _ => ok v2
+
+/-- [jam_recomp_arm64::templates::mem::size_of]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 257:0-264:1 -/
+def templates.mem.size_of (n : Std.Usize) : Result encode.Size := do
+  match n.val with
+  | 1 => ok encode.Size.B
+  | 2 => ok encode.Size.H
+  | 4 => ok encode.Size.W
+  | _ => ok encode.Size.X
+
+/-- [jam_recomp_arm64::templates::mem::access_code]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 475:0-484:1 -/
+def templates.mem.access_code
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) (skip : Std.U32) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let size ← templates.mem.size_of a.n
+  let v1 ←
+    match a.kind with
+    | templates.mem.AccKind.Load d b =>
+      if b
+      then
+        do
+        let g ← templates.mem.gpr d
+        let i ←
+          templates.mem.ldst size encode.LdStOp.Ldrs g templates.mem.MEM_BASE
+            encode.Gpr.X13
+        alloc.vec.Vec.push v i
+      else
+        do
+        let g ← templates.mem.gpr d
+        let i ←
+          templates.mem.ldst size encode.LdStOp.Ldr g templates.mem.MEM_BASE
+            encode.Gpr.X13
+        alloc.vec.Vec.push v i
+    | templates.mem.AccKind.StoreReg r =>
+      do
+      let g ← templates.mem.gpr r
+      let i ←
+        templates.mem.ldst size encode.LdStOp.Str g templates.mem.MEM_BASE
+          encode.Gpr.X13
+      alloc.vec.Vec.push v i
+    | templates.mem.AccKind.StoreImm _ =>
+      do
+      let i ←
+        templates.mem.ldst size encode.LdStOp.Str encode.Gpr.X15
+          templates.mem.MEM_BASE encode.Gpr.X13
+      alloc.vec.Vec.push v i
+  let i ← encode.Imm26.lit skip
+  let i1 ← templates.mem.b i
+  alloc.vec.Vec.push v1 i1
+
+/-- [jam_recomp_arm64::templates::mem::perm_code]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 459:0-472:1 -/
+def templates.mem.perm_code
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) (delta : Std.U32) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let dq ← encode.Imm19.lit delta
+  let i ← encode.Imm6.lit 12#u8
+  let i1 ← templates.mem.lsr_imm encode.Gpr.X14 encode.Gpr.X13 i
+  let v1 ← alloc.vec.Vec.push v i1
+  let i2 ←
+    templates.mem.ldst encode.Size.B encode.LdStOp.Ldr encode.Gpr.X14
+      templates.mem.PERM_BASE encode.Gpr.X14
+  let v2 ← alloc.vec.Vec.push v1 i2
+  let b ← templates.mem.acc_w a
+  if b
+  then
+    let i3 ← encode.Imm12.lit 2#u16
+    let i4 ← templates.mem.cmp_imm encode.Gpr.X14 i3 false
+    let v3 ← alloc.vec.Vec.push v2 i4
+    alloc.vec.Vec.push v3 (encode.Inst.BCond encode.Cond.Ne dq)
+  else
+    let i3 ← templates.mem.cbz_w false encode.Gpr.X14 dq
+    alloc.vec.Vec.push v2 i3
+
+/-- [jam_recomp_arm64::templates::mem::eor]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 216:0-227:1 -/
+def templates.mem.eor
+  (rd : encode.Gpr) (rn : encode.Gpr) (rm : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.LogicalReg encode.Sf.X encode.LogicOp.Eor false
+    encode.Shift.Lsl rm encode.Imm6.ZERO rn rd)
+
+/-- [jam_recomp_arm64::templates::mem::check_code]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 440:0-456:1 -/
+def templates.mem.check_code
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) (delta : Std.U32) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  if a.n != 1#usize
+  then
+    let i ← a.n - 1#usize
+    let i1 ← lift (UScalar.cast .U16 i)
+    let i2 ← encode.Imm12.lit i1
+    let i3 ←
+      templates.mem.add_imm encode.Sf.X false encode.Gpr.X14 encode.Gpr.X13 i2
+    let v1 ← alloc.vec.Vec.push v i3
+    let i4 ← templates.mem.eor encode.Gpr.X14 encode.Gpr.X14 encode.Gpr.X13
+    let v2 ← alloc.vec.Vec.push v1 i4
+    let i5 ← encode.Imm12.lit 1#u16
+    let i6 ← templates.mem.cmp_imm encode.Gpr.X14 i5 true
+    let v3 ← alloc.vec.Vec.push v2 i6
+    let i7 ← encode.Imm19.lit delta
+    alloc.vec.Vec.push v3 (encode.Inst.BCond encode.Cond.Hs i7)
+  else ok v
+
+/-- [jam_recomp_arm64::templates::mem::addr_code]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 425:0-437:1 -/
+def templates.mem.addr_code
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  match a.base with
+  | none =>
+    let i ← templates.mem.chunk a.off 0#u32
+    let i1 ←
+      templates.mem.movw encode.MovOp.Movz encode.Hw.H0 i encode.Gpr.X13
+    let v1 ← alloc.vec.Vec.push v i1
+    let i2 ← templates.mem.chunk a.off 1#u32
+    let i3 ←
+      templates.mem.movw encode.MovOp.Movk encode.Hw.H1 i2 encode.Gpr.X13
+    alloc.vec.Vec.push v1 i3
+  | some r =>
+    let i ← templates.mem.chunk a.off 0#u32
+    let i1 ←
+      templates.mem.movw encode.MovOp.Movz encode.Hw.H0 i encode.Gpr.X14
+    let v1 ← alloc.vec.Vec.push v i1
+    let i2 ← templates.mem.chunk a.off 1#u32
+    let i3 ←
+      templates.mem.movw encode.MovOp.Movk encode.Hw.H1 i2 encode.Gpr.X14
+    let v2 ← alloc.vec.Vec.push v1 i3
+    let g ← templates.mem.gpr r
+    let i4 ←
+      templates.mem.add_reg encode.Sf.W encode.Gpr.X13 g encode.Gpr.X14
+    alloc.vec.Vec.push v2 i4
+
+/-- [jam_recomp_arm64::templates::mem::val_code]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 415:0-422:1 -/
+def templates.mem.val_code
+  (v : alloc.vec.Vec encode.Inst) (a : templates.mem.Acc) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  match a.kind with
+  | templates.mem.AccKind.Load _ _ => ok v
+  | templates.mem.AccKind.StoreReg _ => ok v
+  | templates.mem.AccKind.StoreImm x =>
+    let i ← templates.mem.chunk x 0#u32
+    let i1 ←
+      templates.mem.movw encode.MovOp.Movz encode.Hw.H0 i encode.Gpr.X15
+    let v1 ← alloc.vec.Vec.push v i1
+    let i2 ← templates.mem.chunk x 1#u32
+    let i3 ←
+      templates.mem.movw encode.MovOp.Movk encode.Hw.H1 i2 encode.Gpr.X15
+    let v2 ← alloc.vec.Vec.push v1 i3
+    let i4 ← templates.mem.chunk x 2#u32
+    let i5 ←
+      templates.mem.movw encode.MovOp.Movk encode.Hw.H2 i4 encode.Gpr.X15
+    let v3 ← alloc.vec.Vec.push v2 i5
+    let i6 ← templates.mem.chunk x 3#u32
+    let i7 ←
+      templates.mem.movw encode.MovOp.Movk encode.Hw.H3 i6 encode.Gpr.X15
+    alloc.vec.Vec.push v3 i7
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:4-304:37
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm19.ZERO : encode.Imm19 := 0#u32
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 232:4-232:35
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm2.ZERO : encode.Imm2 := 0#u8
+
+/-- [jam_recomp_arm64::templates::mem::far_jump]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 364:0-381:1 -/
+def templates.mem.far_jump
+  (v : alloc.vec.Vec encode.Inst) («from» : Std.U64) («to» : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let v1 ←
+    alloc.vec.Vec.push v (encode.Inst.Adr false encode.Imm2.ZERO
+      encode.Imm19.ZERO encode.Gpr.X16)
+  let i ← templates.mem.chunk d 0#u32
+  let i1 ← templates.mem.movw encode.MovOp.Movz encode.Hw.H0 i encode.Gpr.X17
+  let v2 ← alloc.vec.Vec.push v1 i1
+  let i2 ← templates.mem.chunk d 1#u32
+  let i3 ←
+    templates.mem.movw encode.MovOp.Movk encode.Hw.H1 i2 encode.Gpr.X17
+  let v3 ← alloc.vec.Vec.push v2 i3
+  let i4 ← templates.mem.chunk d 2#u32
+  let i5 ←
+    templates.mem.movw encode.MovOp.Movk encode.Hw.H2 i4 encode.Gpr.X17
+  let v4 ← alloc.vec.Vec.push v3 i5
+  let i6 ← templates.mem.chunk d 3#u32
+  let i7 ←
+    templates.mem.movw encode.MovOp.Movk encode.Hw.H3 i6 encode.Gpr.X17
+  let v5 ← alloc.vec.Vec.push v4 i7
+  let i8 ←
+    templates.mem.add_reg encode.Sf.X encode.Gpr.X16 encode.Gpr.X16
+      encode.Gpr.X17
+  let v6 ← alloc.vec.Vec.push v5 i8
+  alloc.vec.Vec.push v6 (encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16)
+
+/-- [jam_recomp_arm64::templates::mem::call]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 385:0-400:1 -/
+def templates.mem.call
+  (v : alloc.vec.Vec encode.Inst) (near : Bool) («from» : Std.U64)
+  («to» : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  if near
+  then
+    let o ← encode.imm26_offset «from» «to»
+    match o with
+    | none => alloc.vec.Vec.push v encode.Inst.Nop
+    | some imm26 => alloc.vec.Vec.push v (encode.Inst.B true imm26)
+  else
+    let i ← encode.Imm19.lit 8#u32
+    let v1 ←
+      alloc.vec.Vec.push v (encode.Inst.Adr false encode.Imm2.ZERO i
+        templates.mem.LINK)
+    let i1 ← lift (core.num.U64.wrapping_add «from» 4#u64)
+    templates.mem.far_jump v1 i1 «to»
+
+/-- [jam_recomp_arm64::templates::mem::slow_index]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 267:0-279:1
+    Visibility: public -/
+def templates.mem.slow_index (n : Std.Usize) (w : Bool) : Result Std.U64 := do
+  let j ←
+    match n.val with
+    | 1 => ok 0#u64
+    | 2 => ok 1#u64
+    | 4 => ok 2#u64
+    | _ => ok 3#u64
+  if w
+  then j + 4#u64
+  else ok j
+
+/-- [jam_recomp_arm64::templates::mem::emit_acc]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 510:0-528:1
+    Visibility: public -/
+def templates.mem.emit_acc
+  (a : templates.mem.Acc) (near : Bool) («at» : Std.U64) (i : Std.U32)
+  (mem_slow : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i1 ← templates.mem.val_len a
+  let i2 ← templates.mem.addr_len a
+  let p ← i1 + i2
+  let c ← templates.mem.check_len a
+  let q ← templates.mem.perm_len a
+  let f ← templates.mem.fast_len a
+  let v ← templates.mem.val_code (alloc.vec.Vec.new encode.Inst) a
+  let v1 ← templates.mem.addr_code v a
+  let i3 ← p + c
+  let i4 ← i3 - 1#usize
+  let i5 ← f - i4
+  let i6 ← lift (UScalar.cast .U32 i5)
+  let v2 ← templates.mem.check_code v1 a i6
+  let i7 ← i3 + q
+  let i8 ← i7 - 1#usize
+  let i9 ← f - i8
+  let i10 ← lift (UScalar.cast .U32 i9)
+  let v3 ← templates.mem.perm_code v2 a i10
+  let i11 ← templates.mem.slow_part_len near a
+  let i12 ← i11 + 1#usize
+  let i13 ← lift (UScalar.cast .U32 i12)
+  let v4 ← templates.mem.access_code v3 a i13
+  let v5 ← templates.mem.slow_head v4 a i
+  let i14 ← f + 2#usize
+  let i15 ← templates.mem.arg_len a
+  let i16 ← i14 + i15
+  let i17 ← lift (UScalar.cast .U64 i16)
+  let i18 ← 4#u64 * i17
+  let call_at ← lift (core.num.U64.wrapping_add «at» i18)
+  let b ← templates.mem.acc_w a
+  let i19 ← templates.mem.slow_index a.n b
+  let i20 ← 8#u64 * i19
+  let entry ← lift (core.num.U64.wrapping_add mem_slow i20)
+  let v6 ← templates.mem.call v5 near call_at entry
+  templates.mem.fix_code v6 a
+
 /-- [jam_recomp_arm64::templates::mem::emit]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 14:0-18:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 403:0-412:1
     Visibility: public -/
 def templates.mem.emit
-  (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
+  (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) :
   Result (alloc.vec.Vec encode.Inst)
   := do
-  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  let o ← templates.mem.acc_of ins
+  match o with
+  | none => alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | some a => templates.mem.emit_acc a cx.near cx.at cx.i cx.stubs.mem_slow
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 338:4-344:5
+    Visibility: public -/
+def encode.Imm26.new (v : Std.U32) : Result (Option encode.Imm26) := do
+  if v < 67108864#u32
+  then ok (some v)
+  else ok none
+
+/-- [jam_recomp_arm64::templates::control::b_to]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 126:0-132:1
+    Visibility: public -/
+def templates.control.b_to
+  («from» : Std.U64) («to» : Std.U64) : Result encode.Inst := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← d >>> 2#i32
+  let i1 ← lift (i &&& 67108863#u64)
+  let i2 ← lift (UScalar.cast .U32 i1)
+  let o ← encode.Imm26.new i2
+  match o with
+  | none => ok encode.Inst.Nop
+  | some imm26 => ok (encode.Inst.B false imm26)
+
+/-- [jam_recomp_arm64::encode::jump_far]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1125:1
+    Visibility: public -/
+def encode.jump_far
+  («from» : Std.U64) («to» : Std.U64) :
+  Result (Array encode.Inst 7#usize)
+  := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 65535#u64)
+  let i1 ← lift (UScalar.cast .U16 i)
+  let i2 ← d >>> 16#i32
+  let i3 ← lift (i2 &&& 65535#u64)
+  let i4 ← lift (UScalar.cast .U16 i3)
+  let i5 ← d >>> 32#i32
+  let i6 ← lift (i5 &&& 65535#u64)
+  let i7 ← lift (UScalar.cast .U16 i6)
+  let i8 ← d >>> 48#i32
+  let i9 ← lift (i8 &&& 65535#u64)
+  let i10 ← lift (UScalar.cast .U16 i9)
+  ok
+    (Array.make 7#usize [
+      encode.Inst.Adr false 0#u8 0#u32 encode.Gpr.X16, encode.Inst.MovWide
+      encode.Sf.X encode.MovOp.Movz encode.Hw.H0 i1 encode.Gpr.X17,
+      encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk encode.Hw.H1 i4
+      encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk
+      encode.Hw.H2 i7 encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X
+      encode.MovOp.Movk encode.Hw.H3 i10 encode.Gpr.X17, encode.Inst.AddSubReg
+      encode.Sf.X false false encode.AddShift.Lsl encode.Gpr.X17 0#u8
+      encode.Gpr.X16 encode.Gpr.X16, encode.Inst.BrReg encode.BrOp.Br
+      encode.Gpr.X16
+      ])
+
+/-- [jam_recomp_arm64::templates::control::jump_to]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 148:0-161:1
+    Visibility: public -/
+def templates.control.jump_to
+  (v : alloc.vec.Vec encode.Inst) (near : Bool) («from» : Std.U64)
+  («to» : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  if near
+  then let i ← templates.control.b_to «from» «to»
+       alloc.vec.Vec.push v i
+  else
+    let xs ← encode.jump_far «from» «to»
+    let i ← Array.index_usize xs 0#usize
+    let v1 ← alloc.vec.Vec.push v i
+    let i1 ← Array.index_usize xs 1#usize
+    let v2 ← alloc.vec.Vec.push v1 i1
+    let i2 ← Array.index_usize xs 2#usize
+    let v3 ← alloc.vec.Vec.push v2 i2
+    let i3 ← Array.index_usize xs 3#usize
+    let v4 ← alloc.vec.Vec.push v3 i3
+    let i4 ← Array.index_usize xs 4#usize
+    let v5 ← alloc.vec.Vec.push v4 i4
+    let i5 ← Array.index_usize xs 5#usize
+    let v6 ← alloc.vec.Vec.push v5 i5
+    let i6 ← Array.index_usize xs 6#usize
+    alloc.vec.Vec.push v6 i6
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 314:4-320:5
+    Visibility: public -/
+def encode.Imm19.new (v : Std.U32) : Result (Option encode.Imm19) := do
+  if v < 524288#u32
+  then ok (some v)
+  else ok none
+
+/-- [jam_recomp_arm64::templates::control::bcond_words]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 135:0-140:1
+    Visibility: public -/
+def templates.control.bcond_words
+  (cond : encode.Cond) (words : Std.U64) : Result encode.Inst := do
+  let i ← lift (words &&& 524287#u64)
+  let i1 ← lift (UScalar.cast .U32 i)
+  let o ← encode.Imm19.new i1
+  match o with
+  | none => ok encode.Inst.Nop
+  | some imm19 => ok (encode.Inst.BCond cond imm19)
+
+/-- [jam_recomp_arm64::templates::control::orr_shift]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 112:0-123:1
+    Visibility: public -/
+def templates.control.orr_shift
+  (shift : encode.Shift) (rd : encode.Gpr) (rm : encode.Gpr) (sh : Std.U8) :
+  Result encode.Inst
+  := do
+  let i ← encode.Imm6.lit sh
+  ok (encode.Inst.LogicalReg encode.Sf.X encode.LogicOp.Orr false shift rm i
+    encode.Gpr.R31 rd)
+
+/-- [jam_recomp_arm64::templates::control::add_sub_reg]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 102:0-104:1
+    Visibility: public -/
+def templates.control.add_sub_reg
+  (sf : encode.Sf) (sub : Bool) (setflags : Bool) (rm : encode.Gpr)
+  (rn : encode.Gpr) (rd : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.AddSubReg sf sub setflags encode.AddShift.Lsl rm
+    encode.Imm6.ZERO rn rd)
+
+/-- [jam_recomp_arm64::templates::control::cmp]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 107:0-109:1
+    Visibility: public -/
+def templates.control.cmp
+  (rn : encode.Gpr) (rm : encode.Gpr) : Result encode.Inst := do
+  templates.control.add_sub_reg encode.Sf.X true true rm rn encode.Gpr.R31
+
+/-- [jam_recomp_arm64::templates::control::mov_wide]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 89:0-91:1
+    Visibility: public -/
+def templates.control.mov_wide
+  (op : encode.MovOp) (hw : encode.Hw) (imm16 : Std.U16) (rd : encode.Gpr) :
+  Result encode.Inst
+  := do
+  ok (encode.Inst.MovWide encode.Sf.X op hw imm16 rd)
+
+/-- [jam_recomp_arm64::templates::control::mov_const]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 94:0-99:1
+    Visibility: public -/
+def templates.control.mov_const
+  (v : alloc.vec.Vec encode.Inst) (rd : encode.Gpr) (x : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i ← lift (x &&& 65535#u64)
+  let i1 ← lift (UScalar.cast .U16 i)
+  let i2 ← templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 i1 rd
+  let v1 ← alloc.vec.Vec.push v i2
+  let i3 ← x >>> 16#i32
+  let i4 ← lift (i3 &&& 65535#u64)
+  let i5 ← lift (UScalar.cast .U16 i4)
+  let i6 ← templates.control.mov_wide encode.MovOp.Movk encode.Hw.H1 i5 rd
+  let v2 ← alloc.vec.Vec.push v1 i6
+  let i7 ← x >>> 32#i32
+  let i8 ← lift (i7 &&& 65535#u64)
+  let i9 ← lift (UScalar.cast .U16 i8)
+  let i10 ← templates.control.mov_wide encode.MovOp.Movk encode.Hw.H2 i9 rd
+  let v3 ← alloc.vec.Vec.push v2 i10
+  let i11 ← x >>> 48#i32
+  let i12 ← lift (i11 &&& 65535#u64)
+  let i13 ← lift (UScalar.cast .U16 i12)
+  let i14 ← templates.control.mov_wide encode.MovOp.Movk encode.Hw.H3 i13 rd
+  alloc.vec.Vec.push v3 i14
+
+/-- [jam_recomp_arm64::templates::control::emit_djump]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 240:0-292:1
+    Visibility: public -/
+def templates.control.emit_djump
+  (v : alloc.vec.Vec encode.Inst) (cx : module.EmitCtx) (r : encode.Gpr)
+  (y : Std.U64) (pre : Bool) (a : encode.Gpr) (x : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i ← lift (y &&& 65535#u64)
+  let i1 ← lift (UScalar.cast .U16 i)
+  let i2 ←
+    templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 i1 encode.Gpr.X14
+  let v1 ← alloc.vec.Vec.push v i2
+  let i3 ← y >>> 16#i32
+  let i4 ← lift (i3 &&& 65535#u64)
+  let i5 ← lift (UScalar.cast .U16 i4)
+  let i6 ←
+    templates.control.mov_wide encode.MovOp.Movk encode.Hw.H1 i5 encode.Gpr.X14
+  let v2 ← alloc.vec.Vec.push v1 i6
+  let i7 ←
+    templates.control.add_sub_reg encode.Sf.W false false encode.Gpr.X14 r
+      encode.Gpr.X13
+  let v3 ← alloc.vec.Vec.push v2 i7
+  let v4 ← if pre
+             then templates.control.mov_const v3 a x
+             else ok v3
+  let i8 := alloc.vec.Vec.len v4
+  let h ← lift (UScalar.cast .U64 i8)
+  let i9 ← lift (UScalar.cast .U64 templates.control.DJUMP_BODY)
+  let halt_at ← h + i9
+  let i10 ← halt_at + 3#u64
+  let i11 ← templates.control.jump_len cx.near
+  let i12 ← lift (UScalar.cast .U64 i11)
+  let panic_at ← i10 + i12
+  let i13 ←
+    templates.control.mov_wide encode.MovOp.Movz encode.Hw.H1 65535#u16
+      encode.Gpr.X14
+  let v5 ← alloc.vec.Vec.push v4 i13
+  let i14 ← templates.control.cmp encode.Gpr.X13 encode.Gpr.X14
+  let v6 ← alloc.vec.Vec.push v5 i14
+  let i15 ← h + 2#u64
+  let i16 ← halt_at - i15
+  let i17 ← templates.control.bcond_words encode.Cond.Eq i16
+  let v7 ← alloc.vec.Vec.push v6 i17
+  let i18 ←
+    templates.control.orr_shift encode.Shift.Lsr encode.Gpr.X14 encode.Gpr.X13
+      1#u8
+  let v8 ← alloc.vec.Vec.push v7 i18
+  let i19 ←
+    templates.control.add_sub_reg encode.Sf.X false false encode.Gpr.X14
+      encode.Gpr.X14 encode.Gpr.X15
+  let v9 ← alloc.vec.Vec.push v8 i19
+  let i20 ← templates.control.cmp encode.Gpr.X13 encode.Gpr.X15
+  let v10 ← alloc.vec.Vec.push v9 i20
+  let i21 ← h + 6#u64
+  let i22 ← panic_at - i21
+  let i23 ← templates.control.bcond_words encode.Cond.Ne i22
+  let v11 ← alloc.vec.Vec.push v10 i23
+  let i24 ← encode.Imm12.lit 1#u16
+  let v12 ←
+    alloc.vec.Vec.push v11 (encode.Inst.AddSubImm encode.Sf.X true false false
+      i24 encode.Gpr.X14 encode.Gpr.X14)
+  let v13 ← templates.control.mov_const v12 encode.Gpr.X15 cx.djump_len
+  let i25 ← templates.control.cmp encode.Gpr.X14 encode.Gpr.X15
+  let v14 ← alloc.vec.Vec.push v13 i25
+  let i26 ← h + 13#u64
+  let i27 ← panic_at - i26
+  let i28 ← templates.control.bcond_words encode.Cond.Hs i27
+  let v15 ← alloc.vec.Vec.push v14 i28
+  let i29 ←
+    templates.control.orr_shift encode.Shift.Lsl encode.Gpr.X14 encode.Gpr.X14
+      3#u8
+  let v16 ← alloc.vec.Vec.push v15 i29
+  let v17 ←
+    alloc.vec.Vec.push v16 (encode.Inst.LdStReg encode.Size.X encode.LdStOp.Ldr
+      encode.Gpr.X14 encode.Extend.Lsl false encode.Gpr.X22 encode.Gpr.X16)
+  let v18 ←
+    alloc.vec.Vec.push v17 (encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16)
+  let i30 ←
+    templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 1#u16
+      encode.Gpr.X13
+  let v19 ← alloc.vec.Vec.push v18 i30
+  let i31 ←
+    templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 0#u16
+      encode.Gpr.X14
+  let v20 ← alloc.vec.Vec.push v19 i31
+  let i32 ←
+    templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 0#u16
+      encode.Gpr.X15
+  let v21 ← alloc.vec.Vec.push v20 i32
+  let i33 ← 4#u64 * i10
+  let i34 ← lift (core.num.U64.wrapping_add cx.at i33)
+  let v22 ← templates.control.jump_to v21 cx.near i34 cx.stubs.exit
+  let i35 ← 4#u64 * panic_at
+  let i36 ← lift (core.num.U64.wrapping_add cx.at i35)
+  templates.control.jump_to v22 cx.near i36 cx.stubs.panic
+
+/-- [jam_recomp_arm64::templates::control::else_arm]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 230:0-236:1
+    Visibility: public -/
+def templates.control.else_arm (cx : module.EmitCtx) : Result Std.U64 := do
+  if cx.target = cx.stubs.panic
+  then ok cx.stubs.panic
+  else ok cx.cont
+
+/-- [jam_recomp_arm64::templates::control::reg_cond]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 217:0-226:1
+    Visibility: public -/
+def templates.control.reg_cond
+  (op : jam_pvm.instr.TwoRegOffsetOp) : Result encode.Cond := do
+  match op with
+  | jam_pvm.instr.TwoRegOffsetOp.BranchEq => ok encode.Cond.Eq
+  | jam_pvm.instr.TwoRegOffsetOp.BranchNe => ok encode.Cond.Ne
+  | jam_pvm.instr.TwoRegOffsetOp.BranchLtU => ok encode.Cond.Lo
+  | jam_pvm.instr.TwoRegOffsetOp.BranchLtS => ok encode.Cond.Lt
+  | jam_pvm.instr.TwoRegOffsetOp.BranchGeU => ok encode.Cond.Hs
+  | jam_pvm.instr.TwoRegOffsetOp.BranchGeS => ok encode.Cond.Ge
+
+/-- [jam_recomp_arm64::templates::control::imm_cond]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 200:0-214:1
+    Visibility: public -/
+def templates.control.imm_cond
+  (op : jam_pvm.instr.RegImmOffsetOp) : Result encode.Cond := do
+  match op with
+  | jam_pvm.instr.RegImmOffsetOp.LoadImmJump => ok encode.Cond.Al
+  | jam_pvm.instr.RegImmOffsetOp.BranchEqImm => ok encode.Cond.Eq
+  | jam_pvm.instr.RegImmOffsetOp.BranchNeImm => ok encode.Cond.Ne
+  | jam_pvm.instr.RegImmOffsetOp.BranchLtUImm => ok encode.Cond.Lo
+  | jam_pvm.instr.RegImmOffsetOp.BranchLeUImm => ok encode.Cond.Ls
+  | jam_pvm.instr.RegImmOffsetOp.BranchGeUImm => ok encode.Cond.Hs
+  | jam_pvm.instr.RegImmOffsetOp.BranchGtUImm => ok encode.Cond.Hi
+  | jam_pvm.instr.RegImmOffsetOp.BranchLtSImm => ok encode.Cond.Lt
+  | jam_pvm.instr.RegImmOffsetOp.BranchLeSImm => ok encode.Cond.Le
+  | jam_pvm.instr.RegImmOffsetOp.BranchGeSImm => ok encode.Cond.Ge
+  | jam_pvm.instr.RegImmOffsetOp.BranchGtSImm => ok encode.Cond.Gt
+
+/-- [jam_recomp_arm64::templates::control::neg_cond]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 164:0-183:1
+    Visibility: public -/
+def templates.control.neg_cond (c : encode.Cond) : Result encode.Cond := do
+  match c with
+  | encode.Cond.Eq => ok encode.Cond.Ne
+  | encode.Cond.Ne => ok encode.Cond.Eq
+  | encode.Cond.Hs => ok encode.Cond.Lo
+  | encode.Cond.Lo => ok encode.Cond.Hs
+  | encode.Cond.Mi => ok encode.Cond.Pl
+  | encode.Cond.Pl => ok encode.Cond.Mi
+  | encode.Cond.Vs => ok encode.Cond.Vc
+  | encode.Cond.Vc => ok encode.Cond.Vs
+  | encode.Cond.Hi => ok encode.Cond.Ls
+  | encode.Cond.Ls => ok encode.Cond.Hi
+  | encode.Cond.Ge => ok encode.Cond.Lt
+  | encode.Cond.Lt => ok encode.Cond.Ge
+  | encode.Cond.Gt => ok encode.Cond.Le
+  | encode.Cond.Le => ok encode.Cond.Gt
+  | encode.Cond.Al => ok encode.Cond.Nv
+  | encode.Cond.Nv => ok encode.Cond.Al
+
+/-- [jam_recomp_arm64::templates::control::bcond_to]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 143:0-145:1
+    Visibility: public -/
+def templates.control.bcond_to
+  (cond : encode.Cond) («from» : Std.U64) («to» : Std.U64) :
+  Result encode.Inst
+  := do
+  let i ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i1 ← i >>> 2#i32
+  templates.control.bcond_words cond i1
+
+/-- [jam_recomp_arm64::templates::control::branch2]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 187:0-197:1
+    Visibility: public -/
+def templates.control.branch2
+  (v : alloc.vec.Vec encode.Inst) (near : Bool) («from» : Std.U64)
+  (cond : encode.Cond) (t : Std.U64) (e : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  if near
+  then
+    let i ← templates.control.bcond_to cond «from» t
+    let v1 ← alloc.vec.Vec.push v i
+    let i1 ← lift (core.num.U64.wrapping_add «from» 4#u64)
+    let i2 ← templates.control.b_to i1 e
+    alloc.vec.Vec.push v1 i2
+  else
+    let i ← templates.control.jump_len false
+    let j ← lift (UScalar.cast .U64 i)
+    let c ← templates.control.neg_cond cond
+    let i1 ← 1#u64 + j
+    let i2 ← templates.control.bcond_words c i1
+    let v1 ← alloc.vec.Vec.push v i2
+    let i3 ← lift (core.num.U64.wrapping_add «from» 4#u64)
+    let v2 ← templates.control.jump_to v1 false i3 t
+    let i4 ← 4#u64 * j
+    let i5 ← 4#u64 + i4
+    let i6 ← lift (core.num.U64.wrapping_add «from» i5)
+    templates.control.jump_to v2 false i6 e
+
+/-- [jam_recomp_arm64::templates::control::reg]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 26:0-42:1
+    Visibility: public -/
+def templates.control.reg (r : jam_pvm.instr.Reg) : Result encode.Gpr := do
+  match r with
+  | jam_pvm.instr.Reg.R0 => ok encode.Gpr.X0
+  | jam_pvm.instr.Reg.R1 => ok encode.Gpr.X1
+  | jam_pvm.instr.Reg.R2 => ok encode.Gpr.X2
+  | jam_pvm.instr.Reg.R3 => ok encode.Gpr.X3
+  | jam_pvm.instr.Reg.R4 => ok encode.Gpr.X4
+  | jam_pvm.instr.Reg.R5 => ok encode.Gpr.X5
+  | jam_pvm.instr.Reg.R6 => ok encode.Gpr.X6
+  | jam_pvm.instr.Reg.R7 => ok encode.Gpr.X7
+  | jam_pvm.instr.Reg.R8 => ok encode.Gpr.X8
+  | jam_pvm.instr.Reg.R9 => ok encode.Gpr.X9
+  | jam_pvm.instr.Reg.R10 => ok encode.Gpr.X10
+  | jam_pvm.instr.Reg.R11 => ok encode.Gpr.X11
+  | jam_pvm.instr.Reg.R12 => ok encode.Gpr.X12
 
 /-- [jam_recomp_arm64::templates::control::emit]:
-    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 14:0-18:1
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 295:0-337:1
     Visibility: public -/
 def templates.control.emit
-  (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
+  (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) :
   Result (alloc.vec.Vec encode.Inst)
   := do
-  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  match ins with
+  | jam_pvm.instr.Instr.NoArgs op =>
+    match op with
+    | jam_pvm.instr.NoArgsOp.Trap =>
+      templates.control.jump_to (alloc.vec.Vec.new encode.Inst) cx.near 
+        cx.at cx.stubs.panic
+    | jam_pvm.instr.NoArgsOp.Fallthrough =>
+      templates.control.jump_to (alloc.vec.Vec.new encode.Inst) cx.near 
+        cx.at cx.target
+    | jam_pvm.instr.NoArgsOp.Unlikely =>
+      let i ←
+        templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 0#u16
+          encode.Gpr.X13
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) i
+  | jam_pvm.instr.Instr.OneImm _ x =>
+    let v ←
+      templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+        encode.Gpr.X14 x
+    let i ←
+      templates.control.mov_wide encode.MovOp.Movz encode.Hw.H0 5#u16
+        encode.Gpr.X13
+    let v1 ← alloc.vec.Vec.push v i
+    let i1 ← lift (UScalar.cast .U64 cx.i)
+    let v2 ← templates.control.mov_const v1 encode.Gpr.X15 i1
+    let i2 ← lift (core.num.U64.wrapping_add cx.at 36#u64)
+    templates.control.jump_to v2 cx.near i2 cx.stubs.exit
+  | jam_pvm.instr.Instr.RegExtImm _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.TwoImm _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.OneOffset _ _ =>
+    templates.control.jump_to (alloc.vec.Vec.new encode.Inst) cx.near 
+      cx.at cx.target
+  | jam_pvm.instr.Instr.RegImm rio a y =>
+    match rio with
+    | jam_pvm.instr.RegImmOp.JumpInd =>
+      let g ← templates.control.reg a
+      templates.control.emit_djump (alloc.vec.Vec.new encode.Inst) cx g y false
+        encode.Gpr.X13 0#u64
+    | jam_pvm.instr.RegImmOp.LoadImm =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU8 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadI8 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU16 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadI16 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU32 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadI32 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU64 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU8 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU16 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU32 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU64 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.RegTwoImm _ _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.RegImmOffset op a x _ =>
+    match op with
+    | jam_pvm.instr.RegImmOffsetOp.LoadImmJump =>
+      let g ← templates.control.reg a
+      let v ← templates.control.mov_const (alloc.vec.Vec.new encode.Inst) g x
+      let i ← lift (core.num.U64.wrapping_add cx.at 16#u64)
+      templates.control.jump_to v cx.near i cx.target
+    | jam_pvm.instr.RegImmOffsetOp.BranchEqImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchEqImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchNeImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchNeImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchLtUImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchLtUImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchLeUImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchLeUImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchGeUImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchGeUImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchGtUImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchGtUImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchLtSImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchLtSImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchLeSImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchLeSImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchGeSImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchGeSImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+    | jam_pvm.instr.RegImmOffsetOp.BranchGtSImm =>
+      let v ←
+        templates.control.mov_const (alloc.vec.Vec.new encode.Inst)
+          encode.Gpr.X14 x
+      let g ← templates.control.reg a
+      let i ← templates.control.cmp g encode.Gpr.X14
+      let v1 ← alloc.vec.Vec.push v i
+      let i1 ← lift (core.num.U64.wrapping_add cx.at 20#u64)
+      let c ←
+        templates.control.imm_cond jam_pvm.instr.RegImmOffsetOp.BranchGtSImm
+      let i2 ← templates.control.else_arm cx
+      templates.control.branch2 v1 cx.near i1 c cx.target i2
+  | jam_pvm.instr.Instr.TwoReg _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.TwoRegImm _ _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.TwoRegOffset op a b _ =>
+    let g ← templates.control.reg a
+    let g1 ← templates.control.reg b
+    let i ← templates.control.cmp g g1
+    let v ← alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) i
+    let i1 ← lift (core.num.U64.wrapping_add cx.at 4#u64)
+    let c ← templates.control.reg_cond op
+    let i2 ← templates.control.else_arm cx
+    templates.control.branch2 v cx.near i1 c cx.target i2
+  | jam_pvm.instr.Instr.TwoRegTwoImm _ a b x y =>
+    let g ← templates.control.reg b
+    let g1 ← templates.control.reg a
+    templates.control.emit_djump (alloc.vec.Vec.new encode.Inst) cx g y true g1
+      x
+  | jam_pvm.instr.Instr.ThreeReg _ _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
 
 /-- [jam_recomp_arm64::templates::alu::emit]:
     Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 368:0-370:1
@@ -1883,121 +3715,215 @@ def templates.emit
   | 2#uscalar => templates.control.emit ins cx
   | _ => templates.misc.emit ins cx
 
+/-- [jam_recomp_arm64::compile::template_at]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 208:0-225:1
+    Visibility: public -/
+def compile.template_at
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
+  (near : Bool) (stubs : module.StubOffsets) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let b ← jam_pvm.blob.v_inst prog.code prog.mask i
+  if b
+  then
+    let o ← jam_pvm.decode.decode prog.code prog.mask i
+    match o with
+    | none => ok (alloc.vec.Vec.new encode.Inst)
+    | some ins =>
+      let cx ← compile.instr_ctx prog lay i ins near stubs
+      templates.emit ins cx
+  else ok (alloc.vec.Vec.new encode.Inst)
+
+/-- [jam_recomp_arm64::templates::misc::b_to]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 56:0-62:1
+    Visibility: public -/
+def templates.misc.b_to
+  («from» : Std.U64) («to» : Std.U64) : Result encode.Inst := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← d >>> 2#i32
+  let i1 ← lift (i &&& 67108863#u64)
+  let i2 ← lift (UScalar.cast .U32 i1)
+  let o ← encode.Imm26.new i2
+  match o with
+  | none => ok encode.Inst.Nop
+  | some imm26 => ok (encode.Inst.B false imm26)
+
+/-- [jam_recomp_arm64::templates::misc::jump_to]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 74:0-87:1
+    Visibility: public -/
+def templates.misc.jump_to
+  (v : alloc.vec.Vec encode.Inst) (near : Bool) («from» : Std.U64)
+  («to» : Std.U64) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  if near
+  then let i ← templates.misc.b_to «from» «to»
+       alloc.vec.Vec.push v i
+  else
+    let xs ← encode.jump_far «from» «to»
+    let i ← Array.index_usize xs 0#usize
+    let v1 ← alloc.vec.Vec.push v i
+    let i1 ← Array.index_usize xs 1#usize
+    let v2 ← alloc.vec.Vec.push v1 i1
+    let i2 ← Array.index_usize xs 2#usize
+    let v3 ← alloc.vec.Vec.push v2 i2
+    let i3 ← Array.index_usize xs 3#usize
+    let v4 ← alloc.vec.Vec.push v3 i3
+    let i4 ← Array.index_usize xs 4#usize
+    let v5 ← alloc.vec.Vec.push v4 i4
+    let i5 ← Array.index_usize xs 5#usize
+    let v6 ← alloc.vec.Vec.push v5 i5
+    let i6 ← Array.index_usize xs 6#usize
+    alloc.vec.Vec.push v6 i6
+
+/-- [jam_recomp_arm64::templates::misc::emit_charge]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 96:0-140:1
+    Visibility: public -/
+def templates.misc.emit_charge
+  (cost : Std.U64) (cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i ← templates.misc.jump_len cx.near
+  let jl ← lift (UScalar.cast .U64 i)
+  let i1 ← lift (cost &&& 65535#u64)
+  let i2 ← lift (UScalar.cast .U16 i1)
+  let i3 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 i2 encode.Gpr.X13
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) i3
+  let i4 ← cost >>> 16#i32
+  let i5 ← lift (i4 &&& 65535#u64)
+  let i6 ← lift (UScalar.cast .U16 i5)
+  let i7 ←
+    templates.misc.mov_wide encode.MovOp.Movk encode.Hw.H1 i6 encode.Gpr.X13
+  let v1 ← alloc.vec.Vec.push v i7
+  let i8 ← cost >>> 32#i32
+  let i9 ← lift (i8 &&& 65535#u64)
+  let i10 ← lift (UScalar.cast .U16 i9)
+  let i11 ←
+    templates.misc.mov_wide encode.MovOp.Movk encode.Hw.H2 i10 encode.Gpr.X13
+  let v2 ← alloc.vec.Vec.push v1 i11
+  let i12 ← cost >>> 48#i32
+  let i13 ← lift (i12 &&& 65535#u64)
+  let i14 ← lift (UScalar.cast .U16 i13)
+  let i15 ←
+    templates.misc.mov_wide encode.MovOp.Movk encode.Hw.H3 i14 encode.Gpr.X13
+  let v3 ← alloc.vec.Vec.push v2 i15
+  let v4 ←
+    alloc.vec.Vec.push v3 (encode.Inst.AddSubReg encode.Sf.X true true
+      encode.AddShift.Lsl encode.Gpr.X13 encode.Imm6.ZERO encode.Gpr.X19
+      encode.Gpr.R31)
+  let i16 ← 2#u64 + jl
+  let i17 ← lift (UScalar.cast .U32 i16)
+  let o ← encode.Imm19.new i17
+  let imm19 ← match o with
+                | none => ok encode.Imm19.ZERO
+                | some x => ok x
+  let v5 ← alloc.vec.Vec.push v4 (encode.Inst.BCond encode.Cond.Lo imm19)
+  let v6 ←
+    alloc.vec.Vec.push v5 (encode.Inst.AddSubReg encode.Sf.X true false
+      encode.AddShift.Lsl encode.Gpr.X13 encode.Imm6.ZERO encode.Gpr.X19
+      encode.Gpr.X19)
+  let i18 ← lift (core.num.U64.wrapping_add cx.at 28#u64)
+  let v7 ← templates.misc.jump_to v6 cx.near i18 cx.cont
+  let i19 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 3#u16 encode.Gpr.X13
+  let v8 ← alloc.vec.Vec.push v7 i19
+  let i20 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 0#u16 encode.Gpr.X14
+  let v9 ← alloc.vec.Vec.push v8 i20
+  let i21 ← lift (cx.i &&& 65535#u32)
+  let i22 ← lift (UScalar.cast .U16 i21)
+  let i23 ←
+    templates.misc.mov_wide encode.MovOp.Movz encode.Hw.H0 i22 encode.Gpr.X15
+  let v10 ← alloc.vec.Vec.push v9 i23
+  let i24 ← cx.i >>> 16#i32
+  let i25 ← lift (i24 &&& 65535#u32)
+  let i26 ← lift (UScalar.cast .U16 i25)
+  let i27 ←
+    templates.misc.mov_wide encode.MovOp.Movk encode.Hw.H1 i26 encode.Gpr.X15
+  let v11 ← alloc.vec.Vec.push v10 i27
+  let i28 ← 4#u64 * jl
+  let i29 ← 28#u64 + i28
+  let i30 ← i29 + 16#u64
+  let i31 ← lift (core.num.U64.wrapping_add cx.at i30)
+  templates.misc.jump_to v11 cx.near i31 cx.stubs.exit
+
+/-- [jam_recomp_arm64::templates::emit_charge]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 62:0-64:1
+    Visibility: public -/
+def templates.emit_charge
+  (cost : Std.U64) (cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  templates.misc.emit_charge cost cx
+
+/-- [jam_recomp_arm64::compile::charge_at]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 228:0-246:1
+    Visibility: public -/
+def compile.charge_at
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (j : Std.Usize)
+  (near : Bool) (stubs : module.StubOffsets) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let b ← jam_pvm.blob.v_inst prog.code prog.mask j
+  if b
+  then
+    let o ← jam_pvm.decode.decode prog.code prog.mask j
+    match o with
+    | none => ok (alloc.vec.Vec.new encode.Inst)
+    | some _ =>
+      let cx ← compile.charge_ctx prog lay j near stubs
+      let i ← jam_pvm.control.block_start_of prog j
+      let cost ← jam_pvm.gas.block_cost prog i
+      templates.emit_charge cost cx
+  else ok (alloc.vec.Vec.new encode.Inst)
+
 /-- [jam_recomp_arm64::compile::emit_all]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 159:4-182:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 255:4-259:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop0
   (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
   (lay : compile.Layout) (near : Bool) (stubs : module.StubOffsets)
   (code : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  Result (compile.Layout × module.StubOffsets × (alloc.vec.Vec Std.U8))
+  Result (alloc.vec.Vec Std.U8)
   := do
   let i1 := Slice.len s
   if i < i1
   then
-    let b ← jam_pvm.blob.v_inst s s1 i
-    let (lay1, stubs1, code1) ←
-      if b
-      then
-        do
-        let o ← jam_pvm.decode.decode s s1 i
-        match o with
-        | none => ok (lay, stubs, code)
-        | some ins =>
-          let i2 ← Slice.index_usize s i
-          let term ← jam_pvm.terminator.is_terminator i2
-          let nx ←
-            jam_pvm.control.next { code := s, mask := s1, jump_table := s2 } i
-          let i3 ←
-            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
-              lay.entry_l i
-          let i4 ← compile.entry lay (¬ term) nx stubs.panic
-          let i5 ←
-            compile.static_target { code := s, mask := s1, jump_table := s2 }
-              lay i ins stubs.panic
-          let i6 ← lift (UScalar.cast .U32 i)
-          let i7 := Slice.len s2
-          let i8 ← lift (UScalar.cast .U64 i7)
-          let ts ←
-            templates.emit ins
-              {
-                «at» := i3,
-                cont := i4,
-                target := i5,
-                i := i6,
-                term,
-                near,
-                stubs,
-                djump_len := i8
-              }
-          let code2 ← compile.push_insts code ts
-          ok (lay, stubs, code2)
-      else ok (lay, stubs, code)
+    let ts ←
+      compile.template_at { code := s, mask := s1, jump_table := s2 } lay i
+        near stubs
+    let code1 ← compile.push_insts code ts
     let i2 ← i + 1#usize
-    compile.emit_all_loop0 s s1 s2 lay1 near stubs1 code1 i2
-  else ok (lay, stubs, code)
+    compile.emit_all_loop0 s s1 s2 lay near stubs code1 i2
+  else ok code
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 1:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 184:4-208:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 261:4-265:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop1
   (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
   (lay : compile.Layout) (near : Bool) (stubs : module.StubOffsets)
   (code : alloc.vec.Vec Std.U8) (j : Std.Usize) :
-  Result (compile.Layout × (alloc.vec.Vec Std.U8))
+  Result (alloc.vec.Vec Std.U8)
   := do
   let i := Slice.len s
   if j < i
   then
-    let b ← jam_pvm.blob.v_inst s s1 j
-    let (lay1, code1) ←
-      if b
-      then
-        do
-        let o ← jam_pvm.decode.decode s s1 j
-        match o with
-        | none => ok (lay, code)
-        | some _ =>
-          let i1 ←
-            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
-              lay.entry_c j
-          let i2 ←
-            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
-              lay.entry_l j
-          let i3 ← lift (UScalar.cast .U32 j)
-          let i4 := Slice.len s2
-          let i5 ← lift (UScalar.cast .U64 i4)
-          let i6 ←
-            jam_pvm.control.block_start_of
-              { code := s, mask := s1, jump_table := s2 } j
-          let cost ←
-            jam_pvm.gas.block_cost { code := s, mask := s1, jump_table := s2 }
-              i6
-          let cs ←
-            templates.emit_charge cost
-              {
-                «at» := i1,
-                cont := i2,
-                target := 0#u64,
-                i := i3,
-                term := false,
-                near,
-                stubs,
-                djump_len := i5
-              }
-          let code2 ← compile.push_insts code cs
-          ok (lay, code2)
-      else ok (lay, code)
+    let cs ←
+      compile.charge_at { code := s, mask := s1, jump_table := s2 } lay j near
+        stubs
+    let code1 ← compile.push_insts code cs
     let j1 ← j + 1#usize
-    compile.emit_all_loop1 s s1 s2 lay1 near stubs code1 j1
-  else ok (lay, code)
+    compile.emit_all_loop1 s s1 s2 lay near stubs code1 j1
+  else ok code
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 2:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 211:4-219:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 268:4-276:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop2
@@ -2027,7 +3953,7 @@ def compile.emit_all_loop2
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 153:0-221:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 249:0-284:1
     Visibility: public -/
 def compile.emit_all
   (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool) :
@@ -2036,26 +3962,26 @@ def compile.emit_all
   let stubs ← templates.stub_offsets
   let xs ← templates.emit_stubs near
   let code ← compile.push_insts (alloc.vec.Vec.new Std.U8) xs
-  let (lay1, stubs1, code1) ←
+  let code1 ←
     compile.emit_all_loop0 prog.code prog.mask prog.jump_table lay near stubs
       code 0#usize
-  let (lay2, code2) ←
-    compile.emit_all_loop1 prog.code prog.mask prog.jump_table lay1 near stubs1
+  let code2 ←
+    compile.emit_all_loop1 prog.code prog.mask prog.jump_table lay near stubs
       code1 0#usize
-  let (stubs2, djump) ←
-    compile.emit_all_loop2 prog.code prog.mask prog.jump_table lay2 stubs1
+  let (stubs1, djump) ←
+    compile.emit_all_loop2 prog.code prog.mask prog.jump_table lay stubs
       (alloc.vec.Vec.new Std.U64) 0#usize
   ok
     {
       code := code2,
-      entry_l := lay2.entry_l,
-      entry_c := lay2.entry_c,
+      entry_l := lay.entry_l,
+      entry_c := lay.entry_c,
       djump,
-      stubs := stubs2
+      stubs := stubs1
     }
 
 /-- [jam_recomp_arm64::compile::compile]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 225:0-242:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 288:0-305:1
     Visibility: public -/
 def compile.compile (blob : Slice Std.U8) : Result module.Module := do
   let o ← jam_pvm.blob.parse blob
@@ -2520,11 +4446,6 @@ def encode.Imm26.Insts.CoreMarkerCopy : core.marker.Copy encode.Imm26 := {
   cloneInst := encode.Imm26.Insts.CoreCloneClone
 }
 
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::ZERO]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 232:4-232:35
-    Visibility: public -/
-@[global_simps, irreducible] def encode.Imm2.ZERO : encode.Imm2 := 0#u8
-
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::lit]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 236:4-239:5
     Visibility: public -/
@@ -2541,13 +4462,6 @@ def encode.Imm2.new (v : Std.U32) : Result (Option encode.Imm2) := do
        ok (some i)
   else ok none
 
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::lit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 260:4-263:5
-    Visibility: public -/
-def encode.Imm6.lit (v : Std.U8) : Result encode.Imm6 := do
-  massert (v < 64#u8)
-  ok v
-
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::new]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 266:4-272:5
     Visibility: public -/
@@ -2557,66 +4471,10 @@ def encode.Imm6.new (v : Std.U32) : Result (Option encode.Imm6) := do
        ok (some i)
   else ok none
 
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::ZERO]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 280:4-280:37
-    Visibility: public -/
-@[global_simps, irreducible] def encode.Imm12.ZERO : encode.Imm12 := 0#u16
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::lit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 284:4-287:5
-    Visibility: public -/
-def encode.Imm12.lit (v : Std.U16) : Result encode.Imm12 := do
-  massert (v < 4096#u16)
-  ok v
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::new]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 290:4-296:5
-    Visibility: public -/
-def encode.Imm12.new (v : Std.U32) : Result (Option encode.Imm12) := do
-  if v < 4096#u32
-  then let i ← lift (UScalar.cast .U16 v)
-       ok (some i)
-  else ok none
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::ZERO]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:4-304:37
-    Visibility: public -/
-@[global_simps, irreducible] def encode.Imm19.ZERO : encode.Imm19 := 0#u32
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::lit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 308:4-311:5
-    Visibility: public -/
-def encode.Imm19.lit (v : Std.U32) : Result encode.Imm19 := do
-  massert (v < 524288#u32)
-  ok v
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::new]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 314:4-320:5
-    Visibility: public -/
-def encode.Imm19.new (v : Std.U32) : Result (Option encode.Imm19) := do
-  if v < 524288#u32
-  then ok (some v)
-  else ok none
-
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::ZERO]
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 328:4-328:37
     Visibility: public -/
 @[global_simps, irreducible] def encode.Imm26.ZERO : encode.Imm26 := 0#u32
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::lit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 332:4-335:5
-    Visibility: public -/
-def encode.Imm26.lit (v : Std.U32) : Result encode.Imm26 := do
-  massert (v < 67108864#u32)
-  ok v
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::new]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 338:4-344:5
-    Visibility: public -/
-def encode.Imm26.new (v : Std.U32) : Result (Option encode.Imm26) := do
-  if v < 67108864#u32
-  then ok (some v)
-  else ok none
 
 /-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Inst}::clone]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 352:9-352:14
@@ -2657,48 +4515,6 @@ def encode.encode_le (x : encode.Inst) : Result (Array Std.U8 4#usize) := do
   let i10 ← lift (UScalar.cast .U8 i9)
   ok (Array.make 4#usize [ i1, i4, i7, i10 ])
 
-/-- [jam_recomp_arm64::encode::imm26_offset]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1020:0-1027:1
-    Visibility: public -/
-def encode.imm26_offset
-  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm26) := do
-  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
-  let i ← lift (d &&& 3#u64)
-  if i = 0#u64
-  then
-    let i1 ← 1#u64 <<< 27#i32
-    let i2 ← lift (core.num.U64.wrapping_add d i1)
-    let i3 ← 1#u64 <<< 28#i32
-    if i2 < i3
-    then
-      let i4 ← d >>> 2#i32
-      let i5 ← lift (i4 &&& 67108863#u64)
-      let i6 ← lift (UScalar.cast .U32 i5)
-      ok (some i6)
-    else ok none
-  else ok none
-
-/-- [jam_recomp_arm64::encode::imm19_offset]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1031:0-1038:1
-    Visibility: public -/
-def encode.imm19_offset
-  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm19) := do
-  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
-  let i ← lift (d &&& 3#u64)
-  if i = 0#u64
-  then
-    let i1 ← 1#u64 <<< 20#i32
-    let i2 ← lift (core.num.U64.wrapping_add d i1)
-    let i3 ← 1#u64 <<< 21#i32
-    if i2 < i3
-    then
-      let i4 ← d >>> 2#i32
-      let i5 ← lift (i4 &&& 524287#u64)
-      let i6 ← lift (UScalar.cast .U32 i5)
-      ok (some i6)
-    else ok none
-  else ok none
-
 /-- [jam_recomp_arm64::encode::b_short]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1041:0-1046:1
     Visibility: public -/
@@ -2733,38 +4549,6 @@ def encode.cbz_short
   match o with
   | none => ok none
   | some imm19 => ok (some (encode.Inst.Cbz sf nonzero imm19 rt))
-
-/-- [jam_recomp_arm64::encode::jump_far]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1125:1
-    Visibility: public -/
-def encode.jump_far
-  («from» : Std.U64) («to» : Std.U64) :
-  Result (Array encode.Inst 7#usize)
-  := do
-  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
-  let i ← lift (d &&& 65535#u64)
-  let i1 ← lift (UScalar.cast .U16 i)
-  let i2 ← d >>> 16#i32
-  let i3 ← lift (i2 &&& 65535#u64)
-  let i4 ← lift (UScalar.cast .U16 i3)
-  let i5 ← d >>> 32#i32
-  let i6 ← lift (i5 &&& 65535#u64)
-  let i7 ← lift (UScalar.cast .U16 i6)
-  let i8 ← d >>> 48#i32
-  let i9 ← lift (i8 &&& 65535#u64)
-  let i10 ← lift (UScalar.cast .U16 i9)
-  ok
-    (Array.make 7#usize [
-      encode.Inst.Adr false 0#u8 0#u32 encode.Gpr.X16, encode.Inst.MovWide
-      encode.Sf.X encode.MovOp.Movz encode.Hw.H0 i1 encode.Gpr.X17,
-      encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk encode.Hw.H1 i4
-      encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X encode.MovOp.Movk
-      encode.Hw.H2 i7 encode.Gpr.X17, encode.Inst.MovWide encode.Sf.X
-      encode.MovOp.Movk encode.Hw.H3 i10 encode.Gpr.X17, encode.Inst.AddSubReg
-      encode.Sf.X false false encode.AddShift.Lsl encode.Gpr.X17 0#u8
-      encode.Gpr.X16 encode.Gpr.X16, encode.Inst.BrReg encode.BrOp.Br
-      encode.Gpr.X16
-      ])
 
 /-- [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::StubOffsets}::clone]:
     Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:9-8:14
@@ -2808,6 +4592,52 @@ def module.EmitCtx.Insts.CoreCloneClone : core.clone.Clone module.EmitCtx := {
 @[reducible]
 def module.EmitCtx.Insts.CoreMarkerCopy : core.marker.Copy module.EmitCtx := {
   cloneInst := module.EmitCtx.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::templates::mem::{impl core::clone::Clone for jam_recomp_arm64::templates::mem::AccKind}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 28:9-28:14
+    Visibility: public -/
+def templates.mem.AccKind.Insts.CoreCloneClone.clone
+  (self : templates.mem.AccKind) : Result templates.mem.AccKind := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::templates::mem::{impl core::clone::Clone for jam_recomp_arm64::templates::mem::AccKind}]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 28:9-28:14 -/
+@[reducible]
+def templates.mem.AccKind.Insts.CoreCloneClone : core.clone.Clone
+  templates.mem.AccKind := {
+  clone := templates.mem.AccKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::templates::mem::{impl core::marker::Copy for jam_recomp_arm64::templates::mem::AccKind}]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 28:16-28:20 -/
+@[reducible]
+def templates.mem.AccKind.Insts.CoreMarkerCopy : core.marker.Copy
+  templates.mem.AccKind := {
+  cloneInst := templates.mem.AccKind.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::templates::mem::{impl core::clone::Clone for jam_recomp_arm64::templates::mem::Acc}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 40:9-40:14
+    Visibility: public -/
+def templates.mem.Acc.Insts.CoreCloneClone.clone
+  (self : templates.mem.Acc) : Result templates.mem.Acc := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::templates::mem::{impl core::clone::Clone for jam_recomp_arm64::templates::mem::Acc}]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 40:9-40:14 -/
+@[reducible]
+def templates.mem.Acc.Insts.CoreCloneClone : core.clone.Clone templates.mem.Acc
+  := {
+  clone := templates.mem.Acc.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::templates::mem::{impl core::marker::Copy for jam_recomp_arm64::templates::mem::Acc}]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 40:16-40:20 -/
+@[reducible]
+def templates.mem.Acc.Insts.CoreMarkerCopy : core.marker.Copy templates.mem.Acc
+  := {
+  cloneInst := templates.mem.Acc.Insts.CoreCloneClone
 }
 
 end jam_recomp_arm64

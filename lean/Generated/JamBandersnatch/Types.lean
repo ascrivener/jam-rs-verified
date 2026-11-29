@@ -30,10 +30,4 @@ structure edwards.Point where
   z : jam_crypto_field.fr.Fr
   t : jam_crypto_field.fr.Fr
 
-/-- Trait declaration: [jam_bandersnatch::Sha512]
-    Source: 'crates/jam-bandersnatch/src/lib.rs', lines 22:0-25:1
-    Visibility: public -/
-structure Sha512 (Self : Type _) where
-  sha512 : Slice Std.U8 → Result (Array Std.U8 64#usize)
-
 end jam_bandersnatch

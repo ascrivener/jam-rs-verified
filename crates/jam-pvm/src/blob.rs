@@ -11,7 +11,7 @@ use jam_codec::{decode_le, decode_nat};
 pub use jam_codec::{encode_fixed, encode_nat};
 use crate::instr::format_of;
 use crate::operands::{skip, zeta};
-use crate::memory::{Access, Memory};
+use crate::memory::{Memory, Perm, PAGE_SIZE};
 use crate::program::{ProgramBuf, Regs};
 use crate::terminator::is_terminator;
 
@@ -245,11 +245,11 @@ fn round_zone(x: u64) -> u64 {
     ZONE_SIZE * ((x + ZONE_SIZE - 1) / ZONE_SIZE)
 }
 
-/// Sets pages `first, …, first + count − 1` to `acc`, in ascending order.
-fn set_pages(m: &mut Memory, first: u32, count: u32, acc: Access) {
+/// Sets pages `first, …, first + count − 1` (all below $2^{20}$) to `acc`, in ascending order.
+fn set_pages(m: &mut Memory, first: u32, count: u32, acc: Perm) {
     let mut k: u32 = 0;
     while k < count {
-        m.set_page(first + k, acc);
+        m.set_page((first + k) * PAGE_SIZE, acc);
         k += 1;
     }
 }
@@ -288,10 +288,10 @@ pub fn standard_init(b: &[u8], a: &[u8]) -> Option<(Vec<u8>, Regs, Memory)> {
     let stack_end = TWO32 - 2 * ZONE_SIZE - INPUT_SIZE;
     let arg_start = TWO32 - ZONE_SIZE - INPUT_SIZE;
     let mut m = Memory::empty();
-    set_pages(&mut m, (ZONE_SIZE / 4096) as u32, (round_page(ro) / 4096) as u32, Access::Read);
-    set_pages(&mut m, (rw_start / 4096) as u32, (round_page(rw) / 4096 + z) as u32, Access::Write);
-    set_pages(&mut m, ((stack_end - round_page(s)) / 4096) as u32, (round_page(s) / 4096) as u32, Access::Write);
-    set_pages(&mut m, (arg_start / 4096) as u32, (round_page(a.len() as u64) / 4096) as u32, Access::Read);
+    set_pages(&mut m, (ZONE_SIZE / 4096) as u32, (round_page(ro) / 4096) as u32, Perm::Read);
+    set_pages(&mut m, (rw_start / 4096) as u32, (round_page(rw) / 4096 + z) as u32, Perm::Write);
+    set_pages(&mut m, ((stack_end - round_page(s)) / 4096) as u32, (round_page(s) / 4096) as u32, Perm::Write);
+    set_pages(&mut m, (arg_start / 4096) as u32, (round_page(a.len() as u64) / 4096) as u32, Perm::Read);
     write_bytes(&mut m, ZONE_SIZE as u32, &jb.ro);
     write_bytes(&mut m, rw_start as u32, &jb.rw);
     write_bytes(&mut m, arg_start as u32, a);

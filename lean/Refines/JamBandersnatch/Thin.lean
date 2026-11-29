@@ -11,6 +11,7 @@ open Aeneas Aeneas.Std Result
 
 namespace Refines.JamBandersnatch
 
+open jam_crypto_field (Sha512)
 open jam_bandersnatch Refines.JamCryptoField Bridge JamCrypto.Bandersnatch Spec.Bandersnatch
 
 theorem G_repr : PtRepr edwards.G G := by
@@ -399,5 +400,25 @@ theorem output_spec {H : Type} {inst : Sha512 H} (hH : Sha512Refines inst.sha512
     apply WP.spec_mono (output_of_octets_spec hH s1 (by simp [hs1]; scalar_tac))
     intro r hr
     rw [hr, hs1, to_slice_val, ← abytes_toBytes, ha]
+
+/-! ## The SHA-512 hypothesis is satisfiable
+
+`Bridge.sha512Inst` (jam-lean's own hash as a Rust trait instance) meets `Sha512Refines`, so the
+theorems above apply to it. -/
+
+theorem hash_to_curve_model (data : Slice U8) (hl : data.length + 156 ≤ Usize.max) :
+    h2c.hash_to_curve Bridge.sha512Inst data ⦃ o =>
+      OptPt o (Thin.hashToCurve (toBytes data.val) .vectors) ⦄ :=
+  hash_to_curve_spec sha512Refines_model data hl
+
+theorem verify_model (key ctx msg sig : Slice U8) (hc : ctx.length + 156 ≤ Usize.max)
+    (hm : msg.length + 205 ≤ Usize.max) :
+    thin.verify Bridge.sha512Inst key ctx msg sig ⦃ b =>
+      b = Thin.verify (sbytes key) (sbytes ctx) (sbytes msg) (sbytes sig) .vectors ⦄ :=
+  verify_spec sha512Refines_model key ctx msg sig hc hm
+
+theorem output_model (sig : Slice U8) :
+    thin.output Bridge.sha512Inst sig ⦃ r => abytes r = Thin.vrfOutput (sbytes sig) ⦄ :=
+  output_spec sha512Refines_model sig
 
 end Refines.JamBandersnatch

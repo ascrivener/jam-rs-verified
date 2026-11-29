@@ -1,5 +1,5 @@
 import Refines.JamBandersnatch.Edwards
-import Bridge.Bandersnatch
+import Bridge.Sha512
 import Mathlib.Tactic.IntervalCases
 
 /-! # Point and scalar encodings (`crates/jam-bandersnatch/src/codec.rs`) -/
