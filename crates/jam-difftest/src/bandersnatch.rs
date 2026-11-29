@@ -9,10 +9,14 @@
 //!
 //! The 7 Draft 35 vectors, then cases with one octet of the key, context, message or signature
 //! changed (each reaches a different rejection path or the final equation) and random octets.
+//! The generated Lean runs interpreted, about a minute per full verification, so by default only
+//! the first vector is verified and hashed to the curve, plus three changed cases (random octets as
+//! the signature, a changed key, a changed message); `DIFFTEST_SCALE=full` (the nightly) runs all 7
+//! vectors and 24 changed cases.
 
 use std::io::{self, Write};
 
-use crate::{hex, Lcg};
+use crate::{full_scale, hex, Lcg};
 use jam_bandersnatch::{codec, h2c, thin};
 
 #[allow(dead_code)]
@@ -53,22 +57,27 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| l.split(' ').collect())
         .collect();
+    let full = full_scale();
     let mut parts = Vec::new();
-    for f in &vs {
+    for (idx, f) in vs.iter().enumerate() {
         let (pk, alpha, ad) = (unhex(f[2]), unhex(f[3]), unhex(f[4]));
         let mut sig = unhex(f[6]);
         sig.extend(unhex(f[8]));
         sig.extend(unhex(f[9]));
-        h2c_case(w, &alpha)?;
-        verify_case(w, &pk, &alpha, &ad, &sig)?;
+        if full || idx == 0 {
+            h2c_case(w, &alpha)?;
+            verify_case(w, &pk, &alpha, &ad, &sig)?;
+        }
         output_case(w, &sig)?;
         parts.push((pk, alpha, ad, sig));
     }
-    // verification is slow in the interpreted Lean: a few dozen cases
-    for _ in 0..n.min(24) {
-        let (pk, alpha, ad, sig) = parts[(rng.next() as usize) % parts.len()].clone();
+    let count = if full { n.min(24) } else { n.min(3) };
+    for t in 0..count {
+        let pick = if full { (rng.next() as usize) % parts.len() } else { 0 };
+        let (pk, alpha, ad, sig) = parts[pick].clone();
         let (mut k, mut c, mut m, mut s) = (pk, alpha, ad, sig);
-        let which = rng.next() % 5;
+        // reduced: random signature octets, a changed key, a changed message
+        let which = if full { rng.next() % 5 } else { [4, 0, 2][t] };
         let flip = |v: &mut Vec<u8>, rng: &mut Lcg| {
             if v.is_empty() {
                 v.push(rng.next() as u8);
@@ -89,7 +98,9 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         }
         verify_case(w, &k, &c, &m, &s)?;
         output_case(w, &s)?;
-        h2c_case(w, &c)?;
+        if full {
+            h2c_case(w, &c)?;
+        }
     }
     Ok(())
 }
