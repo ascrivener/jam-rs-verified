@@ -307,7 +307,13 @@ pub enum SegmentRoot {
     Package(Hash),
 }
 
-/// An imported segment $(h, i)$: its root and its index $i < 2^{15}$.
+/// An imported segment $(h, i)$: its root and its index.
+///
+/// The paper bounds the index by $2^{15}$ (the top bit of $\mathcal{E}_2$ tells a segment root from a
+/// work-package hash); the field is a `u16`, so that bound is not enforced by the type. The encoder
+/// is proved for every `u16`, and agrees with jam-lean there, whose $\mathcal{E}_2$ also keeps only the
+/// low 16 bits: an index of $2^{15}$ or more is not a valid GP import, and its encoding reads back as
+/// the other kind of root. The decoder, when written, rejects such encodings.
 pub struct ImportSpec {
     pub root: SegmentRoot,
     pub index: u16,
