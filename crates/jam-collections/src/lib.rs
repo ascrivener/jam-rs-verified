@@ -143,6 +143,16 @@ impl<K: Key, V> SortedMap<K, V> {
         }
     }
 
+    /// The value at `k`, if any, for changing in place.
+    pub fn get_mut(&mut self, k: &K) -> Option<&mut V> {
+        let (found, i) = self.find(k);
+        if found {
+            Some(&mut self.0[i].value)
+        } else {
+            None
+        }
+    }
+
     /// Whether `k` has a value.
     pub fn contains(&self, k: &K) -> bool {
         let (found, _) = self.find(k);

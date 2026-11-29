@@ -182,4 +182,11 @@ structure AvailAssignment where
   guarantee : Guarantee
   time : Std.U32
 
+/-- [jam_codec::Preimage]
+    Source: 'crates/jam-codec/src/lib.rs', lines 642:0-647:1
+    Visibility: public -/
+structure Preimage where
+  requester : Std.U32
+  blob : alloc.vec.Vec Std.U8
+
 end jam_codec
