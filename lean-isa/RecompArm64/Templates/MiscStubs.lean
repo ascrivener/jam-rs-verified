@@ -295,4 +295,157 @@ theorem exit_ok (L : Layout) (e : BitVec 64) (hd : LayoutDisjoint L)
     rw [late (regMap k) (5 + k.val) (by fin_cases k <;> simp [exitSt2, regMap]),
       gs2 _ (by fin_cases k <;> decide), hk]
 
+/-! ## The panic stub -/
+
+/-- The panic stub: X13 := 2 (☇), X14 := 0, X15 := 0; it falls into the exit stub. -/
+def panicAsm : List ArmInst := [movz (X 13) 0 2#16, movz (X 14) 0 0#16, movz (X 15) 0 0#16]
+
+theorem step_movz0 {s : ArmState} {a : BitVec 64} {r : BitVec 5} {k : BitVec 16}
+    {xs : List ArmInst} (hasm : AsmAt s a (movz r 0 k :: xs)) (hpc : read_pc s = a)
+    (herr : read_err s = StateError.None) (hr : r ≠ 31#5) :
+    RegWrite s (stepi s) r (k.setWidth 64) := by
+  obtain ⟨w, hf, hdec⟩ := hasm.head
+  rw [stepi_of_decode herr (hpc ▸ hf) hdec]
+  exact exec_movz0 s r hr k
+
+theorem regWrite_keeps {s s' : ArmState} {r : BitVec 5} {v : BitVec 64} {cb : BitVec 64}
+    (h : RegWrite s s' r v) (hr : r.toNat < 20) : Keeps s s' cb :=
+  Keeps.of_frame h.1 fun q h1 _ => by
+    rw [h.2.2 q, if_neg]; intro e; subst e; omega
+
+/-- **The panic stub at assembly level.** -/
+theorem panic_ok (L : Layout) (p : BitVec 64) (hd : LayoutDisjoint L)
+    (hx : ∀ k, k < 23 → p + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory) (hpc : read_pc s = p)
+    (hasm : AsmAt s p (panicAsm ++ exitAsm)) (h24 : read_gpr 64 (X 24) s = L.exitAddr)
+    (hF : Fixed target L s) (hR : RegsRel target s φ) (hM : MemRel target L s μ)
+    (hg : read_gpr 64 gasReg s = gas.toBitVec) :
+    ∃ m, 0 < m ∧ Segment target L s m ∧
+      AtExit target L (target.isa.run m s) ⟨.panic, 0, gas, false, φ, μ⟩ := by
+  have herr : read_err s = StateError.None := hF.2.2.2.2.2.2
+  -- three register writes
+  have r1 := step_movz0 (r := X 13) (k := 2#16) hasm hpc herr (by decide)
+  set s1 := stepi s with hs1
+  have hpc1 : read_pc s1 = p + 4#64 := by rw [r1.2.1, hpc]
+  have r2 := step_movz0 (r := X 14) (k := 0#16) (asm_fetch hasm.tail r1.1.1) hpc1
+    (r1.1.2.2.trans herr) (by decide)
+  set s2 := stepi s1 with hs2
+  have hpc2 : read_pc s2 = p + 4#64 + 4#64 := by rw [r2.2.1, hpc1]
+  have r3 := step_movz0 (r := X 15) (k := 0#16)
+    (asm_fetch hasm.tail.tail (fun x => (r2.1.1 x).trans (r1.1.1 x))) hpc2
+    (r2.1.2.2.trans (r1.1.2.2.trans herr)) (by decide)
+  set s3 := stepi s2 with hs3
+  have K : Keeps s s3 L.ctxBase :=
+    ((regWrite_keeps r1 (by decide)).trans (regWrite_keeps r2 (by decide))).trans
+      (regWrite_keeps r3 (by decide))
+  have g3 : ∀ q : BitVec 5, q.toNat < 13 ∨ 15 < q.toNat → read_gpr 64 q s3 = read_gpr 64 q s := by
+    intro q hq
+    rw [r3.2.2 q, if_neg, r2.2.2 q, if_neg, r1.2.2 q, if_neg] <;>
+      (intro e; subst e; simp [X] at hq)
+  have e3 : p + 4#64 + 4#64 + 4#64 = p + BitVec.ofNat 64 (4 * 3) := by
+    rw [BitVec.add_assoc, BitVec.add_assoc]; congr 1
+  have hpc3 : read_pc s3 = p + BitVec.ofNat 64 (4 * 3) := by rw [r3.2.1, hpc2, e3]
+  have hrun : target.isa.run 3 s = s3 := rfl
+  -- then the exit stub
+  obtain ⟨m, hm, hseg, hat⟩ := exit_ok L (p + BitVec.ofNat 64 (4 * 3)) hd
+    (fun k hk => by
+      rw [BitVec.add_assoc, show BitVec.ofNat 64 (4 * 3) + BitVec.ofNat 64 (4 * k) =
+        BitVec.ofNat 64 (4 * (3 + k)) by apply BitVec.eq_of_toNat_eq; simp; omega]
+      exact hx (3 + k) (by omega))
+    s3 ⟨.panic, 0, gas, false, φ, μ⟩ hpc3
+    (asm_fetch (by have h := asm_drop hasm 3; rwa [show (panicAsm ++ exitAsm).drop 3 = exitAsm from rfl] at h) K.fetch)
+    ((K.base (X 24) (by decide) (by decide)).trans h24)
+    (fixed_keeps hd K hF)
+    (fun k => by
+      show read_gpr 64 (regMap k) s3 = _
+      rw [g3 _ (Or.inl (regMap_lt k))]; exact hR k)
+    (memRel_keeps hd K hM)
+    ((g3 gasReg (by decide)).trans hg)
+    (by rw [r3.2.2, if_neg (by decide), r2.2.2, if_neg (by decide), r1.2.2, if_pos rfl]; rfl)
+    (by rw [r3.2.2, if_neg (by decide), r2.2.2, if_pos rfl]; rfl)
+    (by rw [r3.2.2, if_pos rfl]; rfl)
+    rfl
+  refine ⟨3 + m, by omega, ?_, by rw [run_add, hrun]; exact hat⟩
+  refine Segment.trans ⟨fun k hk => ?_, fun k hk b hb => ?_⟩ (by rw [hrun]; exact hseg)
+  · show read_pc (target.isa.run k s) ≠ _
+    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2) with rfl | rfl | rfl
+    · rw [run_zero, hpc]; simpa using hx 0 (by decide)
+    · rw [run_one, hpc1]; simpa using hx 1 (by decide)
+    · rw [show target.isa.run 2 s = s2 from rfl, hpc2]
+      rw [BitVec.add_assoc]; simpa using hx 2 (by decide)
+  · have nb := notInCtx_of_writable L b hb
+    show read_mem b (target.isa.run k s) = read_mem b s
+    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3) with rfl | rfl | rfl | rfl
+    · rfl
+    · exact (regWrite_keeps (cb := L.ctxBase) r1 (by decide)).mem b nb
+    · exact ((regWrite_keeps r1 (by decide)).trans (regWrite_keeps r2 (by decide))).mem b nb
+    · exact K.mem b nb
+
+/-! ## The entry stub -/
+
+def callLd : List (BitVec 5 × Nat) :=
+  [(X 19, 3), (X 0, 5), (X 1, 6), (X 2, 7), (X 3, 8), (X 4, 9), (X 5, 10), (X 6, 11), (X 7, 12),
+   (X 8, 13), (X 9, 14), (X 10, 15), (X 11, 16), (X 12, 17), (X 16, 18)]
+
+def ldrP (p : BitVec 5 × Nat) : ArmInst := ldrCtx p.1 p.2
+
+/-- The entry stub: ϱ and φ from the context block, then `BR` to the entry in word 18. -/
+def callAsm : List ArmInst := callLd.map ldrP ++ [brReg (X 16)]
+
+/-- **The entry stub at assembly level.** From `Called` with the requested native entry in
+    context word 18, it reaches `AtPvm` for (ı, ϱ, ϱ̃, φ, μ). -/
+theorem call_ok (L : Layout) (c : BitVec 64)
+    (hx : ∀ k, k < 16 → c + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (s : ArmState) (i gas : UInt64) (ch : Bool) (φ : PVM.Regs) (μ : PVM.Memory)
+    (hpc : read_pc s = c) (hasm : AsmAt s c callAsm)
+    (hC : Called target L s i gas ch φ μ)
+    (h18 : target.isa.readWord s (L.ctxWord 18) = L.entry ch i.toNat) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ AtPvm target L (target.isa.run n s) i.toNat gas ch φ μ := by
+  obtain ⟨hF, -, -, h3, -, hφ, hM⟩ := hC
+  have hF0 := hF
+  obtain ⟨-, -, -, -, -, h23, herr⟩ := hF
+  replace herr : read_err s = StateError.None := herr
+  replace h23 : read_gpr 64 (X 23) s = L.ctxBase := h23
+  obtain ⟨p1, fr1, w1, o1, c1, m1⟩ :=
+    load_run L.ctxBase callLd s c hasm.append_left hpc herr h23
+      (by intro p hp; simp [callLd] at hp
+          rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+            rfl | rfl <;> decide)
+      (by decide)
+  have hl : callLd.length = 15 := rfl
+  rw [hl] at p1 fr1 w1 o1 c1 m1
+  set s1 := target.isa.run 15 s with hs1
+  have asm2 : AsmAt s1 (c + BitVec.ofNat 64 (4 * 15)) [brReg (X 16)] :=
+    asm_fetch (asm_drop hasm 15) fr1.1
+  obtain ⟨wd, hf, hdec⟩ := asm2.head
+  have e2 : stepi s1 = write_pc (read_gpr 64 (X 16) s1) s1 := by
+    rw [stepi_of_decode (fr1.2.2.trans herr) (p1 ▸ hf) hdec, exec_brReg]
+  set s2 := stepi s1 with hs2
+  have fr2 : Frame s1 s2 := by rw [e2]; exact Frame.write_pc _ _
+  have g2 : ∀ q, read_gpr 64 q s2 = read_gpr 64 q s1 := fun q => by rw [e2, read_gpr_write_pc]
+  have hrun : target.isa.run 16 s = s2 := by rw [show 16 = 15 + 1 from rfl, run_add, run_one]
+  have base : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 24 → read_gpr 64 r s2 = read_gpr 64 r s :=
+    fun r h1 h2 => by
+      rw [g2, o1 r (fun hm => by
+        simp only [callLd, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> (subst h; simp [X] at h1 h2))]
+  refine ⟨16, by decide, ?_, ?_⟩
+  · show Segment target L s (15 + 1)
+    refine Segment.trans (seg_of_store_run c1 (fun k hk b _ => (m1 k hk).2.1 b)
+      (fun k hk => hx k (by omega))) ?_
+    exact seg_one (by rw [← hs1, p1]; exact hx 15 (by decide)) (fun b _ => fr2.2.1 b)
+  rw [hrun]
+  have ld : ∀ t w, (t, w) ∈ callLd → read_gpr 64 t s2 = target.isa.readWord s (L.ctxWord w) := by
+    intro t w hm; rw [g2, w1 (t, w) hm]; rfl
+  refine ⟨fixed_frame (fr1.trans fr2) (fun r h1 h2 => base r h1 (by omega)) hF0, ?_, ?_, ?_,
+    memRel_frame (fr1.trans fr2) hM⟩
+  · show read_pc s2 = _
+    rw [e2, read_pc_write_pc, ← g2, ld (X 16) 18 (by simp [callLd]), h18]
+  · show read_gpr 64 (X 19) s2 = _
+    rw [ld (X 19) 3 (by simp [callLd]), h3]
+  · intro k
+    show read_gpr 64 (regMap k) s2 = _
+    rw [ld (regMap k) (5 + k.val) (by fin_cases k <;> simp [callLd, regMap])]
+    exact hφ k
+
 end Recomp.Arm64.Misc
