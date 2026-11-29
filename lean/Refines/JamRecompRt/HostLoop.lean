@@ -32,9 +32,11 @@ def BufsAt (s : T.isa.State) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx) 
 /-- **`NativeCall′`** (H6, trusted): for the buffers at call time there is a model state agreeing
     with them, with the code, the djump table, the base registers X20–X23 and the return address in
     X24 (`Fixed`, set up by the trampoline) and the pc at the entry stub. If the model returns from
-    that state, the call returns with the buffers equal to the model's at its first return. -/
+    that state, the call returns with the buffers equal to the model's at its first return. Only for
+    buffers of the runtime's shape (a 2^32-octet region, a 2^20-byte page table): `BufsAt` needs it. -/
 def NativeCall' {C : Type} (inst : host_loop.Call C) : Prop :=
-  ∀ (c : C) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx), ∃ s, Fixed T L s ∧
+  ∀ (c : C) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx),
+    mem.region.length = 2 ^ 32 → mem.perms.length = 2 ^ 20 → ∃ s, Fixed T L s ∧
     T.isa.pc s = L.callAddr ∧ BufsAt T L s mem ctx ∧
     ((∃ k, T.isa.pc (T.isa.run k s) = L.exitAddr) →
       inst.call c mem ctx ⦃ r => ∃ k, (∀ j, j < k → T.isa.pc (T.isa.run j s) ≠ L.exitAddr) ∧
@@ -327,7 +329,7 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (hcall : NativeCall
     have hk13 := k.isLt
     rw [ha4, Std.Array.set_val_eq, List.getElem?_set_ne (by simp; omega), ha3, if_pos (by omega),
       show 5 + k.val - 5 = k.val by omega, List.getElem?_eq_getElem hk]
-  obtain ⟨s, hF, hpc, hB, himp⟩ := hcall c mem { w := a4 }
+  obtain ⟨s, hF, hpc, hB, himp⟩ := hcall c mem { w := a4 } hμ.1 hμ.2.1
   have hC : Called T L s (UInt64.ofNat i.val) (UInt64.ofNat gas.val) ch (regsOf regs) μ :=
     called_of_bufs T L hF hpc hB hμ hw2 hw3 (by rw [hw4, hi1]) hwφ (by rw [hw18, hi2])
   obtain ⟨n, hseg, hex⟩ := hsim s _ _ ch _ μ hC
