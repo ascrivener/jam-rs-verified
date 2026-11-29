@@ -62,7 +62,8 @@ pub fn branch2_len(near: bool) -> usize {
 /// Instructions of the djump sequence after the address (and `pre`) are computed.
 pub const DJUMP_BODY: usize = 17;
 
-/// Instruction count of the template for `ins`. Zero for rows this group does not emit.
+/// Instruction count of the template for `ins`. Rows outside the group (never dispatched here)
+/// get one `NOP`, so every length is at least 1 and the near form is never longer than the far.
 pub fn len(ins: &Instr, near: bool) -> usize {
     match ins {
         Instr::NoArgs(op) => match op {
@@ -80,7 +81,7 @@ pub fn len(ins: &Instr, near: bool) -> usize {
         Instr::TwoRegTwoImm(TwoRegTwoImmOp::LoadImmJumpInd, _, _, _, _) => {
             7 + DJUMP_BODY + 3 + 2 * jump_len(near)
         }
-        _ => 0,
+        _ => 1,
     }
 }
 
@@ -149,11 +150,13 @@ pub fn jump_to(v: &mut Vec<Inst>, near: bool, from: u64, to: u64) {
         v.push(b_to(from, to));
     } else {
         let xs = jump_far(from, to);
-        let mut k: usize = 0;
-        while k < 7 {
-            v.push(xs[k]);
-            k += 1;
-        }
+        v.push(xs[0]);
+        v.push(xs[1]);
+        v.push(xs[2]);
+        v.push(xs[3]);
+        v.push(xs[4]);
+        v.push(xs[5]);
+        v.push(xs[6]);
     }
 }
 
@@ -232,16 +235,15 @@ pub fn else_arm(cx: &EmitCtx) -> u64 {
     }
 }
 
-/// djump on `Xr + y` (mod 2^32); `pre_x` is `Some((a, x))` for `load_imm_jump_ind`, whose write
-/// φ_a := x happens after the address is read and before the jump decides.
-pub fn emit_djump(v: &mut Vec<Inst>, cx: &EmitCtx, r: Gpr, y: u64, pre_x: Option<(Gpr, u64)>) {
+/// djump on `Xr + y` (mod 2^32); with `pre` (for `load_imm_jump_ind`), the write φ_a := x happens
+/// after the address is read and before the jump decides.
+pub fn emit_djump(v: &mut Vec<Inst>, cx: &EmitCtx, r: Gpr, y: u64, pre: bool, a: Gpr, x: u64) {
     let near = cx.near;
     v.push(mov_wide(MovOp::Movz, Hw::H0, (y & 0xffff) as u16, Gpr::X14));
     v.push(mov_wide(MovOp::Movk, Hw::H1, ((y >> 16) & 0xffff) as u16, Gpr::X14));
     v.push(add_sub_reg(Sf::W, false, false, Gpr::X14, r, Gpr::X13));
-    match pre_x {
-        Some((a, x)) => mov_const(v, a, x),
-        None => {}
+    if pre {
+        mov_const(v, a, x);
     }
     let h = v.len() as u64;
     let halt_at = h + DJUMP_BODY as u64;
@@ -289,7 +291,7 @@ pub fn emit_djump(v: &mut Vec<Inst>, cx: &EmitCtx, r: Gpr, y: u64, pre_x: Option
     jump_to(v, near, cx.at.wrapping_add(4 * panic_at), cx.stubs.panic);
 }
 
-/// The template for `ins` (empty for rows this group does not emit).
+/// The template for `ins` (one `NOP` for rows outside the group).
 pub fn emit(ins: &Instr, cx: &EmitCtx) -> Vec<Inst> {
     let mut v = Vec::new();
     let near = cx.near;
@@ -323,11 +325,13 @@ pub fn emit(ins: &Instr, cx: &EmitCtx) -> Vec<Inst> {
             v.push(cmp(reg(*a), reg(*b)));
             branch2(&mut v, near, at.wrapping_add(4), reg_cond(*op), cx.target, else_arm(cx));
         }
-        Instr::RegImm(RegImmOp::JumpInd, a, y) => emit_djump(&mut v, cx, reg(*a), *y, None),
-        Instr::TwoRegTwoImm(TwoRegTwoImmOp::LoadImmJumpInd, a, b, x, y) => {
-            emit_djump(&mut v, cx, reg(*b), *y, Some((reg(*a), *x)))
+        Instr::RegImm(RegImmOp::JumpInd, a, y) => {
+            emit_djump(&mut v, cx, reg(*a), *y, false, Gpr::X13, 0)
         }
-        _ => {}
+        Instr::TwoRegTwoImm(TwoRegTwoImmOp::LoadImmJumpInd, a, b, x, y) => {
+            emit_djump(&mut v, cx, reg(*b), *y, true, reg(*a), *x)
+        }
+        _ => v.push(Inst::Nop),
     }
     v
 }

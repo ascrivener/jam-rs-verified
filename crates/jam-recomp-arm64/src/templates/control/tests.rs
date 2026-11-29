@@ -107,10 +107,23 @@ fn lengths_match() {
 }
 
 #[test]
-fn rows_outside_the_group_are_empty() {
+fn rows_outside_the_group_are_one_nop() {
     let ins = Instr::RegImm(RegImmOp::LoadImm, Reg::R0, 1);
-    assert_eq!(len(&ins, true), 0);
-    assert_eq!(emit(&ins, &cx(0, 0, 0, true)).len(), 0);
+    for near in [true, false] {
+        assert_eq!(len(&ins, near), 1);
+        assert_eq!(emit(&ins, &cx(0, 0, 0, near)), vec![Inst::Nop]);
+    }
+}
+
+/// `len_mono` and `len_pos` (the compiler's interface obligations), over every row form.
+#[test]
+fn near_never_longer_and_positive() {
+    let mut all = rows();
+    all.push(Instr::RegImm(RegImmOp::LoadImm, Reg::R0, 1));
+    for ins in all {
+        assert!(len(&ins, true) >= 1);
+        assert!(len(&ins, true) <= len(&ins, false));
+    }
 }
 
 #[test]
