@@ -2,6 +2,7 @@ import Refines.JamBls12381.Pairing
 import Spec.Bls12381Codec
 import Bridge.Sha512
 import Bridge.Bytes
+import Bridge.Hash
 
 /-! # Point encodings (`g1.rs`, `pairing.rs`) against jam-lean's
 
@@ -216,5 +217,190 @@ theorem abytes_set0 {n : Usize} (out : Std.Array U8 n) (v : U8) (h : 0 < out.val
       | nil => simp [h'] at hl
       | cons c r => exact ⟨c, r, rfl⟩
     simp [abytes, hcr]
+
+/-! ## Decoding helpers -/
+
+theorem byteArr_size (v : List U8) : (byteArr v).size = v.length := by
+  simp [byteArr, ByteArray.size]
+
+theorem byteArr_get (v : List U8) (i : Nat) (h : i < v.length) :
+    (byteArr v).get! i = UInt8.ofNat v[i].val := by
+  simp [byteArr, ByteArray.get!, h]
+
+theorem u8_lt (b : U8) : b.val < 256 := by scalar_tac
+
+theorem ofBE_map (l : List U8) : JamCrypto.Field.ofBE (l.map fun b => UInt8.ofNat b.val) = beU8 l := by
+  rw [ofBE_eq, beU8, List.foldl_map]
+  apply List.foldl_ext
+  intro acc b _
+  rw [UInt8.toNat_ofNat_of_lt' (u8_lt b)]; ring
+
+theorem range_map_get (v : List U8) (s n : Nat) (h : s + n ≤ v.length) :
+    (List.range' s n).map (byteArr v).get! = ((v.drop s).take n).map fun b => UInt8.ofNat b.val := by
+  apply List.ext_getElem (by simp; omega)
+  intro j h1 h2
+  simp only [List.getElem_map, List.getElem_range', List.getElem_take, List.getElem_drop]
+  simp at h1
+  rw [byteArr_get v _ (by omega)]; simp only [Nat.one_mul]
+
+/-- A 48-octet coordinate of jam-lean's decoders, read from the Rust slice. -/
+theorem be48_byteArr (bs : Slice U8) (off : Nat) (f : U8) (h : off + 48 ≤ bs.length) :
+    be48 (byteArr bs.val) off (UInt8.ofNat f.val) = beU8 (f :: (bs.val.drop (off + 1)).take 47) := by
+  rw [be48, range_map_get _ _ _ (by simp at h ⊢; omega), ← ofBE_map]; rfl
+
+theorem take48 (bs : Slice U8) (off : Nat) (h : off + 48 ≤ bs.length) :
+    (bs.val.drop off).take 48 = bs.val[off]! :: (bs.val.drop (off + 1)).take 47 := by
+  have hl : off < bs.val.length := by simp at h ⊢; omega
+  rw [getElem!_pos bs.val off hl, List.drop_eq_getElem_cons hl, List.take_succ_cons]
+
+theorem u8_ofNat_and (a b : U8) : UInt8.ofNat (a &&& b).val = UInt8.ofNat a.val &&& UInt8.ofNat b.val := by
+  apply UInt8.toNat_inj.mp
+  rw [UInt8.toNat_and, UInt8.toNat_ofNat_of_lt' (u8_lt a), UInt8.toNat_ofNat_of_lt' (u8_lt b),
+    UInt8.toNat_ofNat_of_lt' (u8_lt _), UScalar.val_and]
+
+theorem u8_ne_zero (a : U8) : (UInt8.ofNat a.val != 0) = (a != 0#u8) := by
+  by_cases h : a.val = 0
+  · have ha : a = 0#u8 := UScalar.eq_of_val_eq h
+    subst ha; rfl
+  · have h1 : UInt8.ofNat a.val ≠ 0 := by
+      intro h'; have := congrArg UInt8.toNat h'; rw [UInt8.toNat_ofNat_of_lt' (u8_lt a)] at this
+      exact h this
+    have h2 : a ≠ 0#u8 := fun h' => h (by rw [h']; rfl)
+    rw [bne_iff_ne.mpr h1, bne_iff_ne.mpr h2]
+
+/-- The flag test of jam-lean's decoders on a Rust octet. -/
+theorem flag_eq (b m : U8) : (UInt8.ofNat b.val &&& UInt8.ofNat m.val != 0) = ((b &&& m) != 0#u8) := by
+  rw [← u8_ofNat_and, u8_ne_zero]
+
+theorem copy_loop_spec (bs : Slice U8) (off : Usize) (buf : Std.Array U8 48#usize) (i : Usize)
+    (hi : i.val ≤ 48) (hb : off.val + 48 ≤ bs.length)
+    (hbuf : ∀ j < i.val, buf.val[j]! = bs.val[off.val + j]!) :
+    g1.coord_masked_loop bs off buf i ⦃ r => r.val = (bs.val.drop off.val).take 48 ⦄ := by
+  unfold g1.coord_masked_loop
+  split
+  · step as ⟨i1, hi1⟩
+    step as ⟨b, hb'⟩
+    step as ⟨o, ho⟩
+    step as ⟨i3, hi3⟩
+    apply copy_loop_spec bs off o i3 (by scalar_tac) hb
+    intro j hj
+    rw [ho, Std.Array.set_val_eq]
+    by_cases hji : j = i.val
+    · subst hji
+      have : i.val < 48 := by scalar_tac
+      have h2 : off.val + i.val < bs.val.length := by simp at hb ⊢; omega
+      simp [hb', hi1, this]
+      rw [List.getElem?_eq_getElem h2]; rfl
+    · have := hbuf j (by scalar_tac)
+      simpa [List.getElem?_set, Ne.symm hji] using this
+  · simp only [WP.spec_ok]
+    apply List.ext_getElem (by simp at hb ⊢; omega)
+    intro j h1 h2
+    have := hbuf j (by simp at h1; scalar_tac)
+    rw [getElem!_pos buf.val j h1, getElem!_pos bs.val _ (by simp at h2 ⊢; omega)] at this
+    rw [this, List.getElem_take, List.getElem_drop]
+termination_by 48 - i.val
+decreasing_by scalar_decr_tac
+
+/-- `coord_masked`: the 48 octets at `off`, first octet masked to its low five bits. -/
+@[step] theorem coord_masked_spec (bs : Slice U8) (off : Usize) (hb : off.val + 48 ≤ bs.length) :
+    g1.coord_masked bs off ⦃ r =>
+      limbsVal r.val = beU8 ((bs.val[off.val]! &&& 31#u8) :: (bs.val.drop (off.val + 1)).take 47) ⦄ := by
+  unfold g1.coord_masked
+  step with copy_loop_spec bs off (Std.Array.repeat 48#usize 0#u8) 0#usize (by simp) hb (by simp) as ⟨buf, hbuf⟩
+  step as ⟨b, hb0⟩
+  step as ⟨b1, hb1⟩
+  step as ⟨buf2, hbuf2⟩
+  step as ⟨s, hs⟩
+  step with limbs_from_be_spec 6#usize s 0#usize (by simp [hs]) as ⟨r, hr⟩
+  have hb1' : b1 = b &&& 31#u8 := UScalar.eq_of_val_eq hb1
+  have hb0' : b = buf.val[0]! := by rw [hb0, getElem!_pos]
+  rw [hr, hs, Array.val_to_slice, hbuf2, Std.Array.set_val_eq, hb1', hb0', hbuf, take48 bs off.val hb]
+  simp [List.take_take]
+
+
+/-! ## Decoders -/
+
+/-- A Rust optional G1 point and a jam-lean one agree: both `none`, or both `some` of
+    represented points. -/
+def OptAff (o : Option g1.Aff) (v : Option JamCrypto.G1.Aff) : Prop :=
+  match o, v with
+  | none, none => True
+  | some A, some a => AffRepr A a
+  | _, _ => False
+
+/-- **Uncompressed G1 decoding** equals jam-lean's `G1.decodeUncompressed`, at every offset. -/
+@[step] theorem decode_uncompressed_spec (bs : Slice U8) (off : Usize) :
+    g1.decode_uncompressed bs off ⦃ o => OptAff o (JamCrypto.G1.decodeUncompressed (byteArr bs.val) off.val) ⦄ := by
+  unfold g1.decode_uncompressed
+  rw [G1.decodeUncompressed_eq, byteArr_size]
+  have hlen : bs.val.length = bs.length := rfl
+  by_cases h1 : bs.length < 96
+  · have : (Slice.len bs < 96#usize) = True := by simp [h1]
+    simp only [this, ↓reduceIte, WP.spec_ok, show off.val + 96 > bs.val.length by omega, OptAff]
+  · have : ¬ (Slice.len bs < 96#usize) := by simp; omega
+    simp only [this, ↓reduceIte]
+    step as ⟨i2, hi2⟩
+    by_cases h2 : off.val > bs.length - 96
+    · have : off > i2 := by scalar_tac
+      simp only [this, ↓reduceIte, WP.spec_ok, show off.val + 96 > bs.val.length by omega, OptAff]
+    · have : ¬ off > i2 := by scalar_tac
+      have hb : off.val + 96 ≤ bs.length := by omega
+      simp only [this, ↓reduceIte, show ¬ off.val + 96 > bs.val.length by omega]
+      step as ⟨b0, hb0⟩
+      have hg : (byteArr bs.val).get! off.val = UInt8.ofNat b0.val := by
+        rw [byteArr_get _ _ (by omega), hb0]
+      have hg48 : (byteArr bs.val).get! (off.val + 48) = UInt8.ofNat bs.val[off.val + 48]!.val := by
+        rw [byteArr_get _ _ (by omega), getElem!_pos]
+      rw [hg, hg48]
+      have hb0' : bs.val[off.val]! = b0 := by rw [hb0, getElem!_pos]
+      step as ⟨i3, hi3⟩
+      have hi3' : i3 = b0 &&& 128#u8 := UScalar.eq_of_val_eq hi3
+      rw [show (0x80 : UInt8) = UInt8.ofNat (128#u8).val from rfl, flag_eq, ← hi3']
+      by_cases hc : (i3 != 0#u8) = true
+      · simp only [hc, ↓reduceIte, WP.spec_ok, OptAff]
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+        step with coord_masked_spec bs off (by omega) as ⟨x, hx⟩
+        step as ⟨i4, hi4⟩
+        step with limbs_from_be_spec 6#usize bs i4 (by simp; omega) as ⟨y, hy⟩
+        have hX : be48 (byteArr bs.val) off.val (UInt8.ofNat b0.val &&& 0x1f) = limbsVal x.val := by
+          rw [show (0x1f : UInt8) = UInt8.ofNat (31#u8).val from rfl, ← u8_ofNat_and,
+            be48_byteArr bs _ _ (by omega), hx, hb0']
+        have hY : be48 (byteArr bs.val) (off.val + 48) (UInt8.ofNat bs.val[off.val + 48]!.val) = limbsVal y.val := by
+          rw [be48_byteArr bs _ _ (by omega), hy, hi4, take48 bs _ (by omega)]
+        rw [hX, hY]
+        step as ⟨i5, hi5⟩
+        have hi5' : i5 = b0 &&& 64#u8 := UScalar.eq_of_val_eq hi5
+        rw [show (0x40 : UInt8) = UInt8.ofNat (64#u8).val from rfl, flag_eq, ← hi5']
+        by_cases hc5 : (i5 != 0#u8) = true
+        · simp only [hc5, ↓reduceIte]
+          step as ⟨zb, hzb⟩
+          by_cases hx0 : limbsVal x.val = 0
+          · simp only [hzb, hx0, decide_true, ↓reduceIte, beq_self_eq_true, Bool.true_and]
+            step as ⟨zb1, hzb1⟩
+            by_cases hy0 : limbsVal y.val = 0
+            · simp only [hzb1, hy0, decide_true, ↓reduceIte, beq_self_eq_true]
+              step with aff_inf_spec as ⟨A, hA⟩
+              exact hA
+            · simp [hzb1, hy0, OptAff]
+          · simp [hzb, hx0, OptAff]
+        · simp only [hc5, Bool.false_eq_true, ↓reduceIte]
+          step as ⟨cb, hcb⟩
+          by_cases hxc : limbsVal x.val < JamCrypto.Fq.P
+          · simp only [hcb, hxc, decide_true, ↓reduceIte]
+            step as ⟨cb1, hcb1⟩
+            by_cases hyc : limbsVal y.val < JamCrypto.Fq.P
+            · simp only [hcb1, hyc, decide_true, ↓reduceIte, not_le.mpr hxc, not_le.mpr hyc,
+                decide_false, Bool.or_false, Bool.false_eq_true]
+              step with fq_from_int_spec x hxc as ⟨f, hf⟩
+              step with fq_from_int_spec y hyc as ⟨f1, hf1⟩
+              step with on_curve_spec (A := ⟨f, f1, false⟩) (a := ⟨limbsVal x.val, limbsVal y.val, false⟩)
+                ⟨hf, hf1, rfl⟩ as ⟨oc, hoc⟩
+              rw [← hoc]
+              split
+              · simp only [WP.spec_ok, OptAff]; exact ⟨hf, hf1, rfl⟩
+              · simp only [WP.spec_ok, OptAff]
+            · simp [hcb1, hyc, OptAff, show JamCrypto.Fq.P ≤ limbsVal y.val by omega]
+          · simp [hcb, hxc, OptAff, show JamCrypto.Fq.P ≤ limbsVal x.val by omega]
 
 end Refines.JamBls12381
