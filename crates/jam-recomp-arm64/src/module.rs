@@ -36,6 +36,8 @@ pub struct EmitCtx {
     pub near: bool,
     /// The stubs.
     pub stubs: StubOffsets,
+    /// |𝐣|, the number of djump table entries (the table's base is a fixed register at run time).
+    pub djump_len: u64,
 }
 
 /// The compiled module. `entry_l[i]` / `entry_c[i]` are the no-charge and charging entries of

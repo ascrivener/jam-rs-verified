@@ -96,6 +96,7 @@ def ctxOf (c : Ctx) : module.EmitCtx where
   term := c.term
   near := nearOf c.layout
   stubs := stubsConst
+  djump_len := ⟨BitVec.ofNat 64 c.layout.djumpTable.length⟩
 
 /-- The emitter context of the charge sequence of index `i`. -/
 def chargeCtxOf (L : Layout) (i : Nat) : module.EmitCtx where
@@ -106,6 +107,7 @@ def chargeCtxOf (L : Layout) (i : Nat) : module.EmitCtx where
   term := false
   near := nearOf L
   stubs := stubsConst
+  djump_len := ⟨BitVec.ofNat 64 L.djumpTable.length⟩
 
 /-- **The ARM64 backend.** -/
 def arm64Backend : Backend where
