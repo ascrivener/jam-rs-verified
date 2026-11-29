@@ -100,6 +100,7 @@ dependencies = [
  "jam-collections",
  "jam-crypto-field",
  "jam-pvm",
+ "jam-safrole",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",

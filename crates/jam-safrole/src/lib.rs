@@ -12,7 +12,7 @@
 
 #![forbid(unsafe_code)]
 
-use jam_codec::{ValidatorKeys, EpochMark, Hash, Ticket, TicketProof, ValidatorKey};
+use jam_codec::{EpochMark, Hash, Ticket, TicketProof, ValidatorKey, ValidatorKeys};
 use jam_shuffle::Hasher;
 
 /// The Bandersnatch Thin VRF (GP Appendix G): verification and output.

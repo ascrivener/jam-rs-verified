@@ -99,7 +99,9 @@ fn join<T>(xs: &[T], f: impl Fn(&T) -> String) -> String {
 }
 
 fn seeds(rng: &mut Lcg, max_len: u64, alphabet: u64) -> Vec<u8> {
-    (0..rng.next() % (max_len + 1)).map(|_| (rng.next() % alphabet) as u8).collect()
+    (0..rng.next() % (max_len + 1))
+        .map(|_| (rng.next() % alphabet) as u8)
+        .collect()
 }
 
 /// A key's name: its index in `pool` (first match), `n` for the null key, `?` otherwise.
@@ -138,13 +140,28 @@ fn err_index(e: &SafroleError) -> u8 {
 
 fn seal_keys_in(rng: &mut Lcg, e: u32) -> (SealKeys, String) {
     if rng.next() % 2 == 0 {
-        let t: Vec<(u8, u8)> = (0..e).map(|_| ((rng.next() % 8) as u8, (rng.next() % 3) as u8)).collect();
+        let t: Vec<(u8, u8)> = (0..e)
+            .map(|_| ((rng.next() % 8) as u8, (rng.next() % 3) as u8))
+            .collect();
         let s = join(&t, |(x, a)| format!("{x}.{a}"));
-        (SealKeys::Tickets(t.iter().map(|&(x, a)| Ticket { id: hash(x), attempt: a }).collect()), format!("T{s}"))
+        (
+            SealKeys::Tickets(
+                t.iter()
+                    .map(|&(x, a)| Ticket {
+                        id: hash(x),
+                        attempt: a,
+                    })
+                    .collect(),
+            ),
+            format!("T{s}"),
+        )
     } else {
         let k = seeds(rng, e as u64, 8);
         let s = join(&k, |x| x.to_string());
-        (SealKeys::Keys(k.iter().map(|&x| hash(x)).collect()), format!("K{s}"))
+        (
+            SealKeys::Keys(k.iter().map(|&x| hash(x)).collect()),
+            format!("K{s}"),
+        )
     }
 }
 
@@ -152,8 +169,16 @@ fn seal_keys_in(rng: &mut Lcg, e: u32) -> (SealKeys, String) {
 /// <ring root seeds> <slot> <entropy> <proofs x.p0.a> <offenders k<x>|h<x>> <out>`.
 fn saf_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     let e = 1 + (rng.next() % 6) as u32;
-    let y = if rng.next() % 3 == 0 { (rng.next() % (e as u64 + 1)) as u32 } else { e };
-    let k = if rng.next() % 5 == 0 { 0 } else { 1 + (rng.next() % 3) as u32 };
+    let y = if rng.next() % 3 == 0 {
+        (rng.next() % (e as u64 + 1)) as u32
+    } else {
+        e
+    };
+    let k = if rng.next() % 5 == 0 {
+        0
+    } else {
+        1 + (rng.next() % 3) as u32
+    };
     let tau = (rng.next() % 30) as u32;
     let slot = match rng.next() % 6 {
         0 => tau.saturating_sub((rng.next() % 2) as u32),
@@ -163,26 +188,59 @@ fn saf_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     let eta: Vec<u8> = (0..4).map(|_| (rng.next() % 256) as u8).collect();
     let kp = |rng: &mut Lcg| seeds(rng, 4, 16);
     let (prev, active, staging) = (kp(rng), kp(rng), kp(rng));
-    let pending: Vec<u8> = if rng.next() % 6 == 0 { vec![] } else { (0..1 + rng.next() % 4).map(|_| (rng.next() % 16) as u8).collect() };
+    let pending: Vec<u8> = if rng.next() % 6 == 0 {
+        vec![]
+    } else {
+        (0..1 + rng.next() % 4)
+            .map(|_| (rng.next() % 16) as u8)
+            .collect()
+    };
     let staging = if rng.next() % 6 == 0 { vec![] } else { staging };
-    let acc_len = if rng.next() % 3 == 0 { e as u64 } else { rng.next() % (e as u64 + 1) };
+    let acc_len = if rng.next() % 3 == 0 {
+        e as u64
+    } else {
+        rng.next() % (e as u64 + 1)
+    };
     let mut acc_ids: Vec<u8> = (0..acc_len).map(|_| (rng.next() % 24) as u8).collect();
     if rng.next() % 2 == 0 {
         acc_ids.sort();
         acc_ids.dedup();
     }
-    let acc: Vec<(u8, u8)> = acc_ids.iter().map(|&x| (x, (rng.next() % 3) as u8)).collect();
+    let acc: Vec<(u8, u8)> = acc_ids
+        .iter()
+        .map(|&x| (x, (rng.next() % 3) as u8))
+        .collect();
     let (sk, sk_s) = seal_keys_in(rng, e);
     let root = seeds(rng, 3, 256);
     let entropy = (rng.next() % 256) as u8;
-    let mut px: Vec<u8> = if rng.next() % 3 == 0 { vec![] } else { (0..1 + rng.next() % 3).map(|_| (rng.next() % 24) as u8).collect() };
+    let mut px: Vec<u8> = if rng.next() % 3 == 0 {
+        vec![]
+    } else {
+        (0..1 + rng.next() % 3)
+            .map(|_| (rng.next() % 24) as u8)
+            .collect()
+    };
     if rng.next() % 3 != 0 {
         px.sort();
         px.dedup();
     }
-    let proofs: Vec<(u8, u8, u8)> =
-        px.iter().map(|&x| (x, (rng.next() % 256) as u8, if rng.next() % 8 == 0 { 9 } else { (rng.next() % 2) as u8 })).collect();
-    let offs: Vec<(bool, u8)> = (0..rng.next() % 3).map(|_| (rng.next() % 2 == 0, (rng.next() % 16) as u8)).collect();
+    let proofs: Vec<(u8, u8, u8)> = px
+        .iter()
+        .map(|&x| {
+            (
+                x,
+                (rng.next() % 256) as u8,
+                if rng.next() % 8 == 0 {
+                    9
+                } else {
+                    (rng.next() % 2) as u8
+                },
+            )
+        })
+        .collect();
+    let offs: Vec<(bool, u8)> = (0..rng.next() % 3)
+        .map(|_| (rng.next() % 2 == 0, (rng.next() % 16) as u8))
+        .collect();
     let s = SafroleState {
         tau,
         eta: [hash(eta[0]), hash(eta[1]), hash(eta[2]), hash(eta[3])],
@@ -190,24 +248,46 @@ fn saf_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         active: active.iter().map(|&x| key(x)).collect(),
         pending: pending.iter().map(|&x| key(x)).collect(),
         staging: staging.iter().map(|&x| key(x)).collect(),
-        accumulator: acc.iter().map(|&(x, a)| Ticket { id: hash(x), attempt: a }).collect(),
+        accumulator: acc
+            .iter()
+            .map(|&(x, a)| Ticket {
+                id: hash(x),
+                attempt: a,
+            })
+            .collect(),
         seal_keys: sk,
         ring_root: root.clone(),
     };
     let i = SafroleInput {
         slot,
         entropy: hash(entropy),
-        tickets: proofs.iter().map(|&(x, p0, a)| TicketProof { attempt: a, proof: proof(x, p0) }).collect(),
+        tickets: proofs
+            .iter()
+            .map(|&(x, p0, a)| TicketProof {
+                attempt: a,
+                proof: proof(x, p0),
+            })
+            .collect(),
         offenders: offs
             .iter()
-            .map(|&(is_key, x)| if is_key { jam_safrole::key_ed(&key(x)) } else { hash(x) })
+            .map(|&(is_key, x)| {
+                if is_key {
+                    jam_safrole::key_ed(&key(x))
+                } else {
+                    hash(x)
+                }
+            })
             .collect(),
     };
     let mut pool: Vec<ValidatorKey> = Vec::new();
     for l in [&s.prev, &s.active, &s.pending, &s.staging] {
         pool.extend_from_slice(l);
     }
-    let params = Params { epoch_len: e, tail_start: y, max_block_tickets: k };
+    let params = Params {
+        epoch_len: e,
+        tail_start: y,
+        max_block_tickets: k,
+    };
     let out = match safrole::<Blake, ToyVrf, ToyRing>(&params, s, &i) {
         Err(err) => format!("E{}", err_index(&err)),
         Ok((s2, o)) => {
@@ -217,7 +297,11 @@ fn saf_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
                     "{}:{}:{}",
                     hex(&m.entropy),
                     hex(&m.tickets_entropy),
-                    join(&m.validators, |v| format!("{}{}", hex(&v.bandersnatch), hex(&v.ed25519)))
+                    join(&m.validators, |v| format!(
+                        "{}{}",
+                        hex(&v.bandersnatch),
+                        hex(&v.ed25519)
+                    ))
                 ),
             };
             let tm = match &o.tickets_mark {
@@ -264,12 +348,32 @@ fn sealv_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     let eta3 = (rng.next() % 256) as u8;
     let author = (rng.next() % 8) as u8;
     let slot = (rng.next() % 40) as u32;
-    let unsigned: Vec<u8> = (0..rng.next() % 6).map(|_| (rng.next() % 256) as u8).collect();
+    let unsigned: Vec<u8> = (0..rng.next() % 6)
+        .map(|_| (rng.next() % 256) as u8)
+        .collect();
     let sx = (rng.next() % 8) as u8;
     let vx = (rng.next() % 256) as u8;
-    let params = Params { epoch_len: e, tail_start: 0, max_block_tickets: 0 };
-    let b = seal_valid::<ToyVrf>(&params, &sk, &hash(eta3), &hash(author), slot, &unsigned, &sig(sx), &sig(vx));
-    writeln!(w, "sealv {e} {sk_s} {eta3} {author} {slot} {} {sx} {vx} {}", hex(&unsigned), if b { 1 } else { 0 })
+    let params = Params {
+        epoch_len: e,
+        tail_start: 0,
+        max_block_tickets: 0,
+    };
+    let b = seal_valid::<ToyVrf>(
+        &params,
+        &sk,
+        &hash(eta3),
+        &hash(author),
+        slot,
+        &unsigned,
+        &sig(sx),
+        &sig(vx),
+    );
+    writeln!(
+        w,
+        "sealv {e} {sk_s} {eta3} {author} {slot} {} {sx} {vx} {}",
+        hex(&unsigned),
+        if b { 1 } else { 0 }
+    )
 }
 
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
