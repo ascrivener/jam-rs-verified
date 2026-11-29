@@ -254,3 +254,22 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
 | `hinv : MemInv mem` | `Refines.JamPvmExecMem.exec_mem_spec` | type invariant; established by `empty_spec` (and the standard init), preserved here: `exec_mem_spec` returns `MemInv` of the new memory |
 | `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvm.next_spec`, `branch_spec`, `exec_reg_spec`, `step_spec` | **discharged inside `Refines.JamPvm.psi_spec`**: Ψ steps only where 𝔳_inst holds, so `i < |c|`, then `psi_bounds` |
 | `h64 : 2^32 < Usize.max` | `Refines.JamPvmExecMem.exec_mem_spec` | **64-bit target; not discharged in Lean**, as for the memory theorems |
+
+**Equivalent mutants.** These `cargo mutants` survivors from the CI run of 2026-11-29 cannot change any
+result, so no test or proof can tell them apart from the original:
+
+| Mutant | Why equivalent |
+|---|---|
+| `alu.rs` `max`, `max_u`, `min`, `min_u`: `<` → `<=` | when the two operands are equal, both branches return the same value |
+| `decode.rs` `min4`: `x < 4` → `x <= 4` | at `x = 4` both branches return 4 |
+| `operands.rs` `zeta`, `mask_ext`: `i < len` → `i <= len` | at `i = len` the second conjunct `off < len - i = 0` is false, so the result is unchanged |
+| `operands.rs` `skip`: `j < 24` → `j <= 24` | the extra iteration at `j = 24` returns 24, as the loop's exit does |
+| `control.rs` `follows_terminator`: `d < 25` → `d <= 25` | at `d = 25`, `next(m) ≤ m + 25 = n − 1 < n`, so the extra iteration can never return true. `follows_terminator_loop_spec` still rejects it, because its invariant is `d ≤ 25` |
+| `control.rs` `is_block_start_int`: `b > usize::MAX` → `b >= usize::MAX` | `is_block_start(usize::MAX)` is false: that index is at or past `|c|` (`isBlockStart_of_ge` under `hc`) |
+
+The other 28 survivors in these files are rejected by proofs. Each now also has a test, in
+`tests::ci_mutant_kills`:
+- `-> 0` and `-> 1` for the 12 wrappers of §A.5.10, each rejected by its `Refines.JamPvmAlu.<op>_spec`;
+- `control.rs` `is_instr_start` `<=` (`is_instr_start_spec`);
+- `control.rs` `is_block_start_int` `b <= 0` and `b == 0` (`is_block_start_int_spec`);
+- `control.rs` `block_start_of` `n >= 0` (`block_start_of_spec`).
