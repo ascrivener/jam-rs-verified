@@ -403,4 +403,109 @@ def OptAff (o : Option g1.Aff) (v : Option JamCrypto.G1.Aff) : Prop :=
             · simp [hcb1, hyc, OptAff, show JamCrypto.Fq.P ≤ limbsVal y.val by omega]
           · simp [hcb, hxc, OptAff, show JamCrypto.Fq.P ≤ limbsVal x.val by omega]
 
+theorem flag_beq (b m : U8) : (UInt8.ofNat b.val &&& UInt8.ofNat m.val == 0) = decide ((b &&& m) = 0#u8) := by
+  have := flag_eq b m
+  by_cases h : (b &&& m) = 0#u8
+  · simp only [h, bne_self_eq_false, decide_true] at this ⊢
+    simpa using this
+  · simp only [h, decide_false]
+    have h' : ((b &&& m) != 0#u8) = true := by simpa using h
+    rw [h'] at this
+    simpa using this
+
+/-- **Compressed G1 decoding** (with the subgroup check) equals jam-lean's `G1.decompress`. -/
+@[step] theorem decompress_spec (bs : Slice U8) :
+    g1.decompress bs ⦃ o => OptAff o (JamCrypto.G1.decompress (sbytes bs)) ⦄ := by
+  unfold g1.decompress
+  rw [G1.decompress_eq]
+  have hlen : (sbytes bs).length = bs.length := by simp [Slice.length]
+  by_cases h1 : bs.length = 48
+  · have : ¬ (Slice.len bs != 48#usize) = true := by simp; scalar_tac
+    simp only [this, Bool.false_eq_true, ↓reduceIte, hlen, h1, bne_self_eq_false]
+    step as ⟨b0, hb0⟩
+    have hhd : (sbytes bs).head! = UInt8.ofNat b0.val := by
+      obtain ⟨c, rest, hcr⟩ : ∃ c rest, bs.val = c :: rest := by
+        cases h' : bs.val with
+        | nil => simp [Slice.length, h'] at h1
+        | cons c r => exact ⟨c, r, rfl⟩
+      simp [sbytes, hcr, hb0]
+    have htl : (sbytes bs).tail = ((bs.val.drop 1).take 47).map fun b => UInt8.ofNat b.val := by
+      have hv : bs.val.length = 48 := h1
+      rw [List.take_of_length_le (by simp [hv])]
+      simp [sbytes, List.drop_one, List.map_tail]
+    rw [hhd, htl]
+    have hb0' : bs.val[0]! = b0 := by rw [hb0, getElem!_pos]
+    step as ⟨i1, hi1⟩
+    have hi1' : i1 = b0 &&& 128#u8 := UScalar.eq_of_val_eq hi1
+    rw [show (0x80 : UInt8) = UInt8.ofNat (128#u8).val from rfl, flag_beq, ← hi1']
+    by_cases hc : i1 = 0#u8
+    · simp only [hc, ↓reduceIte, decide_true, WP.spec_ok, OptAff]
+    · simp only [hc, ↓reduceIte, decide_false, Bool.false_eq_true]
+      step as ⟨i2, hi2⟩
+      step as ⟨i3, hi3⟩
+      have hi2' : i2 = b0 &&& 64#u8 := UScalar.eq_of_val_eq hi2
+      have hi3' : i3 = b0 &&& 32#u8 := UScalar.eq_of_val_eq hi3
+      step with coord_masked_spec bs 0#usize (by simp; scalar_tac) as ⟨x, hx⟩
+      have hX : JamCrypto.Field.ofBE ((UInt8.ofNat b0.val &&& 0x1f) ::
+          ((bs.val.drop 1).take 47).map fun b => UInt8.ofNat b.val) = limbsVal x.val := by
+        rw [show (0x1f : UInt8) = UInt8.ofNat (31#u8).val from rfl, ← u8_ofNat_and]
+        have := ofBE_map ((b0 &&& 31#u8) :: (bs.val.drop 1).take 47)
+        simp only [List.map_cons] at this
+        rw [this, hx, hb0']
+      rw [hX, show (0x40 : UInt8) = UInt8.ofNat (64#u8).val from rfl, flag_eq, ← hi2',
+        show (0x20 : UInt8) = UInt8.ofNat (32#u8).val from rfl, flag_eq, ← hi3']
+      by_cases hc2 : (i2 != 0#u8) = true
+      · simp only [hc2, ↓reduceIte]
+        by_cases hc3 : (i3 != 0#u8) = true
+        · simp only [hc3, ↓reduceIte, Bool.true_or, WP.spec_ok, OptAff]
+        · simp only [hc3, Bool.false_eq_true, ↓reduceIte, Bool.false_or]
+          step as ⟨zb, hzb⟩
+          by_cases hx0 : limbsVal x.val = 0
+          · simp only [hzb, hx0, decide_true, ↓reduceIte, bne_self_eq_false, Bool.false_eq_true]
+            step with aff_inf_spec as ⟨A, hA⟩
+            exact hA
+          · simp [hzb, hx0, OptAff]
+      · simp only [hc2, Bool.false_eq_true, ↓reduceIte]
+        step as ⟨cb, hcb⟩
+        by_cases hxc : limbsVal x.val < JamCrypto.Fq.P
+        · simp only [hcb, hxc, decide_true, ↓reduceIte, not_le.mpr hxc]
+          step with fq_from_int_spec x hxc as ⟨xe, hxe⟩
+          step as ⟨f, hf⟩
+          step as ⟨f1, hf1⟩
+          step as ⟨f2, hf2⟩
+          step as ⟨y2, hy2⟩
+          step as ⟨y0, hy0⟩
+          step as ⟨f3, hf3⟩
+          step as ⟨b1, hb1⟩
+          by_cases heq : JamCrypto.Fq.sq ((JamCrypto.Fq.add (JamCrypto.Fq.mul (JamCrypto.Fq.sq (limbsVal x.val)) (limbsVal x.val)) 4) ^ ((JamCrypto.Fq.P + 1) / 4) % JamCrypto.Fq.P) =
+              JamCrypto.Fq.add (JamCrypto.Fq.mul (JamCrypto.Fq.sq (limbsVal x.val)) (limbsVal x.val)) 4
+          · simp only [hb1, heq, decide_true, ↓reduceIte, bne_self_eq_false, Bool.false_eq_true]
+            step as ⟨b2, hb2⟩
+            generalize (JamCrypto.Fq.add (JamCrypto.Fq.mul (JamCrypto.Fq.sq (limbsVal x.val)) (limbsVal x.val)) 4) ^
+              ((JamCrypto.Fq.P + 1) / 4) % JamCrypto.Fq.P = ys at hy0 hb2 ⊢
+            have hsel : (if b2 = (i3 != 0#u8) then ok y0 else fq.neg y0) ⦃ y =>
+                FqRepr y (if (decide (ys > (JamCrypto.Fq.P - 1) / 2) == (i3 != 0#u8)) = true then ys
+                  else JamCrypto.Fq.neg ys) ⦄ := by
+              rw [← hb2]
+              by_cases hs : b2 = (i3 != 0#u8)
+              · simp only [hs, ↓reduceIte, beq_self_eq_true, WP.spec_ok]
+                exact hy0
+              · have : (b2 == (i3 != 0#u8)) = false := by simpa using hs
+                simp only [hs, ↓reduceIte, this, Bool.false_eq_true]
+                exact fq_neg_spec hy0
+            step with hsel as ⟨y, hy⟩
+            generalize (if (decide (ys > (JamCrypto.Fq.P - 1) / 2) == (i3 != 0#u8)) = true then ys
+                  else JamCrypto.Fq.neg ys) = Y at hy ⊢
+            step with in_subgroup_spec (A := ⟨xe, y, false⟩) (a := ⟨limbsVal x.val, Y, false⟩)
+              ⟨hxe, hy, rfl⟩ as ⟨sg, hsg⟩
+            rw [← hsg]
+            split
+            · simp only [WP.spec_ok, OptAff]; exact ⟨hxe, hy, rfl⟩
+            · simp only [WP.spec_ok, OptAff]
+          · simp [hb1, heq, OptAff]
+        · simp [hcb, hxc, OptAff, show JamCrypto.Fq.P ≤ limbsVal x.val by omega]
+  · have : (Slice.len bs != 48#usize) = true := by simp; scalar_tac
+    have h2 : ((sbytes bs).length != 48) = true := by rw [hlen]; simp [h1]
+    simp only [this, ↓reduceIte, h2, WP.spec_ok, OptAff]
+
 end Refines.JamBls12381
