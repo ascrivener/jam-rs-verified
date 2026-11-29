@@ -135,3 +135,20 @@ $a_t > a_b + a_{b'}$ in `u128` (parent-approved, commented at the site), then `g
 - Each case compares the exit reason, gas, registers, a memory window, and a digest of the context:
   $x$'s modified services, its yield, each account's footprint, and $y$'s accounts and modified
   services.
+
+## The accumulation STF's types (early, ahead of the STF)
+
+| Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
+|---|---|---|
+| `ReadyEntry { report, deps }` | `ReadyEntry := WorkReport × OctetSet` | `readyEntryOf` (jam-codec's `workReport`, `hashSet`); `readyEntryOf_injective` under `ReadyInv` |
+| `AccState { slot, entropy, ready, accumulated, pstate }` | `AccState` | `accStateOf` (`partialStateOf` for the partial state); `accStateOf_injective` under `AccStateInv` |
+| `AccStat { digests, transfers, gas }` | `AccStat := Nat × Nat × Nat` | `accStatOf`; `accStatOf_injective` |
+| `AccResult { state, stats, outputs }` (outputs are $\theta'$) | `AccResult` | `accResultOf`, `statEntryOf`, `outputOf`; `accResultOf_injective` under `AccStateInv` of the state |
+| `AccumulationError` | `AccumulationError` | `accErrorOf`; `accErrorOf_injective` |
+
+These types are here so block import can build its state before the STF lands. Every bridge is
+field by field. The ready entries' dependency sets and the accumulated history are jam-codec
+`HashSet`s, read through `hashSet` (ofList) under the ascending invariant that
+`HashSet::from_sorted` establishes. `ReadyInv` and `AccStateInv` are not discharged yet: the
+accumulation STF will return them for its result. When it lands, its theorem will also prove that
+the `u32` counts and `u64` gas in the statistics do not wrap. The bridges stay `.val`.
