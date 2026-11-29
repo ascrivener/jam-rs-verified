@@ -203,4 +203,67 @@ theorem squeeze_eq (t : Thin.Transcript) (n : Nat) : t.squeeze n =
     ((List.range ((n + 63) / 64)).flatMap fun i =>
       JAM.Sha512.hash (JAM.Sha512.hash (Thin.suiteId ++ t.absorbed) ++ Modular.natToLE 8 i)).take n := rfl
 
+/-! ## Hash to curve -/
+
+theorem dst_eq : Thin.dst = Thin.suiteId ++ [96] := rfl
+
+/-- `expandMessage` for hash_to_curve (96 octets, `Reading.vectors`): two SHA-512 blocks. -/
+theorem expandMessage_eq (msg : List UInt8) : Thin.expandMessage msg .vectors =
+    (let dstP := Thin.dst ++ [UInt8.ofNat Thin.dst.length]
+     let b0 := JAM.Sha512.hash (List.replicate 48 0 ++ msg ++ [UInt8.ofNat (96 / 256), UInt8.ofNat 96, 0] ++ dstP)
+     let b1 := JAM.Sha512.hash (b0 ++ [1] ++ dstP)
+     let b2 := JAM.Sha512.hash ((b0.zip b1).map (fun (u, v) => u ^^^ v) ++ [UInt8.ofNat 2] ++ dstP)
+     (b1 ++ b2).take 96) := by
+  unfold Thin.expandMessage Thin.expandMessageXmd
+  simp only [Id.run, Thin.zPadLen]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range']
+  rfl
+
+theorem montB_eq : montB = 25465760566081946422412445027709227188579564747101592991722834452325077642517 := rfl
+theorem montAoverB_eq : montAoverB = 22511181562295907836254750456843438087744031914659733450388350895537307167857 := rfl
+theorem oneOverB2_eq : oneOverB2 = 35484827650731063748396669747216844996598387089274032563585525486049249153249 := rfl
+
+/-! `elligator2` without `let`s: small named steps, with its square root, Euler test and inverse
+as parameters. (`let`-heavy goals make the kernel's checks blow up.) -/
+
+/-- $1 + Z u^2$ with $Z = 5$. -/
+def ell2Den (u : Nat) : Nat := (1 + 5 * (u * u % q)) % q
+/-- $x_1 = -j / (1 + Z u^2)$ (with $1/0$ read as $1/1$). -/
+def ell2X1 (inv : Nat → Nat) (u : Nat) : Nat :=
+  Modular.subMod 0 (montAoverB * inv (if ell2Den u == 0 then 1 else ell2Den u) % q) q
+/-- $g(x) = x^3 + j x^2 + x / B^2$. -/
+def ell2G (x : Nat) : Nat := (x * x % q * x + montAoverB * (x * x % q) + x * oneOverB2) % q
+/-- Whether $g(x_1)$ is a square. -/
+def ell2Odd (isSq : Nat → Bool) (inv : Nat → Nat) (u : Nat) : Bool := isSq (ell2G (ell2X1 inv u))
+/-- $x$: $x_1$ if $g(x_1)$ is a square, else $x_2 = -x_1 - j$. -/
+def ell2X (isSq : Nat → Bool) (inv : Nat → Nat) (u : Nat) : Nat :=
+  if ell2Odd isSq inv u then ell2X1 inv u else Modular.subMod (Modular.subMod 0 (ell2X1 inv u) q) montAoverB q
+/-- The sign rule for $y$. -/
+def ell2Y (odd : Bool) (y0 : Nat) : Nat := if (y0 % 2 == 1) != odd then Modular.subMod 0 y0 q else y0
+/-- The rational map to the Edwards curve for $s = x B$, $t = y B$. -/
+def ell2Pt (inv : Nat → Nat) (s t : Nat) : Option Point :=
+  if (s + 1) % q * t % q == 0 then some (curve.ofAffine 0 1)
+  else some (curve.ofAffine (inv ((s + 1) % q * t % q) * ((s + 1) % q) % q * s % q)
+    (inv ((s + 1) % q * t % q) * t % q * Modular.subMod s 1 q % q))
+/-- Elligator 2, from the steps above. -/
+def ell2With (sq : Nat → Option Nat) (isSq : Nat → Bool) (inv : Nat → Nat) (u : Nat) : Option Point :=
+  (sq (ell2G (ell2X isSq inv u))).bind fun y0 =>
+    ell2Pt inv (ell2X isSq inv u * montB % q) (ell2Y (ell2Odd isSq inv u) y0 * montB % q)
+
+/-- jam-lean's `elligator2` is `ell2With` at its own square root, Euler test and inverse. -/
+theorem elligator2_eq (u : Nat) : elligator2 u =
+    ell2With sqrt (fun v => Modular.isSquare v q) (fun v => Modular.invMod v q) u := by
+  unfold elligator2 ell2With ell2Pt ell2Y ell2X ell2Odd ell2G ell2X1 ell2Den
+  simp only [bind, pure]
+
+/-- `hashToCurve` (`Reading.vectors`), restated with `Option.bind`. -/
+theorem hashToCurve_eq (data : List UInt8) : Thin.hashToCurve data .vectors =
+    (elligator2 (Modular.beToNat ((Thin.expandMessage data .vectors).take 48) % q)).bind fun P0 =>
+      (elligator2 (Modular.beToNat ((Thin.expandMessage data .vectors).drop 48) % q)).bind fun P1 =>
+        (if curve.valid (curve.smul 4 (curve.add P0 P1)) = true then some () else none).bind fun _ =>
+          some (curve.smul 4 (curve.add P0 P1)) := by
+  unfold Thin.hashToCurve
+  simp only [bind, pure, guard]
+  rfl
+
 end Spec.Bandersnatch
