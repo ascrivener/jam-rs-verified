@@ -13,7 +13,7 @@ fn toy(m: &[u8]) -> [u8; 32] {
 }
 
 struct Toy;
-impl Hasher for Toy {
+impl jam_hash::Blake2b256 for Toy {
     fn hash256(m: &[u8]) -> [u8; 32] {
         toy(m)
     }

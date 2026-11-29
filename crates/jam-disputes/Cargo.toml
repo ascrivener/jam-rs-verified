@@ -9,4 +9,4 @@ publish = false
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
 jam-ed25519 = { path = "../jam-ed25519" }
-jam-shuffle = { path = "../jam-shuffle" }
+jam-hash = { path = "../jam-hash" }

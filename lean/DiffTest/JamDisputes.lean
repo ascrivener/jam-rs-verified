@@ -27,7 +27,7 @@ def toySig : jam_ed25519.EdVerify Unit where
     .ok (decide (32 ≤ sv.length) && sv.take 32 == toyNat (k.val.map (·.val) ++ m.val.map (·.val)))
 
 /-- Never called ($\rho$ is all-empty). -/
-def noHash : jam_shuffle.Hasher Unit where
+def noHash : jam_hash.Blake2b256 Unit where
   hash256 _ := .fail .panic
 
 def toArr {n : Usize} (l : List Nat) : Option (Std.Array U8 n) :=

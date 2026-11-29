@@ -17,8 +17,8 @@ offenders marker $\mathbf{H}_O$.
 - **Crypto is a parameter.**
   - Ed25519 comes through `jam_ed25519::EdVerify`; the `Zip215<H: Sha512>` instance is the proved
     one.
-  - Blake2b, for $\mathcal{H}(\mathcal{E}(r))$ of each report in ρ, comes through jam-shuffle's
-    `Hasher`.
+  - Blake2b, for $\mathcal{H}(\mathcal{E}(r))$ of each report in ρ, comes through jam-hash's
+    `Blake2b256`; the proved `jam_hash::Blake2b` discharges its hypothesis.
 - **Order of checks.** Exactly jam-lean's:
   1. the three length bounds ($\le 16$ verdicts, culprits and faults);
   2. the verdicts' order by report hash;
@@ -65,13 +65,13 @@ offenders marker $\mathbf{H}_O$.
   - jam-codec's `judgment`, `verdict`, `culprit`, `fault` and `disputes`, each proved injective;
   - `availAssignments` from assurances.
 - **Does not prove:**
-  - Blake2b, which is a hypothesis;
+  - Blake2b, which is a hypothesis here, discharged in `disputes_transition_model` by jam-hash's proved `Blake2b`;
   - Ed25519 is proved, but SHA-512 is a hypothesis inside it;
   - encoders for the dispute types;
   - that ψ′ satisfies `StateCap` (the next block's ψ needs it again; see the capacity bound above);
   - GP bounds beyond those jam-lean checks.
 
-**`disputes_transition_model`** applies `disputes_transition_spec` at jam-lean's Blake2b and the
+**`disputes_transition_model`** applies `disputes_transition_spec` at jam-hash's proved `Blake2b` and the
 proved `Zip215` Ed25519 over jam-lean's SHA-512, for `JAM.crypto srs`. `emptyState_inv` shows that
 the empty ψ satisfies `StateInv` and `StateCap`. `rhoInv_empty` shows that an all-empty ρ satisfies
 `RhoInv`.

@@ -7,3 +7,4 @@ publish = false
 
 [dependencies]
 jam-recomp-arm64 = { path = "../jam-recomp-arm64" }
+jam-pvm = { path = "../jam-pvm" }
