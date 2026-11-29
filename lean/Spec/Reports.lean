@@ -251,6 +251,35 @@ def firstPass (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accou
     | .error e => .error e
     | .ok rep' => firstPass params crypto i δ ρ rep' gs
 
+theorem mapM_except_length {α β ε : Type} (f : α → Except ε β) (l : List α) (r : List β)
+    (h : l.mapM f = .ok r) : r.length = l.length := by
+  induction l generalizing r with
+  | nil => simp [List.mapM_nil, pure, Except.pure] at h; subst h; rfl
+  | cons a l ih =>
+    rw [List.mapM_cons] at h
+    cases hfa : f a with
+    | error e => rw [hfa] at h; cases h
+    | ok b =>
+      rw [hfa] at h
+      cases hl : l.mapM f with
+      | error e => rw [hl] at h; cases h
+      | ok bs =>
+        rw [hl] at h
+        simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+        subst h; simp [ih bs hl]
+
+/-- A guarantee that passes `checkGuarantee` names at most three signers. -/
+theorem checkGuarantee_ok_length (params : Params) (crypto : Crypto) (i : ReportsInput) (g : Guarantee)
+    (ks : List EdKey) (h : checkGuarantee params crypto i g = .ok ks) : ks.length ≤ 3 := by
+  rw [checkGuarantee_eq] at h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i _ h2
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  rw [mapM_except_length _ _ _ h]; omega
+
 /-- One report's conditions in the second pass of `guarantees`. -/
 def reportStep (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
     (recentReported : List (List UInt8 × List UInt8)) (r : WorkReport) : Except ReportsError Unit := do
