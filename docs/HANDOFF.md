@@ -58,6 +58,9 @@ Work only on what `JAM.importBlockWith` (jam-lean `JAM/BlockImport.lean`) reache
 
 Before starting a component, check that importBlockWith reaches it.
 
+The recompiler is in scope by Adam's decision. Block import runs accumulation's PVM code through
+the proved recompiler, not the interpreter, proved on the Aeneas path for now.
+
 ## Next slots (Adam, 2026-11-29)
 
 As the recompiler children finish, their slots go to these, in this order:
