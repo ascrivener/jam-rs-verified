@@ -510,4 +510,13 @@ def psi_h.NullHost := Unit
 @[reducible]
 def psi_h.PanicHost := Unit
 
+/-- [jam_pvm::psi_m::InvOutput]
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 11:0-18:1
+    Visibility: public -/
+@[discriminant isize]
+inductive psi_m.InvOutput where
+| Ok : alloc.vec.Vec Std.U8 → psi_m.InvOutput
+| Panic : psi_m.InvOutput
+| Oog : psi_m.InvOutput
+
 end jam_pvm

@@ -8123,4 +8123,84 @@ def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.PanicHost := {
   call := psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
 }
 
+/-- [jam_pvm::psi_m::range_readable]: loop 0:
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 33:4-40:1
+    Visibility: public -/
+@[rust_loop]
+def psi_m.range_readable_loop
+  (mem : memory.Memory) (page : Std.U64) (last : Std.U64) (k : Std.U64) :
+  Result Bool
+  := do
+  if k <= last
+  then
+    let i ← k * page
+    let i1 ← lift (UScalar.cast .U32 i)
+    let b ← memory.Memory.readable mem i1
+    if b
+    then let k1 ← k + 1#u64
+         psi_m.range_readable_loop mem page last k1
+    else ok false
+  else ok true
+partial_fixpoint
+
+/-- [jam_pvm::psi_m::range_readable]:
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 23:0-40:1
+    Visibility: public -/
+def psi_m.range_readable
+  (mem : memory.Memory) (a : Std.U64) (n : Std.U64) : Result Bool := do
+  if n = 0#u64
+  then ok true
+  else
+    let i ← 1#u64 <<< 32#i32
+    if a > i
+    then ok false
+    else
+      let i1 ← i - a
+      if n > i1
+      then ok false
+      else
+        let page ← lift (UScalar.cast .U64 memory.PAGE_SIZE)
+        let i2 ← a + n
+        let i3 ← i2 - 1#u64
+        let last ← i3 / page
+        let k ← a / page
+        psi_m.range_readable_loop mem page last k
+
+/-- [jam_pvm::psi_m::psi_m]:
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 48:0-69:1
+    Visibility: public -/
+def psi_m.psi_m
+  {H : Type _} (psi_hHostInst : psi_h.Host H) (b : Slice Std.U8)
+  (i : Std.Usize) (gas : Std.U64) (a : Slice Std.U8) (host : H) :
+  Result ((Std.U64 × psi_m.InvOutput) × H)
+  := do
+  let o ← blob.standard_init b a
+  match o with
+  | none => ok ((0#u64, psi_m.InvOutput.Panic), host)
+  | some t =>
+    let (p, regs, mem) := t
+    let s := alloc.vec.Vec.deref p
+    let ((s1, _, g, _), regs1, mem1, host1) ←
+      psi_h.psi_h psi_hHostInst s i gas regs mem host
+    let u ← if gas >= g
+              then gas - g
+              else ok 0#u64
+    match s1 with
+    | exec.Status.Cont => ok ((u, psi_m.InvOutput.Panic), host1)
+    | exec.Status.Halt =>
+      let ad ← Array.index_usize regs1 7#usize
+      let n ← Array.index_usize regs1 8#usize
+      let b1 ← psi_m.range_readable mem1 ad n
+      if b1
+      then
+        let i1 ← lift (UScalar.cast .U32 ad)
+        let i2 ← lift (UScalar.cast .Usize n)
+        let out ← memory.Memory.read_n mem1 i1 i2 (alloc.vec.Vec.new Std.U8)
+        ok ((u, psi_m.InvOutput.Ok out), host1)
+      else ok ((u, psi_m.InvOutput.Ok (alloc.vec.Vec.new Std.U8)), host1)
+    | exec.Status.Panic => ok ((u, psi_m.InvOutput.Panic), host1)
+    | exec.Status.Oog => ok ((u, psi_m.InvOutput.Oog), host1)
+    | exec.Status.Fault _ => ok ((u, psi_m.InvOutput.Panic), host1)
+    | exec.Status.Host _ => ok ((u, psi_m.InvOutput.Panic), host1)
+
 end jam_pvm
