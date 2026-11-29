@@ -7,7 +7,7 @@
 //! keeps ([`storage_key`], [`request_key`]), and the footprint terms $a_i$, $a_o$ are carried as
 //! fields, updated by each accessor by exactly its change to GP eq. `deposits`.
 //!
-//! The hash function is a parameter (jam-shuffle's [`Hasher`]); the theorems hold for any implementation whose
+//! The hash function is a parameter ([`jam_hash::Blake2b256`]); the theorems hold for any implementation whose
 //! translation computes Blake2b-256 (`Bridge.HashRefines`).
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains.
@@ -16,9 +16,7 @@ use core::cmp::Ordering;
 use jam_codec::{decode_le, encode_fixed, encode_nat};
 use jam_collections::{Key, SortedMap};
 
-/// The hash parameter $\mathcal{H}$ (Blake2b-256): jam-shuffle's `Hasher` trait, shared with the
-/// other crates until the hash traits are consolidated into one crate.
-pub use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 
 /// The 27 octets of $\mathcal{H}(\mathbf{x})$ that a state key $C(s, \mathbf{x})$ keeps (GP §D.1): the key
 /// of an entry of [`ServiceAccount::entries`].
@@ -92,7 +90,7 @@ pub struct ServiceAccount {
 /// The first 27 octets of $\mathcal{H}(\mathbf{x})$ (GP §D.1, merklization eq. C).
 ///
 /// Refines `JAM.ServiceAccount.stateKeyHash x`.
-pub fn state_key_hash<H: Hasher>(x: &[u8]) -> Key27 {
+pub fn state_key_hash<H: Blake2b256>(x: &[u8]) -> Key27 {
     let h = H::hash256(x);
     let mut out = [0u8; 27];
     let mut i = 0;
@@ -106,7 +104,7 @@ pub fn state_key_hash<H: Hasher>(x: &[u8]) -> Key27 {
 /// The hash part of storage key $\mathbf{k}$'s state key, $C(s, \mathcal{E}_4(2^{32}-1) \frown \mathbf{k})$.
 ///
 /// Refines `JAM.ServiceAccount.storageKey k`.
-pub fn storage_key<H: Hasher>(k: &[u8]) -> Key27 {
+pub fn storage_key<H: Blake2b256>(k: &[u8]) -> Key27 {
     let mut x: Vec<u8> = Vec::new();
     encode_fixed(4, 0xffff_ffff, &mut x);
     x.extend_from_slice(k);
@@ -116,7 +114,7 @@ pub fn storage_key<H: Hasher>(k: &[u8]) -> Key27 {
 /// The hash part of request $(h, z)$'s state key, $C(s, \mathcal{E}_4(z) \frown h)$.
 ///
 /// Refines `JAM.ServiceAccount.requestKey h z`.
-pub fn request_key<H: Hasher>(h: &[u8; 32], z: u32) -> Key27 {
+pub fn request_key<H: Blake2b256>(h: &[u8; 32], z: u32) -> Key27 {
     let mut x: Vec<u8> = Vec::new();
     encode_fixed(4, z as u64, &mut x);
     x.extend_from_slice(h);
@@ -266,14 +264,14 @@ impl ServiceAccount {
     /// $\mathbf{s}[\mathbf{k}]$: the storage value under $\mathbf{k}$, if any.
     ///
     /// Refines `JAM.ServiceAccount.storageGet a k`.
-    pub fn storage_get<H: Hasher>(&self, k: &[u8]) -> Option<&Vec<u8>> {
+    pub fn storage_get<H: Blake2b256>(&self, k: &[u8]) -> Option<&Vec<u8>> {
         self.entries.get(&storage_key::<H>(k))
     }
 
     /// The state-key hash of $\mathbf{k}$ and the footprint after $\Omega_W$ writes $\mathbf{v}$ under it
     /// ([`write_footprint`]), without changing the account. A host call checks the footprint (and the
     /// threshold balance) before it commits the write with [`ServiceAccount::storage_commit`].
-    pub fn storage_write_counts<H: Hasher>(&self, k: &[u8], v: &[u8]) -> (Key27, Option<(u32, u64)>) {
+    pub fn storage_write_counts<H: Blake2b256>(&self, k: &[u8], v: &[u8]) -> (Key27, Option<(u32, u64)>) {
         let key = storage_key::<H>(k);
         let old = len_of(self.entries.get(&key));
         (key, write_footprint(self.items, self.octets, k.len() as u64, old, v.len() as u64))
@@ -297,7 +295,7 @@ impl ServiceAccount {
     /// `false` and the account unchanged when the footprint would not fit (see [`write_footprint`]).
     ///
     /// Refines `JAM.ServiceAccount.storageWrite a k v`.
-    pub fn storage_write<H: Hasher>(&mut self, k: &[u8], v: &[u8]) -> bool {
+    pub fn storage_write<H: Blake2b256>(&mut self, k: &[u8], v: &[u8]) -> bool {
         let (key, c) = self.storage_write_counts::<H>(k, v);
         match c {
             Some((i, o)) => {
@@ -312,7 +310,7 @@ impl ServiceAccount {
     /// for a stored value that does not decode as $[\![ \mathbb{N}_T ]\!]_{:3}$.
     ///
     /// Refines `JAM.ServiceAccount.requestGet a h z`.
-    pub fn request_get<H: Hasher>(&self, h: &[u8; 32], z: u64) -> Option<Vec<u32>> {
+    pub fn request_get<H: Blake2b256>(&self, h: &[u8; 32], z: u64) -> Option<Vec<u32>> {
         if z >= REQUEST_LEN_BOUND {
             return None;
         }
@@ -323,7 +321,7 @@ impl ServiceAccount {
     }
 
     /// Whether $\mathbf{l}[h, z]$ is defined.
-    fn request_exists<H: Hasher>(&self, h: &[u8; 32], z: u32) -> bool {
+    fn request_exists<H: Blake2b256>(&self, h: &[u8; 32], z: u32) -> bool {
         match self.request_get::<H>(h, z as u64) {
             Some(_) => true,
             None => false,
@@ -332,7 +330,7 @@ impl ServiceAccount {
 
     /// The state-key hash of $(h, z)$ and the footprint after setting $\mathbf{l}[h, z]$
     /// ([`request_footprint`]), without changing the account.
-    pub fn request_set_counts<H: Hasher>(&self, h: &[u8; 32], z: u32) -> (Key27, Option<(u32, u64)>) {
+    pub fn request_set_counts<H: Blake2b256>(&self, h: &[u8; 32], z: u32) -> (Key27, Option<(u32, u64)>) {
         let exists = self.request_exists::<H>(h, z);
         (request_key::<H>(h, z), request_footprint(self.items, self.octets, exists, z))
     }
@@ -348,7 +346,7 @@ impl ServiceAccount {
     /// account unchanged when the footprint would not fit.
     ///
     /// Refines `JAM.ServiceAccount.requestSet a h z t`.
-    pub fn request_set<H: Hasher>(&mut self, h: &[u8; 32], z: u32, t: &[u32]) -> bool {
+    pub fn request_set<H: Blake2b256>(&mut self, h: &[u8; 32], z: u32, t: &[u32]) -> bool {
         let (key, c) = self.request_set_counts::<H>(h, z);
         match c {
             Some((i, o)) => {
@@ -363,7 +361,7 @@ impl ServiceAccount {
     /// $a_o$ (natural subtraction); unchanged without a request for $(h, z)$.
     ///
     /// Refines `JAM.ServiceAccount.requestErase a h z`.
-    pub fn request_erase<H: Hasher>(&mut self, h: &[u8; 32], z: u32) {
+    pub fn request_erase<H: Blake2b256>(&mut self, h: &[u8; 32], z: u32) {
         if self.request_exists::<H>(h, z) {
             self.entries.remove(&request_key::<H>(h, z));
             self.items = self.items.saturating_sub(2);
@@ -375,7 +373,7 @@ impl ServiceAccount {
     /// `historicallookup`).
     ///
     /// Refines `JAM.ServiceAccount.historicalLookup a t h`.
-    pub fn historical_lookup<H: Hasher>(&self, t: u32, h: &[u8; 32]) -> Option<&Vec<u8>> {
+    pub fn historical_lookup<H: Blake2b256>(&self, t: u32, h: &[u8; 32]) -> Option<&Vec<u8>> {
         match self.preimages.get(h) {
             None => None,
             Some(p) => match self.request_get::<H>(h, p.len() as u64) {

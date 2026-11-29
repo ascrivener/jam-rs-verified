@@ -55,10 +55,9 @@ dependencies = [
 name = "jam-account"
 version = "0.0.0"
 dependencies = [
- "blake2",
  "jam-codec",
  "jam-collections",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]
@@ -67,7 +66,7 @@ version = "0.0.0"
 dependencies = [
  "jam-codec",
  "jam-ed25519",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]
@@ -150,7 +149,7 @@ dependencies = [
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
- "blake2",
+ "jam-hash",
 ]
 
 [[package]]

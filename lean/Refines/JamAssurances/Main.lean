@@ -1,5 +1,6 @@
 import Refines.JamAssurances.Basic
 import Refines.JamEd25519
+import Refines.JamHash.Blake2b
 
 /-! # Assurances (`crates/jam-assurances`): the transition
 
@@ -12,7 +13,7 @@ namespace Refines.JamAssurances
 open jam_assurances Bridge Refines.JamCodec
 
 /-- Every assurance from index `j` checked in turn: `Spec.Assurances.checkAll`. -/
-theorem check_all_loop_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs)
+theorem check_all_loop_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
     (einst : jam_ed25519.EdVerify E) (hH : HashRefines hinst.hash256) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (i : AssurancesInput)
     (rho : Slice (Option jam_codec.AvailAssignment)) (xs : Slice jam_codec.Assurance)
@@ -533,7 +534,7 @@ decreasing_by scalar_decr_tac
     $\mathsf{U}$ of `params`, and a $\rho$ satisfying `RhoInv`, the Rust `assurances` returns, without
     panicking, jam-lean's `JAM.assurances params c` of the bridged inputs: the same error (in
     jam-lean's check order) or the same $\mathbf{R}$ and $\rho'$. -/
-theorem assurances_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs) (einst : jam_ed25519.EdVerify E)
+theorem assurances_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs) (einst : jam_ed25519.EdVerify E)
     (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (params : JAM.Params) (timeout : U32) (htimeout : timeout.val = params.assuranceTimeout)
     (i : AssurancesInput) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -584,11 +585,24 @@ theorem assurances_model (srs : JamCrypto.Ring.Srs) (params : JAM.Params) (timeo
     (htimeout : timeout.val = params.assuranceTimeout) (i : AssurancesInput)
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : Slice jam_codec.Assurance)
     (hρ : RhoInv rho.val) :
-    assurances (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit)
+    assurances (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit)
       (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) timeout i rho xs ⦃ r =>
       assurancesResult r = JAM.assurances params (JAM.crypto srs) (assurancesInput i)
         (availAssignments rho.val) (xs.val.map assurance) ⦄ :=
   assurances_spec _ _ Bridge.hashRefines_model _
+    (Refines.JamEd25519.zip215_edVerifyRefines_model srs) params timeout htimeout i rho xs hρ
+
+/-- `assurances_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem assurances_blake2b (srs : JamCrypto.Ring.Srs) (params : JAM.Params) (timeout : U32)
+    (htimeout : timeout.val = params.assuranceTimeout) (i : AssurancesInput)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : Slice jam_codec.Assurance)
+    (hρ : RhoInv rho.val) :
+    assurances jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
+      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) timeout i rho xs ⦃ r =>
+      assurancesResult r = JAM.assurances params (JAM.crypto srs) (assurancesInput i)
+        (availAssignments rho.val) (xs.val.map assurance) ⦄ :=
+  assurances_spec _ _ Refines.JamHash.Blake2b.blake2b_hashRefines _
     (Refines.JamEd25519.zip215_edVerifyRefines_model srs) params timeout htimeout i rho xs hρ
 
 end Refines.JamAssurances

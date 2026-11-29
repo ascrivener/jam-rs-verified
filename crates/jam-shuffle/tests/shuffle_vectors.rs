@@ -2,18 +2,11 @@
 //! (`tests/vectors/shuffle_tests.json`, tag v0.8.0): the shuffle of [0, 1, …, input − 1] with the
 //! case's 32-octet entropy must equal the case's output.
 //!
-//! The hash parameter is Blake2b-256 from the `blake2` crate (a dev-dependency only).
+//! The hash parameter is the proved Blake2b-256, `jam_hash::Blake2b`.
 
-use blake2::digest::consts::U32;
-use blake2::{Blake2b, Digest};
-use jam_shuffle::{seq_from_hash, shuffle_hash, Hasher};
-
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        Blake2b::<U32>::digest(m).into()
-    }
-}
+use jam_hash::Blake2b as Blake2b256;
+use jam_hash::Blake2b256 as _;
+use jam_shuffle::{seq_from_hash, shuffle_hash};
 
 struct Case {
     input: usize,

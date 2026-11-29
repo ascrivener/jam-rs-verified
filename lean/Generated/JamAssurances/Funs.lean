@@ -47,14 +47,14 @@ def bit_at (bs : Slice Bool) (i : Std.Usize) : Result Bool := do
     Source: 'crates/jam-assurances/src/lib.rs', lines 48:0-57:1
     Visibility: public -/
 def assurance_message
-  {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (parent : Array Std.U8 32#usize) (bits : Slice Bool) :
   Result (alloc.vec.Vec Std.U8)
   := do
   let e ← jam_codec.encode_hash parent (alloc.vec.Vec.new Std.U8)
   let e1 ← jam_codec.encode_bits bits e
   let s := alloc.vec.Vec.deref e1
-  let h ← jam_shuffleHasherInst.hash256 s
+  let h ← jam_hashBlake2b256Inst.hash256 s
   let s1 ← lift (Array.to_slice X_AVAILABLE)
   let m ←
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
@@ -99,7 +99,7 @@ def bits_on_empty_core
     Source: 'crates/jam-assurances/src/lib.rs', lines 74:0-99:1
     Visibility: public -/
 def check_assurance
-  {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (i : AssurancesInput)
   (rho : Slice (Option jam_codec.AvailAssignment)) (prev : Option Std.U16)
   (a : jam_codec.Assurance) :
@@ -113,7 +113,7 @@ def check_assurance
     match prev with
     | none =>
       let s := alloc.vec.Vec.deref a.bitfield
-      let m ← assurance_message jam_shuffleHasherInst i.parent s
+      let m ← assurance_message jam_hashBlake2b256Inst i.parent s
       let i3 ← lift (UScalar.cast .Usize a.assurer)
       let a1 ←
         alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array
@@ -136,7 +136,7 @@ def check_assurance
         ok (core.result.Result.Err AssurancesError.NotSortedOrUniqueAssurers)
       else
         let s := alloc.vec.Vec.deref a.bitfield
-        let m ← assurance_message jam_shuffleHasherInst i.parent s
+        let m ← assurance_message jam_hashBlake2b256Inst i.parent s
         let i3 ← lift (UScalar.cast .Usize a.assurer)
         let a1 ←
           alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array
@@ -158,7 +158,7 @@ def check_assurance
     Source: 'crates/jam-assurances/src/lib.rs', lines 109:4-118:1 -/
 @[rust_loop]
 def check_all_loop
-  {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (i : AssurancesInput)
   (rho : Slice (Option jam_codec.AvailAssignment))
   (xs : Slice jam_codec.Assurance) (prev : Option Std.U16) (j : Std.Usize) :
@@ -169,12 +169,12 @@ def check_all_loop
   then
     let a ← Slice.index_usize xs j
     let r ←
-      check_assurance jam_shuffleHasherInst jam_ed25519EdVerifyInst i rho prev
+      check_assurance jam_hashBlake2b256Inst jam_ed25519EdVerifyInst i rho prev
         a
     match r with
     | core.result.Result.Ok _ =>
       let j1 ← j + 1#usize
-      check_all_loop jam_shuffleHasherInst jam_ed25519EdVerifyInst i rho xs
+      check_all_loop jam_hashBlake2b256Inst jam_ed25519EdVerifyInst i rho xs
         (some a.assurer) j1
     | core.result.Result.Err _ => ok r
   else ok (core.result.Result.Ok ())
@@ -184,13 +184,13 @@ partial_fixpoint
     Source: 'crates/jam-assurances/src/lib.rs', lines 102:0-118:1 -/
 @[reducible]
 def check_all
-  {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (i : AssurancesInput)
   (rho : Slice (Option jam_codec.AvailAssignment))
   (xs : Slice jam_codec.Assurance) :
   Result (core.result.Result Unit AssurancesError)
   := do
-  check_all_loop jam_shuffleHasherInst jam_ed25519EdVerifyInst i rho xs none
+  check_all_loop jam_hashBlake2b256Inst jam_ed25519EdVerifyInst i rho xs none
     0#usize
 
 /-- [jam_assurances::assured]:
@@ -426,7 +426,7 @@ partial_fixpoint
     Source: 'crates/jam-assurances/src/lib.rs', lines 203:0-241:1
     Visibility: public -/
 def assurances
-  {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (timeout : Std.U32)
   (i : AssurancesInput)
   (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -435,7 +435,7 @@ def assurances
     (alloc.vec.Vec (Option jam_codec.AvailAssignment))) AssurancesError)
   := do
   let s := alloc.vec.Vec.deref rho
-  let r ← check_all jam_shuffleHasherInst jam_ed25519EdVerifyInst i s xs
+  let r ← check_all jam_hashBlake2b256Inst jam_ed25519EdVerifyInst i s xs
   match r with
   | core.result.Result.Ok _ =>
     let validators := alloc.vec.Vec.len i.active_ed

@@ -9,22 +9,16 @@ use std::io::{self, Write};
 
 use jam_account::{
     available_at, decode_slots, effective_supervisor, encode_slots, request_footprint, request_key,
-    storage_key, threshold, write_footprint, Accounts, Hasher, ServiceAccount,
+    storage_key, threshold, write_footprint, Accounts, ServiceAccount,
 };
 use jam_collections::SortedMap;
+use jam_hash::Blake2b256;
 
 use crate::{hex, Lcg};
 
-/// Blake2b-256 from the `blake2` crate, as the hash parameter. The Lean side uses jam-lean's own
-/// `JAM.Blake2b.hash256`.
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
-type B = Blake2b256;
+/// The proved Blake2b-256 (`jam_hash::Blake2b`) as the hash parameter. The Lean side uses
+/// jam-lean's own `JAM.Blake2b.hash256`.
+type B = jam_hash::Blake2b;
 
 fn nums(xs: &[u32]) -> String {
     if xs.is_empty() {
