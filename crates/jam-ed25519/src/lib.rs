@@ -59,3 +59,22 @@ pub fn verify<H: Sha512>(key: &[u8], msg: &[u8], sig: &[u8]) -> bool {
     let diff = edwards::sub(&edwards::sub(&sb, &r), &ka);
     edwards::is_zero(&edwards::smul(&scalar::EIGHT, &diff))
 }
+
+/// Ed25519 verification $s \in \edsignaturebase_k\langle m \rangle$ as a parameter of the
+/// state-transition crates (CLAUDE.md, "Crypto stays a parameter"). [`Zip215`] is the instance
+/// proved equal to jam-lean's `Ed25519.verify`.
+pub trait EdVerify {
+    /// `sig` is a valid Ed25519 signature on `msg` under `key`.
+    fn ed_verify(key: &[u8], msg: &[u8], sig: &[u8]) -> bool;
+}
+
+/// [`verify`] (ZIP 215) with SHA-512 from `H`, as an [`EdVerify`] instance.
+pub struct Zip215<H> {
+    _h: core::marker::PhantomData<H>,
+}
+
+impl<H: Sha512> EdVerify for Zip215<H> {
+    fn ed_verify(key: &[u8], msg: &[u8], sig: &[u8]) -> bool {
+        verify::<H>(key, msg, sig)
+    }
+}
