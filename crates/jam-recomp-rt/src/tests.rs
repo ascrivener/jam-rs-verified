@@ -81,7 +81,7 @@ fn host_loop_dispatch() {
         entries: Vec<u64>,
     }
     impl Call for Fake {
-        fn call(&mut self, _mem: &mut NativeMem, ctx: &mut Ctx) {
+        fn call(&mut self, _mem: &mut NativeMem, ctx: &mut Ctx, _dj: &[u64]) {
             self.entries.push(ctx.w[18]);
             ctx.w[3] -= 5;
             if self.calls == 0 {

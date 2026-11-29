@@ -20,9 +20,11 @@ pub struct Ctx {
 }
 
 /// One native call: the trampoline (bases in X20–X23, the return address in X24) into the entry
-/// stub, up to the first return. Implemented by the trusted crate; its contract is `NativeCall′`.
+/// stub, up to the first return. `dj` is the relocated djump table (`Placed::djump`), which the
+/// native code reads at the djump base. Implemented by the trusted crate; its contract is
+/// `NativeCall′`.
 pub trait Call {
-    fn call(&mut self, mem: &mut NativeMem, ctx: &mut Ctx);
+    fn call(&mut self, mem: &mut NativeMem, ctx: &mut Ctx, dj: &[u64]);
 }
 
 /// The native entry for (ϱ̃, ı): the no-charge or charging entry, or the panic stub past the tables
@@ -73,7 +75,7 @@ fn call_once<C: Call>(
         k += 1;
     }
     ctx.w[18] = entry(pl, ch, i);
-    c.call(mem, ctx);
+    c.call(mem, ctx, &pl.djump);
     let mut k: usize = 0;
     while k < 13 {
         regs[k] = ctx.w[5 + k];

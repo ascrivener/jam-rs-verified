@@ -36,11 +36,11 @@ structure native_mem.NativeMem where
   perms : alloc.vec.Vec Std.U8
 
 /-- Trait declaration: [jam_recomp_rt::host_loop::Call]
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 24:0-26:1
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 26:0-28:1
     Visibility: public -/
 structure host_loop.Call (Self : Type _) where
-  call : Self → native_mem.NativeMem → host_loop.Ctx → Result (Self ×
-    native_mem.NativeMem × host_loop.Ctx)
+  call : Self → native_mem.NativeMem → host_loop.Ctx → Slice Std.U64 →
+    Result (Self × native_mem.NativeMem × host_loop.Ctx)
 
 /-- [jam_recomp_rt::place::Placed]
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 32:0-43:1

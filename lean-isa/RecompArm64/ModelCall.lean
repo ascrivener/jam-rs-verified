@@ -67,7 +67,7 @@ def readBack (h64 : 2 ^ 32 < Usize.max) (s : ArmState) : native_mem.NativeMem ×
 open Classical in
 /-- **The model's call**: run from `stateOf` to the first return, read the buffers back. -/
 def modelCall (h64 : 2 ^ 32 < Usize.max) : host_loop.Call Unit where
-  call c mem ctx :=
+  call c mem ctx _dj :=
     if h : ∃ k, read_pc (target.isa.run k (stateOf L mem ctx)) = L.exitAddr then
       .ok (c, readBack L h64 (target.isa.run (Nat.find h) (stateOf L mem ctx)))
     else .ok (c, mem, ctx)
@@ -279,7 +279,7 @@ theorem readBack_bufs (h64 : 2 ^ 32 < Usize.max) (s : ArmState) :
 
 theorem modelCall_ok (hd : LayoutDisjoint L) (hc : L.code.length % 4 = 0) (h64 : 2 ^ 32 < Usize.max) :
     NativeCall' target L (modelCall L h64) := by
-  intro c mem ctx hl hp
+  intro c mem ctx dj hl hp _
   have D := disj_of L hd
   refine ⟨stateOf L mem ctx, ⟨codeAt_stateOf D.k hc mem ctx, fun k hk => djump_stateOf D mem ctx hk,
     ?_, ?_, ?_, ?_, ?_, err_stateOf mem ctx⟩, pc_stateOf mem ctx,

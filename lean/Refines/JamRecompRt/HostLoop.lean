@@ -33,13 +33,15 @@ def BufsAt (s : T.isa.State) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx) 
     with them, with the code, the djump table, the base registers X20–X23 and the return address in
     X24 (`Fixed`, set up by the trampoline) and the pc at the entry stub. If the model returns from
     that state, the call returns with the buffers equal to the model's at its first return. Only for
-    buffers of the runtime's shape (a 2^32-octet region, a 2^20-byte page table): `BufsAt` needs it. -/
+    buffers of the runtime's shape (a 2^32-octet region, a 2^20-byte page table): `BufsAt` needs it.
+    The djump buffer `dj` is the layout's relocated table (the proved Rust passes `Placed::djump`);
+    `Fixed` then says the model reads it at the djump base. -/
 def NativeCall' {C : Type} (inst : host_loop.Call C) : Prop :=
-  ∀ (c : C) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx),
-    mem.region.length = 2 ^ 32 → mem.perms.length = 2 ^ 20 → ∃ s, Fixed T L s ∧
-    T.isa.pc s = L.callAddr ∧ BufsAt T L s mem ctx ∧
+  ∀ (c : C) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx) (dj : Slice U64),
+    mem.region.length = 2 ^ 32 → mem.perms.length = 2 ^ 20 → dj.val.map (·.bv) = L.djumpTable →
+    ∃ s, Fixed T L s ∧ T.isa.pc s = L.callAddr ∧ BufsAt T L s mem ctx ∧
     ((∃ k, T.isa.pc (T.isa.run k s) = L.exitAddr) →
-      inst.call c mem ctx ⦃ r => ∃ k, (∀ j, j < k → T.isa.pc (T.isa.run j s) ≠ L.exitAddr) ∧
+      inst.call c mem ctx dj ⦃ r => ∃ k, (∀ j, j < k → T.isa.pc (T.isa.run j s) ≠ L.exitAddr) ∧
         T.isa.pc (T.isa.run k s) = L.exitAddr ∧ BufsAt T L (T.isa.run k s) r.2.1 r.2.2 ⦄)
 
 /-! ## Machine-word facts -/
@@ -291,6 +293,7 @@ theorem idx_bang (l : List U64) (w : Nat) (h : w < l.length) : l[w] = l[w]! :=
 theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (hcall : NativeCall' T L CallI)
     (p : ByteArray) (hsim : CallSimulation T L p) (pl : place.Placed)
     (hent : ∀ ch i, host_loop.entry pl ch i ⦃ e => e.bv = L.entry ch i.val ⦄)
+    (hdj : (placedOf pl).djump = L.djumpTable)
     (c : C) (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (μ : PVM.Memory)
     (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (hμ : nativeRel mem μ) :
     host_loop.call_once CallI pl c ctx mem i gas ch regs ⦃ r =>
@@ -329,7 +332,9 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (hcall : NativeCall
     have hk13 := k.isLt
     rw [ha4, Std.Array.set_val_eq, List.getElem?_set_ne (by simp; omega), ha3, if_pos (by omega),
       show 5 + k.val - 5 = k.val by omega, List.getElem?_eq_getElem hk]
-  obtain ⟨s, hF, hpc, hB, himp⟩ := hcall c mem { w := a4 } hμ.1 hμ.2.1
+  obtain ⟨s, hF, hpc, hB, himp⟩ := hcall c mem { w := a4 } (alloc.vec.Vec.deref pl.djump) hμ.1 hμ.2.1
+    (by simpa [placedOf, alloc.vec.Vec.deref] using hdj)
+  simp only []
   have hC : Called T L s (UInt64.ofNat i.val) (UInt64.ofNat gas.val) ch (regsOf regs) μ :=
     called_of_bufs T L hF hpc hB hμ hw2 hw3 (by rw [hw4, hi1]) hwφ (by rw [hw18, hi2])
   obtain ⟨n, hseg, hex⟩ := hsim s _ _ ch _ μ hC
@@ -381,6 +386,7 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (hcall : NativeCall' T L
     (hhost : HostRefinesWith hi nativeRel f) (blob : Slice U8)
     (hsim : CallSimulation T L (byteArray blob)) (pl : place.Placed)
     (hent : ∀ ch i, host_loop.entry pl ch i ⦃ e => e.bv = L.entry ch i.val ⦄)
+    (hdj : (placedOf pl).djump = L.djumpTable)
     (prog : Option jam_pvm.program.Program)
     (hprog : ∀ P, prog = some P →
       PVM.Blob.parse? (byteArray blob) = some (programOf P) ∧ (programOf P).vBlob = true)
@@ -413,7 +419,7 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (hcall : NativeCall' T L
     intro i gas ch regs c ctx mem μ x hμ hm
     rw [host_loop.run]
     rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
-    step with call_once_spec T L CallI hcall _ hsim pl hent c ctx mem μ i gas ch regs hμ
+    step with call_once_spec T L CallI hcall _ hsim pl hent hdj c ctx mem μ i gas ch regs hμ
       as ⟨res, c1, ctx1, mem1, regs1, hs, hpc, hg, hch, hregs, hmem⟩
     obtain ⟨st, pc, g, ch'⟩ := res
     simp only [Aeneas.Std.uncurry] at *
@@ -530,7 +536,7 @@ theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
         (regsOf regs) μ f x).mem ⦄ := by
   have hps := place_spec m b
   rw [hpl, WP.spec_ok] at hps
-  obtain ⟨-, -, hL, hC, hP, -⟩ := hps
+  obtain ⟨-, hdj, hL, hC, hP, -⟩ := hps
   have hent := entry_spec pl m b hL hC hP
   unfold host_loop.psi_h_native
   step with Refines.JamPvmBlob.parse_spec blob as ⟨o, ho⟩
@@ -542,7 +548,7 @@ theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
   cases o with
   | none =>
     simp only []
-    exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent none (fun _ h => by cases h)
+    exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent hdj none (fun _ h => by cases h)
       (fun _ => noHost (fun P hP => by rw [← ho] at hP; cases hP)) h64 _ i gas ch regs c ctx mem μ x hμ
       (Nat.lt_succ_self _)
   | some pb =>
@@ -554,11 +560,11 @@ theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
     step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
     split
     · rename_i hvb1
-      exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent (some prog)
+      exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent hdj (some prog)
         (fun P h => by cases h; exact ⟨hparse, by rw [← hvb, hvb1]⟩) (fun h => by cases h) h64 _
         i gas ch regs c ctx mem μ x hμ (Nat.lt_succ_self _)
     · rename_i hvb1
-      exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent none (fun _ h => by cases h)
+      exact run_aux T _ callI hcall hi f hf hhost blob hsim pl hent hdj none (fun _ h => by cases h)
         (fun _ => noHost (fun P hP' => by
           rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1)) h64 _ i gas ch regs c ctx mem
         μ x hμ (Nat.lt_succ_self _)
