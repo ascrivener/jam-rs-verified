@@ -8,6 +8,7 @@
 //! `jam_pvm::control`, `jt` comma-separated (`-` for empty), `out` the comma-separated results.
 //! `exec code mask jt i regs out` for `jam_pvm::exec::exec_reg` on the instruction decoded at `i`.
 //! `psi blob i gas charged regs pages out` for `jam_pvm::exec::psi`.
+//! `psim blob i gas args out` for `jam_pvm::psi_m::psi_m` with the null handler.
 
 use super::{hex, Lcg};
 use jam_pvm::alu;
@@ -472,6 +473,41 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             join(&regs),
             probes.join(",")
         )?;
+    }
+
+    // Ψ_M with the null handler: `psim blob i gas args out`, `blob` a standard program blob around
+    // a Ψ test blob (random data sections, heap, stack and metadata; sometimes corrupted), `out`
+    // `u:O`, `u:P` or `u:K<hex>` (`-` for no octets).
+    for _ in 0..(n / 10).max(100) {
+        let p = psi_blob(rng);
+        let mut b = Vec::new();
+        let meta = (rng.next() % 3) as usize;
+        jam_pvm::blob::encode_nat(meta as u64, &mut b);
+        b.extend((0..meta).map(|_| rng.next() as u8));
+        let ro: Vec<u8> = (0..rng.next() % 6).map(|_| rng.next() as u8).collect();
+        let rw: Vec<u8> = (0..rng.next() % 6).map(|_| rng.next() as u8).collect();
+        jam_pvm::blob::encode_fixed(3, ro.len() as u64, &mut b);
+        jam_pvm::blob::encode_fixed(3, rw.len() as u64, &mut b);
+        jam_pvm::blob::encode_fixed(2, rng.next() % 3, &mut b);
+        jam_pvm::blob::encode_fixed(3, rng.next() % 9000, &mut b);
+        b.extend_from_slice(&ro);
+        b.extend_from_slice(&rw);
+        jam_pvm::blob::encode_fixed(4, p.len() as u64, &mut b);
+        b.extend_from_slice(&p);
+        if rng.next() % 16 == 0 {
+            let k = (rng.next() % b.len() as u64) as usize;
+            b[k] ^= 1 << (rng.next() % 8);
+        }
+        let args: Vec<u8> = (0..rng.next() % 6).map(|_| rng.next() as u8).collect();
+        let i = if rng.next() % 8 == 0 { (rng.next() % 40) as usize } else { 0 };
+        let gas = rng.next() % 4096;
+        let (u, out) = jam_pvm::psi_m::psi_m(&b, i, gas, &args, &mut jam_pvm::psi_h::NullHost);
+        let o = match out {
+            jam_pvm::psi_m::InvOutput::Oog => "O".to_string(),
+            jam_pvm::psi_m::InvOutput::Panic => "P".to_string(),
+            jam_pvm::psi_m::InvOutput::Ok(v) => format!("K{}", hex(&v)),
+        };
+        writeln!(w, "psim {} {i} {gas} {} {u}:{o}", hex(&b), hex(&args))?;
     }
 
     Ok(())

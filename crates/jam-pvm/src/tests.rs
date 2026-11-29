@@ -1370,5 +1370,122 @@ mod ci_mutant_kills {
         assert!(!is_block_start(q, 0));
         assert_eq!(block_start_of(q, 0), 0);
         assert_eq!(block_start_of(q, 1), 0);
+mod psi_m {
+    use crate::blob::{encode_fixed, encode_nat};
+    use crate::memory::Memory;
+    use crate::program::Regs;
+    use crate::psi_h::{Host, HostStatus, NullHost};
+    use crate::psi_m::{psi_m, InvOutput};
+
+    /// A PVM blob: empty jump table, code `code`, instruction starts `starts`.
+    fn pvm_blob(code: &[u8], starts: &[usize]) -> Vec<u8> {
+        let mut p = Vec::new();
+        encode_nat(0, &mut p);
+        p.push(1);
+        encode_nat(code.len() as u64, &mut p);
+        p.extend_from_slice(code);
+        let mut packed = vec![0u8; code.len().div_ceil(8)];
+        for &k in starts {
+            packed[k / 8] |= 1 << (k % 8);
+        }
+        p.extend_from_slice(&packed);
+        p
+    }
+
+    /// A standard program blob (GP eq. `jamblobformat`): no metadata, no data sections, one page of
+    /// stack, the PVM blob `p`.
+    fn jam_blob(p: &[u8]) -> Vec<u8> {
+        let mut b = Vec::new();
+        encode_nat(0, &mut b); // ↕m, empty
+        encode_fixed(3, 0, &mut b); // |o|
+        encode_fixed(3, 0, &mut b); // |w|
+        encode_fixed(2, 0, &mut b); // z
+        encode_fixed(3, 4096, &mut b); // s
+        encode_fixed(4, p.len() as u64, &mut b);
+        b.extend_from_slice(p);
+        b
+    }
+
+    fn ok(r: &InvOutput) -> Option<&Vec<u8>> {
+        match r {
+            InvOutput::Ok(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    // jump_ind φ0: φ0 starts at 2^32 − 2^16, so this halts at once with φ7, φ8 = the arguments.
+    const HALT: [u8; 2] = [50, 0];
+
+    #[test]
+    fn invalid_blob_panics_with_no_gas_used() {
+        let (u, r) = psi_m(&[1, 2, 3], 0, 1000, b"xy", &mut NullHost);
+        assert_eq!(u, 0);
+        assert!(matches!(r, InvOutput::Panic));
+    }
+
+    #[test]
+    fn halt_returns_the_readable_range() {
+        let b = jam_blob(&pvm_blob(&HALT, &[0]));
+        let (u, r) = psi_m(&b, 0, 1000, b"hello", &mut NullHost);
+        assert_eq!(ok(&r).map(|v| v.as_slice()), Some(&b"hello"[..]));
+        assert!(u > 0 && u < 1000);
+    }
+
+    #[test]
+    fn halt_with_unreadable_range_or_empty_range_returns_empty() {
+        // load_imm φ7 ← 0 (page 0 is never readable); halt: the range [0, 5) is unreadable.
+        let b = jam_blob(&pvm_blob(&[51, 7, 0, 50, 0], &[0, 3]));
+        let (_, r) = psi_m(&b, 0, 1000, b"hello", &mut NullHost);
+        assert_eq!(ok(&r).map(|v| v.len()), Some(0));
+        // load_imm φ8 ← 0; halt: n = 0, readable trivially, empty output.
+        let b = jam_blob(&pvm_blob(&[51, 8, 0, 50, 0], &[0, 3]));
+        let (_, r) = psi_m(&b, 0, 1000, b"hello", &mut NullHost);
+        assert_eq!(ok(&r).map(|v| v.len()), Some(0));
+    }
+
+    #[test]
+    fn out_of_gas_and_panic() {
+        let b = jam_blob(&pvm_blob(&HALT, &[0]));
+        let (u, r) = psi_m(&b, 0, 0, b"", &mut NullHost);
+        assert!(matches!(r, InvOutput::Oog));
+        assert_eq!(u, 0);
+        let b = jam_blob(&pvm_blob(&[0], &[0])); // trap
+        let (_, r) = psi_m(&b, 0, 1000, b"", &mut NullHost);
+        assert!(matches!(r, InvOutput::Panic));
+        // Arguments longer than Z_I: Y fails.
+        let big = vec![0u8; (1 << 24) + 1];
+        let (u, r) = psi_m(
+            &jam_blob(&pvm_blob(&HALT, &[0])),
+            0,
+            1000,
+            &big,
+            &mut NullHost,
+        );
+        assert!(matches!(r, InvOutput::Panic));
+        assert_eq!(u, 0);
+    }
+
+    /// A handler that writes the output length into φ8 and charges 10 gas.
+    struct SetLen;
+    impl Host for SetLen {
+        fn call(
+            &mut self,
+            _h: u64,
+            gas: u64,
+            regs: &mut Regs,
+            _mem: &mut Memory,
+        ) -> (HostStatus, u64) {
+            regs[8] = 2;
+            (HostStatus::Cont, gas.saturating_sub(10))
+        }
+    }
+
+    #[test]
+    fn host_call_then_halt() {
+        // ecalli 1; jump_ind φ0: the handler shortens the output to 2 octets.
+        let b = jam_blob(&pvm_blob(&[10, 1, 50, 0], &[0, 2]));
+        let (u, r) = psi_m(&b, 0, 1000, b"hello", &mut SetLen);
+        assert_eq!(ok(&r).map(|v| v.as_slice()), Some(&b"he"[..]));
+        assert!(u >= 10);
     }
 }
