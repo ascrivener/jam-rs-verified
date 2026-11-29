@@ -96,7 +96,8 @@ far the trusted part can shrink (Adam: "minimize further first").
 - Smaller transitions: authorization, statistics, history, disputes, preimages proved; Safrole transition in progress.
 - Hashes and block: Blake2b/Keccak/SHA-512 proved; block encoders (jam-block); then state serialisation; SHAKE128.
 - Unassigned: importBlockWith assembly (jam-block), audits (recompiler first).
-- Open question for Adam: binary entry point takes raw bytes (needs proved decoders) or a decoded block.
+- Entry point (Adam, 2026-11-29): the binary takes a decoded block. Decoding raw block bytes is a
+  possible later addition, not scheduled.
 
 ## Open items noted
 
