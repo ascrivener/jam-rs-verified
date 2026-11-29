@@ -710,7 +710,7 @@ def compile.push_insts
   compile.push_insts_loop code xs 0#usize
 
 /-- [jam_recomp_arm64::templates::misc::emit_stubs]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 44:0-51:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 45:0-52:1
     Visibility: public -/
 def templates.misc.emit_stubs
   (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
@@ -757,10 +757,10 @@ def templates.emit_stubs
   templates.emit_stubs_loop v w 0#usize
 
 /-- [jam_recomp_arm64::templates::misc::stub_offsets]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 39:0-41:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 40:0-42:1
     Visibility: public -/
 def templates.misc.stub_offsets : Result module.StubOffsets := do
-  ok { panic := 0#u64, exit := 4#u64, mem_slow := 0#u64, call := 12#u64 }
+  ok { panic := 4#u64, exit := 8#u64, mem_slow := 0#u64, call := 0#u64 }
 
 /-- [jam_recomp_arm64::templates::misc::stubs_len]:
     Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 33:0-35:1

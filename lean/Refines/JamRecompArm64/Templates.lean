@@ -38,6 +38,15 @@ theorem alu_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usiz
   unfold templates.alu.emit
   apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
   intro v hv; simp [hv]
+theorem alu_len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.alu.len ins true = ok a) (hb : templates.alu.len ins false = ok b) :
+    a.val ≤ b.val := by
+  simp only [templates.alu.len] at ha hb
+  rw [← Result.ok_injective ha, ← Result.ok_injective hb]
+theorem alu_len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.alu.len ins near = ok n) : 1 ≤ n.val := by
+  simp only [templates.alu.len] at hn
+  rw [← Result.ok_injective hn]; simp
 end alu_placeholder
 
 section mem_placeholder
@@ -61,6 +70,15 @@ theorem mem_slow_emit_len (near : Bool) (n : Usize) (hn : templates.mem.slow_len
   unfold templates.mem.emit_slow
   apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
   intro v hv; simp [hv]
+theorem mem_len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.mem.len ins true = ok a) (hb : templates.mem.len ins false = ok b) :
+    a.val ≤ b.val := by
+  simp only [templates.mem.len] at ha hb
+  rw [← Result.ok_injective ha, ← Result.ok_injective hb]
+theorem mem_len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.mem.len ins near = ok n) : 1 ≤ n.val := by
+  simp only [templates.mem.len] at hn
+  rw [← Result.ok_injective hn]; simp
 end mem_placeholder
 
 section control_placeholder
@@ -75,6 +93,15 @@ theorem control_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : 
   unfold templates.control.emit
   apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
   intro v hv; simp [hv]
+theorem control_len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.control.len ins true = ok a) (hb : templates.control.len ins false = ok b) :
+    a.val ≤ b.val := by
+  simp only [templates.control.len] at ha hb
+  rw [← Result.ok_injective ha, ← Result.ok_injective hb]
+theorem control_len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.control.len ins near = ok n) : 1 ≤ n.val := by
+  simp only [templates.control.len] at hn
+  rw [← Result.ok_injective hn]; simp
 end control_placeholder
 
 section misc_placeholder
@@ -89,6 +116,15 @@ theorem misc_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usi
   unfold templates.misc.emit
   apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
   intro v hv; simp [hv]
+theorem misc_len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.misc.len ins true = ok a) (hb : templates.misc.len ins false = ok b) :
+    a.val ≤ b.val := by
+  simp only [templates.misc.len] at ha hb
+  rw [← Result.ok_injective ha, ← Result.ok_injective hb]
+theorem misc_len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.misc.len ins near = ok n) : 1 ≤ n.val := by
+  simp only [templates.misc.len] at hn
+  rw [← Result.ok_injective hn]; simp
 end misc_placeholder
 
 section charge_stubs_placeholder
@@ -116,6 +152,21 @@ theorem stubs_emit_len (near : Bool) (n : Usize) (hn : templates.misc.stubs_len 
   step as ⟨v3, h3⟩
   step as ⟨v4, h4⟩
   simp_all
+theorem charge_len_mono (a b : Usize) (ha : templates.misc.charge_len true = ok a)
+    (hb : templates.misc.charge_len false = ok b) : a.val ≤ b.val := by
+  simp only [templates.misc.charge_len] at ha hb
+  rw [← Result.ok_injective ha, ← Result.ok_injective hb]
+theorem charge_len_pos (near : Bool) (n : Usize) (hn : templates.misc.charge_len near = ok n) :
+    1 ≤ n.val := by
+  simp only [templates.misc.charge_len] at hn
+  rw [← Result.ok_injective hn]; simp
+/-- The entry stub is first; the panic and exit stubs are 4-aligned and inside the stubs. -/
+theorem stub_offsets_in_range (s : module.StubOffsets) (n : Usize)
+    (hs : templates.misc.stub_offsets = ok s) (hn : templates.misc.stubs_len = ok n) :
+    s.call.val = 0 ∧ s.panic.val < 4 * n.val ∧ s.panic.val % 4 = 0 ∧
+      s.exit.val < 4 * n.val ∧ s.exit.val % 4 = 0 := by
+  simp only [templates.misc.stub_offsets, templates.misc.stubs_len] at hs hn
+  rw [← Result.ok_injective hs, ← Result.ok_injective hn]; simp
 end charge_stubs_placeholder
 
 -- `encode_ok` (the encoder is total) is proved in `Refines.JamRecompArm64.Encode`.
@@ -165,6 +216,30 @@ theorem emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usize)
   · exact mem_emit_len ins cx n hn
   · exact control_emit_len ins cx n hn
   · exact misc_emit_len ins cx n hn
+
+theorem len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.len ins true = ok a) (hb : templates.len ins false = ok b) : a.val ≤ b.val := by
+  obtain ⟨g, hg⟩ := group_ok ins
+  unfold templates.len at ha hb
+  rw [hg] at ha hb
+  simp only [bind_ok] at ha hb
+  split at ha <;> simp only at hb
+  · exact alu_len_mono ins a b ha hb
+  · exact mem_len_mono ins a b ha hb
+  · exact control_len_mono ins a b ha hb
+  · exact misc_len_mono ins a b ha hb
+
+theorem len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.len ins near = ok n) : 1 ≤ n.val := by
+  obtain ⟨g, hg⟩ := group_ok ins
+  unfold templates.len at hn
+  rw [hg] at hn
+  simp only [bind_ok] at hn
+  split at hn
+  · exact alu_len_pos ins near n hn
+  · exact mem_len_pos ins near n hn
+  · exact control_len_pos ins near n hn
+  · exact misc_len_pos ins near n hn
 
 theorem charge_len_ok' (near : Bool) :
     ∃ n, templates.charge_len near = ok n ∧ n.val ≤ maxLen := charge_len_ok near
