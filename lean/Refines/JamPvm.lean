@@ -8,6 +8,7 @@ import Refines.JamPvm.Gas
 import Refines.JamPvm.Control
 import Refines.JamPvm.GasSim
 import Refines.JamPvm.GasCharge
+import Refines.JamPvm.PsiBounds
 
 /-! The `jam-pvm` refinement theorems, one file per Rust module (`crates/jam-pvm/src/<module>.rs` ↦
 `Refines/JamPvm/<Module>.lean`). -/
