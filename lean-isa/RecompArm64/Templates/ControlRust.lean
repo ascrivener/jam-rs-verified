@@ -687,7 +687,7 @@ theorem emit_facts (c : RecompilerCore.Ctx) (P : PVM.Program) (hd : P.decode c.i
 /-- A template whose bytes are inside the code lies inside the code. -/
 theorem inCode_of_codeHas {L : RecompilerCore.Layout} {a : BitVec 64} {bs : List (BitVec 8)}
     (hc : L.CodeHas a bs) : (a - L.codeBase).toNat + bs.length ≤ L.code.length := by
-  obtain ⟨off, rfl, hoff, -⟩ := hc
+  obtain ⟨off, rfl, -, -, hoff, -⟩ := hc
   have e : L.codeBase + BitVec.ofNat 64 off - L.codeBase = BitVec.ofNat 64 off := by bv_omega
   rw [e, BitVec.toNat_ofNat]
   have := Nat.mod_le off (2 ^ 64); omega
