@@ -22,6 +22,7 @@
 
 mod authorization;
 mod account;
+mod block;
 mod codec;
 mod collections;
 mod crypto_field;
@@ -137,5 +138,6 @@ fn main() -> io::Result<()> {
     account::cases(&mut w, &mut rng, n)?;
     statistics::cases(&mut w, &mut rng, n)?;
     hash::cases(&mut w, &mut rng, n)?;
+    block::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

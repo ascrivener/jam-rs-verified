@@ -11,6 +11,7 @@ import DiffTest.JamCryptoField
 import DiffTest.JamWork
 import DiffTest.JamAuthorization
 import DiffTest.JamHash
+import DiffTest.JamBlock
 import DiffTest.JamAccount
 import DiffTest.JamStatistics
 
@@ -43,7 +44,8 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamAccount.tags, DiffTest.JamAccount.runCase),
    (DiffTest.JamWork.tags, DiffTest.JamWork.runCase),
    (DiffTest.JamStatistics.tags, DiffTest.JamStatistics.runCase),
-   (DiffTest.JamHash.tags, DiffTest.JamHash.runCase)]
+   (DiffTest.JamHash.tags, DiffTest.JamHash.runCase),
+   (DiffTest.JamBlock.tags, DiffTest.JamBlock.runCase)]
 
 /-- Run one case line: `none` if no checker takes its tag or it does not parse. -/
 def runLine (line : String) : Option Bool := do
