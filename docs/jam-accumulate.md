@@ -87,3 +87,51 @@ context. The instance's own new value (`self`) is unconstrained.
 The interpreter meets the contract (`invokeRefines_interp`), so a theorem that assumes
 `InvokeRefines` is not vacuous. The recompiler is meant to be a second witness over its native
 memory. No theorem assumes `InvokeRefines` yet: Ψ_A will.
+
+## The context and `write`, `checkpoint`, `yield` (PR3)
+
+| Rust (`crates/jam-accumulate/src/`) | jam-lean (`JAM/Accumulate.lean`) | Theorem (`lean/Refines/JamAccumulate/Accumulate.lean`) |
+|---|---|---|
+| `ctx::PartialState`, `Implications`, `AccCtx` | `PartialState`, `Implications`, `AccCtx` | bridges `Bridge.Acc.partialStateOf`, `implicationsOf`, `ctxOf` (injective under `CtxInv`) |
+| `Clone` for the context, `ServiceAccount`, `DeferredTransfer`, `SortedMap`, `SortedSet` | ($y' \equiv x$ copies) | `cloneId_implications` (and the `CloneId` lemmas it uses): every clone returns its argument |
+| `SortedMap::get_mut` (jam-collections) | `ExtTreeMap.insert` on write-back | `Refines.JamCollections.sortedMap_get_mut_spec` |
+| `host::accumulate::tgt`, `may_modify` | `AccHost.tgt`, `mayModify` | `tgt_spec`, `may_modify_spec` |
+| `write_checked`, `host_write` | `AccHost.write` ($\Omega_W$) | `write_checked_spec` (as `Spec.Acc.writeStep`), `host_write_spec` (witness `host_write_model`) |
+| `host_checkpoint` | `AccHost.checkpoint` ($\Omega_C$) | `host_checkpoint_spec` |
+| `host_yield` | `AccHost.yield` ($\Omega_{\text{♉}}$) | `host_yield_spec` |
+
+Each host function takes the context `c : AccCtx` by `&mut`. Each theorem says: the exit reason, gas,
+registers and memory agree with jam-lean's, and `ctxOf` of the new context is jam-lean's new context
+(`AgreesAcc`). It also returns `CtxInv` of the new context.
+
+**Bridges** (`lean/Bridge/JamAccumulate.lean`), all field by field:
+- `octetsOf` (staging keys, queue hashes) and `provOf` (a provision as `(service, blob)`) are injective.
+- The accounts and the always-accumulate map are read through `sortedMap`.
+- The modified set and the provisions are read through `sortedSet`, under the ofList exception. The
+  provisions are a `Vec<Provision>` kept strictly ascending in jam-lean's lexicographic order (a
+  `Provision` is not `Copy`, so it cannot be a jam-collections key).
+- `ctxOf_injective` holds under `CtxInv`.
+
+**`write`** checks before it commits, so nothing is undone. It uses jam-account's
+`storage_write_counts` (the footprint, or "does not fit"), then the threshold comparison
+$a_t > a_b + a_{b'}$ in `u128` (parent-approved, commented at the site), then `get_mut` and
+`storage_commit`, then the modified-set insert. WHO covers both $d \ge 2^{32}$ and an absent account.
+
+**Hypotheses:**
+- `CtxInv` is a type invariant that every theorem returns.
+- `XCap c.x` is physical capacity: each account's storage, and the modified set, can grow by one.
+- `HashRefines` is satisfiable (`host_write_model`).
+- `h64` is the 64-bit target. It discharges jam-account's `hk` for `write`'s key.
+
+**Not proved here:**
+- the other accumulate host functions;
+- Ψ_A's construction of the initial context (where `CtxInv` will be established);
+- the collapse of $(x, y)$ at the end of Ψ_A.
+
+**Difftest** (`acc_ctx`):
+- `write`, `checkpoint` and `yield` run on contexts with up to four accounts. Supervisors, balances
+  and gratis offsets are varied, so WHO, HUH, FULL, NONE and previous-length results all occur, and
+  the key and value are placed in memory.
+- Each case compares the exit reason, gas, registers, a memory window, and a digest of the context:
+  $x$'s modified services, its yield, each account's footprint, and $y$'s accounts and modified
+  services.
