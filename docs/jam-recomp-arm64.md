@@ -30,6 +30,7 @@ one field of the instruction word.
 | `BCond` | B.cond | `BR.Cond_branch_imm` |
 | `Cbz` | CBZ/CBNZ | `BR.Compare_branch` |
 | `BrReg` | BR, RET | `BR.Uncond_branch_reg` |
+| `Nop` | NOP (HINT #0), padding | `BR.Hints` |
 | `Adr` | ADR, ADRP | `DPI.PC_rel_addressing` |
 
 - **Registers** are an enum, `Gpr` (`X0`–`X30`, `R31` = XZR or SP by instruction), so they need no
@@ -49,6 +50,7 @@ one field of the instruction word.
 | Theorem | Statement |
 |---|---|
 | `encode_spec` | for every `x` with `x.WF`, `encode x = ok w` with `w.bv = encWord x`. `encWord` is the spec word, a concatenation of the fields in the Arm ARM's layout |
+| `Refines.JamRecompArm64.encode_ok` | `encode x` never fails, for every `x` (no `WF` needed: every shift amount is a constant) |
 | `encode_le_spec` | `encode_le x` is the bytes `[w[7:0], w[15:8], w[23:16], w[31:24]]` |
 | `Imm2_new_spec` … `Imm26_new_spec` | `ImmN::new v = Some i` exactly when `v < 2^N`, and then `i` holds `v` |
 | `imm26_offset_spec`, `imm19_offset_spec` | `Some` exactly when `to − from` (mod 2^64) is a multiple of 4 in range. The field is then well formed and satisfies `from + signExtend 64 (imm : 00) = to`, which is LNSym's branch target |
@@ -63,7 +65,7 @@ one field of the instruction word.
 | `Encode.decode_encWord` | for every `x : WfInst`, `decode_raw_inst (encWord x.1) = some (lnsymOf x)` |
 | `Encode.encode_correct` | for every `x : WfInst`, `∃ w, encode x.1 = ok w ∧ decode_raw_inst w.bv = some (lnsymOf x)` |
 | `Encode.lnsymOf_injective` | `Function.Injective lnsymOf` |
-| `JumpLong.jump_long_steps` | if `jump_long from to = Some [i0, i1, i2]`, the state is error-free with `pc = from`, and the program holds `encWord i0/i1/i2` at `from`, `from+4`, `from+8`, then three `stepi`s give exactly `write_pc to (write_gpr 64 16 to s)` |
+| `JumpLong.jump_long_steps` | if `jump_long from to = Some [i0, i1, i2]`, the state is error-free with `pc = from`, and the program holds `encWord i0/i1/i2` at `from`, `from+4`, `from+8`, then the first two steps are error-free at `pc = from+4` and `from+8`, and three `stepi`s give exactly `write_pc to (write_gpr 64 16 to s)`: only X16 and the PC change |
 
 **The bridge `lnsymOf : WfInst → ArmInst`.**
 - It goes constructor by constructor to LNSym's `ArmInst`, field to field.
@@ -98,7 +100,7 @@ with `simp +decide`.
 ## Tests
 
 - `llvm_mc_agrees`: an independent cross-check. LLVM's assembler (`llvm-mc -triple=aarch64`)
-  assembles 111 cases and their bytes are compared with `encode_le`. The cases cover every family,
+  assembles 112 cases and their bytes are compared with `encode_le`. The cases cover every family,
   every value of every enum field, and the ends of the immediate ranges.
 - Rejection paths, each tested alone:
   - every checked constructor at its first out-of-range value;

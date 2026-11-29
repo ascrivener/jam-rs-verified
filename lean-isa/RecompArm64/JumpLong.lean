@@ -29,6 +29,8 @@ theorem jump_long_steps (f t : Aeneas.Std.U64) (a : Aeneas.Std.Array encode.Inst
     (h0 : fetch_inst f.bv s = some (encWord i0))
     (h1 : fetch_inst (f.bv + 4#64) s = some (encWord i1))
     (h2 : fetch_inst (f.bv + 8#64) s = some (encWord i2)) :
+    read_err (stepi s) = StateError.None ∧ read_pc (stepi s) = f.bv + 4#64 ∧
+    read_err (stepi (stepi s)) = StateError.None ∧ read_pc (stepi (stepi s)) = f.bv + 8#64 ∧
     stepi (stepi (stepi s)) = write_pc t.bv (write_gpr 64 16#5 t.bv s) := by
   obtain ⟨r, hr, -, hsome⟩ := jump_long_spec f t
   rw [hj] at hr
@@ -51,16 +53,29 @@ theorem jump_long_steps (f t : Aeneas.Std.U64) (a : Aeneas.Std.Array encode.Inst
     simp [exec_inst, DPI.exec_pc_rel_addressing, write_gpr_zr, hpc]
   have herr' : r StateField.ERR s = StateError.None := herr
   -- step 2: ADD
-  rw [s1]
-  conv => lhs; arg 1; unfold stepi
-  simp (disch := simp) only [read_err, read_pc, write_pc, write_gpr, r_of_w_different, r_of_w_same,
-    fetch_inst_of_w, herr', h1, d1]
-  simp (disch := simp) only [exec_inst, DPI.exec_add_sub_imm, write_gpr_zr, write_gpr, read_gpr,
-    write_pc, read_pc, r_of_w_different, r_of_w_same]
-  simp
-  rw [r_of_w_same, fst_AddWithCarry_eq_add]
-  -- step 3: BR
+  have s2 : stepi (stepi s) = w (StateField.GPR 16#5)
+      (partInstall 0 12 0#12 f.bv +
+        signExtend 64 (setWidth 19 (U32.bv immhi) ++ setWidth 2 (U8.bv immlo) ++ 0#12) +
+        (0#52 ++ setWidth 12 (U16.bv lo12)))
+      (w StateField.PC (f.bv + 4#64 + 4#64) (w StateField.PC (f.bv + 4#64)
+        (w (StateField.GPR 16#5) (partInstall 0 12 0#12 f.bv +
+          signExtend 64 (setWidth 19 (U32.bv immhi) ++ setWidth 2 (U8.bv immlo) ++ 0#12)) s))) := by
+    rw [s1]
+    unfold stepi
+    simp (disch := simp) only [read_err, read_pc, write_pc, write_gpr, r_of_w_different,
+      r_of_w_same, fetch_inst_of_w, herr', h1, d1]
+    simp (disch := simp) only [exec_inst, DPI.exec_add_sub_imm, write_gpr_zr, write_gpr, read_gpr,
+      write_pc, read_pc, r_of_w_different, r_of_w_same]
+    simp
+    rw [r_of_w_same, fst_AddWithCarry_eq_add]
   have h8 : f.bv + 4#64 + 4#64 = f.bv + 8#64 := by bv_omega
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · rw [s1]; simp (disch := simp) only [read_err, write_pc, write_gpr, r_of_w_different, herr']
+  · rw [s1]; simp (disch := simp) only [read_pc, write_pc, write_gpr, r_of_w_different, r_of_w_same]
+  · rw [s2]; simp (disch := simp) only [read_err, r_of_w_different, herr']
+  · rw [s2, ← h8]; simp (disch := simp) only [read_pc, r_of_w_different, r_of_w_same]
+  rw [s2]
+  -- step 3: BR
   unfold stepi
   simp (disch := simp) only [read_err, read_pc, r_of_w_different, r_of_w_same, fetch_inst_of_w,
     herr', h8, h2, d2]
@@ -78,5 +93,6 @@ theorem jump_long_steps (f t : Aeneas.Std.U64) (a : Aeneas.Std.Array encode.Inst
     omega
   rw [hv, w_of_w_shadow, w_of_w_commute (by simp), w_of_w_shadow, w_of_w_commute (by simp),
     w_of_w_shadow]
+  simp [write_pc, write_gpr]
 
 end RecompArm64.JumpLong
