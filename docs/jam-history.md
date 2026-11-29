@@ -23,8 +23,10 @@ implementation is verified here.
 
 **Hypotheses.**
 - `hr` / `hbelt : belt.length < usize::MAX` (`mmr_append_spec`, `recent_history_of_spec`). This is a
-  capacity bound: appending may add a peak. A belt of $n$ peaks holds $2^n - 1$ items, so the bound
-  never binds in practice. It is not discharged, like jam-collections' `hcap`.
+  capacity bound: appending may add a peak. It is to be discharged at block-import assembly.
+  `mmr_append_length` (from `Spec.History.append_length_le`) proves each append adds at most one
+  peak, so a belt that has taken $k$ appends from empty has at most $k$ peaks, and the bound holds
+  for any chain of fewer than `usize::MAX` blocks.
 - `ItemsSmall v`: every item is at most $2^{30}$ octets (`merkle_root_spec`, `merkle_node_spec`). It
   keeps the node messages $\mathtt{\$node} \frown N \frown N$ within `usize`. `acc_out_root_spec`
   discharges it (its items are 36 octets), so the block-import path does not carry it.
@@ -33,7 +35,8 @@ implementation is verified here.
 
 **Bridges** (`lean/Bridge/JamHistory.lean`). Each is field by field and computes nothing:
 - `mmr` (`mmr_injective`);
-- `recentBlock` (`recentBlock_injective_of_inv`). Its `reported` map goes through
+- `Bridge.recentBlock` for `jam_codec::RecentBlock`, the shared type (`recentBlock_injective_of_inv`,
+  `lean/Bridge/JamCodec.lean`). Its `reported` map goes through
   `Bridge.JamCollections.sortedMap`, jam-lean's `ofList` of the entries. That is injective under
   the map invariant `MapInv`, which the map API keeps. `recent_history_of_spec` proves every output
   entry carries `MapInv` when the input entries do; the new entry's map is built by `reported_map`;

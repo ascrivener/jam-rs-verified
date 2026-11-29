@@ -10,7 +10,7 @@
 
 #![forbid(unsafe_code)]
 
-use jam_codec::Hash;
+use jam_codec::{Hash, RecentBlock};
 use jam_collections::SortedMap;
 
 /// Keccak-256 $\mathcal{H}_K$ (GP §3.8), taken as a parameter.
@@ -212,17 +212,6 @@ pub fn acc_out_root<K: Keccak256>(theta: &[AccOutput]) -> Hash {
         i += 1;
     }
     merkle_root::<K>(&items)
-}
-
-/// One entry of $\beta_H$ (GP eq. `recenthistoryspec`): header hash $h$, state root $s$,
-/// accumulation-output super-peak $b$, timeslot $t$ and the reported packages $\mathbf{p}$
-/// (work-package hash to segment root).
-pub struct RecentBlock {
-    pub header_hash: Hash,
-    pub state_root: Hash,
-    pub acc_root: Hash,
-    pub slot: u32,
-    pub reported: SortedMap<Hash, Hash>,
 }
 
 /// $\beta_H^\dagger$ (GP eq. `correctlaststateroot`): `h` with its last entry's state root set to

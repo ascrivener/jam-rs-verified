@@ -2,6 +2,7 @@
 -- [jam_history]: type definitions
 module
 public import Aeneas
+public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
 public import Generated.JamHistory.TypesExternal
 @[expose] public section
@@ -35,26 +36,15 @@ structure AccOutput where
   service : Std.U32
   hash : Array Std.U8 32#usize
 
-/-- [jam_history::RecentBlock]
-    Source: 'crates/jam-history/src/lib.rs', lines 220:0-226:1
-    Visibility: public -/
-structure RecentBlock where
-  header_hash : Array Std.U8 32#usize
-  state_root : Array Std.U8 32#usize
-  acc_root : Array Std.U8 32#usize
-  slot : Std.U32
-  reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
-    32#usize)
-
 /-- [jam_history::Reported]
-    Source: 'crates/jam-history/src/lib.rs', lines 242:0-245:1
+    Source: 'crates/jam-history/src/lib.rs', lines 231:0-234:1
     Visibility: public -/
 structure Reported where
   package : Array Std.U8 32#usize
   segment_root : Array Std.U8 32#usize
 
 /-- [jam_history::HistoryInput]
-    Source: 'crates/jam-history/src/lib.rs', lines 248:0-259:1
+    Source: 'crates/jam-history/src/lib.rs', lines 237:0-248:1
     Visibility: public -/
 structure HistoryInput where
   header_hash : Array Std.U8 32#usize

@@ -412,11 +412,12 @@ def acc_out_root
   merkle_root Keccak256Inst s
 
 /-- [jam_history::with_parent_root]:
-    Source: 'crates/jam-history/src/lib.rs', lines 232:0-238:1
+    Source: 'crates/jam-history/src/lib.rs', lines 221:0-227:1
     Visibility: public -/
 def with_parent_root
-  (h : alloc.vec.Vec RecentBlock) (parent_state_root : Array Std.U8 32#usize) :
-  Result (alloc.vec.Vec RecentBlock)
+  (h : alloc.vec.Vec jam_codec.RecentBlock)
+  (parent_state_root : Array Std.U8 32#usize) :
+  Result (alloc.vec.Vec jam_codec.RecentBlock)
   := do
   let n := alloc.vec.Vec.len h
   if n > 0#usize
@@ -424,33 +425,33 @@ def with_parent_root
     let i ← n - 1#usize
     let (rb, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        RecentBlock) h i
+        jam_codec.RecentBlock) h i
     ok (index_mut_back { rb with state_root := parent_state_root })
   else ok h
 
 /-- [jam_history::{impl core::clone::Clone for jam_history::Reported}::clone]:
-    Source: 'crates/jam-history/src/lib.rs', lines 241:9-241:14
+    Source: 'crates/jam-history/src/lib.rs', lines 230:9-230:14
     Visibility: public -/
 def Reported.Insts.CoreCloneClone.clone
   (self : Reported) : Result Reported := do
   ok self
 
 /-- Trait implementation: [jam_history::{impl core::clone::Clone for jam_history::Reported}]
-    Source: 'crates/jam-history/src/lib.rs', lines 241:9-241:14 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 230:9-230:14 -/
 @[reducible]
 def Reported.Insts.CoreCloneClone : core.clone.Clone Reported := {
   clone := Reported.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_history::{impl core::marker::Copy for jam_history::Reported}]
-    Source: 'crates/jam-history/src/lib.rs', lines 241:16-241:20 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 230:16-230:20 -/
 @[reducible]
 def Reported.Insts.CoreMarkerCopy : core.marker.Copy Reported := {
   cloneInst := Reported.Insts.CoreCloneClone
 }
 
 /-- [jam_history::reported_map]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 266:4-269:5
+    Source: 'crates/jam-history/src/lib.rs', lines 255:4-258:5
     Visibility: public -/
 @[rust_loop]
 def reported_map_loop
@@ -473,7 +474,7 @@ def reported_map_loop
 partial_fixpoint
 
 /-- [jam_history::reported_map]:
-    Source: 'crates/jam-history/src/lib.rs', lines 263:0-271:1
+    Source: 'crates/jam-history/src/lib.rs', lines 252:0-260:1
     Visibility: public -/
 def reported_map
   (r : Slice Reported) :
@@ -486,8 +487,8 @@ def reported_map
   reported_map_loop r m 0#usize
 
 /-- [jam_history::placeholder]:
-    Source: 'crates/jam-history/src/lib.rs', lines 274:0-276:1 -/
-def placeholder : Result RecentBlock := do
+    Source: 'crates/jam-history/src/lib.rs', lines 263:0-265:1 -/
+def placeholder : Result jam_codec.RecentBlock := do
   let a := Array.repeat 32#usize 0#u8
   let a1 := Array.repeat 32#usize 0#u8
   let a2 := Array.repeat 32#usize 0#u8
@@ -504,19 +505,20 @@ def placeholder : Result RecentBlock := do
     }
 
 /-- [jam_history::keep_last]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 287:4-290:5
+    Source: 'crates/jam-history/src/lib.rs', lines 276:4-279:5
     Visibility: public -/
 @[rust_loop]
 def keep_last_loop
-  (h : alloc.vec.Vec RecentBlock) (out : alloc.vec.Vec RecentBlock)
-  (len : Std.Usize) (i : Std.Usize) :
-  Result (alloc.vec.Vec RecentBlock)
+  (h : alloc.vec.Vec jam_codec.RecentBlock)
+  (out : alloc.vec.Vec jam_codec.RecentBlock) (len : Std.Usize) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec jam_codec.RecentBlock)
   := do
   if i < len
   then
     let (rb, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        RecentBlock) h i
+        jam_codec.RecentBlock) h i
     let rb1 ← placeholder
     let (rb2, rb3) := core.mem.replace rb rb1
     let out1 ← alloc.vec.Vec.push out rb2
@@ -527,32 +529,34 @@ def keep_last_loop
 partial_fixpoint
 
 /-- [jam_history::keep_last]:
-    Source: 'crates/jam-history/src/lib.rs', lines 279:0-293:1
+    Source: 'crates/jam-history/src/lib.rs', lines 268:0-282:1
     Visibility: public -/
 def keep_last
-  (h : alloc.vec.Vec RecentBlock) (e : RecentBlock) (n : Std.Usize) :
-  Result (alloc.vec.Vec RecentBlock)
+  (h : alloc.vec.Vec jam_codec.RecentBlock) (e : jam_codec.RecentBlock)
+  (n : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.RecentBlock)
   := do
   if n = 0#usize
-  then ok (alloc.vec.Vec.new RecentBlock)
+  then ok (alloc.vec.Vec.new jam_codec.RecentBlock)
   else
     let room ← n - 1#usize
     let len := alloc.vec.Vec.len h
     let i ← if len > room
               then len - room
               else ok 0#usize
-    let out ← keep_last_loop h (alloc.vec.Vec.new RecentBlock) len i
+    let out ←
+      keep_last_loop h (alloc.vec.Vec.new jam_codec.RecentBlock) len i
     alloc.vec.Vec.push out e
 
 /-- [jam_history::recent_history_of]:
-    Source: 'crates/jam-history/src/lib.rs', lines 301:0-316:1
+    Source: 'crates/jam-history/src/lib.rs', lines 290:0-305:1
     Visibility: public -/
 def recent_history_of
   {K : Type _} (Keccak256Inst : Keccak256 K) (recent_len : Std.Usize)
-  (dagger : alloc.vec.Vec RecentBlock)
+  (dagger : alloc.vec.Vec jam_codec.RecentBlock)
   (belt : alloc.vec.Vec (Option (Array Std.U8 32#usize))) (i : HistoryInput) :
-  Result ((alloc.vec.Vec RecentBlock) × (alloc.vec.Vec (Option (Array Std.U8
-    32#usize))))
+  Result ((alloc.vec.Vec jam_codec.RecentBlock) × (alloc.vec.Vec (Option
+    (Array Std.U8 32#usize))))
   := do
   let belt2 ← mmr_append Keccak256Inst belt i.acc_root
   let a := Array.repeat 32#usize 0#u8

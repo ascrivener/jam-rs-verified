@@ -629,7 +629,7 @@ theorem set_last_eq {α : Type} (l : List α) (x : α) (h : l ≠ []) :
 
 /-- $\beta_H^\dagger$ (GP eq. `correctlaststateroot`): the Rust `with_parent_root h r` is jam-lean's
     `Recent.withParentRoot`; every entry's reported map is an input entry's. No hypotheses. -/
-theorem with_parent_root_spec (h : alloc.vec.Vec RecentBlock) (root : Std.Array U8 32#usize) :
+theorem with_parent_root_spec (h : alloc.vec.Vec jam_codec.RecentBlock) (root : Std.Array U8 32#usize) :
     with_parent_root h root ⦃ out =>
       out.val.map recentBlock = JAM.Recent.withParentRoot (h.val.map recentBlock) (hashList root) ∧
         ∀ x ∈ out.val, ∃ y ∈ h.val, x.reported = y.reported ⦄ := by
@@ -665,7 +665,7 @@ theorem with_parent_root_spec (h : alloc.vec.Vec RecentBlock) (root : Std.Array 
     simp only [WP.spec_ok, this, List.map_nil, List.getLast?_nil]
     simp
 
-theorem keep_last_loop_spec (h out : alloc.vec.Vec RecentBlock) (len i : Usize) (hlen : len.val = h.length)
+theorem keep_last_loop_spec (h out : alloc.vec.Vec jam_codec.RecentBlock) (len i : Usize) (hlen : len.val = h.length)
     (hout : out.length + (len.val - i.val) ≤ Usize.max) :
     keep_last_loop h out len i ⦃ out' => out'.val = out.val ++ h.val.drop i.val ⦄ := by
   unfold keep_last_loop
@@ -685,7 +685,7 @@ termination_by len.val - i.val
 decreasing_by all_goals scalar_tac
 
 /-- The last `n` of `h ⌢ [e]`. No hypotheses (nothing can overflow). -/
-theorem keep_last_spec (h : alloc.vec.Vec RecentBlock) (e : RecentBlock) (n : Usize) :
+theorem keep_last_spec (h : alloc.vec.Vec jam_codec.RecentBlock) (e : jam_codec.RecentBlock) (n : Usize) :
     keep_last h e n ⦃ out => out.val = (h.val ++ [e]).drop ((h.val.length + 1) - n.val) ⦄ := by
   unfold keep_last
   split
@@ -722,7 +722,7 @@ open Bridge.JamCollections in
     map carries the map invariant when the input entries' do (the new entry's is built by
     `reported_map`). -/
 theorem recent_history_of_spec {K : Type} (params : JAM.Params) (inst : Keccak256 K)
-    (hK : KeccakRefines inst.keccak256) (recentLen : Usize) (dagger : alloc.vec.Vec RecentBlock)
+    (hK : KeccakRefines inst.keccak256) (recentLen : Usize) (dagger : alloc.vec.Vec jam_codec.RecentBlock)
     (belt : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (i : HistoryInput)
     (hH : params.recentHistoryLen = recentLen.val) (hbelt : belt.length < Usize.max) :
     recent_history_of inst recentLen dagger belt i ⦃ p =>
@@ -778,7 +778,7 @@ theorem acc_out_root_model (theta : Slice AccOutput) :
 open Bridge.JamCollections in
 /-- `recent_history_of_spec` at jam-lean's tiny chain ($\mathsf{H} = 8$) with jam-lean's Keccak: both
     the parameter hypothesis and the Keccak hypothesis are satisfiable. -/
-theorem recent_history_of_model (dagger : alloc.vec.Vec RecentBlock)
+theorem recent_history_of_model (dagger : alloc.vec.Vec jam_codec.RecentBlock)
     (belt : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (i : HistoryInput)
     (hbelt : belt.length < Usize.max) :
     recent_history_of keccakInst 8#usize dagger belt i ⦃ p =>
