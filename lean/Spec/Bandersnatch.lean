@@ -1,5 +1,6 @@
 import JamCrypto.ThinVrf
 import Spec.CryptoField
+import Spec.Sha512
 
 /-! # Characterisation of jam-lean's Bandersnatch constants and helpers
 
@@ -265,5 +266,102 @@ theorem hashToCurve_eq (data : List UInt8) : Thin.hashToCurve data .vectors =
   unfold Thin.hashToCurve
   simp only [bind, pure, guard]
   rfl
+
+/-! ## Thin VRF -/
+
+theorem G_eq : G = ⟨18886178867200960497001835917649091219057080094937609519140440539760939937304,
+    19188667384257783945677642223292697773471335439753913231509108946878080696678, 1,
+    18886178867200960497001835917649091219057080094937609519140440539760939937304 *
+    19188667384257783945677642223292697773471335439753913231509108946878080696678 % q⟩ := by
+  unfold G; rw [ofAffine_eq]; rfl
+
+/-- The absorbed octets of `vrfTranscript Y I O ad`. -/
+def thinT (Y I O : Point) (ad : List UInt8) : List UInt8 :=
+  [Thin.tagThinVrf] ++ Thin.enc64 2 ++ encode G ++ encode Y ++ encode I ++ encode O ++
+    Thin.enc64 ad.length ++ ad
+
+/-- The delinearization scalar $z$ of the absorbed octets `t`. -/
+def thinZ (t : List UInt8) : Nat :=
+  Thin.decScalarMod ((Thin.Transcript.mk (t ++ [Thin.tagDelinearize])).squeeze Thin.challengeLen)
+
+/-- $\text{challenge}([R], T)$ of the absorbed octets `t`. -/
+def thinC (R : Point) (t : List UInt8) : Nat :=
+  Thin.decScalarMod ((Thin.Transcript.mk (t ++ ([Thin.tagChallenge] ++ encode R))).squeeze Thin.challengeLen)
+
+/-- The final check $s \cdot I_m = R + c \cdot O_m$ (both sides valid). -/
+def thinEq (lhs rhs : Point) : Bool := curve.valid lhs && curve.valid rhs && curve.eq lhs rhs
+
+/-- The proof equation of a Thin VRF signature, given its parts and the transcript octets `t`. -/
+def thinCheck (Y I O R : Point) (s : Nat) (t : List UInt8) : Bool :=
+  thinEq (curve.smul s (curve.add G (curve.smul (thinZ t) I)))
+    (curve.add R (curve.smul (thinC R t) (curve.add Y (curve.smul (thinZ t) O))))
+
+/-- `false` on `none`, else the continuation. -/
+def optCase {α : Type} (o : Option α) (k : α → Bool) : Bool :=
+  match o with
+  | none => false
+  | some a => k a
+
+theorem vrfTranscript_eq (Y I O : Point) (ad : List UInt8) : Thin.vrfTranscript Y I O ad =
+    (⟨thinT Y I O ad⟩, curve.add G (curve.smul (thinZ (thinT Y I O ad)) I),
+      curve.add Y (curve.smul (thinZ (thinT Y I O ad)) O)) := rfl
+
+theorem challenge_eq (R : Point) (t : List UInt8) : Thin.challenge R ⟨t⟩ = thinC R t := rfl
+
+/-- `Thin.verify` under `Reading.vectors`, without `let`s or early returns. -/
+theorem verify_eq (key ctx msg sig : List UInt8) : Thin.verify key ctx msg sig .vectors =
+    if key.length = 32 then
+      optCase (decode key) fun Y => optCase (Thin.thinDecode sig) fun d =>
+        optCase (Thin.hashToCurve ctx .vectors) fun I =>
+          if (curve.isZero Y || curve.isZero I || curve.isZero d.1) = true then false
+          else thinCheck Y I d.1 d.2.1 d.2.2 (thinT Y I d.1 msg)
+    else false := by
+  unfold Thin.verify
+  simp only [Id.run]
+  by_cases hk : key.length = 32
+  · simp only [hk, bne_self_eq_false, Bool.false_eq_true, ite_false, ite_true]
+    cases decode key with
+    | none => rfl
+    | some Y =>
+      cases Thin.thinDecode sig with
+      | none => rfl
+      | some d =>
+        obtain ⟨O, R, s⟩ := d
+        cases Thin.hashToCurve ctx .vectors with
+        | none => rfl
+        | some I =>
+          by_cases hz : (curve.isZero Y || curve.isZero I || curve.isZero O) = true
+          · simp only [optCase, hz, ite_true]; rfl
+          · simp only [optCase, hz, Bool.false_eq_true, ite_false]
+            rfl
+  · have : (key.length != 32) = true := by simpa using hk
+    simp only [this, hk, ite_true, ite_false]; rfl
+
+/-- `thinDecode`, restated with `Option.bind`. -/
+theorem thinDecode_eq (sig : List UInt8) : Thin.thinDecode sig =
+    (if (sig.length == 96) = true then some () else none).bind fun _ =>
+      (decode (sig.take 32)).bind fun O => (decode (Modular.slice sig 32 32)).bind fun R =>
+        (if Modular.leToNat (Modular.slice sig 64 32) < r then some () else none).bind fun _ =>
+          some (O, R, Modular.leToNat (Modular.slice sig 64 32)) := by
+  unfold Thin.thinDecode
+  simp only [guard, bind]
+  rfl
+
+theorem output_eq (O : Point) : Thin.output O 32 = (Thin.Transcript.mk ([Thin.tagPointToHash] ++ encode O)).squeeze 32 := rfl
+
+/-- `vrfOutput` with `Option.elim`. -/
+theorem vrfOutput_eq (sig : List UInt8) : Thin.vrfOutput sig =
+    match decodeOnCurve (sig.take 32) with
+    | some O => (Thin.Transcript.mk ([Thin.tagPointToHash] ++ encode O)).squeeze 32
+    | none => (Thin.Transcript.mk ([Thin.tagPointToHash] ++ sig.take 32)).squeeze 32 := rfl
+
+/-- A squeeze returns exactly `n` octets. -/
+theorem squeeze_length (t : Thin.Transcript) (n : Nat) : (t.squeeze n).length = n := by
+  rw [squeeze_eq, List.length_take, Spec.Sha512.flatMap_length_const _ _ 64 (fun _ => Spec.Sha512.hash_length _)]
+  simp only [List.length_range]
+  omega
+
+theorem tags_eq : Thin.tagThinVrf = 1 ∧ Thin.tagDelinearize = 0x30 ∧ Thin.tagChallenge = 0x40 ∧
+    Thin.tagPointToHash = 0x20 ∧ Thin.challengeLen = 16 := ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end Spec.Bandersnatch
