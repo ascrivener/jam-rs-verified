@@ -8,7 +8,8 @@
 
 use super::{hex, Lcg};
 use jam_pvm::alu;
-use jam_pvm::instr::{self, Instr};
+use jam_pvm::decode;
+use jam_pvm::instr::Instr;
 use std::io::{self, Write};
 
 fn bits(mask: &[bool]) -> String {
@@ -118,28 +119,28 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     }
     for sn in 0..=9usize {
         for &x in &xs {
-            writeln!(w, "sext {sn} {x} {}", jam_pvm::sext(sn, x))?;
+            writeln!(w, "sext {sn} {x} {}", jam_pvm::operands::sext(sn, x))?;
         }
     }
     for _ in 0..n {
         let sn = (rng.next() % 10) as usize;
         let x = rng.spread();
-        writeln!(w, "sext {sn} {x} {}", jam_pvm::sext(sn, x))?;
+        writeln!(w, "sext {sn} {x} {}", jam_pvm::operands::sext(sn, x))?;
 
         let (code, mask) = random_program(rng);
         let (c, k) = (hex(&code), bits(&mask));
         let i = index(rng, code.len());
         let off = (rng.next() % 16) as usize;
-        writeln!(w, "zeta {c} {i} {off} {}", jam_pvm::zeta(&code, i, off))?;
-        let b = jam_pvm::mask_ext(&mask, i, off) as u8;
+        writeln!(w, "zeta {c} {i} {off} {}", jam_pvm::operands::zeta(&code, i, off))?;
+        let b = jam_pvm::operands::mask_ext(&mask, i, off) as u8;
         writeln!(w, "mask_ext {k} {i} {off} {b}")?;
-        writeln!(w, "skip {k} {i} {}", jam_pvm::skip(&mask, i))?;
+        writeln!(w, "skip {k} {i} {}", jam_pvm::operands::skip(&mask, i))?;
         let ln = (rng.next() % 9) as usize;
-        writeln!(w, "read_le {c} {i} {off} {ln} {}", jam_pvm::read_le(&code, i, off, ln))?;
-        writeln!(w, "imm_at {c} {i} {off} {ln} {}", jam_pvm::imm_at(&code, i, off, ln))?;
+        writeln!(w, "read_le {c} {i} {off} {ln} {}", jam_pvm::operands::read_le(&code, i, off, ln))?;
+        writeln!(w, "imm_at {c} {i} {off} {ln} {}", jam_pvm::operands::imm_at(&code, i, off, ln))?;
         let on = (rng.next() % 5) as usize;
-        writeln!(w, "offset_at {c} {i} {off} {on} {}", instr::offset_at(&code, i, off, on))?;
-        writeln!(w, "decode {c} {k} {i} {}", render(instr::decode(&code, &mask, i)))?;
+        writeln!(w, "offset_at {c} {i} {off} {on} {}", decode::offset_at(&code, i, off, on))?;
+        writeln!(w, "decode {c} {k} {i} {}", render(decode::decode(&code, &mask, i)))?;
     }
     // Register arithmetic: `alu <op> a b d out`, on boundary values and random operands.
     let edge = [0u64, 1, 2, 63, 64, 65, 1 << 31, 1 << 32, 1 << 63, (1 << 63) - 1, u64::MAX];
@@ -163,7 +164,7 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             }
             code[0] = op;
             let (c, k) = (hex(&code), bits(&mask));
-            writeln!(w, "decode {c} {k} 0 {}", render(instr::decode(&code, &mask, 0)))?;
+            writeln!(w, "decode {c} {k} 0 {}", render(decode::decode(&code, &mask, 0)))?;
         }
     }
     Ok(())

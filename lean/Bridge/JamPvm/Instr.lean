@@ -1,48 +1,14 @@
-import Aeneas
+import Bridge.JamPvm.Program
 import PVM.Instr
 import Generated.JamPvm.Types
 
-/-! # PVM program data: Aeneas slices ↔ jam-lean's `PVM.Program`
+/-! # Instructions: `jam_pvm.instr.Instr` ↔ jam-lean's `PVM.Instr`
 
-The Rust takes the instruction data $\mathbf{c}$ as a `&[u8]` and the opcode bitmask $\mathbf{k}$ as a
-`&[bool]`, which Aeneas models as `Slice U8` and `Slice Bool`. jam-lean's `Program` holds them as a
-`ByteArray` and an `Array Bool`. The refinement theorems assume `P.code = Bridge.Pvm.byteArray code`
-and `P.mask = mask.val.toArray`. -/
+Constructor-by-constructor bridges, each with a left inverse and an injectivity lemma. -/
 
 open Aeneas Aeneas.Std
 
 namespace Bridge.Pvm
-
-/-- The octets of an Aeneas `u8` slice, as a `ByteArray`. -/
-def byteArray (s : Slice U8) : ByteArray := ⟨(s.val.map (fun b => UInt8.ofNat b.val)).toArray⟩
-
-@[simp] theorem byteArray_size (s : Slice U8) : (byteArray s).size = s.length := by
-  simp [byteArray, ByteArray.size, Slice.length]
-
-theorem byteArray_getElem_toNat (s : Slice U8) (j : Nat) (h : j < (byteArray s).size) :
-    (byteArray s)[j].toNat = (s.val[j]'(by simpa [Slice.length] using h)).val := by
-  simp only [byteArray, ByteArray.getElem_eq_getElem_data, List.getElem_toArray, List.getElem_map]
-  exact Nat.mod_eq_of_lt (by have := (s.val[j]'(by simpa [Slice.length] using h)).hBounds; scalar_tac)
-
-/-! ## Results decided by evaluation -/
-
-/-- `r` returns `ok x` with `p x`. A Boolean, so `decide` can check it over all inputs. -/
-def okIs {α} (r : Result α) (p : α → Bool) : Bool :=
-  match r.match with
-  | .ok x => p x
-  | _ => false
-
-theorem okIs_spec {α} {r : Result α} {p : α → Bool} (h : okIs r p = true) : r ⦃ x => p x = true ⦄ := by
-  unfold okIs at h
-  split at h
-  · rename_i x hx; rw [Result.match.isOk] at hx; subst hx; simpa using h
-  · simp at h
-
-theorem usize_max_lt : Usize.max < 2 ^ 64 := by
-  rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp [U32.max_eq, U64.max_eq]
-
-theorem u8_ofNat_val (b : U8) : (⟨BitVec.ofNat 8 b.val⟩ : U8) = b := by
-  cases b; simp [UScalar.val]
 
 /-! ## Instructions: `jam_pvm.instr.Instr` ↔ `PVM.Instr` -/
 
@@ -580,13 +546,6 @@ theorem regOfLean_reg (r : instr.Reg) : regOfLean (reg r) = r := by
 theorem reg_injective : Function.Injective reg :=
   Function.LeftInverse.injective regOfLean_reg
 
-theorem u64_ofNat_injective (x y : U64) (h : UInt64.ofNat x.val = UInt64.ofNat y.val) : x = y := by
-  have hx : x.val < 2 ^ 64 := by have := x.hBounds; simpa [U64.size, U64.numBits] using this
-  have hy : y.val < 2 ^ 64 := by have := y.hBounds; simpa [U64.size, U64.numBits] using this
-  have := congrArg UInt64.toNat h
-  simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this
-  scalar_tac
-
 theorem i128_val_injective (x y : I128) (h : x.val = y.val) : x = y := by scalar_tac
 
 theorem u64_ofNat_inj (x y : U64) : UInt64.ofNat x.val = UInt64.ofNat y.val ↔ x = y :=
@@ -605,20 +564,5 @@ theorem Instr.toLean_injective : Function.Injective Instr.toLean := by
     PVM.Instr.twoRegOffset.injEq, PVM.Instr.twoRegTwoImm.injEq, PVM.Instr.threeReg.injEq,
     NoArgsOp.toLean_injective.eq_iff, OneImmOp.toLean_injective.eq_iff, RegExtImmOp.toLean_injective.eq_iff, TwoImmOp.toLean_injective.eq_iff, OneOffsetOp.toLean_injective.eq_iff, RegImmOp.toLean_injective.eq_iff, RegTwoImmOp.toLean_injective.eq_iff, RegImmOffsetOp.toLean_injective.eq_iff, TwoRegOp.toLean_injective.eq_iff, TwoRegImmOp.toLean_injective.eq_iff, TwoRegOffsetOp.toLean_injective.eq_iff, TwoRegTwoImmOp.toLean_injective.eq_iff, ThreeRegOp.toLean_injective.eq_iff, reg_injective.eq_iff, u64_ofNat_inj, i128_val_inj] at h ⊢ <;>
     simp_all
-
-/-- Reading octets is lossless. -/
-theorem byteArray_injective : Function.Injective byteArray := by
-  intro s t h
-  have hf : Function.Injective (fun b : U8 => UInt8.ofNat b.val) := by
-    intro x y hxy
-    have hx : x.val < 256 := by have := x.hBounds; simpa [U8.size, U8.numBits] using this
-    have hy : y.val < 256 := by have := y.hBounds; simpa [U8.size, U8.numBits] using this
-    have := congrArg UInt8.toNat hxy
-    simp [UInt8.toNat_ofNat', Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this
-    scalar_tac
-  have hl : s.val.map (fun b : U8 => UInt8.ofNat b.val) = t.val.map (fun b : U8 => UInt8.ofNat b.val) := by
-    have := congrArg (fun b : ByteArray => b.data.toList) h
-    simpa [byteArray] using this
-  exact (Slice.eq_iff s t).mpr (List.map_injective_iff.mpr hf hl)
 
 end Bridge.Pvm
