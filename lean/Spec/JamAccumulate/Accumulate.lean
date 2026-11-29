@@ -73,4 +73,11 @@ theorem yield_eq (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx) :
 theorem accReadMem_eq (μ : Memory) (o n : Nat) :
     readMem μ o n = if μ.rangeReadable o n then some (μ.readN o n) else none := rfl
 
+/-- The result constants $\mathrm{OK} = 0$, $\mathrm{WHO} = 2^{64} - 4$, $\mathrm{FULL} = 2^{64} - 5$,
+    $\mathrm{HUH} = 2^{64} - 9$ (GP Appendix B). -/
+theorem OK_eq : Result.OK = 0 := rfl
+theorem WHO_eq : Result.WHO = 2 ^ 64 - 4 := rfl
+theorem FULL_eq : Result.FULL = 2 ^ 64 - 5 := rfl
+theorem HUH_eq : Result.HUH = 2 ^ 64 - 9 := rfl
+
 end Spec.Acc
