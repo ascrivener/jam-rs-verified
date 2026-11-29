@@ -7,6 +7,7 @@ mod common;
 use common::{lines, unhex, TestSha};
 use jam_ed25519::{decode, scalar, verify};
 
+
 fn ok(key: &[u8], msg: &[u8], sig: &[u8]) -> bool {
     verify::<TestSha>(key, msg, sig)
 }

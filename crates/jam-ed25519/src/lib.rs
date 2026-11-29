@@ -12,7 +12,7 @@ pub mod edwards;
 pub mod field;
 pub mod scalar;
 
-pub use jam_bandersnatch::Sha512;
+use jam_bandersnatch::Sha512;
 
 /// Appends octets `off .. off + n` of `s` to `v`. Requires `off + n <= s.len()`.
 fn push_range(v: &mut Vec<u8>, s: &[u8], off: usize, n: usize) {
