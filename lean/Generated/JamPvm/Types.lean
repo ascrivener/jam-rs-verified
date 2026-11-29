@@ -160,7 +160,7 @@ inductive instr.ArgFormat where
 | ThreeReg : instr.ArgFormat
 
 /-- [jam_pvm::blob::JamBlob]
-    Source: 'crates/jam-pvm/src/blob.rs', lines 253:0-259:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 169:0-175:1
     Visibility: public -/
 structure blob.JamBlob where
   ro : alloc.vec.Vec Std.U8

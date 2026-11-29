@@ -2,12 +2,13 @@
 //! decoding a blob into $(\mathbf{c}, \mathbf{k}, \mathbf{j})$ and the validity checks $\mathfrak{v}_{\text{inst}}$ and
 //! $\mathfrak{v}_{\text{blob}}$. Proved in `lean/Refines/JamPvm/Blob.lean`.
 //!
-//! **Duplicated code.** `encode_fixed`, `encode_nat`, `leading_ones`, `decode_le`, `eq_at`, `nat_value`
-//! and `decode_nat` are copies of jam-codec's functions of the same names (proved there by
-//! `Refines.JamCodec.decode_nat_spec` and the lemmas it uses), textually identical apart from these
-//! comments. Charon and Aeneas extract one crate at a time, so a crate cannot yet call another's
-//! proved code; the copies go once cross-crate extraction exists.
+//! The octet decoding ($\mathcal{E}_l^{-1}$, $\mathcal{E}^{-1}$) is jam-codec's `decode_le` and `decode_nat`, proved there
+//! (`Refines.JamCodec.decode_le_spec`, `decode_nat_spec`); the extraction imports jam-codec's Lean for them
+//! (`scripts/extract.sh`, `FunsExternal.lean`).
 
+use jam_codec::{decode_le, decode_nat};
+/// jam-codec's encoders, re-exported for the tests that build blobs.
+pub use jam_codec::{encode_fixed, encode_nat};
 use crate::instr::format_of;
 use crate::operands::{skip, zeta};
 use crate::memory::{Access, Memory};
@@ -19,91 +20,6 @@ pub const MAX_CODE_SIZE: u64 = 1 << 25;
 
 /// $\mathsf{Z}_J = 2^{24}$, the most jump-table entries (GP v0.8.1 eq. `deblob`).
 pub const MAX_JUMP_TABLE_ENTRIES: u64 = 1 << 24;
-
-// ---- Copied from jam-codec (see the module comment). ----
-
-pub fn encode_fixed(l: usize, x: u64, out: &mut Vec<u8>) {
-    let mut v = x;
-    let mut i = 0;
-    while i < l {
-        out.push((v & 0xff) as u8);
-        v >>= 8;
-        i += 1;
-    }
-}
-
-pub fn encode_nat(x: u64, out: &mut Vec<u8>) {
-    let mut l: usize = 0;
-    while l < 8 && x >= (1u64 << (7 * (l + 1))) {
-        l += 1;
-    }
-    if l == 8 {
-        out.push(0xff);
-        encode_fixed(8, x, out);
-    } else {
-        let prefix = (256u64 - (256u64 >> l)) + (x >> (8 * l));
-        out.push(prefix as u8);
-        encode_fixed(l, x & ((1u64 << (8 * l)) - 1), out);
-    }
-}
-
-pub fn leading_ones(b: u8) -> usize {
-    let mut l: usize = 0;
-    while l < 8 && (b >> (7 - l)) & 1 == 1 {
-        l += 1;
-    }
-    l
-}
-
-pub fn decode_le(bs: &[u8], pos: usize, n: usize) -> u64 {
-    let mut x: u64 = 0;
-    let mut i = n;
-    while i > 0 {
-        i -= 1;
-        x = x * 256 + bs[pos + i] as u64;
-    }
-    x
-}
-
-fn eq_at(a: &[u8], bs: &[u8], pos: usize) -> bool {
-    let mut i = 0;
-    while i < a.len() {
-        if a[i] != bs[pos + i] {
-            return false;
-        }
-        i += 1;
-    }
-    true
-}
-
-fn nat_value(bs: &[u8], pos: usize, b: u8, l: usize) -> u64 {
-    if l == 8 {
-        decode_le(bs, pos + 1, 8)
-    } else {
-        (b as u64 - (256 - (256u64 >> l))) * (1u64 << (8 * l)) + decode_le(bs, pos + 1, l)
-    }
-}
-
-pub fn decode_nat(bs: &[u8], pos: usize) -> Option<(u64, usize)> {
-    if pos >= bs.len() {
-        return None;
-    }
-    let b = bs[pos];
-    let l = leading_ones(b);
-    let n = if l == 8 { 8 } else { l };
-    if bs.len() - pos - 1 < n {
-        return None;
-    }
-    let x = nat_value(bs, pos, b, l);
-    let mut enc = Vec::new();
-    encode_nat(x, &mut enc);
-    // Either check alone rejects exactly the non-canonical inputs (docs/jam-codec.md, Mutation
-    // testing); both are kept, as written in the paper's terms: re-encode and compare.
-    if enc.len() != n + 1 || !eq_at(&enc, bs, pos) {
-        return None;
-    }
-    Some((x, pos + 1 + n))
-}
 
 // ---- Blobs. ----
 
@@ -561,7 +477,6 @@ mod tests {
     }
 }
 
-/// Copies of jam-codec's tests for the copied functions (see the module comment).
 #[cfg(test)]
 mod init_tests {
     use super::*;
@@ -765,148 +680,5 @@ mod init_tests {
         assert!(max_sum <= 1 << 32);
         let b = std_blob(&[], &[], &[], 65535, (1 << 24) - 1, &[]);
         assert!(standard_init(&b, &[]).is_some());
-    }
-}
-
-#[cfg(test)]
-mod codec_copy_tests {
-    use super::*;
-
-    fn fixed(l: usize, x: u64) -> Vec<u8> {
-        let mut v = Vec::new();
-        encode_fixed(l, x, &mut v);
-        v
-    }
-
-    fn nat(x: u64) -> Vec<u8> {
-        let mut v = Vec::new();
-        encode_nat(x, &mut v);
-        v
-    }
-
-    /// Independent reference straight from the paper's definition, in u128 to avoid overflow.
-    fn nat_ref(x: u64) -> Vec<u8> {
-        let x = x as u128;
-        if x == 0 {
-            return vec![0];
-        }
-        for l in 0..8u32 {
-            if (1u128 << (7 * l)) <= x && x < (1u128 << (7 * (l + 1))) {
-                let mut v = vec![(256 - (1u128 << (8 - l)) + (x >> (8 * l))) as u8];
-                for k in 0..l {
-                    v.push(((x >> (8 * k)) & 0xff) as u8);
-                }
-                return v;
-            }
-        }
-        let mut v = vec![255];
-        for k in 0..8 {
-            v.push(((x >> (8 * k)) & 0xff) as u8);
-        }
-        v
-    }
-
-    #[test]
-    fn nat_examples() {
-        assert_eq!(nat(0), vec![0]);
-        assert_eq!(nat(127), vec![127]);
-        assert_eq!(nat(128), vec![0x80, 0x80]);
-        assert_eq!(nat(0x3fff), vec![0xbf, 0xff]);
-        assert_eq!(nat(0x4000), vec![0xc0, 0x00, 0x40]);
-        assert_eq!(nat(u64::MAX), vec![0xff; 9]);
-    }
-
-    #[test]
-    fn nat_matches_reference() {
-        for k in 0..64 {
-            for d in [0u64, 1, 2] {
-                let a = (1u64 << k).wrapping_sub(d);
-                let b = (1u64 << k).wrapping_add(d);
-                assert_eq!(nat(a), nat_ref(a));
-                assert_eq!(nat(b), nat_ref(b));
-            }
-        }
-        let mut x: u64 = 0;
-        for _ in 0..100_000 {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
-            assert_eq!(nat(y), nat_ref(y));
-        }
-    }
-
-    #[test]
-    #[test]
-    fn decode_round_trip() {
-        let mut x: u64 = 0;
-        for k in 0..64 {
-            for v in [(1u64 << k).wrapping_sub(1), 1u64 << k, (1u64 << k) + 1] {
-                let mut bs = vec![0xaa];
-                encode_nat(v, &mut bs);
-                bs.push(0x55);
-                assert_eq!(decode_nat(&bs, 1), Some((v, bs.len() - 1)));
-            }
-        }
-        for _ in 0..100_000 {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
-            let bs = nat(y);
-            assert_eq!(decode_nat(&bs, 0), Some((y, bs.len())));
-        }
-    }
-
-    #[test]
-    fn decode_rejects() {
-        assert_eq!(decode_nat(&[], 0), None);
-        assert_eq!(decode_nat(&[0x80], 0), None); // truncated
-        assert_eq!(decode_nat(&[0x80, 0x05], 0), None); // non-canonical: 5 encodes as [5]
-        assert_eq!(decode_nat(&[0xff, 1, 0, 0, 0, 0, 0, 0, 0], 0), None); // non-canonical: 1 encodes as [1]
-        assert_eq!(decode_nat(&[0xff, 0, 0, 0, 0, 0, 0, 0, 1], 0), Some((1 << 56, 9)));
-        assert_eq!(decode_nat(&[0xff; 8], 0), None); // truncated
-        assert_eq!(decode_nat(&[7], 1), None);
-        assert_eq!(decode_nat(&[7], 0), Some((7, 1)));
-    }
-
-    #[test]
-    #[test]
-    fn fixed_examples() {
-        assert_eq!(fixed(0, 0x1234), Vec::<u8>::new());
-        assert_eq!(fixed(1, 0x1234), vec![0x34]);
-        assert_eq!(fixed(2, 0x1234), vec![0x34, 0x12]);
-        assert_eq!(fixed(4, 0x0102_0304), vec![4, 3, 2, 1]);
-        assert_eq!(fixed(8, u64::MAX), vec![0xff; 8]);
-        assert_eq!(fixed(10, 0x0102), vec![2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
-    }
-
-    #[test]
-    fn fixed_appends() {
-        let mut v = vec![9, 9];
-        encode_fixed(3, 0x0a0b0c, &mut v);
-        assert_eq!(v, vec![9, 9, 0x0c, 0x0b, 0x0a]);
-    }
-
-    #[test]
-    fn fixed_matches_reference() {
-        // Independent reference from the paper: octet k is floor(x / 256^k) mod 256.
-        let mut x: u64 = 1;
-        for _ in 0..10_000 {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
-            for l in 0..12usize {
-                let r: Vec<u8> = (0..l)
-                    .map(|k| ((y as u128 >> (8 * k as u32)) & 0xff) as u8)
-                    .collect();
-                assert_eq!(fixed(l, y), r);
-            }
-        }
-    }
-
-    // Tests added for surviving mutants (`cargo mutants`); each targets one check.
-
-    /// Truncation at a nonzero offset: the bound is `bs.len() - pos - 1`, so `pos` must count.
-    #[test]
-    fn decode_rejects_truncated_at_offset() {
-        assert_eq!(decode_nat(&[7, 0x80], 1), None); // one octet missing after pos 1
-        assert_eq!(decode_nat(&[7, 7, 0xc1, 0], 2), None); // needs 2 more octets, has 1
-        assert_eq!(decode_nat(&[7, 0x80, 0x80], 1), Some((0x80, 3))); // complete: accepted
     }
 }

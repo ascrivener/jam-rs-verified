@@ -7,7 +7,8 @@
 //! probe, `octet:access` (access `w`, `r` or `-`).
 
 use crate::{hex, Lcg};
-use jam_pvm::blob::{deblob, encode_fixed, encode_nat, parse, standard_init, v_blob, v_inst};
+use jam_codec::{encode_fixed, encode_nat};
+use jam_pvm::blob::{deblob, parse, standard_init, v_blob, v_inst};
 use jam_pvm::instr::format_of;
 use jam_pvm::terminator::is_terminator;
 use std::io::{self, Write};
