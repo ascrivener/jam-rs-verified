@@ -45,10 +45,38 @@ theorem checkReportShape_eq (params : Params) (r : WorkReport) : checkReportShap
   by_cases h3 : r.authTrace.size + (r.digests.map (resultSize ·.result)).sum ≤ params.maxReportVarSize <;>
   simp [h1, h2, h3] <;> rfl
 
-/-- `checkReportLoad`, restated as a chain of conditions in the paper's order. -/
+/-- $\nullvalkey$'s Ed25519 part: [2, 0, …]. -/
+theorem nullEdKey_eq : nullEdKey = 2 :: List.replicate 31 0 := rfl
+
+theorem blacklist_eq (offenders : OctetSet) (k : List EdKey) :
+    blacklist offenders k = k.map fun e => if offenders.contains e then nullEdKey else e := rfl
+
+theorem rotate_eq (c : List Nat) (n : Nat) : rotate c n = c.map fun x => (x + n) % (c.length / 3) := rfl
+
+theorem permute_eq (params : Params) (v : Nat) (e : Hash) (t : Nat) :
+    permute params v e t = rotate (Shuffle.shuffleHash ((List.range v).map (· / 3)) e)
+      ((t % params.epochLen) / params.rotationPeriod) := rfl
+
+theorem assignments_eq (params : Params) (i : ReportsInput) :
+    assignments params i = Assignments.mk (permute params i.activeEd.length i.entropy2 i.slot)
+      (blacklist i.offenders i.activeEd) := rfl
+
+theorem priorAssignments_eq (params : Params) (i : ReportsInput) :
+    priorAssignments params i =
+      if (i.slot - params.rotationPeriod) / params.epochLen = i.slot / params.epochLen then
+        Assignments.mk (permute params i.activeEd.length i.entropy2 (i.slot - params.rotationPeriod))
+          (blacklist i.offenders i.activeEd)
+      else
+        Assignments.mk (permute params i.previousEd.length i.entropy3 (i.slot - params.rotationPeriod))
+          (blacklist i.offenders i.previousEd) := by
+  unfold priorAssignments
+  dsimp only
+  split <;> rfl
+
 theorem segmentfootprint_eq : Constants.Csegmentfootprint = 4488 := rfl
 theorem maxbundlesize_eq : Constants.Cmaxbundlesize = 13904950 := rfl
 
+/-- `checkReportLoad`, restated as a chain of conditions in the paper's order. -/
 theorem checkReportLoad_eq (params : Params) (r : WorkReport) : checkReportLoad params r =
     let sum (f : WorkDigest → Nat) := (r.digests.map f).sum
     if ¬ sum (·.gasUsed) ≤ params.packageRefGas then .error .refineLoadTooHigh
