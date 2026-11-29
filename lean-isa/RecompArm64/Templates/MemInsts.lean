@@ -9,6 +9,81 @@ bytes. Needs LNSym ≥ ff95be4 (register-offset loads and stores, LDRH/STRH, LDR
 
 namespace Recomp.Arm64
 
+
+
+/-! ## Branches (copied from the earlier `Step.lean`; 2a no longer needs them) -/
+
+/-- `B` by a word offset (imm26). -/
+def bImm (imm26 : BitVec 26) : ArmInst :=
+  .BR (.Uncond_branch_imm { op := 0#1, imm26 := imm26 })
+
+/-- The `B` offset field for a byte offset `δ`. -/
+def bField (δ : BitVec 64) : BitVec 26 := δ.extractLsb' 2 26
+
+/-- `δ` is reachable by one `B`: re-encoding the field gives back `δ`. -/
+def bFits (δ : BitVec 64) : Bool := BitVec.signExtend 64 (bField δ ++ 0b00#2) == δ
+
+
+/-- `RET Xn` (LNSym models only `RET` among the register branches; architecturally it is `BR`
+    with a return hint). -/
+def retReg (n : BitVec 5) : ArmInst :=
+  .BR (.Uncond_branch_reg { opc := 0b0010#4, op2 := 0b11111#5, op3 := 0#6, Rn := n, op4 := 0#5 })
+
+theorem exec_bImm (s : ArmState) (f : BitVec 26) :
+    exec_inst (bImm f) s = write_pc (read_pc s + BitVec.signExtend 64 (f ++ 0b00#2)) s := by
+  simp only [bImm, exec_inst, BR.exec_uncond_branch_imm, BR.Uncond_branch_imm_inst.branch_taken_pc]
+  simp
+
+theorem exec_retReg (s : ArmState) (n : BitVec 5) :
+    exec_inst (retReg n) s = write_pc (read_gpr 64 n s) s := by
+  simp only [retReg, exec_inst, BR.exec_uncond_branch_reg]
+  simp
+
+/-- A `MOVZ`/`MOVK` into `X16` extends a straight run. -/
+theorem Straight.mov {s s' : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : Straight s a m s') (hasm : AsmAt s a xs) (hm : m < xs.length)
+    (herr : read_err s = StateError.None) (hpc : read_pc s' = a + BitVec.ofNat 64 (4 * m))
+    (v : BitVec 64)
+    (hx : exec_inst xs[m] s' = write_pc (read_pc s' + 4#64) (write_gpr 64 (X 16) v s')) :
+    Straight s a (m + 1) (stepi s') ∧
+      read_pc (stepi s') = a + BitVec.ofNat 64 (4 * (m + 1)) ∧
+      read_gpr 64 (X 16) (stepi s') = v ∧
+      ∀ r, r ≠ X 16 → read_gpr 64 r (stepi s') = read_gpr 64 r s' := by
+  have hs := (h.next hasm hm herr hpc).trans hx
+  refine ⟨h.snoc hpc (hs ▸ frame_pc_gpr _ _ _), ?_, ?_, fun r hr => ?_⟩
+  · rw [hs, read_pc_write_pc, hpc, pc4]
+  · rw [hs, read_gpr_write_pc, read_gpr_write_gpr]; simp
+  · rw [hs, read_gpr_write_pc, read_gpr_write_gpr, if_neg hr]
+
+theorem goto_long (s : ArmState) (here t : BitVec 64) (hpc : read_pc s = here)
+    (herr : read_err s = StateError.None)
+    (hasm : AsmAt s here (movConst (X 16) t ++ [retReg (X 16)])) :
+    Straight s here 5 (target.isa.run 5 s) ∧ read_pc (target.isa.run 5 s) = t ∧
+      ∀ r, r ≠ X 16 → read_gpr 64 r (target.isa.run 5 s) = read_gpr 64 r s := by
+  have h16 : X 16 ≠ 31#5 := by decide
+  have hpc0 : read_pc s = here + BitVec.ofNat 64 (4 * 0) := by simp [hpc]
+  obtain ⟨S1, p1, g1, k1⟩ := (Straight.zero hpc).mov hasm (by simp [movConst]) herr hpc0 _
+    (by simpa [movConst] using exec_movz s (X 16) h16 0 (t.extractLsb' 0 16))
+  obtain ⟨S2, p2, g2, k2⟩ := S1.mov hasm (by simp [movConst]) herr p1 _
+    (by simpa [movConst] using exec_movk (stepi s) (X 16) h16 1 (t.extractLsb' 16 16))
+  obtain ⟨S3, p3, g3, k3⟩ := S2.mov hasm (by simp [movConst]) herr p2 _
+    (by simpa [movConst] using exec_movk _ (X 16) h16 2 (t.extractLsb' 32 16))
+  obtain ⟨S4, p4, g4, k4⟩ := S3.mov hasm (by simp [movConst]) herr p3 _
+    (by simpa [movConst] using exec_movk _ (X 16) h16 3 (t.extractLsb' 48 16))
+  have hs5 := (S4.next hasm (by simp [movConst]) herr p4).trans
+    (by simpa [movConst] using exec_retReg _ (X 16))
+  have hv : read_gpr 64 (X 16) (stepi (stepi (stepi (stepi s)))) = t := by
+    rw [g4, g3, g2, g1]
+    exact partInstall4 t
+  have hpc5 : read_pc (target.isa.run 5 s) = t := by
+    show read_pc (stepi (stepi (stepi (stepi (stepi s))))) = t
+    rw [hs5, read_pc_write_pc, hv]
+  refine ⟨?_, hpc5, fun r hr => ?_⟩
+  · have := S4.snoc p4 (hs5 ▸ Frame.write_pc _ _)
+    exact this
+  · show read_gpr 64 r (stepi (stepi (stepi (stepi (stepi s))))) = _
+    rw [hs5, read_gpr_write_pc, k4 r hr, k3 r hr, k2 r hr, k1 r hr]
+
 /-! ## Builders -/
 
 /-- `ADD Wd, Wn, Wm` (32-bit, shifted register, LSL #0): `Xd := zeroExtend (Wn + Wm)`. -/
