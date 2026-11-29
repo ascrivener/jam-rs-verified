@@ -1,6 +1,6 @@
 # Recompiler group 2c: control-flow templates
 
-Status: **statements approved by @parent (2026-11-29); C-a…C-g approved as recommended**; step lemmas proved, template proofs in progress. Written 2026-11-29.
+Status: **statements approved by @parent (2026-11-29); C-a…C-g approved as recommended**; `controlTemplateOK` proved for every control row (kernel-only). Written 2026-11-29.
 
 Inputs: [recompiler-core.md](recompiler-core.md) (§2.4, §2.6, §2.7, §8), [jam-pvm.md](jam-pvm.md),
 `lean/Recomp/Core/*` (with #74), 2a's `lean-isa/RecompArm64/{Target,Step,Insts}.lean`, the encoder's
@@ -130,3 +130,18 @@ is a fact about the compiler's layout, collected in `ControlCtxOK`.
   to `control` (a `mod.rs` change, compiler child's file), or I write them into `misc.rs`.
 - **C-h. 2b's alignment.** 2b's `callCode` uses `bField (t − here)` to the slow path; it needs the same
   alignment fact as C-a.
+
+## 6. What is proved
+
+| Claim | Theorem |
+|---|---|
+| Every control row's template implements jam-lean's gas-free step (`InstrPost`), for every context the compiler can produce, given the approved layout facts and the two stub contracts | `Recomp.Arm64.Control.controlTemplateOK` |
+| The djump sequence reaches jam-lean's `djump` (halt, every panic case, the table entry) | `Recomp.Arm64.Control.djTail_ok` |
+| A control row ends a block exactly as `ctrlTerm` says; control rows touch no memory | `Spec.Recomp.isTerminator_of_ctrl`, `Spec.Recomp.isMemRow_ctrl` |
+| The branch conditions are 64-bit `==`/unsigned/signed comparisons | `Spec.Recomp.regImmBranchCond_bv`, `Spec.Recomp.twoRegBranchCond_bv` |
+| `branch` from its taken-case resolution | `Spec.Recomp.branch_of_cont`, `Spec.Recomp.branch_of_panic` |
+| `B`/`B.cond` land exactly between 4-aligned code addresses of a ≤ 1 MiB code; the far form reaches any address | `bField_ok`, `condField_ok`, `jumpTo_run` |
+| The ten conditions after `CMP` | `cond_of_cmp` |
+
+**Not yet proved**: that the Rust `control.rs` (via Aeneas) emits exactly `emitControl` (the
+`hemit` premise of `templateOKOn_of_asm`); that the stubs meet `PanicOK`/`ExitOK` (2d).
