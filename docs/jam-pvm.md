@@ -310,7 +310,9 @@ statements (`memoryOf`, `MemInv`) are unchanged.
 a 4096-entry page and two 1024-entry tables, all lists), against microseconds for the sorted-map
 memory on the small memories the tests build. So CI runs the memory-heavy PVM tags at reduced
 counts, chosen so that each tag still reaches every exit; `DIFFTEST_SCALE=full` restores the full
-counts, which the nightly workflow `difftest-full.yml` runs (about an hour).
+counts, which the nightly workflow `difftest-full.yml` runs (about an hour). They also run in a CI job of their own,
+`differential test (memory-heavy PVM tags)` (`DIFFTEST_TAGS`), in parallel with the other tags in
+the `lean` job (`DIFFTEST_SKIP_TAGS`); on CI the reduced counts took about 16 minutes in one job.
 
 | Tag | CI (N = 20000) | Nightly full | Classes reached in CI | Only the nightly run guarantees |
 |---|---|---|---|---|
