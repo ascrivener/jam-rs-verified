@@ -199,8 +199,9 @@ needs no special resume point: it is the general `entryL` of that index.
 ### 2.6 Control flow
 
 **Static jumps and branches** are resolved at compile time through `staticResolve`: jam-lean's
-`sjump` for `jump` and `load_imm_jump`, and `branch … true` for the conditional branches. The
-latter is (▸, b) exactly when b ∈ ϖ and ı + 1 + skip(ı) ∈ ϖ.
+`sjump` for `jump` and `load_imm_jump`, `branch … true` for the conditional branches, and `sjump`
+to ı + 1 + skip(ı) for `fallthrough`. `branch … true` is (▸, b) exactly when b ∈ ϖ and
+ı + 1 + skip(ı) ∈ ϖ.
 
 `CtxFor` is the interface between the compiler and the templates. It says the context's
 `target` is `entryC b` when the resolution is ▸, and the panic stub otherwise. With the panic stub
@@ -215,8 +216,20 @@ structure Ctx where
 def CtxFor L panicStub P i c :=
   c.i = i ∧ c.layout = L ∧ P.decode i = some c.ins ∧ c.term = isTerminator (P.zeta i) ∧
   c.contAddr = L.entry (!c.term) (P.next i) ∧
-  (∀ r, staticResolve P i c.ins = some r → c.target = if r.1 = .cont then L.entryC r.2 else panicStub)
+  (∀ r, staticResolve P i c.ins = some r →
+    c.target = (if r.1 = .cont then L.entryC r.2 else panicStub) ∧
+    (r.1 = .cont → c.target ≠ panicStub) ∧ L.InCode c.target) ∧
+  L.InCode (L.entryL i) ∧ (c.term = true → L.InCode c.contAddr) ∧
+  DjumpTableFor L panicStub P
+def Layout.InCode L a := (a - L.codeBase).toNat < L.code.length ∧ (a - L.codeBase).toNat % 4 = 0
 ```
+
+The last three lines were added on 2026-11-29 for the control templates (2c) and approved by
+@parent. A target that continues is never the panic stub. The no-charge entry, a terminator's
+continuation and every resolved target are 4-aligned code addresses, which is what PC-relative
+branches need. The djump table (`DjumpTableFor`, the same clause as `LayoutSpec`'s) is the one for
+`P`, so `jump_ind` templates can bound-check against |𝐣|. The Rust `EmitCtx` gains
+`djump_len = |𝐣|`; the table's base is a fixed register at run time.
 
 **The dynamic jump table** is data in native memory, described by `LayoutSpec`: entry k is
 `entryC 𝐣_k` if `P.isBlockStart 𝐣_k`, else the panic stub. Its contents are inside the theorem,
@@ -226,7 +239,10 @@ not trusted: Jitterbug's missed bugs were in exactly this table.
 can compile to more native code than that. The backend chooses long forms by distance, from an
 upper bound on template sizes, so the compiler lays code out in two passes over fixed sizes. The
 core only sees "the bytes implement a jump to `target`". This is the compiler and encoder
-children's design choice.
+children's design choice. The far form (2026-11-29, C-e/f, approved by @parent) is position-independent
+and has no distance limit: `ADR X16, #0 ; MOVZ/MOVK X17, (t − here) ; ADD X16, X16, X17 ; BR X16`.
+It replaces an ADRP-based form, which had a ±4 GiB limit and needed 4 KiB alignment. No core
+statement changes.
 
 ### 2.7 Exits
 
@@ -310,16 +326,25 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
     `c.term = false → c.contAddr = L.entryL i + |B.emitInstr c|`. Such a template then needs no
     closing jump.
   - Both are conjuncts of `LayoutSpec`, which the compiler proves, and the core passes them on.
+- **Two more, approved by @parent (2026-11-29, from 2b and 2c):**
+  - **`L.InCode (B.stubBase L)`**, given to all three obligations: the stubs start at a 4-aligned
+    code address. Together with `CodeHas` of the stubs, this puts every stub entry (panic, exit,
+    memory slow path) at a 4-aligned code address, which `BL`'s ±128 MiB range needs in the near
+    case.
+  - **`i < 2^32`**, given to `TemplateOK` and `ChargeTemplateOK`: `EmitCtx.i` is a `u32`, and fault
+    and host exits report ı exactly. The compiler gets it from deblob's |𝐜| ≤ 2^25.
+  - Both are conjuncts of `LayoutSpec`.
   - The compiler can promise the second because templates are laid out contiguously:
     `[stubs][L_0 L_1 …][C_0 C_1 …]`, with each charge sequence `C_i` ending in a branch to its
     template. For a valid blob, a non-terminator's next index is always a valid start: 𝔳_blob's
     walk visits every opcode-mask position and requires a terminator last.
 - `LayoutSpec L B p` is the compiler's obligation:
-  - the stubs are placed;
+  - the stubs are placed, at a 4-aligned code address;
   - every index where deblob fails has both entries at the panic stub;
   - every valid i has `B.emitInstr c` (with `CtxFor`) at `entryL i`, and
     `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`, with that cost < 2^64
-    (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result);
+    (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result),
+    and i < 2^32;
   - the djump table is as in §2.6;
   - the entries of valid indices are distinct;
   - `ExitOutsideCode`: `exitAddr` is outside the code, and the code does not wrap around 2^64.
