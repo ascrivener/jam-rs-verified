@@ -102,6 +102,7 @@ dependencies = [
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",
+ "jam-work",
 ]
 
 [[package]]
@@ -151,6 +152,13 @@ name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
  "jam-authorization",
+ "jam-codec",
+]
+
+[[package]]
+name = "jam-work"
+version = "0.0.0"
+dependencies = [
  "jam-codec",
 ]
 
