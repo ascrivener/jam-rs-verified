@@ -1074,4 +1074,116 @@ theorem common_r_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : B
       (by rw [O1 _ (by decide), h13]) (by rw [O1 _ (by decide), h14]) fix1 regs1 mem1 gas1
     exact ⟨3 + m, by omega, seg1.trans segm, by rw [Isa.run_add]; exact hatm⟩
 
+theorem common_w_ok {L : Layout} {S : BitVec 64} {panicF : BitVec 19} {exitF : BitVec 26}
+    {panicA exitA : BitVec 64} (F : StubFacts L S panicF exitF panicA exitA) {s : ArmState}
+    (hpc : read_pc s = S + BitVec.ofNat 64 (4 * 31)) {n a i : Nat} {gas : UInt64} {φ : PVM.Regs}
+    {μ : PVM.Memory} {ret : BitVec 64} (hn0 : 1 ≤ n) (hn : n ≤ 8) (ha : a < 2 ^ 32)
+    (hfix : Fixed target L s) (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a) (h14 : read_gpr 64 (X 14) s = BitVec.ofNat 64 i)
+    (h16 : read_gpr 64 (X 16) s = BitVec.ofNat 64 n) (h30 : read_gpr 64 linkReg s = ret)
+    {v : BitVec 64} (h15 : read_gpr 64 (X 15) s = v) :
+    CommonOK L true n a i gas φ μ v ret s := by
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have code := F.code s hfix
+  -- first page check
+  have hasm1 := stub_pick code 31 (chkCode true (X 13) (off19 34 50)) (by decide)
+    (fun j hj => by simp [chkCode] at hj; interval_cases j <;> rfl)
+  obtain ⟨S1, K1, O1, P1⟩ := chk_block true (src := X 13) (by decide) (off19 34 50) hpc herr hasm1
+    hfix hmem ha h13
+  have hl1 : (chkCode true (X 13) (off19 34 50)).length = 4 := rfl
+  rw [hl1] at S1 K1 O1 P1
+  set s1 := target.isa.run 4 s
+  obtain ⟨fix1, regs1, mem1, gas1⟩ := keepS_inv S1.frame K1 hfix hregs hmem hgas
+  have seg1 : Segment target L s 4 := seg_straight S1 fun k hk => by
+    rw [add4]; exact F.noexit _ (by omega)
+  unfold CommonOK
+  rw [accessExc_stub μ true a n ha (by omega) (by omega)]
+  by_cases hA : Spec.Pvm.accessible μ true a = true
+  · rw [if_pos hA, add4] at P1
+    rw [if_neg (by simp [hA])]
+    -- X17 := (a + n − 1) mod 2^32
+    have hasm2 := stub_pick (F.code s1 fix1) 35 [addRegW (X 17) (X 13) (X 16),
+      subImmW (X 17) (X 17) 1#12] (by decide) (fun j hj => by simp at hj; interval_cases j <;> rfl)
+    obtain ⟨T2, G2, O2⟩ := lastAddr_steps (STrack.start P1) hasm2 (by simp) fix1.2.2.2.2.2.2 rfl rfl
+      hn0 hn (by rw [O1 _ (by decide), h13]) (by rw [O1 _ (by decide), h16])
+    set s2 := stepi (stepi s1)
+    obtain ⟨fix2, regs2, mem2, gas2⟩ := keepS_inv T2.frame T2.keep fix1 regs1 mem1 gas1
+    have err2 : read_err s2 = StateError.None := fix2.2.2.2.2.2.2
+    -- second page check
+    have hasm3 := stub_pick (F.code s2 fix2) 37 (chkCode true (X 17) (off19 40 47)) (by decide)
+      (fun j hj => by simp [chkCode] at hj; interval_cases j <;> rfl)
+    have hpc2 : read_pc s2 = S + BitVec.ofNat 64 (4 * 37) := by rw [T2.pc, add4]
+    obtain ⟨S3, K3, O3, P3⟩ := chk_block true (src := X 17) (by decide) (off19 40 47) hpc2 err2
+      hasm3 fix2 mem2 (Nat.mod_lt _ (by decide)) G2
+    have hl3 : (chkCode true (X 17) (off19 40 47)).length = 4 := rfl
+    rw [hl3] at S3 K3 O3 P3
+    set s3 := target.isa.run 4 s2
+    obtain ⟨fix3, regs3, mem3, gas3⟩ := keepS_inv S3.frame K3 fix2 regs2 mem2 gas2
+    have seg2 : Segment target L s1 (2 + 4) := by
+      refine (seg_straight T2.straight fun k hk => ?_).trans (T2.run ▸ seg_straight S3 fun k hk => ?_)
+      · rw [add4]; exact F.noexit _ (by omega)
+      · rw [add4]; exact F.noexit _ (by omega)
+    have run23 : target.isa.run (2 + 4) s1 = s3 := by rw [Isa.run_add]; rfl
+    have x13_3 : read_gpr 64 (X 13) s3 = BitVec.ofNat 64 a := by
+      rw [O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h13]
+    have x16_3 : read_gpr 64 (X 16) s3 = BitVec.ofNat 64 n := by
+      rw [O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h16]
+    have x14_3 : read_gpr 64 (X 14) s3 = BitVec.ofNat 64 i := by
+      rw [O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h14]
+    by_cases hB : Spec.Pvm.accessible μ true ((a + n - 1) % 2 ^ 32) = true
+    · rw [if_pos hB, add4] at P3
+      rw [if_neg (by rw [hB]; decide)]
+      have err3 := fix3.2.2.2.2.2.2
+      -- the loop
+      have hasmL := stub_pick (F.code s3 fix3) 41 storeLoop (by decide)
+        (fun j hj => by simp [storeLoop] at hj; interval_cases j <;> rfl)
+      obtain ⟨segL, FL, KL, fixL, errL, PL, ML⟩ := store_loop (L := L) (μ := μ) F.disj hn ha v
+        (fun k hk => by rw [add4]; exact F.noexit _ (by omega)) n hn0 (le_refl n) s3
+        P3 err3 hasmL fix3 x16_3 (by rw [x13_3, Nat.sub_self, Nat.add_zero, Nat.mod_eq_of_lt ha])
+        (by rw [O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h15]; simp)
+        (by simpa [Spec.Pvm.encodeLE_zero, Spec.Pvm.writeN_nil] using mem3)
+      set sL := target.isa.run (5 * n) s3
+      -- RET
+      have hasmR := stub_pick (F.code sL fixL) 46 [retReg linkReg] (by decide)
+        (fun j hj => by simp at hj; subst hj; rfl)
+      have hsR := retStep hasmR (by rw [PL, add4]) errL
+      have hgR : ∀ q, read_gpr 64 q (stepi sL) = read_gpr 64 q sL := fun q => by
+        rw [hsR, read_gpr_write_pc]
+      have keepAll : KeepS s (stepi sL) := fun q hq => by
+        rw [hgR, KL q hq, K3 q hq, T2.keep q hq, K1 q hq]
+      have frame3 : Frame s s3 := S1.frame.trans (T2.frame.trans S3.frame)
+      have fetchAll : ∀ x, fetch_inst x (stepi sL) = fetch_inst x s := fun x => by
+        rw [hsR]; simp only [write_pc, fetch_inst_of_w]; rw [FL x]; exact frame3.1 x
+      refine ⟨4 + (2 + 4) + 5 * n + 1, by omega, ?_, ?_⟩
+      · refine ((seg1.trans seg2).trans ?_).trans ?_
+        · rw [Isa.run_add, run23]; exact segL
+        · rw [Isa.run_add, Isa.run_add, run23]
+          exact seg_one (by rw [PL, add4]; exact F.noexit _ (by omega))
+            (fun x _ => by rw [hsR]; exact (Frame.write_pc _ _).2.1 x)
+      · have hrun : target.isa.run (4 + (2 + 4) + 5 * n + 1) s = stepi sL := by
+          rw [Isa.run_add, Isa.run_add, Isa.run_add, run23]; rfl
+        rw [hrun]
+        refine ⟨by rw [hsR, read_pc_write_pc, ← hgR, keepAll linkReg (by decide)]; exact h30,
+          by rw [hsR]; exact fixed_frame (Frame.write_pc _ _) (fun q _ _ => read_gpr_write_pc _ _ _) fixL,
+          fetchAll, fun k => (keepAll _ (.inl (regMap_lt k))).trans (hregs k),
+          fun r h1 _ => keepAll r (.inr (by omega)), ?_⟩
+        simp only [if_true]
+        rw [hsR]; exact memRel_frame (Frame.write_pc _ _) ML
+    · -- the second page is bad: bad2
+      rw [if_neg hB] at P3
+      rw [if_pos (by simpa using hB)]
+      obtain ⟨m, hm0, segm, hatm⟩ := bad2_path F (by rw [P3, off19_40_47, add4, add4]) ha hn0 hn
+        x13_3 x16_3 x14_3 fix3 regs3 mem3 gas3
+      refine ⟨4 + (2 + 4) + m, by omega, ?_, ?_⟩
+      · refine (seg1.trans seg2).trans ?_
+        rw [Isa.run_add, run23]; exact segm
+      · rw [Isa.run_add, Isa.run_add, run23]; exact hatm
+  · -- the first page is bad: bad1
+    rw [if_neg hA] at P1
+    rw [if_pos (by simpa using hA)]
+    obtain ⟨m, hm0, segm, hatm⟩ := bad1_path F (by rw [P1, off19_34_50, add4, add4]) ha
+      (by rw [O1 _ (by decide), h13]) (by rw [O1 _ (by decide), h14]) fix1 regs1 mem1 gas1
+    exact ⟨4 + m, by omega, seg1.trans segm, by rw [Isa.run_add]; exact hatm⟩
+
 end Recomp.Arm64.Mem
