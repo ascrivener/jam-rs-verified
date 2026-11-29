@@ -293,10 +293,93 @@ pub fn ring_challenges<K: Shake128>(
     (alphas, zeta, nus, [lo, hi, 0, 0])
 }
 
+/// The domain evaluated at $\zeta$ (3 zero-knowledge rows): $\omega$, the "not last" factor, the
+/// inverse vanishing polynomial, and the first and last Lagrange polynomials (jam-lean
+/// `Ring.ringProofOk`; `Spec.RingVerify.domainAt`). Requires `0 < dom`.
+pub fn domain_at(dom: usize, zeta: &Fr) -> (Fr, Fr, Fr, Fr, Fr) {
+    let one = fr::one();
+    let om = ntt::omega(dom);
+    let om_inv = fr::inv(&om);
+    let zn1 = fr::sub(&ntt::pow_u64(zeta, dom as u64), &one);
+    let prod = fr::mul(
+        &fr::mul(&fr::sub(zeta, &om_inv), &fr::sub(zeta, &ntt::pow_u64(&om_inv, 2))),
+        &fr::sub(zeta, &ntt::pow_u64(&om_inv, 3)),
+    );
+    let not_last = fr::sub(zeta, &ntt::pow_u64(&om_inv, 4));
+    let van_inv = fr::mul(&prod, &fr::inv(&zn1));
+    let zn_n = fr::mul(&zn1, &fr::inv(&ntt::of_usize(dom)));
+    let l_first = fr::mul(&zn_n, &fr::inv(&fr::sub(zeta, &one)));
+    let l_last = fr::mul(&zn_n, &fr::inv(&fr::sub(&fr::mul(&ntt::pow_u64(&om, 4), zeta), &one)));
+    (om, not_last, van_inv, l_first, l_last)
+}
+
+/// The seven PIOP constraints at $\zeta$ (`Spec.RingVerify.constraintsAt`). Requires
+/// `e.len() == 7`.
+pub fn constraints_at(seed: &Aff, result: &Aff, e: &[Fr], not_last: &Fr, l_first: &Fr, l_last: &Fr) -> Vec<Fr> {
+    let one = fr::one();
+    let (px, py, sel, b, ipa, ax, ay) = (e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
+    let sr = curve::to_aff(&curve::add_e(&curve::to_ext(seed), &curve::to_ext(result)));
+    let nb = fr::sub(&one, &b);
+    let axay = fr::mul(&ax, &ay);
+    let pxpy = fr::mul(&px, &py);
+    let c0 = fr::mul(&fr::sub(&fr::neg(&ipa), &fr::mul(&sel, &b)), not_last);
+    let c1 = fr::mul(&fr::sub(&fr::neg(&fr::mul(&b, &fr::add(&axay, &pxpy))), &fr::mul(&nb, &ax)), not_last);
+    let c2 = fr::mul(&fr::sub(&fr::neg(&fr::mul(&b, &fr::sub(&axay, &pxpy))), &fr::mul(&nb, &ay)), not_last);
+    let c3 = fr::mul(&b, &nb);
+    let c4 = fr::add(&fr::mul(&fr::sub(&ax, &seed.x), l_first), &fr::mul(&fr::sub(&ax, &sr.x), l_last));
+    let c5 = fr::add(&fr::mul(&fr::sub(&ay, &seed.y), l_first), &fr::mul(&fr::sub(&ay, &sr.y), l_last));
+    let c6 = fr::add(&fr::mul(&ipa, l_first), &fr::mul(&fr::sub(&ipa, &one), l_last));
+    vec![c0, c1, c2, c3, c4, c5, c6]
+}
+
+/// The scalars of the linearization commitment (`Spec.RingVerify.linScalars`). Requires
+/// `alphas.len() >= 3` and `e.len() == 7`.
+pub fn lin_scalars(alphas: &[Fr], e: &[Fr], not_last: &Fr) -> Vec<Fr> {
+    let (px, py, b, ax, ay) = (e[0], e[1], e[3], e[5], e[6]);
+    let nb = fr::sub(&fr::one(), &b);
+    let c_acc_x1 = fr::mul(
+        &fr::add(&fr::mul(&b, &fr::add(&fr::mul(&ay, &py), &fr::mul(&curve::a(), &fr::mul(&ax, &px)))), &nb),
+        not_last,
+    );
+    let c_acc_y2 = fr::mul(&fr::add(&fr::mul(&b, &fr::sub(&fr::mul(&ax, &py), &fr::mul(&px, &ay))), &nb), not_last);
+    vec![fr::mul(&alphas[0], not_last), fr::mul(&alphas[1], &c_acc_x1), fr::mul(&alphas[2], &c_acc_y2)]
+}
+
+/// The KZG check of the two openings, at $\zeta$ (aggregated commitment `cl`, value `agg_y`) and
+/// at $\zeta\omega$ (linearization commitment `lin`): $e(\sum_i r_i(y_i G - x_i \pi_i - C_i), G_2)
+/// \cdot e(\sum_i r_i \pi_i, \tau G_2) = 1$ with $r = (1, \mathit{rnd})$ (`Spec.RingVerify.kzgOk`).
+#[allow(clippy::too_many_arguments)]
+pub fn kzg_ok(
+    g: &g1::Aff,
+    g2: &pairing::G2,
+    tg2: &pairing::G2,
+    cl: &g1::Jac,
+    lin: &g1::Jac,
+    p: &RingProof,
+    zeta: &Fr,
+    zeta_omega: &Fr,
+    agg_y: &Fr,
+    rnd: &[u64; 4],
+) -> bool {
+    let rnd_fr = fr::from_int(rnd);
+    let pz = g1::aff_to_jac(&p.p_zeta);
+    let pzo = g1::aff_to_jac(&p.p_zeta_omega);
+    let acc_a = g1::add_j(
+        &g1::smul(&g1::aff_to_jac(g), &fr::to_int(&fr::add(agg_y, &fr::mul(&rnd_fr, &p.lin)))),
+        &g1::neg_j(&g1::add_j(
+            &g1::add_j(&g1::smul(&pz, &fr::to_int(zeta)), cl),
+            &g1::smul(&g1::add_j(&g1::smul(&pzo, &fr::to_int(zeta_omega)), lin), rnd),
+        )),
+    );
+    let acc_p = g1::add_j(&pz, &g1::smul(&pzo, rnd));
+    let pairs: Vec<(g1::Aff, pairing::G2)> = vec![(g1::to_aff(&acc_a), *g2), (g1::to_aff(&acc_p), *tg2)];
+    pairing::pairing_check(&pairs)
+}
+
 /// The ring proof verifier (jam-lean `Ring.ringProofOk srs dom cx cy csel result p k` with
 /// `k.label = label_`, `k.seed = seed`): the ring with commitment $(cx, cy, csel)$ over the domain
 /// of size `dom` holds a key $k$ with $k + b \cdot H$ = `result` for some $b$. Requires
-/// `p.evals.len() == 7` (as [`decode_ring_proof`] gives) and `dom` a power of two dividing $2^{32}$.
+/// `p.evals.len() == 7` (as [`decode_ring_proof`] gives) and `0 < dom`.
 #[allow(clippy::too_many_arguments)]
 pub fn ring_proof_ok<K: Shake128>(
     srs: &Srs,
@@ -309,85 +392,26 @@ pub fn ring_proof_ok<K: Shake128>(
     result: &Aff,
     p: &RingProof,
 ) -> bool {
-    if srs.g2.len() < 2 || srs.g1.is_empty() || p.evals.len() != 7 {
+    if srs.g2.len() < 2 || srs.g1.is_empty() {
         return false;
     }
     let g2 = match pairing::g2_decode(&srs.g2[0]) { Some(q) => q, None => return false };
     let tg2 = match pairing::g2_decode(&srs.g2[1]) { Some(q) => q, None => return false };
     let (alphas, zeta, nus, rnd) = ring_challenges::<K>(srs, label_, cx, cy, csel, result, p);
-    // the domain evaluated at ζ (3 zero-knowledge rows)
-    let one = fr::one();
-    let om = ntt::omega(dom);
-    let om_inv = fr::inv(&om);
-    let zn1 = fr::sub(&ntt::pow_u64(&zeta, dom as u64), &one);
-    let prod = fr::mul(
-        &fr::mul(&fr::sub(&zeta, &om_inv), &fr::sub(&zeta, &ntt::pow_u64(&om_inv, 2))),
-        &fr::sub(&zeta, &ntt::pow_u64(&om_inv, 3)),
-    );
-    let not_last = fr::sub(&zeta, &ntt::pow_u64(&om_inv, 4));
-    let van_inv = fr::mul(&prod, &fr::inv(&zn1));
-    let zn_n = fr::mul(&zn1, &fr::inv(&ntt::of_usize(dom)));
-    let l_first = fr::mul(&zn_n, &fr::inv(&fr::sub(&zeta, &one)));
-    let l_last = fr::mul(&zn_n, &fr::inv(&fr::sub(&fr::mul(&ntt::pow_u64(&om, 4), &zeta), &one)));
-    // constraints
-    let e = &p.evals;
-    let (px, py, sel, b, ipa, ax, ay) = (e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
-    let sr = curve::to_aff(&curve::add_e(&curve::to_ext(seed), &curve::to_ext(result)));
-    let nb = fr::sub(&one, &b);
-    let axay = fr::mul(&ax, &ay);
-    let pxpy = fr::mul(&px, &py);
-    let c0 = fr::mul(&fr::sub(&fr::neg(&ipa), &fr::mul(&sel, &b)), &not_last);
-    let c1 = fr::mul(
-        &fr::sub(&fr::neg(&fr::mul(&b, &fr::add(&axay, &pxpy))), &fr::mul(&nb, &ax)),
-        &not_last,
-    );
-    let c2 = fr::mul(
-        &fr::sub(&fr::neg(&fr::mul(&b, &fr::sub(&axay, &pxpy))), &fr::mul(&nb, &ay)),
-        &not_last,
-    );
-    let c3 = fr::mul(&b, &nb);
-    let c4 = fr::add(&fr::mul(&fr::sub(&ax, &seed.x), &l_first), &fr::mul(&fr::sub(&ax, &sr.x), &l_last));
-    let c5 = fr::add(&fr::mul(&fr::sub(&ay, &seed.y), &l_first), &fr::mul(&fr::sub(&ay, &sr.y), &l_last));
-    let c6 = fr::add(&fr::mul(&ipa, &l_first), &fr::mul(&fr::sub(&ipa, &one), &l_last));
-    let cs: Vec<Fr> = vec![c0, c1, c2, c3, c4, c5, c6];
-    let ev = dot(&alphas, &cs);
-    let q_zeta = fr::mul(&fr::add(&ev, &p.lin), &van_inv);
-    // aggregated opening at ζ
+    let (om, not_last, van_inv, l_first, l_last) = domain_at(dom, &zeta);
+    let cs = constraints_at(seed, result, &p.evals, &not_last, &l_first, &l_last);
+    let q_zeta = fr::mul(&fr::add(&dot(&alphas, &cs), &p.lin), &van_inv);
     let cols: Vec<g1::Aff> = vec![*cx, *cy, *csel, p.c_bits, p.c_ipa, p.c_ax, p.c_ay, p.c_quot];
-    let ys: Vec<Fr> = vec![px, py, sel, b, ipa, ax, ay, q_zeta];
+    let mut ys: Vec<Fr> = Vec::new();
+    let mut i = 0;
+    while i < p.evals.len() {
+        ys.push(p.evals[i]);
+        i += 1;
+    }
+    ys.push(q_zeta);
     let cl = combine(&cols, &nus);
-    let agg_y = dot(&nus, &ys);
-    // linearization commitment, opened at ζω
-    let c_acc_x1 = fr::mul(
-        &fr::add(&fr::mul(&b, &fr::add(&fr::mul(&ay, &py), &fr::mul(&curve::a(), &fr::mul(&ax, &px)))), &nb),
-        &not_last,
-    );
-    let c_acc_y2 = fr::mul(
-        &fr::add(&fr::mul(&b, &fr::sub(&fr::mul(&ax, &py), &fr::mul(&px, &ay))), &nb),
-        &not_last,
-    );
-    let lin_pts: Vec<g1::Aff> = vec![p.c_ipa, p.c_ax, p.c_ay];
-    let lin_ks: Vec<Fr> = vec![
-        fr::mul(&alphas[0], &not_last),
-        fr::mul(&alphas[1], &c_acc_x1),
-        fr::mul(&alphas[2], &c_acc_y2),
-    ];
-    let lin = combine(&lin_pts, &lin_ks);
-    let zeta_omega = fr::mul(&zeta, &om);
-    // KZG: e(Σ rᵢ(yᵢ·G − xᵢ·πᵢ − Cᵢ), G2) · e(Σ rᵢ·πᵢ, τG2) = 1, r = (1, rnd)
-    let rnd_fr = fr::from_int(&rnd);
-    let pz = g1::aff_to_jac(&p.p_zeta);
-    let pzo = g1::aff_to_jac(&p.p_zeta_omega);
-    let acc_a = g1::add_j(
-        &g1::smul(&g1::aff_to_jac(&srs.g1[0]), &fr::to_int(&fr::add(&agg_y, &fr::mul(&rnd_fr, &p.lin)))),
-        &g1::neg_j(&g1::add_j(
-            &g1::add_j(&g1::smul(&pz, &fr::to_int(&zeta)), &cl),
-            &g1::smul(&g1::add_j(&g1::smul(&pzo, &fr::to_int(&zeta_omega)), &lin), &rnd),
-        )),
-    );
-    let acc_p = g1::add_j(&pz, &g1::smul(&pzo, &rnd));
-    let pairs: Vec<(g1::Aff, pairing::G2)> = vec![(g1::to_aff(&acc_a), g2), (g1::to_aff(&acc_p), tg2)];
-    pairing::pairing_check(&pairs)
+    let lin = combine(&[p.c_ipa, p.c_ax, p.c_ay], &lin_scalars(&alphas, &p.evals, &not_last));
+    kzg_ok(&srs.g1[0], &g2, &tg2, &cl, &lin, p, &zeta, &fr::mul(&zeta, &om), &dot(&nus, &ys), &rnd)
 }
 
 /// $x \in \bsringproofbase{}_r^{m}\langle c\rangle$ (GP v0.8.1) for rings of up to `ring_size`
