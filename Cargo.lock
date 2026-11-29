@@ -111,6 +111,7 @@ dependencies = [
 name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
+ "jam-authorization",
  "jam-codec",
 ]
 
