@@ -1,7 +1,8 @@
 //! The compiler: blob → `Module` (docs/recompiler-core.md §2.2, §2.6, decision D7).
 //!
-//! **Layout.** `[stubs][C_i, L_i for each valid index i in order]`: the charge sequence `C_i` of
-//! a valid index is followed directly by its template `L_i`, so the charge falls through. An index
+//! **Layout.** `[stubs][L_i for each valid index i, in order][C_i for each valid index i, in
+//! order]`. Templates are contiguous, so a non-terminator's continuation (the next index's
+//! no-charge entry) is the next byte; each charge sequence `C_i` ends in a branch to `L_i`. An index
 //! where deblob fails gets the panic stub for both entries and no code.
 //!
 //! **Passes.** (1) Lay out with short branch forms; if the code fits in `NEAR_LIMIT` bytes keep
@@ -64,11 +65,15 @@ pub struct Layout {
     pub size: u64,
 }
 
-/// Pass 1 or 2: offsets of every entry.
+/// Pass 1 or 2: offsets of every entry. Templates first, in index order, so that a
+/// non-terminator's template is directly followed by the next index's template (its
+/// continuation, entered without charging); then the charge sequences, each ending in a branch to
+/// its template.
 pub fn layout(prog: Program, near: bool) -> Layout {
     let stubs = templates::stub_offsets();
     let mut entry_l = Vec::new();
     let mut entry_c = Vec::new();
+    let mut valid = Vec::new();
     let mut off: u64 = 4 * (templates::stubs_len() as u64);
     let charge = 4 * (templates::charge_len(near) as u64);
     let mut i: usize = 0;
@@ -77,8 +82,6 @@ pub fn layout(prog: Program, near: bool) -> Layout {
         if v_inst(prog.code, prog.mask, i) {
             match decode(prog.code, prog.mask, i) {
                 Some(ins) => {
-                    entry_c.push(off);
-                    off += charge;
                     entry_l.push(off);
                     off += 4 * (templates::len(&ins, near) as u64);
                     placed = true;
@@ -87,10 +90,20 @@ pub fn layout(prog: Program, near: bool) -> Layout {
             }
         }
         if !placed {
-            entry_c.push(stubs.panic);
             entry_l.push(stubs.panic);
         }
+        valid.push(placed);
         i += 1;
+    }
+    let mut k: usize = 0;
+    while k < valid.len() {
+        if valid[k] {
+            entry_c.push(off);
+            off += charge;
+        } else {
+            entry_c.push(stubs.panic);
+        }
+        k += 1;
     }
     Layout { entry_l, entry_c, size: off }
 }
@@ -148,20 +161,6 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
                 Some(ins) => {
                     let term = is_terminator(prog.code[i]);
                     let nx = next(prog, i);
-                    // The charge sequence depends only on (index, cost, offsets): `term` is not
-                    // part of the backend's `emitCharge` interface, so it is fixed to `false` here.
-                    let cx_c = EmitCtx {
-                        at: lay.entry_c[i],
-                        cont: lay.entry_l[i],
-                        target: 0,
-                        i: i as u32,
-                        term: false,
-                        near,
-                        stubs,
-                    };
-                    let cost = block_cost(&prog, block_start_of(prog, i));
-                    let cs = templates::emit_charge(cost, &cx_c);
-                    push_insts(&mut code, &cs);
                     let cx = EmitCtx {
                         at: lay.entry_l[i],
                         cont: entry(&lay, !term, nx, stubs.panic),
@@ -178,6 +177,31 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
             }
         }
         i += 1;
+    }
+    let mut j: usize = 0;
+    while j < prog.code.len() {
+        if v_inst(prog.code, prog.mask, j) {
+            match decode(prog.code, prog.mask, j) {
+                Some(_) => {
+                    // The charge sequence depends only on (index, cost, offsets): `term` is not
+                    // part of the backend's `emitCharge` interface, so it is fixed to `false`.
+                    let cx_c = EmitCtx {
+                        at: lay.entry_c[j],
+                        cont: lay.entry_l[j],
+                        target: 0,
+                        i: j as u32,
+                        term: false,
+                        near,
+                        stubs,
+                    };
+                    let cost = block_cost(&prog, block_start_of(prog, j));
+                    let cs = templates::emit_charge(cost, &cx_c);
+                    push_insts(&mut code, &cs);
+                }
+                None => {}
+            }
+        }
+        j += 1;
     }
     let mut djump = Vec::new();
     let mut k: usize = 0;

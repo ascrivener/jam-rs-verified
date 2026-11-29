@@ -105,6 +105,9 @@ structure Layout where
   (`permByte`).
 - **The context block** is `ctxWords` = 20 words at `ctxBase`: kind, payload, ı, ϱ, ϱ̃, φ_0…φ_12.
 - **The djump table.** Entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub.
+- **Order in the code:** the stubs (including the memory slow path at `stubs.mem_slow`), then
+  every valid index's template in index order, then every valid index's charge sequence, which
+  ends in a branch to the template.
 - **Writable addresses** are the PVM region and the context block. The code, the page table and
   the djump table are read-only to the module: Ψ never changes page modes.
 
@@ -300,6 +303,17 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   separated `exitAddr` from the template's addresses. The core discharges them from
   `LayoutSpec`, so no top-level statement changes. In the same change, `Target` gained
   `ctxBaseReg`, and `Fixed` says it holds `ctxBase`, so the exit stubs can find the context block.
+- **Two more, approved by @parent (2026-11-29):**
+  - **`LayoutDisjoint L`**, given to all three obligations. Stores and exit stubs need it to show
+    that the page table, the djump table and the context block are untouched.
+  - **The continuation of a non-terminator is the next byte**, given to `TemplateOK`:
+    `c.term = false → c.contAddr = L.entryL i + |B.emitInstr c|`. Such a template then needs no
+    closing jump.
+  - Both are conjuncts of `LayoutSpec`, which the compiler proves, and the core passes them on.
+  - The compiler can promise the second because templates are laid out contiguously:
+    `[stubs][L_0 L_1 …][C_0 C_1 …]`, with each charge sequence `C_i` ending in a branch to its
+    template. For a valid blob, a non-terminator's next index is always a valid start: 𝔳_blob's
+    walk visits every opcode-mask position and requires a terminator last.
 - `LayoutSpec L B p` is the compiler's obligation:
   - the stubs are placed;
   - every index where deblob fails has both entries at the panic stub;
