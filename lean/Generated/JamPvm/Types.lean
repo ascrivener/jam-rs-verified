@@ -159,6 +159,37 @@ inductive instr.ArgFormat where
 | TwoRegTwoImm : instr.ArgFormat
 | ThreeReg : instr.ArgFormat
 
+/-- [jam_pvm::blob::JamBlob]
+    Source: 'crates/jam-pvm/src/blob.rs', lines 253:0-259:1
+    Visibility: public -/
+structure blob.JamBlob where
+  ro : alloc.vec.Vec Std.U8
+  rw : alloc.vec.Vec Std.U8
+  heap_pages : Std.U16
+  stack_size : Std.U32
+  code : alloc.vec.Vec Std.U8
+
+/-- [jam_pvm::memory::Access]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 75:0-78:1
+    Visibility: public -/
+@[discriminant isize]
+inductive memory.Access where
+| Read : memory.Access
+| Write : memory.Access
+
+/-- [jam_pvm::memory::SortedMap]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
+    Visibility: public -/
+structure memory.SortedMap (V : Type _) where
+  entries : alloc.vec.Vec (Std.U32 × V)
+
+/-- [jam_pvm::memory::Memory]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 82:0-85:1
+    Visibility: public -/
+structure memory.Memory where
+  bytes : memory.SortedMap Std.U8
+  pages : memory.SortedMap memory.Access
+
 /-- [jam_pvm::program::Program]
     Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
     Visibility: public -/
@@ -352,27 +383,6 @@ inductive instr.Instr where
   instr.Reg →
   instr.Reg →
   instr.Instr
-
-/-- [jam_pvm::memory::Access]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 75:0-78:1
-    Visibility: public -/
-@[discriminant isize]
-inductive memory.Access where
-| Read : memory.Access
-| Write : memory.Access
-
-/-- [jam_pvm::memory::SortedMap]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
-    Visibility: public -/
-structure memory.SortedMap (V : Type _) where
-  entries : alloc.vec.Vec (Std.U32 × V)
-
-/-- [jam_pvm::memory::Memory]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 82:0-85:1
-    Visibility: public -/
-structure memory.Memory where
-  bytes : memory.SortedMap Std.U8
-  pages : memory.SortedMap memory.Access
 
 /-- [jam_pvm::gas::RobState]
     Source: 'crates/jam-pvm/src/gas.rs', lines 395:0-406:1

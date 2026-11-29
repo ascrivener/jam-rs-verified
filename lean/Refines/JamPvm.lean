@@ -5,6 +5,7 @@ import Refines.JamPvm.Program
 import Refines.JamPvm.Terminator
 import Refines.JamPvm.Memory
 import Refines.JamPvm.Blob
+import Refines.JamPvm.Init
 import Refines.JamPvm.Gas
 import Refines.JamPvm.Control
 import Refines.JamPvm.Exec
