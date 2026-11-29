@@ -65,6 +65,8 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
   input, a bound, a validity check) has a test that only that check catches.
 - **Every README claim names its theorem.** The "what's proved" table cites the exact theorem name for each
   claim; no claim without one.
+- **Merging with several children in the repo.** Read your notifications immediately before every merge.
+  When the parent sets a merge queue or hold, follow it. Fill in the PR template's Claims section.
 - **Audits before claims.** An independent adversarial audit of theorem statements, bridges and
   hypotheses runs before any public claim, and periodically as components land. Audit findings take
   priority over new components.
