@@ -37,6 +37,12 @@ jobs:
         working-directory: lean
     steps:
       - uses: actions/checkout@v4
+      - name: No sorry, admit or native_decide outside Generated/
+        run: |
+          if grep -rnwE 'sorry|admit|native_decide' --include='*.lean' --exclude-dir=.lake \
+              --exclude-dir=Generated . ; then
+            echo "forbidden in our Lean sources (CLAUDE.md, Axioms)" >&2; exit 1
+          fi
       - name: Install elan
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
@@ -50,7 +56,7 @@ jobs:
         run: lake exe cache get
       - name: lake build
         run: lake build
-      - name: Axiom check
+      - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
       - name: Differential test (generated Lean vs compiled Rust)
         run: |
