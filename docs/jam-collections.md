@@ -67,7 +67,7 @@ for injective `bk` and `bv`, by `sortedMap_injective` and `sortedSet_injective`.
     `sortedMap_remove_octets32_bytes` applies the theorem to the first.
   - Set `remove` copies a key as the placeholder and has no such hypothesis.
 - `hcap`, only for `insert`: the collection has fewer than `usize::MAX` elements, so `Vec::push` /
-  `Vec::insert` can grow it. This is a physical memory bound, not discharged.
+  `Vec::insert` can grow it: a physical bound, not discharged.
 - The target key type needs `Ord` with `TransCmp` and `LawfulEqCmp` instances, and `BEq` with
   `LawfulBEq`. `Nat` and `List UInt8` have all of these.
 
