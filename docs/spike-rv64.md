@@ -1,5 +1,7 @@
 # Recompiler spike: RV64 side
 
+> **Spike code, not part of any claim. add64_template assumes DecodeAddSpec and LpadReadable, and execute-level theorems inherit RiscvExtras' 70 axioms.**
+
 Two-week spike (docs/recompiler-scoping.md, "First concrete step"), RV64 half. Written 2026-11-29.
 Code: `lean/Spike/Rv64/` (a standalone lake project, outside the main build and AxiomCheck) and
 `scripts/spike-rv64-gen.sh`. Nothing generated is committed.
@@ -59,6 +61,16 @@ Pins (in `scripts/spike-rv64-gen.sh`):
    (`{ pma with …, read_idempotent := ⏎ true, … }`). The script joins those lines, and only inside
    `{ … with … }` updates: newline-separated structure literals depend on their columns, and
    joining every `:= ⏎` broke `Events.lean`.
+
+**Candidate upstream report** (outward-facing, Adam's call): Sail `996bda46`, `src/lib/state.ml`,
+`id_of_regtyp` — add the case
+
+```
+  | Typ_exist (_, _, t') -> id_of_regtyp builtins t'
+```
+
+so that sail-riscv `e81a4367`'s `register written_trigger_index : option((trigger_index, tdata))`
+generates Lean (full patch: `lean/Spike/Rv64/patches/sail-regtype-exist.patch`).
 
 Upstream sail-riscv's own Lean CI builds the same target with Sail "latest"
 (`.github/workflows/compile-lean.yml`, `.github/actions/sail-setup`). The register-type failure
