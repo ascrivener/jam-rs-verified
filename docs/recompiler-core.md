@@ -708,6 +708,9 @@ is stale: rebasing it needed a force-push, which was denied, so the work moved t
   - the code positions of every template and charge sequence (`LayOK.tmpl_at`, `LayOK.chg_at`) and the offset order and alignment lemmas are done.
 
 **Open, in order:**
+0. Merge #80 (B1/C1/A1) once CI is green, then tell 2a–2d (sessions …dTfDsCtbBMTn8KW3z,
+   …b1AiPHnF5Zgr59pbY, …aWEg8VA9aWAhMzNnT, …eMRTQZhGfGebAv2R8): each "Fixed preserved" lemma gains
+   the `exitReg` conjunct. Then merge main into this branch.
 1. **The per-valid-index conjunct of `layoutSpec_valid`** (the one `sorry`). Build the `Ctx` with:
    - `contAddr := abs b (entryVal … (!term) (next i) panicOff)`;
    - `target := abs b (targetVal …)`.
@@ -724,7 +727,9 @@ is stale: rebasing it needed a force-push, which was denied, so the work moved t
    - Combine `parse_spec`, `v_blob_spec`, `layout_spec` and `emit_all_spec` into `Compiled` and `layoutSpec_valid`, or `stubs_only_spec` and `layoutSpec_stubs_only`.
    - `2^32 < Usize.max` gives `Usize.max = 2^64 − 1` (`usize_max_eq`).
    - **Near/far:** in the near branch, the code length equals `lay.size` ≤ 2^20. In the far branch, the far size is ≥ the near size > 2^20 by `len_mono`/`charge_len_mono` (prove `offL`/`offC` monotone in `near`). So `nearOf L = near` either way.
-3. `compile_total`; README rows naming the theorems; the preconditions table (no new hypotheses: `h64` only); a Claims section; open the PR.
+3. `compile_total`; README rows (and the trusted-base paragraph: `place` is still pending, piece 4) naming the theorems; the preconditions table (no new hypotheses: `h64` only); a Claims section; open the PR.
+
+**Next step:** item 0, then item 1.
 
 **Decisions (all approved by @parent; A1 by Adam):**
 - the interface PRs #74, #76 and #80;
