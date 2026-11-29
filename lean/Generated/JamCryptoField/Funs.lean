@@ -562,22 +562,6 @@ def fq.pow (a : fq.Fq) (e : Array Std.U64 6#usize) : Result fq.Fq := do
 def fq.inv (a : fq.Fq) : Result fq.Fq := do
   fq.pow a fq.P_MINUS_2
 
-/-- [jam_crypto_field::mont::from_int]:
-    Source: 'crates/jam-crypto-field/src/mont.rs', lines 56:0-58:1
-    Visibility: public -/
-def mont.from_int
-  {N : Std.Usize} (m : mont.Modulus N) (a : Array Std.U64 N) :
-  Result (Array Std.U64 N)
-  := do
-  limbs.mont_mul a m.r2 m.p m.ninv
-
-/-- [jam_crypto_field::fq::from_int]:
-    Source: 'crates/jam-crypto-field/src/fq.rs', lines 68:0-70:1
-    Visibility: public -/
-def fq.from_int (a : Array Std.U64 6#usize) : Result fq.Fq := do
-  let a1 ← mont.from_int fq.FQ a
-  ok { l := a1 }
-
 /-- [jam_crypto_field::mont::to_int]:
     Source: 'crates/jam-crypto-field/src/mont.rs', lines 61:0-65:1
     Visibility: public -/
@@ -589,14 +573,228 @@ def mont.to_int
   let one1 ← Array.update one 0#usize 1#u64
   limbs.mont_mul a one1 m.p m.ninv
 
+/-- [jam_crypto_field::mont::from_int]:
+    Source: 'crates/jam-crypto-field/src/mont.rs', lines 56:0-58:1
+    Visibility: public -/
+def mont.from_int
+  {N : Std.Usize} (m : mont.Modulus N) (a : Array Std.U64 N) :
+  Result (Array Std.U64 N)
+  := do
+  limbs.mont_mul a m.r2 m.p m.ninv
+
+/-- [jam_crypto_field::limbs::shl1_n]: loop 0:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 173:4-178:5
+    Visibility: public -/
+@[rust_loop]
+def limbs.shl1_n_loop
+  {N : Std.Usize} (a : Array Std.U64 N) (r : Array Std.U64 N) (cin : Std.U64)
+  (i : Std.Usize) :
+  Result ((Array Std.U64 N) × Std.U64)
+  := do
+  if i < N
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← i1 <<< 1#i32
+    let i3 ← i2 + cin
+    let a1 ← Array.update r i i3
+    let cin1 ← i1 >>> 63#i32
+    let i4 ← i + 1#usize
+    limbs.shl1_n_loop a a1 cin1 i4
+  else ok (r, cin)
+partial_fixpoint
+
+/-- [jam_crypto_field::limbs::shl1_n]:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 169:0-180:1
+    Visibility: public -/
+def limbs.shl1_n
+  {N : Std.Usize} (a : Array Std.U64 N) (c : Std.U64) :
+  Result ((Array Std.U64 N) × Std.U64)
+  := do
+  let r := Array.repeat N 0#u64
+  limbs.shl1_n_loop a r c 0#usize
+
+/-- [jam_crypto_field::limbs::bit_n]:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 164:0-166:1
+    Visibility: public -/
+def limbs.bit_n
+  {N : Std.Usize} (a : Array Std.U64 N) (i : Std.Usize) : Result Std.U64 := do
+  let i1 ← i / 64#usize
+  let i2 ← Array.index_usize a i1
+  let i3 ← i % 64#usize
+  let i4 ← i2 >>> i3
+  ok (i4 &&& 1#u64)
+
+/-- [jam_crypto_field::limbs::lt_n]:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 59:0-62:1
+    Visibility: public -/
+def limbs.lt_n
+  {N : Std.Usize} (a : Array Std.U64 N) (b : Array Std.U64 N) :
+  Result Bool
+  := do
+  let (_, w) ← limbs.sub_n a b
+  ok (w = 1#u64)
+
+/-- [jam_crypto_field::limbs::divmod_n]: loop 0:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 213:4-223:5
+    Visibility: public -/
+@[rust_loop]
+def limbs.divmod_n_loop
+  {N : Std.Usize} (a : Array Std.U64 N) (b : Array Std.U64 N)
+  (q : Array Std.U64 N) (r : Array Std.U64 N) (i : Std.Usize) :
+  Result ((Array Std.U64 N) × (Array Std.U64 N))
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← limbs.bit_n a i1
+    let (r2, _) ← limbs.shl1_n r i2
+    let b1 ← limbs.lt_n r2 b
+    if b1
+    then let (q1, _) ← limbs.shl1_n q 0#u64
+         limbs.divmod_n_loop a b q1 r2 i1
+    else
+      let (r1, _) ← limbs.sub_n r2 b
+      let (q1, _) ← limbs.shl1_n q 1#u64
+      limbs.divmod_n_loop a b q1 r1 i1
+  else ok (q, r)
+partial_fixpoint
+
+/-- [jam_crypto_field::limbs::divmod_n]:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 209:0-225:1
+    Visibility: public -/
+def limbs.divmod_n
+  {N : Std.Usize} (a : Array Std.U64 N) (b : Array Std.U64 N) :
+  Result ((Array Std.U64 N) × (Array Std.U64 N))
+  := do
+  let q := Array.repeat N 0#u64
+  let r := Array.repeat N 0#u64
+  let i ← 64#usize * N
+  limbs.divmod_n_loop a b q r i
+
+/-- [jam_crypto_field::limbs::is_zero_n]: loop 0:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 197:4-204:1
+    Visibility: public -/
+@[rust_loop]
+def limbs.is_zero_n_loop
+  {N : Std.Usize} (a : Array Std.U64 N) (i : Std.Usize) : Result Bool := do
+  if i < N
+  then
+    let i1 ← Array.index_usize a i
+    if i1 != 0#u64
+    then ok false
+    else let i2 ← i + 1#usize
+         limbs.is_zero_n_loop a i2
+  else ok true
+partial_fixpoint
+
+/-- [jam_crypto_field::limbs::is_zero_n]:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 195:0-204:1
+    Visibility: public -/
+@[reducible]
+def limbs.is_zero_n {N : Std.Usize} (a : Array Std.U64 N) : Result Bool := do
+  limbs.is_zero_n_loop a 0#usize
+
+/-- [jam_crypto_field::limbs::log2_n]: loop 0:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 185:4-192:1
+    Visibility: public -/
+@[rust_loop]
+def limbs.log2_n_loop
+  {N : Std.Usize} (a : Array Std.U64 N) (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← limbs.bit_n a i1
+    if i2 = 1#u64
+    then ok i1
+    else limbs.log2_n_loop a i1
+  else ok 0#usize
+partial_fixpoint
+
+/-- [jam_crypto_field::limbs::log2_n]:
+    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 183:0-192:1
+    Visibility: public -/
+def limbs.log2_n {N : Std.Usize} (a : Array Std.U64 N) : Result Std.Usize := do
+  let i ← 64#usize * N
+  limbs.log2_n_loop a i
+
+/-- [jam_crypto_field::mont::inv_euclid]: loop 0:
+    Source: 'crates/jam-crypto-field/src/mont.rs', lines 241:4-253:5
+    Visibility: public -/
+@[rust_loop]
+def mont.inv_euclid_loop
+  {N : Std.Usize} (r0 : Array Std.U64 N) (i : Std.U64) (s1 : Array Std.U64 N)
+  (a : Array Std.U64 N) (fuel : Std.Usize) (r01 : Array Std.U64 N)
+  (r1 : Array Std.U64 N) (s0 : Array Std.U64 N) (s11 : Array Std.U64 N)
+  (k : Std.Usize) :
+  Result (Array Std.U64 N)
+  := do
+  if k < fuel
+  then
+    let b ← limbs.is_zero_n r1
+    let (r02, r11, s01, s12) ←
+      if b
+      then ok (r01, r1, s0, s11)
+      else
+        do
+        let (q, r2) ← limbs.divmod_n r01 r1
+        let b1 ← limbs.lt_n q r0
+        let qr ←
+          if b1
+          then ok q
+          else do
+               let (qr1, _) ← limbs.sub_n q r0
+               ok qr1
+        let a1 ← mont.from_int { p := r0, ninv := i, r1 := s1, r2 := a } qr
+        let a2 ← mont.mul { p := r0, ninv := i, r1 := s1, r2 := a } a1 s11
+        let s2 ← mont.sub { p := r0, ninv := i, r1 := s1, r2 := a } s0 a2
+        ok (r1, r2, s11, s2)
+    let k1 ← k + 1#usize
+    mont.inv_euclid_loop r0 i s1 a fuel r02 r11 s01 s12 k1
+  else ok s0
+partial_fixpoint
+
+/-- [jam_crypto_field::mont::inv_euclid]:
+    Source: 'crates/jam-crypto-field/src/mont.rs', lines 230:0-255:1
+    Visibility: public -/
+def mont.inv_euclid
+  {N : Std.Usize} (m : mont.Modulus N) (a : Array Std.U64 N) :
+  Result (Array Std.U64 N)
+  := do
+  let x ← mont.to_int m a
+  let b ← limbs.is_zero_n x
+  if b
+  then ok (Array.repeat N 0#u64)
+  else
+    let i ← limbs.log2_n m.p
+    let i1 ← 2#usize * i
+    let fuel ← i1 + 4#usize
+    let s0 := Array.repeat N 0#u64
+    mont.inv_euclid_loop m.p m.ninv m.r1 m.r2 fuel m.p x s0 m.r1 0#usize
+
+/-- [jam_crypto_field::fq::inv_euclid]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 69:0-71:1
+    Visibility: public -/
+def fq.inv_euclid (a : fq.Fq) : Result fq.Fq := do
+  let a1 ← mont.inv_euclid fq.FQ a.l
+  ok { l := a1 }
+
+/-- [jam_crypto_field::fq::from_int]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 74:0-76:1
+    Visibility: public -/
+def fq.from_int (a : Array Std.U64 6#usize) : Result fq.Fq := do
+  let a1 ← mont.from_int fq.FQ a
+  ok { l := a1 }
+
 /-- [jam_crypto_field::fq::to_int]:
-    Source: 'crates/jam-crypto-field/src/fq.rs', lines 73:0-75:1
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 79:0-81:1
     Visibility: public -/
 def fq.to_int (a : fq.Fq) : Result (Array Std.U64 6#usize) := do
   mont.to_int fq.FQ a.l
 
 /-- [jam_crypto_field::fq::from_u64]:
-    Source: 'crates/jam-crypto-field/src/fq.rs', lines 78:0-82:1
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 84:0-88:1
     Visibility: public -/
 def fq.from_u64 (v : Std.U64) : Result fq.Fq := do
   let a := Array.repeat 6#usize 0#u64
@@ -655,16 +853,6 @@ def mont.limbs_from_le
   let r := Array.repeat N 0#u64
   mont.limbs_from_le_loop0 bs off r 0#usize
 
-/-- [jam_crypto_field::limbs::lt_n]:
-    Source: 'crates/jam-crypto-field/src/limbs.rs', lines 59:0-62:1
-    Visibility: public -/
-def limbs.lt_n
-  {N : Std.Usize} (a : Array Std.U64 N) (b : Array Std.U64 N) :
-  Result Bool
-  := do
-  let (_, w) ← limbs.sub_n a b
-  ok (w = 1#u64)
-
 /-- [jam_crypto_field::mont::is_canonical]:
     Source: 'crates/jam-crypto-field/src/mont.rs', lines 68:0-70:1
     Visibility: public -/
@@ -675,7 +863,7 @@ def mont.is_canonical
   limbs.lt_n a m.p
 
 /-- [jam_crypto_field::fq::from_le_checked]:
-    Source: 'crates/jam-crypto-field/src/fq.rs', lines 86:0-93:1
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 92:0-99:1
     Visibility: public -/
 def fq.from_le_checked
   (bs : Slice Std.U8) (off : Std.Usize) : Result (Option fq.Fq) := do
@@ -739,7 +927,7 @@ def mont.limbs_to_le
   mont.limbs_to_le_loop0 a out off 0#usize
 
 /-- [jam_crypto_field::fq::to_le]:
-    Source: 'crates/jam-crypto-field/src/fq.rs', lines 96:0-100:1
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 102:0-106:1
     Visibility: public -/
 def fq.to_le (a : fq.Fq) : Result (Array Std.U8 48#usize) := do
   let out := Array.repeat 48#usize 0#u8
@@ -747,6 +935,18 @@ def fq.to_le (a : fq.Fq) : Result (Array Std.U8 48#usize) := do
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s1 ← mont.limbs_to_le a1 s 0#usize
   ok (to_slice_mut_back s1)
+
+/-- [jam_crypto_field::fq::zero]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 109:0-111:1
+    Visibility: public -/
+def fq.zero : Result fq.Fq := do
+  ok fq.ZERO
+
+/-- [jam_crypto_field::fq::one]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 114:0-116:1
+    Visibility: public -/
+def fq.one : Result fq.Fq := do
+  ok fq.ONE
 
 /-- [jam_crypto_field::fr::{impl core::clone::Clone for jam_crypto_field::fr::Fr}::clone]:
     Source: 'crates/jam-crypto-field/src/fr.rs', lines 7:9-7:14
@@ -882,21 +1082,28 @@ def fr.pow (a : fr.Fr) (e : Array Std.U64 4#usize) : Result fr.Fr := do
 def fr.inv (a : fr.Fr) : Result fr.Fr := do
   fr.pow a fr.P_MINUS_2
 
+/-- [jam_crypto_field::fr::inv_euclid]:
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 69:0-71:1
+    Visibility: public -/
+def fr.inv_euclid (a : fr.Fr) : Result fr.Fr := do
+  let a1 ← mont.inv_euclid fr.FR a.l
+  ok { l := a1 }
+
 /-- [jam_crypto_field::fr::from_int]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 68:0-70:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 74:0-76:1
     Visibility: public -/
 def fr.from_int (a : Array Std.U64 4#usize) : Result fr.Fr := do
   let a1 ← mont.from_int fr.FR a
   ok { l := a1 }
 
 /-- [jam_crypto_field::fr::to_int]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 73:0-75:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 79:0-81:1
     Visibility: public -/
 def fr.to_int (a : fr.Fr) : Result (Array Std.U64 4#usize) := do
   mont.to_int fr.FR a.l
 
 /-- [jam_crypto_field::fr::from_u64]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 78:0-82:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 84:0-88:1
     Visibility: public -/
 def fr.from_u64 (v : Std.U64) : Result fr.Fr := do
   let a := Array.repeat 4#usize 0#u64
@@ -904,7 +1111,7 @@ def fr.from_u64 (v : Std.U64) : Result fr.Fr := do
   fr.from_int a1
 
 /-- [jam_crypto_field::fr::from_le_checked]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 86:0-93:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 92:0-99:1
     Visibility: public -/
 def fr.from_le_checked
   (bs : Slice Std.U8) (off : Std.Usize) : Result (Option fr.Fr) := do
@@ -916,7 +1123,7 @@ def fr.from_le_checked
   else ok none
 
 /-- [jam_crypto_field::fr::to_le]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 96:0-100:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 102:0-106:1
     Visibility: public -/
 def fr.to_le (a : fr.Fr) : Result (Array Std.U8 32#usize) := do
   let out := Array.repeat 32#usize 0#u8
@@ -926,7 +1133,7 @@ def fr.to_le (a : fr.Fr) : Result (Array Std.U8 32#usize) := do
   ok (to_slice_mut_back s1)
 
 /-- [jam_crypto_field::fr::TS]
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 104:0-110:2
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 110:0-116:2
     Visibility: public -/
 @[global_simps, irreducible]
 def fr.TS : mont.TsParams 4#usize :=
@@ -966,7 +1173,7 @@ def mont.is_square
   limbs.eq_n a1 m.r1
 
 /-- [jam_crypto_field::fr::is_square]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 113:0-115:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 119:0-121:1
     Visibility: public -/
 def fr.is_square (a : fr.Fr) : Result Bool := do
   mont.is_square fr.FR a.l fr.TS.half
@@ -1089,7 +1296,7 @@ def mont.sqrt_ts
     else ok none
 
 /-- [jam_crypto_field::fr::sqrt]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 118:0-123:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 124:0-129:1
     Visibility: public -/
 def fr.sqrt (a : fr.Fr) : Result (Option fr.Fr) := do
   let o ← mont.sqrt_ts fr.FR fr.TS a.l
@@ -1098,7 +1305,7 @@ def fr.sqrt (a : fr.Fr) : Result (Option fr.Fr) := do
   | some r => ok (some { l := r })
 
 /-- [jam_crypto_field::fr::HALF]
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 126:0-126:108
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 132:0-132:108
     Visibility: public -/
 @[global_simps, irreducible]
 def fr.HALF : Array Std.U64 4#usize :=
@@ -1108,14 +1315,14 @@ def fr.HALF : Array Std.U64 4#usize :=
     ]
 
 /-- [jam_crypto_field::fr::gt_half]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 129:0-131:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 135:0-137:1
     Visibility: public -/
 def fr.gt_half (a : fr.Fr) : Result Bool := do
   let a1 ← fr.to_int a
   limbs.lt_n fr.HALF a1
 
 /-- [jam_crypto_field::fr::is_odd]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 134:0-136:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 140:0-142:1
     Visibility: public -/
 def fr.is_odd (a : fr.Fr) : Result Bool := do
   let a1 ← fr.to_int a
@@ -1124,19 +1331,19 @@ def fr.is_odd (a : fr.Fr) : Result Bool := do
   ok (i1 = 1#u64)
 
 /-- [jam_crypto_field::fr::zero]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 142:0-144:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 148:0-150:1
     Visibility: public -/
 def fr.zero : Result fr.Fr := do
   ok fr.ZERO
 
 /-- [jam_crypto_field::fr::one]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 147:0-149:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 153:0-155:1
     Visibility: public -/
 def fr.one : Result fr.Fr := do
   ok fr.ONE
 
 /-- [jam_crypto_field::fr::modulus]:
-    Source: 'crates/jam-crypto-field/src/fr.rs', lines 152:0-154:1
+    Source: 'crates/jam-crypto-field/src/fr.rs', lines 158:0-160:1
     Visibility: public -/
 def fr.modulus : Result (Array Std.U64 4#usize) := do
   ok fr.FR.p

@@ -64,6 +64,12 @@ pub fn inv(a: &Fq) -> Fq {
     pow(a, &P_MINUS_2)
 }
 
+/// $x^{-1}$ as jam-lean's `Fq.inv` computes it (`Field.invMod`, the extended Euclidean algorithm);
+/// 0 for 0. Equal to `inv` on every element, but proved against jam-lean's own definition.
+pub fn inv_euclid(a: &Fq) -> Fq {
+    Fq { l: mont::inv_euclid(&FQ, &a.l) }
+}
+
 /// The element of value $a$, for the integer $a < p$ given as limbs.
 pub fn from_int(a: &[u64; 6]) -> Fq {
     Fq { l: mont::from_int(&FQ, a) }
@@ -97,4 +103,14 @@ pub fn to_le(a: &Fq) -> [u8; 48] {
     let mut out = [0u8; 48];
     mont::limbs_to_le(&to_int(a), &mut out, 0);
     out
+}
+
+/// 0 (a function, so that other crates do not name the constant; see CLAUDE.md).
+pub fn zero() -> Fq {
+    ZERO
+}
+
+/// 1.
+pub fn one() -> Fq {
+    ONE
 }

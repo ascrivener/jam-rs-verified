@@ -159,3 +159,67 @@ pub fn mont_mul<const N: usize>(a: &[u64; N], b: &[u64; N], p: &[u64; N], ninv: 
         t
     }
 }
+
+/// Bit `i` of $a$ (for $i < 64N$).
+pub fn bit_n<const N: usize>(a: &[u64; N], i: usize) -> u64 {
+    (a[i / 64] >> (i % 64)) & 1
+}
+
+/// $2a + c$ for a bit $c$: the low $N$ limbs and the bit shifted out.
+pub fn shl1_n<const N: usize>(a: &[u64; N], c: u64) -> ([u64; N], u64) {
+    let mut r = [0u64; N];
+    let mut cin = c;
+    let mut i = 0;
+    while i < N {
+        // the shifted limb is even, so adding the incoming bit cannot overflow
+        r[i] = (a[i] << 1) + cin;
+        cin = a[i] >> 63;
+        i += 1;
+    }
+    (r, cin)
+}
+
+/// $\lfloor \log_2 a \rfloor$, the index of the top set bit; 0 for $a = 0$ (as Lean's `Nat.log2`).
+pub fn log2_n<const N: usize>(a: &[u64; N]) -> usize {
+    let mut i = 64 * N;
+    while i > 0 {
+        i -= 1;
+        if bit_n(a, i) == 1 {
+            return i;
+        }
+    }
+    0
+}
+
+/// $a = 0$.
+pub fn is_zero_n<const N: usize>(a: &[u64; N]) -> bool {
+    let mut i = 0;
+    while i < N {
+        if a[i] != 0 {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// $(\lfloor a / b \rfloor, a \bmod b)$ by shift-and-subtract long division, one bit at a time
+/// from the top: the remainder takes the next bit of $a$, and the quotient the next quotient bit.
+/// Requires $b \neq 0$ and $2b \le 2^{64N}$ (so the shifted remainder never overflows).
+pub fn divmod_n<const N: usize>(a: &[u64; N], b: &[u64; N]) -> ([u64; N], [u64; N]) {
+    let mut q = [0u64; N];
+    let mut r = [0u64; N];
+    let mut i = 64 * N;
+    while i > 0 {
+        i -= 1;
+        let (r2, _) = shl1_n(&r, bit_n(a, i));
+        if lt_n(&r2, b) {
+            r = r2;
+            q = shl1_n(&q, 0).0;
+        } else {
+            r = sub_n(&r2, b).0;
+            q = shl1_n(&q, 1).0;
+        }
+    }
+    (q, r)
+}
