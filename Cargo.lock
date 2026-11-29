@@ -60,12 +60,17 @@ name = "jam-collections"
 version = "0.0.0"
 
 [[package]]
+name = "jam-crypto-field"
+version = "0.0.0"
+
+[[package]]
 name = "jam-difftest"
 version = "0.0.0"
 dependencies = [
  "blake2",
  "jam-codec",
  "jam-collections",
+ "jam-crypto-field",
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",

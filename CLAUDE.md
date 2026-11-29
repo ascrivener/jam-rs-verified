@@ -88,6 +88,9 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
   a `Co-Authored-By:` trailer for Claude and a `Claude-Session:` link. PR bodies end with
   "🤖 Generated with [Claude Code](https://claude.com/claude-code)". Don't name the model in commits
   or PRs.
+- **Aeneas and cross-crate constants.** Aeneas translates a workspace dependency's `const` items as
+  fallible calls, which do not match the dependency's Generated Lean. From another crate, call a
+  small function (`fr::one()`) instead of naming the constant (`fr::ONE`).
 - **Tools.** `.claude/settings.json` allows the Rust/Aeneas toolchain commands. Adam approved
   running Charon and Aeneas, including the prebuilt Aeneas release, on 2026-11-28.
 
