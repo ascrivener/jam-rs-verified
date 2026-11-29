@@ -37,8 +37,8 @@ import RecompArm64.Templates.MiscWord
 Neither half assumes anything about the native code. Composed with the runtime's call clause
 (docs/spike-binary.md §6): at the first arrival at exitAddr the core gives X23 = the context base
 (`Fixed`) and every byte outside `L.Writable` unchanged (`Segment`); context word 20 is outside it,
-and so is the frame, given that the native stack is disjoint from the PVM region and context words
-0–19 (an OS non-overlap fact).
+and so is the frame, given that at each native call the trampoline's 96-byte frame is disjoint from
+the Writable region (the PVM region and context words 0–19; an OS non-overlap fact, trusted).
 -/
 
 namespace BinarySpike.Trampoline

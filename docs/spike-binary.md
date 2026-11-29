@@ -386,7 +386,7 @@ restated `NativeCallAt`):
 2. The core's `CallSimulation`/`Segment` runs the native code to the first arrival at exitAddr,
    leaving every byte outside `L.Writable` unchanged and X23 = the context base (`Fixed`).
 3. Then `tramp_return` applies: context word 20 is outside `Writable`, and so is the frame, given one
-   OS fact: the native stack is disjoint from the PVM region and context words 0–19.
+   OS fact: at each native call, the trampoline's 96-byte stack frame is disjoint from the Writable region (the PVM region and ctx words 0–19); an OS non-overlap fact, trusted. Used where `tramp_return` composes with `NativeCallAt`.
 
 **`ExecBuf`.** Two statements are proved. E1 (`page_len_binary`, 6 instructions, no loop) returns
 rustc's two-register `Option<usize>`: tag in `x0`, payload in `x1`. E2 (`copy_bytes_binary`,
