@@ -1,10 +1,13 @@
 //! Differential cases for `crates/jam-pvm/src/blob.rs`, checked by `lean/DiffTest/JamPvmBlob.lean`:
 //! `pvm_parse <blob> <result>` (result `-` for none, else `code:mask:jt` with the mask as 0/1 and the
 //! jump table as comma-separated decimals), `pvm_vinst <code> <mask> <i> <0|1>`,
-//! `pvm_vblob <code> <mask> <0|1>` and `pvm_deblob <blob> <i> <result>`.
+//! `pvm_vblob <code> <mask> <0|1>`, `pvm_deblob <blob> <i> <result>`, and
+//! `pvm_std <blob> <args> <probes> <result>` for Y: `probes` are comma-separated addresses and the
+//! result is `-` for none, else `code|regs|cells` with the 13 registers comma-separated and, per
+//! probe, `octet:access` (access `w`, `r` or `-`).
 
 use crate::{hex, Lcg};
-use jam_pvm::blob::{deblob, encode_nat, parse, v_blob, v_inst};
+use jam_pvm::blob::{deblob, encode_fixed, encode_nat, parse, standard_init, v_blob, v_inst};
 use jam_pvm::instr::format_of;
 use jam_pvm::terminator::is_terminator;
 use std::io::{self, Write};
@@ -105,6 +108,94 @@ fn pack(mask: &[bool]) -> Vec<u8> {
     v
 }
 
+/// A random standard program blob: small sections, sometimes corrupted.
+fn random_std_blob(rng: &mut Lcg) -> Vec<u8> {
+    let mut r = |m: u64| (rng.next() >> 32) % m;
+    let meta: Vec<u8> = (0..r(5)).map(|_| r(256) as u8).collect();
+    let o: Vec<u8> = (0..r(20)).map(|_| r(256) as u8).collect();
+    let wv: Vec<u8> = (0..r(20)).map(|_| r(256) as u8).collect();
+    let z = r(4);
+    let s = match r(3) {
+        0 => 0,
+        1 => r(5000),
+        _ => r(9000),
+    };
+    let p: Vec<u8> = (0..r(8)).map(|_| r(256) as u8).collect();
+    let mut b = Vec::new();
+    encode_nat(meta.len() as u64, &mut b);
+    b.extend_from_slice(&meta);
+    encode_fixed(3, o.len() as u64, &mut b);
+    encode_fixed(3, wv.len() as u64, &mut b);
+    encode_fixed(2, z, &mut b);
+    encode_fixed(3, s, &mut b);
+    b.extend_from_slice(&o);
+    b.extend_from_slice(&wv);
+    encode_fixed(4, p.len() as u64, &mut b);
+    b.extend_from_slice(&p);
+    match r(6) {
+        0 if !b.is_empty() => {
+            b.pop();
+        }
+        1 => b.push(r(256) as u8),
+        2 if !b.is_empty() => {
+            let i = r(b.len() as u64) as usize;
+            b[i] ^= 1 << r(8);
+        }
+        _ => {}
+    }
+    b
+}
+
+fn std_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
+    let zone = 1u32 << 16;
+    let stack_end = ((1u64 << 32) - 2 * zone as u64 - (1 << 24)) as u32;
+    let arg_start = stack_end + zone;
+    let mut emitted = 0;
+    while emitted < n {
+        let b = random_std_blob(rng);
+        // A corrupted header can ask for up to 2^16 heap pages or a 2^24-octet stack; the Lean
+        // interpreter builds such a RAM far too slowly (its maps are lists), so those accepted
+        // blobs are skipped. Rejected blobs are always kept.
+        if let Some(jb) = jam_pvm::blob::parse_std(&b) {
+            if jb.heap_pages > 16 || jb.stack_size > 65536 {
+                continue;
+            }
+        }
+        emitted += 1;
+        let a: Vec<u8> = (0..(rng.next() >> 32) % 10).map(|_| (rng.next() >> 32) as u8).collect();
+        // Probes near each section's start and end.
+        let bases = [zone, 2 * zone, 3 * zone, stack_end, arg_start];
+        let probes: Vec<u32> = (0..12)
+            .map(|_| {
+                let base = bases[((rng.next() >> 32) % 5) as usize];
+                let off = if (rng.next() >> 32) % 2 == 0 {
+                    ((rng.next() >> 32) % 40) as u32
+                } else {
+                    ((rng.next() >> 32) % 20000) as u32
+                };
+                if (rng.next() >> 32) % 2 == 0 { base.wrapping_add(off) } else { base.wrapping_sub(off % 64) }
+            })
+            .collect();
+        let ps: Vec<String> = probes.iter().map(|p| p.to_string()).collect();
+        let r = match standard_init(&b, &a) {
+            None => "-".to_string(),
+            Some((code, regs, m)) => {
+                let rs: Vec<String> = regs.iter().map(|x| x.to_string()).collect();
+                let cells: Vec<String> = probes
+                    .iter()
+                    .map(|&p| {
+                        let acc = if m.writable(p) { "w" } else if m.readable(p) { "r" } else { "-" };
+                        format!("{}:{acc}", m.read(p))
+                    })
+                    .collect();
+                format!("{}|{}|{}", hex(&code), rs.join(","), cells.join(","))
+            }
+        };
+        writeln!(w, "pvm_std {} {} {} {r}", hex(&b), hex(&a), ps.join(","))?;
+    }
+    Ok(())
+}
+
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     for _ in 0..n / 4 {
         let p = random_blob(rng);
@@ -138,5 +229,5 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             writeln!(w, "pvm_deblob {} {i} {r}", hex(&p))?;
         }
     }
-    Ok(())
+    std_cases(w, rng, n / 40)
 }
