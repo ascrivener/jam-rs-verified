@@ -9,25 +9,27 @@ to jam-lean's definitions. The long-term target is jam-lean's state-transition f
 cryptography kept as a parameter.
 
 **Status.** The pipeline (Rust → Charon → Aeneas → Lean, proof against jam-lean) runs end to end in
-CI. One line per crate:
+CI.
+
+**Editing the two tables below.** Each table has rows grouped by crate, with crates in alphabetical
+order. A crate edits only its own rows. A new crate appends its rows in its alphabetical place and
+does not touch shared prose, which describes the layout per crate and does not list crates. Full
+statements, hypotheses and tests are on each crate's page, `docs/<crate>.md`.
 
 | Crate | GP | What is proved, by theorem (all in `lean/Refines/`) | Details |
 |---|---|---|---|
-| `crates/jam-codec` | Appendix C | ℰ_l `encode_fixed_spec`; ℰ `encode_nat_spec`; ℰ(↕b) `encode_var_spec`; seq/varSeq `encode_seq_spec`, `encode_var_seq_spec`; ℰ⁻¹ `decode_nat_spec`; `workResult_encode_refines`, `workDigest_encode_refines`, `refineContext_encode_refines`, `workItem_encode_refines`, `availabilitySpec_encode_refines`, `workReport_encode_refines` (all `Refines.JamCodec.*`) | [docs/jam-codec.md](docs/jam-codec.md) |
-| `crates/jam-shuffle` | Appendix F | ℱ `shuffle_spec`; 𝒬_l `seq_from_hash_spec`; ℱ(s, h) `shuffle_hash_spec` (all `Refines.JamShuffle.*`) | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
+| `crates/jam-codec` | Appendix C | ℰ_l `encode_fixed_spec`; ℰ `encode_nat_spec`; ℰ(↕b) `encode_var_spec`; seq/varSeq `encode_seq_spec`, `encode_var_seq_spec`; ℰ⁻¹ `decode_nat_spec`; `workResult_encode_refines`, `workDigest_encode_refines`, `refineContext_encode_refines`, `workItem_encode_refines`, `availabilitySpec_encode_refines`, `workReport_encode_refines`; `hash_lt_spec`, `hashSet_from_sorted_spec`, `hashDict_from_sorted_spec` (all `Refines.JamCodec.*`) | [docs/jam-codec.md](docs/jam-codec.md) |
 | `crates/jam-pvm` | Appendix A | `sext_spec`, `zeta_spec`, `mask_ext_spec`, `skip_spec`, `read_le_spec`, `imm_at_spec`, `format_of_spec`, `offset_at_spec`, `decode_spec`, `reg_idx_spec`, `instr_toLean_injective` (all `Refines.JamPvm.*`) | [docs/jam-pvm.md](docs/jam-pvm.md) |
-
-Each crate's page gives every theorem with the jam-lean function it equals, its hypotheses and its
-tests.
+| `crates/jam-shuffle` | Appendix F | ℱ `shuffle_spec`; 𝒬_l `seq_from_hash_spec`; ℱ(s, h) `shuffle_hash_spec` (all `Refines.JamShuffle.*`) | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
 
 **Preconditions to discharge.** Every hypothesis of a theorem beyond "the output fits", with the
 theorems that carry it and how it is (or will be) discharged:
 
-| Hypothesis | Carried by | Status |
-|---|---|---|
-| `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | **Discharged for every `HashSet` built through the API**: `Refines.JamCodec.hashSet_from_sorted_spec` proves that `HashSet::from_sorted v` returns `Some v` exactly when `v` is strictly ascending in jam-lean's order (`compare` on octet sequences; `hash_lt_spec` shows the Rust comparison is that unsigned lexicographic order), else `None`; `HashSet::empty` is trivially ascending. Still to come: the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis. |
-| `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | **Discharged for every `HashDict` built through the API**: `Refines.JamCodec.hashDict_from_sorted_spec`, likewise on keys. Still to come: the proved `WorkReport` decoder. |
-| `Bridge.HashRefines` on the `Hasher` instance: its `hash256` returns `JAM.Blake2b.hash256` of every input, without panicking | `Refines.JamShuffle.seq_from_hash_spec`, `Refines.JamShuffle.shuffle_hash_spec` | the Blake2b implementation a node plugs in, which is trusted, not proved (see below). The hypothesis is satisfiable: `Bridge.hashRefines_model` gives an instance (jam-lean's own hash) and `Refines.JamShuffle.shuffle_hash_model` applies the theorem to it |
+| Crate | Hypothesis | Carried by | Status |
+|---|---|---|---|
+| `jam-codec` | `prerequisites` strictly ascending (`hsorted`) | `Refines.JamCodec.refineContext_encode_refines`, `workReport_encode_refines` | **Discharged for every `HashSet` built through the API**: `Refines.JamCodec.hashSet_from_sorted_spec` proves that `HashSet::from_sorted v` returns `Some v` exactly when `v` is strictly ascending in jam-lean's order (`compare` on octet sequences; `hash_lt_spec` shows the Rust comparison is that unsigned lexicographic order), else `None`; `HashSet::empty` is trivially ascending. Still to come: the proved `RefineContext` decoder, which will establish the order, so decode-then-encode needs no hypothesis. |
+| `jam-codec` | `segment_root_lookup` keys strictly ascending (`hkeys`) | `Refines.JamCodec.workReport_encode_refines` | **Discharged for every `HashDict` built through the API**: `Refines.JamCodec.hashDict_from_sorted_spec`, likewise on keys. Still to come: the proved `WorkReport` decoder. |
+| `jam-shuffle` | `Bridge.HashRefines` on the `Hasher` instance: its `hash256` returns `JAM.Blake2b.hash256` of every input, without panicking | `Refines.JamShuffle.seq_from_hash_spec`, `Refines.JamShuffle.shuffle_hash_spec` | the Blake2b implementation a node plugs in, which is trusted, not proved (see below). The hypothesis is satisfiable: `Bridge.hashRefines_model` gives an instance (jam-lean's own hash) and `Refines.JamShuffle.shuffle_hash_model` applies the theorem to it |
 
 **Layout.** `crates/` is the Cargo workspace. `lean/` is the Lean project (Lean v4.36.0) that requires
 jam-lean and Aeneas at pinned commits: `Generated/` is Aeneas output, `Spec/` characterises jam-lean's functions (the only part of jam-lean the proofs use), `Bridge/` relates Aeneas's types
