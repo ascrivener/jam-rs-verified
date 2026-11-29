@@ -319,3 +319,136 @@ impl CloneD for jam_codec::WorkDigest {
         digest(self.gas_used, self.import_count, self.extrinsic_count, self.extrinsic_size, self.export_count)
     }
 }
+
+fn sdigest(s: u32, g: u64, i: u64, x: u64, z: u64, e: u64) -> jam_codec::WorkDigest {
+    let mut d = digest(g, i, x, z, e);
+    d.service = s;
+    d
+}
+
+fn acc(s: u32, n: u32, t: u32, g: u64) -> AccStat {
+    AccStat { service: s, count: n, transfers: t, gas: g }
+}
+
+/// jam-lean's `serviceStats`, over u128: service ↦ [pc, pz, rn, ru, i, x, z, e, an, at, ag].
+fn ref_service(inc: &[WorkReport], pre: &[Preimage], ac: &[AccStat]) -> std::collections::BTreeMap<u32, [u128; 11]> {
+    let mut m = std::collections::BTreeMap::new();
+    let ds: Vec<&jam_codec::WorkDigest> = inc.iter().flat_map(|r| r.digests.iter()).collect();
+    let mut services: Vec<u32> = ds.iter().map(|d| d.service).collect();
+    services.extend(pre.iter().map(|p| p.requester));
+    services.extend(ac.iter().map(|a| a.service));
+    for s in services {
+        let mut r = [0u128; 11];
+        for p in pre.iter().filter(|p| p.requester == s) {
+            r[0] += 1;
+            r[1] += p.blob.len() as u128;
+        }
+        for d in ds.iter().filter(|d| d.service == s) {
+            r[2] += 1;
+            r[3] += d.gas_used as u128;
+            r[4] += d.import_count as u128;
+            r[5] += d.extrinsic_count as u128;
+            r[6] += d.extrinsic_size as u128;
+            r[7] += d.export_count as u128;
+        }
+        if let Some(a) = ac.iter().find(|a| a.service == s) {
+            r[8] = a.count as u128;
+            r[9] = a.transfers as u128;
+            r[10] = a.gas as u128;
+        }
+        m.insert(s, r);
+    }
+    m
+}
+
+/// Runs `service_stats` and checks it against the reference: `None` exactly when a field is 2^64 or
+/// more, else the same map in ascending order.
+fn check_service(inc: &[WorkReport], pre: &[Preimage], ac: &[AccStat]) -> Option<Vec<(u32, ServiceRecord)>> {
+    let want = ref_service(inc, pre, ac);
+    let fits = want.values().all(|r| r.iter().all(|&x| x <= MAX as u128));
+    let got = service_stats(inc, pre, ac);
+    assert_eq!(got.is_some(), fits);
+    let got = got?;
+    let out: Vec<(u32, ServiceRecord)> = got.as_slice().iter().map(|e| (e.key, e.value)).collect();
+    let want: Vec<(u32, ServiceRecord)> = want
+        .iter()
+        .map(|(&s, r)| {
+            let r = r.map(|x| x as u64);
+            (
+                s,
+                ServiceRecord {
+                    provided_count: r[0],
+                    provided_size: r[1],
+                    refinement_count: r[2],
+                    refinement_gas: r[3],
+                    imports: r[4],
+                    xt_count: r[5],
+                    xt_size: r[6],
+                    exports: r[7],
+                    acc_count: r[8],
+                    acc_transfers: r[9],
+                    acc_gas: r[10],
+                },
+            )
+        })
+        .collect();
+    assert_eq!(out, want);
+    Some(out)
+}
+
+#[test]
+fn service_matches_reference() {
+    assert_eq!(check_service(&[], &[], &[]), Some(vec![]));
+    let inc = vec![
+        report(0, 0, 0, vec![sdigest(7, 10, 1, 2, 3, 4), sdigest(3, 5, 0, 0, 9, 1)]),
+        report(1, 0, 0, vec![sdigest(7, 1, 1, 1, 1, 1)]),
+    ];
+    let pre = vec![
+        Preimage { requester: 9, blob: vec![1, 2, 3] },
+        Preimage { requester: 7, blob: vec![] },
+        Preimage { requester: 9, blob: vec![4] },
+    ];
+    let ac = vec![acc(11, 2, 3, 400), acc(3, 1, 0, MAX), acc(11, 9, 9, 9)];
+    let out = check_service(&inc, &pre, &ac).unwrap();
+    // services s^R ∪ s^P ∪ K(S), ascending; the first accumulation entry wins.
+    assert_eq!(out.iter().map(|e| e.0).collect::<Vec<_>>(), vec![3, 7, 9, 11]);
+    assert_eq!(out[3].1.acc_gas, 400);
+    assert_eq!(out[2].1.provided_size, 4);
+    // Pseudo-random small cases.
+    let mut x: u64 = 7;
+    let mut next = || {
+        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        x >> 33
+    };
+    for _ in 0..300 {
+        let inc: Vec<WorkReport> = (0..next() % 3)
+            .map(|_| {
+                report(0, 0, 0, (0..next() % 4).map(|_| sdigest((next() % 5) as u32, next(), next(), next(), next(), next())).collect())
+            })
+            .collect();
+        let pre: Vec<Preimage> =
+            (0..next() % 4).map(|_| Preimage { requester: (next() % 5) as u32, blob: vec![0; (next() % 5) as usize] }).collect();
+        let ac: Vec<AccStat> = (0..next() % 3).map(|_| acc((next() % 5) as u32, next() as u32, next() as u32, next())).collect();
+        check_service(&inc, &pre, &ac);
+    }
+}
+
+/// Each overflow path alone: one field of one record reaches 2^64, all else fits.
+#[test]
+fn service_overflow_paths() {
+    let two = |d1: jam_codec::WorkDigest, d2: jam_codec::WorkDigest| vec![report(0, 0, 0, vec![d1, d2])];
+    // refinement gas
+    assert!(check_service(&two(sdigest(1, MAX, 0, 0, 0, 0), sdigest(1, 1, 0, 0, 0, 0)), &[], &[]).is_none());
+    // imports
+    assert!(check_service(&two(sdigest(1, 0, MAX, 0, 0, 0), sdigest(1, 0, 1, 0, 0, 0)), &[], &[]).is_none());
+    // extrinsic count
+    assert!(check_service(&two(sdigest(1, 0, 0, MAX, 0, 0), sdigest(1, 0, 0, 1, 0, 0)), &[], &[]).is_none());
+    // extrinsic size
+    assert!(check_service(&two(sdigest(1, 0, 0, 0, MAX, 0), sdigest(1, 0, 0, 0, 1, 0)), &[], &[]).is_none());
+    // exports
+    assert!(check_service(&two(sdigest(1, 0, 0, 0, 0, MAX), sdigest(1, 0, 0, 0, 0, 1)), &[], &[]).is_none());
+    // the same sums split over two services fit
+    assert!(check_service(&two(sdigest(1, MAX, MAX, MAX, MAX, MAX), sdigest(2, 1, 1, 1, 1, 1)), &[], &[]).is_some());
+    // the sums at exactly u64::MAX fit
+    assert!(check_service(&two(sdigest(1, MAX - 1, 0, 0, 0, 0), sdigest(1, 1, 0, 0, 0, 0)), &[], &[]).is_some());
+}

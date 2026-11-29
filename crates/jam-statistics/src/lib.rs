@@ -10,7 +10,9 @@
 
 #![forbid(unsafe_code)]
 
-use jam_codec::{Hash, HashSet, WorkReport};
+use jam_codec::{Hash, HashSet, WorkDigest, WorkReport};
+use jam_collections::{SortedMap, SortedSet};
+use jam_work::AccStat;
 
 /// `opt!(e)`: the value of `Some(x) = e`, or return `None`. (The `?` operator goes through
 /// `core::ops::Try`, which Aeneas does not model for `Option`.)
@@ -320,6 +322,151 @@ pub fn core_stats(
         c += 1;
     }
     Some(out)
+}
+
+/// A service's record (GP §13.2): provision $p = (\text{count}, \text{size})$, refinement
+/// $r = (\text{count}, \text{gas})$, imports $i$, extrinsic count $x$, extrinsic size $z$, exports
+/// $e$, and accumulation $a = (\text{count}, \text{transfers}, \text{gas})$.
+#[derive(Clone, Copy, Default)]
+#[cfg_attr(test, derive(PartialEq, Debug))]
+pub struct ServiceRecord {
+    pub provided_count: u64,
+    pub provided_size: u64,
+    pub refinement_count: u64,
+    pub refinement_gas: u64,
+    pub imports: u64,
+    pub xt_count: u64,
+    pub xt_size: u64,
+    pub exports: u64,
+    pub acc_count: u64,
+    pub acc_transfers: u64,
+    pub acc_gas: u64,
+}
+
+/// Adds each digest of `ds` for service `s` to the count `n` and the totals `t`.
+pub fn add_service_digests(n: u64, t: &DigestTotals, ds: &[WorkDigest], s: u32) -> Option<(u64, DigestTotals)> {
+    let mut n = n;
+    let mut t = *t;
+    let mut k = 0;
+    while k < ds.len() {
+        if ds[k].service == s {
+            n = opt!(add(n, 1));
+            t = opt!(add_digest(&t, &ds[k]));
+        }
+        k += 1;
+    }
+    Some((n, t))
+}
+
+/// $R(s)$ (GP §13.2): the number and the totals of the incoming reports' digests for service `s`.
+pub fn service_digests(incoming: &[WorkReport], s: u32) -> Option<(u64, DigestTotals)> {
+    let mut n: u64 = 0;
+    let mut t = DigestTotals::default();
+    let mut i = 0;
+    while i < incoming.len() {
+        let (n2, t2) = opt!(add_service_digests(n, &t, &incoming[i].digests, s));
+        n = n2;
+        t = t2;
+        i += 1;
+    }
+    Some((n, t))
+}
+
+/// $\sum_{\mathbf{p} \in \mathbf{E}_P, \mathbf{p}_s = s} (1, |\mathbf{p}_d|)$.
+pub fn provision(preimages: &[Preimage], s: u32) -> Option<(u64, u64)> {
+    let mut c: u64 = 0;
+    let mut z: u64 = 0;
+    let mut i = 0;
+    while i < preimages.len() {
+        if preimages[i].requester == s {
+            c = opt!(add(c, 1));
+            z = opt!(add(z, preimages[i].blob.len() as u64));
+        }
+        i += 1;
+    }
+    Some((c, z))
+}
+
+/// $\mathbf{S}[s]$: the first accumulation entry for service `s`, or zeros (jam-lean `lookup`).
+pub fn acc_of(acc: &[AccStat], s: u32) -> (u64, u64, u64) {
+    let mut i = 0;
+    while i < acc.len() {
+        if acc[i].service == s {
+            return (acc[i].count as u64, acc[i].transfers as u64, acc[i].gas);
+        }
+        i += 1;
+    }
+    (0, 0, 0)
+}
+
+/// Service `s`'s record.
+pub fn service_record(incoming: &[WorkReport], preimages: &[Preimage], acc: &[AccStat], s: u32) -> Option<ServiceRecord> {
+    let (pc, pz) = opt!(provision(preimages, s));
+    let (n, t) = opt!(service_digests(incoming, s));
+    let (an, atr, ag) = acc_of(acc, s);
+    Some(ServiceRecord {
+        provided_count: pc,
+        provided_size: pz,
+        refinement_count: n,
+        refinement_gas: t.gas_used,
+        imports: t.imports,
+        xt_count: t.xt_count,
+        xt_size: t.xt_size,
+        exports: t.exports,
+        acc_count: an,
+        acc_transfers: atr,
+        acc_gas: ag,
+    })
+}
+
+/// `set` with the service of each digest of `ds`.
+pub fn insert_digest_services(set: SortedSet<u32>, ds: &[WorkDigest]) -> SortedSet<u32> {
+    let mut set = set;
+    let mut k = 0;
+    while k < ds.len() {
+        set.insert(ds[k].service);
+        k += 1;
+    }
+    set
+}
+
+/// $\mathbf{s} = \mathbf{s}^R \cup \mathbf{s}^P \cup \mathcal{K}(\mathbf{S})$: the services with a record.
+pub fn active_services(incoming: &[WorkReport], preimages: &[Preimage], acc: &[AccStat]) -> SortedSet<u32> {
+    let mut set: SortedSet<u32> = SortedSet::empty();
+    let mut i = 0;
+    while i < incoming.len() {
+        set = insert_digest_services(set, &incoming[i].digests);
+        i += 1;
+    }
+    let mut j = 0;
+    while j < preimages.len() {
+        set.insert(preimages[j].requester);
+        j += 1;
+    }
+    let mut k = 0;
+    while k < acc.len() {
+        set.insert(acc[k].service);
+        k += 1;
+    }
+    set
+}
+
+/// $\pi'_S$ (GP v0.8.1 §13.2) from the incoming reports $\mathbf{I}$, the preimages extrinsic
+/// $\mathbf{E}_P$ and the accumulation statistics $\mathbf{S}$.
+///
+/// Refines `JAM.serviceStats incoming preimages acc`; `None` exactly when a field of jam-lean's
+/// result is $2^{64}$ or more.
+pub fn service_stats(incoming: &[WorkReport], preimages: &[Preimage], acc: &[AccStat]) -> Option<SortedMap<u32, ServiceRecord>> {
+    let act = active_services(incoming, preimages, acc);
+    let keys = act.as_slice();
+    let mut m: SortedMap<u32, ServiceRecord> = SortedMap::empty();
+    let mut i = 0;
+    while i < keys.len() {
+        let r = opt!(service_record(incoming, preimages, acc, keys[i]));
+        m.insert(keys[i], r);
+        i += 1;
+    }
+    Some(m)
 }
 
 #[cfg(test)]

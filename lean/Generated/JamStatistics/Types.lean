@@ -3,6 +3,8 @@
 module
 public import Aeneas
 public import Generated.JamCodec.Types
+public import Generated.JamCollections.Types
+public import Generated.JamWork.Types
 public import Generated.JamStatistics.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -23,7 +25,7 @@ set_option maxRecDepth 2048
 namespace jam_statistics
 
 /-- [jam_statistics::ValidatorRecord]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 30:0-37:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 32:0-39:1
     Visibility: public -/
 structure ValidatorRecord where
   blocks : Std.U64
@@ -34,7 +36,7 @@ structure ValidatorRecord where
   assurances : Std.U64
 
 /-- [jam_statistics::CoreRecord]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 43:0-52:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 45:0-54:1
     Visibility: public -/
 structure CoreRecord where
   da_load : Std.U64
@@ -47,14 +49,14 @@ structure CoreRecord where
   gas_used : Std.U64
 
 /-- [jam_statistics::Preimage]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 55:0-58:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 57:0-60:1
     Visibility: public -/
 structure Preimage where
   requester : Std.U32
   blob : alloc.vec.Vec Std.U8
 
 /-- [jam_statistics::DigestTotals]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 212:0-218:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 214:0-220:1
     Visibility: public -/
 structure DigestTotals where
   gas_used : Std.U64
@@ -62,5 +64,21 @@ structure DigestTotals where
   xt_count : Std.U64
   xt_size : Std.U64
   exports : Std.U64
+
+/-- [jam_statistics::ServiceRecord]
+    Source: 'crates/jam-statistics/src/lib.rs', lines 332:0-344:1
+    Visibility: public -/
+structure ServiceRecord where
+  provided_count : Std.U64
+  provided_size : Std.U64
+  refinement_count : Std.U64
+  refinement_gas : Std.U64
+  imports : Std.U64
+  xt_count : Std.U64
+  xt_size : Std.U64
+  exports : Std.U64
+  acc_count : Std.U64
+  acc_transfers : Std.U64
+  acc_gas : Std.U64
 
 end jam_statistics
