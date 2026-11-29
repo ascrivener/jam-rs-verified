@@ -278,6 +278,79 @@ theorem row_sharR64_bv :
   rw [Nat.mod_eq_of_lt (by simpa using this)]
   norm_cast
 
+/-- `UInt64.ofNat (u64 z)` is `BitVec.ofInt 64 z`. -/
+theorem ofNat_u64_bv (z : Int) : (UInt64.ofNat (u64 z)).toBitVec = BitVec.ofInt 64 z := by
+  rw [u64_eq, toBitVec_ofNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofInt]
+  have h1 := Int.emod_lt_of_pos z (show (0 : Int) < (2 ^ 64 : Nat) by decide)
+  have h2 := Int.emod_nonneg z (show ((2 ^ 64 : Nat) : Int) ≠ 0 by decide)
+  rw [Nat.mod_eq_of_lt (by push_cast at h1 h2 ⊢; omega)]
+  norm_cast
+
+theorem row_divU64_bv :
+    (UInt64.ofNat (threeRegAlu .divU64 x.toNat y.toNat z.toNat)).toBitVec =
+      if y.toBitVec = 0#64 then BitVec.allOnes 64 else x.toBitVec / y.toBitVec := by
+  rw [row_divU64]
+  by_cases h : y.toBitVec = 0#64
+  · have : y.toNat = 0 := by simpa using congrArg BitVec.toNat h
+    rw [if_pos this, if_pos h]; decide
+  · have : y.toNat ≠ 0 := fun e => h (BitVec.eq_of_toNat_eq (by simpa using e))
+    rw [if_neg this, if_neg h, toBitVec_ofNat]
+    apply BitVec.eq_of_toNat_eq
+    have hx : x.toNat < 18446744073709551616 := x.toNat_lt_size
+    rw [BitVec.toNat_udiv, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hx)]
+    rfl
+
+theorem row_remU64_bv :
+    (UInt64.ofNat (threeRegAlu .remU64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec % y.toBitVec := by
+  rw [row_remU64]
+  by_cases h : y.toNat = 0
+  · have : y.toBitVec = 0#64 := BitVec.eq_of_toNat_eq (by simpa using h)
+    rw [if_pos h, this, BitVec.umod_zero]; simp
+  · rw [if_neg h, toBitVec_ofNat]
+    apply BitVec.eq_of_toNat_eq
+    have hx : x.toNat < 18446744073709551616 := x.toNat_lt_size
+    rw [BitVec.toNat_umod, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hx)]
+    rfl
+
+theorem row_divS64_bv :
+    (UInt64.ofNat (threeRegAlu .divS64 x.toNat y.toNat z.toNat)).toBitVec =
+      if y.toBitVec = 0#64 then BitVec.allOnes 64 else x.toBitVec.sdiv y.toBitVec := by
+  rw [row_divS64]
+  by_cases h : y.toBitVec = 0#64
+  · have : y.toNat = 0 := by simpa using congrArg BitVec.toNat h
+    rw [if_pos this, if_pos h]; decide
+  · have : y.toNat ≠ 0 := fun e => h (BitVec.eq_of_toNat_eq (by simpa using e))
+    rw [if_neg this, if_neg h]
+    apply BitVec.eq_of_toInt_eq
+    rw [BitVec.toInt_sdiv, toInt_eq_s64 x, toInt_eq_s64 y]
+    split
+    · rename_i hm
+      rw [hm.1, hm.2, UInt64.ofNat_toNat, toInt_eq_s64 x, hm.1]; decide
+    · rw [ofNat_u64_bv, BitVec.toInt_ofInt, divRtz_eq]
+
+theorem smod_eq_tmod (a b : Int) : smod a b = a.tmod b := by
+  by_cases hb : b = 0
+  · subst hb; simp [smod]
+  · exact smod_eq a b hb
+
+theorem row_remS64_bv :
+    (UInt64.ofNat (threeRegAlu .remS64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec.srem y.toBitVec := by
+  rw [row_remS64]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_srem, toInt_eq_s64 x, toInt_eq_s64 y]
+  split
+  · rename_i hm
+    rw [hm.1, hm.2]; decide
+  · rw [ofNat_u64_bv, BitVec.toInt_ofInt, smod_eq_tmod, ← toInt_eq_s64 x, ← toInt_eq_s64 y,
+      ← BitVec.toInt_srem]
+    exact BitVec.toInt_bmod_cancel _
+
 end three
 
 /-! ## 32-bit rows: the result is sign-extended from bit 31 -/
