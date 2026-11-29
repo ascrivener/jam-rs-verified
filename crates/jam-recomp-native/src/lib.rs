@@ -76,6 +76,34 @@ pub unsafe fn call(bases: &[u64; 4], call_addr: u64) {
     jam_trampoline(bases.as_ptr(), call_addr)
 }
 
+/// The page size the code buffer is rounded to (4 KiB; also correct on 16 KiB-page kernels for
+/// `mmap`'s length, which the kernel rounds up).
+pub const PAGE: usize = 4096;
+
+/// `n` rounded up to a whole number of pages, or `None` if that overflows. Proved at binary level
+/// (`BinarySpike.ExecBuf.page_len_binary`).
+#[inline(never)]
+pub fn page_len(n: usize) -> Option<usize> {
+    match n.checked_add(PAGE - 1) {
+        Some(m) => Some(m / PAGE * PAGE),
+        None => None,
+    }
+}
+
+/// Copies `src` to `dst`, one byte at a time. The writes are volatile so that the loop stays a
+/// loop (no `memcpy` call). Proved at binary level (`BinarySpike.ExecBuf.copy_bytes_binary`).
+///
+/// # Safety
+/// `dst .. dst + src.len()` must be writable and disjoint from `src`.
+#[inline(never)]
+pub unsafe fn copy_bytes(dst: *mut u8, src: &[u8]) {
+    let mut i = 0;
+    while i < src.len() {
+        core::ptr::write_volatile(dst.add(i), src[i]);
+        i += 1;
+    }
+}
+
 /// A buffer's address as the `u64` the bases array holds.
 pub fn ptr_u64<T>(p: *const T) -> u64 {
     p as usize as u64
