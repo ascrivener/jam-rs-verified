@@ -115,6 +115,23 @@ inductive instr.TwoRegImmOp where
 | RotR32Imm : instr.TwoRegImmOp
 | RotR32ImmAlt : instr.TwoRegImmOp
 
+/-- [jam_pvm::instr::TwoRegOp]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 403:0-426:1
+    Visibility: public -/
+@[discriminant isize [100,101,102,103,104,105,106,107,108,109,110]]
+inductive instr.TwoRegOp where
+| MoveReg : instr.TwoRegOp
+| CountSetBits64 : instr.TwoRegOp
+| CountSetBits32 : instr.TwoRegOp
+| LeadingZeroBits64 : instr.TwoRegOp
+| LeadingZeroBits32 : instr.TwoRegOp
+| TrailingZeroBits64 : instr.TwoRegOp
+| TrailingZeroBits32 : instr.TwoRegOp
+| SignExtend8 : instr.TwoRegOp
+| SignExtend16 : instr.TwoRegOp
+| ZeroExtend16 : instr.TwoRegOp
+| ReverseBytes : instr.TwoRegOp
+
 /-- [jam_pvm::instr::Reg]
     Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
     Visibility: public -/
@@ -152,23 +169,6 @@ inductive instr.TwoRegOffsetOp where
 | BranchLtS : instr.TwoRegOffsetOp
 | BranchGeU : instr.TwoRegOffsetOp
 | BranchGeS : instr.TwoRegOffsetOp
-
-/-- [jam_pvm::instr::TwoRegOp]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 403:0-426:1
-    Visibility: public -/
-@[discriminant isize [100,101,102,103,104,105,106,107,108,109,110]]
-inductive instr.TwoRegOp where
-| MoveReg : instr.TwoRegOp
-| CountSetBits64 : instr.TwoRegOp
-| CountSetBits32 : instr.TwoRegOp
-| LeadingZeroBits64 : instr.TwoRegOp
-| LeadingZeroBits32 : instr.TwoRegOp
-| TrailingZeroBits64 : instr.TwoRegOp
-| TrailingZeroBits32 : instr.TwoRegOp
-| SignExtend8 : instr.TwoRegOp
-| SignExtend16 : instr.TwoRegOp
-| ZeroExtend16 : instr.TwoRegOp
-| ReverseBytes : instr.TwoRegOp
 
 /-- [jam_pvm::instr::RegImmOffsetOp]
     Source: 'crates/jam-pvm/src/instr.rs', lines 356:0-379:1

@@ -676,3 +676,45 @@ mod alu_imm {
         }
     }
 }
+
+mod alu_two {
+    use crate::alu::*;
+    use crate::instr::TwoRegOp;
+
+    fn check(a: u64) {
+        assert_eq!(move_reg(a), a);
+        assert_eq!(count_set_bits_64(a), a.count_ones() as u64);
+        assert_eq!(count_set_bits_32(a), (a as u32).count_ones() as u64);
+        assert_eq!(leading_zero_bits_64(a), a.leading_zeros() as u64);
+        assert_eq!(leading_zero_bits_32(a), (a as u32).leading_zeros() as u64);
+        assert_eq!(trailing_zero_bits_64(a), a.trailing_zeros() as u64);
+        assert_eq!(trailing_zero_bits_32(a), (a as u32).trailing_zeros() as u64);
+        assert_eq!(sign_extend_8(a), a as u8 as i8 as i64 as u64);
+        assert_eq!(sign_extend_16(a), a as u16 as i16 as i64 as u64);
+        assert_eq!(zero_extend_16(a), a & 0xffff);
+        assert_eq!(reverse_bytes(a), a.swap_bytes());
+        assert_eq!(two_reg_alu(TwoRegOp::ReverseBytes, a), a.swap_bytes());
+        assert_eq!(
+            two_reg_alu(TwoRegOp::LeadingZeroBits32, a),
+            (a as u32).leading_zeros() as u64
+        );
+    }
+
+    #[test]
+    fn matches_std() {
+        for k in 0..64 {
+            check(1 << k);
+            check((1 << k) - 1);
+            check(!(1u64 << k));
+        }
+        check(0);
+        check(u64::MAX);
+        let mut s: u64 = 17;
+        for _ in 0..20_000 {
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            check(s >> (s % 64));
+        }
+    }
+}
