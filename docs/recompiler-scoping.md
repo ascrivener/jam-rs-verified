@@ -62,6 +62,17 @@ The key points:
    program instead would mean running a checker inside the Lean kernel per program (impractical at
    up to 32 MiB of code), or proving a checker anyway. Translation validation fits later
    optimisations, as a proved Rust validator.
+6. **Trusting the recompiler itself (§5).** I compared three options:
+   - Rust proved via Aeneas;
+   - a recompiler written and proved in Lean;
+   - an unproved recompiler plus a proved per-program checker.
+
+   Rust via Aeneas stays the recommendation: it adds nothing to the trusted base README already
+   states. The Lean option would cut proof effort but adds Lean's compiler and runtime to the
+   trusted base and changes the project from Rust components to Lean ones, which is Adam's call.
+   The checker option pays off only for optimisations. The runtime glue is covered there too:
+   entry and exit stubs proved like templates, the host loop proved against `psiHFuel` with the
+   native call as a stated hypothesis, and the loader trusted.
 
 **One finding that changes the plan: proof automation.** Lean's `bv_decide` bit-blaster, which LNSym
 and similar projects lean on heavily, records its result as a generated native-code axiom. Since
@@ -533,7 +544,158 @@ theorem compile_correct (p : ByteArray) (m : NativeModule) (hc : compile p = .ok
 
 ---
 
-## 5. Reuse from the Rust interpreter work (`crates/jam-pvm`)
+## 5. How to trust the recompiler itself
+
+§3 and §4 are about the *emitted code*. This section is about the program that produces it: why
+should the native code that runs come from a recompiler whose output satisfies `compile_correct`? There
+are three ways. In all three the emitted code is proved against the ISA model in Lean, so the
+template lemmas, the state relation and the metatheorem (§3.9) are the same. What differs is what
+the theorem is *about*, and what must be trusted to connect it to the recompiler binary in the node.
+
+### 5.1 The three options
+
+**(1) Recompiler in Rust, proved via Aeneas.** (This is what §3–§4 assume.)
+- *The theorem is about:* the Aeneas translation of the Rust `compile`.
+- *Trusted to connect it to the binary:* rustc/LLVM, Charon, Aeneas and its standard-library
+  models. This is exactly the trusted base README already states for every crate here; nothing new.
+- *Effort:*
+  - the template proofs, plus the usual Aeneas overhead: monadic `Result` code, scalar overflow
+    side conditions, and bridges from Aeneas types to jam-lean's;
+  - the compiler written in the restricted provable style.
+  - Decoding, `ϖ`, `djump` resolution and gas are already, or will be, proved in `jam-pvm`, so the
+    compiler reuses them for free (§6).
+- *Fit with RV64 → ARM64:* good. The target-neutral core is shared Rust. Each ISA adds a Rust
+  encoder and template table, proved like the RV64 ones. The node stays one Rust program.
+
+**(2) Recompiler written in Lean, proved directly against the ISA model.** No Rust and no Aeneas.
+- *The theorem is about:* the Lean function `compile` itself.
+- *Trusted to connect it to the binary:*
+  - Lean's code generator (Lean → C → a C compiler) and the Lean runtime;
+  - every `@[extern]` and `@[implemented_by]` in the libraries the compiled code calls, whose C
+    implementations are assumed to match their Lean definitions
+    ([Lean FFI reference, v4.36.0](https://lean-lang.org/doc/reference/4.36.0/Run-Time-Code/Foreign-Function-Interface/);
+    [Lean FFI dev notes](https://lean-lang.org/lean4/doc/dev/ffi.html): "ensuring consistency of
+    both definitions is up to the user").
+
+  Kernel axioms are unaffected: the three-axiom rule is about proofs, while this trust is about
+  running compiled code.
+- *Effort:* the lowest proof effort of the three.
+  - There is no Aeneas layer, so no monadic translation, no overflow side conditions and no bridges.
+  - The compiler can call jam-lean's own `Program.decode`, `isBlockStart` and `blockCost`. Their
+    correctness is then *definitional*, and the `jam-pvm` refinement proofs aren't needed for the
+    compiler at all.
+  - jam-lean already shows the pattern of a fast compiled form proved equal to the spec
+    (`@[csimp] psi_eq_psiFast`, `Fast/Basic.lean`).
+- *Costs:*
+  - Lean's compiler, runtime and `extern` C code join the trusted base. They are much less used as
+    a compiler of production systems code than rustc.
+  - The node must link the Lean runtime and call Lean from Rust through C, for the host functions,
+    memory setup and the node itself.
+  - Most importantly, this **changes what the repository delivers**: CLAUDE.md describes "provably
+    correct Rust components". It is Adam's decision, not a design detail.
+- *Fit with RV64 → ARM64:* as good as (1). The target-neutral core and the per-ISA encoders are all
+  Lean.
+
+**(3) An unproved recompiler plus a proved per-program checker** (translation validation).
+- *The idea:* the recompiler can be anything (fast, optimising, written freely). Before running
+  native code, the node runs a checker on (blob, native module). The checker accepts only if every
+  block's native code matches the semantics, and on rejection the node falls back to the
+  interpreter.
+- *The theorem is about:* the checker. `check p m = true → compile_correct`-style simulation for
+  that `m`. The recompiler binary needn't be trusted at all.
+- *What the checker is written in:*
+  - **Rust via Aeneas** (recommended if we go this way): the checker's trusted base is (1)'s. The
+    checker decodes native bytes with a decoder proved against the ISA model's, and matches each
+    PVM instruction's native code against the proved template, or symbolically executes it
+    against `freeStep`.
+  - **Lean, compiled:** the checker's trusted base is (2)'s.
+  - **The Lean kernel itself** (`decide +kernel` on `check p m = true`): this trusts only the
+    kernel, but it costs a kernel evaluation per program. It is plausible offline for a few fixed
+    programs, and impractical for the node, which compiles arbitrary on-chain programs of up to
+    32 MiB of code (`Blob.maxCodeSize = 2^25`).
+- *Effort:*
+  - The checker's proof needs the same template lemmas as (1), *plus* a native decoder proof.
+  - The checker effectively runs the compiler backwards, so for template-only output it is (1)'s
+    work plus a second program to maintain.
+  - The gain is freedom to optimise without new proofs.
+  - Runtime cost: a check on every compilation in the node.
+- *Fit with RV64 → ARM64:* each ISA needs its own checker front end (decoder plus matching). The
+  core of the simulation argument is shared, as in (1).
+
+### 5.2 Comparison
+
+| | (1) Rust + Aeneas | (2) Lean, direct | (3) Unproved compiler + proved checker |
+|---|---|---|---|
+| Trusted for the compiler binary | rustc/LLVM, Charon, Aeneas, its std models (already trusted) | Lean code generator, runtime, `extern` C code (new) | the checker's toolchain only: (1)'s or (2)'s, or just the kernel offline |
+| Proof effort | templates plus the Aeneas layer; reuses `jam-pvm` | lowest: templates only, jam-lean functions reused directly | highest: templates plus a native decoder plus the checker |
+| Optimisations | each needs a proof | each needs a proof | free |
+| Runtime cost in the node | none | none | a check per compiled program |
+| Changes what the repo delivers | no | **yes** (Lean components, not Rust) | no, if the checker is Rust |
+| RV64 → ARM64 | shared Rust core; a per-ISA encoder | shared Lean core; a per-ISA encoder | a per-ISA checker front end |
+
+### 5.3 Runtime glue outside the templates
+
+The pieces around the templates are the same in all three options. Each is proved, or explicitly
+trusted, as follows.
+
+- **Entry and exit stubs** (native code).
+  - The entry stub saves the platform's callee-saved registers, loads the 13 PVM registers and gas
+    from the context block, sets the base registers ($B$, $T$, the djump table), and jumps through
+    the entry table.
+  - The exit stubs store the status, $\imath$, $\tilde\varrho$, the registers and gas back into the
+    context block, restore the callee-saved registers and return.
+  - The compiler emits these with the module, so they are **proved against the ISA model like
+    templates**. `AtEntry` and `AtExit` (§3.9) are stated about the context block, not about
+    registers inside the stubs.
+  - The only trusted part is the call boundary itself: that Rust's `extern "C"` call into the
+    module follows the platform ABI and that Rust reads the context block with the agreed layout.
+- **The host-call loop** ($\Psi_H$). It is Rust in options (1) and (3), Lean in (2), and proved
+  against jam-lean's `psiHFuel`.
+  - The native call it makes cannot be translated by Aeneas: it is an `unsafe` call to a code
+    pointer. It appears in the proof as an opaque function `run_native` with a **hypothesis** that
+    it returns `psi p i gas ch ω μ` for a context related by `AtEntry`.
+  - That hypothesis is discharged by `compile_correct` together with the trusted loader and ABI
+    boundary. Under the repo's rules it goes in README's preconditions table, with its discharge
+    stated.
+  - The host functions read and write PVM memory through accessors over the native region.
+    Accessors written over a slice view of the region can be proved via Aeneas against
+    `Memory.read` and `Memory.write`. The raw pointer that produces the slice is part of the
+    trusted loader.
+- **Memory setup.**
+  - Computing the initial image is pure and provable via Aeneas (or directly in Lean, in option
+    (2)) against jam-lean's `standardInit` / `initialMemory`, and the permission table against
+    `μ.pages`. That covers the page permissions, the RO/RW/stack/argument contents and the initial
+    registers.
+  - Trusted (the loader):
+    - the system calls that reserve the 4 GiB region and the permission table;
+    - copying the image in;
+    - mapping the code bytes read-execute and flushing the instruction cache.
+
+    These are small and tested (difftest on QEMU or hardware), not proved, as in CakeML, where code
+    installation is a hypothesis (`code_installed`, [CPP 2017](https://www.cl.cam.ac.uk/~mom22/cpp17.pdf)).
+- **Signals and preemption.** The OS must restore registers and memory exactly across preemption
+  (§3.10). With explicit bounds checks the module raises no signals of its own, so no signal
+  handler is in the trusted base.
+
+### 5.4 Recommendation: unchanged
+
+**Keep option (1) for the core recompiler, and use option (3), with the checker in Rust via Aeneas,
+later for optimisations** (as §4 already recommends). The comparison does not change my mind:
+- Option (1) adds nothing to the trusted base the repository already states, keeps the node in one
+  language, and reuses the `jam-pvm` proofs that are already in progress.
+- Option (3) costs more than (1) for template-only output, and pays off only once we want
+  optimisations we don't want to prove.
+- Option (2) is a real alternative. It would remove the Aeneas layer from the compiler's proofs,
+  which is a genuine saving, and could be prototyped quickly because jam-lean's functions are
+  directly callable. But it adds Lean's compiler and runtime to the trusted base and changes the
+  project from Rust components to Lean ones. That trade is Adam's to make.
+
+A cheap way to learn more: the M0 spike (§7) can prove one template against the ISA model with both
+the Rust/Aeneas `compile` stub and a Lean `compile` stub, and report the difference in proof effort.
+
+---
+
+## 6. Reuse from the Rust interpreter work (`crates/jam-pvm`)
 
 | Interpreter piece | Recompiler use |
 |---|---|
@@ -551,7 +713,7 @@ Rust proved through Aeneas, using the pipeline that already exists.
 
 ---
 
-## 6. Plan and estimate
+## 7. Plan and estimate
 
 Rough calendar, assuming the current multi-session setup (about five parallel children). Treat this
 as an order of magnitude.
