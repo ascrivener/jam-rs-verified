@@ -4,6 +4,7 @@ import Refines.JamPvm.Alu
 import Refines.JamPvm.Program
 import Refines.JamPvm.Terminator
 import Refines.JamPvm.Memory
+import Refines.JamPvm.Mem
 import Refines.JamPvm.Blob
 import Refines.JamPvm.Init
 import Refines.JamPvm.Gas
