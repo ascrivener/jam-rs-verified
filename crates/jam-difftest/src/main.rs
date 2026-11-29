@@ -23,6 +23,7 @@
 mod authorization;
 mod codec;
 mod collections;
+mod history;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -127,5 +128,6 @@ fn main() -> io::Result<()> {
     collections::cases(&mut w, &mut rng, n)?;
     pvm_memory::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
+    history::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

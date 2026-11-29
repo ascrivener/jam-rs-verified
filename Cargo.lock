@@ -74,6 +74,7 @@ dependencies = [
  "jam-authorization",
  "jam-codec",
  "jam-collections",
+ "jam-history",
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",

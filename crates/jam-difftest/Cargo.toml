@@ -9,6 +9,7 @@ publish = false
 blake2 = "=0.10.6"
 jam-authorization = { path = "../jam-authorization" }
 jam-codec = { path = "../jam-codec" }
+jam-history = { path = "../jam-history" }
 jam-collections = { path = "../jam-collections" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-pvm = { path = "../jam-pvm" }
