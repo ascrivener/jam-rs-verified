@@ -4,10 +4,12 @@ import Refines.JamPvm.Alu
 import Refines.JamPvm.Program
 import Refines.JamPvm.Terminator
 import Refines.JamPvm.Memory
+import Refines.JamPvm.Blob
 import Refines.JamPvm.Gas
 import Refines.JamPvm.Control
 import Refines.JamPvm.GasSim
 import Refines.JamPvm.GasCharge
+import Refines.JamPvm.PsiBounds
 import Refines.JamPvm.ExecMem
 
 /-! The `jam-pvm` refinement theorems, one file per Rust module (`crates/jam-pvm/src/<module>.rs` ↦

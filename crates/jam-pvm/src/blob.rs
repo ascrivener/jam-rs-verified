@@ -1,2 +1,552 @@
-//! Program blobs (GP §A.1 eq. `deblob`, jam-lean's `PVM.Blob`): deblob and program setup.
-//! (To be filled; owner: the memory/blob child.)
+//! Program blobs (GP v0.8.1 §A.1 eq. `deblob`, jam-lean's `PVM.Program.deblob` and `PVM.Program.Blob.parse?`):
+//! decoding a blob into $(\mathbf{c}, \mathbf{k}, \mathbf{j})$ and the validity checks $\mathfrak{v}_{\text{inst}}$ and
+//! $\mathfrak{v}_{\text{blob}}$. Proved in `lean/Refines/JamPvm/Blob.lean`.
+//!
+//! **Duplicated code.** `encode_fixed`, `encode_nat`, `leading_ones`, `decode_le`, `eq_at`, `nat_value`
+//! and `decode_nat` are copies of jam-codec's functions of the same names (proved there by
+//! `Refines.JamCodec.decode_nat_spec` and the lemmas it uses), textually identical apart from these
+//! comments. Charon and Aeneas extract one crate at a time, so a crate cannot yet call another's
+//! proved code; the copies go once cross-crate extraction exists.
+
+use crate::instr::format_of;
+use crate::operands::{skip, zeta};
+use crate::program::ProgramBuf;
+use crate::terminator::is_terminator;
+
+/// $\mathsf{Z}_C = 2^{25}$, the most octets of instruction data (GP v0.8.1 eq. `deblob`).
+pub const MAX_CODE_SIZE: u64 = 1 << 25;
+
+/// $\mathsf{Z}_J = 2^{24}$, the most jump-table entries (GP v0.8.1 eq. `deblob`).
+pub const MAX_JUMP_TABLE_ENTRIES: u64 = 1 << 24;
+
+// ---- Copied from jam-codec (see the module comment). ----
+
+pub fn encode_fixed(l: usize, x: u64, out: &mut Vec<u8>) {
+    let mut v = x;
+    let mut i = 0;
+    while i < l {
+        out.push((v & 0xff) as u8);
+        v >>= 8;
+        i += 1;
+    }
+}
+
+pub fn encode_nat(x: u64, out: &mut Vec<u8>) {
+    let mut l: usize = 0;
+    while l < 8 && x >= (1u64 << (7 * (l + 1))) {
+        l += 1;
+    }
+    if l == 8 {
+        out.push(0xff);
+        encode_fixed(8, x, out);
+    } else {
+        let prefix = (256u64 - (256u64 >> l)) + (x >> (8 * l));
+        out.push(prefix as u8);
+        encode_fixed(l, x & ((1u64 << (8 * l)) - 1), out);
+    }
+}
+
+pub fn leading_ones(b: u8) -> usize {
+    let mut l: usize = 0;
+    while l < 8 && (b >> (7 - l)) & 1 == 1 {
+        l += 1;
+    }
+    l
+}
+
+pub fn decode_le(bs: &[u8], pos: usize, n: usize) -> u64 {
+    let mut x: u64 = 0;
+    let mut i = n;
+    while i > 0 {
+        i -= 1;
+        x = x * 256 + bs[pos + i] as u64;
+    }
+    x
+}
+
+fn eq_at(a: &[u8], bs: &[u8], pos: usize) -> bool {
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != bs[pos + i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn nat_value(bs: &[u8], pos: usize, b: u8, l: usize) -> u64 {
+    if l == 8 {
+        decode_le(bs, pos + 1, 8)
+    } else {
+        (b as u64 - (256 - (256u64 >> l))) * (1u64 << (8 * l)) + decode_le(bs, pos + 1, l)
+    }
+}
+
+pub fn decode_nat(bs: &[u8], pos: usize) -> Option<(u64, usize)> {
+    if pos >= bs.len() {
+        return None;
+    }
+    let b = bs[pos];
+    let l = leading_ones(b);
+    let n = if l == 8 { 8 } else { l };
+    if bs.len() - pos - 1 < n {
+        return None;
+    }
+    let x = nat_value(bs, pos, b, l);
+    let mut enc = Vec::new();
+    encode_nat(x, &mut enc);
+    // Either check alone rejects exactly the non-canonical inputs (docs/jam-codec.md, Mutation
+    // testing); both are kept, as written in the paper's terms: re-encode and compare.
+    if enc.len() != n + 1 || !eq_at(&enc, bs, pos) {
+        return None;
+    }
+    Some((x, pos + 1 + n))
+}
+
+// ---- Blobs. ----
+
+/// The unique $(\mathbf{c}, \mathbf{k}, \mathbf{j})$ with
+/// $p = \mathcal{E}(|\mathbf{j}|) \frown \mathcal{E}_1(z) \frown \mathcal{E}(|\mathbf{c}|) \frown \mathcal{E}_z(\mathbf{j}) \frown \mathcal{E}(\mathbf{c}) \frown \mathcal{E}(\mathbf{k})$,
+/// $z \le 4$, $|\mathbf{j}| \le \mathsf{Z}_J$, $|\mathbf{c}| \le \mathsf{Z}_C$ and $|\mathbf{k}| = |\mathbf{c}|$, the bitmask packed least-significant bit
+/// first in exactly $\lceil |\mathbf{c}| / 8 \rceil$ octets with zero padding.
+///
+/// Refines `PVM.Program.Blob.parse? p`.
+pub fn parse(p: &[u8]) -> Option<ProgramBuf> {
+    let (j_len, pos) = match decode_nat(p, 0) {
+        Some(r) => r,
+        None => return None,
+    };
+    if j_len > MAX_JUMP_TABLE_ENTRIES {
+        return None;
+    }
+    if pos >= p.len() {
+        return None;
+    }
+    let z = p[pos] as usize;
+    if z > 4 {
+        return None;
+    }
+    let pos = pos + 1;
+    let (c_len, pos) = match decode_nat(p, pos) {
+        Some(r) => r,
+        None => return None,
+    };
+    if c_len > MAX_CODE_SIZE {
+        return None;
+    }
+    let j_len = j_len as usize;
+    let c_len = c_len as usize;
+    if p.len() - pos < j_len * z {
+        return None;
+    }
+    let mut jump_table: Vec<u32> = Vec::new();
+    let mut i: usize = 0;
+    while i < j_len {
+        jump_table.push(decode_le(p, pos + i * z, z) as u32);
+        i += 1;
+    }
+    let pos = pos + j_len * z;
+    if p.len() - pos < c_len {
+        return None;
+    }
+    let mut code: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < c_len {
+        code.push(p[pos + i]);
+        i += 1;
+    }
+    let pos = pos + c_len;
+    let rest = p.len() - pos;
+    if rest != (c_len + 7) / 8 {
+        return None;
+    }
+    let mut mask: Vec<bool> = Vec::new();
+    let mut i: usize = 0;
+    while i < c_len {
+        mask.push((p[pos + i / 8] >> (i % 8)) & 1 == 1);
+        i += 1;
+    }
+    while i < 8 * rest {
+        if (p[pos + i / 8] >> (i % 8)) & 1 == 1 {
+            return None;
+        }
+        i += 1;
+    }
+    Some(ProgramBuf { code, mask, jump_table })
+}
+
+/// $\mathfrak{v}_{\text{inst}}(\mathbf{c}, \mathbf{k}, \imath) = |\mathbf{k}| = |\mathbf{c}| \wedge \imath < |\mathbf{k}| \wedge \mathbf{k}_\imath = 1 \wedge \mathbf{c}_\imath \in U$ (GP §A.1).
+///
+/// Refines `PVM.Program.vInst P i` for `P` with these $\mathbf{c}$ and $\mathbf{k}$.
+pub fn v_inst(code: &[u8], mask: &[bool], i: usize) -> bool {
+    if mask.len() != code.len() {
+        return false;
+    }
+    if i >= mask.len() {
+        return false;
+    }
+    if !mask[i] {
+        return false;
+    }
+    match format_of(zeta(code, i, 0)) {
+        Some(_) => true,
+        None => false,
+    }
+}
+
+/// $\mathfrak{v}_{\text{blob}}(\mathbf{c}, \mathbf{k}, 0)$ (GP §A.1): walking the instructions from 0, each is valid,
+/// and the walk ends exactly at $|\mathbf{k}|$ after a block terminator.
+///
+/// Refines `PVM.Program.vBlob P` for `P` with these $\mathbf{c}$ and $\mathbf{k}$.
+pub fn v_blob(code: &[u8], mask: &[bool]) -> bool {
+    let mut i: usize = 0;
+    loop {
+        if i > 0 && i == mask.len() {
+            return true;
+        }
+        let nx = i + 1 + skip(mask, i);
+        if nx == mask.len() && !is_terminator(zeta(code, i, 0)) {
+            return false;
+        }
+        if !v_inst(code, mask, i) {
+            return false;
+        }
+        i = nx;
+    }
+}
+
+/// $\text{deblob}(p, \imath)$ (GP v0.8.1 eq. `deblob`): the program if `p` decodes, $\mathfrak{v}_{\text{blob}}$ holds and
+/// $\mathfrak{v}_{\text{inst}}$ holds at $\imath$; otherwise $\nabla$ (`None`).
+///
+/// Refines `PVM.Program.deblob p i`.
+pub fn deblob(p: &[u8], i: usize) -> Option<ProgramBuf> {
+    match parse(p) {
+        None => None,
+        Some(b) => {
+            if v_blob(&b.code, &b.mask) && v_inst(&b.code, &b.mask, i) {
+                Some(b)
+            } else {
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A blob from its parts: E(|j|) ++ E_1(z) ++ E(|c|) ++ E_z(j) ++ c ++ k (k given as packed octets).
+    fn blob(jl: u64, z: u8, cl: u64, j: &[u8], c: &[u8], k: &[u8]) -> Vec<u8> {
+        let mut v = Vec::new();
+        encode_nat(jl, &mut v);
+        v.push(z);
+        encode_nat(cl, &mut v);
+        v.extend_from_slice(j);
+        v.extend_from_slice(c);
+        v.extend_from_slice(k);
+        v
+    }
+
+    #[test]
+    fn parse_valid() {
+        // Jump table of 2 entries, z = 2: [0x0201, 0x0403]; code [0, 1, 40]; mask 101 = 0b101.
+        let p = blob(2, 2, 3, &[1, 2, 3, 4], &[0, 1, 40], &[0b101]);
+        let b = parse(&p).expect("valid");
+        assert_eq!(b.jump_table, vec![0x0201, 0x0403]);
+        assert_eq!(b.code, vec![0, 1, 40]);
+        assert_eq!(b.mask, vec![true, false, true]);
+        // Empty program.
+        let b = parse(&blob(0, 0, 0, &[], &[], &[])).expect("empty");
+        assert!(b.code.is_empty() && b.mask.is_empty() && b.jump_table.is_empty());
+        // z = 4: a full 32-bit entry.
+        let b = parse(&blob(1, 4, 0, &[0xff, 0xff, 0xff, 0xff], &[], &[])).expect("z4");
+        assert_eq!(b.jump_table, vec![u32::MAX]);
+    }
+
+    #[test]
+    fn parse_rejects_bad_jump_length() {
+        assert!(parse(&[]).is_none()); // no E(|j|)
+        assert!(parse(&[0x80]).is_none()); // truncated E(|j|)
+        assert!(parse(&[0x80, 0x05, 0, 0]).is_none()); // non-canonical E(|j|)
+    }
+
+    #[test]
+    fn parse_rejects_too_many_entries() {
+        let mut p = Vec::new();
+        encode_nat((1 << 24) + 1, &mut p);
+        p.extend_from_slice(&[0, 0]);
+        assert!(parse(&p).is_none());
+        // Exactly 2^24 entries of z = 0 is fine as far as this check goes (and parses).
+        let mut q = Vec::new();
+        encode_nat(1 << 24, &mut q);
+        q.extend_from_slice(&[0, 0]);
+        assert!(parse(&q).is_some());
+    }
+
+    #[test]
+    fn parse_rejects_missing_z() {
+        assert!(parse(&[0]).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_z_above_4() {
+        assert!(parse(&blob(0, 5, 0, &[], &[], &[])).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_bad_code_length() {
+        assert!(parse(&[0, 0]).is_none()); // no E(|c|)
+        assert!(parse(&[0, 0, 0x80]).is_none()); // truncated E(|c|)
+    }
+
+    #[test]
+    fn parse_rejects_code_too_long() {
+        let mut p = vec![0, 0];
+        encode_nat((1 << 25) + 1, &mut p);
+        assert!(parse(&p).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_short_jump_table() {
+        assert!(parse(&blob(2, 2, 0, &[1, 2, 3], &[], &[])).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_short_code() {
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1], &[])).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_mask_length() {
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[])).is_none()); // 0 octets, need 1
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[0, 0])).is_none()); // 2 octets, need 1
+    }
+
+    #[test]
+    fn parse_rejects_padding_bit() {
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[0b1000])).is_none()); // bit 3 is padding
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[0b0111])).is_some());
+    }
+
+    #[test]
+    fn parse_mask_second_octet() {
+        // 10 mask bits in 2 octets: bits 0 and 9 set (bit 9 is bit 1 of the second octet).
+        let b = parse(&blob(0, 0, 10, &[], &[0; 10], &[0b1, 0b10])).expect("valid");
+        let want: Vec<bool> = (0..10).map(|i| i == 0 || i == 9).collect();
+        assert_eq!(b.mask, want);
+    }
+
+    #[test]
+    fn parse_rejects_padding_in_second_octet() {
+        // 9 mask bits: bits 9..15 of the second octet are padding.
+        assert!(parse(&blob(0, 0, 9, &[], &[0; 9], &[0, 0b10])).is_none());
+        assert!(parse(&blob(0, 0, 9, &[], &[0; 9], &[0, 0b1])).is_some());
+    }
+
+    #[test]
+    fn parse_code_size_boundary() {
+        // |c| = Z_C is accepted, |c| = Z_C + 1 rejected, both otherwise well-formed.
+        let n = 1usize << 25;
+        assert!(parse(&blob(0, 0, n as u64, &[], &vec![0; n], &vec![0; n / 8])).is_some());
+        let m = n + 1;
+        assert!(parse(&blob(0, 0, m as u64, &[], &vec![0; m], &vec![0; (m + 7) / 8])).is_none());
+    }
+
+    #[test]
+    fn v_inst_checks() {
+        let code = [0u8, 1, 255];
+        let mask = [true, false, true];
+        assert!(v_inst(&code, &mask, 0)); // trap, a start
+        assert!(!v_inst(&code, &mask, 1)); // not a start
+        assert!(!v_inst(&code, &mask, 2)); // 255 is not an opcode
+        assert!(!v_inst(&code, &mask, 3)); // out of range
+        assert!(!v_inst(&code, &mask[..2], 0)); // |k| != |c|
+    }
+
+    /// A valid opcode that does not end a block (taken from the opcode table, not hard-coded).
+    fn non_terminator() -> u8 {
+        (0..=255u8).find(|&op| format_of(op).is_some() && !is_terminator(op)).unwrap()
+    }
+
+    #[test]
+    fn v_blob_accepts_terminated_walk() {
+        assert!(v_blob(&[0], &[true])); // trap
+        let nt = non_terminator();
+        assert!(v_blob(&[nt, 0], &[true, true])); // then trap
+        assert!(v_blob(&[nt, 7, 0], &[true, false, true])); // an argument octet, then trap
+    }
+
+    #[test]
+    fn v_blob_rejects_empty() {
+        assert!(!v_blob(&[], &[]));
+    }
+
+    #[test]
+    fn v_blob_rejects_unterminated_end() {
+        let nt = non_terminator();
+        assert!(!v_blob(&[0, nt], &[true, true])); // last instruction does not end a block
+    }
+
+    #[test]
+    fn v_blob_rejects_invalid_instruction() {
+        assert!(!v_blob(&[255, 0], &[true, true])); // 255 is not an opcode
+        assert!(!v_blob(&[0, 0], &[true])); // |k| != |c|
+    }
+
+    #[test]
+    fn deblob_checks() {
+        let ok = blob(0, 0, 1, &[], &[0], &[1]);
+        assert!(deblob(&ok, 0).is_some());
+        assert!(deblob(&ok, 1).is_none()); // v_inst fails at 1
+        let bad_walk = blob(0, 0, 2, &[], &[0, non_terminator()], &[0b11]);
+        assert!(parse(&bad_walk).is_some());
+        assert!(deblob(&bad_walk, 0).is_none()); // v_blob fails
+        assert!(deblob(&[0, 5], 0).is_none()); // parse fails
+    }
+}
+
+/// Copies of jam-codec's tests for the copied functions (see the module comment).
+#[cfg(test)]
+mod codec_copy_tests {
+    use super::*;
+
+    fn fixed(l: usize, x: u64) -> Vec<u8> {
+        let mut v = Vec::new();
+        encode_fixed(l, x, &mut v);
+        v
+    }
+
+    fn nat(x: u64) -> Vec<u8> {
+        let mut v = Vec::new();
+        encode_nat(x, &mut v);
+        v
+    }
+
+    /// Independent reference straight from the paper's definition, in u128 to avoid overflow.
+    fn nat_ref(x: u64) -> Vec<u8> {
+        let x = x as u128;
+        if x == 0 {
+            return vec![0];
+        }
+        for l in 0..8u32 {
+            if (1u128 << (7 * l)) <= x && x < (1u128 << (7 * (l + 1))) {
+                let mut v = vec![(256 - (1u128 << (8 - l)) + (x >> (8 * l))) as u8];
+                for k in 0..l {
+                    v.push(((x >> (8 * k)) & 0xff) as u8);
+                }
+                return v;
+            }
+        }
+        let mut v = vec![255];
+        for k in 0..8 {
+            v.push(((x >> (8 * k)) & 0xff) as u8);
+        }
+        v
+    }
+
+    #[test]
+    fn nat_examples() {
+        assert_eq!(nat(0), vec![0]);
+        assert_eq!(nat(127), vec![127]);
+        assert_eq!(nat(128), vec![0x80, 0x80]);
+        assert_eq!(nat(0x3fff), vec![0xbf, 0xff]);
+        assert_eq!(nat(0x4000), vec![0xc0, 0x00, 0x40]);
+        assert_eq!(nat(u64::MAX), vec![0xff; 9]);
+    }
+
+    #[test]
+    fn nat_matches_reference() {
+        for k in 0..64 {
+            for d in [0u64, 1, 2] {
+                let a = (1u64 << k).wrapping_sub(d);
+                let b = (1u64 << k).wrapping_add(d);
+                assert_eq!(nat(a), nat_ref(a));
+                assert_eq!(nat(b), nat_ref(b));
+            }
+        }
+        let mut x: u64 = 0;
+        for _ in 0..100_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            assert_eq!(nat(y), nat_ref(y));
+        }
+    }
+
+    #[test]
+    #[test]
+    fn decode_round_trip() {
+        let mut x: u64 = 0;
+        for k in 0..64 {
+            for v in [(1u64 << k).wrapping_sub(1), 1u64 << k, (1u64 << k) + 1] {
+                let mut bs = vec![0xaa];
+                encode_nat(v, &mut bs);
+                bs.push(0x55);
+                assert_eq!(decode_nat(&bs, 1), Some((v, bs.len() - 1)));
+            }
+        }
+        for _ in 0..100_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            let bs = nat(y);
+            assert_eq!(decode_nat(&bs, 0), Some((y, bs.len())));
+        }
+    }
+
+    #[test]
+    fn decode_rejects() {
+        assert_eq!(decode_nat(&[], 0), None);
+        assert_eq!(decode_nat(&[0x80], 0), None); // truncated
+        assert_eq!(decode_nat(&[0x80, 0x05], 0), None); // non-canonical: 5 encodes as [5]
+        assert_eq!(decode_nat(&[0xff, 1, 0, 0, 0, 0, 0, 0, 0], 0), None); // non-canonical: 1 encodes as [1]
+        assert_eq!(decode_nat(&[0xff, 0, 0, 0, 0, 0, 0, 0, 1], 0), Some((1 << 56, 9)));
+        assert_eq!(decode_nat(&[0xff; 8], 0), None); // truncated
+        assert_eq!(decode_nat(&[7], 1), None);
+        assert_eq!(decode_nat(&[7], 0), Some((7, 1)));
+    }
+
+    #[test]
+    #[test]
+    fn fixed_examples() {
+        assert_eq!(fixed(0, 0x1234), Vec::<u8>::new());
+        assert_eq!(fixed(1, 0x1234), vec![0x34]);
+        assert_eq!(fixed(2, 0x1234), vec![0x34, 0x12]);
+        assert_eq!(fixed(4, 0x0102_0304), vec![4, 3, 2, 1]);
+        assert_eq!(fixed(8, u64::MAX), vec![0xff; 8]);
+        assert_eq!(fixed(10, 0x0102), vec![2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn fixed_appends() {
+        let mut v = vec![9, 9];
+        encode_fixed(3, 0x0a0b0c, &mut v);
+        assert_eq!(v, vec![9, 9, 0x0c, 0x0b, 0x0a]);
+    }
+
+    #[test]
+    fn fixed_matches_reference() {
+        // Independent reference from the paper: octet k is floor(x / 256^k) mod 256.
+        let mut x: u64 = 1;
+        for _ in 0..10_000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let y = x >> (x % 64);
+            for l in 0..12usize {
+                let r: Vec<u8> = (0..l)
+                    .map(|k| ((y as u128 >> (8 * k as u32)) & 0xff) as u8)
+                    .collect();
+                assert_eq!(fixed(l, y), r);
+            }
+        }
+    }
+
+    // Tests added for surviving mutants (`cargo mutants`); each targets one check.
+
+    /// Truncation at a nonzero offset: the bound is `bs.len() - pos - 1`, so `pos` must count.
+    #[test]
+    fn decode_rejects_truncated_at_offset() {
+        assert_eq!(decode_nat(&[7, 0x80], 1), None); // one octet missing after pos 1
+        assert_eq!(decode_nat(&[7, 7, 0xc1, 0], 2), None); // needs 2 more octets, has 1
+        assert_eq!(decode_nat(&[7, 0x80, 0x80], 1), Some((0x80, 3))); // complete: accepted
+    }
+}
