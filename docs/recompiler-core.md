@@ -735,7 +735,7 @@ offset 0.
 **Open items for piece 5, in order:**
 1. **`arm64_compile_correct'`, the hypothesis-free form.** Write it once these land, and switch the README "what's proved" row to it:
    - 2b's `Recomp.Arm64.Mem.Link.mem_templateOKOn_isMemRow : TemplateOKOn arm64Backend (isMemRow · = true)`, in its closed form after #88;
-   - 2c's Rust link for control: `TemplateOKOn arm64Backend (isCtrl · = true)`, with ControlCtxOK/PanicOK/ExitOK discharged (asked 2c how);
+   - 2c's Rust link for control: `Recomp.Arm64.ControlRust.control_templateOKOn (hstub) : TemplateOKOn arm64Backend CtlRows`, where `CtlRows` is defeq to `isCtrl · = true` (branch `claude/recomp-control-hemit`). `hstub : ∀ L, CodeHas stubs → ExitOutsideCode → LayoutDisjoint → InCode stubBase → PanicOK L panicStub ∧ ExitOK L (exitStubOf L) ∧ ControlCtxOK L panicStub (exitStubOf L)` covers the stub blob only. I discharge it from #88 (`panicOK_holds`, `exitOK_holds`) plus the stub offsets being 4-aligned and in the code. 2c switches PanicOK/ExitOK to #88's StubSpec names once #88 lands;
    - 2d's #88: `ChargeTemplateOK`, `StubsOK` and `CodeSub target`.
 2. **Piece 4, the recompiler runtime** (assigned to me by @parent, 2026-11-29; statement first). It has three parts:
    - Rust `place`: relocation, the djump table, guest memory and permissions from `jam-pvm` pmem, and the ctx block (ϱ, φ, word 18). Prove it gives the Lean `place`, `BasesOK` and `Called`.
