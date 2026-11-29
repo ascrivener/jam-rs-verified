@@ -19,6 +19,16 @@ theorem freeStep_eq : P.freeStep i ω μ =
       (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
         (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes) := rfl
 
+/-- The gas-free step of a row that touches no memory (`isMemRow = false`) is its regular
+    execution: ε^μ = ▸ because 𝐫 = 𝐰 = [] (`Spec.Pvm.exec_nonmem_frame`). -/
+theorem freeStep_nonmem {ins : Instr} (hd : P.decode i = some ins)
+    (hm : Spec.Pvm.isMemRow ins = false) :
+    P.freeStep i ω μ = ((P.exec i ins ω μ).status, (P.exec i ins ω μ).pc,
+      (P.exec i ins ω μ).regs, (P.exec i ins ω μ).mem) := by
+  obtain ⟨-, hr, hw⟩ := Spec.Pvm.exec_nonmem_frame P i ω μ ins hm
+  rw [freeStep_eq, hd, Option.getD_some, hr, hw, Spec.Pvm.memoryException_nil,
+    Spec.Pvm.finalState_none]
+
 /-- When the gas stage continues, the charged flag it returns is ⊤. -/
 theorem chargeGas_charged_of_cont (h : (P.chargeGas i gas ch).1 = .cont) :
     (P.chargeGas i gas ch).2.2 = true := by

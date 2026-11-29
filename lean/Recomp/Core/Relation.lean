@@ -97,14 +97,15 @@ def MemRel (s : T.isa.State) (μ : Memory) : Prop :=
   (∀ k, k < numPages → T.isa.readByte s (L.permBase + BitVec.ofNat 64 k) = permByte (μ.pages.get? k))
 
 /-- What never changes while the module runs: the code is installed, the djump table is in
-    memory, the base registers hold their bases, and the target's configuration holds.
+    memory, the base registers (B, T, djump table, context block) hold their bases, and the
+    target's configuration holds.
     Established by the (trusted) loader and entry trampoline; preserved by every template. -/
 def Fixed (s : T.isa.State) : Prop :=
   T.isa.CodeAt s L.codeBase L.code ∧
   (∀ k (h : k < L.djumpTable.length),
     T.isa.readWord s (L.djumpBase + BitVec.ofNat 64 (8 * k)) = L.djumpTable[k]) ∧
   T.isa.gpr s T.memBaseReg = L.memBase ∧ T.isa.gpr s T.permBaseReg = L.permBase ∧
-  T.isa.gpr s T.djumpBaseReg = L.djumpBase ∧ T.Cfg s
+  T.isa.gpr s T.djumpBaseReg = L.djumpBase ∧ T.isa.gpr s T.ctxBaseReg = L.ctxBase ∧ T.Cfg s
 
 /-- **AtPvm**: `s` is about to run PVM index `i` with gas, charged flag, registers and memory
     (ı, ϱ, ϱ̃, φ, μ). ϱ̃ is not stored: it is which of the two entries the pc is at. -/
@@ -158,6 +159,12 @@ def ExitDeterminate : Prop :=
   ∀ s r r', AtExit T L s r → AtExit T L s r' →
     r.status = r'.status ∧ r.pc % 2 ^ 64 = r'.pc % 2 ^ 64 ∧ r.gas = r'.gas ∧
     r.charged = r'.charged ∧ r.regs = r'.regs ∧ Equiv32 r.mem r'.mem
+
+/-- The return address lies outside the code, and the code does not wrap around 2^64. With the
+    obligations' `CodeHas` hypotheses this is what lets a template show it never reaches
+    `exitAddr` before its last step. Part of `LayoutSpec`. -/
+def ExitOutsideCode : Prop :=
+  L.codeBase.toNat + L.code.length ≤ 2 ^ 64 ∧ ¬ (L.exitAddr - L.codeBase).toNat < L.code.length
 
 /-- The fixed regions do not overlap and do not wrap around 2^64. Chosen by the runtime;
     checked by a proved constructor (docs §4, H3). -/
