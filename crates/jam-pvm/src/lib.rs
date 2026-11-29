@@ -7,7 +7,7 @@
 //!
 //! Modules (each with its own Lean files `lean/{Spec,Bridge,Refines}/JamPvm/<Module>.lean`):
 //! `operands`, `instr`, `decode`, `alu`, `program`, `terminator`, `control`, `exec`, `memory`, `gas`,
-//! `blob`.
+//! `blob`, `mem`.
 
 pub mod alu;
 pub mod blob;
@@ -18,6 +18,7 @@ pub mod exec_mem;
 pub mod gas;
 pub mod gas_charge;
 pub mod instr;
+pub mod mem;
 pub mod memory;
 pub mod operands;
 pub mod program;

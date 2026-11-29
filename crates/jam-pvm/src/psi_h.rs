@@ -6,6 +6,7 @@ use crate::blob::{parse, v_blob};
 use crate::control::next;
 use crate::exec::{psi, run, set, Status};
 use crate::instr::Reg;
+use crate::mem::Mem;
 use crate::memory::Memory;
 use crate::program::{Program, Regs};
 
@@ -20,11 +21,13 @@ pub enum HostStatus {
     Oog,
 }
 
-/// A host-call handler $f \in \contextmutator{X}$ (GP v0.8.1 §A.6), its context $x$ being `self`.
-pub trait Host {
+/// A host-call handler $f \in \contextmutator{X}$ (GP v0.8.1 §A.6), its context $x$ being `self`, over
+/// any memory `M` implementing [`Mem`]: the interpreter's page memory, or the recompiler's native
+/// region. A handler written as `impl<M: Mem> Host<M>` serves both.
+pub trait Host<M: Mem> {
     /// Host call `h` with gas `gas`: may change `regs`, `mem` and `self`; returns the exit reason and
     /// the gas left.
-    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut Memory) -> (HostStatus, u64);
+    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut M) -> (HostStatus, u64);
 }
 
 /// $\Psi_H^{\ast}(p, \imath, \varrho, \tilde\varrho, \varphi, \mu, f, x)$ (GP v0.8.1 §A.6): run $\Psi$; on a host call, run the handler,
@@ -41,7 +44,7 @@ pub trait Host {
 /// proved.
 ///
 /// Refines `PVM.psiHStar`.
-pub fn psi_h_star<H: Host>(
+pub fn psi_h_star<H: Host<Memory>>(
     p: &[u8],
     i: usize,
     gas: u64,
@@ -62,7 +65,7 @@ pub fn psi_h_star<H: Host>(
 }
 
 /// The loop of $\Psi_H^{\ast}$ on a parsed program that passes $\mathfrak{v}_{\text{blob}}$.
-fn psi_h_run<H: Host>(
+fn psi_h_run<H: Host<Memory>>(
     prog: Program,
     i: usize,
     gas: u64,
@@ -88,7 +91,7 @@ fn psi_h_run<H: Host>(
 /// $\Psi_H(p, \imath, \varrho, \varphi, \mu, f, x) = \Psi_H^{\ast}(p, \imath, \varrho, \bot, \varphi, \mu, f, x)$ (GP v0.8.1 §A.6).
 ///
 /// Refines `PVM.psiH`.
-pub fn psi_h<H: Host>(
+pub fn psi_h<H: Host<Memory>>(
     p: &[u8],
     i: usize,
     gas: u64,
@@ -103,8 +106,8 @@ pub fn psi_h<H: Host>(
 /// handler hypotheses.
 pub struct NullHost;
 
-impl Host for NullHost {
-    fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
+impl<M: Mem> Host<M> for NullHost {
+    fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut M) -> (HostStatus, u64) {
         (HostStatus::Cont, gas)
     }
 }
@@ -112,8 +115,8 @@ impl Host for NullHost {
 /// A handler that always panics, keeping the gas: a second witness, for the non-continuing exit.
 pub struct PanicHost;
 
-impl Host for PanicHost {
-    fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
+impl<M: Mem> Host<M> for PanicHost {
+    fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut M) -> (HostStatus, u64) {
         (HostStatus::Panic, gas)
     }
 }
@@ -127,8 +130,8 @@ pub struct CountingHost {
     pub calls: u64,
 }
 
-impl Host for CountingHost {
-    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut Memory) -> (HostStatus, u64) {
+impl<M: Mem> Host<M> for CountingHost {
+    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut M) -> (HostStatus, u64) {
         let g = if gas >= 10 { gas - 10 } else { 0 };
         *regs = set(*regs, Reg::R7, h);
         mem.write(0, 1);
@@ -157,7 +160,7 @@ mod tests {
         last: u64,
     }
 
-    impl Host for Count {
+    impl Host<Memory> for Count {
         fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
             self.calls += 1;
             self.last = h;
@@ -168,7 +171,7 @@ mod tests {
 
     struct OutOfGas;
 
-    impl Host for OutOfGas {
+    impl Host<Memory> for OutOfGas {
         fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
             (HostStatus::Oog, gas)
         }
@@ -267,7 +270,7 @@ mod tests {
         oog: bool,
     }
 
-    impl Host for ChargeThenStop {
+    impl Host<Memory> for ChargeThenStop {
         fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
             (if self.oog { HostStatus::Oog } else { HostStatus::Panic }, gas - 7)
         }
