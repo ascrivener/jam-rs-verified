@@ -948,6 +948,137 @@ def fq.zero : Result fq.Fq := do
 def fq.one : Result fq.Fq := do
   ok fq.ONE
 
+/-- [jam_crypto_field::fq::HALF]
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 119:0-119:148
+    Visibility: public -/
+@[global_simps, irreducible]
+def fq.HALF : Array Std.U64 6#usize :=
+  Array.make 6#usize [
+    15924587544893707605#u64, 1105070755758604287#u64,
+    12941209323636816658#u64, 12843041017062132063#u64,
+    2706051889235351147#u64, 936899308823769933#u64
+    ]
+
+/-- [jam_crypto_field::fq::SQRT_EXP]
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 122:0-122:152
+    Visibility: public -/
+@[global_simps, irreducible]
+def fq.SQRT_EXP : Array Std.U64 6#usize :=
+  Array.make 6#usize [
+    17185665809301629611#u64, 552535377879302143#u64, 15693976698673184137#u64,
+    15644892545385841839#u64, 10576397981472451381#u64, 468449654411884966#u64
+    ]
+
+/-- [jam_crypto_field::fq::gt_half]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 125:0-127:1
+    Visibility: public -/
+def fq.gt_half (a : fq.Fq) : Result Bool := do
+  let a1 ← fq.to_int a
+  limbs.lt_n fq.HALF a1
+
+/-- [jam_crypto_field::fq::sqrt_candidate]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 130:0-132:1
+    Visibility: public -/
+def fq.sqrt_candidate (a : fq.Fq) : Result fq.Fq := do
+  fq.pow a fq.SQRT_EXP
+
+/-- [jam_crypto_field::mont::limbs_from_be]: loop 1:
+    Source: 'crates/jam-crypto-field/src/mont.rs', lines 120:8-123:9
+    Visibility: public -/
+@[rust_loop]
+def mont.limbs_from_be_loop0_loop0
+  (N : Std.Usize) (bs : Slice Std.U8) (off : Std.Usize) (i : Std.Usize)
+  (w : Std.U64) (k : Std.Usize) :
+  Result Std.U64
+  := do
+  if k < 8#usize
+  then
+    let i1 ← w * 256#u64
+    let i2 ← N - 1#usize
+    let i3 ← i2 - i
+    let i4 ← 8#usize * i3
+    let i5 ← off + i4
+    let i6 ← i5 + k
+    let i7 ← Slice.index_usize bs i6
+    let i8 ← lift (UScalar.cast .U64 i7)
+    let w1 ← i1 + i8
+    let k1 ← k + 1#usize
+    mont.limbs_from_be_loop0_loop0 N bs off i w1 k1
+  else ok w
+partial_fixpoint
+
+/-- [jam_crypto_field::mont::limbs_from_be]: loop 0:
+    Source: 'crates/jam-crypto-field/src/mont.rs', lines 117:4-126:5
+    Visibility: public -/
+@[rust_loop]
+def mont.limbs_from_be_loop0
+  {N : Std.Usize} (bs : Slice Std.U8) (off : Std.Usize) (r : Array Std.U64 N)
+  (i : Std.Usize) :
+  Result (Array Std.U64 N)
+  := do
+  if i < N
+  then
+    let w ← mont.limbs_from_be_loop0_loop0 N bs off i 0#u64 0#usize
+    let a ← Array.update r i w
+    let i1 ← i + 1#usize
+    mont.limbs_from_be_loop0 bs off a i1
+  else ok r
+partial_fixpoint
+
+/-- [jam_crypto_field::mont::limbs_from_be]:
+    Source: 'crates/jam-crypto-field/src/mont.rs', lines 114:0-128:1
+    Visibility: public -/
+def mont.limbs_from_be
+  (N : Std.Usize) (bs : Slice Std.U8) (off : Std.Usize) :
+  Result (Array Std.U64 N)
+  := do
+  let r := Array.repeat N 0#u64
+  mont.limbs_from_be_loop0 bs off r 0#usize
+
+/-- [jam_crypto_field::fq::from_be_checked]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 136:0-143:1
+    Visibility: public -/
+def fq.from_be_checked
+  (bs : Slice Std.U8) (off : Std.Usize) : Result (Option fq.Fq) := do
+  let a ← mont.limbs_from_be 6#usize bs off
+  let b ← mont.is_canonical fq.FQ a
+  if b
+  then let f ← fq.from_int a
+       ok (some f)
+  else ok none
+
+/-- [jam_crypto_field::fq::to_be]: loop 0:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 150:4-153:5
+    Visibility: public -/
+@[rust_loop]
+def fq.to_be_loop
+  (le : Array Std.U8 48#usize) (out : Array Std.U8 48#usize) (i : Std.Usize) :
+  Result (Array Std.U8 48#usize)
+  := do
+  if i < 48#usize
+  then
+    let i1 ← 47#usize - i
+    let i2 ← Array.index_usize le i1
+    let a ← Array.update out i i2
+    let i3 ← i + 1#usize
+    fq.to_be_loop le a i3
+  else ok out
+partial_fixpoint
+
+/-- [jam_crypto_field::fq::to_be]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 146:0-155:1
+    Visibility: public -/
+def fq.to_be (a : fq.Fq) : Result (Array Std.U8 48#usize) := do
+  let le ← fq.to_le a
+  let out := Array.repeat 48#usize 0#u8
+  fq.to_be_loop le out 0#usize
+
+/-- [jam_crypto_field::fq::is_canonical]:
+    Source: 'crates/jam-crypto-field/src/fq.rs', lines 158:0-160:1
+    Visibility: public -/
+def fq.is_canonical (a : Array Std.U64 6#usize) : Result Bool := do
+  mont.is_canonical fq.FQ a
+
 /-- [jam_crypto_field::fr::{impl core::clone::Clone for jam_crypto_field::fr::Fr}::clone]:
     Source: 'crates/jam-crypto-field/src/fr.rs', lines 7:9-7:14
     Visibility: public -/
@@ -1347,58 +1478,5 @@ def fr.one : Result fr.Fr := do
     Visibility: public -/
 def fr.modulus : Result (Array Std.U64 4#usize) := do
   ok fr.FR.p
-
-/-- [jam_crypto_field::mont::limbs_from_be]: loop 1:
-    Source: 'crates/jam-crypto-field/src/mont.rs', lines 120:8-123:9
-    Visibility: public -/
-@[rust_loop]
-def mont.limbs_from_be_loop0_loop0
-  (N : Std.Usize) (bs : Slice Std.U8) (off : Std.Usize) (i : Std.Usize)
-  (w : Std.U64) (k : Std.Usize) :
-  Result Std.U64
-  := do
-  if k < 8#usize
-  then
-    let i1 ← w * 256#u64
-    let i2 ← N - 1#usize
-    let i3 ← i2 - i
-    let i4 ← 8#usize * i3
-    let i5 ← off + i4
-    let i6 ← i5 + k
-    let i7 ← Slice.index_usize bs i6
-    let i8 ← lift (UScalar.cast .U64 i7)
-    let w1 ← i1 + i8
-    let k1 ← k + 1#usize
-    mont.limbs_from_be_loop0_loop0 N bs off i w1 k1
-  else ok w
-partial_fixpoint
-
-/-- [jam_crypto_field::mont::limbs_from_be]: loop 0:
-    Source: 'crates/jam-crypto-field/src/mont.rs', lines 117:4-126:5
-    Visibility: public -/
-@[rust_loop]
-def mont.limbs_from_be_loop0
-  {N : Std.Usize} (bs : Slice Std.U8) (off : Std.Usize) (r : Array Std.U64 N)
-  (i : Std.Usize) :
-  Result (Array Std.U64 N)
-  := do
-  if i < N
-  then
-    let w ← mont.limbs_from_be_loop0_loop0 N bs off i 0#u64 0#usize
-    let a ← Array.update r i w
-    let i1 ← i + 1#usize
-    mont.limbs_from_be_loop0 bs off a i1
-  else ok r
-partial_fixpoint
-
-/-- [jam_crypto_field::mont::limbs_from_be]:
-    Source: 'crates/jam-crypto-field/src/mont.rs', lines 114:0-128:1
-    Visibility: public -/
-def mont.limbs_from_be
-  (N : Std.Usize) (bs : Slice Std.U8) (off : Std.Usize) :
-  Result (Array Std.U64 N)
-  := do
-  let r := Array.repeat N 0#u64
-  mont.limbs_from_be_loop0 bs off r 0#usize
 
 end jam_crypto_field

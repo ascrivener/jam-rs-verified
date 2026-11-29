@@ -43,4 +43,20 @@ structure fq12.Fq12 where
   d0 : fq6.Fq6
   d1 : fq6.Fq6
 
+/-- [jam_bls12381::g1::Aff]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 9:0-13:1
+    Visibility: public -/
+structure g1.Aff where
+  x : jam_crypto_field.fq.Fq
+  y : jam_crypto_field.fq.Fq
+  inf : Bool
+
+/-- [jam_bls12381::g1::Jac]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 17:0-21:1
+    Visibility: public -/
+structure g1.Jac where
+  x : jam_crypto_field.fq.Fq
+  y : jam_crypto_field.fq.Fq
+  z : jam_crypto_field.fq.Fq
+
 end jam_bls12381

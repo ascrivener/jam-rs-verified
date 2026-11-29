@@ -449,4 +449,464 @@ def fq6.Fq6.Insts.CoreMarkerCopy : core.marker.Copy fq6.Fq6 := {
   cloneInst := fq6.Fq6.Insts.CoreCloneClone
 }
 
+/-- [jam_bls12381::g1::{impl core::clone::Clone for jam_bls12381::g1::Aff}::clone]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 8:9-8:14
+    Visibility: public -/
+def g1.Aff.Insts.CoreCloneClone.clone (self : g1.Aff) : Result g1.Aff := do
+  ok self
+
+/-- Trait implementation: [jam_bls12381::g1::{impl core::clone::Clone for jam_bls12381::g1::Aff}]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 8:9-8:14 -/
+@[reducible]
+def g1.Aff.Insts.CoreCloneClone : core.clone.Clone g1.Aff := {
+  clone := g1.Aff.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_bls12381::g1::{impl core::marker::Copy for jam_bls12381::g1::Aff}]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 8:16-8:20 -/
+@[reducible]
+def g1.Aff.Insts.CoreMarkerCopy : core.marker.Copy g1.Aff := {
+  cloneInst := g1.Aff.Insts.CoreCloneClone
+}
+
+/-- [jam_bls12381::g1::{impl core::clone::Clone for jam_bls12381::g1::Jac}::clone]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 16:9-16:14
+    Visibility: public -/
+def g1.Jac.Insts.CoreCloneClone.clone (self : g1.Jac) : Result g1.Jac := do
+  ok self
+
+/-- Trait implementation: [jam_bls12381::g1::{impl core::clone::Clone for jam_bls12381::g1::Jac}]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 16:9-16:14 -/
+@[reducible]
+def g1.Jac.Insts.CoreCloneClone : core.clone.Clone g1.Jac := {
+  clone := g1.Jac.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_bls12381::g1::{impl core::marker::Copy for jam_bls12381::g1::Jac}]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 16:16-16:20 -/
+@[reducible]
+def g1.Jac.Insts.CoreMarkerCopy : core.marker.Copy g1.Jac := {
+  cloneInst := g1.Jac.Insts.CoreCloneClone
+}
+
+/-- [jam_bls12381::g1::jac_zero]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 24:0-26:1
+    Visibility: public -/
+def g1.jac_zero : Result g1.Jac := do
+  let f ← jam_crypto_field.fq.one
+  let f1 ← jam_crypto_field.fq.zero
+  ok { x := f, y := f, z := f1 }
+
+/-- [jam_bls12381::g1::aff_to_jac]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 28:0-34:1
+    Visibility: public -/
+def g1.aff_to_jac (p : g1.Aff) : Result g1.Jac := do
+  if p.inf
+  then g1.jac_zero
+  else let f ← jam_crypto_field.fq.one
+       ok { x := p.x, y := p.y, z := f }
+
+/-- [jam_bls12381::g1::on_curve]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 37:0-39:1
+    Visibility: public -/
+def g1.on_curve (p : g1.Aff) : Result Bool := do
+  if p.inf
+  then ok true
+  else
+    let f ← jam_crypto_field.fq.sq p.y
+    let f1 ← jam_crypto_field.fq.sq p.x
+    let f2 ← jam_crypto_field.fq.mul f1 p.x
+    let f3 ← jam_crypto_field.fq.from_u64 4#u64
+    let f4 ← jam_crypto_field.fq.add f2 f3
+    jam_crypto_field.fq.eq f f4
+
+/-- [jam_bls12381::g1::dbl]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 42:0-61:1
+    Visibility: public -/
+def g1.dbl (p : g1.Jac) : Result g1.Jac := do
+  let b ← jam_crypto_field.fq.is_zero p.z
+  if b
+  then g1.jac_zero
+  else
+    let b1 ← jam_crypto_field.fq.is_zero p.y
+    if b1
+    then g1.jac_zero
+    else
+      let a ← jam_crypto_field.fq.sq p.x
+      let b2 ← jam_crypto_field.fq.sq p.y
+      let c ← jam_crypto_field.fq.sq b2
+      let t ← jam_crypto_field.fq.add p.x b2
+      let f ← jam_crypto_field.fq.sq t
+      let f1 ← jam_crypto_field.fq.sub f a
+      let d0 ← jam_crypto_field.fq.sub f1 c
+      let d ← jam_crypto_field.fq.add d0 d0
+      let f2 ← jam_crypto_field.fq.add a a
+      let e ← jam_crypto_field.fq.add f2 a
+      let f3 ← jam_crypto_field.fq.sq e
+      let f4 ← jam_crypto_field.fq.add d d
+      let x3 ← jam_crypto_field.fq.sub f3 f4
+      let c2 ← jam_crypto_field.fq.add c c
+      let c4 ← jam_crypto_field.fq.add c2 c2
+      let c8 ← jam_crypto_field.fq.add c4 c4
+      let f5 ← jam_crypto_field.fq.sub d x3
+      let f6 ← jam_crypto_field.fq.mul e f5
+      let y3 ← jam_crypto_field.fq.sub f6 c8
+      let f7 ← jam_crypto_field.fq.add p.y p.y
+      let z3 ← jam_crypto_field.fq.mul f7 p.z
+      ok { x := x3, y := y3, z := z3 }
+
+/-- [jam_bls12381::g1::add_mixed]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 64:0-93:1
+    Visibility: public -/
+def g1.add_mixed (p : g1.Jac) (q : g1.Aff) : Result g1.Jac := do
+  if q.inf
+  then ok p
+  else
+    let b ← jam_crypto_field.fq.is_zero p.z
+    if b
+    then g1.aff_to_jac q
+    else
+      let z1z1 ← jam_crypto_field.fq.sq p.z
+      let u2 ← jam_crypto_field.fq.mul q.x z1z1
+      let f ← jam_crypto_field.fq.mul q.y p.z
+      let s2 ← jam_crypto_field.fq.mul f z1z1
+      let h ← jam_crypto_field.fq.sub u2 p.x
+      let r0 ← jam_crypto_field.fq.sub s2 p.y
+      let r ← jam_crypto_field.fq.add r0 r0
+      let b1 ← jam_crypto_field.fq.is_zero h
+      if b1
+      then
+        let b2 ← jam_crypto_field.fq.is_zero r
+        if b2
+        then g1.dbl p
+        else g1.jac_zero
+      else
+        let hh ← jam_crypto_field.fq.sq h
+        let hh2 ← jam_crypto_field.fq.add hh hh
+        let i ← jam_crypto_field.fq.add hh2 hh2
+        let j ← jam_crypto_field.fq.mul h i
+        let v ← jam_crypto_field.fq.mul p.x i
+        let f1 ← jam_crypto_field.fq.sq r
+        let f2 ← jam_crypto_field.fq.sub f1 j
+        let f3 ← jam_crypto_field.fq.add v v
+        let x3 ← jam_crypto_field.fq.sub f2 f3
+        let yj ← jam_crypto_field.fq.mul p.y j
+        let f4 ← jam_crypto_field.fq.sub v x3
+        let f5 ← jam_crypto_field.fq.mul r f4
+        let f6 ← jam_crypto_field.fq.add yj yj
+        let y3 ← jam_crypto_field.fq.sub f5 f6
+        let f7 ← jam_crypto_field.fq.add p.z h
+        let f8 ← jam_crypto_field.fq.sq f7
+        let f9 ← jam_crypto_field.fq.sub f8 z1z1
+        let z3 ← jam_crypto_field.fq.sub f9 hh
+        ok { x := x3, y := y3, z := z3 }
+
+/-- [jam_bls12381::g1::add_j]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 96:0-126:1
+    Visibility: public -/
+def g1.add_j (p : g1.Jac) (q : g1.Jac) : Result g1.Jac := do
+  let b ← jam_crypto_field.fq.is_zero p.z
+  if b
+  then ok q
+  else
+    let b1 ← jam_crypto_field.fq.is_zero q.z
+    if b1
+    then ok p
+    else
+      let z1z1 ← jam_crypto_field.fq.sq p.z
+      let z2z2 ← jam_crypto_field.fq.sq q.z
+      let u1 ← jam_crypto_field.fq.mul p.x z2z2
+      let u2 ← jam_crypto_field.fq.mul q.x z1z1
+      let f ← jam_crypto_field.fq.mul p.y q.z
+      let s1 ← jam_crypto_field.fq.mul f z2z2
+      let f1 ← jam_crypto_field.fq.mul q.y p.z
+      let s2 ← jam_crypto_field.fq.mul f1 z1z1
+      let h ← jam_crypto_field.fq.sub u2 u1
+      let r0 ← jam_crypto_field.fq.sub s2 s1
+      let r ← jam_crypto_field.fq.add r0 r0
+      let b2 ← jam_crypto_field.fq.is_zero h
+      if b2
+      then
+        let b3 ← jam_crypto_field.fq.is_zero r
+        if b3
+        then g1.dbl p
+        else g1.jac_zero
+      else
+        let f2 ← jam_crypto_field.fq.add h h
+        let i ← jam_crypto_field.fq.sq f2
+        let j ← jam_crypto_field.fq.mul h i
+        let v ← jam_crypto_field.fq.mul u1 i
+        let f3 ← jam_crypto_field.fq.sq r
+        let f4 ← jam_crypto_field.fq.sub f3 j
+        let f5 ← jam_crypto_field.fq.add v v
+        let x3 ← jam_crypto_field.fq.sub f4 f5
+        let sj ← jam_crypto_field.fq.mul s1 j
+        let f6 ← jam_crypto_field.fq.sub v x3
+        let f7 ← jam_crypto_field.fq.mul r f6
+        let f8 ← jam_crypto_field.fq.add sj sj
+        let y3 ← jam_crypto_field.fq.sub f7 f8
+        let f9 ← jam_crypto_field.fq.add p.z q.z
+        let f10 ← jam_crypto_field.fq.sq f9
+        let f11 ← jam_crypto_field.fq.sub f10 z1z1
+        let f12 ← jam_crypto_field.fq.sub f11 z2z2
+        let z3 ← jam_crypto_field.fq.mul f12 h
+        ok { x := x3, y := y3, z := z3 }
+
+/-- [jam_bls12381::g1::neg_j]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 128:0-130:1
+    Visibility: public -/
+def g1.neg_j (p : g1.Jac) : Result g1.Jac := do
+  let f ← jam_crypto_field.fq.neg p.y
+  ok { p with y := f }
+
+/-- [jam_bls12381::g1::to_aff]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 133:0-140:1
+    Visibility: public -/
+def g1.to_aff (p : g1.Jac) : Result g1.Aff := do
+  let b ← jam_crypto_field.fq.is_zero p.z
+  if b
+  then let f ← jam_crypto_field.fq.zero
+       ok { x := f, y := f, inf := true }
+  else
+    let zi ← jam_crypto_field.fq.inv_euclid p.z
+    let zi2 ← jam_crypto_field.fq.sq zi
+    let f ← jam_crypto_field.fq.mul p.x zi2
+    let f1 ← jam_crypto_field.fq.mul zi2 zi
+    let f2 ← jam_crypto_field.fq.mul p.y f1
+    ok { x := f, y := f2, inf := false }
+
+/-- [jam_bls12381::g1::smul]: loop 0:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 147:4-153:5
+    Visibility: public -/
+@[rust_loop]
+def g1.smul_loop
+  {K : Std.Usize} (p : g1.Jac) (k : Array Std.U64 K) (n : Std.Usize)
+  (acc : g1.Jac) (i : Std.Usize) :
+  Result g1.Jac
+  := do
+  if i < n
+  then
+    let acc1 ← g1.dbl acc
+    let i1 ← n - 1#usize
+    let i2 ← i1 - i
+    let i3 ← jam_crypto_field.limbs.bit_n k i2
+    let acc2 ← if i3 = 1#u64
+                 then g1.add_j acc1 p
+                 else ok acc1
+    let i4 ← i + 1#usize
+    g1.smul_loop p k n acc2 i4
+  else ok acc
+partial_fixpoint
+
+/-- [jam_bls12381::g1::smul]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 143:0-155:1
+    Visibility: public -/
+def g1.smul
+  {K : Std.Usize} (p : g1.Jac) (k : Array Std.U64 K) : Result g1.Jac := do
+  let i ← jam_crypto_field.limbs.log2_n k
+  let n ← i + 1#usize
+  let acc ← g1.jac_zero
+  g1.smul_loop p k n acc 0#usize
+
+/-- [jam_bls12381::g1::in_subgroup]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 158:0-160:1
+    Visibility: public -/
+def g1.in_subgroup (p : g1.Aff) : Result Bool := do
+  if p.inf
+  then ok true
+  else
+    let j ← g1.aff_to_jac p
+    let a ← jam_crypto_field.fr.modulus
+    let j1 ← g1.smul j a
+    jam_crypto_field.fq.is_zero j1.z
+
+/-- [jam_bls12381::g1::aff_inf]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 163:0-165:1
+    Visibility: public -/
+def g1.aff_inf : Result g1.Aff := do
+  let f ← jam_crypto_field.fq.zero
+  ok { x := f, y := f, inf := true }
+
+/-- [jam_bls12381::g1::coord_masked]: loop 0:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 171:4-174:5 -/
+@[rust_loop]
+def g1.coord_masked_loop
+  (bs : Slice Std.U8) (off : Std.Usize) (buf : Array Std.U8 48#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 48#usize)
+  := do
+  if i < 48#usize
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize bs i1
+    let a ← Array.update buf i i2
+    let i3 ← i + 1#usize
+    g1.coord_masked_loop bs off a i3
+  else ok buf
+partial_fixpoint
+
+/-- [jam_bls12381::g1::coord_masked]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 168:0-177:1 -/
+def g1.coord_masked
+  (bs : Slice Std.U8) (off : Std.Usize) : Result (Array Std.U64 6#usize) := do
+  let buf := Array.repeat 48#usize 0#u8
+  let buf1 ← g1.coord_masked_loop bs off buf 0#usize
+  let i ← Array.index_usize buf1 0#usize
+  let i1 ← lift (i &&& 31#u8)
+  let buf2 ← Array.update buf1 0#usize i1
+  let s ← lift (Array.to_slice buf2)
+  jam_crypto_field.mont.limbs_from_be 6#usize s 0#usize
+
+/-- [jam_bls12381::g1::decode_uncompressed]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 181:0-206:1
+    Visibility: public -/
+def g1.decode_uncompressed
+  (bs : Slice Std.U8) (off : Std.Usize) : Result (Option g1.Aff) := do
+  let i := Slice.len bs
+  if i < 96#usize
+  then ok none
+  else
+    let i1 := Slice.len bs
+    let i2 ← i1 - 96#usize
+    if off > i2
+    then ok none
+    else
+      let b0 ← Slice.index_usize bs off
+      let i3 ← lift (b0 &&& 128#u8)
+      if i3 != 0#u8
+      then ok none
+      else
+        let x ← g1.coord_masked bs off
+        let i4 ← off + 48#usize
+        let y ← jam_crypto_field.mont.limbs_from_be 6#usize bs i4
+        let i5 ← lift (b0 &&& 64#u8)
+        if i5 != 0#u8
+        then
+          let b ← jam_crypto_field.limbs.is_zero_n x
+          if b
+          then
+            let b1 ← jam_crypto_field.limbs.is_zero_n y
+            if b1
+            then let a ← g1.aff_inf
+                 ok (some a)
+            else ok none
+          else ok none
+        else
+          let b ← jam_crypto_field.fq.is_canonical x
+          if b
+          then
+            let b1 ← jam_crypto_field.fq.is_canonical y
+            if b1
+            then
+              let f ← jam_crypto_field.fq.from_int x
+              let f1 ← jam_crypto_field.fq.from_int y
+              let b2 ← g1.on_curve { x := f, y := f1, inf := false }
+              if b2
+              then ok (some { x := f, y := f1, inf := false })
+              else ok none
+            else ok none
+          else ok none
+
+/-- [jam_bls12381::g1::encode_uncompressed]: loop 0:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 218:4-222:5
+    Visibility: public -/
+@[rust_loop]
+def g1.encode_uncompressed_loop
+  (out : Array Std.U8 96#usize) (xb : Array Std.U8 48#usize)
+  (yb : Array Std.U8 48#usize) (i : Std.Usize) :
+  Result (Array Std.U8 96#usize)
+  := do
+  if i < 48#usize
+  then
+    let i1 ← Array.index_usize xb i
+    let out1 ← Array.update out i i1
+    let i2 ← Array.index_usize yb i
+    let i3 ← 48#usize + i
+    let a ← Array.update out1 i3 i2
+    let i4 ← i + 1#usize
+    g1.encode_uncompressed_loop a xb yb i4
+  else ok out
+partial_fixpoint
+
+/-- [jam_bls12381::g1::encode_uncompressed]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 209:0-224:1
+    Visibility: public -/
+def g1.encode_uncompressed (p : g1.Aff) : Result (Array Std.U8 96#usize) := do
+  let out := Array.repeat 96#usize 0#u8
+  if p.inf
+  then Array.update out 0#usize 64#u8
+  else
+    let xb ← jam_crypto_field.fq.to_be p.x
+    let yb ← jam_crypto_field.fq.to_be p.y
+    g1.encode_uncompressed_loop out xb yb 0#usize
+
+/-- [jam_bls12381::g1::compress]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 227:0-237:1
+    Visibility: public -/
+def g1.compress (p : g1.Aff) : Result (Array Std.U8 48#usize) := do
+  if p.inf
+  then let out := Array.repeat 48#usize 0#u8
+       Array.update out 0#usize 192#u8
+  else
+    let out ← jam_crypto_field.fq.to_be p.x
+    let b ← jam_crypto_field.fq.gt_half p.y
+    let flags ← if b
+                  then ok 160#u8
+                  else ok 128#u8
+    let i ← Array.index_usize out 0#usize
+    let i1 ← lift (i ||| flags)
+    Array.update out 0#usize i1
+
+/-- [jam_bls12381::g1::decompress]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 240:0-273:1
+    Visibility: public -/
+def g1.decompress (bs : Slice Std.U8) : Result (Option g1.Aff) := do
+  let i := Slice.len bs
+  if i != 48#usize
+  then ok none
+  else
+    let b0 ← Slice.index_usize bs 0#usize
+    let i1 ← lift (b0 &&& 128#u8)
+    if i1 = 0#u8
+    then ok none
+    else
+      let i2 ← lift (b0 &&& 64#u8)
+      let i3 ← lift (b0 &&& 32#u8)
+      let x ← g1.coord_masked bs 0#usize
+      if i2 != 0#u8
+      then
+        if i3 != 0#u8
+        then ok none
+        else
+          let b ← jam_crypto_field.limbs.is_zero_n x
+          if b
+          then let a ← g1.aff_inf
+               ok (some a)
+          else ok none
+      else
+        let b ← jam_crypto_field.fq.is_canonical x
+        if b
+        then
+          let xe ← jam_crypto_field.fq.from_int x
+          let f ← jam_crypto_field.fq.sq xe
+          let f1 ← jam_crypto_field.fq.mul f xe
+          let f2 ← jam_crypto_field.fq.from_u64 4#u64
+          let y2 ← jam_crypto_field.fq.add f1 f2
+          let y0 ← jam_crypto_field.fq.sqrt_candidate y2
+          let f3 ← jam_crypto_field.fq.sq y0
+          let b1 ← jam_crypto_field.fq.eq f3 y2
+          if b1
+          then
+            let b2 ← jam_crypto_field.fq.gt_half y0
+            let y ←
+              if b2 = (i3 != 0#u8)
+              then ok y0
+              else jam_crypto_field.fq.neg y0
+            let b3 ← g1.in_subgroup { x := xe, y, inf := false }
+            if b3
+            then ok (some { x := xe, y, inf := false })
+            else ok none
+          else ok none
+        else ok none
+
 end jam_bls12381
