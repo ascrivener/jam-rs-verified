@@ -163,7 +163,7 @@ theorem run_succ (n : Nat) (s : ArmState) :
 theorem run_add (m n : Nat) (s : ArmState) :
     target.isa.run (m + n) s = target.isa.run n (target.isa.run m s) := by
   induction m generalizing s with
-  | zero => simp [run_zero]
+  | zero => rw [Nat.zero_add]; rfl
   | succ m ih =>
     rw [show m + 1 + n = (m + n) + 1 by omega, run_succ, run_succ, ih]
 
