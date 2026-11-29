@@ -263,7 +263,7 @@ def nat_value
     i6 + i8
 
 /-- [jam_codec::decode_nat]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 133:0-150:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 133:0-152:1
     Visibility: public -/
 def decode_nat
   (bs : Slice Std.U8) (pos : Std.Usize) :
@@ -300,7 +300,7 @@ def decode_nat
         else ok none
 
 /-- [jam_codec::encode_hash]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 156:0-158:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 158:0-160:1
     Visibility: public -/
 def encode_hash
   (h : Array Std.U8 32#usize) (out : alloc.vec.Vec Std.U8) :
@@ -310,7 +310,7 @@ def encode_hash
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
 
 /-- [jam_codec::{impl jam_codec::Encode for [u8; 32usize]}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 162:4-164:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 164:4-166:5
     Visibility: public -/
 def ArrayU832.Insts.Jam_codecEncode.encode
   (self : Array Std.U8 32#usize) (out : alloc.vec.Vec Std.U8) :
@@ -319,14 +319,14 @@ def ArrayU832.Insts.Jam_codecEncode.encode
   encode_hash self out
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for [u8; 32usize]}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 161:0-165:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 163:0-167:1 -/
 @[reducible]
 def ArrayU832.Insts.Jam_codecEncode : Encode (Array Std.U8 32#usize) := {
   encode := ArrayU832.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::hash_lt]: loop 0:
-    Source: 'crates/jam-codec/src/lib.rs', lines 170:4-177:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 172:4-179:1 -/
 @[rust_loop]
 def hash_lt_loop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -344,14 +344,14 @@ def hash_lt_loop
 partial_fixpoint
 
 /-- [jam_codec::hash_lt]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 168:0-177:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 170:0-179:1 -/
 @[reducible]
 def hash_lt
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
   hash_lt_loop a b 0#usize
 
 /-- [jam_codec::strictly_ascending]: loop 0:
-    Source: 'crates/jam-codec/src/lib.rs', lines 182:4-189:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 184:4-191:1 -/
 @[rust_loop]
 def strictly_ascending_loop
   (v : Slice (Array Std.U8 32#usize)) (i : Std.Usize) : Result Bool := do
@@ -370,19 +370,19 @@ def strictly_ascending_loop
 partial_fixpoint
 
 /-- [jam_codec::strictly_ascending]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 180:0-189:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 182:0-191:1 -/
 @[reducible]
 def strictly_ascending (v : Slice (Array Std.U8 32#usize)) : Result Bool := do
   strictly_ascending_loop v 1#usize
 
 /-- [jam_codec::{jam_codec::HashSet}::empty]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 197:4-199:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 199:4-201:5
     Visibility: public -/
 def HashSet.empty : Result HashSet := do
   ok (alloc.vec.Vec.new (Array Std.U8 32#usize))
 
 /-- [jam_codec::{jam_codec::HashSet}::from_sorted]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 202:4-208:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 204:4-210:5
     Visibility: public -/
 def HashSet.from_sorted
   (v : alloc.vec.Vec (Array Std.U8 32#usize)) : Result (Option HashSet) := do
@@ -393,14 +393,14 @@ def HashSet.from_sorted
   else ok none
 
 /-- [jam_codec::{jam_codec::HashSet}::as_slice]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 211:4-213:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 213:4-215:5
     Visibility: public -/
 def HashSet.as_slice
   (self : HashSet) : Result (Slice (Array Std.U8 32#usize)) := do
   ok (alloc.vec.Vec.deref self)
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::HashPair}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 224:4-227:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 226:4-229:5
     Visibility: public -/
 def HashPair.Insts.Jam_codecEncode.encode
   (self : HashPair) (out : alloc.vec.Vec Std.U8) :
@@ -410,14 +410,14 @@ def HashPair.Insts.Jam_codecEncode.encode
   encode_hash self.value out1
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::HashPair}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 222:0-228:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 224:0-230:1 -/
 @[reducible]
 def HashPair.Insts.Jam_codecEncode : Encode HashPair := {
   encode := HashPair.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::keys_strictly_ascending]: loop 0:
-    Source: 'crates/jam-codec/src/lib.rs', lines 233:4-240:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 235:4-242:1 -/
 @[rust_loop]
 def keys_strictly_ascending_loop
   (v : Slice HashPair) (i : Std.Usize) : Result Bool := do
@@ -436,19 +436,19 @@ def keys_strictly_ascending_loop
 partial_fixpoint
 
 /-- [jam_codec::keys_strictly_ascending]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 231:0-240:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 233:0-242:1 -/
 @[reducible]
 def keys_strictly_ascending (v : Slice HashPair) : Result Bool := do
   keys_strictly_ascending_loop v 1#usize
 
 /-- [jam_codec::{jam_codec::HashDict}::empty]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 249:4-251:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 251:4-253:5
     Visibility: public -/
 def HashDict.empty : Result HashDict := do
   ok (alloc.vec.Vec.new HashPair)
 
 /-- [jam_codec::{jam_codec::HashDict}::from_sorted]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 254:4-260:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 256:4-262:5
     Visibility: public -/
 def HashDict.from_sorted
   (v : alloc.vec.Vec HashPair) : Result (Option HashDict) := do
@@ -459,13 +459,13 @@ def HashDict.from_sorted
   else ok none
 
 /-- [jam_codec::{jam_codec::HashDict}::as_slice]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 263:4-265:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 265:4-267:5
     Visibility: public -/
 def HashDict.as_slice (self : HashDict) : Result (Slice HashPair) := do
   ok (alloc.vec.Vec.deref self)
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::RefineContext}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 291:4-300:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 293:4-302:5
     Visibility: public -/
 def RefineContext.Insts.Jam_codecEncode.encode
   (self : RefineContext) (out : alloc.vec.Vec Std.U8) :
@@ -485,14 +485,14 @@ def RefineContext.Insts.Jam_codecEncode.encode
   encode_var_seq ArrayU832.Insts.Jam_codecEncode s out7
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::RefineContext}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 288:0-301:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 290:0-303:1 -/
 @[reducible]
 def RefineContext.Insts.Jam_codecEncode : Encode RefineContext := {
   encode := RefineContext.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::ImportSpec}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 325:4-336:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 327:4-338:5
     Visibility: public -/
 def ImportSpec.Insts.Jam_codecEncode.encode
   (self : ImportSpec) (out : alloc.vec.Vec Std.U8) :
@@ -510,14 +510,14 @@ def ImportSpec.Insts.Jam_codecEncode.encode
     encode_fixed 2#usize i1 out1
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::ImportSpec}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 322:0-337:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 324:0-339:1 -/
 @[reducible]
 def ImportSpec.Insts.Jam_codecEncode : Encode ImportSpec := {
   encode := ImportSpec.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::ExtrinsicSpec}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 347:4-350:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 349:4-352:5
     Visibility: public -/
 def ExtrinsicSpec.Insts.Jam_codecEncode.encode
   (self : ExtrinsicSpec) (out : alloc.vec.Vec Std.U8) :
@@ -528,14 +528,14 @@ def ExtrinsicSpec.Insts.Jam_codecEncode.encode
   encode_fixed 4#usize i out1
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::ExtrinsicSpec}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 345:0-351:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 347:0-353:1 -/
 @[reducible]
 def ExtrinsicSpec.Insts.Jam_codecEncode : Encode ExtrinsicSpec := {
   encode := ExtrinsicSpec.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::WorkItem}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 377:4-386:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 379:4-388:5
     Visibility: public -/
 def WorkItem.Insts.Jam_codecEncode.encode
   (self : WorkItem) (out : alloc.vec.Vec Std.U8) :
@@ -556,14 +556,14 @@ def WorkItem.Insts.Jam_codecEncode.encode
   encode_var_seq ExtrinsicSpec.Insts.Jam_codecEncode s2 out7
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::WorkItem}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 373:0-387:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 375:0-389:1 -/
 @[reducible]
 def WorkItem.Insts.Jam_codecEncode : Encode WorkItem := {
   encode := WorkItem.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::AvailabilitySpec}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 408:4-415:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 410:4-417:5
     Visibility: public -/
 def AvailabilitySpec.Insts.Jam_codecEncode.encode
   (self : AvailabilitySpec) (out : alloc.vec.Vec Std.U8) :
@@ -580,14 +580,14 @@ def AvailabilitySpec.Insts.Jam_codecEncode.encode
   encode_fixed 2#usize i2 out5
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::AvailabilitySpec}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 405:0-416:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 407:0-418:1 -/
 @[reducible]
 def AvailabilitySpec.Insts.Jam_codecEncode : Encode AvailabilitySpec := {
   encode := AvailabilitySpec.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::WorkResult}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 438:4-451:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 440:4-453:5
     Visibility: public -/
 def WorkResult.Insts.Jam_codecEncode.encode
   (self : WorkResult) (out : alloc.vec.Vec Std.U8) :
@@ -608,14 +608,14 @@ def WorkResult.Insts.Jam_codecEncode.encode
     | WorkError.Big => encode_nat 6#u64 out
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::WorkResult}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 435:0-452:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 437:0-454:1 -/
 @[reducible]
 def WorkResult.Insts.Jam_codecEncode : Encode WorkResult := {
   encode := WorkResult.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::WorkDigest}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 481:4-492:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 483:4-494:5
     Visibility: public -/
 def WorkDigest.Insts.Jam_codecEncode.encode
   (self : WorkDigest) (out : alloc.vec.Vec Std.U8) :
@@ -634,14 +634,14 @@ def WorkDigest.Insts.Jam_codecEncode.encode
   encode_nat self.export_count out9
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::WorkDigest}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 478:0-493:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 480:0-495:1 -/
 @[reducible]
 def WorkDigest.Insts.Jam_codecEncode : Encode WorkDigest := {
   encode := WorkDigest.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::WorkReport}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 519:4-528:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 521:4-530:5
     Visibility: public -/
 def WorkReport.Insts.Jam_codecEncode.encode
   (self : WorkReport) (out : alloc.vec.Vec Std.U8) :
@@ -662,7 +662,7 @@ def WorkReport.Insts.Jam_codecEncode.encode
   encode_var_seq WorkDigest.Insts.Jam_codecEncode s2 out7
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::WorkReport}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 515:0-529:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 517:0-531:1 -/
 @[reducible]
 def WorkReport.Insts.Jam_codecEncode : Encode WorkReport := {
   encode := WorkReport.Insts.Jam_codecEncode.encode

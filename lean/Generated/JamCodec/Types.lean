@@ -27,26 +27,26 @@ structure Encode (Self : Type _) where
   encode : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
 
 /-- [jam_codec::HashSet]
-    Source: 'crates/jam-codec/src/lib.rs', lines 193:0-193:30
+    Source: 'crates/jam-codec/src/lib.rs', lines 195:0-195:30
     Visibility: public -/
 @[reducible]
 def HashSet := alloc.vec.Vec (Array Std.U8 32#usize)
 
 /-- [jam_codec::HashPair]
-    Source: 'crates/jam-codec/src/lib.rs', lines 217:0-220:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 219:0-222:1
     Visibility: public -/
 structure HashPair where
   key : Array Std.U8 32#usize
   value : Array Std.U8 32#usize
 
 /-- [jam_codec::HashDict]
-    Source: 'crates/jam-codec/src/lib.rs', lines 245:0-245:35
+    Source: 'crates/jam-codec/src/lib.rs', lines 247:0-247:35
     Visibility: public -/
 @[reducible]
 def HashDict := alloc.vec.Vec HashPair
 
 /-- [jam_codec::RefineContext]
-    Source: 'crates/jam-codec/src/lib.rs', lines 269:0-286:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 271:0-288:1
     Visibility: public -/
 structure RefineContext where
   anchor_hash : Array Std.U8 32#usize
@@ -59,7 +59,7 @@ structure RefineContext where
   prerequisites : HashSet
 
 /-- [jam_codec::SegmentRoot]
-    Source: 'crates/jam-codec/src/lib.rs', lines 305:0-308:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 307:0-310:1
     Visibility: public -/
 @[discriminant isize]
 inductive SegmentRoot where
@@ -67,21 +67,21 @@ inductive SegmentRoot where
 | Package : Array Std.U8 32#usize → SegmentRoot
 
 /-- [jam_codec::ImportSpec]
-    Source: 'crates/jam-codec/src/lib.rs', lines 317:0-320:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 319:0-322:1
     Visibility: public -/
 structure ImportSpec where
   root : SegmentRoot
   index : Std.U16
 
 /-- [jam_codec::ExtrinsicSpec]
-    Source: 'crates/jam-codec/src/lib.rs', lines 340:0-343:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 342:0-345:1
     Visibility: public -/
 structure ExtrinsicSpec where
   hash : Array Std.U8 32#usize
   len : Std.U32
 
 /-- [jam_codec::WorkItem]
-    Source: 'crates/jam-codec/src/lib.rs', lines 354:0-371:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 356:0-373:1
     Visibility: public -/
 structure WorkItem where
   service : Std.U32
@@ -94,7 +94,7 @@ structure WorkItem where
   extrinsics : alloc.vec.Vec ExtrinsicSpec
 
 /-- [jam_codec::AvailabilitySpec]
-    Source: 'crates/jam-codec/src/lib.rs', lines 390:0-403:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 392:0-405:1
     Visibility: public -/
 structure AvailabilitySpec where
   package_hash : Array Std.U8 32#usize
@@ -105,7 +105,7 @@ structure AvailabilitySpec where
   segment_count : Std.U16
 
 /-- [jam_codec::WorkError]
-    Source: 'crates/jam-codec/src/lib.rs', lines 420:0-427:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 422:0-429:1
     Visibility: public -/
 @[discriminant isize]
 inductive WorkError where
@@ -117,7 +117,7 @@ inductive WorkError where
 | Big : WorkError
 
 /-- [jam_codec::WorkResult]
-    Source: 'crates/jam-codec/src/lib.rs', lines 430:0-433:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 432:0-435:1
     Visibility: public -/
 @[discriminant isize]
 inductive WorkResult where
@@ -125,7 +125,7 @@ inductive WorkResult where
 | Err : WorkError → WorkResult
 
 /-- [jam_codec::WorkDigest]
-    Source: 'crates/jam-codec/src/lib.rs', lines 455:0-476:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 457:0-478:1
     Visibility: public -/
 structure WorkDigest where
   service : Std.U32
@@ -140,7 +140,7 @@ structure WorkDigest where
   export_count : Std.U64
 
 /-- [jam_codec::WorkReport]
-    Source: 'crates/jam-codec/src/lib.rs', lines 496:0-513:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 498:0-515:1
     Visibility: public -/
 structure WorkReport where
   spec : AvailabilitySpec

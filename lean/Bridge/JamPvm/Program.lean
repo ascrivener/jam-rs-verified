@@ -1,5 +1,6 @@
 import Aeneas
 import PVM.Blob
+import Generated.JamPvm.Types
 
 /-! # PVM program data: Aeneas slices ↔ jam-lean's `PVM.Program`
 
@@ -57,5 +58,49 @@ theorem byteArray_injective : Function.Injective byteArray := by
     have := congrArg (fun b : ByteArray => b.data.toList) h
     simpa [byteArray] using this
   exact (Slice.eq_iff s t).mpr (List.map_injective_iff.mpr hf hl)
+
+/-! ## Programs and registers -/
+
+theorem u64_ofNat_injective (x y : U64) (h : UInt64.ofNat x.val = UInt64.ofNat y.val) : x = y := by
+  have hx : x.val < 2 ^ 64 := by have := x.hBounds; simpa [U64.size, U64.numBits] using this
+  have hy : y.val < 2 ^ 64 := by have := y.hBounds; simpa [U64.size, U64.numBits] using this
+  have := congrArg UInt64.toNat h
+  simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this
+  scalar_tac
+
+
+open jam_pvm
+
+/-- A Rust program as jam-lean's `PVM.Program`, field by field. -/
+def programOf (p : program.Program) : PVM.Program :=
+  { code := byteArray p.code, mask := p.mask.val.toArray,
+    jumpTable := (p.jump_table.val.map (fun x => x.val)).toArray }
+
+@[simp] theorem programOf_code (p : program.Program) : (programOf p).code = byteArray p.code := rfl
+@[simp] theorem programOf_mask (p : program.Program) : (programOf p).mask = p.mask.val.toArray := rfl
+
+theorem programOf_injective : Function.Injective programOf := by
+  intro p q h
+  have hc : byteArray p.code = byteArray q.code := congrArg PVM.Program.code h
+  have hm : p.mask.val.toArray = q.mask.val.toArray := congrArg PVM.Program.mask h
+  have hj := congrArg (fun P => P.jumpTable.toList) h
+  simp only [programOf, List.toList_toArray] at hj
+  have hj' : p.jump_table.val = q.jump_table.val :=
+    List.map_injective_iff.mpr (fun x y hxy => by scalar_tac) hj
+  cases p; cases q
+  simp only [program.Program.mk.injEq]
+  exact ⟨byteArray_injective hc, (Slice.eq_iff _ _).mpr (by simpa using hm), (Slice.eq_iff _ _).mpr hj'⟩
+
+/-- The Rust register file as jam-lean's `PVM.Regs`, register by register. -/
+def regsOf (r : Std.Array U64 13#usize) : PVM.Regs :=
+  ⟨(r.val.map (fun x => UInt64.ofNat x.val)).toArray, by simp⟩
+
+theorem regsOf_injective : Function.Injective regsOf := by
+  intro r s h
+  have := congrArg (fun v : PVM.Regs => v.toArray.toList) h
+  simp only [regsOf, Vector.toArray_mk, List.toList_toArray] at this
+  have hf : Function.Injective (fun x : U64 => UInt64.ofNat x.val) :=
+    fun x y hxy => u64_ofNat_injective x y hxy
+  exact Std.Array.ext r s (List.map_injective_iff.mpr hf this)
 
 end Bridge.Pvm

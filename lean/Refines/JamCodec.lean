@@ -962,4 +962,25 @@ theorem hashDict_from_sorted_spec (v : alloc.vec.Vec HashPair) :
     exact ‹¬ b = true› (hb.mpr (fun j hj _ =>
       Spec.adjacent_of_pairwise (fun p => hashList p.key) _ hsort j hj))
 
+
+/-- `HashSet::as_slice` returns the set's elements in jam-lean's ascending order: bridged, they are
+    `(Bridge.hashSet s).toList`. Under `hsorted`, which `hashSet_from_sorted_spec` establishes for every
+    set the API builds. -/
+theorem hashSet_as_slice_spec (s : HashSet)
+    (hsorted : (s.val.map hashList).Pairwise (fun a b => compare a b = .lt)) :
+    HashSet.as_slice s ⦃ r => r.val.map hashList = (Bridge.hashSet s).toList ⦄ := by
+  unfold HashSet.as_slice
+  simp only [WP.spec_ok, alloc.vec.Vec.deref, Bridge.hashSet]
+  simpa using (Spec.toList_ofList_of_sorted _ hsorted).symm
+
+/-- `HashDict::as_slice` returns the dictionary's entries in jam-lean's ascending key order: bridged,
+    they are `(Bridge.hashDict d).toList`. Under `hkeys`, which `hashDict_from_sorted_spec` establishes
+    for every dictionary the API builds. -/
+theorem hashDict_as_slice_spec (d : HashDict)
+    (hkeys : (d.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt)) :
+    HashDict.as_slice d ⦃ r => r.val.map hashPair = (Bridge.hashDict d).toList ⦄ := by
+  unfold HashDict.as_slice
+  simp only [WP.spec_ok, alloc.vec.Vec.deref, Bridge.hashDict]
+  simpa using (Spec.toList_ofList_of_sorted_keys _ hkeys).symm
+
 end Refines.JamCodec

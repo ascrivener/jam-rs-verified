@@ -17,6 +17,19 @@
 
 Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`).
 
+**Shared interface types** (`program.rs`, `exec.rs`), each with a lossless bridge:
+
+| Rust | jam-lean | Bridge (injectivity theorem) |
+|---|---|---|
+| `program::Program { code: &[u8], mask: &[bool], jump_table: &[u32] }` | `PVM.Program` | `Bridge.Pvm.programOf` (`Refines.JamPvm.programOf_injective`) |
+| `program::ProgramBuf` (owned; `as_program`) | — | `Refines.JamPvm.as_program_spec` |
+| `program::Regs = [u64; 13]` | `PVM.Regs` | `Bridge.Pvm.regsOf` (`Refines.JamPvm.regsOf_injective`) |
+| `exec::Status` | `PVM.Status` | `Bridge.Pvm.statusOf` (`Refines.JamPvm.statusOf_injective`) |
+
+Memory (`memory.rs`) mirrors jam-lean's `PVM.Memory` representation exactly, explicit zero entries
+included, so its bridge is injective and its theorems state exact equality. Gas (`gas.rs`) provides
+the block cost that $\Psi_1$'s gas stage charges.
+
 
 | Rust (`crates/jam-pvm`) | jam-lean | Theorem (`lean/Refines/JamPvm/`) |
 |---|---|---|
