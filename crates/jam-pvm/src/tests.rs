@@ -460,3 +460,111 @@ mod mutant_kills {
         }
     }
 }
+
+mod alu32 {
+    use crate::alu::*;
+    use crate::instr::ThreeRegOp;
+
+    /// $\mathcal{X}_4$ over i128.
+    fn x4(v: u128) -> u64 {
+        let v = v % (1 << 32);
+        if v < 1 << 31 {
+            v as u64
+        } else {
+            (v as i128 - (1i128 << 32)).rem_euclid(1i128 << 64) as u64
+        }
+    }
+    fn z4(a: u64) -> i128 {
+        let v = (a % (1 << 32)) as i128;
+        if v < 1 << 31 {
+            v
+        } else {
+            v - (1i128 << 32)
+        }
+    }
+    fn zi(x: i128) -> u64 {
+        x.rem_euclid(1i128 << 64) as u64
+    }
+    fn smod(a: i128, b: i128) -> i128 {
+        if b == 0 {
+            a
+        } else {
+            a.signum() * (a.abs() % b.abs())
+        }
+    }
+
+    fn check(a: u64, b: u64) {
+        let (au, bu) = ((a as u128) % (1 << 32), (b as u128) % (1 << 32));
+        let m = 1u128 << 32;
+        assert_eq!(add_32(a, b), x4(au + bu));
+        assert_eq!(sub_32(a, b), x4((au + m - bu) % m));
+        assert_eq!(mul_32(a, b), x4(au * bu));
+        assert_eq!(div_u_32(a, b), if bu == 0 { u64::MAX } else { x4(au / bu) });
+        let ds = if z4(b) == 0 {
+            u64::MAX
+        } else if z4(a) == -(1 << 31) && z4(b) == -1 {
+            zi(z4(a))
+        } else {
+            zi(z4(a) / z4(b))
+        };
+        assert_eq!(div_s_32(a, b), ds);
+        assert_eq!(rem_u_32(a, b), if bu == 0 { x4(au) } else { x4(au % bu) });
+        let rs = if z4(a) == -(1 << 31) && z4(b) == -1 {
+            0
+        } else {
+            zi(smod(z4(a), z4(b)))
+        };
+        assert_eq!(rem_s_32(a, b), rs);
+        let s = (b % 32) as u32;
+        assert_eq!(shlo_l_32(a, b), x4((au << s) % m));
+        assert_eq!(shlo_r_32(a, b), x4(au >> s));
+        assert_eq!(shar_r_32(a, b), zi(z4(a) >> s));
+        let mut rl = 0u128;
+        let mut rr = 0u128;
+        for i in 0..32u32 {
+            rl |= ((au >> ((i + 32 - s) % 32)) & 1) << i;
+            rr |= ((au >> ((i + s) % 32)) & 1) << i;
+        }
+        assert_eq!(rot_l_32(a, b), x4(rl));
+        assert_eq!(rot_r_32(a, b), x4(rr));
+        // The dispatcher agrees with the row functions.
+        assert_eq!(three_reg_alu(ThreeRegOp::DivS32, a, b, 0), ds);
+        assert_eq!(three_reg_alu(ThreeRegOp::Add64, a, b, 0), a.wrapping_add(b));
+        assert_eq!(
+            three_reg_alu(ThreeRegOp::CmovIz, a, b, 7),
+            if b == 0 { a } else { 7 }
+        );
+    }
+
+    #[test]
+    fn matches_paper_formulas() {
+        let edge = [
+            0u64,
+            1,
+            31,
+            32,
+            33,
+            1 << 31,
+            (1 << 31) - 1,
+            1 << 32,
+            (1 << 32) - 1,
+            u64::MAX,
+        ];
+        for &a in &edge {
+            for &b in &edge {
+                check(a, b);
+            }
+        }
+        let mut x: u64 = 11;
+        for _ in 0..20_000 {
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let a = x;
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            check(a, x >> (x % 40));
+        }
+    }
+}

@@ -9,7 +9,7 @@
 use super::{hex, Lcg};
 use jam_pvm::alu;
 use jam_pvm::decode;
-use jam_pvm::instr::Instr;
+use jam_pvm::instr::{self, Instr};
 use std::io::{self, Write};
 
 fn bits(mask: &[bool]) -> String {
@@ -75,7 +75,7 @@ fn render(r: Option<Instr>) -> String {
 }
 
 /// The register-arithmetic functions of `jam_pvm::alu` by name.
-const ALU: [&str; 29] = ["add_64", "sub_64", "mul_64", "div_u_64", "div_s_64", "rem_u_64", "rem_s_64", "shlo_l_64", "shlo_r_64", "shar_r_64", "and", "xor", "or", "and_inv", "or_inv", "xnor", "mul_upper_s_s", "mul_upper_u_u", "mul_upper_s_u", "set_lt_u", "set_lt_s", "rot_l_64", "rot_r_64", "max", "max_u", "min", "min_u", "cmov_iz", "cmov_nz"];
+const ALU: [&str; 41] = ["add_64", "sub_64", "mul_64", "div_u_64", "div_s_64", "rem_u_64", "rem_s_64", "shlo_l_64", "shlo_r_64", "shar_r_64", "and", "xor", "or", "and_inv", "or_inv", "xnor", "mul_upper_s_s", "mul_upper_u_u", "mul_upper_s_u", "set_lt_u", "set_lt_s", "rot_l_64", "rot_r_64", "max", "max_u", "min", "min_u", "cmov_iz", "cmov_nz", "add_32", "sub_32", "mul_32", "div_u_32", "div_s_32", "rem_u_32", "rem_s_32", "shlo_l_32", "shlo_r_32", "shar_r_32", "rot_l_32", "rot_r_32"];
 
 fn alu_apply(op: &str, a: u64, b: u64, d: u64) -> u64 {
     match op {
@@ -108,6 +108,18 @@ fn alu_apply(op: &str, a: u64, b: u64, d: u64) -> u64 {
         "min_u" => alu::min_u(a, b),
         "cmov_iz" => alu::cmov_iz(a, b, d),
         "cmov_nz" => alu::cmov_nz(a, b, d),
+        "add_32" => alu::add_32(a, b),
+        "sub_32" => alu::sub_32(a, b),
+        "mul_32" => alu::mul_32(a, b),
+        "div_u_32" => alu::div_u_32(a, b),
+        "div_s_32" => alu::div_s_32(a, b),
+        "rem_u_32" => alu::rem_u_32(a, b),
+        "rem_s_32" => alu::rem_s_32(a, b),
+        "shlo_l_32" => alu::shlo_l_32(a, b),
+        "shlo_r_32" => alu::shlo_r_32(a, b),
+        "shar_r_32" => alu::shar_r_32(a, b),
+        "rot_l_32" => alu::rot_l_32(a, b),
+        "rot_r_32" => alu::rot_r_32(a, b),
         _ => unreachable!(),
     }
 }
@@ -153,6 +165,14 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         for _ in 0..(n / 20).max(10) {
             let (a, b, d) = (rng.spread(), rng.spread(), rng.next());
             writeln!(w, "alu {op} {a} {b} {d} {}", alu_apply(op, a, b, d))?;
+        }
+    }
+    // The dispatcher: `alu3 <opcode> a b d out` for every three-register opcode.
+    for op in 190..=230u8 {
+        let o = instr::three_reg_op_of(op).expect("three-register opcode");
+        for _ in 0..(n / 100).max(10) {
+            let (a, b, d) = (rng.spread(), rng.spread(), rng.next());
+            writeln!(w, "alu3 {op} {a} {b} {d} {}", alu::three_reg_alu(o, a, b, d))?;
         }
     }
     // Every opcode octet at index 0, with random operands and skip.

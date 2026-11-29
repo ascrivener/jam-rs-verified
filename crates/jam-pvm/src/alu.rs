@@ -6,6 +6,8 @@
 //! The 64-bit rows of §A.5.13 (three registers). Each refines `PVM.Exec.threeRegAlu op a b d` for
 //! its `op`; `a`, `b` are $\varphi_A$, $\varphi_B$ and `d` is $\varphi_D$ (used only by `cmov_*`).
 
+use crate::instr::ThreeRegOp;
+
 /// $\mathcal{Z}_8$: the signed reading of a register.
 fn s64(a: u64) -> i64 {
     a as i64
@@ -207,5 +209,155 @@ pub fn min_u(a: u64, b: u64) -> u64 {
         a
     } else {
         b
+    }
+}
+
+// The 32-bit rows of §A.5.13. Each operates on the low 32 bits of its operands and sign-extends
+// the 32-bit result with $\mathcal{X}_4$ (`crate::operands::sext(4, _)`), except where the paper writes
+// $\mathcal{Z}_8^{-1}$ of a signed 32-bit value.
+
+/// $\mathcal{Z}_4(x \bmod 2^{32})$: the signed reading of the low 32 bits.
+fn s32(a: u64) -> i32 {
+    a as u32 as i32
+}
+
+/// $\mathcal{Z}_8^{-1}$ of a signed 32-bit value.
+fn u64_of_i32(x: i32) -> u64 {
+    x as i64 as u64
+}
+
+/// `add_32`: $\mathcal{X}_4((\varphi_A + \varphi_B) \bmod 2^{32})$.
+pub fn add_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, (a as u32).wrapping_add(b as u32) as u64)
+}
+
+/// `sub_32`: $\mathcal{X}_4((\varphi_A + 2^{32} - (\varphi_B \bmod 2^{32})) \bmod 2^{32})$.
+pub fn sub_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, (a as u32).wrapping_sub(b as u32) as u64)
+}
+
+/// `mul_32`: $\mathcal{X}_4((\varphi_A \cdot \varphi_B) \bmod 2^{32})$.
+pub fn mul_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, (a as u32).wrapping_mul(b as u32) as u64)
+}
+
+/// `div_u_32`: $2^{64} - 1$ if $\varphi_B \bmod 2^{32} = 0$, else
+/// $\mathcal{X}_4(\lfloor (\varphi_A \bmod 2^{32}) \div (\varphi_B \bmod 2^{32}) \rfloor)$.
+pub fn div_u_32(a: u64, b: u64) -> u64 {
+    let (x, y) = (a as u32, b as u32);
+    if y == 0 {
+        u64::MAX
+    } else {
+        crate::operands::sext(4, (x / y) as u64)
+    }
+}
+
+/// `div_s_32`: with $a' = \mathcal{Z}_4(\varphi_A \bmod 2^{32})$, $b' = \mathcal{Z}_4(\varphi_B \bmod 2^{32})$: $2^{64} - 1$
+/// if $b' = 0$; $\mathcal{Z}_8^{-1}(a')$ on overflow; else $\mathcal{Z}_8^{-1}(\text{rtz}(a' \div b'))$.
+pub fn div_s_32(a: u64, b: u64) -> u64 {
+    let (x, y) = (s32(a), s32(b));
+    if y == 0 {
+        u64::MAX
+    } else if x == i32::MIN && y == -1 {
+        u64_of_i32(x)
+    } else {
+        u64_of_i32(x / y)
+    }
+}
+
+/// `rem_u_32`: $\mathcal{X}_4(\varphi_A \bmod 2^{32})$ if $\varphi_B \bmod 2^{32} = 0$, else
+/// $\mathcal{X}_4((\varphi_A \bmod 2^{32}) \bmod (\varphi_B \bmod 2^{32}))$.
+pub fn rem_u_32(a: u64, b: u64) -> u64 {
+    let (x, y) = (a as u32, b as u32);
+    if y == 0 {
+        crate::operands::sext(4, x as u64)
+    } else {
+        crate::operands::sext(4, (x % y) as u64)
+    }
+}
+
+/// `rem_s_32`: 0 on overflow, else $\mathcal{Z}_8^{-1}(\text{smod}(a', b'))$.
+pub fn rem_s_32(a: u64, b: u64) -> u64 {
+    let (x, y) = (s32(a), s32(b));
+    if x == i32::MIN && y == -1 {
+        0
+    } else if y == 0 {
+        u64_of_i32(x)
+    } else {
+        u64_of_i32(x % y)
+    }
+}
+
+/// `shlo_l_32`: $\mathcal{X}_4((\varphi_A \cdot 2^{\varphi_B \bmod 32}) \bmod 2^{32})$.
+pub fn shlo_l_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, ((a as u32) << (b % 32)) as u64)
+}
+
+/// `shlo_r_32`: $\mathcal{X}_4(\lfloor (\varphi_A \bmod 2^{32}) \div 2^{\varphi_B \bmod 32} \rfloor)$.
+pub fn shlo_r_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, ((a as u32) >> (b % 32)) as u64)
+}
+
+/// `shar_r_32`: $\mathcal{Z}_8^{-1}(\lfloor a' \div 2^{\varphi_B \bmod 32} \rfloor)$.
+pub fn shar_r_32(a: u64, b: u64) -> u64 {
+    u64_of_i32(s32(a) >> (b % 32))
+}
+
+/// `rot_l_32`: $\mathcal{X}_4$ of the low 32 bits of $\varphi_A$ rotated left by $\varphi_B \bmod 32$.
+pub fn rot_l_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, (a as u32).rotate_left((b % 32) as u32) as u64)
+}
+
+/// `rot_r_32`: $\mathcal{X}_4$ of the low 32 bits of $\varphi_A$ rotated right by $\varphi_B \bmod 32$.
+pub fn rot_r_32(a: u64, b: u64) -> u64 {
+    crate::operands::sext(4, (a as u32).rotate_right((b % 32) as u32) as u64)
+}
+
+/// §A.5.13: $\varphi'_D$ for a three-register operation, from $\varphi_A$, $\varphi_B$ and $\varphi_D$.
+///
+/// Refines `PVM.Exec.threeRegAlu op a b d`.
+pub fn three_reg_alu(op: ThreeRegOp, a: u64, b: u64, d: u64) -> u64 {
+    match op {
+        ThreeRegOp::Add32 => add_32(a, b),
+        ThreeRegOp::Sub32 => sub_32(a, b),
+        ThreeRegOp::Mul32 => mul_32(a, b),
+        ThreeRegOp::DivU32 => div_u_32(a, b),
+        ThreeRegOp::DivS32 => div_s_32(a, b),
+        ThreeRegOp::RemU32 => rem_u_32(a, b),
+        ThreeRegOp::RemS32 => rem_s_32(a, b),
+        ThreeRegOp::ShloL32 => shlo_l_32(a, b),
+        ThreeRegOp::ShloR32 => shlo_r_32(a, b),
+        ThreeRegOp::SharR32 => shar_r_32(a, b),
+        ThreeRegOp::Add64 => add_64(a, b),
+        ThreeRegOp::Sub64 => sub_64(a, b),
+        ThreeRegOp::Mul64 => mul_64(a, b),
+        ThreeRegOp::DivU64 => div_u_64(a, b),
+        ThreeRegOp::DivS64 => div_s_64(a, b),
+        ThreeRegOp::RemU64 => rem_u_64(a, b),
+        ThreeRegOp::RemS64 => rem_s_64(a, b),
+        ThreeRegOp::ShloL64 => shlo_l_64(a, b),
+        ThreeRegOp::ShloR64 => shlo_r_64(a, b),
+        ThreeRegOp::SharR64 => shar_r_64(a, b),
+        ThreeRegOp::And => and(a, b),
+        ThreeRegOp::Xor => xor(a, b),
+        ThreeRegOp::Or => or(a, b),
+        ThreeRegOp::MulUpperSS => mul_upper_s_s(a, b),
+        ThreeRegOp::MulUpperUU => mul_upper_u_u(a, b),
+        ThreeRegOp::MulUpperSU => mul_upper_s_u(a, b),
+        ThreeRegOp::SetLtU => set_lt_u(a, b),
+        ThreeRegOp::SetLtS => set_lt_s(a, b),
+        ThreeRegOp::CmovIz => cmov_iz(a, b, d),
+        ThreeRegOp::CmovNz => cmov_nz(a, b, d),
+        ThreeRegOp::RotL64 => rot_l_64(a, b),
+        ThreeRegOp::RotL32 => rot_l_32(a, b),
+        ThreeRegOp::RotR64 => rot_r_64(a, b),
+        ThreeRegOp::RotR32 => rot_r_32(a, b),
+        ThreeRegOp::AndInv => and_inv(a, b),
+        ThreeRegOp::OrInv => or_inv(a, b),
+        ThreeRegOp::Xnor => xnor(a, b),
+        ThreeRegOp::Max => max(a, b),
+        ThreeRegOp::MaxU => max_u(a, b),
+        ThreeRegOp::Min => min(a, b),
+        ThreeRegOp::MinU => min_u(a, b),
     }
 }

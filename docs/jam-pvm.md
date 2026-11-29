@@ -44,6 +44,8 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::instr::decode` | `PVM.Program.decode` (all 13 formats) | `Refines.JamPvm.decode_spec` |
 | `jam_pvm::instr::reg_idx`, `Reg::index` | `PVM.regIdx` ($\min(12, x)$) | `Refines.JamPvm.reg_idx_spec`, `reg_index_spec`, `reg_idx_index` |
 | `jam_pvm::alu::<op>` (29 functions) | `PVM.Exec.threeRegAlu op`, the 64-bit rows of §A.5.13 | `Refines.JamPvmAlu.<op>_spec` (e.g. `add_64_spec`, `div_s_64_spec`, `mul_upper_s_s_spec`) |
+| `jam_pvm::alu::<op>` (12 functions) | `PVM.Exec.threeRegAlu op`, the 32-bit rows of §A.5.13 | `Refines.JamPvmAlu.<op>_spec` (e.g. `add_32_spec`, `div_s_32_spec`, `rot_r_32_spec`) |
+| `jam_pvm::alu::three_reg_alu` | `PVM.Exec.threeRegAlu` (all 41 rows) | `Refines.JamPvmAlu.three_reg_alu_spec` |
 | bridges | lossless | `Refines.JamPvm.reg_injective`, `instr_toLean_injective`, `argFormat_toLean_injective`, `byteArray_injective` |
 
 The PVM theorems (GP Appendix A) say the function returns without panicking and computes

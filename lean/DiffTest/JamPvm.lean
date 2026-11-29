@@ -11,7 +11,7 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "alu"]
+  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "alu", "alu3"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -95,6 +95,18 @@ def aluApply (op : String) (a b d : U64) : Option (Result U64) :=
   | "min_u" => some (jam_pvm.alu.min_u a b)
   | "cmov_iz" => some (jam_pvm.alu.cmov_iz a b d)
   | "cmov_nz" => some (jam_pvm.alu.cmov_nz a b d)
+  | "add_32" => some (jam_pvm.alu.add_32 a b)
+  | "sub_32" => some (jam_pvm.alu.sub_32 a b)
+  | "mul_32" => some (jam_pvm.alu.mul_32 a b)
+  | "div_u_32" => some (jam_pvm.alu.div_u_32 a b)
+  | "div_s_32" => some (jam_pvm.alu.div_s_32 a b)
+  | "rem_u_32" => some (jam_pvm.alu.rem_u_32 a b)
+  | "rem_s_32" => some (jam_pvm.alu.rem_s_32 a b)
+  | "shlo_l_32" => some (jam_pvm.alu.shlo_l_32 a b)
+  | "shlo_r_32" => some (jam_pvm.alu.shlo_r_32 a b)
+  | "shar_r_32" => some (jam_pvm.alu.shar_r_32 a b)
+  | "rot_l_32" => some (jam_pvm.alu.rot_l_32 a b)
+  | "rot_r_32" => some (jam_pvm.alu.rot_r_32 a b)
   | _ => none
 
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
@@ -124,6 +136,11 @@ def runCase (ws : List String) : Option Bool :=
   | ["alu", op, a, b, d, out] => do
     let u (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
     let r ← aluApply op (← u a) (← u b) (← u d)
+    pure ((okVal r).map (·.val) == out.toNat?)
+  | ["alu3", op, a, b, d, out] => do
+    let u (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
+    let o ← (okVal (jam_pvm.instr.three_reg_op_of ⟨BitVec.ofNat 8 (← op.toNat?)⟩)).join
+    let r := jam_pvm.alu.three_reg_alu o (← u a) (← u b) (← u d)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["decode", c, k, i, out] => do
     let r := jam_pvm.decode.decode (← codeOf c) (← maskOf k) (← usize i)
