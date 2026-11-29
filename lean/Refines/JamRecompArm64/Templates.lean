@@ -171,4 +171,80 @@ theorem emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usize)
 theorem charge_len_ok' (near : Bool) :
     ∃ n, templates.charge_len near = ok n ∧ n.val ≤ maxLen := charge_len_ok near
 
+/-! ### Stubs: the misc stubs followed by the memory slow path -/
+
+theorem emit_stubs_loop_spec (v w : alloc.vec.Vec encode.Inst) (k : Usize)
+    (hfit : v.length + (w.length - k.val) ≤ Usize.max) :
+    templates.emit_stubs_loop v w k ⦃ r => r.val = v.val ++ w.val.drop k.val ⦄ := by
+  unfold templates.emit_stubs_loop
+  dsimp only
+  split
+  · rw [alloc.vec.Vec.index_slice_index]
+    apply spec_bind (alloc.vec.Vec.index_usize_spec w k (by scalar_tac))
+    intro x hx
+    step with alloc.vec.Vec.push_spec v x (by scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    step with emit_stubs_loop_spec v1 w k1 (by scalar_tac) as ⟨r, hr⟩
+    have hlt : k.val < w.val.length := by scalar_tac
+    rw [hr, hv1, hk1, hx, List.drop_eq_getElem_cons hlt]
+    simp
+  · simp only [WP.spec_ok]
+    have : w.val.length ≤ k.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by w.length - k.val
+decreasing_by scalar_decr_tac
+
+/-- The stubs are the misc stubs followed by the memory slow path. -/
+theorem emit_stubs_spec (near : Bool) :
+    templates.emit_stubs near ⦃ xs => ∃ a b, templates.misc.emit_stubs near = ok a ∧
+      templates.mem.emit_slow near = ok b ∧ xs.val = a.val ++ b.val ∧
+      a.length ≤ maxLen ∧ b.length ≤ maxLen ⦄ := by
+  obtain ⟨n, hn, hnb⟩ := stubs_len_ok
+  obtain ⟨m, hm, hmb⟩ := mem_slow_len_ok
+  obtain ⟨a, ha, hal⟩ := spec_eq_ok (stubs_emit_len near n hn)
+  obtain ⟨b, hb, hbl⟩ := spec_eq_ok (mem_slow_emit_len near m hm)
+  unfold templates.emit_stubs
+  rw [ha, hb]
+  simp only [bind_ok]
+  have hU : 2 ^ 32 - 1 ≤ Usize.max := by scalar_tac
+  apply spec_mono (emit_stubs_loop_spec a b 0#usize (by
+    simp only [alloc.vec.Vec.length] at *; simp [maxLen] at *; omega))
+  intro r hr
+  refine ⟨a, b, rfl, rfl, by simpa using hr, ?_, ?_⟩ <;>
+    simp only [alloc.vec.Vec.length] at * <;> omega
+
+/-- The dispatcher's stub length is the misc stubs' plus the slow path's. -/
+theorem stubs_len_dispatch :
+    ∃ n a b, templates.misc.stubs_len = ok a ∧ templates.mem.slow_len = ok b ∧
+      templates.stubs_len = ok n ∧ n.val = a.val + b.val ∧ a.val ≤ maxLen ∧ b.val ≤ maxLen := by
+  obtain ⟨a, ha, hab⟩ := stubs_len_ok
+  obtain ⟨b, hb, hbb⟩ := mem_slow_len_ok
+  have hU : 2 ^ 32 - 1 ≤ Usize.max := by scalar_tac
+  have : templates.stubs_len ⦃ n => n.val = a.val + b.val ⦄ := by
+    unfold templates.stubs_len; rw [ha, hb]; simp only [bind_ok]
+    step as ⟨n, hn⟩
+    all_goals first | exact hn | (simp only [maxLen] at *; omega)
+  obtain ⟨n, hn, hnv⟩ := spec_eq_ok this
+  exact ⟨n, a, b, ha, hb, hn, hnv, hab, hbb⟩
+
+/-- The slow path starts right after the misc stubs; the other offsets are the misc ones. -/
+theorem stub_offsets_dispatch :
+    ∃ s a s', templates.misc.stub_offsets = ok s ∧ templates.misc.stubs_len = ok a ∧
+      templates.stub_offsets = ok s' ∧ s'.panic = s.panic ∧ s'.exit = s.exit ∧
+      s'.call = s.call ∧ s'.mem_slow.val = 4 * a.val := by
+  obtain ⟨s, hs⟩ := stub_offsets_ok
+  obtain ⟨a, ha, hab⟩ := stubs_len_ok
+  have hU : 2 ^ 32 - 1 ≤ U64.max := by scalar_tac
+  have : templates.stub_offsets ⦃ r => r.panic = s.panic ∧ r.exit = s.exit ∧
+      r.call = s.call ∧ r.mem_slow.val = 4 * a.val ⦄ := by
+    unfold templates.stub_offsets; rw [hs, ha]; simp only [bind_ok]
+    simp only [maxLen] at hab
+    step as ⟨c, hc⟩
+    step as ⟨d, hd⟩
+    rw [hd, hc, UScalar.cast_val_eq]
+    simp [UScalarTy.U64_numBits_eq]
+    omega
+  obtain ⟨r, hr, hp⟩ := spec_eq_ok this
+  exact ⟨s, a, r, hs, ha, hr, hp⟩
+
 end Refines.JamRecompArm64
