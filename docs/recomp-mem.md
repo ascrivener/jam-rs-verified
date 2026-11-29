@@ -99,8 +99,25 @@ and q = A mod 2^32, `InstrPost` reads (via `Spec.Pvm.exec_loadIndU32`, `memoryEx
 `finalState_*`): all of q … q+3 (mod 2^32) readable → at `entryL (next i)` with φ_a := ℰ⁻¹₄(μ[A..A+4)),
 ϱ and μ unchanged; else `AtExit (excResult i ϱ φ μ ((q + k) mod 2^32))` for the first unreadable k.
 
+**The frozen-form results** (lean-isa):
+- `Recomp.Arm64.Mem.mem_templateOKAsm` (MemOK.lean): `TemplateOKAsmOn B MemRows (emitMem slowEntry)`
+  for every backend `B`, where `MemRows ins := (accOf ins).isSome` (exactly jam-lean's 30 memory rows,
+  `accOf_isSome`). Hypotheses about the stub blob only: `hslow` (the slow entries meet `SlowPathOK`)
+  and `hin` (they are 4-aligned code addresses). `CallFits` is derived (`callFits_of_inCode`).
+- `Recomp.Arm64.Mem.Link.mem_templateOKOn` (MemLink.lean): **`TemplateOKOn arm64Backend MemRows`** for
+  the real backend (the Aeneas translation of `templates::emit` and the encoder), with `hslow`/`hin`
+  for `memSlowEntry L = slowEntryAt (codeBase + stubs.mem_slow)`. Proof: `emitInstr_mem` (the bytes
+  are the encodings of well-formed instructions that LNSym reads, through `lnsymOf`, as
+  `emitMem memSlowEntry c`; built from `emit_acc_link` and one link lemma per template part), then
+  `mem_templateOKAsm`. The near-call fact comes from the layout (`nearOK_of_inCode`).
+- `Recomp.Arm64.Mem.Link.emit_slow_link`: the Rust `emit_slow` is `slowStub pF eF`, and its two exit
+  branch fields satisfy `StubFacts.hP`/`hE`, given that the panic and exit stubs are in `B.cond`/`B`
+  range of words 54 and 58 (hypotheses `hP`, `hE` on the stub offsets).
+
 **What these do not prove**: anything about the stub's behaviour from states not set up as above;
-timing; that LNSym's LDR/STR match hardware (trusted, recompiler-core §4).
+timing; that LNSym's LDR/STR match hardware (trusted, recompiler-core §4). `hslow` and `hin` are
+not discharged here: that needs the stub blob's layout (`emit_stubs` places `emit_slow` at
+`stubs.mem_slow`, groups 2d/core) and the stub group's `PanicOK`/`ExitOK`.
 
 ## 5. Discrepancies and requests (for @parent)
 
@@ -159,34 +176,21 @@ template's control flow (two branches, a call and a return) and the slow path's 
 bit-vectors. Estimate (judgement): a generic fast-path lemma ~250 lines, then ~30 lines per row;
 the slow path ~500–800 lines; under 10 s of checking per template.
 
-## 7. Handoff note (2026-11-29, updated after merging main)
+## 7. Handoff note (2026-11-29, after the Refines link)
 
-**Where things stand** (branch `claude/recomp-mem` @ main + mine; no PR yet; merge queue: after #84):
-- lean-isa (kernel-only, no sorry, AxiomCheck 689):
-  - `memTemplateOK` (MemTemplate.lean), `slowPathOK_holds` (MemStub.lean);
-  - **`mem_templateOKAsm`** (MemOK.lean): 2a's `TemplateOKAsmOn B MemRows (emitMem slowEntry)`.
-    `MemRows ins := (accOf ins).isSome`. Hypotheses, both about the stub blob: `hslow` (the slow
-    entries meet `SlowPathOK`, from `slowPathOK_holds`/`StubFacts` at integration) and `hin` (the slow
-    entries are `InCode`). `CallFits` is derived (`callFits_of_inCode`).
-  - The far call is the encoder's `jump_far` form. The byte lemmas come from `PVMLemmas.Memory`.
-- Rust `templates/mem.rs` mirrors `memCode`/`slowStub`; tests 22/22.
-- `lean/Refines/JamRecompArm64/TemplatesMem.lean`: interface lengths. `Templates.lean` mem section
-  (approved) holds `mem_len_ok`, `mem_emit_len`, `mem_len_mono`, `mem_len_pos`, `mem_slow_len_ok`,
-  `mem_slow_emit_len`. lean/ AxiomCheck 2789.
-- near: Lean `emitMem` uses `decide (code.length ≤ 2^20)`, as 2c does and as compile.rs promises
-  (`near ⇔ code ≤ NEAR_LIMIT`). The core child (session_01FAPLsbvYSkCQEAkDxa8Kzj) was asked for that
-  invariant as a lemma. I told @parent I did not parametrize emitMem (it can overturn this).
+**Where things stand** (branch `claude/recomp-mem`; no PR yet; merge queue: after #84):
+- lean-isa (kernel-only, no sorry): `memTemplateOK`, `slowPathOK_holds`, `mem_templateOKAsm` (§4);
+  **`mem_templateOKOn`** (MemLink.lean): the real backend meets `TemplateOKOn arm64Backend MemRows`
+  given `hslow`/`hin`; **`emit_slow_link`**: Rust `emit_slow` = `slowStub`.
+- `lean/Refines/JamRecompArm64/TemplatesMem.lean`: interface lengths, plus value-level specs of the
+  helpers (`chunk`, `gpr`, `size_of`, `slow_index`, `acc_w`, `off19`, `off26`, `entry_width`, `chk`,
+  `imm*_offset`) that the link uses.
+- near: decided from the code size, as 2c and compile.rs do (accepted by @parent). The backend's
+  `ctxOf` sets `near := nearOf c.layout` (core child), so no extra lemma is needed.
 
 **Open items, in order:**
-1. Refines link: for `a = acc_of ins`, Rust `emit_acc a near at i ms` maps under
-   `RecompArm64.Encode.lnsymOf` (every emitted instruction WF) to `memCode near slowEntry at i (accOf ins')`,
-   where `ins'` is the PVM bridge image; likewise `emit_slow` ↦ `slowStub panicF exitF`. Then
-   `templateOKOn_of_asm` gives `TemplateOKOn B MemRows` for the real backend.
-2. Swap the local PanicOK/ExitOK (MemStub.lean) for 2d's StubSpec.lean once it merges.
-3. README "what's proved" row (cite `mem_templateOKAsm`, `slowPathOK_holds`, the TemplatesMem lemmas);
-   docs §4 statements.
-4. After #84 merges: merge main and take the core child's `mem_len_mono`/`mem_len_pos` placeholders'
-   names (mine already match), resolving the Templates.lean conflict. Open the PR with a Claims section
-   and message @parent.
-
-**Next step:** item 1.
+1. Swap the local PanicOK/ExitOK (MemStub.lean) for 2d's StubSpec.lean once it merges.
+2. After #84 merges: merge main (Templates.lean conflict: keep the core child's names), open the PR
+   with a Claims section, message @parent.
+3. Integration (not mine alone): discharge `hslow` (`slowPathOK_holds` + `StubFacts`, code from
+   `emit_slow_link` and the stub blob layout) and `hin`.

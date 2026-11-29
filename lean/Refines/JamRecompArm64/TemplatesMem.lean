@@ -12,8 +12,10 @@ What the compiler's proof needs from `templates.mem` (see `Templates.lean`), for
   `accLen a near` instructions, the sum of the parts' lengths, mirroring Lean `memCode`);
 * `slow_len_eq`, `emit_slow_spec`: the slow path is 59 instructions.
 
-These are lengths only. That the instructions are the ones of `Recomp.Arm64.Mem.memCode` /
-`slowStub` (whose correctness is proved in `lean-isa`) is not stated here.
+The helper specs also give values (`chunk`, `gpr`, `size_of`, `slow_index`, `acc_w`, `off19`,
+`off26`, `entry_width`, `chk`, `imm*_offset`). That the emitted instructions are the ones of
+`Recomp.Arm64.Mem.memCode` / `slowStub` needs LNSym, so it is proved in `lean-isa`
+(`RecompArm64/Templates/MemLink.lean`: `emit_acc_link`, `emit_slow_link`, `mem_templateOKOn`).
 -/
 
 namespace Refines.JamRecompArm64.Mem
@@ -223,14 +225,36 @@ theorem emit_acc_spec (a : templates.mem.Acc) (near : Bool) (at_ : U64) (i : U32
 
 /-! ### The slow path -/
 
-@[step] theorem off19_spec (fr t : U32) : templates.mem.off19 fr t ⦃ _ => True ⦄ := by
-  unfold templates.mem.off19; step* <;> scalar_tac
-@[step] theorem off26_spec (fr t : U32) : templates.mem.off26 fr t ⦃ _ => True ⦄ := by
-  unfold templates.mem.off26; step* <;> scalar_tac
-@[step] theorem imm19_offset_spec' (f t : U64) : encode.imm19_offset f t ⦃ _ => True ⦄ := by
-  obtain ⟨r, hr, -⟩ := Encode.imm19_offset_spec f t; rw [hr]; exact (spec_ok _).mpr trivial
-@[step] theorem imm26_offset_spec' (f t : U64) : encode.imm26_offset f t ⦃ _ => True ⦄ := by
-  obtain ⟨r, hr, -⟩ := Encode.imm26_offset_spec f t; rw [hr]; exact (spec_ok _).mpr trivial
+@[step] theorem off19_spec (fr t : U32) : templates.mem.off19 fr t ⦃ r =>
+    r.val = (t.val + 2 ^ 32 - fr.val) % 2 ^ 32 % 2 ^ 19 ⦄ := by
+  unfold templates.mem.off19; step*
+  have hs : UScalar.size UScalarTy.U32 = 2 ^ 32 := by simp [U32.size_eq]
+  have h1 : i1.val = i.val % 2 ^ 19 := by
+    rw [i1_post, UScalar.val_and, show (524287#u32).val = 2 ^ 19 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+  have h2 : i.val = (t.val + (2 ^ 32 - fr.val)) % 2 ^ 32 := by
+    rw [i_post, core.num.U32.wrapping_sub_val_eq, hs]
+  rw [r_post, h1, h2]; have : fr.val < 2 ^ 32 := by scalar_tac
+  omega
+@[step] theorem off26_spec (fr t : U32) : templates.mem.off26 fr t ⦃ r =>
+    r.val = (t.val + 2 ^ 32 - fr.val) % 2 ^ 32 % 2 ^ 26 ⦄ := by
+  unfold templates.mem.off26; step*
+  have hs : UScalar.size UScalarTy.U32 = 2 ^ 32 := by simp [U32.size_eq]
+  have h1 : i1.val = i.val % 2 ^ 26 := by
+    rw [i1_post, UScalar.val_and, show (67108863#u32).val = 2 ^ 26 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+  have h2 : i.val = (t.val + (2 ^ 32 - fr.val)) % 2 ^ 32 := by
+    rw [i_post, core.num.U32.wrapping_sub_val_eq, hs]
+  rw [r_post, h1, h2]; have : fr.val < 2 ^ 32 := by scalar_tac
+  omega
+@[step] theorem imm19_offset_spec' (f t : U64) : encode.imm19_offset f t ⦃ r =>
+    (r.isSome ↔ (t.bv - f.bv).toNat % 4 = 0 ∧ ((t.bv - f.bv).toNat + 2^20) % 2^64 < 2^21) ∧
+    ∀ i, r = some i → i.val < 2^19 ∧ f.bv + BitVec.signExtend 64 (i.bv.setWidth 19 ++ 0#2) = t.bv ⦄ := by
+  obtain ⟨r, hr, h⟩ := Encode.imm19_offset_spec f t; rw [hr]; exact (spec_ok _).mpr h
+@[step] theorem imm26_offset_spec' (f t : U64) : encode.imm26_offset f t ⦃ r =>
+    (r.isSome ↔ (t.bv - f.bv).toNat % 4 = 0 ∧ ((t.bv - f.bv).toNat + 2^27) % 2^64 < 2^28) ∧
+    ∀ i, r = some i → i.val < 2^26 ∧ f.bv + BitVec.signExtend 64 (i.bv.setWidth 26 ++ 0#2) = t.bv ⦄ := by
+  obtain ⟨r, hr, h⟩ := Encode.imm26_offset_spec f t; rw [hr]; exact (spec_ok _).mpr h
 
 theorem chk_spec (v : alloc.vec.Vec encode.Inst) (w : Bool) (src : encode.Gpr) (off : encode.Imm19)
     (h : v.val.length < 2 ^ 14) :
@@ -239,17 +263,39 @@ theorem chk_spec (v : alloc.vec.Vec encode.Inst) (w : Bool) (src : encode.Gpr) (
   cases w <;> simp only [Bool.false_eq_true, ↓reduceIte, templates.mem.lsr_imm, templates.mem.orr,
     templates.mem.ldst, templates.mem.cmp_imm, templates.mem.cbz_w, bind_ok] <;>
   step* <;> first | scalar_tac | (simp_all; scalar_tac) | simp_all
+/-- The instructions of `chk` (Lean `chkCode`-like: page permission of `src` into X17). -/
+def chkInsts (w : Bool) (src : encode.Gpr) (off : encode.Imm19) : List encode.Inst :=
+  [.LogicalReg .X .Orr false .Lsr src 12#u8 .R31 .X17,
+   .LdStReg .B .Ldr .X17 .Lsl false .X21 .X17] ++
+  (if w then [.AddSubImm .X true true false 2#u16 .X17 .R31, .BCond .Ne off]
+   else [.Cbz .W false off .X17])
+
+theorem chk_val_spec (v : alloc.vec.Vec encode.Inst) (w : Bool) (src : encode.Gpr) (off : encode.Imm19)
+    (h : v.val.length < 2 ^ 14) :
+    templates.mem.chk v w src off ⦃ r => r.val = v.val ++ chkInsts w src off ⦄ := by
+  unfold templates.mem.chk chkInsts
+  cases w <;> simp only [Bool.false_eq_true, ↓reduceIte, templates.mem.lsr_imm, templates.mem.orr,
+    templates.mem.ldst, templates.mem.cmp_imm, templates.mem.cbz_w, bind_ok] <;>
+  step* <;> first | scalar_tac | (simp_all [templates.mem.ZR, templates.mem.PERM_BASE]) | simp_all
 @[step] theorem chk_r_spec (v : alloc.vec.Vec encode.Inst) (src : encode.Gpr) (off : encode.Imm19)
     (h : v.val.length < 2 ^ 14) :
-    templates.mem.chk v false src off ⦃ r => r.val.length = v.val.length + 3 ⦄ :=
-  chk_spec v false src off h
+    templates.mem.chk v false src off ⦃ r => r.val.length = v.val.length + 3 ∧
+      r.val = v.val ++ chkInsts false src off ⦄ :=
+  spec_mono (chk_val_spec v false src off h) (fun r hr => ⟨by simp [hr, chkInsts], hr⟩)
 @[step] theorem chk_w_spec (v : alloc.vec.Vec encode.Inst) (src : encode.Gpr) (off : encode.Imm19)
     (h : v.val.length < 2 ^ 14) :
-    templates.mem.chk v true src off ⦃ r => r.val.length = v.val.length + 4 ⦄ :=
-  chk_spec v true src off h
+    templates.mem.chk v true src off ⦃ r => r.val.length = v.val.length + 4 ∧
+      r.val = v.val ++ chkInsts true src off ⦄ :=
+  spec_mono (chk_val_spec v true src off h) (fun r hr => ⟨by simp [hr, chkInsts], hr⟩)
 
-@[step] theorem entry_width_spec (j : U32) : templates.mem.entry_width j ⦃ _ => True ⦄ := by
-  unfold templates.mem.entry_width; step* <;> split_ifs <;> simp
+@[step] theorem entry_width_spec (j : U32) : templates.mem.entry_width j ⦃ r => r.val =
+    (if j.val % 4 = 0 then 1 else if j.val % 4 = 1 then 2 else if j.val % 4 = 2 then 4 else 8) ⦄ := by
+  unfold templates.mem.entry_width; step*
+  all_goals
+    have e : ∀ c : U32, (k = c ↔ k.val = c.val) :=
+      fun c => ⟨fun h => by rw [h], fun h => UScalar.eq_of_val_eq h⟩
+    simp only [e, k_post] at *
+    split_ifs <;> simp_all <;> omega
 
 theorem emit_slow_loop_spec (v : alloc.vec.Vec encode.Inst) (j : U32) (hj : j.val ≤ 8)
     (h : v.val.length + 2 * (8 - j.val) < 2 ^ 14) :

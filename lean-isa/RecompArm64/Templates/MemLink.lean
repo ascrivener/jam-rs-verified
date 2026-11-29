@@ -554,3 +554,112 @@ theorem mem_templateOKOn
   rw [length_flatMap_leBytes, List.length_map]; rw [← hm, List.length_map] at hk; omega
 
 end
+
+/-! ## The slow-path stub -/
+
+section stub
+
+theorem off19_toNat (f t : Nat) (hf : f < 2 ^ 32) (ht : t < 2 ^ 32) :
+    (off19 f t).toNat = (t + 2 ^ 32 - f) % 2 ^ 32 % 2 ^ 19 := by
+  simp only [off19, BitVec.toNat_ofInt]; omega
+
+theorem off26_toNat (f t : Nat) (hf : f < 2 ^ 32) (ht : t < 2 ^ 32) :
+    (off26 f t).toNat = (t + 2 ^ 32 - f) % 2 ^ 32 % 2 ^ 26 := by
+  simp only [off26, BitVec.toNat_ofInt]; omega
+
+theorem emit_slow_loop_link (v : alloc.vec.Vec encode.Inst) (j : U32) (hj : j.val ≤ 8)
+    (h : v.val.length + 2 * (8 - j.val) < 2 ^ 14) :
+    templates.mem.emit_slow_loop v j ⦃ r =>
+      Emits v r ((List.range' j.val (8 - j.val)).flatMap stubEntry) ⦄ := by
+  induction hk : 8 - j.val generalizing v j with
+  | zero =>
+    rw [templates.mem.emit_slow_loop]
+    have : ¬ j < 8#u32 := by scalar_tac
+    simp only [this, ↓reduceIte]
+    exact (spec_ok _).mpr ⟨[], by simp, by simp⟩
+  | succ k ih =>
+    rw [templates.mem.emit_slow_loop]
+    have : j < 8#u32 := by scalar_tac
+    simp only [this, ↓reduceIte, templates.mem.movw, templates.mem.b, bind_ok]
+    step*
+    split <;> step* <;> first | scalar_tac | (simp_all; scalar_tac) | skip
+    all_goals
+      rw [j1_post] at r_post
+      rw [List.range'_succ, List.flatMap_cons]
+      refine emits_trans ?_ r_post
+      simp only [Emits, v2_post, v1_post, List.append_assoc, List.cons_append, List.nil_append,
+        List.append_cancel_left_eq]
+      apply exists_wf
+      · have hj4 : j.val < 4 ∨ ¬ j.val < 4 := by omega
+        have hm : j.val % 4 = 0 ∨ j.val % 4 = 1 ∨ j.val % 4 = 2 ∨ j.val % 4 = 3 := by omega
+        simp only [toWf, List.attach_cons, List.attach_nil, List.map_cons, List.map_nil, lnsymOf,
+          stubEntry, movz, bImm, movBv, hwBv, sfBv, rb16, bitBv, List.cons.injEq, and_true]
+        refine ⟨?_, ?_⟩
+        · congr 3
+          apply BitVec.eq_of_toNat_eq
+          rcases hm with h' | h' | h' | h' <;> simp [h'] at n_post ⊢ <;> simp [n_post]
+        · congr 3
+          apply BitVec.eq_of_toNat_eq
+          rw [BitVec.toNat_ofNatLT, off26_toNat _ _ (by omega) (by split <;> omega), i3_post, i2_post,
+            i1_post]
+          by_cases hc : j.val < 4 <;> simp only [hc, ite_true, ite_false] <;>
+            first | omega | (exfalso; scalar_tac)
+      · simp [encode.Inst.WF]; scalar_tac
+
+set_option maxHeartbeats 4000000 in
+theorem emit_slow_link (near : Bool) (s : module.StubOffsets) (hs : templates.stub_offsets = ok s)
+    (hP : (s.panic.bv - (s.mem_slow.bv + 216#64)).toNat % 4 = 0 ∧
+      ((s.panic.bv - (s.mem_slow.bv + 216#64)).toNat + 2 ^ 20) % 2 ^ 64 < 2 ^ 21)
+    (hE : (s.exit.bv - (s.mem_slow.bv + 232#64)).toNat % 4 = 0 ∧
+      ((s.exit.bv - (s.mem_slow.bv + 232#64)).toNat + 2 ^ 27) % 2 ^ 64 < 2 ^ 28) :
+    templates.mem.emit_slow near ⦃ w => ∃ (pF : BitVec 19) (eF : BitVec 26),
+      Emits (alloc.vec.Vec.new encode.Inst) w (slowStub pF eF) ∧
+      BitVec.signExtend 64 (pF ++ 0#2) = s.panic.bv - (s.mem_slow.bv + 216#64) ∧
+      BitVec.signExtend 64 (eF ++ 0#2) = s.exit.bv - (s.mem_slow.bv + 232#64) ⦄ := by
+  unfold templates.mem.emit_slow
+  rw [hs, bind_ok]
+  step with emit_slow_loop_link (alloc.vec.Vec.new encode.Inst) 0#u32 (by simp) (by simp) as ⟨v, hv⟩
+  have lv : v.val.length = 16 := by rw [emits_len hv]; simp [stubEntry, List.range'_succ]
+  simp only [templates.mem.movw, templates.mem.add_imm, templates.mem.add_reg, templates.mem.ldst,
+    templates.mem.orr, templates.mem.lsr_imm, templates.mem.cbz_w, templates.mem.b,
+    templates.mem.cmp_imm, bind_ok]
+  step* <;> first | (simp_all [chkInsts]; scalar_tac) | (simp [*, chkInsts]; done) | skip
+  have hi31 : i31.bv = s.mem_slow.bv + 216#64 := by
+    rw [i31_post, core.num.U64.wrapping_add_bv_eq]; congr 1
+    apply BitVec.eq_of_toNat_eq; simp [i30_post]
+  obtain ⟨pi, rfl⟩ := Option.isSome_iff_exists.mp (o_post.mpr (by rw [hi31]; exact hP))
+  obtain ⟨hpi, hpe⟩ := o_post1 pi rfl
+  step* <;> first | (simp_all [chkInsts]; scalar_tac) | (simp [*, chkInsts]; scalar_tac) | skip
+  all_goals
+    have hi36 : i36.bv = s.mem_slow.bv + 232#64 := by
+      rw [i36_post, core.num.U64.wrapping_add_bv_eq]; congr 1
+      apply BitVec.eq_of_toNat_eq; simp [i35_post]
+    have hsome := o1_post.mpr (by rw [hi36]; exact hE)
+    obtain ⟨ei, hei_eq⟩ := Option.isSome_iff_exists.mp hsome
+    obtain ⟨hei, hee⟩ := o1_post1 ei hei_eq
+  all_goals first | (exfalso; subst_vars; simp at hei_eq; done) | skip
+  subst_vars
+  simp only [Option.some.injEq] at hei_eq
+  subst hei_eq
+  refine ⟨BitVec.ofNatLT pi.val hpi, BitVec.ofNatLT imm26.val hei, ?_, ?_, ?_⟩
+  · rw [slowStub, List.range_eq_range']; simp only [List.append_assoc]
+    refine emits_trans (by simpa using hv) ?_
+    simp only [Emits, *, chkInsts, List.append_assoc, List.cons_append, List.nil_append,
+      List.append_cancel_left_eq, Bool.false_eq_true, ite_true, ite_false]
+    apply exists_wf
+    · simp [toWf, lnsymOf, commonR, commonW, excCode, movz, movk, movBv, hwBv, sfBv, rb13, rb14,
+        rb15, rb16, rb17, rb20, rb21, rb30, rb31, imm6_zero, imm2_zero, imm19_zero, templates.mem.ZR,
+        templates.mem.LINK, templates.mem.MEM_BASE, templates.mem.PERM_BASE, addRegW, addImm,
+        addImmW, subImmW, cmpImm, logReg, logicBv, shiftBv, addShiftBv, orrShift, orrLsl, ldstReg,
+        ldstBv, sizeBv, extendBv, cbzW, cbnzW, bCond, condBv, bImm, retReg, brBv, bitBv, linkReg,
+        memBaseReg, permBaseReg]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq <;>
+        rw [BitVec.toNat_ofNatLT] <;>
+        first
+        | (rw [off19_toNat _ _ (by norm_num) (by norm_num)]; omega)
+        | (rw [off26_toNat _ _ (by norm_num) (by norm_num)]; omega)
+    · simp [encode.Inst.WF, imm6_zero]; scalar_tac
+  · rw [ofNatLT_val, ← hpe, hi31]; simp
+  · rw [ofNatLT_val, ← hee, hi36]; simp
+
+end stub
