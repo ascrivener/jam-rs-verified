@@ -19,7 +19,7 @@ A function compiled by rustc is a list of machine words at an entry address `e`.
 `Reaches s (Outcome …(f args))` also proves that `f args` is neither `div` nor any other effect,
 and that the machine run terminates.
 
-Kernel-only: no `bv_decide`, `native_decide` or `bv_check`.
+Kernel-only: no SAT-backed or kernel-skipping tactics (see CLAUDE.md, Axioms).
 -/
 
 namespace BinarySpike
