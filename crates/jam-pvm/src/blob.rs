@@ -242,3 +242,112 @@ pub fn deblob(p: &[u8], i: usize) -> Option<ProgramBuf> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A blob from its parts: E(|j|) ++ E_1(z) ++ E(|c|) ++ E_z(j) ++ c ++ k (k given as packed octets).
+    fn blob(jl: u64, z: u8, cl: u64, j: &[u8], c: &[u8], k: &[u8]) -> Vec<u8> {
+        let mut v = Vec::new();
+        encode_nat(jl, &mut v);
+        v.push(z);
+        encode_nat(cl, &mut v);
+        v.extend_from_slice(j);
+        v.extend_from_slice(c);
+        v.extend_from_slice(k);
+        v
+    }
+
+    #[test]
+    fn parse_valid() {
+        // Jump table of 2 entries, z = 2: [0x0201, 0x0403]; code [0, 1, 40]; mask 101 = 0b101.
+        let p = blob(2, 2, 3, &[1, 2, 3, 4], &[0, 1, 40], &[0b101]);
+        let b = parse(&p).expect("valid");
+        assert_eq!(b.jump_table, vec![0x0201, 0x0403]);
+        assert_eq!(b.code, vec![0, 1, 40]);
+        assert_eq!(b.mask, vec![true, false, true]);
+        // Empty program.
+        let b = parse(&blob(0, 0, 0, &[], &[], &[])).expect("empty");
+        assert!(b.code.is_empty() && b.mask.is_empty() && b.jump_table.is_empty());
+        // z = 4: a full 32-bit entry.
+        let b = parse(&blob(1, 4, 0, &[0xff, 0xff, 0xff, 0xff], &[], &[])).expect("z4");
+        assert_eq!(b.jump_table, vec![u32::MAX]);
+    }
+
+    #[test]
+    fn parse_rejects_bad_jump_length() {
+        assert!(parse(&[]).is_none()); // no E(|j|)
+        assert!(parse(&[0x80]).is_none()); // truncated E(|j|)
+        assert!(parse(&[0x80, 0x05, 0, 0]).is_none()); // non-canonical E(|j|)
+    }
+
+    #[test]
+    fn parse_rejects_too_many_entries() {
+        let mut p = Vec::new();
+        encode_nat((1 << 24) + 1, &mut p);
+        p.extend_from_slice(&[0, 0]);
+        assert!(parse(&p).is_none());
+        // Exactly 2^24 entries of z = 0 is fine as far as this check goes (and parses).
+        let mut q = Vec::new();
+        encode_nat(1 << 24, &mut q);
+        q.extend_from_slice(&[0, 0]);
+        assert!(parse(&q).is_some());
+    }
+
+    #[test]
+    fn parse_rejects_missing_z() {
+        assert!(parse(&[0]).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_z_above_4() {
+        assert!(parse(&blob(0, 5, 0, &[], &[], &[])).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_bad_code_length() {
+        assert!(parse(&[0, 0]).is_none()); // no E(|c|)
+        assert!(parse(&[0, 0, 0x80]).is_none()); // truncated E(|c|)
+    }
+
+    #[test]
+    fn parse_rejects_code_too_long() {
+        let mut p = vec![0, 0];
+        encode_nat((1 << 25) + 1, &mut p);
+        assert!(parse(&p).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_short_jump_table() {
+        assert!(parse(&blob(2, 2, 0, &[1, 2, 3], &[], &[])).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_short_code() {
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1], &[])).is_none());
+    }
+
+    #[test]
+    fn parse_rejects_mask_length() {
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[])).is_none()); // 0 octets, need 1
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[0, 0])).is_none()); // 2 octets, need 1
+    }
+
+    #[test]
+    fn parse_rejects_padding_bit() {
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[0b1000])).is_none()); // bit 3 is padding
+        assert!(parse(&blob(0, 0, 3, &[], &[0, 1, 2], &[0b0111])).is_some());
+    }
+
+    #[test]
+    fn v_inst_checks() {
+        let code = [0u8, 1, 255];
+        let mask = [true, false, true];
+        assert!(v_inst(&code, &mask, 0)); // trap, a start
+        assert!(!v_inst(&code, &mask, 1)); // not a start
+        assert!(!v_inst(&code, &mask, 2)); // 255 is not an opcode
+        assert!(!v_inst(&code, &mask, 3)); // out of range
+        assert!(!v_inst(&code, &mask[..2], 0)); // |k| != |c|
+    }
+}
