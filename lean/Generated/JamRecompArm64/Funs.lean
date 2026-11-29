@@ -755,7 +755,7 @@ def encode.Imm6.lit (v : Std.U8) : Result encode.Imm6 := do
   ok v
 
 /-- [jam_recomp_arm64::templates::misc::emit_stubs]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 161:0-215:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 161:0-216:1
     Visibility: public -/
 def templates.misc.emit_stubs
   (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
@@ -809,38 +809,38 @@ def templates.misc.emit_stubs
   let i21 ← templates.misc.ctx_word encode.LdStOp.Str 3#u16 encode.Gpr.X19
   let v22 ← alloc.vec.Vec.push v21 i21
   let i22 ← encode.Imm6.lit 2#u8
-  let i23 ← encode.Imm6.lit 63#u8
   let v23 ←
-    alloc.vec.Vec.push v22 (encode.Inst.Bitfield encode.Sf.X encode.BfOp.Ubfm
-      true i22 i23 encode.Gpr.X13 encode.Gpr.X14)
-  let i24 ← templates.misc.ctx_word encode.LdStOp.Str 4#u16 encode.Gpr.X14
-  let v24 ← alloc.vec.Vec.push v23 i24
-  let i25 ← templates.misc.ctx_word encode.LdStOp.Str 5#u16 encode.Gpr.X0
-  let v25 ← alloc.vec.Vec.push v24 i25
-  let i26 ← templates.misc.ctx_word encode.LdStOp.Str 6#u16 encode.Gpr.X1
-  let v26 ← alloc.vec.Vec.push v25 i26
-  let i27 ← templates.misc.ctx_word encode.LdStOp.Str 7#u16 encode.Gpr.X2
-  let v27 ← alloc.vec.Vec.push v26 i27
-  let i28 ← templates.misc.ctx_word encode.LdStOp.Str 8#u16 encode.Gpr.X3
-  let v28 ← alloc.vec.Vec.push v27 i28
-  let i29 ← templates.misc.ctx_word encode.LdStOp.Str 9#u16 encode.Gpr.X4
-  let v29 ← alloc.vec.Vec.push v28 i29
-  let i30 ← templates.misc.ctx_word encode.LdStOp.Str 10#u16 encode.Gpr.X5
-  let v30 ← alloc.vec.Vec.push v29 i30
-  let i31 ← templates.misc.ctx_word encode.LdStOp.Str 11#u16 encode.Gpr.X6
-  let v31 ← alloc.vec.Vec.push v30 i31
-  let i32 ← templates.misc.ctx_word encode.LdStOp.Str 12#u16 encode.Gpr.X7
-  let v32 ← alloc.vec.Vec.push v31 i32
-  let i33 ← templates.misc.ctx_word encode.LdStOp.Str 13#u16 encode.Gpr.X8
-  let v33 ← alloc.vec.Vec.push v32 i33
-  let i34 ← templates.misc.ctx_word encode.LdStOp.Str 14#u16 encode.Gpr.X9
-  let v34 ← alloc.vec.Vec.push v33 i34
-  let i35 ← templates.misc.ctx_word encode.LdStOp.Str 15#u16 encode.Gpr.X10
-  let v35 ← alloc.vec.Vec.push v34 i35
-  let i36 ← templates.misc.ctx_word encode.LdStOp.Str 16#u16 encode.Gpr.X11
-  let v36 ← alloc.vec.Vec.push v35 i36
-  let i37 ← templates.misc.ctx_word encode.LdStOp.Str 17#u16 encode.Gpr.X12
-  let v37 ← alloc.vec.Vec.push v36 i37
+    alloc.vec.Vec.push v22 (encode.Inst.LogicalReg encode.Sf.X
+      encode.LogicOp.Orr false encode.Shift.Lsr encode.Gpr.X13 i22
+      encode.Gpr.R31 encode.Gpr.X14)
+  let i23 ← templates.misc.ctx_word encode.LdStOp.Str 4#u16 encode.Gpr.X14
+  let v24 ← alloc.vec.Vec.push v23 i23
+  let i24 ← templates.misc.ctx_word encode.LdStOp.Str 5#u16 encode.Gpr.X0
+  let v25 ← alloc.vec.Vec.push v24 i24
+  let i25 ← templates.misc.ctx_word encode.LdStOp.Str 6#u16 encode.Gpr.X1
+  let v26 ← alloc.vec.Vec.push v25 i25
+  let i26 ← templates.misc.ctx_word encode.LdStOp.Str 7#u16 encode.Gpr.X2
+  let v27 ← alloc.vec.Vec.push v26 i26
+  let i27 ← templates.misc.ctx_word encode.LdStOp.Str 8#u16 encode.Gpr.X3
+  let v28 ← alloc.vec.Vec.push v27 i27
+  let i28 ← templates.misc.ctx_word encode.LdStOp.Str 9#u16 encode.Gpr.X4
+  let v29 ← alloc.vec.Vec.push v28 i28
+  let i29 ← templates.misc.ctx_word encode.LdStOp.Str 10#u16 encode.Gpr.X5
+  let v30 ← alloc.vec.Vec.push v29 i29
+  let i30 ← templates.misc.ctx_word encode.LdStOp.Str 11#u16 encode.Gpr.X6
+  let v31 ← alloc.vec.Vec.push v30 i30
+  let i31 ← templates.misc.ctx_word encode.LdStOp.Str 12#u16 encode.Gpr.X7
+  let v32 ← alloc.vec.Vec.push v31 i31
+  let i32 ← templates.misc.ctx_word encode.LdStOp.Str 13#u16 encode.Gpr.X8
+  let v33 ← alloc.vec.Vec.push v32 i32
+  let i33 ← templates.misc.ctx_word encode.LdStOp.Str 14#u16 encode.Gpr.X9
+  let v34 ← alloc.vec.Vec.push v33 i33
+  let i34 ← templates.misc.ctx_word encode.LdStOp.Str 15#u16 encode.Gpr.X10
+  let v35 ← alloc.vec.Vec.push v34 i34
+  let i35 ← templates.misc.ctx_word encode.LdStOp.Str 16#u16 encode.Gpr.X11
+  let v36 ← alloc.vec.Vec.push v35 i35
+  let i36 ← templates.misc.ctx_word encode.LdStOp.Str 17#u16 encode.Gpr.X12
+  let v37 ← alloc.vec.Vec.push v36 i36
   alloc.vec.Vec.push v37 (encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X24)
 
 /-- [jam_recomp_arm64::templates::mem::emit_slow]:

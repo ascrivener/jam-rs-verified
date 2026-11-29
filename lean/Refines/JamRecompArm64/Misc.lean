@@ -69,7 +69,7 @@ def panicList : List encode.Inst :=
 /-- The exit stub (offset 76). -/
 def exitList : List encode.Inst :=
   [ctxI .Str 0#u16 .X13, ctxI .Str 1#u16 .X14, ctxI .Str 2#u16 .X15, ctxI .Str 3#u16 .X19,
-   .Bitfield .X .Ubfm true 2#u8 63#u8 .X13 .X14, ctxI .Str 4#u16 .X14,
+   .LogicalReg .X .Orr false .Lsr .X13 2#u8 .R31 .X14, ctxI .Str 4#u16 .X14,
    ctxI .Str 5#u16 .X0, ctxI .Str 6#u16 .X1, ctxI .Str 7#u16 .X2, ctxI .Str 8#u16 .X3,
    ctxI .Str 9#u16 .X4, ctxI .Str 10#u16 .X5, ctxI .Str 11#u16 .X6, ctxI .Str 12#u16 .X7, ctxI .Str 13#u16 .X8,
    ctxI .Str 14#u16 .X9, ctxI .Str 15#u16 .X10, ctxI .Str 16#u16 .X11, ctxI .Str 17#u16 .X12,
@@ -82,7 +82,7 @@ theorem emit_stubs_eq (near : Bool) :
   refine ⟨by simp [stubsList, callList, panicList, exitList]; scalar_tac, ?_⟩
   simp (disch := decide) only [templates.misc.emit_stubs, ctx_word_eq, templates.misc.mov_wide,
     encode.Imm6.lit, massert, bind_ok]
-  simp only [show (2#u8 : Std.U8) < 64#u8 by decide, show (63#u8 : Std.U8) < 64#u8 by decide,
+  simp only [show (2#u8 : Std.U8) < 64#u8 by decide,
     ↓reduceIte, bind_ok]
   rw [new_from]
   simp (disch := simp) only [push_from, bind_ok, List.nil_append, List.cons_append]

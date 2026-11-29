@@ -12,7 +12,7 @@
 //!   entry the runtime wrote in word 18.
 //! - `panic` = 64: X13 := 2 (☇), X14 := 0, X15 := 0 (ı = 0), then falls into the exit stub.
 //! - `exit` = 76, the common exit: stores X13 (kind), X14 (payload), X15 (ı), X19 (ϱ),
-//!   ϱ̃ = kind >> 2 (1 exactly for F = 4 and ħ = 5) and φ into the context block, then `BR X24`
+//!   ϱ̃ = kind >> 2 (ORR with LSR #2; 1 exactly for F = 4 and ħ = 5) and φ into the context block, then `BR X24`
 //!   (the return address).
 //!
 //! **Charge sequence** for index ı and cost c (fixed length per `near`):
@@ -20,8 +20,8 @@
 //! `oog: X13 := 3 (∞) ; X14 := 0 ; X15 := ı ; jump exit`.
 
 use crate::encode::{
-    jump_far, AddShift, BfOp, BrOp, Cond, Gpr, Hw, Imm12, Imm19, Imm26, Imm6, Inst, LdStOp, MovOp,
-    Sf, Size,
+    jump_far, AddShift, BrOp, Cond, Gpr, Hw, Imm12, Imm19, Imm26, Imm6, Inst, LdStOp, LogicOp,
+    MovOp, Sf, Shift, Size,
 };
 use crate::module::{EmitCtx, StubOffsets};
 use jam_pvm::instr::Instr;
@@ -186,14 +186,15 @@ pub fn emit_stubs(_near: bool) -> Vec<Inst> {
     v.push(ctx_word(LdStOp::Str, 1, Gpr::X14));
     v.push(ctx_word(LdStOp::Str, 2, Gpr::X15));
     v.push(ctx_word(LdStOp::Str, 3, Gpr::X19));
-    // LSR X14, X13, #2 (UBFM X14, X13, #2, #63): ϱ̃ = 1 exactly for kinds 4 (F) and 5 (ħ)
-    v.push(Inst::Bitfield {
+    // ORR X14, XZR, X13, LSR #2: ϱ̃ = 1 exactly for kinds 4 (F) and 5 (ħ)
+    v.push(Inst::LogicalReg {
         sf: Sf::X,
-        op: BfOp::Ubfm,
-        n: true,
-        immr: Imm6::lit(2),
-        imms: Imm6::lit(63),
-        rn: Gpr::X13,
+        op: LogicOp::Orr,
+        invert: false,
+        shift: Shift::Lsr,
+        rm: Gpr::X13,
+        imm6: Imm6::lit(2),
+        rn: Gpr::R31,
         rd: Gpr::X14,
     });
     v.push(ctx_word(LdStOp::Str, 4, Gpr::X14));
