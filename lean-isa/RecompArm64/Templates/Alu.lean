@@ -14,6 +14,11 @@ open RecompilerCore
 
 /-! ## Instruction builders (LNSym's decoded forms) -/
 
+/-- The sign-extension tail: `MOVZ X14, #32; LSLV X13, X13, X14` then `ASRV Xd, X13, X14`. -/
+def sext32Tail (d : BitVec 5) : List ArmInst × ArmInst :=
+  ([movz scratch1 0 32#16, shiftV 0b001000#6 scratch0 scratch0 scratch1],
+    shiftV 0b001010#6 d scratch0 scratch1)
+
 /-- The template body for one ALU row (without the continuation). Empty for rows not yet
     covered (they are excluded by `AluRows`). -/
 def aluBody : PVM.Instr → List ArmInst
@@ -30,6 +35,18 @@ def aluBody : PVM.Instr → List ArmInst
   | .threeReg .shloR64 a b d => [shiftV 0b001001#6 (regMap d) (regMap a) (regMap b)]
   | .threeReg .rotR64 a b d => [shiftV 0b001011#6 (regMap d) (regMap a) (regMap b)]
   | .threeReg .sharR64 a b d => [shiftV 0b001010#6 (regMap d) (regMap a) (regMap b)]
+  | .threeReg .add32 a b d =>
+    (addReg scratch0 (regMap a) (regMap b) :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]
+  | .threeReg .sub32 a b d =>
+    (subReg scratch0 (regMap a) (regMap b) :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]
+  | .threeReg .mul32 a b d =>
+    (madd scratch0 (regMap a) (regMap b) xzr :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]
+  | .threeReg .shloL32 a b d => (shiftVW 0b001000#6 scratch0 (regMap a) (regMap b) ::
+    (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]
+  | .threeReg .shloR32 a b d => (shiftVW 0b001001#6 scratch0 (regMap a) (regMap b) ::
+    (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]
+  | .threeReg .rotR32 a b d => (shiftVW 0b001011#6 scratch0 (regMap a) (regMap b) ::
+    (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]
   | .threeReg .rotL64 a b d =>
     [subReg scratch0 xzr (regMap b)] ++ [shiftV 0b001011#6 (regMap d) (regMap a) scratch0]
   | .threeReg .cmovIz a b d => [cmpReg (regMap b) xzr] ++ [csel (regMap d) (regMap a) (regMap d) 0b0000#4]
@@ -230,6 +247,65 @@ theorem straight_one_scratch {s : ArmState} {a : BitVec 64} {x : ArmInst} {xs : 
   · rw [hx.2.1, hpc]
   · rw [hx.2.2, if_neg (fun e => by subst e; omega)]
   · rw [hx.2.2, if_pos rfl]
+
+/-- A scratch-register write extends a straight run that keeps non-scratch registers. -/
+theorem Straight.scratch {s s' : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : Straight s a m s') (hasm : AsmAt s a xs) (hm : m < xs.length)
+    (herr : read_err s = StateError.None) (hpc : read_pc s' = a + BitVec.ofNat 64 (4 * m))
+    (hk : KeepsNonScratch s s') {r : BitVec 5} (hr : 13 ≤ r.toNat ∧ r.toNat < 16) {v : BitVec 64}
+    (hx : RegWrite s' (exec_inst xs[m] s') r v) :
+    Straight s a (m + 1) (stepi s') ∧ read_pc (stepi s') = a + BitVec.ofNat 64 (4 * (m + 1)) ∧
+      KeepsNonScratch s (stepi s') ∧ read_gpr 64 r (stepi s') = v ∧
+      ∀ q, q ≠ r → read_gpr 64 q (stepi s') = read_gpr 64 q s' := by
+  have hs := h.next hasm hm herr hpc
+  rw [← hs] at hx
+  refine ⟨h.snoc hpc hx.1, by rw [hx.2.1, hpc, pc4], fun q hq => ?_, ?_, fun q hq => ?_⟩
+  · rw [hx.2.2, if_neg (fun e => by subst e; omega), hk q hq]
+  · rw [hx.2.2, if_pos rfl]
+  · rw [hx.2.2, if_neg hq]
+
+/-- A 32-bit row: `x1` computes a value into X13 from φ; the tail sign-extends its low 32 bits
+    into φ_d's register. -/
+theorem body_sext32 {x1 : ArmInst} {φ : PVM.Regs} {d : PVM.RegIdx} {u : UInt64} {v : BitVec 64}
+    (hx1 : ∀ s, RegsRel target s φ → RegWrite s (exec_inst x1 s) scratch0 v)
+    (hrow : BitVec.signExtend 64 (v.setWidth 32) = u.toBitVec) :
+    BodyOK ((x1 :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]) φ (φ.set d u) := by
+  refine bodyOK_seq _ _ fun s a0 hasm hpc herr hregs => ?_
+  obtain ⟨S1, P1, K1, G1⟩ := straight_one_scratch hasm hpc herr (by decide) (hx1 s hregs)
+  have h1 : (1 : Nat) < ((x1 :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]).length := by
+    simp [sext32Tail]
+  have h2 : (2 : Nat) < ((x1 :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]).length := by
+    simp [sext32Tail]
+  have i1 : ((x1 :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2])[1]'h1 =
+      movz scratch1 0 32#16 := rfl
+  have i2 : ((x1 :: (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2])[2]'h2 =
+      shiftV 0b001000#6 scratch0 scratch0 scratch1 := rfl
+  obtain ⟨S2, P2, K2, G2, O2⟩ := S1.scratch hasm h1 herr P1 K1 (r := scratch1) (by decide)
+    (i1 ▸ exec_movz_32 (target.isa.run 1 s))
+  have hw3 := exec_shiftV (stepi (target.isa.run 1 s)) 0b001000#6 scratch0 scratch0 scratch1
+    (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨S3, P3, K3, G3, O3⟩ := S2.scratch hasm h2 herr P2 K2 (r := scratch0) (by decide)
+    (i2 ▸ hw3)
+  have hrun : target.isa.run (x1 :: (sext32Tail (regMap d)).1).length s =
+      stepi (stepi (target.isa.run 1 s)) := by
+    simp only [sext32Tail, List.length_cons, List.length_nil]
+    show target.isa.run (1 + 1 + 1) s = _
+    rw [run_add, run_add]; rfl
+  rw [hrun]
+  refine ⟨S3, P3, K3, ?_⟩
+  have hw := exec_shiftV (stepi (stepi (target.isa.run 1 s))) 0b001010#6 (regMap d) scratch0 scratch1
+    (regMap_ne_31 d) (by decide) (by decide) (by decide)
+  have g14 : read_gpr 64 scratch1 (stepi (stepi (target.isa.run 1 s))) = 32#64 := by
+    rw [O3 _ (by decide), G2]
+  rw [G3, g14, O2 _ (by decide), G1] at hw
+  simp only [decode_shift, shift_reg, amount_toNat] at hw
+  have e1 : BitVec.extractLsb' 0 2 (0b001010#6) = 0b10#2 := by decide
+  have e2 : BitVec.extractLsb' 0 2 (0b001000#6) = 0b00#2 := by decide
+  simp only [e1, e2, show (32#64).toNat % 64 = 32 by decide] at hw
+  rw [G2] at hw
+  simp only [show (32#64).toNat % 64 = 32 by decide] at hw
+  rw [← hrow, ← sext_via_shifts]
+  exact hw
 
 /-- The template theorem for every three-register row whose body meets `BodyOK` with jam-lean's
     result. -/
@@ -565,12 +641,100 @@ theorem body_rotL64 : BodyOK ([subReg scratch0 xzr (regMap b)] ++
     ← rotateRight_neg]
   simpa [e] using hw
 
+theorem body_add32 : BodyOK ((addReg scratch0 (regMap a) (regMap b) :: (sext32Tail (regMap d)).1) ++
+    [(sext32Tail (regMap d)).2]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .add32 (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_sext32 (v := (φ.get a).toBitVec + (φ.get b).toBitVec)
+    (fun s hregs => by
+      have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+      have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      rw [← ha, ← hb, exec_addReg s _ _ _ (by decide) (regMap_ne_31 a) (regMap_ne_31 b)]
+      exact regWrite_regStep _ _ _)
+    (by rw [Spec.Pvm.row_add32_bv]; congr 1; apply BitVec.eq_of_toNat_eq; simp)
+
+theorem body_sub32 : BodyOK ((subReg scratch0 (regMap a) (regMap b) :: (sext32Tail (regMap d)).1) ++
+    [(sext32Tail (regMap d)).2]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .sub32 (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_sext32 (v := (φ.get a).toBitVec - (φ.get b).toBitVec)
+    (fun s hregs => by
+      have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+      have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      rw [← ha, ← hb]; exact exec_subReg s _ _ _ (by decide) (regMap_ne_31 a) (regMap_ne_31 b))
+    (by rw [Spec.Pvm.row_sub32_bv]; congr 1; apply BitVec.eq_of_toNat_eq
+        have hb : (φ.get b).toNat < 18446744073709551616 := (φ.get b).toNat_lt_size
+        simp [BitVec.toNat_sub]; omega)
+
+theorem body_mul32 : BodyOK ((madd scratch0 (regMap a) (regMap b) xzr :: (sext32Tail (regMap d)).1) ++
+    [(sext32Tail (regMap d)).2]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .mul32 (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_sext32 (v := (φ.get a).toBitVec * (φ.get b).toBitVec)
+    (fun s hregs => by
+      have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+      have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      have h := exec_madd s scratch0 (regMap a) (regMap b) xzr (by decide) (regMap_ne_31 a)
+        (regMap_ne_31 b)
+      have hz : read_gpr_zr 64 xzr s = 0#64 := by simp [read_gpr_zr, xzr]
+      rw [hz, BitVec.zero_add, ha, hb] at h
+      exact h)
+    (by rw [Spec.Pvm.row_mul32_bv]; congr 1; apply BitVec.eq_of_toNat_eq; simp [Nat.mul_mod])
+
+theorem body_shiftW (op : PVM.ThreeRegOp) (opcode : BitVec 6)
+    (hop : opcode = 0b001000#6 ∨ opcode = 0b001001#6 ∨ opcode = 0b001010#6 ∨ opcode = 0b001011#6)
+    (hrow : ∀ x y z : UInt64,
+      (UInt64.ofNat (PVM.Exec.threeRegAlu op x.toNat y.toNat z.toNat)).toBitVec =
+        BitVec.signExtend 64 (shift_reg (x.toBitVec.setWidth 32) (decode_shift (opcode.extractLsb' 0 2))
+          (BitVec.ofInt 6 ((y.toBitVec.setWidth 32).toInt % (32 : Nat))))) :
+    BodyOK ((shiftVW opcode scratch0 (regMap a) (regMap b) :: (sext32Tail (regMap d)).1) ++
+      [(sext32Tail (regMap d)).2]) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu op (φ.get a).toNat (φ.get b).toNat
+        (φ.get d).toNat))) :=
+  body_sext32 (v := BitVec.setWidth 64 (shift_reg ((φ.get a).toBitVec.setWidth 32)
+      (decode_shift (opcode.extractLsb' 0 2))
+      (BitVec.ofInt 6 (((φ.get b).toBitVec.setWidth 32).toInt % (32 : Nat)))))
+    (fun s hregs => by
+      have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+      have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      rw [← ha, ← hb]
+      exact exec_shiftVW s opcode _ _ _ (by decide) (regMap_ne_31 a) (regMap_ne_31 b) hop)
+    (by rw [setWidth_setWidth_32, hrow])
+
+theorem body_shloL32 : BodyOK ((shiftVW 0b001000#6 scratch0 (regMap a) (regMap b) ::
+    (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .shloL32 (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_shiftW a b d φ .shloL32 _ (by decide) fun x y z => by
+    rw [Spec.Pvm.row_shloL32_bv]
+    simp only [decode_shift, shift_reg, amount32_toNat]
+    congr 2; simp
+
+theorem body_shloR32 : BodyOK ((shiftVW 0b001001#6 scratch0 (regMap a) (regMap b) ::
+    (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .shloR32 (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_shiftW a b d φ .shloR32 _ (by decide) fun x y z => by
+    rw [Spec.Pvm.row_shloR32_bv]
+    simp only [decode_shift, shift_reg, amount32_toNat]
+    congr 2; simp
+
+theorem body_rotR32 : BodyOK ((shiftVW 0b001011#6 scratch0 (regMap a) (regMap b) ::
+    (sext32Tail (regMap d)).1) ++ [(sext32Tail (regMap d)).2]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .rotR32 (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_shiftW a b d φ .rotR32 _ (by decide) fun x y z => by
+    rw [Spec.Pvm.row_rotR32_bv]
+    simp only [decode_shift, shift_reg, amount32_toNat]
+    congr 2; simp
+
 end rows
 
 /-- The three-register rows covered so far. -/
 def threeRegCovered : List PVM.ThreeRegOp :=
   [.add64, .sub64, .mul64, .and, .andInv, .or, .orInv, .xor, .xnor, .shloL64, .shloR64, .rotR64,
-    .cmovIz, .cmovNz, .setLtU, .setLtS, .maxU, .minU, .max, .min, .sharR64, .rotL64]
+    .cmovIz, .cmovNz, .setLtU, .setLtS, .maxU, .minU, .max, .min, .sharR64, .rotL64,
+    .add32, .sub32, .mul32, .shloL32, .shloR32, .rotR32]
 
 /-- The rows covered so far. -/
 def AluRows (ins : PVM.Instr) : Prop :=
@@ -592,7 +756,7 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
   simp only [threeRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
   have go := fun hne hbody => threeReg_template op hne hbody a b d hins hctx hasm hat hexit
   rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact go (fun _ _ _ => by simp [aluBody]) body_add64
   · exact go (fun _ _ _ => by simp [aluBody]) body_sub64
   · exact go (fun _ _ _ => by simp [aluBody]) body_mul64
@@ -615,5 +779,11 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
   · exact go (fun _ _ _ => by simp [aluBody]) body_min
   · exact go (fun _ _ _ => by simp [aluBody]) body_sharR64
   · exact go (fun _ _ _ => by simp [aluBody]) body_rotL64
+  · exact go (fun _ _ _ => by simp [aluBody]) body_add32
+  · exact go (fun _ _ _ => by simp [aluBody]) body_sub32
+  · exact go (fun _ _ _ => by simp [aluBody]) body_mul32
+  · exact go (fun _ _ _ => by simp [aluBody]) body_shloL32
+  · exact go (fun _ _ _ => by simp [aluBody]) body_shloR32
+  · exact go (fun _ _ _ => by simp [aluBody]) body_rotR32
 
 end Recomp.Arm64

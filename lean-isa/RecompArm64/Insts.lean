@@ -162,6 +162,61 @@ theorem rotateRight_neg (x y : BitVec 64) :
     · rw [if_neg (by omega), if_neg h1]
       rw [show 64 - (64 - n) = n by omega]
 
+/-! ## 32-bit forms and sign extension -/
+
+theorem sext_via_shifts (v : BitVec 64) :
+    (v <<< 32).sshiftRight 32 = BitVec.signExtend 64 (v.setWidth 32) := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [BitVec.getLsbD_sshiftRight, BitVec.getLsbD_signExtend]
+  by_cases h : i < 32
+  · simp [hi, h, BitVec.getLsbD_shiftLeft, show 32 + i < 64 by omega, show ¬ 64 ≤ i by omega,
+      show 32 + i - 32 = i by omega]
+  · simp [hi, h, BitVec.getLsbD_shiftLeft, BitVec.msb_eq_getLsbD_last, show ¬ 64 ≤ i by omega,
+      show ¬ 32 + i < 64 by omega, BitVec.getMsbD]
+
+/-- `MOVZ X14, #32`. -/
+theorem exec_movz_32 (s : ArmState) :
+    RegWrite s (exec_inst (movz scratch1 0 32#16) s) scratch1 32#64 := by
+  have h := exec_movz s scratch1 (by decide) 0 32#16
+  have hv : BitVec.partInstall ((0 : BitVec 2) ++ 0b0000#4).toNat 16 32#16 0#64 = 32#64 := by decide
+  rw [hv] at h
+  rw [h]
+  refine ⟨(Frame.write_gpr _ _ _).trans (Frame.write_pc _ _), ?_, fun q => ?_⟩
+  · rw [read_pc_write_pc]
+  · rw [read_gpr_write_pc, read_gpr_write_gpr]
+
+theorem read_gpr32 (s : ArmState) (n : BitVec 5) : read_gpr 32 n s = (read_gpr 64 n s).setWidth 32 := by
+  simp [read_gpr]
+
+def shiftVW (opcode : BitVec 6) (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_two_source { sf := 0#1, S := 0#1, Rm := m, opcode := opcode, Rn := n, Rd := d })
+
+theorem amount32_toNat (y : BitVec 32) :
+    (BitVec.ofInt 6 (y.toInt % (32 : Nat))).toNat = y.toNat % 32 := by
+  rw [BitVec.toNat_ofInt, BitVec.toInt_eq_toNat_cond]
+  have := y.isLt
+  split <;> omega
+
+theorem exec_shiftVW (s : ArmState) (opcode : BitVec 6) (d n m : BitVec 5) (hd : d ≠ 31#5)
+    (hn : n ≠ 31#5) (hm : m ≠ 31#5)
+    (hop : opcode = 0b001000#6 ∨ opcode = 0b001001#6 ∨ opcode = 0b001010#6 ∨ opcode = 0b001011#6) :
+    RegWrite s (exec_inst (shiftVW opcode d n m) s) d
+      (BitVec.setWidth 64 (shift_reg ((read_gpr 64 n s).setWidth 32) (decode_shift (opcode.extractLsb' 0 2))
+        (BitVec.ofInt 6 (((read_gpr 64 m s).setWidth 32).toInt % (32 : Nat))))) := by
+  have : exec_inst (shiftVW opcode d n m) s = write_pc (read_pc (write_gpr 64 d
+      (BitVec.setWidth 64 (shift_reg ((read_gpr 64 n s).setWidth 32) (decode_shift (opcode.extractLsb' 0 2))
+        (BitVec.ofInt 6 (((read_gpr 64 m s).setWidth 32).toInt % (32 : Nat))))) s) + 4#64)
+      (write_gpr 64 d (BitVec.setWidth 64 (shift_reg ((read_gpr 64 n s).setWidth 32)
+        (decode_shift (opcode.extractLsb' 0 2))
+        (BitVec.ofInt 6 (((read_gpr 64 m s).setWidth 32).toInt % (32 : Nat))))) s) := by
+    rcases hop with rfl | rfl | rfl | rfl <;>
+    simp [shiftVW, exec_inst, DPR.exec_data_processing_two_source, DPR.exec_data_processing_shift,
+      read_gpr_zr, write_gpr_zr, hd, hn, hm, write_gpr, read_gpr32]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem setWidth_setWidth_32 (r : BitVec 32) : (BitVec.setWidth 64 r).setWidth 32 = r := by
+  apply BitVec.eq_of_toNat_eq; simp
+
 /-! ## Flags -/
 
 /-- `s'` is `s` with the flags set from `p` and the pc advanced by 4; registers, memory, code
