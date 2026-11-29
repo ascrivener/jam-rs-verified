@@ -509,3 +509,12 @@ instead of 14 asm instructions, but it costs about a week and makes `exitAddr` a
 - Never `simp` a term containing `List.ofFn (n := 2^32)`: it unrolls. Use generic lemmas over `n`.
 - Use `Aeneas.Std.uncurry` to reduce `let (a, b) := …` matches.
 - `step … as ⟨res, …⟩` then `obtain ⟨…⟩ := res` for tuple results.
+
+**Ψ_M trusted clause: APPROVED by @parent (2026-11-29, ~21:44).**
+- **D1:** the djump table is a third Rust-owned buffer (`Vec<u64>`), passed to `Call::call(mem, ctx, dj)`. The proved Rust fills it from `pl.djump` (`place_spec`). `BufsAt` gains `djump words = buffer`, and `NativeCall'` gains the premise `dj = L.djumpTable`. #122's proofs carry over mechanically.
+- `NativeCallAt T L inst P` is state-indexed: from `c` with `P c`, a call behaves as the model and the new state is in `P` again.
+- `NativeRuntime' T rtI`, for all `c`, `code` and `m` with `(moduleOf m).code = code`: `install c code ⦃ (b, c') => LayoutDisjoint ∧ ExitOutsideCode (place (moduleOf m) (basesOf b)) ∧ ∃ P, P c' ∧ NativeCallAt T (place …) rtI.toCall P ⦄`. The Rust still runs `place`; the clause only rules out that branch.
+- The corollary `nativeCallAt_of_nativeCall'` uses `P := fun _ => True`.
+- The README row wording is as sent to @parent: "the OS maps the runtime's regions disjointly (mmap non-overlap)".
+- **Witness condition:** `modelRuntime` must hold for **all** `m`, so use size-dependent bases computed from `code.length` and the djump count. If no bases fit every `m`, add a size premise to `NativeRuntime'`'s `∀ m` (e.g. `code.length < 2^40`; this weakens it), discharge it in `psi_m_native` from deblob's bound, list it in the README row, and tell @parent which route was taken.
+- One PR for all of it, queued after #125 (Invoke). Compact first.
