@@ -25,5 +25,6 @@ import RecompArm64.Templates.ControlRun
 import RecompArm64.Templates.ControlRows
 import RecompArm64.Templates.ControlDjump
 import RecompArm64.Templates.ControlOK
+import RecompArm64.Templates.ControlRust
 import RecompArm64.EndToEnd
 import RecompArm64.Templates.MiscEndToEnd

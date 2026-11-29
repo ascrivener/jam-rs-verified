@@ -142,53 +142,22 @@ is a fact about the compiler's layout, collected in `ControlCtxOK`.
 | `branch` from its taken-case resolution | `Spec.Recomp.branch_of_cont`, `Spec.Recomp.branch_of_panic` |
 | `B`/`B.cond` land exactly between 4-aligned code addresses of a ≤ 1 MiB code; the far form reaches any address | `bField_ok`, `condField_ok`, `jumpTo_run` |
 | The ten conditions after `CMP` | `cond_of_cmp` |
+| **The real backend meets `TemplateOK` on the control rows**, given `hstub` (the stub blob's panic and exit stubs meet `PanicOK`/`ExitOK` and are 4-aligned code addresses) | `Recomp.Arm64.ControlRust.control_templateOKOn` |
+| The Aeneas `templates.control.emit` returns well-formed instructions decoding to the template over code offsets (`ctlOff`), for every control row | `Recomp.Arm64.ControlRust.emit_ln` (helpers `b_to_ln` … `emit_djump_ln`) |
+| On the backend's context `ctxOf c`, the offset template is `emitControl` | `Recomp.Arm64.ControlRust.ctlOff_eq` |
+| Every decoded control row has a Rust preimage (offsets fit `i128`) | `Recomp.Arm64.ControlRust.ctrl_preimage`, `offsetAt_bound` |
 
-**Not yet proved**: that the Rust `control.rs` (via Aeneas) emits exactly `emitControl` (the
-`hemit` premise of `templateOKOn_of_asm`); that the stubs meet `PanicOK`/`ExitOK` (2d).
+The far jump is the encoder's `jump_far`, decoded instruction by instruction to `jumpFar` (`jump_to_ln`,
+from `jump_far_spec`); its execution is `jumpTo_run`, so `jump_far_steps` is not needed here.
 
-## 7. Handoff (2026-11-29, for after compaction)
+**Not yet proved**: that the stubs meet `PanicOK`/`ExitOK` (2d, #88); the core child discharges
+`hstub` from it in the end-to-end assembly.
 
-**Branch:** `claude/recomp-control-v2` (the PR comes from here; `claude/recomp-control` is stale and stays
-as it is). Head 0df06ef.
+## 7. Handoff (2026-11-29, after #87)
 
-**Where things stand**
-- `Recomp.Arm64.Control.controlTemplateOK` (lean-isa/RecompArm64/Templates/ControlOK.lean) is proved for
-  every control row, against #76's `TemplateOK`. AxiomCheck (lean-isa) passes: 609 theorems, std axioms only.
-  Files: `Stubs.lean` (PanicOK/ExitOK/exitCharged), `Templates/Control{,Steps,Run,Rows,Djump,OK}.lean`,
-  `lean/Spec/Recomp/Control.lean`.
-- Rust `crates/jam-recomp-arm64/src/templates/control.rs` and `control/tests.rs` (11 tests) are done. It uses
-  the encoder's `jump_far`, and rows outside the group get one NOP. `lean/Generated` is regenerated with the
-  pinned Aeneas (tools/bin holds it locally; `scripts/extract.sh`).
-- `lean/Refines/JamRecompArm64/Templates.lean`, `section control`: `control_len_ok`, `control_emit_len`,
-  `control_len_mono`, `control_len_pos` are proved (`ControlLen.len_spec`, `emit_spec`; about 50 s each).
-- At handoff time a full `lean/` + `lean-isa/` build and AxiomCheck had been started but its result had not
-  been read yet. Rerun them.
-
-**Open items, in order**
-1. Rebase onto main: #77 (2a) merged as e08ed34, and #80 merged as 736cbb1.
-   - Drop the TEMP commit bbbe6d8, which patched 2a's Target.lean.
-   - #80: `Fixed` gains `gpr exitReg = L.exitAddr` (exitReg = X24). Update `inv_frame`/`inv_set` (ControlRun),
-     which use 2a's `fixed_frame`. Check that 2a's version now covers X24. Templates never write X24, and
-     `Kept` must include X24.
-   - #80 also changes `Called` and `ChargeTemplateOK`; neither is used by 2c.
-   - 2a's final Step.lean has no `bImm`/`bField`/`exec_bImm`; 2c defines them in Control.lean/ControlSteps.lean.
-     If 2a's merged version reintroduces them, deduplicate.
-2. Rerun the full builds and AxiomCheck (lean and lean-isa) and the crate tests, then open the PR from -v2
-   with the template's Claims section. Merge with the compiler child's `claude/recomp-compile-spec-v2`: both
-   touch Templates.lean's control section, and mine (real proofs) is the one to keep.
-3. Switch Stubs.lean to the shared file once 2d (session_01FAPLseMRTQZhGfGebAv2R8, claude/recomp-misc)
-   publishes it. The contract is identical; 2b agreed to it.
-4. The byte-level link (`hemit` for `templateOKOn_of_asm`): the Aeneas `control.emit`, encoded, equals
-   `emitControl` under `lnsymOf`, with `Ctx` absolute addresses mapped to `EmitCtx` offsets. This includes
-   bridging `jump_far_steps` (approved to do here).
-5. README what's-proved row and preconditions (PanicOK, ExitOK, ControlCtxOK) in the PR.
-
-**Decisions** (all @parent, 2026-11-29)
-- The statements are approved.
-- C-a…C-g are approved as recommended and applied in #76/#78.
-- The exit contract derives ϱ̃ from the status.
-- The far form is jump_far everywhere.
-- The PR comes from -v2.
-- The jump_far_steps bridge is deferred to the hemit step.
-
-**Next step:** item 1.
+- #87 merged: the assembly-level theorem, `control.rs` and its length lemmas.
+- Branch `claude/recomp-control-hemit`: `lean-isa/RecompArm64/Templates/ControlRust.lean` proves
+  `control_templateOKOn` (statement approved by @parent; piece 5's #91 consumes it as
+  `TemplateOKOn arm64Backend (fun ins => Spec.Recomp.isCtrl ins = true)`, definitionally equal).
+- Open: when #88 lands, replace `RecompArm64/Stubs.lean` by 2d's `StubSpec.lean` (same definitions,
+  namespace `Recomp.Arm64`).
