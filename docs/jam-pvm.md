@@ -59,6 +59,9 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::control::follows_terminator` | `PVM.Program.followsTerminator` | `Refines.JamPvm.follows_terminator_spec` |
 | `jam_pvm::control::is_block_start`, `is_block_start_int` | `PVM.Program.isBlockStart`, `isBlockStartInt` ($\varpi$) | `Refines.JamPvm.is_block_start_spec`, `is_block_start_int_spec` |
 | `jam_pvm::control::block_start_of` | `PVM.Program.blockStartOf` ($\mathfrak{L}$) | `Refines.JamPvm.block_start_of_spec` |
+| `jam_pvm::exec::exec_reg` | `PVM.Program.exec` on every row with `isMemRow = false` (status via `statusOf`, pc, registers via `regsOf`, for every μ) | `Refines.JamPvm.exec_reg_spec` |
+| `jam_pvm::exec::reg_imm_branch_cond`, `two_reg_branch_cond` | `PVM.Exec.regImmBranchCond`, `twoRegBranchCond` | `Refines.JamPvm.reg_imm_branch_cond_spec`, `two_reg_branch_cond_spec` |
+| (jam-lean only) | non-memory rows leave μ unchanged, $\mathbf{r} = \mathbf{w} = []$ | `Spec.Pvm.exec_nonmem_frame`, `memoryException_nil` |
 | `jam_pvm::control::sjump`, `branch`, `djump` | `PVM.Program.sjump`, `branch`, `djump` (status through `statusOf`, pc as `Nat`) | `Refines.JamPvm.sjump_spec`, `branch_spec`, `djump_spec` |
 | bridges | lossless | `Refines.JamPvm.reg_injective`, `instr_toLean_injective`, `argFormat_toLean_injective`, `byteArray_injective` |
 | `memory::Memory::empty` | `PVM.Memory.empty` | `Refines.JamPvm.empty_spec` |
@@ -121,13 +124,21 @@ jam-lean's simulation invariant `Sim.Inv` (preserved by `Sim.transition_spec`, c
 |---|---|---|
 | `P.code = Bridge.Pvm.byteArray code`, `P.mask = mask.val.toArray` (`hc`, `hk`) | every `Refines.JamPvm` theorem over program data | not hypotheses to discharge: they name the jam-lean `Program` whose $\mathbf{c}$ and $\mathbf{k}$ the Rust slices hold (`byteArray` is injective, `Refines.JamPvm.byteArray_injective`). The proved deblob, later, will produce `P` from a blob |
 | `n ≤ 8`, `off + n ≤ usize::MAX` | `Refines.JamPvm.read_le_spec`, `imm_at_spec`, `offset_at_spec` | inside `Refines.JamPvm.decode_spec`, whose calls use `n ≤ 8` and offsets `≤ 11`; `decode_spec` itself has only `hc`, `hk` |
-| `hc : prog.code.length + 25 ≤ usize::MAX` | `Refines.JamPvm.follows_terminator_spec`, `is_block_start_spec`, `is_block_start_int_spec`, `block_start_of_spec`, `sjump_spec`, `branch_spec`, `djump_spec` | **discharged at Ψ (deblob bound + h64)**: deblob gives $|\mathbf{c}| \le \mathsf{Z}_C$, and the platform fact `h64 : 2^32 < usize::MAX` covers it. Needed so `m + 1 + skip(m)` cannot overflow for `m < |c|` |
-| `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvm.next_spec`, `branch_spec` | **discharged at Ψ (deblob bound + h64)**: Ψ calls them at `i < |c|` |
+| `hc : prog.code.length + 25 ≤ usize::MAX` | `Refines.JamPvm.follows_terminator_spec`, `is_block_start_spec`, `is_block_start_int_spec`, `block_start_of_spec`, `sjump_spec`, `branch_spec`, `djump_spec`, `exec_reg_spec` | **discharged at Ψ (deblob bound + h64)**: deblob gives $|\mathbf{c}| \le \mathsf{Z}_C$, and the platform fact `h64 : 2^32 < usize::MAX` covers it. Needed so `m + 1 + skip(m)` cannot overflow for `m < |c|` |
+| `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvm.next_spec`, `branch_spec`, `exec_reg_spec` | **discharged at Ψ (deblob bound + h64)**: Ψ calls them at `i < |c|` |
+| `hm : Spec.Pvm.isMemRow (Instr.toLean ins) = false` | `Refines.JamPvm.exec_reg_spec` | **discharged in Ψ₁**: it runs `exec_reg` only when `exec_mem::is_mem_instr` is false (`Refines.JamPvmExecMem.exec_mem_rows`) |
 
 **Control flow.** The `control` theorems state that the function returns `ok` and equals jam-lean's
 function, under `hc` (and `hi`), for every program. `sjump_spec`, `branch_spec` and `djump_spec`
 state the pair componentwise: `statusOf r.1 = (P.f …).1 ∧ r.2.val = (P.f …).2`. They do not prove
 anything about Ψ₁ or Ψ (the step and run loop), which come later.
+
+**Execution.** `exec_reg_spec` (hypotheses `hc`, `hi`, and `hm`: the instruction is not one of
+the 30 memory rows) states that `exec_reg` returns `ok` with jam-lean's status, next index and
+registers, for every memory μ: these rows do not read memory. `Spec.Pvm.exec_nonmem_frame` adds that
+jam-lean's result keeps μ and reads and writes nothing, so $\varepsilon^\mu = \blacktriangleright$
+(`memoryException_nil`). On a memory row `exec_reg` returns (☇, ı, φ), which Ψ₁ never uses (it
+dispatches those rows to `exec_mem`). Not proved here: gas, the charged flag, Ψ₁, Ψ.
 
 **ALU.** Each `Refines.JamPvmAlu.<op>_spec` has no hypotheses: for all `a b d : U64`, the function
 returns `ok r` with `r.val = Exec.threeRegAlu op a.val b.val d.val`, exactly (not just mod $2^{64}$).
