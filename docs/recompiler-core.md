@@ -1,6 +1,6 @@
 # Recompiler core: target-neutral statements
 
-Status: **statements and design only, for review.** Nothing here is proved. Written 2026-11-29.
+Status: **statements and design, reviewed** (decisions recorded in §8). Nothing here is proved. Written 2026-11-29.
 
 The Lean sketches are in [`lean/Spike/RecompilerCore/`](../lean/Spike/RecompilerCore). It is a
 standalone lake project outside `lean/`'s build and AxiomCheck. It type-checks against jam-lean at
@@ -537,23 +537,64 @@ Each piece owns its files; no two pieces edit the same file. Interfaces are the 
 
 ---
 
-## 8. Decisions needed
+## 8. Decisions
 
-For @parent. Items D1, D2, D3 and D5 change what is claimed or assumed, so they go to Adam.
+All seven are decided. D1, D2, D3 and D5 changed what is claimed or assumed, so they went to Adam.
 
-**Status (2026-11-29).** @parent accepted D4, D6 (a separate `lean-isa/` package depending on the
-LNSym fork `ascrivener/LNSym`) and D7. D1, D2, D3 and D5 are with Adam, and @parent recommends
-accepting them. On D1, the Equiv32 congruence lemmas that composition needs are §6.2 items 6 and 7.
+**Decided.**
+- **Adam, 2026-11-29:** D1 (a), D2 (a), D3 (a) and D5 are accepted.
+- **@parent, 2026-11-29:** D4 (a), D6 (a) and D7 (a) are accepted. For D6, the `lean-isa/` package
+  depends on the LNSym fork `ascrivener/LNSym`.
+
+The Equiv32 congruence lemmas that D1's composition needs are §6.2 items 6 and 7.
+
+**What `NativeCall` (H6) covers, exactly** (D3, D5). It is the single stated hypothesis that ties
+the Lean ISA model to the running node. `runNative s` equals the LNSym model run from `s` to its
+first arrival at `exitAddr`. Assuming this assumes all of the following at once:
+1. **The Rust-to-native ABI handoff.**
+   - Rust's `extern "C"` call reaches `callAddr` with the context block as the host loop wrote it,
+     and with the base registers set up as `Fixed` requires.
+   - Control returns to Rust at the first arrival at `exitAddr`, and Rust reads the context block
+     and the region with the agreed layout.
+   - The entry and exit stubs themselves are emitted code and are *proved*; only the call
+     boundary is trusted.
+2. **The OS.**
+   - Preemption, context switches and signal delivery during the call restore every register and
+     every byte the model observes exactly.
+   - No other thread or process writes the PVM region, the page table, the djump table, the
+     context block or the code during the call.
+   - The platform register x18 is unused by our code.
+3. **Code installation and the instruction cache.**
+   - The loader placed `L.code` at `codeBase`, mapped it read-execute and never writable (W^X),
+     and wrote the djump table and page table.
+   - It reserved and zero-filled the 4 GiB region at the chosen bases.
+   - It performed `DC CVAU`, `DSB ISH`, `IC IVAU`, `DSB ISH`, `ISB` after writing the code, so the
+     CPU fetches exactly `L.code`.
+   - Together these make `Fixed` true of the real machine at the call. They also make LNSym's
+     separate program map faithful, given that `Segment` proves the module never writes the code.
+4. **The CPU behaves as LNSym.**
+   - For every instruction in the emitted subset, the hardware's effect on the registers, flags,
+     pc and memory LNSym models is LNSym's `stepi` (including the instructions the LNSym extension
+     child adds).
+   - Nothing LNSym leaves out (exceptions, interrupts handled by the OS as in 2, system registers)
+     changes those observations.
+   - The CPU implements Armv8.0-A for that subset; no optional features are used.
+
+README's preconditions table lists H6 as "trusted (see §4 of docs/recompiler-core.md)" against
+`psiH_native_correct`. README's trusted base gains the LNSym model of the emitted subset, the
+loader with its icache maintenance, the OS non-interference assumption, the CPU's conformance and
+the call boundary (D5). Both README edits land with the first PR that adds a theorem carrying H6,
+not with this docs PR.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
-| D1 | **Memory in the conclusion.** Flat native memory cannot tell explicit zeros apart, nor page entries ≥ 2^20 | (a) state μ up to `Equiv32`, GP's equality on $\mathbb{N}_{2^{32}}$; (b) require exact `=`, which forces a canonical μ and a hypothesis on the input | **(a)**. It is exactly the paper's equality, and no hypothesis on μ is needed |
-| D2 | **ı at the call boundary** is a `u64` | (a) cover only ı < 2^64; (b) take a bignum ı | **(a)**, as `psi_spec` already does with `usize`; Ψ_H only produces ı ≤ 2^25 |
-| D3 | **`NativeCall` (H6) is a new trusted assumption**, stated as a hypothesis | (a) list it in README's preconditions table as trusted; (b) also prove the stubs' ABI against an AAPCS64 model later | **(a) now, (b) optional later** |
-| D4 | **All invalid indices share the panic stub**, so `AtPvm` is injective in ı only on valid indices | (a) accept (Ψ is identical on them); (b) one stub per index (bigger code, no benefit) | **(a)** |
-| D5 | **New trusted components** (§4): LNSym (and its extensions), the loader and icache flush, the OS, the CPU's conformance, the Harvard-model argument | add to README's trusted base when piece 2 starts | **add them**; this is the scoping report's open question 1 |
-| D6 | **Moving the interface into the main build** needs LNSym as a `lean/` dependency, which is a new dependency. Pieces 2–5 then depend on it | (a) a separate `lean-isa/` package for LNSym-dependent proofs, with the core in `lean/`; (b) everything in `lean/` | **(a)**: the core stays ISA-free, and its build stays fast |
-| D7 | **Template layout** | (a) fixed-size templates with the branch form chosen by a distance bound (two passes); (b) relaxation to a fixed point | **(a)**: simpler to prove; the compiler and encoder children decide the details |
+| D1 (**decided: (a)**, Adam) | **Memory in the conclusion.** Flat native memory cannot tell explicit zeros apart, nor page entries ≥ 2^20 | (a) state μ up to `Equiv32`, GP's equality on $\mathbb{N}_{2^{32}}$; (b) require exact `=`, which forces a canonical μ and a hypothesis on the input | **(a)**. It is exactly the paper's equality, and no hypothesis on μ is needed |
+| D2 (**decided: (a)**, Adam) | **ı at the call boundary** is a `u64` | (a) cover only ı < 2^64; (b) take a bignum ı | **(a)**, as `psi_spec` already does with `usize`; Ψ_H only produces ı ≤ 2^25 |
+| D3 (**decided: (a)**, Adam) | **`NativeCall` (H6) is a new trusted assumption**, stated as a hypothesis | (a) list it in README's preconditions table as trusted; (b) also prove the stubs' ABI against an AAPCS64 model later | **(a) now, (b) optional later** |
+| D4 (**decided: (a)**, @parent) | **All invalid indices share the panic stub**, so `AtPvm` is injective in ı only on valid indices | (a) accept (Ψ is identical on them); (b) one stub per index (bigger code, no benefit) | **(a)** |
+| D5 (**decided: add**, Adam) | **New trusted components** (§4): LNSym (and its extensions), the loader and icache flush, the OS, the CPU's conformance, the Harvard-model argument | add to README's trusted base when piece 2 starts | **add them**; this is the scoping report's open question 1 |
+| D6 (**decided: (a)**, @parent) | **Moving the interface into the main build** needs LNSym as a `lean/` dependency, which is a new dependency. Pieces 2–5 then depend on it | (a) a separate `lean-isa/` package for LNSym-dependent proofs, with the core in `lean/`; (b) everything in `lean/` | **(a)**: the core stays ISA-free, and its build stays fast |
+| D7 (**decided: (a)**, @parent) | **Template layout** | (a) fixed-size templates with the branch form chosen by a distance bound (two passes); (b) relaxation to a fixed point | **(a)**: simpler to prove; the compiler and encoder children decide the details |
 
 ## 9. Unconfirmed
 
