@@ -340,4 +340,45 @@ mod tests {
         assert!(!v_inst(&code, &mask, 3)); // out of range
         assert!(!v_inst(&code, &mask[..2], 0)); // |k| != |c|
     }
+
+    /// A valid opcode that does not end a block (taken from the opcode table, not hard-coded).
+    fn non_terminator() -> u8 {
+        (0..=255u8).find(|&op| format_of(op).is_some() && !is_terminator(op)).unwrap()
+    }
+
+    #[test]
+    fn v_blob_accepts_terminated_walk() {
+        assert!(v_blob(&[0], &[true])); // trap
+        let nt = non_terminator();
+        assert!(v_blob(&[nt, 0], &[true, true])); // then trap
+        assert!(v_blob(&[nt, 7, 0], &[true, false, true])); // an argument octet, then trap
+    }
+
+    #[test]
+    fn v_blob_rejects_empty() {
+        assert!(!v_blob(&[], &[]));
+    }
+
+    #[test]
+    fn v_blob_rejects_unterminated_end() {
+        let nt = non_terminator();
+        assert!(!v_blob(&[0, nt], &[true, true])); // last instruction does not end a block
+    }
+
+    #[test]
+    fn v_blob_rejects_invalid_instruction() {
+        assert!(!v_blob(&[255, 0], &[true, true])); // 255 is not an opcode
+        assert!(!v_blob(&[0, 0], &[true])); // |k| != |c|
+    }
+
+    #[test]
+    fn deblob_checks() {
+        let ok = blob(0, 0, 1, &[], &[0], &[1]);
+        assert!(deblob(&ok, 0).is_some());
+        assert!(deblob(&ok, 1).is_none()); // v_inst fails at 1
+        let bad_walk = blob(0, 0, 2, &[], &[0, non_terminator()], &[0b11]);
+        assert!(parse(&bad_walk).is_some());
+        assert!(deblob(&bad_walk, 0).is_none()); // v_blob fails
+        assert!(deblob(&[0, 5], 0).is_none()); // parse fails
+    }
 }
