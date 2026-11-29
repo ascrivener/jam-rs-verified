@@ -136,7 +136,7 @@ def runCase (ws : List String) : Option Bool :=
     let offV ← vec offL
     let i : SafroleInput := { slot := slotV, entropy := entV, tickets := tpsV, offenders := offV }
     let pool := prevK ++ activeK ++ pendingK ++ stagingK
-    let r ← okv (safrole blakeInst (Bridge.modelVrf toyC) (Bridge.modelRing toyC) params s i)
+    let r ← okv (safrole blakeInst (Bridge.modelVrf toyC) (Bridge.modelRing toyC) () params s i)
     let got := match r with
       | .Err err => s!"E{errIndex err}"
       | .Ok (s2, o) =>

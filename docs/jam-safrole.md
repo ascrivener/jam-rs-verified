@@ -18,7 +18,9 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
   - Blake2b-256 comes through jam-hash's `Blake2b256`. The proved `jam_hash::Blake2b` discharges
     `HashRefines` by theorem (`safrole_blake2b`); the tests and the difftest use it.
   - The Thin VRF (`bs_verify`, `bs_output`) comes through the trait `BsVrf`.
-  - The ring VRF (`ring_root`, `ring_verify`, `ring_output`) comes through the trait `BsRing`.
+  - The ring VRF (`ring_root`, `ring_verify`, `ring_output`) comes through the trait `BsRing`, whose
+    methods take `&self`: `safrole` receives the instance value `ring`, which holds what the
+    primitives need (the crypto child's instance holds the parsed SRS).
   - `ring_root` returns a `Vec<u8>` because jam-lean's O returns `[]` for an undersized SRS. With
     a fixed 144-octet return, the hypothesis would be unsatisfiable for such a crypto parameter.
 - **Order of checks.** jam-lean's order:
@@ -48,7 +50,7 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
 - **Hypotheses:**
   - `ParamsAgree params p`: the three constants are those of `params`;
   - `HashRefines` (Blake2b);
-  - `BsRingRefines rinst c`: the ring instance returns `c`'s ring root, verification and output on
+  - `BsRingRefines rinst ring c`: the ring instance value returns `c`'s ring root, verification and output on
     the same octets.
   - No state invariant: η is an array of four, and jam-lean's `getD` agrees.
 - **Bridges** (`lean/Bridge/JamSafrole.lean`):

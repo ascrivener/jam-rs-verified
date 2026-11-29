@@ -49,9 +49,9 @@ theorem ite_t {α : Type} {c : Prop} [Decidable c] {a b : α} (h : c) : ite c a 
 theorem ite_f {α : Type} {c : Prop} [Decidable c] {a b : α} (h : ¬ c) : ite c a b = b := by simp [h]
 
 theorem safrole_spec {H V R : Type} (hinst : jam_hash.Blake2b256 H) (vinst : BsVrf V) (rinst : BsRing R)
-    (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+    (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (ring : R) (hR : BsRingRefines rinst ring c)
     (params : JAM.Params) (p : Params) (hp : ParamsAgree params p) (s : SafroleState) (i : SafroleInput) :
-    safrole hinst vinst rinst p s i ⦃ r => result r = JAM.safrole params c (state s) (input i) ⦄ := by
+    safrole hinst vinst rinst ring p s i ⦃ r => result r = JAM.safrole params c (state s) (input i) ⦄ := by
   obtain ⟨hE, hY, hK⟩ := hp
   rw [safrole_eq]
   unfold safrole
@@ -149,7 +149,7 @@ theorem safrole_spec {H V R : Type} (hinst : jam_hash.Blake2b256 H) (vinst : BsV
     rw [← hb']; exact hbt
   rw [ite_f hbt, ite_f hS]
   -- ring proofs
-  step with bad_proof_spec rinst c hR (alloc.vec.Vec.deref i.tickets) (alloc.vec.Vec.deref ring_root2) eta2 as ⟨b1, hb1⟩
+  step with bad_proof_spec rinst ring c hR (alloc.vec.Vec.deref i.tickets) (alloc.vec.Vec.deref ring_root2) eta2 as ⟨b1, hb1⟩
   have hb1' : b1 = (input i).tickets.any (fun t => !c.bsRingVerify (ringP params c (state s) (input i))
       (JAM.ticketContext (etaP params (state s) (input i) 2) t.attempt) [] t.proof.toList) := by
     rw [hb1, ← hRt, ← he2', deref_val]
@@ -164,7 +164,7 @@ theorem safrole_spec {H V R : Type} (hinst : jam_hash.Blake2b256 H) (vinst : BsV
     rw [← hb1']; exact hbt1
   rw [ite_f hbt1, ite_f hS1]
   -- the new tickets and their order
-  step with new_tickets_spec rinst c hR (alloc.vec.Vec.deref i.tickets) as ⟨new, hnew, hnewl⟩
+  step with new_tickets_spec rinst ring c hR (alloc.vec.Vec.deref i.tickets) as ⟨new, hnew, hnewl⟩
   have hnew' : new.val.map ticket = newT c (input i) := by rw [hnew, deref_val]; rfl
   step as ⟨b2, hb2⟩
   rw [deref_val, hnew'] at hb2
@@ -480,9 +480,9 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
     the proved Rust ring VRF lands; it shows the hypothesis consistent, not the ring correct. -/
 theorem safrole_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params) (p : Params)
     (hp : ParamsAgree params p) (s : SafroleState) (i : SafroleInput) :
-    safrole jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 (modelVrf c) (modelRing c) p s i ⦃ r =>
+    safrole jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 (modelVrf c) (modelRing c) () p s i ⦃ r =>
       result r = JAM.safrole params c (state s) (input i) ⦄ :=
-  safrole_spec _ _ _ Refines.JamHash.Blake2b.blake2b_hashRefines c (bsRingRefines_model c hc) params p hp s i
+  safrole_spec _ _ _ Refines.JamHash.Blake2b.blake2b_hashRefines c () (bsRingRefines_model c hc) params p hp s i
 
 /-- The hypotheses of `seal_valid_spec` are satisfiable: the model VRF instance, for every crypto
     parameter of the right shape. -/
@@ -499,11 +499,11 @@ theorem seal_valid_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params)
 /-- `safrole_spec` with Blake2b discharged by theorem: at jam-hash's proved `Blake2b`
     (`Refines.JamHash.Blake2b.blake2b_hashRefines`), only the ring hypothesis and `ParamsAgree`
     remain. -/
-theorem safrole_blake2b {V R : Type} (vinst : BsVrf V) (rinst : BsRing R) (c : JAM.Crypto)
-    (hR : BsRingRefines rinst c) (params : JAM.Params) (p : Params) (hp : ParamsAgree params p)
+theorem safrole_blake2b {V R : Type} (vinst : BsVrf V) (rinst : BsRing R) (c : JAM.Crypto) (ring : R)
+    (hR : BsRingRefines rinst ring c) (params : JAM.Params) (p : Params) (hp : ParamsAgree params p)
     (s : SafroleState) (i : SafroleInput) :
-    safrole jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 vinst rinst p s i ⦃ r =>
+    safrole jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 vinst rinst ring p s i ⦃ r =>
       result r = JAM.safrole params c (state s) (input i) ⦄ :=
-  safrole_spec _ _ _ Refines.JamHash.Blake2b.blake2b_hashRefines c hR params p hp s i
+  safrole_spec _ _ _ Refines.JamHash.Blake2b.blake2b_hashRefines c ring hR params p hp s i
 
 end Refines.JamSafrole
