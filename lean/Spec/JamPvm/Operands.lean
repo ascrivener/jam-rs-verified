@@ -73,6 +73,15 @@ theorem skip_eq_24 (P : Program) (i : Nat) (h : ∀ j < 24, P.maskExt (i + 1 + j
   suffices h : (List.range 24).find? (fun j => P.maskExt (i + 1 + j)) = none by simp [h]
   simpa [List.find?_eq_none] using h
 
+/-- skip is at most 24. -/
+theorem skip_le (P : Program) (i : Nat) : P.skip i ≤ 24 := by
+  unfold Program.skip
+  cases h : (List.range 24).find? (fun j => P.maskExt (i + 1 + j)) with
+  | none => simp
+  | some j =>
+    have := List.mem_of_find?_eq_some h
+    simp at this ⊢; omega
+
 /-! ## Little-endian immediates (GP §A.5, operand definitions) -/
 
 /-- $\mathcal{E}_0^{-1}(\zeta_{s \dots +0}) = 0$. -/

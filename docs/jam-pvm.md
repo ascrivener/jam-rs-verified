@@ -53,6 +53,12 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::alu::two_reg_alu` | `PVM.Exec.twoRegAlu` (all 11 rows) | `Refines.JamPvmAlu.two_reg_alu_spec` |
 | decoded immediates | reach `exec` as their Rust values | `Refines.JamPvm.imm_toNat` |
 | `jam_pvm::terminator::is_terminator` | `PVM.isTerminator` ($T$) | `Refines.JamPvm.is_terminator_spec` |
+| `jam_pvm::control::next` | `PVM.Program.next` ($\imath + 1 + \text{skip}(\imath)$) | `Refines.JamPvm.next_spec` |
+| `jam_pvm::control::is_instr_start` | `PVM.Program.isInstrStart` | `Refines.JamPvm.is_instr_start_spec` |
+| `jam_pvm::control::follows_terminator` | `PVM.Program.followsTerminator` | `Refines.JamPvm.follows_terminator_spec` |
+| `jam_pvm::control::is_block_start`, `is_block_start_int` | `PVM.Program.isBlockStart`, `isBlockStartInt` ($\varpi$) | `Refines.JamPvm.is_block_start_spec`, `is_block_start_int_spec` |
+| `jam_pvm::control::block_start_of` | `PVM.Program.blockStartOf` ($\mathfrak{L}$) | `Refines.JamPvm.block_start_of_spec` |
+| `jam_pvm::control::sjump`, `branch`, `djump` | `PVM.Program.sjump`, `branch`, `djump` (status through `statusOf`, pc as `Nat`) | `Refines.JamPvm.sjump_spec`, `branch_spec`, `djump_spec` |
 | bridges | lossless | `Refines.JamPvm.reg_injective`, `instr_toLean_injective`, `argFormat_toLean_injective`, `byteArray_injective` |
 | `memory::Memory::empty` | `PVM.Memory.empty` | `Refines.JamPvm.empty_spec` |
 | `Memory::read`, `write` | `PVM.Memory.read`, `write` (exact, explicit zeros included) | `Refines.JamPvm.read_spec`, `write_spec` |
@@ -95,6 +101,13 @@ only place jam-lean's table is unfolded. The block cost (`block_cost`, refining
 |---|---|---|
 | `P.code = Bridge.Pvm.byteArray code`, `P.mask = mask.val.toArray` (`hc`, `hk`) | every `Refines.JamPvm` theorem over program data | not hypotheses to discharge: they name the jam-lean `Program` whose $\mathbf{c}$ and $\mathbf{k}$ the Rust slices hold (`byteArray` is injective, `Refines.JamPvm.byteArray_injective`). The proved deblob, later, will produce `P` from a blob |
 | `n ≤ 8`, `off + n ≤ usize::MAX` | `Refines.JamPvm.read_le_spec`, `imm_at_spec`, `offset_at_spec` | inside `Refines.JamPvm.decode_spec`, whose calls use `n ≤ 8` and offsets `≤ 11`; `decode_spec` itself has only `hc`, `hk` |
+| `hc : prog.code.length + 25 ≤ usize::MAX` | `Refines.JamPvm.follows_terminator_spec`, `is_block_start_spec`, `is_block_start_int_spec`, `block_start_of_spec`, `sjump_spec`, `branch_spec`, `djump_spec` | **discharged at Ψ (deblob bound + h64)**: deblob gives $|\mathbf{c}| \le \mathsf{Z}_C$, and the platform fact `h64 : 2^32 < usize::MAX` covers it. Needed so `m + 1 + skip(m)` cannot overflow for `m < |c|` |
+| `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvm.next_spec`, `branch_spec` | **discharged at Ψ (deblob bound + h64)**: Ψ calls them at `i < |c|` |
+
+**Control flow.** The `control` theorems state that the function returns `ok` and equals jam-lean's
+function, under `hc` (and `hi`), for every program. `sjump_spec`, `branch_spec` and `djump_spec`
+state the pair componentwise: `statusOf r.1 = (P.f …).1 ∧ r.2.val = (P.f …).2`. They do not prove
+anything about Ψ₁ or Ψ (the step and run loop), which come later.
 
 **ALU.** Each `Refines.JamPvmAlu.<op>_spec` has no hypotheses: for all `a b d : U64`, the function
 returns `ok r` with `r.val = Exec.threeRegAlu op a.val b.val d.val`, exactly (not just mod $2^{64}$).
