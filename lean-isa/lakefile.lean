@@ -23,3 +23,9 @@ package «jam-rs-verified-isa» where
 @[default_target]
 lean_lib RecompArm64 where
   globs := #[.andSubmodules `RecompArm64]
+
+/-- The binary-proof spike (docs/spike-binary.md): rustc's ARM64 output proved equal to the Aeneas
+    translation of the same Rust functions, over LNSym. -/
+@[default_target]
+lean_lib BinarySpike where
+  globs := #[.andSubmodules `BinarySpike]

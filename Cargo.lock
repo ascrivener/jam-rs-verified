@@ -52,6 +52,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-account"
+version = "0.0.0"
+dependencies = [
+ "blake2",
+ "jam-codec",
+ "jam-collections",
+ "jam-shuffle",
+]
+
+[[package]]
 name = "jam-authorization"
 version = "0.0.0"
 dependencies = [
@@ -75,6 +85,7 @@ name = "jam-difftest"
 version = "0.0.0"
 dependencies = [
  "blake2",
+ "jam-account",
  "jam-authorization",
  "jam-codec",
  "jam-collections",
@@ -83,6 +94,14 @@ dependencies = [
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
+ "jam-work",
+]
+
+[[package]]
+name = "jam-ed25519"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
 ]
 
 [[package]]
@@ -132,6 +151,13 @@ name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
  "jam-authorization",
+ "jam-codec",
+]
+
+[[package]]
+name = "jam-work"
+version = "0.0.0"
+dependencies = [
  "jam-codec",
 ]
 
