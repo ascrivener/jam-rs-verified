@@ -461,4 +461,15 @@ theorem tramp_return (e cb : BitVec 64) (s₀ s : ArmState) (hc : WordsAt s e wo
   · rcases bv5_cases k h1 h2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp (disch := simp) only [r_of_w_different, r_of_w_same]
 
+/-! ## The saved-`sp` slot is outside what native code may write -/
+
+/-- Context word 20 (bytes `ctxBase + 160 … + 167`, where `tramp_enter` saves the frame's address)
+    is outside the context part of `Layout.Writable`: native code may write only context words
+    `0 … ctxWords - 1 = 19`. Widening `RecompilerCore.ctxWords` past 20 breaks this lemma, and so
+    the build. (The PVM-region part of `Writable` excludes the slot by the bases' non-overlap.) -/
+theorem ctx_slot_not_writable (L : RecompilerCore.Layout) (k : Nat) (hk : k < 8) :
+    ¬ ((L.ctxBase + BitVec.ofNat 64 (160 + k)) - L.ctxBase).toNat < 8 * RecompilerCore.ctxWords := by
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  simp only [RecompilerCore.ctxWords]; omega
+
 end BinarySpike.Trampoline
