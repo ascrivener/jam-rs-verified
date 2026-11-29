@@ -22,6 +22,13 @@ set_option maxRecDepth 2048
 
 namespace jam_ed25519
 
+/-- [core::marker::PhantomData]
+    Source: '/rustc/library/core/src/marker.rs', lines 812:0-812:39
+    Name pattern: [core::marker::PhantomData]
+    Visibility: public -/
+@[reducible, rust_type "core::marker::PhantomData"]
+def core.marker.PhantomData (T : Type _) := Unit
+
 /-- [jam_ed25519::field::Fe]
     Source: 'crates/jam-ed25519/src/field.rs', lines 8:0-10:1
     Visibility: public -/
@@ -36,5 +43,17 @@ structure edwards.Point where
   y : field.Fe
   z : field.Fe
   t : field.Fe
+
+/-- Trait declaration: [jam_ed25519::EdVerify]
+    Source: 'crates/jam-ed25519/src/lib.rs', lines 66:0-69:1
+    Visibility: public -/
+structure EdVerify (Self : Type _) where
+  ed_verify : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Result Bool
+
+/-- [jam_ed25519::Zip215]
+    Source: 'crates/jam-ed25519/src/lib.rs', lines 72:0-74:1
+    Visibility: public -/
+structure Zip215 (H : Type _) where
+  _h : core.marker.PhantomData H
 
 end jam_ed25519

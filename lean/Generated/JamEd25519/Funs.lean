@@ -641,4 +641,23 @@ def verify
             edwards.is_zero p1
       else ok false
 
+/-- [jam_ed25519::{impl jam_ed25519::EdVerify for jam_ed25519::Zip215<H>}::ed_verify]:
+    Source: 'crates/jam-ed25519/src/lib.rs', lines 77:4-79:5
+    Visibility: public -/
+def Zip215.Insts.Jam_ed25519EdVerify.ed_verify
+  {H : Type _} (jam_bandersnatchSha512Inst : jam_bandersnatch.Sha512 H)
+  (key : Slice Std.U8) (msg : Slice Std.U8) (sig : Slice Std.U8) :
+  Result Bool
+  := do
+  verify jam_bandersnatchSha512Inst key msg sig
+
+/-- Trait implementation: [jam_ed25519::{impl jam_ed25519::EdVerify for jam_ed25519::Zip215<H>}]
+    Source: 'crates/jam-ed25519/src/lib.rs', lines 76:0-80:1 -/
+@[reducible]
+def Zip215.Insts.Jam_ed25519EdVerify {H : Type _} (jam_bandersnatchSha512Inst :
+  jam_bandersnatch.Sha512 H) : EdVerify (Zip215 H) := {
+  ed_verify := Zip215.Insts.Jam_ed25519EdVerify.ed_verify
+    jam_bandersnatchSha512Inst
+}
+
 end jam_ed25519
