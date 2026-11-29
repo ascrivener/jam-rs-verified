@@ -10,7 +10,8 @@
 
 use crate::instr::format_of;
 use crate::operands::{skip, zeta};
-use crate::program::ProgramBuf;
+use crate::memory::{Access, Memory};
+use crate::program::{ProgramBuf, Regs};
 use crate::terminator::is_terminator;
 
 /// $\mathsf{Z}_C = 2^{25}$, the most octets of instruction data (GP v0.8.1 eq. `deblob`).
@@ -233,6 +234,156 @@ pub fn deblob(p: &[u8], i: usize) -> Option<ProgramBuf> {
     }
 }
 
+// ---- Standard program initialisation Y (GP v0.8.1 §A.7). ----
+
+/// $\mathsf{Z}_Z = 2^{16}$, the major zone size (GP v0.8.1 eq. `jamblobformat`).
+pub const ZONE_SIZE: u64 = 1 << 16;
+
+/// $\mathsf{Z}_I = 2^{24}$, the most argument octets (GP v0.8.1 eq. `jamblobformat`).
+pub const INPUT_SIZE: u64 = 1 << 24;
+
+/// A standard JAM program blob's parts (GP v0.8.1 eq. `jamblobformat`): read-only data $\mathbf{o}$,
+/// read-write data $\mathbf{w}$, `heap_pages` ($z$, from $\mathcal{E}_2$), `stack_size` ($s$, from $\mathcal{E}_3$) and the PVM
+/// blob $\mathbf{p}$.
+///
+/// Mirrors `PVM.JamBlob` (`Bridge.Pvm.jamBlob`).
+pub struct JamBlob {
+    pub ro: Vec<u8>,
+    pub rw: Vec<u8>,
+    pub heap_pages: u16,
+    pub stack_size: u32,
+    pub code: Vec<u8>,
+}
+
+/// The `n` octets of `b` from `pos` (the caller ensures they are in bounds).
+fn copy_range(b: &[u8], pos: usize, n: usize) -> Vec<u8> {
+    let mut v: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < n {
+        v.push(b[pos + i]);
+        i += 1;
+    }
+    v
+}
+
+/// The unique $(\mathbf{o}, \mathbf{w}, z, s, \mathbf{p})$ with
+/// $\mathcal{E}_3(|\mathbf{o}|) \frown \mathcal{E}_3(|\mathbf{w}|) \frown \mathcal{E}_2(z) \frown \mathcal{E}_3(s) \frown \mathbf{o} \frown \mathbf{w} \frown \mathcal{E}_4(|\mathbf{p}|) \frown \mathbf{p}$
+/// equal to the octets of `b` from `base`.
+///
+/// Refines `PVM.JamBlob.parse?` of those octets.
+pub fn parse_jam_blob(b: &[u8], base: usize) -> Option<JamBlob> {
+    if base > b.len() || b.len() - base < 11 {
+        return None;
+    }
+    let o_len = decode_le(b, base, 3) as usize;
+    let w_len = decode_le(b, base + 3, 3) as usize;
+    let z = decode_le(b, base + 6, 2) as u16;
+    let s = decode_le(b, base + 8, 3) as u32;
+    let pos = base + 11;
+    if b.len() - pos < o_len {
+        return None;
+    }
+    let ro = copy_range(b, pos, o_len);
+    let pos = pos + o_len;
+    if b.len() - pos < w_len {
+        return None;
+    }
+    let rw = copy_range(b, pos, w_len);
+    let pos = pos + w_len;
+    if b.len() - pos < 4 {
+        return None;
+    }
+    let p_len = decode_le(b, pos, 4) as usize;
+    let pos = pos + 4;
+    if b.len() - pos != p_len {
+        return None;
+    }
+    let code = copy_range(b, pos, p_len);
+    Some(JamBlob { ro, rw, heap_pages: z, stack_size: s, code })
+}
+
+/// The blob without its metadata $\mathcal{E}(\updownarrow\mathbf{m})$ (GP v0.8.1 eq. `jamblobformat`), parsed.
+///
+/// Refines `PVM.JamBlob.parseStd? b`.
+pub fn parse_std(b: &[u8]) -> Option<JamBlob> {
+    let (m_len, pos) = match decode_nat(b, 0) {
+        Some(r) => r,
+        None => return None,
+    };
+    if ((b.len() - pos) as u64) < m_len {
+        return None;
+    }
+    parse_jam_blob(b, pos + m_len as usize)
+}
+
+/// $P(x) = \mathsf{Z}_P \lceil x / \mathsf{Z}_P \rceil$.
+fn round_page(x: u64) -> u64 {
+    4096 * ((x + 4095) / 4096)
+}
+
+/// $Z(x) = \mathsf{Z}_Z \lceil x / \mathsf{Z}_Z \rceil$.
+fn round_zone(x: u64) -> u64 {
+    ZONE_SIZE * ((x + ZONE_SIZE - 1) / ZONE_SIZE)
+}
+
+/// Sets pages `first, …, first + count − 1` to `acc`, in ascending order.
+fn set_pages(m: &mut Memory, first: u32, count: u32, acc: Access) {
+    let mut k: u32 = 0;
+    while k < count {
+        m.set_page(first + k, acc);
+        k += 1;
+    }
+}
+
+/// Writes `bs` at `a, a + 1, …` (addresses wrap modulo $2^{32}$).
+fn write_bytes(m: &mut Memory, a: u32, bs: &[u8]) {
+    let mut k: usize = 0;
+    while k < bs.len() {
+        m.write(a.wrapping_add(k as u32), bs[k]);
+        k += 1;
+    }
+}
+
+/// $Y(\mathbf{p}, \mathbf{a})$ (GP v0.8.1 §A.7): the PVM blob, the registers and the RAM for the standard program
+/// blob `b` and arguments `a`, or `None` if `b` does not decode, the sections do not fit in $2^{32}$, or
+/// `a` is longer than $\mathsf{Z}_I$. The RAM is built as jam-lean builds it: page modes for the read-only,
+/// read-write (with heap), stack and argument sections, then the three data sections written.
+///
+/// Refines `PVM.standardInit b a`.
+pub fn standard_init(b: &[u8], a: &[u8]) -> Option<(Vec<u8>, Regs, Memory)> {
+    if (a.len() as u64) > INPUT_SIZE {
+        return None;
+    }
+    let jb = match parse_std(b) {
+        Some(jb) => jb,
+        None => return None,
+    };
+    let ro = jb.ro.len() as u64;
+    let rw = jb.rw.len() as u64;
+    let z = jb.heap_pages as u64;
+    let s = jb.stack_size as u64;
+    if 5 * ZONE_SIZE + round_zone(ro) + round_zone(rw + z * 4096) + round_zone(s) + INPUT_SIZE > (1u64 << 32) {
+        return None;
+    }
+    let rw_start = 2 * ZONE_SIZE + round_zone(ro);
+    let stack_end = (1u64 << 32) - 2 * ZONE_SIZE - INPUT_SIZE;
+    let arg_start = (1u64 << 32) - ZONE_SIZE - INPUT_SIZE;
+    let mut m = Memory::empty();
+    set_pages(&mut m, (ZONE_SIZE / 4096) as u32, (round_page(ro) / 4096) as u32, Access::Read);
+    set_pages(&mut m, (rw_start / 4096) as u32, (round_page(rw) / 4096 + z) as u32, Access::Write);
+    set_pages(&mut m, ((stack_end - round_page(s)) / 4096) as u32, (round_page(s) / 4096) as u32, Access::Write);
+    set_pages(&mut m, (arg_start / 4096) as u32, (round_page(a.len() as u64) / 4096) as u32, Access::Read);
+    write_bytes(&mut m, ZONE_SIZE as u32, &jb.ro);
+    write_bytes(&mut m, rw_start as u32, &jb.rw);
+    write_bytes(&mut m, arg_start as u32, a);
+    let mut regs: Regs = [0; 13];
+    regs[0] = (1u64 << 32) - (1u64 << 16);
+    regs[1] = stack_end;
+    regs[7] = arg_start;
+    regs[8] = a.len() as u64;
+    Some((jb.code, regs, m))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -408,6 +559,160 @@ mod tests {
 }
 
 /// Copies of jam-codec's tests for the copied functions (see the module comment).
+#[cfg(test)]
+mod init_tests {
+    use super::*;
+
+    /// A standard blob with metadata `meta`, sections `o`, `w`, heap pages `z`, stack `s`, code `p`.
+    fn std_blob(meta: &[u8], o: &[u8], w: &[u8], z: u64, s: u64, p: &[u8]) -> Vec<u8> {
+        let mut b = Vec::new();
+        encode_nat(meta.len() as u64, &mut b);
+        b.extend_from_slice(meta);
+        encode_fixed(3, o.len() as u64, &mut b);
+        encode_fixed(3, w.len() as u64, &mut b);
+        encode_fixed(2, z, &mut b);
+        encode_fixed(3, s, &mut b);
+        b.extend_from_slice(o);
+        b.extend_from_slice(w);
+        encode_fixed(4, p.len() as u64, &mut b);
+        b.extend_from_slice(p);
+        b
+    }
+
+    #[test]
+    fn parse_std_ok() {
+        let b = std_blob(&[9, 9], &[1, 2], &[3], 5, 70000, &[7, 8, 9]);
+        let jb = parse_std(&b).unwrap();
+        assert_eq!(jb.ro, vec![1, 2]);
+        assert_eq!(jb.rw, vec![3]);
+        assert_eq!(jb.heap_pages, 5);
+        assert_eq!(jb.stack_size, 70000);
+        assert_eq!(jb.code, vec![7, 8, 9]);
+    }
+
+    #[test]
+    fn parse_std_empty_sections() {
+        let jb = parse_std(&std_blob(&[], &[], &[], 0, 0, &[])).unwrap();
+        assert!(jb.ro.is_empty() && jb.rw.is_empty() && jb.code.is_empty());
+    }
+
+    #[test]
+    fn reject_bad_metadata_length_prefix() {
+        // Only the E(|m|) decode fails: an empty blob.
+        assert!(parse_std(&[]).is_none());
+    }
+
+    #[test]
+    fn reject_metadata_past_end() {
+        // |m| = 5 but only 2 octets follow.
+        assert!(parse_std(&[5, 0, 0]).is_none());
+    }
+
+    #[test]
+    fn reject_short_header() {
+        // Metadata fine, then fewer than 11 header octets.
+        let b = std_blob(&[], &[], &[], 0, 0, &[]);
+        assert!(parse_std(&b[..b.len() - 5]).is_none());
+        assert!(parse_std(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).is_none());
+    }
+
+    #[test]
+    fn reject_ro_past_end() {
+        let mut b = vec![0u8];
+        encode_fixed(3, 10, &mut b);
+        b.extend_from_slice(&[0; 8]);
+        b.extend_from_slice(&[1; 9]);
+        assert!(parse_std(&b).is_none());
+    }
+
+    #[test]
+    fn reject_rw_past_end() {
+        let mut b = vec![0u8];
+        encode_fixed(3, 1, &mut b);
+        encode_fixed(3, 10, &mut b);
+        b.extend_from_slice(&[0; 5]);
+        b.extend_from_slice(&[1; 5]);
+        assert!(parse_std(&b).is_none());
+    }
+
+    #[test]
+    fn reject_code_length_missing() {
+        // Sections present, fewer than 4 octets for E4(|p|).
+        let b = std_blob(&[], &[1], &[2], 0, 0, &[]);
+        assert!(parse_std(&b[..b.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn reject_code_length_mismatch() {
+        let mut b = std_blob(&[], &[1], &[2], 0, 0, &[3, 4]);
+        b.push(0); // one trailing octet
+        assert!(parse_std(&b).is_none());
+        let b = std_blob(&[], &[1], &[2], 0, 0, &[3, 4]);
+        assert!(parse_std(&b[..b.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn init_layout() {
+        let b = std_blob(&[1], &[0xaa, 0xbb], &[0xcc], 2, 5000, &[0, 1]);
+        let a = [0x11, 0x22, 0x33];
+        let (code, regs, m) = standard_init(&b, &a).unwrap();
+        assert_eq!(code, vec![0, 1]);
+        let z = ZONE_SIZE as u32;
+        let stack_end = (1u64 << 32) - 2 * ZONE_SIZE - INPUT_SIZE;
+        let arg_start = (1u64 << 32) - ZONE_SIZE - INPUT_SIZE;
+        assert_eq!(regs[0], (1u64 << 32) - (1 << 16));
+        assert_eq!(regs[1], stack_end);
+        assert_eq!(regs[7], arg_start);
+        assert_eq!(regs[8], 3);
+        for k in [2usize, 3, 4, 5, 6, 9, 10, 11, 12] {
+            assert_eq!(regs[k], 0);
+        }
+        // Read-only section: one page, readable not writable.
+        assert_eq!(m.read(z), 0xaa);
+        assert_eq!(m.read(z + 1), 0xbb);
+        assert!(m.readable(z + 4095) && !m.writable(z));
+        assert!(!m.readable(z + 4096) && !m.readable(z - 1));
+        // Read-write: one data page plus two heap pages.
+        let rw = 2 * z + z;
+        assert_eq!(m.read(rw), 0xcc);
+        assert!(m.writable(rw) && m.writable(rw + 3 * 4096 - 1) && !m.readable(rw + 3 * 4096));
+        // Stack: P(5000) = 8192 below stack_end.
+        let se = stack_end as u32;
+        assert!(m.writable(se - 8192) && m.writable(se - 1) && !m.readable(se) && !m.readable(se - 8193));
+        // Arguments: one readable page.
+        let ar = arg_start as u32;
+        assert_eq!(m.read(ar + 2), 0x33);
+        assert!(m.readable(ar + 4095) && !m.writable(ar) && !m.readable(ar + 4096));
+    }
+
+    #[test]
+    fn init_rejects_long_args_alone() {
+        let b = std_blob(&[], &[], &[], 0, 0, &[]);
+        let a = vec![0u8; INPUT_SIZE as usize + 1];
+        assert!(standard_init(&b, &a).is_none());
+        let a = vec![0u8; INPUT_SIZE as usize];
+        assert!(standard_init(&b, &a).is_some());
+    }
+
+    #[test]
+    fn init_rejects_bad_blob_alone() {
+        assert!(standard_init(&[5, 0], &[]).is_none());
+    }
+
+    /// The fit check $5\mathsf{Z}_Z + Z(|\mathbf{o}|) + Z(|\mathbf{w}| + z\mathsf{Z}_P) + Z(s) + \mathsf{Z}_I \le 2^{32}$ cannot fail: the
+    /// field widths give $|\mathbf{o}|, |\mathbf{w}|, s < 2^{24}$ and $z < 2^{16}$, so the sum is at most
+    /// $5 \cdot 2^{16} + 2^{24} + (2^{24} + 2^{28}) + 2^{24} + 2^{24} < 2^{32}$. So it has no negative test; this checks the
+    /// largest heap and stack are accepted.
+    #[test]
+    fn init_fit_check_unreachable() {
+        let max_sum = 5 * ZONE_SIZE + round_zone((1 << 24) - 1) + round_zone((1 << 24) - 1 + 65535 * 4096)
+            + round_zone((1 << 24) - 1) + INPUT_SIZE;
+        assert!(max_sum <= 1 << 32);
+        let b = std_blob(&[], &[], &[], 65535, (1 << 24) - 1, &[]);
+        assert!(standard_init(&b, &[]).is_some());
+    }
+}
+
 #[cfg(test)]
 mod codec_copy_tests {
     use super::*;

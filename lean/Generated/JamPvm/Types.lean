@@ -159,6 +159,37 @@ inductive instr.ArgFormat where
 | TwoRegTwoImm : instr.ArgFormat
 | ThreeReg : instr.ArgFormat
 
+/-- [jam_pvm::blob::JamBlob]
+    Source: 'crates/jam-pvm/src/blob.rs', lines 250:0-256:1
+    Visibility: public -/
+structure blob.JamBlob where
+  ro : alloc.vec.Vec Std.U8
+  rw : alloc.vec.Vec Std.U8
+  heap_pages : Std.U16
+  stack_size : Std.U32
+  code : alloc.vec.Vec Std.U8
+
+/-- [jam_pvm::memory::Access]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 75:0-78:1
+    Visibility: public -/
+@[discriminant isize]
+inductive memory.Access where
+| Read : memory.Access
+| Write : memory.Access
+
+/-- [jam_pvm::memory::SortedMap]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
+    Visibility: public -/
+structure memory.SortedMap (V : Type _) where
+  entries : alloc.vec.Vec (Std.U32 × V)
+
+/-- [jam_pvm::memory::Memory]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 82:0-85:1
+    Visibility: public -/
+structure memory.Memory where
+  bytes : memory.SortedMap Std.U8
+  pages : memory.SortedMap memory.Access
+
 /-- [jam_pvm::instr::Reg]
     Source: 'crates/jam-pvm/src/instr.rs', lines 779:0-806:1
     Visibility: public -/
@@ -425,27 +456,6 @@ structure gas.InstrCost where
   cycles : Std.U64
   decode_slots : Std.U64
   units : gas.Units
-
-/-- [jam_pvm::memory::SortedMap]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
-    Visibility: public -/
-structure memory.SortedMap (V : Type _) where
-  entries : alloc.vec.Vec (Std.U32 × V)
-
-/-- [jam_pvm::memory::Access]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 75:0-78:1
-    Visibility: public -/
-@[discriminant isize]
-inductive memory.Access where
-| Read : memory.Access
-| Write : memory.Access
-
-/-- [jam_pvm::memory::Memory]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 82:0-85:1
-    Visibility: public -/
-structure memory.Memory where
-  bytes : memory.SortedMap Std.U8
-  pages : memory.SortedMap memory.Access
 
 /-- [jam_pvm::memory::MemCheck]
     Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
