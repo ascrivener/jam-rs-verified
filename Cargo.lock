@@ -56,6 +56,10 @@ name = "jam-codec"
 version = "0.0.0"
 
 [[package]]
+name = "jam-collections"
+version = "0.0.0"
+
+[[package]]
 name = "jam-difftest"
 version = "0.0.0"
 dependencies = [
