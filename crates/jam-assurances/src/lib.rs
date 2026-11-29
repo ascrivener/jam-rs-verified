@@ -123,8 +123,8 @@ fn assured(a: &Assurance, c: usize) -> bool {
 }
 
 /// The number of assurances with bit `c` set.
-fn count(xs: &[Assurance], c: usize) -> u64 {
-    let mut n: u64 = 0;
+fn count(xs: &[Assurance], c: usize) -> usize {
+    let mut n: usize = 0;
     let mut j = 0;
     while j < xs.len() {
         if assured(&xs[j], c) {
@@ -135,9 +135,15 @@ fn count(xs: &[Assurance], c: usize) -> u64 {
     n
 }
 
-/// Core `c` is assured by more than two thirds of $|\kappa|$.
+/// $\lfloor 2v / 3 \rfloor$, without overflow: $v - \lfloor v/3 \rfloor - [v \bmod 3 \ne 0]$.
+fn two_thirds(v: usize) -> usize {
+    v - v / 3 - if v % 3 == 0 { 0 } else { 1 }
+}
+
+/// Core `c` is assured by more than two thirds of $|\kappa|$: $3 n > 2 |\kappa|$, i.e.
+/// $n > \lfloor 2 |\kappa| / 3 \rfloor$.
 fn available(xs: &[Assurance], c: usize, validators: usize) -> bool {
-    3 * count(xs, c) > 2 * (validators as u64)
+    count(xs, c) > two_thirds(validators)
 }
 
 /// $\mathcal{E}(r)$.
@@ -206,7 +212,7 @@ pub fn assurances<Hs: Hasher, E: EdVerify>(
     }
     let validators = i.active_ed.len();
     let es = available_encodings(&rho, xs, validators);
-    let changed = validators as u64 != i.post_active_count as u64;
+    let changed = validators != i.post_active_count as usize;
     let mut rho = rho;
     let mut r: Vec<WorkReport> = Vec::new();
     let mut out: Vec<Option<AvailAssignment>> = Vec::new();

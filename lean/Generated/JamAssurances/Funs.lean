@@ -203,9 +203,9 @@ def assured (a : jam_codec.Assurance) (c : Std.Usize) : Result Bool := do
     Source: 'crates/jam-assurances/src/lib.rs', lines 129:4-134:5 -/
 @[rust_loop]
 def count_loop
-  (xs : Slice jam_codec.Assurance) (c : Std.Usize) (n : Std.U64)
+  (xs : Slice jam_codec.Assurance) (c : Std.Usize) (n : Std.Usize)
   (j : Std.Usize) :
-  Result Std.U64
+  Result Std.Usize
   := do
   let i := Slice.len xs
   if j < i
@@ -213,7 +213,7 @@ def count_loop
     let a ← Slice.index_usize xs j
     let b ← assured a c
     let n1 ← if b
-               then n + 1#u64
+               then n + 1#usize
                else ok n
     let j1 ← j + 1#usize
     count_loop xs c n1 j1
@@ -224,29 +224,38 @@ partial_fixpoint
     Source: 'crates/jam-assurances/src/lib.rs', lines 126:0-136:1 -/
 @[reducible]
 def count
-  (xs : Slice jam_codec.Assurance) (c : Std.Usize) : Result Std.U64 := do
-  count_loop xs c 0#u64 0#usize
+  (xs : Slice jam_codec.Assurance) (c : Std.Usize) : Result Std.Usize := do
+  count_loop xs c 0#usize 0#usize
+
+/-- [jam_assurances::two_thirds]:
+    Source: 'crates/jam-assurances/src/lib.rs', lines 139:0-141:1 -/
+def two_thirds (v : Std.Usize) : Result Std.Usize := do
+  let i ← v / 3#usize
+  let i1 ← v - i
+  let i2 ← v % 3#usize
+  let i3 ← if i2 = 0#usize
+             then ok 0#usize
+             else ok 1#usize
+  i1 - i3
 
 /-- [jam_assurances::available]:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 139:0-141:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 145:0-147:1 -/
 def available
   (xs : Slice jam_codec.Assurance) (c : Std.Usize) (validators : Std.Usize) :
   Result Bool
   := do
   let i ← count xs c
-  let i1 ← 3#u64 * i
-  let i2 ← lift (UScalar.cast .U64 validators)
-  let i3 ← 2#u64 * i2
-  ok (i1 > i3)
+  let i1 ← two_thirds validators
+  ok (i > i1)
 
 /-- [jam_assurances::encoding]:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 144:0-148:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 150:0-154:1 -/
 def encoding (r : jam_codec.WorkReport) : Result (alloc.vec.Vec Std.U8) := do
   jam_codec.WorkReport.Insts.Jam_codecEncode.encode r (alloc.vec.Vec.new
     Std.U8)
 
 /-- [jam_assurances::bytes_eq]: loop 0:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 156:4-163:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 162:4-169:1 -/
 @[rust_loop]
 def bytes_eq_loop
   (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) : Result Bool := do
@@ -263,7 +272,7 @@ def bytes_eq_loop
 partial_fixpoint
 
 /-- [jam_assurances::bytes_eq]:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 151:0-163:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 157:0-169:1 -/
 def bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   let i := Slice.len a
   let i1 := Slice.len b
@@ -272,7 +281,7 @@ def bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   else bytes_eq_loop a b 0#usize
 
 /-- [jam_assurances::contains_bytes]: loop 0:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 168:4-175:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 174:4-181:1 -/
 @[rust_loop]
 def contains_bytes_loop
   (es : Slice (alloc.vec.Vec Std.U8)) (e : Slice Std.U8) (j : Std.Usize) :
@@ -292,14 +301,14 @@ def contains_bytes_loop
 partial_fixpoint
 
 /-- [jam_assurances::contains_bytes]:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 166:0-175:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 172:0-181:1 -/
 @[reducible]
 def contains_bytes
   (es : Slice (alloc.vec.Vec Std.U8)) (e : Slice Std.U8) : Result Bool := do
   contains_bytes_loop es e 0#usize
 
 /-- [jam_assurances::available_encodings]: loop 0:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 181:4-189:5 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 187:4-195:5 -/
 @[rust_loop]
 def available_encodings_loop
   (rho : Slice (Option jam_codec.AvailAssignment))
@@ -328,7 +337,7 @@ def available_encodings_loop
 partial_fixpoint
 
 /-- [jam_assurances::available_encodings]:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 178:0-191:1 -/
+    Source: 'crates/jam-assurances/src/lib.rs', lines 184:0-197:1 -/
 @[reducible]
 def available_encodings
   (rho : Slice (Option jam_codec.AvailAssignment))
@@ -339,7 +348,7 @@ def available_encodings
     Std.U8)) 0#usize
 
 /-- [jam_assurances::assurances]: loop 0:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 214:4-233:5
+    Source: 'crates/jam-assurances/src/lib.rs', lines 220:4-239:5
     Visibility: public -/
 @[rust_loop]
 def assurances_loop
@@ -414,7 +423,7 @@ def assurances_loop
 partial_fixpoint
 
 /-- [jam_assurances::assurances]:
-    Source: 'crates/jam-assurances/src/lib.rs', lines 197:0-235:1
+    Source: 'crates/jam-assurances/src/lib.rs', lines 203:0-241:1
     Visibility: public -/
 def assurances
   {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
@@ -432,10 +441,9 @@ def assurances
     let validators := alloc.vec.Vec.len i.active_ed
     let s1 := alloc.vec.Vec.deref rho
     let es ← available_encodings s1 xs validators
-    let i1 ← lift (UScalar.cast .U64 validators)
-    let i2 ← lift (UScalar.cast .U64 i.post_active_count)
+    let i1 ← lift (UScalar.cast .Usize i.post_active_count)
     let (r1, out) ←
-      assurances_loop timeout i.slot xs validators es (i1 != i2) rho
+      assurances_loop timeout i.slot xs validators es (validators != i1) rho
         (alloc.vec.Vec.new jam_codec.WorkReport) (alloc.vec.Vec.new (Option
         jam_codec.AvailAssignment)) 0#usize
     ok (core.result.Result.Ok (r1, out))
