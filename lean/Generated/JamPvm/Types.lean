@@ -168,7 +168,7 @@ structure program.Program where
   jump_table : Slice Std.U32
 
 /-- [jam_pvm::exec::Status]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 23:0-36:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 24:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive exec.Status where

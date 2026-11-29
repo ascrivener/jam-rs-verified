@@ -5,6 +5,7 @@
 //! `crate::exec_mem`. Proved in `lean/Refines/JamPvm/Exec.lean`.
 
 use crate::alu::{s64, three_reg_alu, two_reg_alu, two_reg_imm_alu};
+use crate::blob::{parse, v_blob, v_inst};
 use crate::control::{branch, djump, next, sjump};
 use crate::decode::decode;
 use crate::exec_mem::{exec_mem, is_mem_instr};
@@ -199,4 +200,62 @@ pub fn step(
     };
     let ch = ch1 && !(is_terminator(zeta(prog.code, i, 0)) && continues_or_host(s));
     (s, pc, gas1, ch)
+}
+
+/// The run loop of $\Psi$ from $\imath$ over a parsed program with $\mathfrak{v}_{\text{blob}}$: at each index, ☇ (with
+/// $\imath = 0$) unless $\mathfrak{v}_{\text{inst}}$ holds; otherwise one step of $\Psi_1$, continuing on $\blacktriangleright$.
+/// On $\blacksquare$ or ☇ it returns $\imath = 0$ and clears the charged flag; on any other exit it returns the
+/// index of the instruction that caused it, with $\varphi$ and $\mu$ as that step left them (which, for these exits,
+/// is as they were before it).
+fn run(
+    prog: Program,
+    i: usize,
+    gas: u64,
+    charged: bool,
+    regs: &mut Regs,
+    mem: &mut Memory,
+) -> (Status, usize, u64, bool) {
+    let mut i = i;
+    let mut gas = gas;
+    let mut charged = charged;
+    loop {
+        if !v_inst(prog.code, prog.mask, i) {
+            return (Status::Panic, 0, gas, false);
+        }
+        let (s, pc, g, ch) = step(prog, i, gas, charged, regs, mem);
+        match s {
+            Status::Cont => {
+                i = pc;
+                gas = g;
+                charged = ch;
+            }
+            Status::Halt => return (Status::Halt, 0, g, false),
+            Status::Panic => return (Status::Panic, 0, g, false),
+            _ => return (s, i, g, ch),
+        }
+    }
+}
+
+/// $\Psi(\mathfrak{p}, \imath, \varrho, \tilde\varrho, \varphi, \mu)$ (GP §A.1): returns $(\varepsilon, \imath, \varrho, \tilde\varrho)$ and updates
+/// `regs` and `mem` in place. The blob is parsed and $\mathfrak{v}_{\text{blob}}$ checked once, since neither depends on
+/// $\imath$; jam-lean re-runs deblob at every step, and the theorem shows the two agree.
+///
+/// Refines `PVM.psi`.
+pub fn psi(
+    p: &[u8],
+    i: usize,
+    gas: u64,
+    charged: bool,
+    regs: &mut Regs,
+    mem: &mut Memory,
+) -> (Status, usize, u64, bool) {
+    let buf = match parse(p) {
+        Some(b) => b,
+        None => return (Status::Panic, 0, gas, false),
+    };
+    let prog = buf.as_program();
+    if !v_blob(prog.code, prog.mask) {
+        return (Status::Panic, 0, gas, false);
+    }
+    run(prog, i, gas, charged, regs, mem)
 }

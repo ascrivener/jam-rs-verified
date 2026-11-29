@@ -1,6 +1,7 @@
 import PVM.Machine
 import Spec.JamPvm.Control
 import Spec.JamPvm.ExecMem
+import Spec.JamPvm.Blob
 import Mathlib.Tactic.SplitIfs
 import PVM.Theorems.Termination
 
@@ -280,5 +281,9 @@ theorem step_measure_lt (p : ByteArray) (gas : UInt64) (ch : Bool) (hP : deblob 
     runMeasure p (P.step i gas ch ω μ).pc (P.step i gas ch ω μ).gas (P.step i gas ch ω μ).charged <
       runMeasure p i gas ch :=
   PVM.step_measure_lt hP hs
+
+/-- deblob succeeds only at an index inside $\mathbf{c}$ (jam-lean's `PVM.deblob_some`). -/
+theorem deblob_lt {p : ByteArray} {P : Program} (h : deblob p i = some P) : i < P.code.size :=
+  (PVM.deblob_some h).2
 
 end Spec.Pvm

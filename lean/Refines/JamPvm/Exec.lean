@@ -3,6 +3,8 @@ import Refines.JamPvm.Alu
 import Spec.JamPvm.Exec
 import Refines.JamPvm.ExecMem
 import Refines.JamPvm.GasCharge
+import Refines.JamPvm.Blob
+import Refines.JamPvm.PsiBounds
 
 /-! # Rust regular execution refines jam-lean's on the non-memory rows (GP v0.8.1 §A.5)
 
@@ -342,5 +344,158 @@ theorem step_spec (prog : program.Program) (i : Usize) (gas : U64) (charged : Bo
     rintro r hr
     rw [hr]
     exact ⟨hinv, hg, rfl, hg1, by rw [hch, hg], rfl, rfl⟩
+
+/-! ## $\Psi$ -/
+
+theorem ofNat_val_toNat (g : U64) (x : UInt64) (h : g.val = x.toNat) : UInt64.ofNat g.val = x := by
+  rw [h]; simp
+
+/-- The run loop: from any index, over a program that parses from `p` with $\mathfrak{v}_{\text{blob}}$, it returns
+    jam-lean's $\Psi$. -/
+theorem run_loop_spec (prog : program.Program) (p : ByteArray) (hparse : PVM.Blob.parse? p = some (programOf prog))
+    (hvb : (programOf prog).vBlob = true) (h64 : 2 ^ 32 < Usize.max)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory) (hinv : MemInv mem)
+    (i : Usize) (gas : U64) (ch : Bool) :
+    exec.run_loop prog.code prog.mask prog.jump_table regs mem i gas ch ⦃ r =>
+      MemInv r.2.2.2.2.2 ∧
+      statusOf r.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).status ∧
+      r.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).pc ∧
+      r.2.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).gas.toNat ∧
+      r.2.2.2.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).charged ∧
+      regsOf r.2.2.2.2.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).regs ∧
+      memoryOf r.2.2.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).mem ⦄ := by
+  unfold exec.run_loop
+  rw [Spec.Pvm.psi_eq, Spec.Pvm.deblob_eq, hparse]
+  simp only [hvb, Bool.true_and]
+  have hp : ({ code := prog.code, mask := prog.mask, jump_table := prog.jump_table } :
+      program.Program) = prog := rfl
+  rw [hp]
+  step with Refines.JamPvmBlob.v_inst_spec (programOf prog) prog.code prog.mask rfl rfl i as ⟨b, hb⟩
+  rw [← hb]
+  split
+  · rename_i hb1
+    have hd : PVM.deblob p i.val = some (programOf prog) := by
+      rw [Spec.Pvm.deblob_eq, hparse]; simp [hvb, ← hb, hb1]
+    obtain ⟨hc, hlen, hi⟩ := psi_bounds prog hd (by simp) h64
+    have hil : i.val < prog.code.length := by
+      have := Spec.Pvm.deblob_lt _ hd; simpa using this
+    step with step_spec prog i gas ch regs mem hc (hi i hil) hlen h64 hinv as
+      ⟨r, regs1, mem1, hinv1, hs, hpc, hg, hch, hregs, hmem⟩
+    obtain ⟨s3, pc, g, ch'⟩ := r
+    simp only at hs hpc hg hch
+    have e2 : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).gas =
+        UInt64.ofNat g.val := (ofNat_val_toNat g _ hg).symm
+    cases s3
+    case Cont =>
+      have hcont : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+          (memoryOf mem)).status = .cont := by rw [← hs]; rfl
+      show WP.spec (exec.run_loop prog.code prog.mask prog.jump_table regs1 mem1 pc g ch') _
+      simp only [hcont]
+      rw [← hpc, e2, ← hch, ← hregs, ← hmem]
+      exact run_loop_spec prog p hparse hvb h64 regs1 mem1 hinv1 pc g ch'
+    case Halt =>
+      have h' : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+          (memoryOf mem)).status = .halt := by rw [← hs]; rfl
+      show WP.spec (ok (exec.Status.Halt, 0#usize, g, false, regs1, mem1)) _
+      simp only [h', WP.spec_ok]
+      refine ⟨hinv1, ?_, ?_, ?_, ?_, hregs, hmem⟩ <;> simp [statusOf, e2]
+    case Panic =>
+      have h' : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+          (memoryOf mem)).status = .panic := by rw [← hs]; rfl
+      show WP.spec (ok (exec.Status.Panic, 0#usize, g, false, regs1, mem1)) _
+      simp only [h', WP.spec_ok]
+      refine ⟨hinv1, ?_, ?_, ?_, ?_, hregs, hmem⟩ <;> simp [statusOf, e2]
+    all_goals
+      have hf := Spec.Pvm.step_exit_frame (programOf prog) i.val (regsOf regs) (memoryOf mem)
+        (UInt64.ofNat gas.val) ch (by rw [← hs]; simp [statusOf])
+    case Oog =>
+      show WP.spec (ok (exec.Status.Oog, i, g, ch', regs1, mem1)) _
+      rw [← hs]
+      simp only [statusOf, WP.spec_ok]
+      exact ⟨hinv1, by simp, by simp, by rw [e2]; simp, hch, by rw [hregs, hf.1], by rw [hmem, hf.2]⟩
+    case Fault a =>
+      show WP.spec (ok (exec.Status.Fault a, i, g, ch', regs1, mem1)) _
+      rw [← hs]
+      simp only [statusOf, WP.spec_ok]
+      exact ⟨hinv1, by simp, by simp, by rw [e2]; simp, hch, by rw [hregs, hf.1], by rw [hmem, hf.2]⟩
+    case Host a =>
+      show WP.spec (ok (exec.Status.Host a, i, g, ch', regs1, mem1)) _
+      rw [← hs]
+      simp only [statusOf, WP.spec_ok]
+      exact ⟨hinv1, by simp, by simp, by rw [e2]; simp, hch, by rw [hregs, hf.1], by rw [hmem, hf.2]⟩
+  · rename_i hb1
+    simp only [Bool.not_eq_true] at hb1
+    simp only [hb1, Bool.false_eq_true, ite_false, WP.spec_ok]
+    refine ⟨hinv, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [statusOf]
+termination_by PVM.runMeasure p i.val (UInt64.ofNat gas.val) ch
+decreasing_by
+  simp only at hpc hch
+  rw [hpc, ← e2, hch]
+  exact Spec.Pvm.step_measure_lt (hP := hd) (hs := hcont)
+
+theorem programOf_as_program (prog : program.Program) (b : program.ProgramBuf)
+    (h1 : prog.code.val = b.code.val) (h2 : prog.mask.val = b.mask.val)
+    (h3 : prog.jump_table.val = b.jump_table.val) : programOf prog = Bridge.Pvm.programBufOf b := by
+  simp [programOf, Bridge.Pvm.programBufOf, byteArray, h1, h2, h3, alloc.vec.Vec.deref]
+
+theorem run_spec (prog : program.Program) (p : ByteArray) (hparse : PVM.Blob.parse? p = some (programOf prog))
+    (hvb : (programOf prog).vBlob = true) (h64 : 2 ^ 32 < Usize.max)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory) (hinv : MemInv mem)
+    (i : Usize) (gas : U64) (ch : Bool) :
+    exec.run prog i gas ch regs mem ⦃ r =>
+      MemInv r.2.2 ∧
+      statusOf r.1.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).status ∧
+      r.1.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).pc ∧
+      r.1.2.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).gas.toNat ∧
+      r.1.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).charged ∧
+      regsOf r.2.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).regs ∧
+      memoryOf r.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).mem ⦄ := by
+  unfold exec.run
+  step with run_loop_spec prog p hparse hvb h64 regs mem hinv i gas ch
+  exact ⟨by assumption, by assumption, by assumption, by assumption, by assumption, by assumption,
+    by assumption⟩
+
+/-- P2: $\Psi$ (GP §A.1). For every blob, index, gas, flag, registers and memory, `psi` returns (it terminates
+    and does not panic) jam-lean's $\Psi$, component by component. Hypotheses: a 64-bit `usize` (`h64`) and
+    the memory invariant (`hinv`, established by every memory built through the API). -/
+theorem psi_spec (p : Slice U8) (i : Usize) (gas : U64) (charged : Bool)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory)
+    (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
+    exec.psi p i gas charged regs mem ⦃ r =>
+      MemInv r.2.2 ∧
+      statusOf r.1.1 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).status ∧
+      r.1.2.1.val = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).pc ∧
+      r.1.2.2.1.val = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).gas.toNat ∧
+      r.1.2.2.2 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).charged ∧
+      regsOf r.2.1 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).regs ∧
+      memoryOf r.2.2 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).mem ⦄ := by
+  unfold exec.psi
+  step with Refines.JamPvmBlob.parse_spec p as ⟨o, ho⟩
+  cases o with
+  | none =>
+    rw [Spec.Pvm.psi_eq, Spec.Pvm.deblob_eq, ← ho]
+    simp only [Option.map_none, WP.spec_ok]
+    refine ⟨hinv, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [statusOf]
+  | some b =>
+    dsimp only
+    step with as_program_spec as ⟨prog, h1, h2, h3⟩
+    have hP := programOf_as_program prog b h1 h2 h3
+    have hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog) := by
+      rw [← ho, hP]; rfl
+    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
+    split
+    · rename_i hvb1
+      exact run_spec prog (byteArray p) hparse (by rw [← hvb, hvb1]) h64 regs mem hinv i gas charged
+    · rename_i hvb1
+      rw [Spec.Pvm.psi_eq, Spec.Pvm.deblob_eq, hparse]
+      have : (programOf prog).vBlob = false := by rw [← hvb]; simpa using hvb1
+      simp only [this, Bool.false_and, Bool.false_eq_true, ite_false, WP.spec_ok]
+      refine ⟨hinv, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [statusOf]
 
 end Refines.JamPvm

@@ -2432,35 +2432,35 @@ def decode.decode
         ok (some (instr.Instr.ThreeReg o2 lo hi r))
 
 /-- [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}::clone]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:9-22:14
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:9-23:14
     Visibility: public -/
 def exec.Status.Insts.CoreCloneClone.clone
   (self : exec.Status) : Result exec.Status := do
   ok self
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:9-22:14 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:9-23:14 -/
 @[reducible]
 def exec.Status.Insts.CoreCloneClone : core.clone.Clone exec.Status := {
   clone := exec.Status.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::marker::Copy for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:16-22:20 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:16-23:20 -/
 @[reducible]
 def exec.Status.Insts.CoreMarkerCopy : core.marker.Copy exec.Status := {
   cloneInst := exec.Status.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::marker::StructuralPartialEq for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:22-22:31 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:22-23:31 -/
 @[reducible]
 def exec.Status.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq exec.Status := {
 }
 
 /-- [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}::eq]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:22-22:31
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:22-23:31
     Visibility: public -/
 def exec.Status.Insts.CoreCmpPartialEqStatus.eq
   (self : exec.Status) (other : exec.Status) : Result Bool := do
@@ -2494,7 +2494,7 @@ def exec.Status.Insts.CoreCmpPartialEqStatus.eq
   else ok false
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:22-22:31 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:22-23:31 -/
 @[reducible]
 def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
   exec.Status := {
@@ -2502,14 +2502,14 @@ def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
 }
 
 /-- [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}::assert_fields_are_eq]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:33-22:35
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:33-23:35
     Visibility: public -/
 def exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
   (self : exec.Status) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 22:33-22:35 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 23:33-23:35 -/
 @[reducible]
 def exec.Status.Insts.CoreCmpEq : core.cmp.Eq exec.Status := {
   partialEqInst := exec.Status.Insts.CoreCmpPartialEqStatus
@@ -2536,14 +2536,14 @@ def instr.Reg.index (self : instr.Reg) : Result Std.Usize := do
   | instr.Reg.R12 => ok 12#usize
 
 /-- [jam_pvm::exec::get]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 39:0-41:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 40:0-42:1 -/
 def exec.get
   (regs : Array Std.U64 13#usize) (k : instr.Reg) : Result Std.U64 := do
   let i ← instr.Reg.index k
   Array.index_usize regs i
 
 /-- [jam_pvm::exec::set]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 44:0-48:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 45:0-49:1 -/
 def exec.set
   (regs : Array Std.U64 13#usize) (k : instr.Reg) (v : Std.U64) :
   Result (Array Std.U64 13#usize)
@@ -2552,14 +2552,14 @@ def exec.set
   Array.update regs i v
 
 /-- [jam_pvm::exec::jump_addr]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 51:0-53:1 -/
+    Source: 'crates/jam-pvm/src/exec.rs', lines 52:0-54:1 -/
 def exec.jump_addr (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let i ← lift (core.num.U64.wrapping_add a b)
   let i1 ← 1#u64 <<< 32#i32
   i % i1
 
 /-- [jam_pvm::exec::reg_imm_branch_cond]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 59:0-73:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 60:0-74:1
     Visibility: public -/
 def exec.reg_imm_branch_cond
   (op : instr.RegImmOffsetOp) (a : Std.U64) (x : Std.U64) : Result Bool := do
@@ -2589,7 +2589,7 @@ def exec.reg_imm_branch_cond
     ok (i > i1)
 
 /-- [jam_pvm::exec::two_reg_branch_cond]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 78:0-87:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 79:0-88:1
     Visibility: public -/
 def exec.two_reg_branch_cond
   (op : instr.TwoRegOffsetOp) (a : Std.U64) (b : Std.U64) : Result Bool := do
@@ -2608,7 +2608,7 @@ def exec.two_reg_branch_cond
     ok (i >= i1)
 
 /-- [jam_pvm::exec::exec_reg]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 95:0-152:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 96:0-153:1
     Visibility: public -/
 def exec.exec_reg
   (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
@@ -2745,7 +2745,7 @@ def exec.exec_reg
     ok (exec.Status.Cont, n, a1)
 
 /-- [jam_pvm::exec::continues_or_host]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 158:0-164:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 159:0-165:1
     Visibility: public -/
 def exec.continues_or_host (s : exec.Status) : Result Bool := do
   match s with
@@ -5907,7 +5907,7 @@ def exec_mem.is_mem_instr (ins : instr.Instr) : Result Bool := do
   | instr.Instr.ThreeReg _ _ _ _ => ok false
 
 /-- [jam_pvm::exec::step]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 175:0-202:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 176:0-203:1
     Visibility: public -/
 def exec.step
   (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
@@ -5947,6 +5947,74 @@ def exec.step
                else ok false
     ok ((s, pc, gas1, ¬ b1), regs1, mem1)
   else ok ((s, pc, gas1, false), regs1, mem1)
+
+/-- [jam_pvm::exec::run]: loop 0:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 221:4-237:1 -/
+@[rust_loop]
+def exec.run_loop
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) (i : Std.Usize)
+  (gas : Std.U64) (charged : Bool) :
+  Result (exec.Status × Std.Usize × Std.U64 × Bool × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  let b ← blob.v_inst s s1 i
+  if b
+  then
+    let ((s3, pc, g, ch), regs1, mem1) ←
+      exec.step { code := s, mask := s1, jump_table := s2 } i gas charged regs
+        mem
+    match s3 with
+    | exec.Status.Cont => exec.run_loop s s1 s2 regs1 mem1 pc g ch
+    | exec.Status.Halt => ok (exec.Status.Halt, 0#usize, g, false, regs1, mem1)
+    | exec.Status.Panic =>
+      ok (exec.Status.Panic, 0#usize, g, false, regs1, mem1)
+    | exec.Status.Oog => ok (exec.Status.Oog, i, g, ch, regs1, mem1)
+    | exec.Status.Fault _ => ok (s3, i, g, ch, regs1, mem1)
+    | exec.Status.Host _ => ok (s3, i, g, ch, regs1, mem1)
+  else ok (exec.Status.Panic, 0#usize, gas, false, regs, mem)
+partial_fixpoint
+
+/-- [jam_pvm::exec::run]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 210:0-237:1 -/
+def exec.run
+  (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  let (s, i1, i2, b, regs1, mem1) ←
+    exec.run_loop prog.code prog.mask prog.jump_table regs mem i gas charged
+  ok ((s, i1, i2, b), regs1, mem1)
+
+/-- [jam_pvm::program::{jam_pvm::program::ProgramBuf}::as_program]:
+    Source: 'crates/jam-pvm/src/program.rs', lines 31:4-37:5
+    Visibility: public -/
+def program.ProgramBuf.as_program
+  (self : program.ProgramBuf) : Result program.Program := do
+  let s := alloc.vec.Vec.deref self.code
+  let s1 := alloc.vec.Vec.deref self.mask
+  let s2 := alloc.vec.Vec.deref self.jump_table
+  ok { code := s, mask := s1, jump_table := s2 }
+
+/-- [jam_pvm::exec::psi]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 244:0-261:1
+    Visibility: public -/
+def exec.psi
+  (p : Slice Std.U8) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  let o ← blob.parse p
+  match o with
+  | none => ok ((exec.Status.Panic, 0#usize, gas, false), regs, mem)
+  | some b =>
+    let prog ← program.ProgramBuf.as_program b
+    let b1 ← blob.v_blob prog.code prog.mask
+    if b1
+    then exec.run prog i gas charged regs mem
+    else ok ((exec.Status.Panic, 0#usize, gas, false), regs, mem)
 
 /-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::CostExpr}::clone]:
     Source: 'crates/jam-pvm/src/gas.rs', lines 5:9-5:14
@@ -7677,15 +7745,5 @@ def program.Program.Insts.CoreMarkerCopy : core.marker.Copy program.Program
   := {
   cloneInst := program.Program.Insts.CoreCloneClone
 }
-
-/-- [jam_pvm::program::{jam_pvm::program::ProgramBuf}::as_program]:
-    Source: 'crates/jam-pvm/src/program.rs', lines 31:4-37:5
-    Visibility: public -/
-def program.ProgramBuf.as_program
-  (self : program.ProgramBuf) : Result program.Program := do
-  let s := alloc.vec.Vec.deref self.code
-  let s1 := alloc.vec.Vec.deref self.mask
-  let s2 := alloc.vec.Vec.deref self.jump_table
-  ok { code := s, mask := s1, jump_table := s2 }
 
 end jam_pvm
