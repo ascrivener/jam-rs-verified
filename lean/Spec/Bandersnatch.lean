@@ -187,4 +187,20 @@ theorem decode_eq (bs : List UInt8) : decode bs =
   simp only [guard, bind]
   rfl
 
+/-! ## Thin VRF transcript -/
+
+theorem suiteId_eq : Thin.suiteId = [66, 97, 110, 100, 101, 114, 115, 110, 97, 116, 99, 104, 45, 83, 72,
+    65, 53, 49, 50, 45, 69, 76, 76, 50, 45, 118, 49] := by unfold Thin.suiteId; decide +kernel
+
+theorem enc64_eq (n : Nat) : Thin.enc64 n = Modular.natToLE 8 n := rfl
+
+theorem absorb_eq (t : Thin.Transcript) (d : List UInt8) : t.absorb d = ⟨t.absorbed ++ d⟩ := rfl
+
+theorem new_eq : Thin.Transcript.new = ⟨[]⟩ := rfl
+
+/-- The first `n` octets squeezed: counter-mode SHA-512 from the seed. -/
+theorem squeeze_eq (t : Thin.Transcript) (n : Nat) : t.squeeze n =
+    ((List.range ((n + 63) / 64)).flatMap fun i =>
+      JAM.Sha512.hash (JAM.Sha512.hash (Thin.suiteId ++ t.absorbed) ++ Modular.natToLE 8 i)).take n := rfl
+
 end Spec.Bandersnatch

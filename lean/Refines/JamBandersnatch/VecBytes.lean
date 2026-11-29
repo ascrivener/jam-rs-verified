@@ -15,6 +15,7 @@ theorem push_all_loop_spec (v : alloc.vec.Vec U8) (s : Slice U8) (i : Usize)
     (hi : i.val ≤ s.length) (hlen : v.length + (s.length - i.val) ≤ Usize.max) :
     bytes.push_all_loop v s i ⦃ r => r.val = v.val ++ s.val.drop i.val ⦄ := by
   unfold bytes.push_all_loop
+  simp only
   split
   · step as ⟨b, hb⟩
     step as ⟨v1, hv1⟩
@@ -36,7 +37,7 @@ decreasing_by scalar_decr_tac
   simpa using hr
 
 theorem push_u64_loop_spec (v : alloc.vec.Vec U8) (w : U64) (i : I32)
-    (hi0 : 0 ≤ i.val) (hi : i.val ≤ 8) (hlen : v.length + 8 ≤ Usize.max) :
+    (hi0 : 0 ≤ i.val) (hi : i.val ≤ 8) (hlen : v.length + (8 - i.val.toNat) ≤ Usize.max) :
     bytes.push_u64_le_loop v w i ⦃ r =>
       r.val.map (fun b => UInt8.ofNat b.val) =
         v.val.map (fun b => UInt8.ofNat b.val) ++ JamCrypto.Modular.natToLE (8 - i.val.toNat) w.val ∧
@@ -47,13 +48,16 @@ theorem push_u64_loop_spec (v : alloc.vec.Vec U8) (w : U64) (i : I32)
     step as ⟨i1, hi1⟩
     step as ⟨i2, hi2⟩
     step as ⟨v1, hv1⟩
+    · scalar_tac
     step as ⟨w1, hw1⟩
     step as ⟨i3, hi3⟩
     have hi3' : i3.val.toNat = i.val.toNat + 1 := by scalar_tac
-    step with push_u64_loop_spec v1 w1 i3 (by scalar_tac) (by scalar_tac) (by simp [hv1]; omega)
+    have hl1 : v1.length = v.length + 1 := by simp [hv1]
+    have hb3 : v1.length + (8 - i3.val.toNat) ≤ Usize.max := by rw [hl1, hi3']; omega
+    step with push_u64_loop_spec v1 w1 i3 (by scalar_tac) (by scalar_tac) hb3
       as ⟨r, hr, hrl⟩
     rw [hi3'] at hr hrl
-    refine ⟨?_, by simp [hv1] at hrl; omega⟩
+    refine ⟨?_, by rw [hl1] at hrl; omega⟩
     rw [hr, hv1, show 8 - i.val.toNat = (8 - (i.val.toNat + 1)) + 1 by omega,
       Spec.Bandersnatch.natToLE_succ]
     simp only [List.map_append, List.map_cons, List.map_nil, List.append_assoc, List.singleton_append]
@@ -63,7 +67,7 @@ theorem push_u64_loop_spec (v : alloc.vec.Vec U8) (w : U64) (i : I32)
   · have : 8 - i.val.toNat = 0 := by scalar_tac
     simp [this, Spec.Bandersnatch.natToLE_zero]
 termination_by 8 - i.val.toNat
-decreasing_by all_goals (simp at *; omega)
+decreasing_by simp at *; omega
 
 /-- `push_u64_le v n` appends enc_64(n), jam-lean's `natToLE 8 n`. -/
 @[step] theorem push_u64_le_spec (v : alloc.vec.Vec U8) (n : U64) (hlen : v.length + 8 ≤ Usize.max) :
@@ -72,7 +76,7 @@ decreasing_by all_goals (simp at *; omega)
         v.val.map (fun b => UInt8.ofNat b.val) ++ JamCrypto.Modular.natToLE 8 n.val ∧
       r.length ≤ v.length + 8 ⦄ := by
   unfold bytes.push_u64_le
-  step with push_u64_loop_spec v n 0#i32 (by simp) (by simp) hlen as ⟨r, hr, hrl⟩
+  step with push_u64_loop_spec v n 0#i32 (by simp) (by simp) (by simpa using hlen) as ⟨r, hr, hrl⟩
   simpa using And.intro hr hrl
 
 end Refines.JamBandersnatch
