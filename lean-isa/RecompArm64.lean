@@ -4,3 +4,10 @@ import RecompArm64.Target
 import RecompArm64.Step
 import RecompArm64.Insts
 import RecompArm64.Templates.Alu
+import RecompArm64.Stubs
+import RecompArm64.Templates.Control
+import RecompArm64.Templates.ControlSteps
+import RecompArm64.Templates.ControlRun
+import RecompArm64.Templates.ControlRows
+import RecompArm64.Templates.ControlDjump
+import RecompArm64.Templates.ControlOK
