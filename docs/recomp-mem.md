@@ -158,3 +158,43 @@ register-offset class needs the anonymous constructor. The cost will be in compo
 template's control flow (two branches, a call and a return) and the slow path's byte loop, not in
 bit-vectors. Estimate (judgement): a generic fast-path lemma ~250 lines, then ~30 lines per row;
 the slow path ~500–800 lines; under 10 s of checking per template.
+
+## 7. Handoff note (2026-11-29, before compaction)
+
+**Where things stand** (branch `claude/recomp-mem`, built on 2a's `claude/recomp-alu`; no PR yet):
+- Lean (lean-isa, kernel-only, no sorry): `memTemplateOK` (MemTemplate.lean) and `slowPathOK_holds`
+  (MemStub.lean) are proved. The far call is the position-independent far jump (`farJump` in Mem.lean =
+  the encoder's `jump_far`), preceded by `ADR X30, #32`. lean-isa AxiomCheck: 668 theorems.
+- `SlowPathOK` is stated with `accessExc` (jam-lean's ε^μ for the access). This is equivalent to the
+  approved firstBad/excResult form by `Spec.Pvm.memoryException_range`.
+- Rust `crates/jam-recomp-arm64/src/templates/mem.rs` mirrors `memCode`/`slowStub`. `emit` calls
+  `emit_acc`, which is built from part functions (`val_code`, `addr_code`, `check_code`, `perm_code`,
+  `access_code`, `slow_head`, `call`, `fix_code`) so the proofs stay fast. Tests: lengths for all 30
+  rows, near and far; LLVM disassembly of two templates and the slow path.
+- `lean/Refines/JamRecompArm64/TemplatesMem.lean` proves the interface lengths for the real code. These
+  feed the `mem` section of `Templates.lean` (moved below the stub section). `lean/Recomp.lean` imports
+  `Spec.Recomp.Mem`. lean/ AxiomCheck: 2792 theorems.
+
+**Decisions** (parent): D-a LayoutDisjoint; D-b flat 4 GiB region + perm table; D-c slow path at
+`4·misc::stubs_len()`, entries 8 bytes apart; D-d own exits, PanicOK/ExitOK agreed with 2c (X13 kind,
+X14 payload, X15 ı); D-f far jump; D-g byte lemmas go to PVMLemmas; option (a): `i < 2^32` is a
+TemplateOK hypothesis (#76).
+
+**Open items, in order:**
+1. Merge main once 2a has rebased. As of today `Target.lean:247` breaks against #76. Bring in:
+   - #76: InCode, plus `i < 2^32` in TemplateOK. Drop my own `i < 2^32`/`CallFits` and derive CallFits from InCode.
+   - #78: `jump_far`.
+   - #79: PVMLemmas. Delete `Templates/MemBytes.lean` copies.
+   - #80: `Fixed` now has `gpr X24 = exitAddr`; templates and the slow path must not write X24 (they
+     don't: scratch is X13–X17, X30). Extend `fixed_frame`/`KeepS` uses accordingly.
+2. Ask @parent how near is decided: Lean `emitMem` uses `code.length ≤ 2^20`, Rust uses `cx.near`.
+   My recommendation is to parametrize emitMem by `near`.
+3. Refines link: Rust `emit_acc`/`emit_slow` under `lnsymOf` equals `memCode`/`slowStub`.
+4. Swap local PanicOK/ExitOK (MemStub.lean) for the shared file once it merges. 2d
+   (`claude/recomp-misc`) publishes it; 2c has a copy in `Stubs.lean` on `claude/recomp-control-v2`
+   (namespace `Recomp.Arm64.Control`).
+5. Instantiate `StubFacts`/`CallFits` from layout lemmas.
+6. Docs/README "what's proved" rows; PR with Claims section; message @parent.
+
+**Next step:** item 1 once 2a's rebase lands (check `git merge-base --is-ancestor origin/main
+origin/claude/recomp-alu`); otherwise item 3.
