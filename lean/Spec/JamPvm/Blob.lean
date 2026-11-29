@@ -1,4 +1,6 @@
 import PVM.Blob
+import PVM.Theorems.Blob
+import PVM.Theorems.GasFuel
 import Spec.ByteArray
 import Spec.JamCodec
 import Mathlib.Tactic
@@ -122,5 +124,41 @@ theorem jumpEntries_lt (l : List UInt8) (pos jLen z : Nat) (hz : z ≤ 4) :
 theorem vInst_eq (P : Program) (i : Nat) :
     P.vInst i = (P.mask.size == P.code.size && decide (i < P.mask.size) && P.mask.getD i false &&
       (formatOf? (P.zeta i)).isSome) := rfl
+
+/-- Before the end, the next instruction is within the program: $i + 1 + \text{skip}(i) \le |\mathbf{k}|$. -/
+theorem next_le_size (P : Program) (c : Nat) (h : c < P.mask.size) : c + 1 + P.skip c ≤ P.mask.size := by
+  by_contra hn
+  have := P.maskExt_of_lt_skip c (k := P.mask.size - c - 1) (by omega)
+  rw [show c + 1 + (P.mask.size - c - 1) = P.mask.size by omega] at this
+  simp [Program.maskExt, Array.getD] at this
+
+/-- At or past the end, $\text{skip}(i) = 0$ (the extended bitmask is all ones there). -/
+theorem skip_of_ge (P : Program) (c : Nat) (h : P.mask.size ≤ c) : P.skip c = 0 := by
+  by_contra hn
+  have := P.maskExt_of_lt_skip c (k := 0) (by omega)
+  simp [Program.maskExt, Array.getD, show ¬ (c + 1 + 0 < P.mask.size) by omega] at this
+
+theorem next_eq (P : Program) (i : Nat) : P.next i = i + 1 + P.skip i := rfl
+
+/-- One step of $\mathfrak{v}_{\text{blob}}$'s recursion. -/
+theorem vBlobAux_succ (P : Program) (f i : Nat) :
+    P.vBlobAux (f + 1) i =
+      if i > 0 && i == P.mask.size then true
+      else if P.next i == P.mask.size && !isTerminator (P.zeta i) then false
+      else if P.vInst i then P.vBlobAux f (P.next i) else false := rfl
+
+theorem vBlob_eq' (P : Program) : P.vBlob = P.vBlobAux (P.mask.size + 1) 0 := rfl
+
+/-- The fuel of $\mathfrak{v}_{\text{blob}}$'s recursion only needs to cover the rest of the program. -/
+theorem vBlobAux_fuel' (P : Program) (f i k : Nat) (h : P.mask.size + 1 ≤ f + i) (hf : 0 < f) :
+    P.vBlobAux (f + k) i = P.vBlobAux f i := P.vBlobAux_fuel f i h hf k
+
+/-- $\text{deblob}(p, \imath)$ (GP v0.8.1 eq. `deblob`): decode, then check $\mathfrak{v}_{\text{blob}}$ and $\mathfrak{v}_{\text{inst}}(\imath)$. -/
+theorem deblob_eq (p : ByteArray) (i : Nat) :
+    PVM.deblob p i = match Blob.parse? p with
+      | none => none
+      | some P => if P.vBlob && P.vInst i then some P else none := by
+  unfold PVM.deblob
+  cases Blob.parse? p <;> rfl
 
 end Spec.Pvm

@@ -5,8 +5,10 @@ import Spec.JamCodec
 import Spec.JamPvm.Operands
 import Refines.JamPvm.Operands
 import Refines.JamPvm.Decode
+import Refines.JamPvm.Terminator
 import Spec.JamPvm.Blob
 import Bridge.JamPvm.Blob
+import Refines.JamPvm.Program
 
 /-! # Program blobs: the Rust deblob refines jam-lean's (GP v0.8.1 §A.1)
 
@@ -754,5 +756,162 @@ theorem v_inst_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
         cases o <;> simp [hlen, hil, hic, hbt, Slice.length]
       · rename_i hbt
         simp [hbt]
+
+/-- The walk of $\mathfrak{v}_{\text{blob}}$ from instruction `i ≤ |k|` is jam-lean's recursion from `i`, with the
+    fuel left for the rest of the program. -/
+theorem v_blob_loop_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
+    (hc : P.code = Bridge.Pvm.byteArray code) (hk : P.mask = mask.val.toArray) (i : Usize)
+    (hi : i.val ≤ mask.val.length) :
+    v_blob_loop code mask i ⦃ b => b = P.vBlobAux (P.mask.size + 1 - i.val) i.val ⦄ := by
+  have hsz : P.mask.size = mask.val.length := by rw [hk]; simp
+  have hU : 1 ≤ Usize.max := by have := usize_ge; omega
+  have hml : mask.val.length ≤ Usize.max := mask.property
+  unfold v_blob_loop
+  split
+  · dsimp only
+    split
+    · simp only [WP.spec_ok]
+      rw [show P.mask.size + 1 - i.val = 0 + 1 by scalar_tac, Spec.Pvm.vBlobAux_succ]
+      rw [if_pos (by simp; scalar_tac)]
+    · rw [show P.mask.size + 1 - i.val = (P.mask.size - i.val) + 1 by scalar_tac, Spec.Pvm.vBlobAux_succ]
+      rw [if_neg (by simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]; rw [hsz]; scalar_tac)]
+      step as ⟨i2, hi2⟩
+      step with Refines.JamPvm.skip_spec P mask hk i as ⟨i3, hi3⟩
+      have hbound : i.val + 1 + P.skip i.val ≤ max mask.val.length (i.val + 1) := by
+        by_cases hlt : i.val < mask.val.length
+        · have := Spec.Pvm.next_le_size P i.val (by omega); omega
+        · rw [Spec.Pvm.skip_of_ge P i.val (by omega)]; omega
+      have hmax : i2.val + i3.val ≤ Usize.max := by scalar_tac
+      step as ⟨nx, hnx⟩
+      have hnxv : nx.val = P.next i.val := by rw [Spec.Pvm.next_eq]; scalar_tac
+      rw [← hnxv]
+      have hrec : P.vInst i.val = true →
+          v_blob_loop code mask nx ⦃ b => b = P.vBlobAux (P.mask.size - i.val) nx.val ⦄ := by
+        intro hv
+        have hil : i.val < mask.val.length := by
+          rw [Spec.Pvm.vInst_eq] at hv; simp at hv; omega
+        have hnl : nx.val ≤ mask.val.length := by have := Spec.Pvm.next_le_size P i.val (by omega); omega
+        rw [show P.mask.size - i.val = (P.mask.size + 1 - nx.val) + (nx.val - i.val - 1) by omega,
+          Spec.Pvm.vBlobAux_fuel' P _ _ _ (by omega) (by omega)]
+        exact v_blob_loop_spec P code mask hc hk nx hnl
+      by_cases heq : nx = Slice.len mask
+      · rw [if_pos heq]
+        have hnl : nx.val = P.mask.size := by rw [heq, hsz]; simp
+        step with Refines.JamPvm.zeta_spec P code hc i 0#usize as ⟨z, hz⟩
+        step with Refines.JamPvm.is_terminator_spec z as ⟨t, ht⟩
+        have hz' : P.zeta i.val = z.val := by simpa using hz.symm
+        simp only [hnl, beq_self_eq_true, Bool.true_and, hz', ← ht]
+        split
+        · rename_i htt
+          rw [if_neg (by simp [htt])]
+          step with v_inst_spec P code mask hc hk i as ⟨v, hv⟩
+          rw [← hv]
+          split
+          · rename_i hvt; have := hrec (hv ▸ hvt); first | exact this | (rw [hnl] at this; exact this)
+          · simp
+        · rename_i htt
+          simp only [WP.spec_ok]
+          rw [if_pos (by simp [htt])]
+      · rw [if_neg heq]
+        have hnl : ¬ nx.val = P.mask.size := by
+          intro h; apply heq; apply UScalar.eq_of_val_eq; rw [h, hsz]; simp
+        simp only [show (nx.val == P.mask.size) = false by simp [hnl], Bool.false_and, Bool.false_eq_true, ite_false]
+        step with v_inst_spec P code mask hc hk i as ⟨v, hv⟩
+        rw [← hv]
+        split
+        · rename_i hvt; have := hrec (hv ▸ hvt); first | exact this | (rw [hnl] at this; exact this)
+        · simp
+  · rw [show P.mask.size + 1 - i.val = (P.mask.size - i.val) + 1 by scalar_tac, Spec.Pvm.vBlobAux_succ]
+    rw [if_neg (by simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]; rw [hsz]; scalar_tac)]
+    step as ⟨i2, hi2⟩
+    step with Refines.JamPvm.skip_spec P mask hk i as ⟨i3, hi3⟩
+    have hbound : i.val + 1 + P.skip i.val ≤ max mask.val.length (i.val + 1) := by
+      by_cases hlt : i.val < mask.val.length
+      · have := Spec.Pvm.next_le_size P i.val (by omega); omega
+      · rw [Spec.Pvm.skip_of_ge P i.val (by omega)]; omega
+    have hmax : i2.val + i3.val ≤ Usize.max := by scalar_tac
+    step as ⟨nx, hnx⟩
+    have hnxv : nx.val = P.next i.val := by rw [Spec.Pvm.next_eq]; scalar_tac
+    rw [← hnxv]
+    have hrec : P.vInst i.val = true →
+        v_blob_loop code mask nx ⦃ b => b = P.vBlobAux (P.mask.size - i.val) nx.val ⦄ := by
+      intro hv
+      have hil : i.val < mask.val.length := by
+        rw [Spec.Pvm.vInst_eq] at hv; simp at hv; omega
+      have hnl : nx.val ≤ mask.val.length := by have := Spec.Pvm.next_le_size P i.val (by omega); omega
+      rw [show P.mask.size - i.val = (P.mask.size + 1 - nx.val) + (nx.val - i.val - 1) by omega,
+        Spec.Pvm.vBlobAux_fuel' P _ _ _ (by omega) (by omega)]
+      exact v_blob_loop_spec P code mask hc hk nx hnl
+    by_cases heq : nx = Slice.len mask
+    · rw [if_pos heq]
+      have hnl : nx.val = P.mask.size := by rw [heq, hsz]; simp
+      step with Refines.JamPvm.zeta_spec P code hc i 0#usize as ⟨z, hz⟩
+      step with Refines.JamPvm.is_terminator_spec z as ⟨t, ht⟩
+      have hz' : P.zeta i.val = z.val := by simpa using hz.symm
+      simp only [hnl, beq_self_eq_true, Bool.true_and, hz', ← ht]
+      split
+      · rename_i htt
+        rw [if_neg (by simp [htt])]
+        step with v_inst_spec P code mask hc hk i as ⟨v, hv⟩
+        rw [← hv]
+        split
+        · rename_i hvt; have := hrec (hv ▸ hvt); first | exact this | (rw [hnl] at this; exact this)
+        · simp
+      · rename_i htt
+        simp only [WP.spec_ok]
+        rw [if_pos (by simp [htt])]
+    · rw [if_neg heq]
+      have hnl : ¬ nx.val = P.mask.size := by
+        intro h; apply heq; apply UScalar.eq_of_val_eq; rw [h, hsz]; simp
+      simp only [show (nx.val == P.mask.size) = false by simp [hnl], Bool.false_and, Bool.false_eq_true, ite_false]
+      step with v_inst_spec P code mask hc hk i as ⟨v, hv⟩
+      rw [← hv]
+      split
+      · rename_i hvt; have := hrec (hv ▸ hvt); first | exact this | (rw [hnl] at this; exact this)
+      · simp
+termination_by mask.val.length + 1 - i.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- $\mathfrak{v}_{\text{blob}}(\mathbf{c}, \mathbf{k}, 0)$ (GP §A.1): `v_blob code mask` is `P.vBlob` for the program `P`
+    whose $\mathbf{c}$ and $\mathbf{k}$ these slices hold. Total: the walk returns. -/
+theorem v_blob_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
+    (hc : P.code = Bridge.Pvm.byteArray code) (hk : P.mask = mask.val.toArray) :
+    v_blob code mask ⦃ b => b = P.vBlob ⦄ := by
+  unfold v_blob
+  rw [Spec.Pvm.vBlob_eq']
+  exact v_blob_loop_spec P code mask hc hk 0#usize (by simp)
+
+/-- $\text{deblob}(p, \imath)$ (GP v0.8.1 eq. `deblob`): `deblob p i` is jam-lean's `Program.deblob` of the octets,
+    read through `programBufOf`. -/
+theorem deblob_spec (p : Slice U8) (i : Usize) :
+    deblob p i ⦃ r => r.map Bridge.Pvm.programBufOf = PVM.deblob (Bridge.Pvm.byteArray p) i.val ⦄ := by
+  unfold deblob
+  rw [Spec.Pvm.deblob_eq]
+  step with parse_spec p as ⟨o, ho⟩
+  rw [← ho]
+  rcases o with _ | b
+  · simp
+  · simp only [Option.map_some]
+    have hc : (Bridge.Pvm.programBufOf b).code = Bridge.Pvm.byteArray (alloc.vec.Vec.deref b.code) := rfl
+    have hk : (Bridge.Pvm.programBufOf b).mask = (alloc.vec.Vec.deref b.mask).val.toArray := by
+      simp [Bridge.Pvm.programBufOf, alloc.vec.Vec.deref]
+    step with v_blob_spec _ _ _ hc hk as ⟨vb, hvb⟩
+    rw [← hvb]
+    split
+    · rename_i hvbt
+      step with v_inst_spec _ _ _ hc hk i as ⟨vi, hvi⟩
+      rw [← hvi]
+      split <;> simp_all
+    · rename_i hvbt
+      simp [hvbt]
+
+/-- `programBufOf` is the lead's `programOf` of the borrowed program. -/
+theorem programBufOf_eq (b : program.ProgramBuf) :
+    program.ProgramBuf.as_program b ⦃ p => Bridge.Pvm.programOf p = Bridge.Pvm.programBufOf b ⦄ := by
+  have h := Refines.JamPvm.as_program_spec b
+  unfold program.ProgramBuf.as_program at h ⊢
+  simp only [WP.spec_ok] at h ⊢
+  obtain ⟨h1, h2, h3⟩ := h
+  simp only [Bridge.Pvm.programOf, Bridge.Pvm.programBufOf, h2, h3]
 
 end Refines.JamPvmBlob
