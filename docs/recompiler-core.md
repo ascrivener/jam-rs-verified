@@ -574,12 +574,16 @@ first arrival at `exitAddr`. Assuming this assumes all of the following at once:
    - No other thread or process writes the PVM region, the page table, the djump table, the
      context block or the code during the call.
    - The platform register x18 is unused by our code.
-3. **Code installation and the instruction cache.**
-   - The loader placed `L.code` at `codeBase`, mapped it read-execute and never writable (W^X),
-     and wrote the djump table and page table.
-   - It reserved and zero-filled the 4 GiB region at the chosen bases.
-   - It performed `DC CVAU`, `DSB ISH`, `IC IVAU`, `DSB ISH`, `ISB` after writing the code, so the
-     CPU fetches exactly `L.code`.
+3. **Code installation and the instruction cache** (OS-level steps only).
+   - **Not trusted:** every value written. The relocated djump table, the entry addresses and the
+     page-table bytes are computed by the runtime's `place` and the memory setup. These are Rust,
+     proved via Aeneas equal to the Lean `place` (piece 4; decided by @parent, 2026-11-29).
+   - **Trusted:** that those computed bytes land where the model says. The OS mapped the code at
+     `codeBase` read-execute and never writable (W^X), and the bytes of `L.code` are what the
+     program map (`s.program` on LNSym) holds. The computed djump table and page table are at their
+     bases, and the 4 GiB region is reserved and zero-filled.
+   - **Trusted:** the instruction cache. `DC CVAU`, `DSB ISH`, `IC IVAU`, `DSB ISH`, `ISB` ran after
+     the code was written, so the CPU fetches exactly `L.code`.
    - Together these make `Fixed` true of the real machine at the call. They also make LNSym's
      separate program map faithful, given that `Segment` proves the module never writes the code.
 4. **The CPU behaves as LNSym.**

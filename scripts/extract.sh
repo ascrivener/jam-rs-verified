@@ -5,6 +5,14 @@
 #   scripts/extract.sh --install  first download the pinned Aeneas release into tools/bin
 #                                 and install the pinned rustc nightly
 #
+# Workspace dependencies. A crate's calls into an earlier workspace crate are external to its
+# translation: Aeneas writes them to *External_Template.lean, and we import the dependency's
+# Generated Lean instead (below). The dependency's *types* that the crate uses are re-declared by
+# Aeneas inside the crate's namespace; scripts/strip-dep-types.py deletes those copies after checking
+# each is textually identical (modulo the namespace prefix) to the dependency's own declaration, and
+# imports the dependency's Types, so the crate uses the dependency's proved definitions. Both steps
+# are automated and deterministic; lean/Generated is never edited by hand.
+#
 # The pinned versions are in tools/aeneas-pin. charon and aeneas are taken from tools/bin if
 # present, else from PATH; the versions they report must match the pins.
 set -euo pipefail
@@ -45,6 +53,9 @@ charon_version="$(charon version)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# "namespace:LeanModule" of every crate extracted so far (dependency order), for strip-dep-types.py.
+EXTRACTED=()
+
 for entry in "${CRATES[@]}"; do
   IFS=: read -r dir module ns deps <<<"$entry"
   llbc="$WORK/$ns.llbc"
@@ -70,4 +81,8 @@ for entry in "${CRATES[@]}"; do
     } > "$out/${kind}External.lean"
     rm "$tmpl"
   done
+  if [[ ${#EXTRACTED[@]} -gt 0 ]]; then
+    python3 "$ROOT/scripts/strip-dep-types.py" "$ROOT/lean" "$module" "${EXTRACTED[@]}"
+  fi
+  EXTRACTED+=("$ns:$module")
 done
