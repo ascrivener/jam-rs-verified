@@ -31,6 +31,45 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
 - **Spec layer** (Adam, 2026-11-28). Refinement proofs use jam-lean only through characterisation
   lemmas in `lean/Spec/`, stated and proved once; they never unfold jam-lean's definitions. A jam-lean
   refactor then means re-proving only the `Spec` lemmas.
+- **Bridges are part of the claim** (Adam, 2026-11-28). A bridge function (in `lean/Bridge/`) maps
+  an Aeneas type to a jam-lean type so a theorem can state equality. Every bridge function must be:
+  - **logic-free**: a field-by-field or constructor-by-constructor translation, with nothing computed;
+  - **lossless**: it never clamps, truncates, sorts, deduplicates or reduces modulo anything. Bounds that
+    jam-lean enforces (e.g. register ≤ 12) are proved about the Rust result as part of the theorem, not
+    applied inside the bridge;
+  - **proved injective**: a lemma `Bridge.<name>_injective` (or a left inverse) for each bridge function,
+    checked by AxiomCheck like any theorem.
+  One exception: a bridge to a jam-lean set or map may read through `ofList` (which forgets order and
+  duplicates) only for Rust values that carry the strictly-ascending invariant, with injectivity proved
+  under that invariant and the invariant established by the type's checked constructor (or decoder).
+  A bridge that can't meet these is escalated to the parent before use.
+- **Hypotheses must be honest** (Adam, 2026-11-28). Every hypothesis of a refinement theorem is:
+  - listed in README's preconditions table, with how it is (or will be) discharged;
+  - **shown satisfiable**: for a hypothesis about a parameter (a hash, crypto, a trait instance), a
+    witness instance plus a corollary applying the theorem to it (e.g. `shuffle_hash_model`), so the
+    theorem is visibly non-vacuous;
+  - no stronger than needed; a hypothesis added only to get a proof through is flagged to the parent.
+- **Claims section in every PR** (Adam, 2026-11-28). The PR body lists each new or changed theorem in
+  plain words: what it proves, its hypotheses, the bridges it uses, and **what it does not prove**.
+- **Statement first.** A new theorem's statement (and any new bridge or hypothesis) is sent to the parent
+  for review before significant proof effort is spent on it.
+- **Type invariants need constructor proofs.** If a theorem assumes an invariant that a Rust type is meant
+  to carry (sorted, bounded, fixed length), either the type's constructor or decoder is proved to establish
+  it, or the invariant is marked undischarged in the preconditions table.
+- **No hand-maintained check lists.** Anything CI checks (axioms, `sorry`/`admit`/`native_decide`, theorem
+  coverage, difftest coverage) enumerates files automatically.
+- **Mutation testing.** Periodically (and before any public claim) run `cargo mutants` on the crates. Each
+  surviving mutant (a deliberate break that no proof or test catches) is a finding: strengthen the theorem
+  statement, the bridge or the tests, or explain why the mutant is equivalent.
+- **Negative tests exercise each check alone.** Every rejection path (a decoder rejecting non-canonical
+  input, a bound, a validity check) has a test that only that check catches.
+- **Every README claim names its theorem.** The "what's proved" table cites the exact theorem name for each
+  claim; no claim without one.
+- **Merging with several children in the repo.** Read your notifications immediately before every merge.
+  When the parent sets a merge queue or hold, follow it. Fill in the PR template's Claims section.
+- **Audits before claims.** An independent adversarial audit of theorem statements, bridges and
+  hypotheses runs before any public claim, and periodically as components land. Audit findings take
+  priority over new components.
 - **Crypto stays a parameter.** Rust code takes cryptography through a trait. Theorems target
   jam-lean's parametric core `JAM.importBlockWith c`, or the component functions it is built from.
 - **Pins.** jam-lean and Aeneas are pinned. Aeneas, Charon and Lean bumps go together in one PR;

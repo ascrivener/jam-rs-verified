@@ -5,6 +5,8 @@
       "Bash(charon cargo:*)",
       "Bash(aeneas:*)",
       "Bash(cargo:*)",
+      "Bash(cargo mutants:*)",
+      "Bash(cargo-mutants:*)",
       "Bash(rustup:*)",
       "Bash(rustc:*)",
       "Bash(nix:*)",
