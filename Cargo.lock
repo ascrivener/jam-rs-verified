@@ -94,6 +94,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-recomp-rt"
+version = "0.0.0"
+dependencies = [
+ "jam-recomp-arm64",
+]
+
+[[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
