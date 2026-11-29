@@ -11,6 +11,7 @@
 use crate::instr::format_of;
 use crate::operands::{skip, zeta};
 use crate::program::ProgramBuf;
+use crate::terminator::is_terminator;
 
 /// $\mathsf{Z}_C = 2^{25}$, the most octets of instruction data (GP v0.8.1 eq. `deblob`).
 pub const MAX_CODE_SIZE: u64 = 1 << 25;
@@ -173,17 +174,6 @@ pub fn parse(p: &[u8]) -> Option<ProgramBuf> {
         i += 1;
     }
     Some(ProgramBuf { code, mask, jump_table })
-}
-
-/// $n \in T$, the opcodes that terminate a basic block (GP §A.3).
-///
-/// Refines `PVM.isTerminator n`.
-pub fn is_terminator(n: u8) -> bool {
-    match n {
-        0 | 1 | 40 | 50 | 80 | 180 | 170 | 171 | 172 | 173 | 174 | 175 => true,
-        81..=90 => true,
-        _ => false,
-    }
 }
 
 /// $\mathfrak{v}_{\text{inst}}(\mathbf{c}, \mathbf{k}, \imath) = |\mathbf{k}| = |\mathbf{c}| \wedge \imath < |\mathbf{k}| \wedge \mathbf{k}_\imath = 1 \wedge \mathbf{c}_\imath \in U$ (GP §A.1).

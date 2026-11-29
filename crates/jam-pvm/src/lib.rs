@@ -6,7 +6,8 @@
 //! slice indexing and checked integer arithmetic.
 //!
 //! Modules (each with its own Lean files `lean/{Spec,Bridge,Refines}/JamPvm/<Module>.lean`):
-//! `operands`, `instr`, `decode`, `alu`, `program`, `control`, `exec`, `memory`, `gas`, `blob`.
+//! `operands`, `instr`, `decode`, `alu`, `program`, `terminator`, `control`, `exec`, `memory`, `gas`,
+//! `blob`.
 
 pub mod alu;
 pub mod blob;
@@ -18,6 +19,7 @@ pub mod instr;
 pub mod memory;
 pub mod operands;
 pub mod program;
+pub mod terminator;
 
 #[cfg(test)]
 mod tests;

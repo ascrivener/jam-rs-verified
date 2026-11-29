@@ -197,6 +197,10 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             writeln!(w, "alu3 {op} {a} {b} {d} {}", alu::three_reg_alu(o, a, b, d))?;
         }
     }
+    // T: `term <op> <0|1>` for every octet.
+    for op in 0..=255u8 {
+        writeln!(w, "term {op} {}", jam_pvm::terminator::is_terminator(op) as u8)?;
+    }
     // Every opcode octet at index 0, with random operands and skip.
     for op in 0..=255u8 {
         for _ in 0..(n / 200).max(4) {

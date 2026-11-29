@@ -1020,19 +1020,19 @@ def alu.two_reg_alu (op : instr.TwoRegOp) (a : Std.U64) : Result Std.U64 := do
   | instr.TwoRegOp.ReverseBytes => alu.reverse_bytes a
 
 /-- [jam_pvm::blob::MAX_CODE_SIZE]
-    Source: 'crates/jam-pvm/src/blob.rs', lines 16:0-16:39
+    Source: 'crates/jam-pvm/src/blob.rs', lines 17:0-17:39
     Visibility: public -/
 @[global_simps, irreducible]
 def blob.MAX_CODE_SIZE : Result Std.U64 := 1#u64 <<< 25#i32
 
 /-- [jam_pvm::blob::MAX_JUMP_TABLE_ENTRIES]
-    Source: 'crates/jam-pvm/src/blob.rs', lines 19:0-19:48
+    Source: 'crates/jam-pvm/src/blob.rs', lines 20:0-20:48
     Visibility: public -/
 @[global_simps, irreducible]
 def blob.MAX_JUMP_TABLE_ENTRIES : Result Std.U64 := 1#u64 <<< 24#i32
 
 /-- [jam_pvm::blob::encode_fixed]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 26:4-30:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 27:4-31:5
     Visibility: public -/
 @[rust_loop]
 def blob.encode_fixed_loop
@@ -1051,7 +1051,7 @@ def blob.encode_fixed_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::encode_fixed]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 23:0-31:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 24:0-32:1
     Visibility: public -/
 @[reducible]
 def blob.encode_fixed
@@ -1061,7 +1061,7 @@ def blob.encode_fixed
   blob.encode_fixed_loop l out x 0#usize
 
 /-- [jam_pvm::blob::encode_nat]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 35:4-37:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 36:4-38:5
     Visibility: public -/
 @[rust_loop]
 def blob.encode_nat_loop (x : Std.U64) (l : Std.Usize) : Result Std.Usize := do
@@ -1077,7 +1077,7 @@ def blob.encode_nat_loop (x : Std.U64) (l : Std.Usize) : Result Std.Usize := do
 partial_fixpoint
 
 /-- [jam_pvm::blob::encode_nat]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 33:0-46:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 34:0-47:1
     Visibility: public -/
 def blob.encode_nat
   (x : Std.U64) (out : alloc.vec.Vec Std.U8) :
@@ -1102,7 +1102,7 @@ def blob.encode_nat
     blob.encode_fixed l i7 out1
 
 /-- [jam_pvm::blob::leading_ones]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 50:4-52:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 51:4-53:5
     Visibility: public -/
 @[rust_loop]
 def blob.leading_ones_loop
@@ -1120,14 +1120,14 @@ def blob.leading_ones_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::leading_ones]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 48:0-54:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 49:0-55:1
     Visibility: public -/
 @[reducible]
 def blob.leading_ones (b : Std.U8) : Result Std.Usize := do
   blob.leading_ones_loop b 0#usize
 
 /-- [jam_pvm::blob::decode_le]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 59:4-62:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 60:4-63:5
     Visibility: public -/
 @[rust_loop]
 def blob.decode_le_loop
@@ -1147,7 +1147,7 @@ def blob.decode_le_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::decode_le]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 56:0-64:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 57:0-65:1
     Visibility: public -/
 @[reducible]
 def blob.decode_le
@@ -1155,7 +1155,7 @@ def blob.decode_le
   blob.decode_le_loop bs pos 0#u64 n
 
 /-- [jam_pvm::blob::eq_at]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 68:4-75:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 69:4-76:1 -/
 @[rust_loop]
 def blob.eq_at_loop
   (a : Slice Std.U8) (bs : Slice Std.U8) (pos : Std.Usize) (i : Std.Usize) :
@@ -1175,14 +1175,14 @@ def blob.eq_at_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::eq_at]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 66:0-75:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 67:0-76:1 -/
 @[reducible]
 def blob.eq_at
   (a : Slice Std.U8) (bs : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
   blob.eq_at_loop a bs pos 0#usize
 
 /-- [jam_pvm::blob::nat_value]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 77:0-83:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 78:0-84:1 -/
 def blob.nat_value
   (bs : Slice Std.U8) (pos : Std.Usize) (b : Std.U8) (l : Std.Usize) :
   Result Std.U64
@@ -1203,7 +1203,7 @@ def blob.nat_value
     i6 + i8
 
 /-- [jam_pvm::blob::decode_nat]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 85:0-104:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 86:0-105:1
     Visibility: public -/
 def blob.decode_nat
   (bs : Slice Std.U8) (pos : Std.Usize) :
@@ -1240,7 +1240,7 @@ def blob.decode_nat
         else ok none
 
 /-- [jam_pvm::blob::parse]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 144:4-147:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 145:4-148:5
     Visibility: public -/
 @[rust_loop]
 def blob.parse_loop0
@@ -1261,7 +1261,7 @@ def blob.parse_loop0
 partial_fixpoint
 
 /-- [jam_pvm::blob::parse]: loop 1:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 154:4-157:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 155:4-158:5
     Visibility: public -/
 @[rust_loop]
 def blob.parse_loop1
@@ -1280,7 +1280,7 @@ def blob.parse_loop1
 partial_fixpoint
 
 /-- [jam_pvm::blob::parse]: loop 2:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 165:4-168:5
+    Source: 'crates/jam-pvm/src/blob.rs', lines 166:4-169:5
     Visibility: public -/
 @[rust_loop]
 def blob.parse_loop2
@@ -1303,7 +1303,7 @@ def blob.parse_loop2
 partial_fixpoint
 
 /-- [jam_pvm::blob::parse]: loop 3:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 169:4-176:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 170:4-177:1
     Visibility: public -/
 @[rust_loop]
 def blob.parse_loop3
@@ -1330,7 +1330,7 @@ def blob.parse_loop3
 partial_fixpoint
 
 /-- [jam_pvm::blob::parse]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 114:0-176:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 115:0-177:1
     Visibility: public -/
 def blob.parse (p : Slice Std.U8) : Result (Option program.ProgramBuf) := do
   let o ← blob.decode_nat p 0#usize
@@ -1394,30 +1394,6 @@ def blob.parse (p : Slice Std.U8) : Result (Option program.ProgramBuf) := do
                       blob.parse_loop2 p c_len1 pos4 (alloc.vec.Vec.new Bool)
                         0#usize
                     blob.parse_loop3 p jump_table code pos4 rest mask i13
-
-/-- [jam_pvm::blob::is_terminator]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 181:0-187:1
-    Visibility: public -/
-def blob.is_terminator (n : Std.U8) : Result Bool := do
-  match n with
-  | 0#uscalar => ok true
-  | 1#uscalar => ok true
-  | 40#uscalar => ok true
-  | 50#uscalar => ok true
-  | 80#uscalar => ok true
-  | 180#uscalar => ok true
-  | 170#uscalar => ok true
-  | 171#uscalar => ok true
-  | 172#uscalar => ok true
-  | 173#uscalar => ok true
-  | 174#uscalar => ok true
-  | 175#uscalar => ok true
-  | _ =>
-    if 81#u8 <= n
-    then if n <= 90#u8
-         then ok true
-         else ok false
-    else ok false
 
 /-- [jam_pvm::operands::zeta]:
     Source: 'crates/jam-pvm/src/operands.rs', lines 33:0-39:1
@@ -1582,7 +1558,7 @@ def instr.format_of (op : Std.U8) : Result (Option instr.ArgFormat) := do
   | _ => ok none
 
 /-- [jam_pvm::blob::v_inst]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 192:0-206:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 182:0-196:1
     Visibility: public -/
 def blob.v_inst
   (code : Slice Std.U8) (mask : Slice Bool) (i : Std.Usize) : Result Bool := do
@@ -1603,6 +1579,34 @@ def blob.v_inst
         match o with
         | none => ok false
         | some _ => ok true
+      else ok false
+
+/-- [jam_pvm::terminator::is_terminator]:
+    Source: 'crates/jam-pvm/src/terminator.rs', lines 8:0-13:1
+    Visibility: public -/
+def terminator.is_terminator (op : Std.U8) : Result Bool := do
+  match op with
+  | 0#uscalar => ok true
+  | 1#uscalar => ok true
+  | 40#uscalar => ok true
+  | 50#uscalar => ok true
+  | 180#uscalar => ok true
+  | _ =>
+    if 80#u8 <= op
+    then
+      if op <= 90#u8
+      then ok true
+      else
+        if 170#u8 <= op
+        then if op <= 175#u8
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 170#u8 <= op
+      then if op <= 175#u8
+           then ok true
+           else ok false
       else ok false
 
 /-- [jam_pvm::operands::mask_ext]:
@@ -1645,7 +1649,7 @@ def operands.skip (mask : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
   operands.skip_loop mask i 0#usize
 
 /-- [jam_pvm::blob::v_blob]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 214:4-227:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 204:4-217:1
     Visibility: public -/
 @[rust_loop]
 def blob.v_blob_loop
@@ -1663,7 +1667,7 @@ def blob.v_blob_loop
       if nx = i4
       then
         let i5 ← operands.zeta code i 0#usize
-        let b ← blob.is_terminator i5
+        let b ← terminator.is_terminator i5
         if b
         then
           let b1 ← blob.v_inst code mask i
@@ -1684,7 +1688,7 @@ def blob.v_blob_loop
     if nx = i3
     then
       let i4 ← operands.zeta code i 0#usize
-      let b ← blob.is_terminator i4
+      let b ← terminator.is_terminator i4
       if b
       then
         let b1 ← blob.v_inst code mask i
@@ -1700,14 +1704,14 @@ def blob.v_blob_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::v_blob]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 212:0-227:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 202:0-217:1
     Visibility: public -/
 @[reducible]
 def blob.v_blob (code : Slice Std.U8) (mask : Slice Bool) : Result Bool := do
   blob.v_blob_loop code mask 0#usize
 
 /-- [jam_pvm::blob::deblob]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 233:0-244:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 223:0-234:1
     Visibility: public -/
 def blob.deblob
   (p : Slice Std.U8) (i : Std.Usize) : Result (Option program.ProgramBuf) := do
