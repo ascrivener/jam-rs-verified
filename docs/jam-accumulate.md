@@ -69,3 +69,21 @@ proved `count_writable_pages` on the memory's own page map. The same loop makes 
 
   Each case compares the exit reason, the gas, the registers and 16 octets at the output address.
 - `acc_bounds` and `acc_count` are described above.
+
+## Ψ_M as a parameter: `Invoke` (early, ahead of Ψ_A)
+
+| Rust (`crates/jam-accumulate/src/invoke.rs`) | Lean (`lean/Refines/JamAccumulate/Invoke.lean`) |
+|---|---|
+| `trait Invoke<M: Mem> { fn invoke<H: Host<M>>(&mut self, b, i, gas, a, host) -> (u64, InvOutput) }` | the contract `InvokeRefines inv R` |
+| `Interp` (calls `jam_pvm::psi_m::psi_m`) | `invokeRefines_interp (h64)` : `InvokeRefines Interp memRel` |
+
+Accumulation will run service code through any `Invoke` instance. **`InvokeRefines inv R`** is
+`Refines.JamPvm.psi_m_spec`'s postcondition, stated for every instance. Take any handler `inst` that
+refines a jam-lean host function `f` over the instance's memory, through its representation relation
+`R` (`HostRefinesWith`), with `f` never increasing gas. Then `invoke` returns jam-lean's
+$\Psi_M(f, b, i, gas, a, x)$: the gas left, the output (through `invOutputOf`) and the handler's
+context. The instance's own new value (`self`) is unconstrained.
+
+The interpreter meets the contract (`invokeRefines_interp`), so a theorem that assumes
+`InvokeRefines` is not vacuous. The recompiler is meant to be a second witness over its native
+memory. No theorem assumes `InvokeRefines` yet: Ψ_A will.

@@ -707,4 +707,29 @@ def host.general.host_info
       let s := alloc.vec.Vec.deref v
       host.general.write_value jam_pvmmemMemInst left regs m (some s) o1 f0 z
 
+/-- [jam_accumulate::invoke::{impl jam_accumulate::invoke::Invoke<jam_pvm::memory::Memory> for jam_accumulate::invoke::Interp}::invoke]:
+    Source: 'crates/jam-accumulate/src/invoke.rs', lines 25:4-27:5
+    Visibility: public -/
+def invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory.invoke
+  {H : Type _} (jam_pvmpsi_hHostHMemoryInst : jam_pvm.psi_h.Host H
+  jam_pvm.memory.Memory) (self : invoke.Interp) (b : Slice Std.U8)
+  (i : Std.Usize) (gas : Std.U64) (a : Slice Std.U8) (host : H) :
+  Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × invoke.Interp × H)
+  := do
+  let (p, host1) ←
+    jam_pvm.psi_m.psi_m jam_pvmpsi_hHostHMemoryInst b i gas a host
+  ok (p, self, host1)
+
+/-- Trait implementation: [jam_accumulate::invoke::{impl jam_accumulate::invoke::Invoke<jam_pvm::memory::Memory> for jam_accumulate::invoke::Interp}]
+    Source: 'crates/jam-accumulate/src/invoke.rs', lines 24:0-28:1 -/
+@[reducible]
+def invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory : invoke.Invoke
+  invoke.Interp jam_pvm.memory.Memory := {
+  jam_pvmmemMemInst := jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+  invoke := fun {H : Type} (jam_pvmpsi_hHostPMemoryInst : jam_pvm.psi_h.Host H
+    jam_pvm.memory.Memory) =>
+    invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory.invoke
+    jam_pvmpsi_hHostPMemoryInst
+}
+
 end jam_accumulate
