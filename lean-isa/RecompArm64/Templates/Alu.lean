@@ -67,6 +67,12 @@ def aluBody : PVM.Instr → List ArmInst
   | .threeReg .minU a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b0011#4]
   | .threeReg .max a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b1010#4]
   | .threeReg .min a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b1011#4]
+  | .twoReg .moveReg d a => [logReg 1 0 (regMap d) xzr (regMap a)]
+  | .twoReg .zeroExtend16 d a => [movz scratch0 0 0xFFFF#16] ++ [logReg 0 0 (regMap d) (regMap a) scratch0]
+  | .twoReg .signExtend8 d a => [movz scratch1 0 56#16, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+    [shiftV 0b001010#6 (regMap d) scratch0 scratch1]
+  | .twoReg .signExtend16 d a => [movz scratch1 0 48#16, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+    [shiftV 0b001010#6 (regMap d) scratch0 scratch1]
   | _ => []
 
 /-- The ALU template: the body, then continue at `contAddr`. -/
@@ -358,6 +364,33 @@ theorem threeReg_template (op : PVM.ThreeRegOp)
   rw [hemit] at hasm hexit
   exact alu_template hctx hterm (hne a b d) (Spec.Pvm.freeStep_threeReg P i φ μ op a b d hdec)
     (hbody a b d φ) hasm hat hexit
+
+/-- The template theorem for every two-register row whose body meets `BodyOK`. -/
+theorem twoReg_template (op : PVM.TwoRegOp)
+    (hne : ∀ d a, aluBody (.twoReg op d a) ≠ [])
+    (hbody : ∀ d a φ, BodyOK (aluBody (.twoReg op d a)) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.twoRegAlu op (φ.get a).toNat))))
+    {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c : Ctx}
+    (d a : PVM.RegIdx) (hins : c.ins = .twoReg op d a)
+    (hctx : CtxFor L (B.panicStub L) P i c) {s : ArmState} {gas : UInt64} {φ : PVM.Regs}
+    {μ : PVM.Memory} (hasm : AsmAt s (L.entryL i) (emitAlu c))
+    (hat : AtPvm target L s i gas true φ μ)
+    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hcont : c.term = false →
+      c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  have hdec : P.decode i = some (.twoReg op d a) := hins ▸ hctx.2.2.1
+  have hterm : c.term = false := by
+    rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_twoReg P i _ d a hdec
+  have hemit : emitAlu c = aluBody (.twoReg op d a) ++
+      gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * (aluBody (.twoReg op d a)).length))
+        c.contAddr := by
+    have hc := hcont hterm
+    simp only [emitAlu, hins] at hc ⊢
+    rw [hc]; simp [gotoFrom]
+  rw [hemit] at hasm hexit
+  exact alu_template hctx hterm (hne d a) (Spec.Pvm.freeStep_twoReg P i φ μ op d a hdec)
+    (hbody d a φ) hasm hat hexit
 
 /-! ## Rows -/
 
@@ -843,6 +876,87 @@ theorem body_divS64 : BodyOK ([divReg true scratch0 (regMap a) (regMap b), cmpRe
 
 end rows
 
+section rows2
+variable (d a : PVM.RegIdx) (φ : PVM.Regs)
+
+theorem body_moveReg : BodyOK [logReg 1 0 (regMap d) xzr (regMap a)] φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.twoRegAlu .moveReg (φ.get a).toNat))) :=
+  bodyOK_one fun s hregs => by
+    have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+    rw [Spec.Pvm.row_moveReg_bv, ← ha]
+    exact exec_movReg s _ _ (regMap_ne_31 d) (regMap_ne_31 a)
+
+theorem body_zeroExtend16 : BodyOK ([movz scratch0 0 0xFFFF#16] ++
+    [logReg 0 0 (regMap d) (regMap a) scratch0]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.twoRegAlu .zeroExtend16 (φ.get a).toNat))) := by
+  refine bodyOK_seq _ _ fun s a0 hasm hpc herr hregs => ?_
+  obtain ⟨S, P, K, G⟩ := straight_one_scratch hasm hpc herr (by decide)
+    (exec_movz0 s scratch0 (by decide) 0xFFFF#16)
+  refine ⟨S, P, K, ?_⟩
+  have hw := exec_logReg (target.isa.run 1 s) 0 0 (regMap d) (regMap a) scratch0 (regMap_ne_31 d)
+    (regMap_ne_31 a) (by decide) (by decide) (by decide)
+  have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+  rw [G, K _ (.inl (regMap_lt a)), ha] at hw
+  rw [Spec.Pvm.row_zeroExtend16_bv]
+  simpa [DPR.decode_op, DPR.exec_logical_shifted_reg_op] using hw
+
+/-- `MOVZ X14, #(64−w); LSLV X13, Xa, X14; ASRV Xd, X13, X14`: sign-extend the low `w` bits. -/
+theorem body_sextW (op : PVM.TwoRegOp) (w : Nat) (hw0 : 0 < w) (hw64 : w ≤ 64) (k : BitVec 16)
+    (hk : k.setWidth 64 = BitVec.ofNat 64 (64 - w))
+    (hrow : ∀ x : UInt64, (UInt64.ofNat (PVM.Exec.twoRegAlu op x.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth w)) :
+    BodyOK ([movz scratch1 0 k, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+      [shiftV 0b001010#6 (regMap d) scratch0 scratch1]) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.twoRegAlu op (φ.get a).toNat))) := by
+  refine bodyOK_seq _ _ fun s a0 hasm hpc herr hregs => ?_
+  have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+  obtain ⟨S1, P1, K1, G1⟩ := straight_one_scratch hasm hpc herr (by decide)
+    (exec_movz0 s scratch1 (by decide) k)
+  have h1 : (1 : Nat) < ([movz scratch1 0 k, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+      [shiftV 0b001010#6 (regMap d) scratch0 scratch1]).length := by simp
+  have i1 : ([movz scratch1 0 k, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+      [shiftV 0b001010#6 (regMap d) scratch0 scratch1])[1]'h1 =
+      shiftV 0b001000#6 scratch0 (regMap a) scratch1 := rfl
+  have hw2 := exec_shiftV (target.isa.run 1 s) 0b001000#6 scratch0 (regMap a) scratch1
+    (by decide) (regMap_ne_31 a) (by decide) (by decide)
+  obtain ⟨S2, P2, K2, G2, O2⟩ := S1.scratch hasm h1 herr P1 K1 (r := scratch0) (by decide)
+    (i1 ▸ hw2)
+  have hrun : target.isa.run [movz scratch1 0 k, shiftV 0b001000#6 scratch0 (regMap a) scratch1].length s =
+      stepi (target.isa.run 1 s) := by
+    show target.isa.run (1 + 1) s = _; rw [run_add]; rfl
+  rw [hrun]
+  refine ⟨S2, P2, K2, ?_⟩
+  have hw := exec_shiftV (stepi (target.isa.run 1 s)) 0b001010#6 (regMap d) scratch0 scratch1
+    (regMap_ne_31 d) (by decide) (by decide) (by decide)
+  have g14 : read_gpr 64 scratch1 (stepi (target.isa.run 1 s)) = BitVec.ofNat 64 (64 - w) := by
+    rw [O2 _ (by decide), G1, hk]
+  rw [G2, g14, K1 _ (.inl (regMap_lt a)), G1, hk, ha] at hw
+  simp only [decode_shift, shift_reg, amount_toNat] at hw
+  have e1 : BitVec.extractLsb' 0 2 (0b001010#6) = 0b10#2 := by decide
+  have e2 : BitVec.extractLsb' 0 2 (0b001000#6) = 0b00#2 := by decide
+  have e3 : (BitVec.ofNat 64 (64 - w)).toNat % 64 = 64 - w := by
+    rw [BitVec.toNat_ofNat]; rcases Nat.lt_or_ge w 64 with h | h
+    · rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+    · have : w = 64 := by omega
+      subst this; rfl
+  simp only [e1, e2, e3] at hw
+  rw [hrow, ← sext_via_shifts_w _ w hw0 hw64]
+  exact hw
+
+theorem body_signExtend8 : BodyOK ([movz scratch1 0 56#16, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+    [shiftV 0b001010#6 (regMap d) scratch0 scratch1]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.twoRegAlu .signExtend8 (φ.get a).toNat))) :=
+  body_sextW d a φ .signExtend8 8 (by decide) (by decide) 56#16 (by decide)
+    Spec.Pvm.row_signExtend8_bv
+
+theorem body_signExtend16 : BodyOK ([movz scratch1 0 48#16, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
+    [shiftV 0b001010#6 (regMap d) scratch0 scratch1]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.twoRegAlu .signExtend16 (φ.get a).toNat))) :=
+  body_sextW d a φ .signExtend16 16 (by decide) (by decide) 48#16 (by decide)
+    Spec.Pvm.row_signExtend16_bv
+
+end rows2
+
 /-- The three-register rows covered so far. -/
 def threeRegCovered : List PVM.ThreeRegOp :=
   [.add64, .sub64, .mul64, .and, .andInv, .or, .orInv, .xor, .xnor, .shloL64, .shloR64, .rotR64,
@@ -850,9 +964,13 @@ def threeRegCovered : List PVM.ThreeRegOp :=
     .add32, .sub32, .mul32, .shloL32, .shloR32, .rotR32,
     .divU64, .divS64, .remU64, .remS64]
 
+/-- The two-register rows covered so far. -/
+def twoRegCovered : List PVM.TwoRegOp := [.moveReg, .zeroExtend16, .signExtend8, .signExtend16]
+
 /-- The rows covered so far. -/
 def AluRows (ins : PVM.Instr) : Prop :=
-  ∃ op a b d, op ∈ threeRegCovered ∧ ins = .threeReg op a b d
+  (∃ op a b d, op ∈ threeRegCovered ∧ ins = .threeReg op a b d) ∨
+  (∃ op d a, op ∈ twoRegCovered ∧ ins = .twoReg op d a)
 
 /-- **The ALU group's template theorem** (rows so far). For every backend, every context the
     compiler can produce for a covered ALU row, and every state representing (ı, ϱ, ⊤, φ, μ)
@@ -869,7 +987,15 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
     (hcont : c.term = false →
       c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
-  obtain ⟨op, a, b, d, hop, hins⟩ := hrows
+  rcases hrows with ⟨op, a, b, d, hop, hins⟩ | ⟨op, d, a, hop, hins⟩
+  swap
+  · simp only [twoRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
+    have go := fun hne hbody => twoReg_template op hne hbody d a hins hctx hasm hat hexit hcont
+    rcases hop with rfl | rfl | rfl | rfl
+    · exact go (fun _ _ => by simp [aluBody]) body_moveReg
+    · exact go (fun _ _ => by simp [aluBody]) body_zeroExtend16
+    · exact go (fun _ _ => by simp [aluBody]) body_signExtend8
+    · exact go (fun _ _ => by simp [aluBody]) body_signExtend16
   simp only [threeRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
   have go := fun hne hbody => threeReg_template op hne hbody a b d hins hctx hasm hat hexit hcont
   rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |

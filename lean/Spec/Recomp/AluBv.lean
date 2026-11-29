@@ -425,4 +425,45 @@ theorem row_rotR32_bv :
 
 end three32
 
+/-! ## Two-register rows (§A.5.9) -/
+
+section two
+variable (x : UInt64)
+
+theorem row_moveReg_bv : (UInt64.ofNat (twoRegAlu .moveReg x.toNat)).toBitVec = x.toBitVec := by
+  rw [row_moveReg]; simp
+
+theorem row_zeroExtend16_bv :
+    (UInt64.ofNat (twoRegAlu .zeroExtend16 x.toNat)).toBitVec = x.toBitVec &&& 0xFFFF#64 := by
+  rw [row_zeroExtend16, toBitVec_ofNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, show (0xFFFF#64).toNat = 2 ^ 16 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+  simp; omega
+
+theorem row_signExtend8_bv :
+    (UInt64.ofNat (twoRegAlu .signExtend8 x.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 8) := by
+  rw [row_signExtend8, ofNat_u64_bv]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_ofInt, BitVec.toInt_signExtend_of_le (by omega), BitVec.toInt_eq_toNat_cond,
+    BitVec.toNat_setWidth]
+  simp only [signed, UInt64.toNat_toBitVec]
+  have h1 := Nat.mod_lt x.toNat (show 0 < 2 ^ 8 by decide)
+  norm_num at h1 ⊢
+  split <;> split <;> (rw [Int.bmod_eq_of_le] <;> omega)
+
+theorem row_signExtend16_bv :
+    (UInt64.ofNat (twoRegAlu .signExtend16 x.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 16) := by
+  rw [row_signExtend16, ofNat_u64_bv]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_ofInt, BitVec.toInt_signExtend_of_le (by omega), BitVec.toInt_eq_toNat_cond,
+    BitVec.toNat_setWidth]
+  simp only [signed, UInt64.toNat_toBitVec]
+  have h1 := Nat.mod_lt x.toNat (show 0 < 2 ^ 16 by decide)
+  norm_num at h1 ⊢
+  split <;> split <;> (rw [Int.bmod_eq_of_le] <;> omega)
+
+end two
+
 end Spec.Pvm
