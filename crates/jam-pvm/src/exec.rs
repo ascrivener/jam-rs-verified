@@ -4,7 +4,7 @@
 //! `exec_reg` covers every row that does not touch memory; the 30 memory rows are
 //! `crate::exec_mem`. Proved in `lean/Refines/JamPvm/Exec.lean`.
 
-use crate::alu::{three_reg_alu, two_reg_alu, two_reg_imm_alu};
+use crate::alu::{s64, three_reg_alu, two_reg_alu, two_reg_imm_alu};
 use crate::control::{branch, djump, next, sjump};
 use crate::instr::*;
 use crate::program::{Program, Regs};
@@ -59,10 +59,10 @@ pub fn reg_imm_branch_cond(op: RegImmOffsetOp, a: u64, x: u64) -> bool {
         RegImmOffsetOp::BranchLeUImm => a <= x,
         RegImmOffsetOp::BranchGeUImm => a >= x,
         RegImmOffsetOp::BranchGtUImm => a > x,
-        RegImmOffsetOp::BranchLtSImm => (a as i64) < (x as i64),
-        RegImmOffsetOp::BranchLeSImm => (a as i64) <= (x as i64),
-        RegImmOffsetOp::BranchGeSImm => (a as i64) >= (x as i64),
-        RegImmOffsetOp::BranchGtSImm => (a as i64) > (x as i64),
+        RegImmOffsetOp::BranchLtSImm => s64(a) < s64(x),
+        RegImmOffsetOp::BranchLeSImm => s64(a) <= s64(x),
+        RegImmOffsetOp::BranchGeSImm => s64(a) >= s64(x),
+        RegImmOffsetOp::BranchGtSImm => s64(a) > s64(x),
     }
 }
 
@@ -74,9 +74,9 @@ pub fn two_reg_branch_cond(op: TwoRegOffsetOp, a: u64, b: u64) -> bool {
         TwoRegOffsetOp::BranchEq => a == b,
         TwoRegOffsetOp::BranchNe => a != b,
         TwoRegOffsetOp::BranchLtU => a < b,
-        TwoRegOffsetOp::BranchLtS => (a as i64) < (b as i64),
+        TwoRegOffsetOp::BranchLtS => s64(a) < s64(b),
         TwoRegOffsetOp::BranchGeU => a >= b,
-        TwoRegOffsetOp::BranchGeS => (a as i64) >= (b as i64),
+        TwoRegOffsetOp::BranchGeS => s64(a) >= s64(b),
     }
 }
 

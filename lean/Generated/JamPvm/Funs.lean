@@ -2572,20 +2572,20 @@ def exec.reg_imm_branch_cond
   | instr.RegImmOffsetOp.BranchGeUImm => ok (a >= x)
   | instr.RegImmOffsetOp.BranchGtUImm => ok (a > x)
   | instr.RegImmOffsetOp.BranchLtSImm =>
-    let i ← lift (UScalar.hcast .I64 a)
-    let i1 ← lift (UScalar.hcast .I64 x)
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
     ok (i < i1)
   | instr.RegImmOffsetOp.BranchLeSImm =>
-    let i ← lift (UScalar.hcast .I64 a)
-    let i1 ← lift (UScalar.hcast .I64 x)
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
     ok (i <= i1)
   | instr.RegImmOffsetOp.BranchGeSImm =>
-    let i ← lift (UScalar.hcast .I64 a)
-    let i1 ← lift (UScalar.hcast .I64 x)
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
     ok (i >= i1)
   | instr.RegImmOffsetOp.BranchGtSImm =>
-    let i ← lift (UScalar.hcast .I64 a)
-    let i1 ← lift (UScalar.hcast .I64 x)
+    let i ← alu.s64 a
+    let i1 ← alu.s64 x
     ok (i > i1)
 
 /-- [jam_pvm::exec::two_reg_branch_cond]:
@@ -2598,13 +2598,13 @@ def exec.two_reg_branch_cond
   | instr.TwoRegOffsetOp.BranchNe => ok (a != b)
   | instr.TwoRegOffsetOp.BranchLtU => ok (a < b)
   | instr.TwoRegOffsetOp.BranchLtS =>
-    let i ← lift (UScalar.hcast .I64 a)
-    let i1 ← lift (UScalar.hcast .I64 b)
+    let i ← alu.s64 a
+    let i1 ← alu.s64 b
     ok (i < i1)
   | instr.TwoRegOffsetOp.BranchGeU => ok (a >= b)
   | instr.TwoRegOffsetOp.BranchGeS =>
-    let i ← lift (UScalar.hcast .I64 a)
-    let i1 ← lift (UScalar.hcast .I64 b)
+    let i ← alu.s64 a
+    let i1 ← alu.s64 b
     ok (i >= i1)
 
 /-- [jam_pvm::exec::exec_reg]:
