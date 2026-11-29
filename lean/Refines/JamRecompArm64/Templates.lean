@@ -32,17 +32,30 @@ section alu
 (`Alu.body_ok`); `len` is its length and `emit` is `body`. -/
 theorem alu_len_ok (ins : jam_pvm.instr.Instr) (near : Bool) :
     ∃ n, templates.alu.len ins near = ok n ∧ n.val ≤ maxLen := by
-  obtain ⟨v, hv, hl⟩ := Alu.body_ok ins
+  obtain ⟨v, hv, -, hl⟩ := Alu.body_ok ins
   refine ⟨alloc.vec.Vec.len v, by simp [templates.alu.len, hv], ?_⟩
   simp only [alloc.vec.Vec.len_val, maxLen]; simp only [alloc.vec.Vec.length] at hl; scalar_tac
 theorem alu_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usize)
     (hn : templates.alu.len ins cx.near = ok n) :
     templates.alu.emit ins cx ⦃ xs => xs.val.length = n.val ⦄ := by
-  obtain ⟨v, hv, -⟩ := Alu.body_ok ins
+  obtain ⟨v, hv, -, -⟩ := Alu.body_ok ins
   simp only [templates.alu.len, hv, bind_ok] at hn
   obtain rfl := Result.ok_injective hn
   simp only [templates.alu.emit, hv]
   exact (spec_ok _).mpr (by simp)
+/-- Long forms are never shorter: the ALU templates do not depend on `near`. -/
+theorem alu_len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.alu.len ins true = ok a) (hb : templates.alu.len ins false = ok b) :
+    a.val ≤ b.val := by
+  simp only [templates.alu.len] at ha hb
+  rw [ha] at hb; obtain rfl := Result.ok_injective hb; exact Nat.le_refl _
+/-- Every ALU template has at least one instruction. -/
+theorem alu_len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.alu.len ins near = ok n) : 1 ≤ n.val := by
+  obtain ⟨v, hv, h1, -⟩ := Alu.body_ok ins
+  simp only [templates.alu.len, hv, bind_ok] at hn
+  obtain rfl := Result.ok_injective hn
+  simp only [alloc.vec.Vec.len_val]; simpa [alloc.vec.Vec.length] using h1
 end alu
 
 section mem_placeholder

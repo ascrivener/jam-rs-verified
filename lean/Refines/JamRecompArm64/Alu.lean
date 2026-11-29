@@ -13,10 +13,11 @@ open Aeneas Aeneas.Std Result jam_recomp_arm64
 
 abbrev V := alloc.vec.Vec encode.Inst
 
-/-- `f out` succeeds and appends at most `k` instructions, whenever `out` has room. -/
+/-- `f out` succeeds and appends at least one and at most `k` instructions, whenever `out` has
+    room. -/
 def AppendsLe (k : Nat) (f : V → Result V) : Prop :=
   ∀ out : V, out.length + k ≤ 2 ^ 16 →
-    ∃ v, f out = ok v ∧ out.length ≤ v.length ∧ v.length ≤ out.length + k
+    ∃ v, f out = ok v ∧ out.length < v.length ∧ v.length ≤ out.length + k
 
 theorem AppendsLe.mono {a b : Nat} {f : V → Result V} (h : a ≤ b) (hf : AppendsLe a f) :
     AppendsLe b f := by
@@ -139,32 +140,52 @@ theorem gpr_ok (r : jam_pvm.instr.Reg) : ∃ g, templates.alu.gpr r = ok g := by
 theorem imm_map_ok (op : jam_pvm.instr.TwoRegImmOp) : ∃ o, templates.alu.imm_map op = ok o := by
   cases op <;> simp [templates.alu.imm_map]
 
-/-- `templates.alu.body` always succeeds, with at most 40 instructions. -/
+/-- `templates.alu.body` always succeeds, with between 1 and 40 instructions. -/
 theorem body_ok (ins : jam_pvm.instr.Instr) :
-    ∃ v, templates.alu.body ins = ok v ∧ v.length ≤ 40 := by
+    ∃ v, templates.alu.body ins = ok v ∧ 1 ≤ v.length ∧ v.length ≤ 40 := by
   have e0 : (alloc.vec.Vec.new encode.Inst).length = 0 := rfl
   unfold templates.alu.body
   cases ins with
   | ThreeReg op a b d =>
     obtain ⟨ga, ha⟩ := gpr_ok a; obtain ⟨gb, hb⟩ := gpr_ok b; obtain ⟨gd, hd⟩ := gpr_ok d
-    obtain ⟨v, hv, -, h2⟩ := body3_le op ga gb gd (alloc.vec.Vec.new _) (by rw [e0]; decide)
-    exact ⟨v, by simp [ha, hb, hd, hv], by omega⟩
+    obtain ⟨v, hv, h1, h2⟩ := body3_le op ga gb gd (alloc.vec.Vec.new _) (by rw [e0]; decide)
+    exact ⟨v, by simp [ha, hb, hd, hv], by omega, by omega⟩
   | TwoReg op d a =>
     obtain ⟨ga, ha⟩ := gpr_ok a; obtain ⟨gd, hd⟩ := gpr_ok d
-    obtain ⟨v, hv, -, h2⟩ := body2_le op gd ga (alloc.vec.Vec.new _) (by rw [e0]; decide)
-    exact ⟨v, by simp [ha, hd, hv], by omega⟩
+    obtain ⟨v, hv, h1, h2⟩ := body2_le op gd ga (alloc.vec.Vec.new _) (by rw [e0]; decide)
+    exact ⟨v, by simp [ha, hd, hv], by omega, by omega⟩
   | TwoRegImm op a b x =>
     obtain ⟨ga, ha⟩ := gpr_ok a; obtain ⟨gb, hb⟩ := gpr_ok b
     obtain ⟨o, ho⟩ := imm_map_ok op
     obtain ⟨u, hu, -, h1⟩ := mov_const_le templates.alu.S1 x (alloc.vec.Vec.new _) (by rw [e0]; decide)
     simp only [ho, ha, hb, hu, bind_ok]
     rcases o with _ | ⟨op3, sw⟩
-    · exact ⟨_, rfl, by rw [e0]; decide⟩
+    · obtain ⟨v, hv, h1, h2⟩ := push_le encode.Inst.Nop (k := 1) (by decide) (alloc.vec.Vec.new _)
+        (by rw [e0]; decide)
+      exact ⟨v, by simpa using hv, by omega, by omega⟩
     · cases sw
-      · obtain ⟨v, hv, -, h2⟩ := body3_le op3 gb templates.alu.S1 ga u (by omega)
-        exact ⟨v, by simp [hv], by omega⟩
-      · obtain ⟨v, hv, -, h2⟩ := body3_le op3 templates.alu.S1 gb ga u (by omega)
-        exact ⟨v, by simp [hv], by omega⟩
-  | _ => exact ⟨_, rfl, by rw [e0]; decide⟩
+      · obtain ⟨v, hv, h3, h2⟩ := body3_le op3 gb templates.alu.S1 ga u (by omega)
+        exact ⟨v, by simp [hv], by omega, by omega⟩
+      · obtain ⟨v, hv, h3, h2⟩ := body3_le op3 templates.alu.S1 gb ga u (by omega)
+        exact ⟨v, by simp [hv], by omega, by omega⟩
+  | RegImm op a x =>
+    obtain ⟨ga, ha⟩ := gpr_ok a
+    obtain ⟨u, hu, h1, h2⟩ := mov_const_le ga x (alloc.vec.Vec.new _) (by rw [e0]; decide)
+    obtain ⟨w, hw, h3, h4⟩ := push_le encode.Inst.Nop (k := 1) (by decide) (alloc.vec.Vec.new _)
+      (by rw [e0]; decide)
+    by_cases hop : op = .LoadImm
+    · subst hop; exact ⟨u, by simp [ha, hu], by omega, by omega⟩
+    · refine ⟨w, ?_, by omega, by omega⟩
+      simp only at hw
+      cases op <;> simp_all
+  | RegExtImm op a x =>
+    obtain ⟨ga, ha⟩ := gpr_ok a
+    obtain ⟨u, hu, h1, h2⟩ := mov_const_le ga x (alloc.vec.Vec.new _) (by rw [e0]; decide)
+    cases op
+    exact ⟨u, by simp [ha, hu], by omega, by omega⟩
+  | _ =>
+    obtain ⟨w, hw, h3, h4⟩ := push_le encode.Inst.Nop (k := 1) (by decide) (alloc.vec.Vec.new _)
+      (by rw [e0]; decide)
+    exact ⟨w, by simpa using hw, by omega, by omega⟩
 
 end Refines.JamRecompArm64.Alu

@@ -879,7 +879,7 @@ def templates.control.len
   ok 1#usize
 
 /-- [jam_recomp_arm64::templates::alu::imm_map]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 297:0-332:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 298:0-333:1
     Visibility: public -/
 def templates.alu.imm_map
   (op : jam_pvm.instr.TwoRegImmOp) :
@@ -961,7 +961,7 @@ def templates.alu.imm_map
     ok (some (jam_pvm.instr.ThreeRegOp.RotR32, true))
 
 /-- [jam_recomp_arm64::templates::alu::movw]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 64:0-66:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 65:0-67:1 -/
 def templates.alu.movw
   (op : encode.MovOp) (hw : encode.Hw) (imm16 : Std.U16) (rd : encode.Gpr) :
   Result encode.Inst
@@ -969,7 +969,7 @@ def templates.alu.movw
   ok (encode.Inst.MovWide encode.Sf.X op hw imm16 rd)
 
 /-- [jam_recomp_arm64::templates::alu::mov_const]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 74:0-79:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 75:0-80:1 -/
 def templates.alu.mov_const
   (out : alloc.vec.Vec encode.Inst) (rd : encode.Gpr) (v : Std.U64) :
   Result (alloc.vec.Vec encode.Inst)
@@ -995,7 +995,7 @@ def templates.alu.mov_const
   alloc.vec.Vec.push out3 i14
 
 /-- [jam_recomp_arm64::templates::alu::mul_add]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 56:0-58:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 57:0-59:1 -/
 def templates.alu.mul_add
   (sf : encode.Sf) (sub : Bool) (rd : encode.Gpr) (rn : encode.Gpr)
   (rm : encode.Gpr) (ra : encode.Gpr) :
@@ -1004,7 +1004,7 @@ def templates.alu.mul_add
   ok (encode.Inst.MulAdd sf sub rm ra rn rd)
 
 /-- [jam_recomp_arm64::templates::alu::shiftv]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 52:0-54:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 53:0-55:1 -/
 def templates.alu.shiftv
   (sf : encode.Sf) (op : encode.ShiftVOp) (rd : encode.Gpr) (rn : encode.Gpr)
   (rm : encode.Gpr) :
@@ -1018,7 +1018,7 @@ def templates.alu.shiftv
 @[global_simps, irreducible] def encode.Imm6.ZERO : encode.Imm6 := 0#u8
 
 /-- [jam_recomp_arm64::templates::alu::logic]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 48:0-50:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 49:0-51:1 -/
 def templates.alu.logic
   (op : encode.LogicOp) (invert : Bool) (rd : encode.Gpr) (rn : encode.Gpr)
   (rm : encode.Gpr) :
@@ -1028,7 +1028,7 @@ def templates.alu.logic
     encode.Imm6.ZERO rn rd)
 
 /-- [jam_recomp_arm64::templates::alu::add_reg]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 44:0-46:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 45:0-47:1 -/
 def templates.alu.add_reg
   (sf : encode.Sf) (sub : Bool) (setflags : Bool) (rd : encode.Gpr)
   (rn : encode.Gpr) (rm : encode.Gpr) :
@@ -1038,27 +1038,27 @@ def templates.alu.add_reg
     encode.Imm6.ZERO rn rd)
 
 /-- [jam_recomp_arm64::templates::alu::ZR]
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 42:0-42:25 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 43:0-43:25 -/
 @[global_simps, irreducible]
 def templates.alu.ZR : encode.Gpr := encode.Gpr.R31
 
 /-- [jam_recomp_arm64::templates::alu::S2]
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 41:0-41:25 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 42:0-42:25 -/
 @[global_simps, irreducible]
 def templates.alu.S2 : encode.Gpr := encode.Gpr.X15
 
 /-- [jam_recomp_arm64::templates::alu::S1]
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 40:0-40:25 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 41:0-41:25 -/
 @[global_simps, irreducible]
 def templates.alu.S1 : encode.Gpr := encode.Gpr.X14
 
 /-- [jam_recomp_arm64::templates::alu::S0]
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 39:0-39:25 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 40:0-40:25 -/
 @[global_simps, irreducible]
 def templates.alu.S0 : encode.Gpr := encode.Gpr.X13
 
 /-- [jam_recomp_arm64::templates::alu::popcount_x13]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 229:0-250:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 230:0-251:1 -/
 def templates.alu.popcount_x13
   (out : alloc.vec.Vec encode.Inst) (rd : encode.Gpr) :
   Result (alloc.vec.Vec encode.Inst)
@@ -1118,7 +1118,7 @@ def templates.alu.popcount_x13
   alloc.vec.Vec.push out19 i10
 
 /-- [jam_recomp_arm64::templates::alu::body2]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 253:0-293:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 254:0-294:1
     Visibility: public -/
 def templates.alu.body2
   (out : alloc.vec.Vec encode.Inst) (op : jam_pvm.instr.TwoRegOp)
@@ -1198,7 +1198,7 @@ def templates.alu.body2
       rd)
 
 /-- [jam_recomp_arm64::templates::alu::sext32_tail]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 83:0-87:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 84:0-88:1 -/
 def templates.alu.sext32_tail
   (out : alloc.vec.Vec encode.Inst) (rd : encode.Gpr) :
   Result (alloc.vec.Vec encode.Inst)
@@ -1216,7 +1216,7 @@ def templates.alu.sext32_tail
   alloc.vec.Vec.push out2 i2
 
 /-- [jam_recomp_arm64::templates::alu::rem32]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 222:0-226:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 223:0-227:1 -/
 def templates.alu.rem32
   (out : alloc.vec.Vec encode.Inst) (signed : Bool) (ra : encode.Gpr)
   (rb : encode.Gpr) (rd : encode.Gpr) :
@@ -1232,7 +1232,7 @@ def templates.alu.rem32
   templates.alu.sext32_tail out2 rd
 
 /-- [jam_recomp_arm64::templates::alu::csel]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 60:0-62:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 61:0-63:1 -/
 def templates.alu.csel
   (op : encode.CselOp) (rd : encode.Gpr) (rn : encode.Gpr) (rm : encode.Gpr)
   (cond : encode.Cond) :
@@ -1241,7 +1241,7 @@ def templates.alu.csel
   ok (encode.Inst.CondSel encode.Sf.X op rm cond rn rd)
 
 /-- [jam_recomp_arm64::templates::alu::div32]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 212:0-219:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 213:0-220:1 -/
 def templates.alu.div32
   (out : alloc.vec.Vec encode.Inst) (signed : Bool) (ra : encode.Gpr)
   (rb : encode.Gpr) (rd : encode.Gpr) :
@@ -1271,13 +1271,13 @@ def templates.alu.div32
   alloc.vec.Vec.push out5 i4
 
 /-- [jam_recomp_arm64::templates::alu::cmp]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 69:0-71:1 -/
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 70:0-72:1 -/
 def templates.alu.cmp
   (rn : encode.Gpr) (rm : encode.Gpr) : Result encode.Inst := do
   templates.alu.add_reg encode.Sf.X true true templates.alu.ZR rn rm
 
 /-- [jam_recomp_arm64::templates::alu::body3]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 90:0-209:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 91:0-210:1
     Visibility: public -/
 def templates.alu.body3
   (out : alloc.vec.Vec encode.Inst) (op : jam_pvm.instr.ThreeRegOp)
@@ -1488,7 +1488,7 @@ def templates.alu.body3
     alloc.vec.Vec.push out1 i1
 
 /-- [jam_recomp_arm64::templates::alu::gpr]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 21:0-37:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 22:0-38:1
     Visibility: public -/
 def templates.alu.gpr (r : jam_pvm.instr.Reg) : Result encode.Gpr := do
   match r with
@@ -1507,20 +1507,55 @@ def templates.alu.gpr (r : jam_pvm.instr.Reg) : Result encode.Gpr := do
   | jam_pvm.instr.Reg.R12 => ok encode.Gpr.X12
 
 /-- [jam_recomp_arm64::templates::alu::body]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 335:0-354:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 337:0-360:1
     Visibility: public -/
 def templates.alu.body
   (ins : jam_pvm.instr.Instr) : Result (alloc.vec.Vec encode.Inst) := do
   match ins with
-  | jam_pvm.instr.Instr.NoArgs _ => ok (alloc.vec.Vec.new encode.Inst)
-  | jam_pvm.instr.Instr.OneImm _ _ => ok (alloc.vec.Vec.new encode.Inst)
-  | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok (alloc.vec.Vec.new encode.Inst)
-  | jam_pvm.instr.Instr.TwoImm _ _ _ => ok (alloc.vec.Vec.new encode.Inst)
-  | jam_pvm.instr.Instr.OneOffset _ _ => ok (alloc.vec.Vec.new encode.Inst)
-  | jam_pvm.instr.Instr.RegImm _ _ _ => ok (alloc.vec.Vec.new encode.Inst)
-  | jam_pvm.instr.Instr.RegTwoImm _ _ _ _ => ok (alloc.vec.Vec.new encode.Inst)
+  | jam_pvm.instr.Instr.NoArgs _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.OneImm _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.RegExtImm _ a x =>
+    let g ← templates.alu.gpr a
+    templates.alu.mov_const (alloc.vec.Vec.new encode.Inst) g x
+  | jam_pvm.instr.Instr.TwoImm _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.OneOffset _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.RegImm rio a x =>
+    match rio with
+    | jam_pvm.instr.RegImmOp.JumpInd =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadImm =>
+      let g ← templates.alu.gpr a
+      templates.alu.mov_const (alloc.vec.Vec.new encode.Inst) g x
+    | jam_pvm.instr.RegImmOp.LoadU8 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadI8 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU16 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadI16 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU32 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadI32 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.LoadU64 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU8 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU16 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU32 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+    | jam_pvm.instr.RegImmOp.StoreU64 =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  | jam_pvm.instr.Instr.RegTwoImm _ _ _ _ =>
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
   | jam_pvm.instr.Instr.RegImmOffset _ _ _ _ =>
-    ok (alloc.vec.Vec.new encode.Inst)
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
   | jam_pvm.instr.Instr.TwoReg op d a =>
     let g ← templates.alu.gpr d
     let g1 ← templates.alu.gpr a
@@ -1528,7 +1563,8 @@ def templates.alu.body
   | jam_pvm.instr.Instr.TwoRegImm op a b x =>
     let o ← templates.alu.imm_map op
     match o with
-    | none => ok (alloc.vec.Vec.new encode.Inst)
+    | none =>
+      alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
     | some p =>
       let (op3, b1) := p
       if b1
@@ -1547,9 +1583,9 @@ def templates.alu.body
         let g1 ← templates.alu.gpr a
         templates.alu.body3 out op3 g templates.alu.S1 g1
   | jam_pvm.instr.Instr.TwoRegOffset _ _ _ _ =>
-    ok (alloc.vec.Vec.new encode.Inst)
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
   | jam_pvm.instr.Instr.TwoRegTwoImm _ _ _ _ _ =>
-    ok (alloc.vec.Vec.new encode.Inst)
+    alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
   | jam_pvm.instr.Instr.ThreeReg op a b d =>
     let g ← templates.alu.gpr a
     let g1 ← templates.alu.gpr b
@@ -1557,7 +1593,7 @@ def templates.alu.body
     templates.alu.body3 (alloc.vec.Vec.new encode.Inst) op g g1 g2
 
 /-- [jam_recomp_arm64::templates::alu::len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 357:0-359:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 363:0-365:1
     Visibility: public -/
 def templates.alu.len
   (ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
@@ -1825,7 +1861,7 @@ def templates.control.emit
   alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
 
 /-- [jam_recomp_arm64::templates::alu::emit]:
-    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 362:0-364:1
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 368:0-370:1
     Visibility: public -/
 def templates.alu.emit
   (ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :

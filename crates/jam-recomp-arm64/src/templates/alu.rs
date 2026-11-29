@@ -9,13 +9,14 @@
 //! Every row's body mirrors the Lean function `Recomp.Arm64.aluBody` (lean-isa
 //! `RecompArm64/Templates/Alu.lean`), whose correctness against jam-lean is
 //! `Recomp.Arm64.alu_templateOKAsm`. Rows outside `AluRows` there (mul_upper_*, rot_l_32,
-//! div/rem 32, reverse_bytes, the bit counts) are emitted here but **not yet proved**.
+//! div/rem 32, reverse_bytes, the bit counts, load_imm, load_imm_64) are emitted here but **not yet
+//! proved**.
 
 use crate::encode::{
     AddShift, Cond, CselOp, Gpr, Hw, Imm6, Inst, LogicOp, MovOp, RevOpc, Sf, Shift, ShiftVOp,
 };
 use crate::module::EmitCtx;
-use jam_pvm::instr::{Instr, Reg, ThreeRegOp, TwoRegImmOp, TwoRegOp};
+use jam_pvm::instr::{Instr, Reg, RegExtImmOp, RegImmOp, ThreeRegOp, TwoRegImmOp, TwoRegOp};
 
 /// φ_k lives in `Xk`.
 pub fn gpr(r: Reg) -> Gpr {
@@ -331,7 +332,8 @@ pub fn imm_map(op: TwoRegImmOp) -> Option<(ThreeRegOp, bool)> {
     }
 }
 
-/// The template body for `ins` (Lean `aluBody`). Empty for instructions outside this group.
+/// The template body for `ins` (Lean `aluBody` on the proved rows). A single NOP for
+/// instructions outside this group, so a template is never empty.
 pub fn body(ins: &Instr) -> Vec<Inst> {
     let mut out = Vec::new();
     match *ins {
@@ -346,9 +348,13 @@ pub fn body(ins: &Instr) -> Vec<Inst> {
                 mov_const(&mut out, S1, x);
                 body3(&mut out, op3, S1, gpr(b), gpr(a));
             }
-            None => {}
+            None => out.push(Inst::Nop),
         },
-        _ => {}
+        // φ_A := ν_X (load_imm, load_imm_64; not yet proved).
+        Instr::RegImm(RegImmOp::LoadImm, a, x) => mov_const(&mut out, gpr(a), x),
+        Instr::RegExtImm(RegExtImmOp::LoadImm64, a, x) => mov_const(&mut out, gpr(a), x),
+        // Not dispatched to this group (`templates::group`); a template is never empty.
+        _ => out.push(Inst::Nop),
     }
     out
 }
