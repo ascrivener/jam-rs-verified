@@ -171,6 +171,12 @@ unreachable and covered only by the proofs:
   - no host call;
   - a blob that does not parse;
   - a blob that fails $\mathfrak{v}_{\text{blob}}$.
+- **Mutation testing** (session run, 2026-11-29). cargo-mutants' operators on `psi_h.rs` and `gas_charge.rs` were applied by hand and checked with `cargo test`, plus 17 extra hand mutants (24 in all). The 5 survivors were all test gaps that `psi_h_star_spec` already rules out, since it fixes the exit reason, index, gas and charged flag. Each now has a test that only it fails:
+  - a handler's ☇ or ∞ returns the gas from before the call (`handler_stop_returns_handler_gas`);
+  - re-entry at $\imath' + 1$ instead of `next` (`continue_reenters_after_the_immediate`);
+  - the unparsable and invalid-blob fallbacks returning the entry index and charged flag instead of Ψ's $(☇, 0, \cdot, \bot)$ (`fallback_resets_index_and_charged`).
+
+  `charge_gas` has no survivors. Its `>=` mutants (`<`, `>`, `==`), `-` mutants (`+`, `/`), the charged-flag mutants and `block_start_of(i)` → `i` all fail the gas oracle tests. Mutants that replace a whole function body are unviable, since `Status` and `HostStatus` have no `Default`.
 
 **Hypotheses.**
 
