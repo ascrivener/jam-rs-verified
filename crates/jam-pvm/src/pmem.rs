@@ -445,6 +445,9 @@ mod tests {
         // Past 8 octets, zeros.
         m.store(300, 10, u64::MAX);
         assert_eq!((m.read(307), m.read(308), m.read(309)), (0xff, 0, 0));
+        // All-ones value on the slow path (unallocated page): each octet is the low 8 bits.
+        m.store(90 * 4096 + 1, 8, u64::MAX);
+        assert_eq!(m.load(90 * 4096 + 1, 8), u64::MAX);
         assert!(entries(&m).iter().any(|&(a, v)| a == 309 && v == 0));
         assert!(inv(&m));
     }
