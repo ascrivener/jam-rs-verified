@@ -167,6 +167,19 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             writeln!(w, "alu {op} {a} {b} {d} {}", alu_apply(op, a, b, d))?;
         }
     }
+    // Two registers: `alu2 <opcode> a out`, every opcode 100..110, on single bits, masks and random values.
+    for op in 100..=110u8 {
+        let o = instr::two_reg_op_of(op).expect("two-register opcode");
+        for k in 0..64 {
+            for a in [1u64 << k, (1u64 << k) - 1, !(1u64 << k)] {
+                writeln!(w, "alu2 {op} {a} {}", alu::two_reg_alu(o, a))?;
+            }
+        }
+        for _ in 0..(n / 100).max(10) {
+            let a = rng.spread();
+            writeln!(w, "alu2 {op} {a} {}", alu::two_reg_alu(o, a))?;
+        }
+    }
     // Two registers and one immediate: `alu2i <opcode> a b x out` (`-` for None), every opcode 120..161.
     for op in 120..=161u8 {
         let o = instr::two_reg_imm_op_of(op).expect("two-register-immediate opcode");

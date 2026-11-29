@@ -405,4 +405,109 @@ theorem imm_loadIndU32 (a b x : Nat) : twoRegImmAlu .loadIndU32 a b x = none := 
 theorem imm_loadIndI32 (a b x : Nat) : twoRegImmAlu .loadIndI32 a b x = none := rfl
 theorem imm_loadIndU64 (a b x : Nat) : twoRegImmAlu .loadIndU64 a b x = none := rfl
 
+/-! ## §A.5.9: two registers -/
+
+section rows2
+variable (a : Nat)
+theorem row_moveReg : twoRegAlu .moveReg a = a := rfl
+theorem row_countSetBits64 : twoRegAlu .countSetBits64 a = popcount 64 a := rfl
+theorem row_countSetBits32 : twoRegAlu .countSetBits32 a = popcount 32 (a % 2 ^ 32) := rfl
+theorem row_leadingZeroBits64 : twoRegAlu .leadingZeroBits64 a = leadingZeros 64 a := rfl
+theorem row_leadingZeroBits32 : twoRegAlu .leadingZeroBits32 a = leadingZeros 32 (a % 2 ^ 32) := rfl
+theorem row_trailingZeroBits64 : twoRegAlu .trailingZeroBits64 a = trailingZeros 64 a := rfl
+theorem row_trailingZeroBits32 : twoRegAlu .trailingZeroBits32 a = trailingZeros 32 (a % 2 ^ 32) := rfl
+theorem row_signExtend8 : twoRegAlu .signExtend8 a = u64 (signed 1 (a % 2 ^ 8)) := rfl
+theorem row_signExtend16 : twoRegAlu .signExtend16 a = u64 (signed 2 (a % 2 ^ 16)) := rfl
+theorem row_zeroExtend16 : twoRegAlu .zeroExtend16 a = a % 2 ^ 16 := rfl
+theorem row_reverseBytes : twoRegAlu .reverseBytes a = decodeLE (encodeLE 8 a).reverse := rfl
+end rows2
+
+/-- Bit `i` of `x`: $\lfloor x / 2^i \rfloor \bmod 2 = 1$. -/
+theorem bit_eq (x i : Nat) : bit x i = decide (x / 2 ^ i % 2 = 1) := rfl
+
+/-- Reducing modulo $2^m$ keeps the bits below `m`. -/
+theorem bit_mod (x m i : Nat) (h : i < m) : bit (x % 2 ^ m) i = bit x i := by
+  simp only [Num.bit_eq_testBit, Nat.testBit_mod_two_pow, h, decide_true, Bool.true_and]
+
+/-- popcount over no bits is 0 … -/
+theorem popcount_zero (x : Nat) : popcount 0 x = 0 := rfl
+
+/-- … and one more bit adds that bit. -/
+theorem popcount_succ (w x : Nat) :
+    popcount (w + 1) x = popcount w x + (if bit x w then 1 else 0) := by
+  simp only [popcount, List.range_succ, List.foldr_append, List.foldr_cons, List.foldr_nil]
+  generalize (if bit x w then 1 else 0) = c
+  induction (List.range w) generalizing c with
+  | nil => simp
+  | cons y l ih => simp only [List.foldr_cons]; rw [ih]; omega
+
+theorem popcount_mod (w m x : Nat) (h : w ≤ m) : popcount w (x % 2 ^ m) = popcount w x := by
+  induction w with
+  | zero => rfl
+  | succ w ih => rw [popcount_succ, popcount_succ, ih (by omega), bit_mod _ _ _ (by omega)]
+
+/-- trailingZeros is the least `n ≤ w` with bit `n` set, or `w`. -/
+theorem trailingZeros_eq (w x n : Nat) (hn : n ≤ w) (hbefore : ∀ j < n, bit x j = false)
+    (hat : n = w ∨ bit x n = true) : trailingZeros w x = n := by
+  unfold trailingZeros
+  by_cases hw : n = w
+  · subst hw
+    suffices h : (List.range n).find? (fun i => bit x i) = none by simp [h]
+    simpa [List.find?_eq_none] using hbefore
+  · have hlt : n < w := by omega
+    have hat' := hat.resolve_left hw
+    suffices h : (List.range w).find? (fun i => bit x i) = some n by simp [h]
+    rw [List.find?_eq_some_iff_getElem]
+    refine ⟨hat', n, by simpa using hlt, by simp, fun k hk => ?_⟩
+    simpa using hbefore k (by simpa using hk)
+
+/-- leadingZeros is the least `n ≤ w` with bit `w - 1 - n` set, or `w`. -/
+theorem leadingZeros_eq (w x n : Nat) (hn : n ≤ w) (hbefore : ∀ j < n, bit x (w - 1 - j) = false)
+    (hat : n = w ∨ bit x (w - 1 - n) = true) : leadingZeros w x = n := by
+  unfold leadingZeros
+  by_cases hw : n = w
+  · subst hw
+    suffices h : (List.range n).find? (fun i => bit x (n - 1 - i)) = none by simp [h]
+    simpa [List.find?_eq_none] using hbefore
+  · have hlt : n < w := by omega
+    have hat' := hat.resolve_left hw
+    suffices h : (List.range w).find? (fun i => bit x (w - 1 - i)) = some n by simp [h]
+    rw [List.find?_eq_some_iff_getElem]
+    refine ⟨hat', n, by simpa using hlt, by simp, fun k hk => ?_⟩
+    simpa using hbefore k (by simpa using hk)
+
+theorem trailingZeros_mod (w m x : Nat) (h : w ≤ m) : trailingZeros w (x % 2 ^ m) = trailingZeros w x := by
+  unfold trailingZeros
+  congr 1
+  apply List.find?_congr
+  intro i hi; simp at hi; exact bit_mod _ _ _ (by omega)
+
+theorem leadingZeros_mod (w m x : Nat) (h : w ≤ m) : leadingZeros w (x % 2 ^ m) = leadingZeros w x := by
+  unfold leadingZeros
+  congr 1
+  apply List.find?_congr
+  intro i hi; simp at hi; exact bit_mod _ _ _ (by omega)
+
+/-- $\mathcal{Z}_n(a \bmod 2^{8n})$ is the balanced residue of `a` modulo $2^{8n}$ ($n = 1, 2$). -/
+theorem s8_eq (a : Nat) : signed 1 (a % 2 ^ 8) = Int.bmod a (2 ^ 8) := by
+  simp only [signed]; rw [Int.bmod_def]
+  have := Nat.mod_lt a (show 0 < 2 ^ 8 by decide)
+  have : (a : Int) % (2 ^ 8 : Nat) = ((a % 2 ^ 8 : Nat) : Int) := by push_cast; rfl
+  push_cast at this ⊢; rw [this]; split <;> split <;> omega
+
+theorem s16_eq (a : Nat) : signed 2 (a % 2 ^ 16) = Int.bmod a (2 ^ 16) := by
+  simp only [signed]; rw [Int.bmod_def]
+  have := Nat.mod_lt a (show 0 < 2 ^ 16 by decide)
+  have : (a : Int) % (2 ^ 16 : Nat) = ((a % 2 ^ 16 : Nat) : Int) := by push_cast; rfl
+  push_cast at this ⊢; rw [this]; split <;> split <;> omega
+
+/-- Reversing the 8 octets: octet $k$ of `a` becomes octet $7 - k$. -/
+theorem reverseBytes_eq (a : Nat) :
+    decodeLE (encodeLE 8 a).reverse =
+      a / 2 ^ 56 % 256 + a / 2 ^ 48 % 256 * 2 ^ 8 + a / 2 ^ 40 % 256 * 2 ^ 16 +
+      a / 2 ^ 32 % 256 * 2 ^ 24 + a / 2 ^ 24 % 256 * 2 ^ 32 + a / 2 ^ 16 % 256 * 2 ^ 40 +
+      a / 2 ^ 8 % 256 * 2 ^ 48 + a % 256 * 2 ^ 56 := by
+  simp [encodeLE, decodeLE, Nat.div_div_eq_div_mul]
+  omega
+
 end Spec.Pvm

@@ -6,7 +6,7 @@
 //! The 64-bit rows of §A.5.13 (three registers). Each refines `PVM.Exec.threeRegAlu op a b d` for
 //! its `op`; `a`, `b` are $\varphi_A$, $\varphi_B$ and `d` is $\varphi_D$ (used only by `cmov_*`).
 
-use crate::instr::{ThreeRegOp, TwoRegImmOp};
+use crate::instr::{ThreeRegOp, TwoRegImmOp, TwoRegOp};
 
 /// $\mathcal{Z}_8$: the signed reading of a register.
 fn s64(a: u64) -> i64 {
@@ -599,5 +599,125 @@ pub fn two_reg_imm_alu(op: TwoRegImmOp, a: u64, b: u64, x: u64) -> Option<u64> {
         | TwoRegImmOp::LoadIndU32
         | TwoRegImmOp::LoadIndI32
         | TwoRegImmOp::LoadIndU64 => None,
+    }
+}
+
+// §A.5.9, two registers: φ'_D from φ_A. Bit counts are plain loops (the standard library's
+// count_ones/trailing_zeros/swap_bytes have no Aeneas model).
+
+/// `move_reg`: $\varphi_A$.
+pub fn move_reg(a: u64) -> u64 {
+    a
+}
+
+/// The number of set bits among the low `w ≤ 64` bits of `a`.
+fn popcount(w: u64, a: u64) -> u64 {
+    let mut c: u64 = 0;
+    let mut i: u64 = 0;
+    while i < w {
+        c += (a >> i) & 1;
+        i += 1;
+    }
+    c
+}
+
+/// The number of low zero bits of `a` below bit `w ≤ 64` ($w$ if they all are).
+fn trailing_zeros(w: u64, a: u64) -> u64 {
+    let mut n: u64 = 0;
+    while n < w && (a >> n) & 1 == 0 {
+        n += 1;
+    }
+    n
+}
+
+/// The number of zero bits of `a` from bit `w - 1` down ($w$ if they all are), for `1 ≤ w ≤ 64`.
+fn leading_zeros(w: u64, a: u64) -> u64 {
+    let mut n: u64 = 0;
+    while n < w && (a >> (w - 1 - n)) & 1 == 0 {
+        n += 1;
+    }
+    n
+}
+
+/// `count_set_bits_64`.
+pub fn count_set_bits_64(a: u64) -> u64 {
+    popcount(64, a)
+}
+
+/// `count_set_bits_32`: of $\varphi_A \bmod 2^{32}$.
+pub fn count_set_bits_32(a: u64) -> u64 {
+    popcount(32, a)
+}
+
+/// `leading_zero_bits_64`.
+pub fn leading_zero_bits_64(a: u64) -> u64 {
+    leading_zeros(64, a)
+}
+
+/// `leading_zero_bits_32`: of $\varphi_A \bmod 2^{32}$.
+pub fn leading_zero_bits_32(a: u64) -> u64 {
+    leading_zeros(32, a)
+}
+
+/// `trailing_zero_bits_64`.
+pub fn trailing_zero_bits_64(a: u64) -> u64 {
+    trailing_zeros(64, a)
+}
+
+/// `trailing_zero_bits_32`: of $\varphi_A \bmod 2^{32}$.
+pub fn trailing_zero_bits_32(a: u64) -> u64 {
+    trailing_zeros(32, a)
+}
+
+/// `sign_extend_8`: $\mathcal{Z}_8^{-1}(\mathcal{Z}_1(\varphi_A \bmod 2^8))$.
+pub fn sign_extend_8(a: u64) -> u64 {
+    a as u8 as i8 as i64 as u64
+}
+
+/// `sign_extend_16`: $\mathcal{Z}_8^{-1}(\mathcal{Z}_2(\varphi_A \bmod 2^{16}))$.
+pub fn sign_extend_16(a: u64) -> u64 {
+    a as u16 as i16 as i64 as u64
+}
+
+/// `zero_extend_16`: $\varphi_A \bmod 2^{16}$.
+pub fn zero_extend_16(a: u64) -> u64 {
+    a % 65536
+}
+
+/// `reverse_bytes`: $\mathcal{E}_8^{-1}$ of the reversed $\mathcal{E}_8(\varphi_A)$: octet $k$ of $\varphi_A$ becomes octet $7 - k$.
+pub fn reverse_bytes(a: u64) -> u64 {
+    let b0 = a % 256;
+    let b1 = (a >> 8) % 256;
+    let b2 = (a >> 16) % 256;
+    let b3 = (a >> 24) % 256;
+    let b4 = (a >> 32) % 256;
+    let b5 = (a >> 40) % 256;
+    let b6 = (a >> 48) % 256;
+    let b7 = a >> 56;
+    b7 + b6 * 0x100
+        + b5 * 0x1_0000
+        + b4 * 0x100_0000
+        + b3 * 0x1_0000_0000
+        + b2 * 0x100_0000_0000
+        + b1 * 0x1_0000_0000_0000
+        + b0 * 0x100_0000_0000_0000
+}
+
+/// §A.5.9: $\varphi'_D$ for a two-register operation, from $\varphi_A$.
+///
+/// Refines `PVM.Exec.twoRegAlu op a`.
+pub fn two_reg_alu(op: TwoRegOp, a: u64) -> u64 {
+    match op {
+        TwoRegOp::MoveReg => move_reg(a),
+        TwoRegOp::CountSetBits64 => count_set_bits_64(a),
+        TwoRegOp::CountSetBits32 => count_set_bits_32(a),
+        TwoRegOp::LeadingZeroBits64 => leading_zero_bits_64(a),
+        TwoRegOp::LeadingZeroBits32 => leading_zero_bits_32(a),
+        TwoRegOp::TrailingZeroBits64 => trailing_zero_bits_64(a),
+        TwoRegOp::TrailingZeroBits32 => trailing_zero_bits_32(a),
+        TwoRegOp::SignExtend8 => sign_extend_8(a),
+        TwoRegOp::SignExtend16 => sign_extend_16(a),
+        TwoRegOp::ZeroExtend16 => zero_extend_16(a),
+        TwoRegOp::ReverseBytes => reverse_bytes(a),
     }
 }
