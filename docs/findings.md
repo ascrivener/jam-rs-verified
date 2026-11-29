@@ -34,3 +34,7 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
 - **H2 (2026-11-29, Rust design).** A first draft of `block_at` tested `lo + j < |msg|`, which
   overflows (panics) for a slice within 128 octets of `usize::MAX`. It now tests `j < |msg| - lo`,
   so `hash256_spec` holds for every slice with no length hypothesis.
+- **H3 (2026-11-29, Rust design).** A first SHA-512 draft built jam-lean's padded message in a
+  `Vec`, which needs `|m| + 145 ≤ usize::MAX`; `Bridge.Sha512Refines` quantifies over every slice, so
+  that draft could not witness it. The Rust now compresses full blocks in place and pads only the
+  tail in a fixed buffer, and `sha512_spec` has no hypothesis.

@@ -4,9 +4,8 @@
 //! * [`Blake2b256`]: $\mathcal{H}$, Blake2b-256 (RFC 7693); implemented by [`Blake2b`], proved.
 //! * [`Keccak256`]: $\mathcal{H}_K$, Keccak-256 (FIPS 202 permutation, Keccak padding); implemented by
 //!   [`Keccak`], proved.
-//!
-//! SHA-512's trait moves here from `jam-crypto-field`, with its proved implementation, in a later
-//! change.
+//! * [`sha512::sha512`]: SHA-512 (FIPS 180-4), proved; it satisfies `Bridge.Sha512Refines`, the
+//!   hypothesis on `jam-crypto-field`'s `Sha512` trait, which moves here in a later change.
 //!
 //! Each implementation is proved equal to its jam-lean definition in `lean/Refines/JamHash/`; the
 //! proof is the witness that discharges the trait's refinement hypothesis (`Bridge.HashRefines`,
@@ -17,6 +16,7 @@
 
 pub mod blake2b;
 pub mod keccak;
+pub mod sha512;
 
 pub use blake2b::Blake2b;
 pub use keccak::Keccak;
