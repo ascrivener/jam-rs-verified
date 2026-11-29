@@ -1,7 +1,8 @@
 //! Compares the page-based memory (`pmem::PMem`) with the sorted-map memory (`memory::Memory`) on a
 //! multi-megabyte image. Run with `cargo run --release -p jam-pvm --example mem_bench [MiB]`.
 //!
-//! Three workloads, each reported in ns per operation:
+//! `empty()` (the cost of a fresh memory per invocation), then three workloads, each reported in ns
+//! per operation:
 //! - `init`: write an image of the given size octet by octet, in ascending order, as `standard_init`
 //!   writes the program's data sections;
 //! - `load`: 8-octet loads at random addresses inside the image;
@@ -38,10 +39,21 @@ fn main() {
     let fast_stores = 1_000_000;
     let slow_stores = 2_000;
 
-    // PMem
+    // empty(): the per-invocation cost.
+    let empties = 1000;
     let t = Instant::now();
+    for _ in 0..empties {
+        black_box(PMem::empty());
+    }
+    let p_empty = ns_per(t, empties);
+    let t = Instant::now();
+    for _ in 0..empties {
+        black_box(Memory::empty());
+    }
+    let m_empty = ns_per(t, empties);
+
+    // PMem
     let mut p = PMem::empty();
-    let p_empty = t.elapsed();
     let t = Instant::now();
     for k in 0..len {
         p.write(BASE + k, k as u8);
@@ -87,9 +99,9 @@ fn main() {
         assert_eq!(p.read(BASE + k), m.read(BASE + k));
     }
 
-    println!("image {mib} MiB; PMem::empty() {:.2} ms", p_empty.as_secs_f64() * 1e3);
+    println!("image {mib} MiB");
     println!("{:<8} {:>14} {:>14} {:>9}", "op", "sorted ns/op", "paged ns/op", "speed-up");
-    for (name, a, b) in [("init", m_init, p_init), ("load", m_load, p_load), ("store", m_store, p_store)] {
+    for (name, a, b) in [("empty", m_empty, p_empty), ("init", m_init, p_init), ("load", m_load, p_load), ("store", m_store, p_store)] {
         println!("{name:<8} {a:>14.1} {b:>14.1} {:>8.1}x", a / b);
     }
 }

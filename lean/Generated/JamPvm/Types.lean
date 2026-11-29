@@ -497,12 +497,18 @@ structure pmem.Page where
   data : Array Std.U8 4096#usize
   mark : Array Bool 4096#usize
 
+/-- [jam_pvm::pmem::Dir]
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 47:0-49:1
+    Visibility: public -/
+structure pmem.Dir where
+  pages : alloc.vec.Vec (Option pmem.Page)
+
 /-- [jam_pvm::pmem::PMem]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 44:0-47:1
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 53:0-56:1
     Visibility: public -/
 structure pmem.PMem where
   perms : alloc.vec.Vec pmem.Perm
-  pages : alloc.vec.Vec (Option pmem.Page)
+  dirs : alloc.vec.Vec (Option pmem.Dir)
 
 /-- [jam_pvm::psi_h::HostStatus]
     Source: 'crates/jam-pvm/src/psi_h.rs', lines 14:0-21:1

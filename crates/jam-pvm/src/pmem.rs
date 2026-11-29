@@ -40,10 +40,47 @@ pub struct Page {
     mark: [bool; 4096],
 }
 
-/// PVM RAM $\mu$, page by page.
+/// $2^{10}$ pages per directory, $2^{10}$ directories.
+pub const DIR_PAGES: u32 = 1024;
+
+/// The octets of $2^{10}$ consecutive pages (4 MiB of address space), each allocated on first write.
+pub struct Dir {
+    pages: Vec<Option<Box<Page>>>,
+}
+
+/// PVM RAM $\mu$, page by page. The octets are held in a two-level table, so an empty memory costs
+/// only the permission table and $2^{10}$ empty directory slots.
 pub struct PMem {
     perms: Vec<Perm>,
-    pages: Vec<Option<Box<Page>>>,
+    dirs: Vec<Option<Box<Dir>>>,
+}
+
+/// A fresh page holding `v` at offset `o` (written) and 0 elsewhere (unwritten).
+fn new_page(o: usize, v: u8) -> Box<Page> {
+    let mut pg = Box::new(Page { data: [0; 4096], mark: [false; 4096] });
+    pg.data[o] = v;
+    pg.mark[o] = true;
+    pg
+}
+
+/// A directory with no page allocated.
+fn new_dir() -> Box<Dir> {
+    let mut pages: Vec<Option<Box<Page>>> = Vec::with_capacity(DIR_PAGES as usize);
+    let mut k: u32 = 0;
+    while k < DIR_PAGES {
+        pages.push(None);
+        k += 1;
+    }
+    Box::new(Dir { pages })
+}
+
+/// The directory and the page within it of address `a`.
+fn dir_of(a: u32) -> usize {
+    (a / (PAGE_SIZE * DIR_PAGES)) as usize
+}
+
+fn page_in_dir(a: u32) -> usize {
+    ((a / PAGE_SIZE) % DIR_PAGES) as usize
 }
 
 impl PMem {
@@ -52,22 +89,32 @@ impl PMem {
     /// Refines `PVM.Memory.empty`.
     pub fn empty() -> PMem {
         let perms = vec![Perm::None; NUM_PAGES];
-        // Not `vec![None; NUM_PAGES]`: that clones through core's `Option::clone`, which Aeneas does
-        // not model.
-        let mut pages: Vec<Option<Box<Page>>> = Vec::with_capacity(NUM_PAGES);
-        let mut k: usize = 0;
-        while k < NUM_PAGES {
-            pages.push(None);
+        // Not `vec![None; n]`: that clones through core's `Option::clone`, which Aeneas does not model.
+        let mut dirs: Vec<Option<Box<Dir>>> = Vec::with_capacity(DIR_PAGES as usize);
+        let mut k: u32 = 0;
+        while k < DIR_PAGES {
+            dirs.push(None);
             k += 1;
         }
-        PMem { perms, pages }
+        PMem { perms, dirs }
+    }
+
+    /// The page holding address `a`, if allocated.
+    fn page(&self, a: u32) -> Option<&Page> {
+        match &self.dirs[dir_of(a)] {
+            None => None,
+            Some(d) => match &d.pages[page_in_dir(a)] {
+                None => None,
+                Some(pg) => Some(pg),
+            },
+        }
     }
 
     /// $\mu^\circlearrowleft_a$, the octet at `a`.
     ///
     /// Refines `PVM.Memory.read`.
     pub fn read(&self, a: u32) -> u8 {
-        match &self.pages[(a / PAGE_SIZE) as usize] {
+        match self.page(a) {
             None => 0,
             Some(pg) => pg.data[(a % PAGE_SIZE) as usize],
         }
@@ -78,18 +125,20 @@ impl PMem {
     ///
     /// Refines `PVM.Memory.write`.
     pub fn write(&mut self, a: u32, v: u8) {
-        let p = (a / PAGE_SIZE) as usize;
+        let j = page_in_dir(a);
         let o = (a % PAGE_SIZE) as usize;
-        match &mut self.pages[p] {
-            Some(pg) => {
-                pg.data[o] = v;
-                pg.mark[o] = true;
-            }
+        match &mut self.dirs[dir_of(a)] {
+            Some(d) => match &mut d.pages[j] {
+                Some(pg) => {
+                    pg.data[o] = v;
+                    pg.mark[o] = true;
+                }
+                None => d.pages[j] = Some(new_page(o, v)),
+            },
             None => {
-                let mut pg = Box::new(Page { data: [0; 4096], mark: [false; 4096] });
-                pg.data[o] = v;
-                pg.mark[o] = true;
-                self.pages[p] = Some(pg);
+                let mut d = new_dir();
+                d.pages[j] = Some(new_page(o, v));
+                self.dirs[dir_of(a)] = Some(d);
             }
         }
     }
@@ -114,23 +163,12 @@ impl PMem {
         }
     }
 
-    /// Sets the access mode of page `p`. Requires `p` < $2^{20}$ (otherwise the index panics).
+    /// Sets the access mode of the page holding address `a`, page $\lfloor a / \mathsf{Z}_P \rfloor$. Taking
+    /// an address rather than a page index keeps the page below $2^{20}$ by its type.
     ///
-    /// Refines `μ.setPages p 1 acc`.
-    pub fn set_page(&mut self, p: u32, perm: Perm) {
-        self.perms[p as usize] = perm;
-    }
-
-    /// Sets the access mode of pages `first, …, first + count − 1`, in ascending order. Requires
-    /// `first + count` ≤ $2^{20}$.
-    ///
-    /// Refines `PVM.Memory.setPages`.
-    pub fn set_pages(&mut self, first: u32, count: u32, perm: Perm) {
-        let mut k: u32 = 0;
-        while k < count {
-            self.perms[(first + k) as usize] = perm;
-            k += 1;
-        }
+    /// Refines `μ.setPages (a / 4096) 1 acc`.
+    pub fn set_page(&mut self, a: u32, perm: Perm) {
+        self.perms[(a / PAGE_SIZE) as usize] = perm;
     }
 
     /// Appends $\mu^\circlearrowleft_{a \dots + n}$ to `out`; addresses wrap modulo $2^{32}$.
@@ -154,7 +192,7 @@ impl PMem {
         let mut x: u64 = 0;
         let mut k = n;
         if n <= (PAGE_SIZE as usize) - o {
-            match &self.pages[(a / PAGE_SIZE) as usize] {
+            match self.page(a) {
                 None => 0,
                 Some(pg) => {
                     while k > 0 {
@@ -183,16 +221,19 @@ impl PMem {
         let mut k: usize = 0;
         let mut x = v;
         if n <= (PAGE_SIZE as usize) - o {
-            match &mut self.pages[(a / PAGE_SIZE) as usize] {
-                Some(pg) => {
-                    while k < n {
-                        pg.data[o + k] = (x % 256) as u8;
-                        pg.mark[o + k] = true;
-                        x /= 256;
-                        k += 1;
+            match &mut self.dirs[dir_of(a)] {
+                Some(d) => match &mut d.pages[page_in_dir(a)] {
+                    Some(pg) => {
+                        while k < n {
+                            pg.data[o + k] = (x % 256) as u8;
+                            pg.mark[o + k] = true;
+                            x /= 256;
+                            k += 1;
+                        }
+                        return;
                     }
-                    return;
-                }
+                    None => {}
+                },
                 None => {}
             }
         }
@@ -236,7 +277,7 @@ mod tests {
     fn entries(m: &PMem) -> Vec<(u32, u8)> {
         let mut out = Vec::new();
         for p in 0..NUM_PAGES {
-            if let Some(pg) = &m.pages[p] {
+            if let Some(pg) = m.page((p * 4096) as u32) {
                 for o in 0..4096 {
                     if pg.mark[o] {
                         out.push(((p * 4096 + o) as u32, pg.data[o]));
@@ -249,12 +290,15 @@ mod tests {
 
     /// The invariant `PMemInv`.
     fn inv(m: &PMem) -> bool {
+        let page_ok = |pg: &Page| (0..4096).all(|o| pg.mark[o] || pg.data[o] == 0) && pg.mark.iter().any(|&b| b);
         m.perms.len() == NUM_PAGES
-            && m.pages.len() == NUM_PAGES
-            && m.pages.iter().all(|s| match s {
+            && m.dirs.len() == DIR_PAGES as usize
+            && m.dirs.iter().all(|d| match d {
                 None => true,
-                Some(pg) => {
-                    (0..4096).all(|o| pg.mark[o] || pg.data[o] == 0) && pg.mark.iter().any(|&b| b)
+                Some(d) => {
+                    d.pages.len() == DIR_PAGES as usize
+                        && d.pages.iter().any(|s| s.is_some())
+                        && d.pages.iter().all(|s| s.as_ref().map_or(true, |pg| page_ok(pg)))
                 }
             })
     }
@@ -284,25 +328,15 @@ mod tests {
     #[test]
     fn access_modes_and_erase() {
         let mut m = PMem::empty();
-        m.set_page(1, Perm::Read);
-        m.set_page(2, Perm::Write);
+        m.set_page(4096, Perm::Read);
+        m.set_page(8192 + 77, Perm::Write); // any address in the page
         assert!(!m.readable(4095) && !m.writable(4095));
         assert!(m.readable(4096) && !m.writable(4096));
         assert!(m.readable(8192) && m.writable(8192));
-        m.set_page(2, Perm::None); // jam-lean's setPages with ∅ erases
+        m.set_page(8192, Perm::None); // jam-lean's setPages with ∅ erases
         assert!(!m.readable(8192) && !m.writable(8192));
-        m.set_pages(10, 3, Perm::Write);
-        assert!(!m.readable(9 * 4096 + 4095) && m.writable(10 * 4096) && m.writable(13 * 4096 - 1));
-        assert!(!m.readable(13 * 4096));
-        m.set_page((1 << 20) - 1, Perm::Read); // the last page
-        assert!(m.readable(u32::MAX));
-    }
-
-    #[test]
-    #[should_panic]
-    fn set_page_out_of_range_panics() {
-        let mut m = PMem::empty();
-        m.set_page(1 << 20, Perm::Read);
+        m.set_page(u32::MAX, Perm::Read); // the last page
+        assert!(m.readable(u32::MAX - 4095) && !m.readable(u32::MAX - 4096));
     }
 
     #[test]
@@ -342,7 +376,7 @@ mod tests {
         assert_eq!(m.load(50 * 4096, 8), 0);
         // A zero-octet store allocates nothing.
         m.store(70 * 4096, 0, 0xff);
-        assert!(m.pages[70].is_none());
+        assert!(m.page(70 * 4096).is_none());
         // Past 8 octets, zeros.
         m.store(300, 10, u64::MAX);
         assert_eq!((m.read(307), m.read(308), m.read(309)), (0xff, 0, 0));
@@ -353,9 +387,9 @@ mod tests {
     #[test]
     fn exceptions() {
         let mut m = PMem::empty();
-        m.set_page(16, Perm::Write);
-        m.set_page(17, Perm::Read);
-        m.set_page(19, Perm::Read);
+        m.set_page(16 * 4096, Perm::Write);
+        m.set_page(17 * 4096, Perm::Read);
+        m.set_page(19 * 4096, Perm::Read);
         assert!(m.memory_exception(16 * 4096, 2 * 4096, false) == MemCheck::Ok);
         assert!(m.memory_exception(16 * 4096, 4096, true) == MemCheck::Ok);
         assert!(m.memory_exception(0, 0, false) == MemCheck::Ok);
@@ -402,8 +436,8 @@ mod tests {
                 2 => {
                     let pg = (addr(&mut rng) / 4096) as u32;
                     match rng.next() % 3 {
-                        0 => p.set_page(pg, Perm::Read),
-                        1 => p.set_page(pg, Perm::Write),
+                        0 => p.set_page(pg * 4096, Perm::Read),
+                        1 => p.set_page(pg * 4096, Perm::Write),
                         _ => {
                             // memory.rs cannot erase; keep the two in step by skipping.
                             continue;
