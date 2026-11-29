@@ -80,6 +80,21 @@ theorem mov_const_eq (out : alloc.vec.Vec encode.Inst) (h : out.val.length + 4 <
   simp (disch := (simp at h ⊢; omega)) only [push_ok, bind_ok, alloc.vec.Vec.from_val,
     List.append_assoc, List.cons_append, List.nil_append]
 
+theorem u16_eq (h : Std.U16) (v : BitVec 16) (e : h.bv = v) : h = ⟨v⟩ := by
+  cases h; simp_all
+
+/-- `mov_const` as its four `MovWide` instructions, halfwords of `x`. -/
+@[simp] theorem mov_const_ok (out : alloc.vec.Vec encode.Inst) (h : out.val.length + 4 < 2 ^ 16)
+    (rd : encode.Gpr) (x : Std.U64) :
+    templates.alu.mov_const out rd x = ok (alloc.vec.Vec.from (out.val ++
+      [.MovWide .X .Movz .H0 ⟨x.bv.extractLsb' 0 16⟩ rd, .MovWide .X .Movk .H1 ⟨x.bv.extractLsb' 16 16⟩ rd,
+        .MovWide .X .Movk .H2 ⟨x.bv.extractLsb' 32 16⟩ rd, .MovWide .X .Movk .H3 ⟨x.bv.extractLsb' 48 16⟩ rd])
+      (by simp; scalar_tac)) := by
+  obtain ⟨h0, h1, h2, h3, e0, e1, e2, e3, hl, hm⟩ := mov_const_eq out h rd x
+  obtain rfl := u16_eq h0 _ e0; obtain rfl := u16_eq h1 _ e1
+  obtain rfl := u16_eq h2 _ e2; obtain rfl := u16_eq h3 _ e3
+  exact hm
+
 /-- Evaluating the encoder-to-LNSym bridge on the template's instruction forms. -/
 macro "lnsym_simp" : tactic => `(tactic| simp [lnsymOpt, encode.Inst.WF, RecompArm64.Encode.lnsymOf,
   Refines.JamRecompArm64.Encode.Imm6_zero_val, Refines.JamRecompArm64.Encode.sfBv,
@@ -92,7 +107,9 @@ macro "lnsym_simp" : tactic => `(tactic| simp [lnsymOpt, encode.Inst.WF, RecompA
   templates.alu.S0, templates.alu.S1, templates.alu.S2, templates.alu.ZR,
   aluBody, Bridge.Pvm.Instr.toLean, Bridge.Pvm.ThreeRegOp.toLean, Bridge.Pvm.TwoRegOp.toLean,
   body3, nat1, addReg, subReg, logReg, madd, shiftV, shiftVW, xzr, cmpReg, csel, divReg, divOpcode,
-  msub, csinv, movz, movk, sext32Tail, scratch0, scratch1, X])
+  msub, csinv, movz, movk, sext32Tail, scratch0, scratch1, scratch2, X, mulh, clzI, rbitI, popList, iConst, iOrrA, iMovz, iMovz', iMovk, iLsr, iLslA, iAnd, iSub, iAdd,
+  iMul, Pop.M1, Pop.M2, Pop.M4, Pop.K, divRegW, msubW, cmpRegW, revI, Refines.JamRecompArm64.Encode.revBv,
+  RecompArm64.Encode.mulHighOp31])
 
 theorem body_threeReg (op : jam_pvm.instr.ThreeRegOp) (a b d : jam_pvm.instr.Reg)
     (h : AluRows (Bridge.Pvm.Instr.toLean (.ThreeReg op a b d))) :
@@ -104,7 +121,7 @@ theorem body_threeReg (op : jam_pvm.instr.ThreeRegOp) (a b d : jam_pvm.instr.Reg
   cases op <;> simp [Bridge.Pvm.ThreeRegOp.toLean, threeRegCovered] at hop <;>
   · simp [templates.alu.body, templates.alu.body3, templates.alu.add_reg, templates.alu.cmp,
       templates.alu.movw, templates.alu.shiftv, templates.alu.logic, templates.alu.mul_add,
-      templates.alu.csel, templates.alu.sext32_tail]
+      templates.alu.csel, templates.alu.sext32_tail, templates.alu.rem32, templates.alu.div32]
     lnsym_simp
 
 theorem body_twoReg (op : jam_pvm.instr.TwoRegOp) (d a : jam_pvm.instr.Reg)
@@ -116,7 +133,7 @@ theorem body_twoReg (op : jam_pvm.instr.TwoRegOp) (d a : jam_pvm.instr.Reg)
   obtain ⟨rfl, -, -⟩ := he
   cases op <;> simp [Bridge.Pvm.TwoRegOp.toLean, twoRegCovered] at hop <;>
   · simp [templates.alu.body, templates.alu.body2, templates.alu.movw, templates.alu.shiftv,
-      templates.alu.logic]
+      templates.alu.logic, templates.alu.popcount_x13, templates.alu.add_reg, templates.alu.mul_add]
     lnsym_simp
 
 theorem toBitVec_ofNat_val (x : Std.U64) : (UInt64.ofNat x.val).toBitVec = x.bv := by
