@@ -11,3 +11,4 @@ import RecompArm64.Templates.MiscRun
 import RecompArm64.Templates.MiscStubs
 import RecompArm64.Templates.MiscCharge
 import RecompArm64.Templates.MiscRust
+import RecompArm64.Templates.MiscCodeSub
