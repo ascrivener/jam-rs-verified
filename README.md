@@ -98,6 +98,10 @@ in Lean, so the following are trusted:
   recompiler emits, including the instructions our LNSym fork adds. The additions are validated
   against Arm's sail-arm model and real ARM64 hardware.
 - **The CPU's conformance** to Armv8.0-A for that subset.
+- **Alignment checking off and Normal memory.** The CPU runs with alignment checking disabled
+  (SCTLR_EL1.A = 0, the Linux user-space default) and guest memory is mapped as Normal memory.
+  LNSym models loads and stores without alignment faults, and the memory templates emit unaligned
+  `LDR`/`STR`, which fault on Device memory or with alignment checking on.
 - **The OS-level steps of code installation:** the code mapped read-execute and never writable, the
   computed bytes landing where the model's program map says, and the instruction-cache flush.
 - **The OS's non-interference:** preemption and signals preserve state, and no other writer touches
