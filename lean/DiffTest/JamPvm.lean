@@ -223,7 +223,7 @@ def runCase (ws : List String) : Option Bool :=
     let a ← codeOf ah
     let i ← usize i
     let gas : U64 := ⟨BitVec.ofNat 64 (← gas.toNat?)⟩
-    let ((u, o), _) ← okVal (jam_pvm.psi_m.psi_m jam_pvm.psi_h.NullHost.Insts.Jam_pvmPsi_hHost b i gas a ())
+    let ((u, o), _) ← okVal (jam_pvm.psi_m.psi_m (jam_pvm.psi_h.NullHost.Insts.Jam_pvmPsi_hHost jam_pvm.memory.Memory.Insts.Jam_pvmMemMem) b i gas a ())
     let os := match o with
       | .Oog => "O" | .Panic => "P"
       | .Ok v => "K" ++ (if v.val.isEmpty then "-" else String.join (v.val.map fun x =>

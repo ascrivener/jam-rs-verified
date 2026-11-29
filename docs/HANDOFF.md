@@ -80,6 +80,14 @@ Revised (Adam, 2026-11-29): the first freed slot takes the ring VRF (item 1), an
 takes the recompiler runtime (piece 4). After #84, the core child takes the end-to-end ARM64
 theorem. Items 2 to 5 follow as slots free up, and the recompiler audit comes before any claim.
 
+## Binary-proof spike moved early (Adam, 2026-11-29)
+
+The next freed slot runs the binary-proof spike, ahead of item 5. Its target is the recompiler
+runtime's trusted part: the native memory/exec crate and the entry trampoline, which Aeneas cannot
+model. It proves their rustc-compiled ARM64 against the trusted contract via LNSym, and measures
+the cost per function and LNSym's coverage of rustc output. Before that, the core child studies how
+far the trusted part can shrink (Adam: "minimize further first").
+
 ## Open items noted
 
 - `Layout.CodeHas` hard-codes 4-byte alignment (#84). Both ARM64 and RISC-V have 4-byte
