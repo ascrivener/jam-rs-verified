@@ -4,10 +4,13 @@
 //! cell being `C<n>`, `O<a>:<b>`, `S<a>:<b>`, `M` or `B`; and `instr_cost code mask i out`, where
 //! `code` is hex and `mask` a string of `0`/`1` (`-` for empty), and `out` is `-` for none, else
 //! cycles, decode slots and the five unit counts, comma-separated; `block_cost code mask i out`, where
-//! `out` is `block_cost_opt` (`-` for none) then `block_cost`, comma-separated.
+//! `out` is `block_cost_opt` (`-` for none) then `block_cost`, comma-separated; `charge_gas code
+//! mask i gas charged out`, where `out` is the status (`cont`/`oog`), the gas and the flag (`0`/`1`).
 
 use super::{hex, Lcg};
 use jam_pvm::gas::{block_cost, block_cost_opt, cost_row, instr_cost, CostExpr};
+use jam_pvm::exec::Status;
+use jam_pvm::gas_charge::charge_gas;
 use jam_pvm::program::Program;
 use std::io::{self, Write};
 
@@ -69,7 +72,22 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         writeln!(w, "instr_cost {} {} {i} {out}", hex(&code), bits(&mask))?;
         if rng.next() % 8 == 0 {
             let opt = block_cost_opt(&prog, i).map_or("-".to_string(), |c| c.to_string());
-            writeln!(w, "block_cost {} {} {i} {opt},{}", hex(&code), bits(&mask), block_cost(&prog, i))?;
+            let bc = block_cost(&prog, i);
+            writeln!(w, "block_cost {} {} {i} {opt},{bc}", hex(&code), bits(&mask))?;
+            // Gas around the block cost of index i's block, and the charged flag.
+            let g = match rng.next() % 4 {
+                0 => rng.next() % 4,
+                1 => rng.next(),
+                _ => (rng.next() % 64).wrapping_add(bc.saturating_sub(32)),
+            };
+            let ch = rng.next() % 4 == 0;
+            let (st, g2, ch2) = charge_gas(prog, i, g, ch);
+            let st = match st {
+                Status::Cont => "cont",
+                Status::Oog => "oog",
+                _ => "other",
+            };
+            writeln!(w, "charge_gas {} {} {i} {g} {} {st},{g2},{}", hex(&code), bits(&mask), ch as u8, ch2 as u8)?;
         }
     }
     Ok(())

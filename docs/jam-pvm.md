@@ -13,7 +13,8 @@
 | `control.rs` | `Control.lean` | $\varpi$, `sjump`, `branch`, `djump` | PVM lead |
 | `exec.rs` | `Exec.lean` | one instruction's regular execution; later $\Psi_1$, $\Psi$ | PVM lead |
 | `memory.rs` | `Memory.lean` | $\mu$, loads and stores | memory/blob child |
-| `gas.rs` | `Gas.lean` | instruction and block costs | gas child |
+| `gas.rs` | `Gas.lean`, `GasSim.lean` | instruction and block costs | gas child |
+| `gas_charge.rs` | `GasCharge.lean` | the gas stage of $\Psi_1$ | gas child |
 | `blob.rs` | `Blob.lean` | deblob, program setup | memory/blob child |
 
 Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`).
@@ -94,6 +95,7 @@ offsets equal as integers.
 | `run` ($\mathfrak{X}$ with fuel) | `Sim.run` | `run_spec` |
 | `block_cost_opt` ($\varrho^\Delta$, GP eq. (A.54)) | `Program.blockCost?` | `block_cost_opt_spec` |
 | `block_cost` | `Program.blockCost` | `block_cost_spec` |
+| `gas_charge::charge_gas` (the gas stage of $\Psi_1$, eq. (A.8)) | `Program.chargeGas` | `Refines.JamPvm.charge_gas_spec` |
 | bridges | lossless | `costExpr_injective`, `costRow_injective`, `regSet_injective`, `units_injective`, `robState_injective`, `robEntry_injective`, `simState_injective`, `instrCost_injective`, `step_injective` (`Bridge.Pvm.Gas.*`) |
 
 `cost_row_spec` and `instr_cost_spec` have no hypotheses: for every opcode, and every program and
