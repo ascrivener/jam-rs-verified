@@ -82,10 +82,9 @@ Lean v4.29.0 `#print axioms` shows axioms such as `…._native.bv_decide.ax_1_5`
 [Zulip announcement](https://leanprover-community.github.io/archive/stream/270676-lean4/topic/Heads.20up.3A.20changes.20to.20native_decide.20(and.20bv_decide).html)).
 Our rule allows only `propext`, `Classical.choice` and `Quot.sound`, so every bit-vector proof about
 machine code must use kernel-checked tactics (`bv_omega`, `simp`, `decide +kernel`, hand proofs).
-This is the biggest single effort multiplier, and it is a decision for Adam:
-- keep the rule and budget for slower proofs (my recommendation for the pilot, measured in the
-  first spike); or
-- allow `bv_decide`'s generated axioms in emitted-code proofs only, listed in the trusted base.
+This is the biggest single effort multiplier.
+**Decided (Adam, 2026-11-29):** the three-axiom rule stays. Emitted-code proofs use
+kernel-checked tactics only, and the M0 spike measures the cost per instruction under this rule.
 
 **First concrete step.** A two-week spike:
 - build the Sail RV64 Lean model, restricted to RV64IM plus Zba/Zbb, at v4.36.0, next to `lean/`;
@@ -720,7 +719,7 @@ as an order of magnitude.
 
 | Milestone | Content | Estimate |
 |---|---|---|
-| **M0 spike** | build Sail RV64 Lean (RV64IM+Zba+Zbb modules) at v4.36.0 in a `lean-isa/` package; AxiomCheck on it; prove `add_64` → `add` end to end with kernel-only tactics; measure. In parallel: LNSym and sail-arm `gen_lean` at v4.36.0 | 2 weeks |
+| **M0 spike** | build Sail RV64 Lean (RV64IM+Zba+Zbb modules) at v4.36.0 in a `lean-isa/` package; AxiomCheck on it; prove `add_64` → `add` end to end with kernel-only tactics; measure the proof cost per instruction under the three-axiom rule. In parallel: LNSym and sail-arm `gen_lean` at v4.36.0 | 2 weeks |
 | **M1 ISA layer** | a per-instruction summary lemma for each RV64 instruction we emit (about 40); a Rust encoder proved to produce bytes the Sail decoder maps back | 4–6 weeks |
 | **M2 relation and metatheorem** | `Loaded`, `AtEntry`, `AtExit` (statement review first); a target-neutral theorem that per-instruction template lemmas imply `compile_correct`; the gas lemma via `psi_freeRun` | 4–6 weeks, overlapping M1 |
 | **M3 templates** | ALU (reusing the ALU work), loads and stores with checks plus the slow path, branches and jumps, the djump table, `ecalli`, exits | 6–8 weeks |
@@ -729,7 +728,7 @@ as an order of magnitude.
 | **M6 performance** | measure; then optional guard pages (needs Adam), cross-block register allocation and merged gas checks behind a proved validator | open |
 
 **Biggest risks.**
-1. **Kernel-only bit-vector proofs** (`bv_decide` excluded). Mitigation: per-instruction summaries
+1. **Kernel-only bit-vector proofs** (`bv_decide` excluded, decided by Adam 2026-11-29). Mitigation: per-instruction summaries
    proved once, `bv_omega`, reusing jam-lean's `Logic/Words` lemmas. Measure in M0.
 2. **Sail-Lean maturity and Lean drift.** The backend is labelled experimental, needed a patch for
    v4.36, and could break on bumps. Mitigation: pin, commit the generated output, and keep a
@@ -766,12 +765,14 @@ commitment, and its outputs are numbers: build time, axioms, lines per instructi
 
 ## Open questions for Adam
 
-1. **`bv_decide`.** Keep the three-axiom rule for emitted-code proofs (recommended for now), or allow
-   its generated native axioms in this part only, listed in the trusted base?
-2. **New trusted components.** Sail's Lean backend (a translator like Aeneas), the loader and icache
+**Decided (Adam, 2026-11-29):** `bv_decide` stays excluded. The three-axiom rule applies to
+emitted-code proofs too, so they use kernel-checked tactics only. M0 measures the cost per
+instruction.
+
+1. **New trusted components.** Sail's Lean backend (a translator like Aeneas), the loader and icache
    flush, and the OS non-interference assumption. Add them to README's trusted base when work starts?
-3. **ISA extensions.** Assume RV64 hosts have Zbb (fewer, simpler templates), or support plain RV64IM?
-4. **ARM64 model.** LNSym (small, hardware-tested, Lean-native) or sail-arm (authoritative, huge),
+2. **ISA extensions.** Assume RV64 hosts have Zbb (fewer, simpler templates), or support plain RV64IM?
+3. **ARM64 model.** LNSym (small, hardware-tested, Lean-native) or sail-arm (authoritative, huge),
    decided by the M0 spike?
 
 ## Unconfirmed items
