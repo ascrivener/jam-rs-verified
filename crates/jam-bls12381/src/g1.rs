@@ -271,3 +271,81 @@ pub fn decompress(bs: &[u8]) -> Option<Aff> {
         None
     }
 }
+
+/// Bits of the scalars in `msm`: scalars are below $2^{255}$ (elements of $\mathbb{F}_r$).
+pub const SCALAR_BITS: usize = 255;
+
+/// The window width minimising $\lceil b/c \rceil \cdot (n + 2^{c+1})$ additions over
+/// $c \in [2, 17)$ (jam-lean `G1.window`; 1 if none beats $b \cdot (n + 4)$).
+pub fn window(n: usize) -> usize {
+    let mut best = 1;
+    let mut best_cost = SCALAR_BITS * (n + 4);
+    let mut c = 2;
+    while c < 17 {
+        let cost = ((SCALAR_BITS + c - 1) / c) * (n + (1usize << (c + 1)));
+        if cost < best_cost {
+            best = c;
+            best_cost = cost;
+        }
+        c += 1;
+    }
+    best
+}
+
+/// The `c`-bit window of the scalar `k` (limbs) starting at bit `lo`: $(k \gg lo) \mathbin{\&} (2^c - 1)$.
+fn window_digit(k: &[u64; 4], lo: usize, c: usize) -> usize {
+    let mut d = 0usize;
+    let mut b = 0;
+    while b < c {
+        if lo + b < 256 && limbs::bit_n(k, lo + b) == 1 {
+            d += 1usize << b;
+        }
+        b += 1;
+    }
+    d
+}
+
+/// $\sum_i k_i P_i$ by Pippenger's bucket method, as jam-lean's `G1.msm`: windows of `window(n)` bits
+/// from the top, buckets per digit, running sums. Extra points or scalars are ignored.
+pub fn msm(points: &[Aff], scalars: &[[u64; 4]]) -> Jac {
+    let n = if points.len() < scalars.len() { points.len() } else { scalars.len() };
+    let c = window(n);
+    let nw = (SCALAR_BITS + c - 1) / c;
+    let nb = 1usize << c;
+    let mut acc = jac_zero();
+    let mut wi = 0;
+    while wi < nw {
+        let w = nw - 1 - wi;
+        let mut s = 0;
+        while s < c {
+            acc = dbl(&acc);
+            s += 1;
+        }
+        let mut buckets: Vec<Jac> = Vec::new();
+        let mut t = 0;
+        while t < nb {
+            buckets.push(jac_zero());
+            t += 1;
+        }
+        let mut i = 0;
+        while i < n {
+            let d = window_digit(&scalars[i], w * c, c);
+            if d != 0 {
+                buckets[d] = add_mixed(&buckets[d], &points[i]);
+            }
+            i += 1;
+        }
+        let mut running = jac_zero();
+        let mut sum = jac_zero();
+        let mut k = 0;
+        while k < nb - 1 {
+            let d = nb - 1 - k;
+            running = add_j(&running, &buckets[d]);
+            sum = add_j(&sum, &running);
+            k += 1;
+        }
+        acc = add_j(&acc, &sum);
+        wi += 1;
+    }
+    acc
+}

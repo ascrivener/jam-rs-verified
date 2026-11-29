@@ -80,3 +80,26 @@ fn rejections() {
     }
     assert!(found, "some x is not on the curve");
 }
+
+/// Pippenger against the naive sum of scalar multiples, for several sizes (several windows).
+#[test]
+fn msm_matches_naive() {
+    let mut seed = 0x1234_5678u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed ^ (seed >> 29)
+    };
+    for &n in &[1usize, 3, 8, 40] {
+        let pts: Vec<Aff> = (0..n).map(point).collect();
+        let ks: Vec<[u64; 4]> = (0..n).map(|_| [next(), next(), next(), next() >> 2]).collect();
+        let mut naive = g1::jac_zero();
+        for i in 0..n {
+            naive = g1::add_j(&naive, &g1::smul(&g1::aff_to_jac(&pts[i]), &ks[i]));
+        }
+        assert!(same(&g1::msm(&pts, &ks), &naive), "n = {n}");
+    }
+    // extra scalars are ignored; zero scalars contribute nothing
+    let pts: Vec<Aff> = (0..2).map(point).collect();
+    assert!(same(&g1::msm(&pts, &[[0; 4], [0; 4], [5, 0, 0, 0]]), &g1::jac_zero()));
+    assert!(g1::window(1) >= 1 && g1::window(2048) <= 16);
+}

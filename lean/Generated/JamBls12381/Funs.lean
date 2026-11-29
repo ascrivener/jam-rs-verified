@@ -942,6 +942,212 @@ def g1.decompress (bs : Slice Std.U8) : Result (Option g1.Aff) := do
           else ok none
         else ok none
 
+/-- [jam_bls12381::g1::SCALAR_BITS]
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 276:0-276:35
+    Visibility: public -/
+@[global_simps, irreducible] def g1.SCALAR_BITS : Std.Usize := 255#usize
+
+/-- [jam_bls12381::g1::window]: loop 0:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 284:4-291:5
+    Visibility: public -/
+@[rust_loop]
+def g1.window_loop
+  (n : Std.Usize) (best : Std.Usize) (best_cost : Std.Usize) (c : Std.Usize) :
+  Result Std.Usize
+  := do
+  if c < 17#usize
+  then
+    let i ← g1.SCALAR_BITS + c
+    let i1 ← i - 1#usize
+    let i2 ← i1 / c
+    let i3 ← c + 1#usize
+    let i4 ← 1#usize <<< i3
+    let i5 ← n + i4
+    let cost ← i2 * i5
+    let (best1, best_cost1) ←
+      if cost < best_cost
+      then ok (c, cost)
+      else ok (best, best_cost)
+    g1.window_loop n best1 best_cost1 i3
+  else ok best
+partial_fixpoint
+
+/-- [jam_bls12381::g1::window]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 280:0-293:1
+    Visibility: public -/
+def g1.window (n : Std.Usize) : Result Std.Usize := do
+  let i ← n + 4#usize
+  let best_cost ← g1.SCALAR_BITS * i
+  g1.window_loop n 1#usize best_cost 2#usize
+
+/-- [jam_bls12381::g1::window_digit]: loop 0:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 299:4-304:5 -/
+@[rust_loop]
+def g1.window_digit_loop
+  (k : Array Std.U64 4#usize) (lo : Std.Usize) (c : Std.Usize) (d : Std.Usize)
+  (b : Std.Usize) :
+  Result Std.Usize
+  := do
+  if b < c
+  then
+    let i ← lo + b
+    let d1 ←
+      if i < 256#usize
+      then
+        do
+        let i1 ← jam_crypto_field.limbs.bit_n k i
+        if i1 = 1#u64
+        then let i2 ← 1#usize <<< b
+             d + i2
+        else ok d
+      else ok d
+    let b1 ← b + 1#usize
+    g1.window_digit_loop k lo c d1 b1
+  else ok d
+partial_fixpoint
+
+/-- [jam_bls12381::g1::window_digit]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 296:0-306:1 -/
+@[reducible]
+def g1.window_digit
+  (k : Array Std.U64 4#usize) (lo : Std.Usize) (c : Std.Usize) :
+  Result Std.Usize
+  := do
+  g1.window_digit_loop k lo c 0#usize 0#usize
+
+/-- [jam_bls12381::g1::msm]: loop 1:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 320:8-323:9
+    Visibility: public -/
+@[rust_loop]
+def g1.msm_loop0_loop0
+  (c : Std.Usize) (acc : g1.Jac) (s : Std.Usize) : Result g1.Jac := do
+  if s < c
+  then
+    let acc1 ← g1.dbl acc
+    let s1 ← s + 1#usize
+    g1.msm_loop0_loop0 c acc1 s1
+  else ok acc
+partial_fixpoint
+
+/-- [jam_bls12381::g1::msm]: loop 2:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 326:8-329:9
+    Visibility: public -/
+@[rust_loop]
+def g1.msm_loop0_loop1
+  (acc : g1.Jac) (nb : Std.Usize) (buckets : alloc.vec.Vec g1.Jac)
+  (t : Std.Usize) :
+  Result (alloc.vec.Vec g1.Jac)
+  := do
+  if t < nb
+  then
+    let buckets1 ← alloc.vec.Vec.push buckets acc
+    let t1 ← t + 1#usize
+    g1.msm_loop0_loop1 acc nb buckets1 t1
+  else ok buckets
+partial_fixpoint
+
+/-- [jam_bls12381::g1::msm]: loop 3:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 331:8-337:9
+    Visibility: public -/
+@[rust_loop]
+def g1.msm_loop0_loop2
+  (points : Slice g1.Aff) (scalars : Slice (Array Std.U64 4#usize))
+  (n : Std.Usize) (c : Std.Usize) (w : Std.Usize)
+  (buckets : alloc.vec.Vec g1.Jac) (i : Std.Usize) :
+  Result (alloc.vec.Vec g1.Jac)
+  := do
+  if i < n
+  then
+    let a ← Slice.index_usize scalars i
+    let i1 ← w * c
+    let d ← g1.window_digit a i1 c
+    let buckets1 ←
+      if d != 0#usize
+      then
+        do
+        let j ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice g1.Jac)
+            buckets d
+        let a1 ← Slice.index_usize points i
+        let j1 ← g1.add_mixed j a1
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            g1.Jac) buckets d
+        ok (index_mut_back j1)
+      else ok buckets
+    let i2 ← i + 1#usize
+    g1.msm_loop0_loop2 points scalars n c w buckets1 i2
+  else ok buckets
+partial_fixpoint
+
+/-- [jam_bls12381::g1::msm]: loop 4:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 341:8-346:9
+    Visibility: public -/
+@[rust_loop]
+def g1.msm_loop0_loop3
+  (nb : Std.Usize) (buckets : alloc.vec.Vec g1.Jac) (running : g1.Jac)
+  (sum : g1.Jac) (k : Std.Usize) :
+  Result g1.Jac
+  := do
+  let i ← nb - 1#usize
+  if k < i
+  then
+    let d ← i - k
+    let j ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice g1.Jac)
+        buckets d
+    let running1 ← g1.add_j running j
+    let sum1 ← g1.add_j sum running1
+    let k1 ← k + 1#usize
+    g1.msm_loop0_loop3 nb buckets running1 sum1 k1
+  else ok sum
+partial_fixpoint
+
+/-- [jam_bls12381::g1::msm]: loop 0:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 317:4-349:5
+    Visibility: public -/
+@[rust_loop]
+def g1.msm_loop0
+  (acc : g1.Jac) (points : Slice g1.Aff)
+  (scalars : Slice (Array Std.U64 4#usize)) (n : Std.Usize) (c : Std.Usize)
+  (nw : Std.Usize) (nb : Std.Usize) (acc1 : g1.Jac) (wi : Std.Usize) :
+  Result g1.Jac
+  := do
+  if wi < nw
+  then
+    let i ← nw - 1#usize
+    let w ← i - wi
+    let acc2 ← g1.msm_loop0_loop0 c acc1 0#usize
+    let buckets ←
+      g1.msm_loop0_loop1 acc nb (alloc.vec.Vec.new g1.Jac) 0#usize
+    let buckets1 ← g1.msm_loop0_loop2 points scalars n c w buckets 0#usize
+    let sum ← g1.msm_loop0_loop3 nb buckets1 acc acc 0#usize
+    let acc3 ← g1.add_j acc2 sum
+    let wi1 ← wi + 1#usize
+    g1.msm_loop0 acc points scalars n c nw nb acc3 wi1
+  else ok acc1
+partial_fixpoint
+
+/-- [jam_bls12381::g1::msm]:
+    Source: 'crates/jam-bls12381/src/g1.rs', lines 310:0-351:1
+    Visibility: public -/
+def g1.msm
+  (points : Slice g1.Aff) (scalars : Slice (Array Std.U64 4#usize)) :
+  Result g1.Jac
+  := do
+  let i := Slice.len points
+  let i1 := Slice.len scalars
+  let n ← if i < i1
+            then ok (Slice.len points)
+            else ok (Slice.len scalars)
+  let c ← g1.window n
+  let i2 ← g1.SCALAR_BITS + c
+  let i3 ← i2 - 1#usize
+  let nw ← i3 / c
+  let nb ← 1#usize <<< c
+  let acc ← g1.jac_zero
+  g1.msm_loop0 acc points scalars n c nw nb acc 0#usize
+
 /-- [jam_bls12381::pairing::BLS_X]
     Source: 'crates/jam-bls12381/src/pairing.rs', lines 13:0-13:49
     Visibility: public -/
