@@ -423,6 +423,134 @@ theorem row_rotR32_bv :
   apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat, BitVec.toNat_mod_cancel]
   congr 2
 
+theorem row_sharR32_bv :
+    (UInt64.ofNat (threeRegAlu .sharR32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 ((x.toBitVec.setWidth 32).sshiftRight (y.toNat % 32)) := by
+  rw [row_sharR32, ofNat_u64_bv, floorShift_eq, s32_eq]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_ofInt]
+  have h : (BitVec.signExtend 64 ((x.toBitVec.setWidth 32).sshiftRight (y.toNat % 32))).toInt =
+      Int.bmod x.toNat (2 ^ 32) >>> (y.toNat % 32) := by
+    rw [BitVec.toInt_signExtend_of_le (by omega), BitVec.toInt_sshiftRight, BitVec.toInt_setWidth]
+    rfl
+  rw [← h, BitVec.toInt_bmod_cancel]
+
 end three32
+
+/-! ## Two-register-immediate rows (§A.5.10) as three-register rows -/
+
+/-- Only the conditional moves read φ_D; every other row ignores its third argument. -/
+theorem threeRegAlu_indep (op : ThreeRegOp) (h1 : op ≠ .cmovIz) (h2 : op ≠ .cmovNz)
+    (p q r : Nat) : threeRegAlu op p q r = threeRegAlu op p q 0 := by
+  cases op <;> first | exact absurd rfl h1 | exact absurd rfl h2 | rfl
+
+/-- How a two-register-immediate row reads as a three-register row: on (φ_B, ν_X), on
+    (ν_X, φ_B), or (the conditional moves) on (ν_X, φ_B, φ_A). -/
+inductive ImmKind | bx | xb | cmov
+deriving DecidableEq
+
+def immMap : TwoRegImmOp → Option (ThreeRegOp × ImmKind)
+  | .addImm32 => some (.add32, .bx)
+  | .andImm => some (.and, .bx)
+  | .xorImm => some (.xor, .bx)
+  | .orImm => some (.or, .bx)
+  | .mulImm32 => some (.mul32, .bx)
+  | .setLtUImm => some (.setLtU, .bx)
+  | .setLtSImm => some (.setLtS, .bx)
+  | .shloLImm32 => some (.shloL32, .bx)
+  | .shloRImm32 => some (.shloR32, .bx)
+  | .sharRImm32 => some (.sharR32, .bx)
+  | .negAddImm32 => some (.sub32, .xb)
+  | .setGtUImm => some (.setLtU, .xb)
+  | .setGtSImm => some (.setLtS, .xb)
+  | .shloLImmAlt32 => some (.shloL32, .xb)
+  | .shloRImmAlt32 => some (.shloR32, .xb)
+  | .sharRImmAlt32 => some (.sharR32, .xb)
+  | .cmovIzImm => some (.cmovIz, .cmov)
+  | .cmovNzImm => some (.cmovNz, .cmov)
+  | .addImm64 => some (.add64, .bx)
+  | .mulImm64 => some (.mul64, .bx)
+  | .shloLImm64 => some (.shloL64, .bx)
+  | .shloRImm64 => some (.shloR64, .bx)
+  | .sharRImm64 => some (.sharR64, .bx)
+  | .negAddImm64 => some (.sub64, .xb)
+  | .shloLImmAlt64 => some (.shloL64, .xb)
+  | .shloRImmAlt64 => some (.shloR64, .xb)
+  | .sharRImmAlt64 => some (.sharR64, .xb)
+  | .rotR64Imm => some (.rotR64, .bx)
+  | .rotR64ImmAlt => some (.rotR64, .xb)
+  | .rotR32Imm => some (.rotR32, .bx)
+  | .rotR32ImmAlt => some (.rotR32, .xb)
+  | _ => none
+
+/-- The three-register row's operands for kind `k`, from (φ_A, φ_B, ν_X). -/
+def immArgs : ImmKind → Nat → Nat → Nat → Nat × Nat × Nat
+  | .bx, _, b, x => (b, x, 0)
+  | .xb, _, b, x => (x, b, 0)
+  | .cmov, a, b, x => (x, b, a)
+
+theorem twoRegImmAlu_immMap (op : TwoRegImmOp) (op' : ThreeRegOp) (k : ImmKind)
+    (h : immMap op = some (op', k)) (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu op a b x =
+      some (threeRegAlu op' (immArgs k a b x).1 (immArgs k a b x).2.1 (immArgs k a b x).2.2) := by
+  cases op <;> simp only [immMap, Option.some.injEq, Prod.mk.injEq, reduceCtorEq, false_and,
+    Option.noConfusion, false_iff] at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp only [immArgs]
+  all_goals first
+    | exact imm_addImm32 a b x hb hx | exact imm_andImm a b x hb hx | exact imm_xorImm a b x hb hx
+    | exact imm_orImm a b x hb hx | exact imm_mulImm32 a b x hb hx | exact imm_setLtUImm a b x hb hx
+    | exact imm_setLtSImm a b x hb hx | exact imm_shloLImm32 a b x hb hx
+    | exact imm_shloRImm32 a b x hb hx | exact imm_sharRImm32 a b x hb hx
+    | exact imm_negAddImm32 a b x hb hx | exact imm_setGtUImm a b x hb hx
+    | exact imm_setGtSImm a b x hb hx | exact imm_shloLImmAlt32 a b x hb hx
+    | exact imm_shloRImmAlt32 a b x hb hx | exact imm_sharRImmAlt32 a b x hb hx
+    | exact imm_cmovIzImm a b x hb hx | exact imm_cmovNzImm a b x hb hx
+    | exact imm_addImm64 a b x hb hx | exact imm_mulImm64 a b x hb hx
+    | exact imm_shloLImm64 a b x hb hx | exact imm_shloRImm64 a b x hb hx
+    | exact imm_sharRImm64 a b x hb hx | exact imm_negAddImm64 a b x hb hx
+    | exact imm_shloLImmAlt64 a b x hb hx | exact imm_shloRImmAlt64 a b x hb hx
+    | exact imm_sharRImmAlt64 a b x hb hx | exact imm_rotR64Imm a b x hb hx
+    | exact imm_rotR64ImmAlt a b x hb hx | exact imm_rotR32Imm a b x hb hx
+    | exact imm_rotR32ImmAlt a b x hb hx
+
+/-! ## Two-register rows (§A.5.9) -/
+
+section two
+variable (x : UInt64)
+
+theorem row_moveReg_bv : (UInt64.ofNat (twoRegAlu .moveReg x.toNat)).toBitVec = x.toBitVec := by
+  rw [row_moveReg]; simp
+
+theorem row_zeroExtend16_bv :
+    (UInt64.ofNat (twoRegAlu .zeroExtend16 x.toNat)).toBitVec = x.toBitVec &&& 0xFFFF#64 := by
+  rw [row_zeroExtend16, toBitVec_ofNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, show (0xFFFF#64).toNat = 2 ^ 16 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+  simp; omega
+
+theorem row_signExtend8_bv :
+    (UInt64.ofNat (twoRegAlu .signExtend8 x.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 8) := by
+  rw [row_signExtend8, ofNat_u64_bv]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_ofInt, BitVec.toInt_signExtend_of_le (by omega), BitVec.toInt_eq_toNat_cond,
+    BitVec.toNat_setWidth]
+  simp only [signed, UInt64.toNat_toBitVec]
+  have h1 := Nat.mod_lt x.toNat (show 0 < 2 ^ 8 by decide)
+  norm_num at h1 ⊢
+  split <;> split <;> (rw [Int.bmod_eq_of_le] <;> omega)
+
+theorem row_signExtend16_bv :
+    (UInt64.ofNat (twoRegAlu .signExtend16 x.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 16) := by
+  rw [row_signExtend16, ofNat_u64_bv]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_ofInt, BitVec.toInt_signExtend_of_le (by omega), BitVec.toInt_eq_toNat_cond,
+    BitVec.toNat_setWidth]
+  simp only [signed, UInt64.toNat_toBitVec]
+  have h1 := Nat.mod_lt x.toNat (show 0 < 2 ^ 16 by decide)
+  norm_num at h1 ⊢
+  split <;> split <;> (rw [Int.bmod_eq_of_le] <;> omega)
+
+end two
 
 end Spec.Pvm

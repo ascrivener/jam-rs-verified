@@ -294,6 +294,46 @@ theorem exec_shiftVW (s : ArmState) (opcode : BitVec 6) (d n m : BitVec 5) (hd :
 theorem setWidth_setWidth_32 (r : BitVec 32) : (BitVec.setWidth 64 r).setWidth 32 = r := by
   apply BitVec.eq_of_toNat_eq; simp
 
+theorem sext_via_shifts_w (v : BitVec 64) (w : Nat) (hw : 0 < w) (hw64 : w ≤ 64) :
+    (v <<< (64 - w)).sshiftRight (64 - w) = BitVec.signExtend 64 (v.setWidth w) := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [BitVec.getLsbD_sshiftRight, BitVec.getLsbD_signExtend]
+  by_cases h : i < w
+  · simp [hi, h, BitVec.getLsbD_shiftLeft, show 64 - w + i < 64 by omega, show ¬ 64 ≤ i by omega,
+      show 64 - w + i - (64 - w) = i by omega, show ¬ 64 - w + i < 64 - w by omega,
+      BitVec.getLsbD_setWidth]
+  · simp [hi, h, BitVec.getLsbD_shiftLeft, BitVec.msb_eq_getLsbD_last, show ¬ 64 ≤ i by omega,
+      show ¬ 64 - w + i < 64 by omega, show ¬ 63 < 64 - w by omega, BitVec.getLsbD_setWidth,
+      show w - 1 < w by omega, show w - 1 < 64 by omega]
+    congr 1; omega
+
+theorem exec_movReg (s : ArmState) (d n : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) :
+    RegWrite s (exec_inst (logReg 1 0 d xzr n) s) d (read_gpr 64 n s) := by
+  have : exec_inst (logReg 1 0 d xzr n) s = regStep s d (read_gpr 64 n s) := by
+    simp [logReg, exec_inst, DPR.exec_logical_shifted_reg, DPR.decode_op,
+      DPR.exec_logical_shifted_reg_op, read_gpr_zr, write_gpr_zr, hd, hn, xzr, decode_shift,
+      shift_reg, regStep]
+  rw [this]; exact regWrite_regStep _ _ _
+
+theorem movz_val (k : BitVec 16) :
+    BitVec.partInstall ((0 : BitVec 2) ++ 0b0000#4).toNat 16 k 0#64 = k.setWidth 64 := by
+  have : ((0 : BitVec 2) ++ 0b0000#4).toNat = 0 := by decide
+  rw [this]
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [BitVec.partInstall, BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_not,
+    BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth, BitVec.getLsbD_allOnes, BitVec.getLsbD_zero]
+  simp [hi]
+
+/-- `MOVZ Xr, #k` into a register. -/
+theorem exec_movz0 (s : ArmState) (r : BitVec 5) (hr : r ≠ 31#5) (k : BitVec 16) :
+    RegWrite s (exec_inst (movz r 0 k) s) r (k.setWidth 64) := by
+  have h := exec_movz s r hr 0 k
+  rw [movz_val] at h
+  rw [h]
+  refine ⟨(Frame.write_gpr _ _ _).trans (Frame.write_pc _ _), ?_, fun q => ?_⟩
+  · rw [read_pc_write_pc]
+  · rw [read_gpr_write_pc, read_gpr_write_gpr]
+
 /-! ## Flags -/
 
 /-- `s'` is `s` with the flags set from `p` and the pc advanced by 4; registers, memory, code
