@@ -119,7 +119,7 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-ed25519",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]

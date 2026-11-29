@@ -957,7 +957,7 @@ def negative
     Visibility: public -/
 @[rust_loop]
 def clear_non_positive_loop
-  {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (v : Slice ((Array Std.U8 32#usize) × Outcome))
   (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
   (out : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (c : Std.Usize) :
@@ -983,7 +983,7 @@ def clear_non_positive_loop
           jam_codec.WorkReport.Insts.Jam_codecEncode.encode a.guarantee.report
             (alloc.vec.Vec.new Std.U8)
         let s := alloc.vec.Vec.deref e
-        let h ← jam_shuffleHasherInst.hash256 s
+        let h ← jam_hashBlake2b256Inst.hash256 s
         let b ← negative v h
         if b
         then
@@ -995,7 +995,7 @@ def clear_non_positive_loop
           let rho2 := index_mut_back o1
           ok (rho2, out2)
     let c1 ← c + 1#usize
-    clear_non_positive_loop jam_shuffleHasherInst v rho1 out1 c1
+    clear_non_positive_loop jam_hashBlake2b256Inst v rho1 out1 c1
   else ok out
 partial_fixpoint
 
@@ -1004,12 +1004,12 @@ partial_fixpoint
     Visibility: public -/
 @[reducible]
 def clear_non_positive
-  {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
   (v : Slice ((Array Std.U8 32#usize) × Outcome)) :
   Result (alloc.vec.Vec (Option jam_codec.AvailAssignment))
   := do
-  clear_non_positive_loop jam_shuffleHasherInst v rho (alloc.vec.Vec.new
+  clear_non_positive_loop jam_hashBlake2b256Inst v rho (alloc.vec.Vec.new
     (Option jam_codec.AvailAssignment)) 0#usize
 
 /-- [jam_disputes::offenders_mark]: loop 0:
@@ -1070,7 +1070,7 @@ def offenders_mark
     Source: 'crates/jam-disputes/src/lib.rs', lines 523:0-575:1
     Visibility: public -/
 def disputes_transition
-  {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  {Hs : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (epoch_len : Std.U32)
   (slot : Std.U32) (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
@@ -1134,7 +1134,7 @@ def disputes_transition
                       then
                         let s10 := alloc.vec.Vec.deref v
                         let v1 ←
-                          clear_non_positive jam_shuffleHasherInst rho s10
+                          clear_non_positive jam_hashBlake2b256Inst rho s10
                         let v2 ← offenders_mark x
                         ok (core.result.Result.Ok
                           {

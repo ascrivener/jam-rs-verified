@@ -18,7 +18,6 @@ use jam_disputes::{
     disputes_transition, epoch_of, guarantee_message, vote_message, DisputesError, DisputesState,
 };
 use jam_ed25519::EdVerify;
-use jam_shuffle::Hasher;
 
 use crate::{hex, Lcg};
 
@@ -44,7 +43,7 @@ impl EdVerify for ToySig {
 
 /// Never called: $\rho$ is all-empty.
 struct NoHash;
-impl Hasher for NoHash {
+impl jam_hash::Blake2b256 for NoHash {
     fn hash256(_m: &[u8]) -> [u8; 32] {
         [0u8; 32]
     }

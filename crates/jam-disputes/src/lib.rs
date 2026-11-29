@@ -7,7 +7,7 @@
 //! that the report is not already judged, the vote split); the culprits' order, then each culprit
 //! (its verdict is bad, its key, its signature); the same for the faults; and last that every good
 //! verdict has a fault. Cryptography is a parameter: Ed25519 through [`EdVerify`], Blake2b-256 (for
-//! $\mathcal{H}(\mathcal{E}(r))$ of an assigned report) through jam-shuffle's [`Hasher`].
+//! $\mathcal{H}(\mathcal{E}(r))$ of an assigned report) through jam-hash's [`Blake2b256`].
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains, no `dyn`.
 
@@ -17,7 +17,7 @@ use core::cmp::Ordering;
 use jam_codec::{AvailAssignment, Culprit, Disputes, Encode, Fault, Hash, Judgment, Verdict};
 use jam_collections::{Key, SortedSet};
 use jam_ed25519::EdVerify;
-use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 
 /// The disputes state $\psi = (\psi_G, \psi_B, \psi_W, \psi_O)$.
 pub struct DisputesState {
@@ -474,7 +474,7 @@ fn negative(v: &[(Hash, Outcome)], h: &Hash) -> bool {
 
 /// $\rho^\ddagger$ (GP eq. `removenonpositive`): each core whose report's hash $\mathcal{H}(\mathcal{E}(r))$ has a
 /// bad or wonky verdict is cleared.
-pub fn clear_non_positive<Hs: Hasher>(
+pub fn clear_non_positive<Hs: Blake2b256>(
     rho: Vec<Option<AvailAssignment>>,
     v: &[(Hash, Outcome)],
 ) -> Vec<Option<AvailAssignment>> {
@@ -520,7 +520,7 @@ pub fn offenders_mark(x: &Disputes) -> Vec<Hash> {
 /// The disputes transition (jam-lean `disputesTransition`), for epochs of `epoch_len` slots, at prior
 /// timeslot `slot`, with the active and previous validators' Ed25519 keys.
 #[allow(clippy::too_many_arguments)]
-pub fn disputes_transition<Hs: Hasher, E: EdVerify>(
+pub fn disputes_transition<Hs: Blake2b256, E: EdVerify>(
     epoch_len: u32,
     slot: u32,
     active_ed: &[Hash],

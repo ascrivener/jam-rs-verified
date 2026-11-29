@@ -1,4 +1,5 @@
 import Refines.JamDisputes.Basic
+import Refines.JamHash.Blake2b
 import Mathlib.Data.List.Nodup
 
 /-! # Disputes (`crates/jam-disputes`): the posterior, culprits, faults, $\rho^\ddagger$ and the transition
@@ -640,7 +641,7 @@ def clearF (V : List (List UInt8 × JAM.Outcome)) : Option JAM.AvailAssignment �
   | some a => if Spec.Disputes.negative V (JAM.Blake2b.hash256 ⟨a.guarantee.report.encode.toArray⟩).toList
       then none else some a
 
-theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_shuffle.Hasher Hs)
+theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
     (hH : HashRefines hinst.hash256) (v : Slice (Std.Array U8 32#usize × Outcome))
     (rho0 : List (Option jam_codec.AvailAssignment)) (rho out : alloc.vec.Vec (Option jam_codec.AvailAssignment))
     (c : Usize) (hinv : RhoInv rho0) (hlen : rho.val.length = rho0.length)
@@ -733,7 +734,7 @@ termination_by rho0.length - c.val
 decreasing_by all_goals scalar_decr_tac
 
 /-- $\rho^\ddagger$: the Rust `clear_non_positive` is jam-lean's `clearNonPositive`. -/
-@[step] theorem clear_non_positive_spec {Hs : Type} (hinst : jam_shuffle.Hasher Hs)
+@[step] theorem clear_non_positive_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
     (hH : HashRefines hinst.hash256) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
     (hinv : RhoInv rho.val) (v : Slice (Std.Array U8 32#usize × Outcome)) :
     clear_non_positive hinst rho v ⦃ res =>
@@ -819,7 +820,7 @@ theorem length_of_mapM_some {α β : Type} (f : α → Option β) (l : List α) 
 /-- **The disputes transition** (jam-lean `JAM.disputesTransition`): the Rust `disputes_transition`
     returns jam-lean's result under the bridges, with the same error in the same order, and keeps
     the sets' invariant. -/
-theorem disputes_transition_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs)
+theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
     (einst : jam_ed25519.EdVerify E) (hH : HashRefines hinst.hash256) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (params : JAM.Params) (epoch_len slot : U32)
     (hepoch : params.epochLen = epoch_len.val)
@@ -953,7 +954,8 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs)
     simp only [this, ↓reduceIte, Bool.false_eq_true]
     rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
 
-/-- **The hypotheses are satisfiable**: with jam-lean's Blake2b (`Bridge.model`), the proved `Zip215`
+/-- **The hypotheses are satisfiable**, two of them by proved instances: with jam-hash's proved Blake2b
+    (`blake2b_hashRefines`), the proved `Zip215`
     Ed25519 over jam-lean's SHA-512 and jam-lean's closed-model crypto `JAM.crypto srs`, the Rust
     `disputes_transition` is jam-lean's, for every $\psi$ satisfying `StateInv` and `StateCap` and every
     $\rho$ satisfying `RhoInv`. -/
@@ -963,13 +965,13 @@ theorem disputes_transition_model (srs : JamCrypto.Ring.Srs) (params : JAM.Param
     (hψ : StateInv psi) (hcap : StateCap psi)
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (hρ : RhoInv rho.val)
     (x : jam_codec.Disputes) :
-    disputes_transition (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit)
+    disputes_transition jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
       (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) epoch_len slot active_ed
       previous_ed psi rho x ⦃ r =>
       disputesResult r = JAM.disputesTransition params (JAM.crypto srs)
         (disputesInput slot active_ed previous_ed) (disputesState psi) (availAssignments rho.val)
         (disputes x) ∧ ∀ o, r = .Ok o → StateInv o.state ⦄ :=
-  disputes_transition_spec _ _ Bridge.hashRefines_model _
+  disputes_transition_spec _ _ Refines.JamHash.Blake2b.blake2b_hashRefines _
     (Refines.JamEd25519.zip215_edVerifyRefines_model srs) params epoch_len slot hepoch active_ed
     previous_ed psi hψ hcap rho hρ x
 
