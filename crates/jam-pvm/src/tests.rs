@@ -1090,3 +1090,179 @@ mod exec_reg {
         }
     }
 }
+
+mod step {
+    use crate::control::block_start_of;
+    use crate::exec::{step, Status};
+    use crate::gas::block_cost;
+    use crate::memory::{Access, Memory};
+    use crate::program::{Program, Regs};
+
+    // 0 fallthrough (T), 1 move_reg φ2 ← φ1, 3 trap (T), 4 fallthrough (T).
+    const CODE: [u8; 5] = [1, 100, 0x12, 0, 1];
+    const MASK: [bool; 5] = [true, true, false, true, true];
+
+    fn p() -> Program<'static> {
+        Program {
+            code: &CODE,
+            mask: &MASK,
+            jump_table: &[],
+        }
+    }
+
+    fn regs() -> Regs {
+        let mut r = [0u64; 13];
+        r[1] = 7;
+        r
+    }
+
+    #[test]
+    fn charged_runs_without_charging() {
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.1, out.2, out.3), (3, 50, true)); // not a terminator: still charged
+        assert_eq!(r[2], 7);
+    }
+
+    #[test]
+    fn terminator_clears_charged_on_cont_only() {
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 0, 50, true, &mut r, &mut m); // fallthrough to 1 ∈ ϖ
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.1, out.3), (1, false));
+        let out = step(p(), 3, 50, true, &mut r, &mut m); // trap: ☇ keeps the flag
+        assert!(out.0 == Status::Panic);
+        assert_eq!((out.1, out.3), (4, true));
+    }
+
+    #[test]
+    fn charging_and_out_of_gas() {
+        let cost = block_cost(&p(), block_start_of(p(), 1));
+        assert!(cost >= 1);
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, cost, false, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.2, out.3), (0, true));
+        assert_eq!(r[2], 7);
+        // One short: ∞ at ı, nothing executed, flag stays clear.
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, cost - 1, false, &mut r, &mut m);
+        assert!(out.0 == Status::Oog);
+        assert_eq!((out.1, out.2, out.3), (1, cost - 1, false));
+        assert_eq!(r, regs());
+    }
+
+    #[test]
+    fn memory_row_goes_through_exec_mem() {
+        // store_imm_u8 [2^17] ← 42 (an address at or above 2^16, so an inaccessible page faults).
+        let code = [30u8, 0x03, 0x00, 0x00, 0x02, 0x2a];
+        let mask = [true, false, false, false, false, false];
+        let p = Program {
+            code: &code,
+            mask: &mask,
+            jump_table: &[],
+        };
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p, 0, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Fault(1 << 17)); // page 32 inaccessible
+        assert_eq!(out.1, 0);
+        m.set_page(32, Access::Write);
+        let out = step(p, 0, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!(out.1, 6);
+        assert_eq!(m.read(1 << 17), 42);
+    }
+}
+
+mod psi {
+    use crate::blob::encode_nat;
+    use crate::exec::{psi, Status};
+    use crate::memory::{Access, Memory};
+
+    /// A blob with an empty jump table (z = 1), code `code` and instruction starts `starts`.
+    fn blob(code: &[u8], starts: &[usize]) -> Vec<u8> {
+        let mut p = Vec::new();
+        encode_nat(0, &mut p);
+        p.push(1);
+        encode_nat(code.len() as u64, &mut p);
+        p.extend_from_slice(code);
+        let mut packed = vec![0u8; code.len().div_ceil(8)];
+        for &k in starts {
+            packed[k / 8] |= 1 << (k % 8);
+        }
+        p.extend_from_slice(&packed);
+        p
+    }
+
+    // load_imm φ1 ← 2^32 − 2^16 (sign-extended); jump_ind φ1: ∎.
+    const HALT: [u8; 8] = [51, 1, 0, 0, 0xFF, 0xFF, 50, 1];
+
+    fn run(
+        p: &[u8],
+        i: usize,
+        gas: u64,
+        mem: &mut Memory,
+    ) -> ((Status, usize, u64, bool), [u64; 13]) {
+        let mut regs = [0u64; 13];
+        let out = psi(p, i, gas, false, &mut regs, mem);
+        (out, regs)
+    }
+
+    #[test]
+    fn halts() {
+        let ((s, pc, g, ch), regs) = run(&blob(&HALT, &[0, 6]), 0, 1000, &mut Memory::empty());
+        assert!(s == Status::Halt);
+        assert_eq!((pc, ch), (0, false));
+        assert!(g < 1000);
+        assert_eq!(regs[1], 0xFFFF_FFFF_FFFF_0000);
+    }
+
+    #[test]
+    fn invalid_blob_and_index_panic() {
+        let mut m = Memory::empty();
+        let p = blob(&HALT, &[0, 6]);
+        // A truncated blob, and a valid blob entered at a non-instruction index: ☇ at 0, gas kept.
+        let ((s, pc, g, _), _) = run(&p[..p.len() - 1], 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!((pc, g), (0, 1000));
+        let ((s, pc, g, _), _) = run(&p, 2, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!((pc, g), (0, 1000));
+        // Falling off the end of the code: ☇.
+        let ((s, _, _, _), _) = run(&blob(&[1], &[0]), 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+    }
+
+    #[test]
+    fn out_of_gas_and_host_keep_the_index() {
+        let mut m = Memory::empty();
+        let ((s, pc, g, ch), _) = run(&blob(&HALT, &[0, 6]), 0, 0, &mut m);
+        assert!(s == Status::Oog);
+        assert_eq!((pc, g, ch), (0, 0, false));
+        // unlikely; ecalli 3 alone does not end in a terminator, so 𝔳_blob fails: ☇ at 0.
+        let ((s, pc, _, _), _) = run(&blob(&[2, 10, 3], &[0, 1]), 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!(pc, 0);
+        // With a trap after it: ħ at the ecalli's own index (not the next one), still charged.
+        let ((s, pc, _, ch), _) = run(&blob(&[2, 10, 3, 0], &[0, 1, 3]), 0, 1000, &mut m);
+        assert!(s == Status::Host(3));
+        assert_eq!((pc, ch), (1, true));
+    }
+
+    #[test]
+    fn page_fault_keeps_state() {
+        // load_imm φ2 ← 5; store_u8 [2^17] ← φ2; trap.
+        let code = [51, 2, 5, 59, 2, 0x00, 0x00, 0x02, 0];
+        let p = blob(&code, &[0, 3, 8]);
+        let mut m = Memory::empty();
+        let ((s, pc, _, _), regs) = run(&p, 0, 1000, &mut m);
+        assert!(s == Status::Fault(1 << 17));
+        assert_eq!(pc, 3);
+        assert_eq!(regs[2], 5);
+        m.set_page(32, Access::Write);
+        let ((s, _, _, _), _) = run(&p, 0, 1000, &mut m);
+        assert!(s == Status::Panic); // the trap
+        assert_eq!(m.read(1 << 17), 5);
+    }
+}

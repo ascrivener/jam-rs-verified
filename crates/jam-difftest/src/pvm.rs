@@ -7,11 +7,13 @@
 //! operands in order, comma-separated. `alu op a b d out` for the functions of `jam_pvm::alu`. `ctl code mask jt i b c a out` for
 //! `jam_pvm::control`, `jt` comma-separated (`-` for empty), `out` the comma-separated results.
 //! `exec code mask jt i regs out` for `jam_pvm::exec::exec_reg` on the instruction decoded at `i`.
+//! `psi blob i gas charged regs pages out` for `jam_pvm::exec::psi`.
 
 use super::{hex, Lcg};
 use jam_pvm::alu;
 use jam_pvm::control;
 use jam_pvm::exec::Status;
+use jam_pvm::memory::{Access, Memory};
 use jam_pvm::program::Program;
 use jam_pvm::decode;
 use jam_pvm::instr::{self, Instr};
@@ -70,6 +72,87 @@ fn control_program(rng: &mut Lcg) -> (Vec<u8>, Vec<bool>, Vec<u32>) {
         })
         .collect();
     (code, mask, jt)
+}
+
+/// Addresses read back after Ψ: around the edges of pages 31–33, and one below $2^{16}$.
+const PROBES: [u32; 6] = [0xFFFF, 0x1FFFF, 0x20000, 0x20001, 0x21000, 0x21FFF];
+
+/// One instruction for the Ψ cases, as octets (the first is the opcode).
+fn psi_instr(rng: &mut Lcg) -> Vec<u8> {
+    let r = (rng.next() % 13) as u8;
+    let probe = PROBES[(rng.next() % PROBES.len() as u64) as usize].to_le_bytes();
+    match rng.next() % 15 {
+        0 => vec![0],                            // trap
+        1 => vec![1],                            // fallthrough
+        2 => vec![10, (rng.next() % 4) as u8],   // ecalli
+        3 => vec![51, r, rng.next() as u8],      // load_imm, one octet
+        4 => vec![51, r, probe[0], probe[1], probe[2], 0], // load_imm of a probe address
+        5 => vec![51, r, 0, 0, 0xFF, 0xFF],      // load_imm 2^32 − 2^16 (sign-extended)
+        6 => vec![50, r],                        // jump_ind φ_r: the halt address, or a jump-table entry
+        7 => vec![200, (rng.next() % 13 * 16) as u8 | r, (rng.next() % 13) as u8], // add_64
+        8 => vec![40, (rng.next() % 16) as u8 ^ 0xF8], // jump by −8…7
+        9 => vec![81, 0x10 | r, (rng.next() % 4) as u8, (rng.next() % 16) as u8 ^ 0xF8], // branch_eq_imm
+        10 => vec![59, r, probe[0], probe[1], probe[2]], // store_u8 at a probe
+        11 => vec![52, r, probe[0], probe[1], probe[2]], // load_u8 at a probe
+        12 => vec![120, r, probe[0], probe[1], probe[2]], // store_ind_u8 φ_r + probe
+        13 => vec![2],                                   // unlikely
+        // load_imm φ_r ← 2^32 − 2^16, then jump_ind φ_r: ∎.
+        _ => vec![51, r, 0, 0, 0xFF, 0xFF, 50, r],
+    }
+}
+
+/// A blob for the Ψ cases: 1–15 template instructions, a jump table into them, and sometimes a
+/// corrupted octet or a truncation.
+fn psi_blob(rng: &mut Lcg) -> Vec<u8> {
+    let mut code = Vec::new();
+    let mut mask = Vec::new();
+    let mut starts = Vec::new();
+    for _ in 0..1 + rng.next() % 15 {
+        let ins = psi_instr(rng);
+        starts.push(code.len() as u32);
+        let second = if ins.len() == 8 && ins[6] == 50 { 6 } else { usize::MAX };
+        for (k, b) in ins.iter().enumerate() {
+            code.push(*b);
+            mask.push(k == 0 || k == second);
+        }
+    }
+    let jt: Vec<u32> = (0..rng.next() % 4)
+        .map(|_| {
+            if rng.next() % 4 == 0 {
+                (rng.next() % (code.len() as u64 + 2)) as u32
+            } else {
+                starts[(rng.next() % starts.len() as u64) as usize]
+            }
+        })
+        .collect();
+    let z = 1 + (rng.next() % 2) as usize;
+    let mut p = Vec::new();
+    jam_pvm::blob::encode_nat(jt.len() as u64, &mut p);
+    p.push(z as u8);
+    jam_pvm::blob::encode_nat(code.len() as u64, &mut p);
+    for &e in &jt {
+        jam_pvm::blob::encode_fixed(z, e as u64 % (1 << (8 * z)), &mut p);
+    }
+    p.extend_from_slice(&code);
+    let mut packed = vec![0u8; (mask.len() + 7) / 8];
+    for (k, &m) in mask.iter().enumerate() {
+        if m {
+            packed[k / 8] |= 1 << (k % 8);
+        }
+    }
+    p.extend_from_slice(&packed);
+    match rng.next() % 16 {
+        0 => {
+            let k = (rng.next() % p.len() as u64) as usize;
+            p[k] ^= 1 << (rng.next() % 8);
+        }
+        1 => {
+            let k = (rng.next() % p.len() as u64) as usize;
+            p.truncate(k);
+        }
+        _ => {}
+    }
+    p
 }
 
 /// A jump result as `<status letter>:<pc>`.
@@ -329,6 +412,66 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         };
         let join = |r: &[u64; 13]| r.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
         writeln!(w, "exec {c} {k} {j} {i} {} {st}:{pc}:{}", join(&regs), join(&out))?;
+    }
+
+    // Ψ: `psi blob i gas charged regs pages out`, on blobs built from instruction templates that reach
+    // every exit (☇ from invalid blobs and jumps, ∎ via the halt address, ħ, ∞ at block boundaries,
+    // page faults at page edges), plus corrupted blobs. `pages` is `page:r|w` comma-separated (`-` for
+    // none); `out` is `status:pc:gas:charged:regs:probes`, `probes` the octets at PROBES afterwards.
+    for _ in 0..(n / 2).max(200) {
+        let p = psi_blob(rng);
+        let i = if rng.next() % 8 == 0 { (rng.next() % 40) as usize } else { 0 };
+        let gas = match rng.next() % 4 {
+            0 => rng.next() % 8,
+            1 => rng.next() % 64,
+            _ => rng.next() % 4096,
+        };
+        let charged = rng.next() % 4 == 0;
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = match rng.next() % 4 {
+                0 => PROBES[(rng.next() % PROBES.len() as u64) as usize] as u64,
+                1 => rng.next() % 16,
+                _ => rng.spread(),
+            };
+        }
+        let mut mem = Memory::empty();
+        let mut pages = Vec::new();
+        for pg in [15u32, 31, 32, 33] {
+            match rng.next() % 3 {
+                0 => {}
+                1 => {
+                    mem.set_page(pg, Access::Read);
+                    pages.push(format!("{pg}:r"));
+                }
+                _ => {
+                    mem.set_page(pg, Access::Write);
+                    pages.push(format!("{pg}:w"));
+                }
+            }
+        }
+        let pages = if pages.is_empty() { "-".to_string() } else { pages.join(",") };
+        let join = |r: &[u64; 13]| r.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        let regs_in = join(&regs);
+        let (s, pc, g, ch) = jam_pvm::exec::psi(&p, i, gas, charged, &mut regs, &mut mem);
+        let st = match s {
+            Status::Cont => "C".to_string(),
+            Status::Halt => "H".to_string(),
+            Status::Panic => "P".to_string(),
+            Status::Oog => "O".to_string(),
+            Status::Fault(a) => format!("F{a}"),
+            Status::Host(h) => format!("h{h}"),
+        };
+        let probes: Vec<String> = PROBES.iter().map(|&a| mem.read(a).to_string()).collect();
+        writeln!(
+            w,
+            "psi {} {i} {gas} {} {regs_in} {pages} {st}:{pc}:{g}:{}:{}:{}",
+            hex(&p),
+            charged as u8,
+            ch as u8,
+            join(&regs),
+            probes.join(",")
+        )?;
     }
 
     Ok(())

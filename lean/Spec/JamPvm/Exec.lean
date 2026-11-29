@@ -1,6 +1,9 @@
 import PVM.Machine
 import Spec.JamPvm.Control
 import Spec.JamPvm.ExecMem
+import Spec.JamPvm.Blob
+import Mathlib.Tactic.SplitIfs
+import PVM.Theorems.Termination
 
 /-! # Characterisation of jam-lean's regular execution on the non-memory rows (GP v0.8.1 §A.5)
 
@@ -144,5 +147,143 @@ theorem exec_nonmem_frame (ins : Instr) (hm : isMemRow ins = false) :
 theorem twoRegImmAlu_isSome (op : TwoRegImmOp) (a b : RegIdx) (x : UInt64) (u v w : Nat)
     (hm : isMemRow (.twoRegImm op a b x) = false) : (twoRegImmAlu op u v w).isSome := by
   cases op <;> simp_all [isMemRow, twoRegImmAlu]
+
+/-! ## $\Psi_1$ -/
+
+/-- $\Psi_1$ (GP eqs. (A.7)–(A.10)), as jam-lean defines it. -/
+theorem step_eq (gas : UInt64) (charged : Bool) : P.step i gas charged ω μ =
+    { status := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).1,
+      pc := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).2.1,
+      gas := (P.chargeGas i gas charged).2.1,
+      regs := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).2.2.1,
+      mem := (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+          (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+          (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).2.2.2,
+      charged := (P.chargeGas i gas charged).2.2 &&
+        !(isTerminator (P.zeta i) && Program.Status.continuesOrHost
+          (Program.finalState (P.chargeGas i gas charged).1 i ω μ
+            (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ)
+            (memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+              (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes)).1) } := by
+  simp only [Program.step, Bool.not_or, Bool.not_not]
+
+/-- When gas charging does not continue, $\Psi_1$ stops at $\imath$ with $\varphi$, $\mu$ unchanged. -/
+theorem finalState_ne (εg : Status) (h : εg ≠ .cont) (m : Mutation) (e : Option (Option Nat)) :
+    Program.finalState εg i ω μ m e = (εg, i, ω, μ) := by
+  simp [Program.finalState, h]
+
+/-- $\varepsilon \in \{\blacktriangleright\} \cup \{\hbar\} \times \mathbb{N}_R$. -/
+theorem continuesOrHost_eq (s : Status) : Program.Status.continuesOrHost s =
+    match s with
+    | .cont => true
+    | .host _ => true
+    | _ => false := by
+  cases s <;> rfl
+
+/-! ## Exits of $\Psi_1$ and $\Psi$ -/
+
+theorem sjump_status (P : Program) (i : Nat) (b : Int) :
+    (P.sjump i b).1 = .cont ∨ (P.sjump i b).1 = .panic := by
+  unfold Program.sjump; split_ifs <;> simp
+theorem branch_status (P : Program) (i : Nat) (b : Int) (c : Bool) :
+    (P.branch i b c).1 = .cont ∨ (P.branch i b c).1 = .panic := by
+  unfold Program.branch; split_ifs <;> simp
+theorem djump_status (P : Program) (i a : Nat) :
+    (P.djump i a).1 = .cont ∨ (P.djump i a).1 = .panic ∨ (P.djump i a).1 = .halt := by
+  simp only [Program.djump]; split_ifs <;> simp
+
+theorem djump_halt (P : Program) (i a : Nat) (h1 : (P.djump i a).1 ≠ .cont)
+    (h2 : (P.djump i a).1 ≠ .panic) : (P.djump i a).1 = .halt := by
+  rcases djump_status P i a with h | h | h <;> simp_all
+
+/-- Regular execution never ends in ∞ or a fault, and ends in ħ only without touching φ, μ. -/
+theorem exec_exit (P : Program) (i : Nat) (ins : Instr) (ω : Regs) (μ : Memory)
+    (h : (P.exec i ins ω μ).status ≠ .cont ∧ (P.exec i ins ω μ).status ≠ .panic ∧
+      (P.exec i ins ω μ).status ≠ .halt) :
+    (P.exec i ins ω μ).regs = ω ∧ (P.exec i ins ω μ).mem = μ ∧
+      (P.exec i ins ω μ).reads = [] ∧ (P.exec i ins ω μ).writes = [] := by
+  obtain ⟨h1, h2, h3⟩ := h
+  cases ins with
+  | noArgs o => cases o <;> simp_all [Program.exec]
+  | oneImm o x => cases o; simp_all [Program.exec]
+  | regExtImm o a x => cases o; simp_all [Program.exec]
+  | twoImm o x y => simp_all [Program.exec]
+  | oneOffset o x =>
+    cases o; simp_all [Program.exec]
+  | regImm o a x =>
+    cases o <;> simp_all [Program.exec]
+  | regTwoImm o a x y => simp_all [Program.exec]
+  | regImmOffset o a x y =>
+    cases o <;> simp_all [Program.exec]
+    rcases sjump_status P i y with h | h <;> simp_all
+  | twoReg o d a => simp_all [Program.exec]
+  | twoRegImm o a b x => cases o <;> simp_all [Program.exec]
+  | twoRegOffset o a b x =>
+    simp only [Program.exec] at h1 h2 h3
+    rcases branch_status P i x (Exec.twoRegBranchCond o (ω.get a).toNat (ω.get b).toNat) with h | h <;> simp_all
+  | twoRegTwoImm o a b x y =>
+    cases o; simp only [Program.exec] at h1 h2 h3
+    exact absurd (djump_halt _ _ _ h1 h2) h3
+  | threeReg o a b d => simp_all [Program.exec]
+
+/-- A step of $\Psi_1$ that ends in neither $\blacktriangleright$, $\blacksquare$ nor ☇ leaves $\varphi$ and $\mu$ unchanged; so $\Psi$, which
+    then returns the state before the step, returns the state after it too. -/
+theorem step_exit_frame (gas : UInt64) (ch : Bool)
+    (h : (P.step i gas ch ω μ).status ≠ .cont ∧ (P.step i gas ch ω μ).status ≠ .panic ∧
+      (P.step i gas ch ω μ).status ≠ .halt) :
+    (P.step i gas ch ω μ).regs = ω ∧ (P.step i gas ch ω μ).mem = μ := by
+  rw [step_eq] at h ⊢
+  dsimp only at h ⊢
+  by_cases hg : (P.chargeGas i gas ch).1 = .cont
+  · rw [hg] at h ⊢
+    cases he : memoryException μ (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).reads
+        (P.exec i ((P.decode i).getD (.noArgs .trap)) ω μ).writes with
+    | none =>
+      rw [he] at h; rw [finalState_none] at h ⊢
+      have := exec_exit P i _ ω μ h
+      exact ⟨this.1, this.2.1⟩
+    | some e =>
+      cases e with
+      | none => rw [he, finalState_panic] at h; exact absurd rfl h.2.1
+      | some a => rw [finalState_fault]; exact ⟨rfl, rfl⟩
+  · rw [finalState_ne _ _ _ _ hg]; exact ⟨rfl, rfl⟩
+
+/-- $\Psi$'s defining equation (GP §A.1), from jam-lean (`PVM.psi_eq`). -/
+theorem psi_eq (p : ByteArray) (gas : UInt64) (ch : Bool) :
+    psi p i gas ch ω μ =
+      match deblob p i with
+      | none => { status := .panic, pc := 0, gas, charged := false, regs := ω, mem := μ }
+      | some P =>
+        match (P.step i gas ch ω μ).status with
+        | .cont => psi p (P.step i gas ch ω μ).pc (P.step i gas ch ω μ).gas
+            (P.step i gas ch ω μ).charged (P.step i gas ch ω μ).regs (P.step i gas ch ω μ).mem
+        | .halt | .panic =>
+          { status := (P.step i gas ch ω μ).status, pc := 0, gas := (P.step i gas ch ω μ).gas,
+            charged := false, regs := (P.step i gas ch ω μ).regs, mem := (P.step i gas ch ω μ).mem }
+        | _ =>
+          { status := (P.step i gas ch ω μ).status, pc := i, gas := (P.step i gas ch ω μ).gas,
+            charged := (P.step i gas ch ω μ).charged, regs := ω, mem := μ } :=
+  PVM.psi_eq p i gas ch ω μ
+
+/-- The termination measure decreases on every continuing step (jam-lean's `PVM.step_measure_lt`). -/
+theorem step_measure_lt (p : ByteArray) (gas : UInt64) (ch : Bool) (hP : deblob p i = some P)
+    (hs : (P.step i gas ch ω μ).status = .cont) :
+    runMeasure p (P.step i gas ch ω μ).pc (P.step i gas ch ω μ).gas (P.step i gas ch ω μ).charged <
+      runMeasure p i gas ch :=
+  PVM.step_measure_lt hP hs
+
+/-- deblob succeeds only at an index inside $\mathbf{c}$ (jam-lean's `PVM.deblob_some`). -/
+theorem deblob_lt {p : ByteArray} {P : Program} (h : deblob p i = some P) : i < P.code.size :=
+  (PVM.deblob_some h).2
 
 end Spec.Pvm
