@@ -1,6 +1,7 @@
 import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
+import JAM.Disputes
 import Spec.Sets
 
 /-! # The Rust codec's types read as jam-lean's
@@ -121,6 +122,26 @@ def workReport (r : jam_codec.WorkReport) : JAM.WorkReport where
   authTrace := vblob r.auth_trace
   segmentRootLookup := hashDict r.segment_root_lookup
   digests := r.digests.val.map workDigest
+
+/-- A Rust credential entry $(v, s)$ as jam-lean's `(Nat × Blob)`. -/
+def credential (c : jam_codec.Credential) : Nat × JAM.Blob := (c.validator.val, ablob c.signature)
+
+/-- A Rust `Guarantee` as jam-lean's $\mathbb{G}$. -/
+def guarantee (g : jam_codec.Guarantee) : JAM.Guarantee where
+  report := workReport g.report
+  slot := g.slot.val
+  credential := g.credential.val.map credential
+
+/-- A Rust `Assurance` as jam-lean's. -/
+def assurance (a : jam_codec.Assurance) : JAM.Assurance where
+  bitfield := a.bitfield.val
+  assurer := a.assurer.val
+  signature := ablob a.signature
+
+/-- A Rust `AvailAssignment` as jam-lean's. -/
+def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
+  guarantee := guarantee a.guarantee
+  time := a.time.val
 
 /-! ## The bridges lose nothing
 
@@ -268,5 +289,48 @@ theorem workReport_injective_of_sorted {r s : jam_codec.WorkReport}
   rw [availabilitySpec_injective h1, hc, scalar_val_injective h3, ablob_injective h4,
     scalar_val_injective h5, vblob_injective h6, hd,
     alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr workDigest_injective h8)]
+
+/-- `credential` is injective. -/
+theorem credential_injective : Function.Injective credential := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [credential, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2]
+
+/-- `assurance` is injective. -/
+theorem assurance_injective : Function.Injective assurance := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [assurance, JAM.Assurance.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [alloc.vec.Vec.ext _ _ h1, scalar_val_injective h2, ablob_injective h3]
+
+/-- The order invariants of a work report that its bridge needs to be injective (and its encoder
+    needs): prerequisites and segment-root-lookup keys strictly ascending. -/
+def ReportSorted (r : jam_codec.WorkReport) : Prop :=
+  (r.context.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt) ∧
+  (r.segment_root_lookup.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt)
+
+/-- `guarantee` is injective on guarantees whose reports carry the order invariants. -/
+theorem guarantee_injective_of_sorted {g h : jam_codec.Guarantee}
+    (hg : ReportSorted g.report) (hh : ReportSorted h.report) (e : guarantee g = guarantee h) :
+    g = h := by
+  obtain ⟨_, _, _⟩ := g
+  obtain ⟨_, _, _⟩ := h
+  simp only [guarantee, JAM.Guarantee.mk.injEq] at e
+  simp only at hg hh
+  obtain ⟨h1, h2, h3⟩ := e
+  rw [workReport_injective_of_sorted hg.1 hh.1 hg.2 hh.2 h1, scalar_val_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr credential_injective h3)]
+
+/-- `availAssignment` is injective on assignments whose reports carry the order invariants. -/
+theorem availAssignment_injective_of_sorted {a b : jam_codec.AvailAssignment}
+    (ha : ReportSorted a.guarantee.report) (hb : ReportSorted b.guarantee.report)
+    (e : availAssignment a = availAssignment b) : a = b := by
+  obtain ⟨_, _⟩ := a
+  obtain ⟨_, _⟩ := b
+  simp only [availAssignment, JAM.AvailAssignment.mk.injEq] at e
+  simp only at ha hb
+  obtain ⟨h1, h2⟩ := e
+  rw [guarantee_injective_of_sorted ha hb h1, scalar_val_injective h2]
 
 end Bridge
