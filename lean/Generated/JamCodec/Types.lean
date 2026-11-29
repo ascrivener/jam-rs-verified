@@ -182,4 +182,45 @@ structure AvailAssignment where
   guarantee : Guarantee
   time : Std.U32
 
+/-- [jam_codec::Judgment]
+    Source: 'crates/jam-codec/src/lib.rs', lines 642:0-646:1
+    Visibility: public -/
+structure Judgment where
+  valid : Bool
+  index : Std.U16
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Verdict]
+    Source: 'crates/jam-codec/src/lib.rs', lines 649:0-653:1
+    Visibility: public -/
+structure Verdict where
+  target : Array Std.U8 32#usize
+  age : Std.U32
+  votes : alloc.vec.Vec Judgment
+
+/-- [jam_codec::Culprit]
+    Source: 'crates/jam-codec/src/lib.rs', lines 656:0-660:1
+    Visibility: public -/
+structure Culprit where
+  target : Array Std.U8 32#usize
+  key : Array Std.U8 32#usize
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Fault]
+    Source: 'crates/jam-codec/src/lib.rs', lines 663:0-668:1
+    Visibility: public -/
+structure Fault where
+  target : Array Std.U8 32#usize
+  valid : Bool
+  key : Array Std.U8 32#usize
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Disputes]
+    Source: 'crates/jam-codec/src/lib.rs', lines 671:0-675:1
+    Visibility: public -/
+structure Disputes where
+  verdicts : alloc.vec.Vec Verdict
+  culprits : alloc.vec.Vec Culprit
+  faults : alloc.vec.Vec Fault
+
 end jam_codec

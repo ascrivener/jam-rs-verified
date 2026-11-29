@@ -25,49 +25,8 @@ set_option maxRecDepth 2048
 
 namespace jam_disputes
 
-/-- [jam_disputes::Judgment]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 23:0-27:1
-    Visibility: public -/
-structure Judgment where
-  valid : Bool
-  index : Std.U16
-  signature : Array Std.U8 64#usize
-
-/-- [jam_disputes::Verdict]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 30:0-34:1
-    Visibility: public -/
-structure Verdict where
-  target : Array Std.U8 32#usize
-  age : Std.U32
-  votes : alloc.vec.Vec Judgment
-
-/-- [jam_disputes::Culprit]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 37:0-41:1
-    Visibility: public -/
-structure Culprit where
-  target : Array Std.U8 32#usize
-  key : Array Std.U8 32#usize
-  signature : Array Std.U8 64#usize
-
-/-- [jam_disputes::Fault]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 44:0-49:1
-    Visibility: public -/
-structure Fault where
-  target : Array Std.U8 32#usize
-  valid : Bool
-  key : Array Std.U8 32#usize
-  signature : Array Std.U8 64#usize
-
-/-- [jam_disputes::Disputes]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 52:0-56:1
-    Visibility: public -/
-structure Disputes where
-  verdicts : alloc.vec.Vec Verdict
-  culprits : alloc.vec.Vec Culprit
-  faults : alloc.vec.Vec Fault
-
 /-- [jam_disputes::DisputesState]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 59:0-64:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 23:0-28:1
     Visibility: public -/
 structure DisputesState where
   good : jam_collections.SortedSet (Array Std.U8 32#usize)
@@ -76,7 +35,7 @@ structure DisputesState where
   offenders : jam_collections.SortedSet (Array Std.U8 32#usize)
 
 /-- [jam_disputes::DisputesError]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 67:0-87:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 31:0-51:1
     Visibility: public -/
 @[discriminant isize]
 inductive DisputesError where
@@ -101,7 +60,7 @@ inductive DisputesError where
 | TooManyFaults : DisputesError
 
 /-- [jam_disputes::Outcome]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 92:0-96:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 56:0-60:1
     Visibility: public -/
 @[discriminant isize]
 inductive Outcome where
@@ -110,7 +69,7 @@ inductive Outcome where
 | Wonky : Outcome
 
 /-- [jam_disputes::DisputesOutput]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 109:0-113:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 73:0-77:1
     Visibility: public -/
 structure DisputesOutput where
   state : DisputesState

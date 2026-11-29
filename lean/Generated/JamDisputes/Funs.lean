@@ -26,27 +26,27 @@ noncomputable section
 namespace jam_disputes
 
 /-- [jam_disputes::{impl core::clone::Clone for jam_disputes::Outcome}::clone]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 90:9-90:14
+    Source: 'crates/jam-disputes/src/lib.rs', lines 54:9-54:14
     Visibility: public -/
 def Outcome.Insts.CoreCloneClone.clone (self : Outcome) : Result Outcome := do
   ok self
 
 /-- Trait implementation: [jam_disputes::{impl core::clone::Clone for jam_disputes::Outcome}]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 90:9-90:14 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 54:9-54:14 -/
 @[reducible]
 def Outcome.Insts.CoreCloneClone : core.clone.Clone Outcome := {
   clone := Outcome.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_disputes::{impl core::marker::Copy for jam_disputes::Outcome}]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 90:16-90:20 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 54:16-54:20 -/
 @[reducible]
 def Outcome.Insts.CoreMarkerCopy : core.marker.Copy Outcome := {
   cloneInst := Outcome.Insts.CoreCloneClone
 }
 
 /-- [jam_disputes::same_outcome]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 99:0-106:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 63:0-70:1
     Visibility: public -/
 def same_outcome (a : Outcome) (b : Outcome) : Result Bool := do
   match a with
@@ -67,17 +67,17 @@ def same_outcome (a : Outcome) (b : Outcome) : Result Bool := do
     | Outcome.Wonky => ok true
 
 /-- [jam_disputes::MAX_VERDICTS]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 116:0-116:35
+    Source: 'crates/jam-disputes/src/lib.rs', lines 80:0-80:35
     Visibility: public -/
 @[global_simps, irreducible] def MAX_VERDICTS : Std.Usize := 16#usize
 
 /-- [jam_disputes::MAX_OFFENSES]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 117:0-117:35
+    Source: 'crates/jam-disputes/src/lib.rs', lines 81:0-81:35
     Visibility: public -/
 @[global_simps, irreducible] def MAX_OFFENSES : Std.Usize := 16#usize
 
 /-- [jam_disputes::X_VALID]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 120:0-120:72
+    Source: 'crates/jam-disputes/src/lib.rs', lines 84:0-84:72
     Visibility: public -/
 @[global_simps, irreducible]
 def X_VALID : Array Std.U8 9#usize :=
@@ -86,7 +86,7 @@ def X_VALID : Array Std.U8 9#usize :=
     ]
 
 /-- [jam_disputes::X_INVALID]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 121:0-121:85
+    Source: 'crates/jam-disputes/src/lib.rs', lines 85:0-85:85
     Visibility: public -/
 @[global_simps, irreducible]
 def X_INVALID : Array Std.U8 11#usize :=
@@ -96,7 +96,7 @@ def X_INVALID : Array Std.U8 11#usize :=
     ]
 
 /-- [jam_disputes::X_GUARANTEE]
-    Source: 'crates/jam-disputes/src/lib.rs', lines 122:0-122:96
+    Source: 'crates/jam-disputes/src/lib.rs', lines 86:0-86:96
     Visibility: public -/
 @[global_simps, irreducible]
 def X_GUARANTEE : Array Std.U8 13#usize :=
@@ -106,7 +106,7 @@ def X_GUARANTEE : Array Std.U8 13#usize :=
     ]
 
 /-- [jam_disputes::hash_lt]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 125:0-130:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 89:0-94:1 -/
 def hash_lt
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
   let o ← jam_collections.ArrayU832.Insts.Jam_collectionsKey.key_cmp a b
@@ -116,7 +116,7 @@ def hash_lt
   | Ordering.gt => ok false
 
 /-- [jam_disputes::hash_eq]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 133:0-138:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 97:0-102:1 -/
 def hash_eq
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
   let o ← jam_collections.ArrayU832.Insts.Jam_collectionsKey.key_cmp a b
@@ -126,7 +126,7 @@ def hash_eq
   | Ordering.gt => ok false
 
 /-- [jam_disputes::in_slice]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 143:4-150:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 107:4-114:1 -/
 @[rust_loop]
 def in_slice_loop
   (s : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize)
@@ -146,7 +146,7 @@ def in_slice_loop
 partial_fixpoint
 
 /-- [jam_disputes::in_slice]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 141:0-150:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 105:0-114:1 -/
 @[reducible]
 def in_slice
   (s : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize) :
@@ -155,7 +155,7 @@ def in_slice
   in_slice_loop s h 0#usize
 
 /-- [jam_disputes::vote_message]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 153:0-162:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 117:0-126:1
     Visibility: public -/
 def vote_message
   (valid : Bool) (r : Array Std.U8 32#usize) :
@@ -177,7 +177,7 @@ def vote_message
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 m s
 
 /-- [jam_disputes::guarantee_message]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 165:0-170:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 129:0-134:1
     Visibility: public -/
 def guarantee_message
   (r : Array Std.U8 32#usize) : Result (alloc.vec.Vec Std.U8) := do
@@ -189,7 +189,7 @@ def guarantee_message
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 m s1
 
 /-- [jam_disputes::epoch_of]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 173:0-179:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 137:0-143:1
     Visibility: public -/
 def epoch_of (slot : Std.U32) (epoch_len : Std.U32) : Result Std.U32 := do
   if epoch_len = 0#u32
@@ -197,11 +197,11 @@ def epoch_of (slot : Std.U32) (epoch_len : Std.U32) : Result Std.U32 := do
   else slot / epoch_len
 
 /-- [jam_disputes::verdict_outcome]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 186:4-191:5
+    Source: 'crates/jam-disputes/src/lib.rs', lines 150:4-155:5
     Visibility: public -/
 @[rust_loop]
 def verdict_outcome_loop
-  (votes : Slice Judgment) (t : Std.Usize) (i : Std.Usize) :
+  (votes : Slice jam_codec.Judgment) (t : Std.Usize) (i : Std.Usize) :
   Result Std.Usize
   := do
   let i1 := Slice.len votes
@@ -217,10 +217,12 @@ def verdict_outcome_loop
 partial_fixpoint
 
 /-- [jam_disputes::verdict_outcome]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 183:0-201:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 147:0-165:1
     Visibility: public -/
 def verdict_outcome
-  (k : Std.Usize) (votes : Slice Judgment) : Result (Option Outcome) := do
+  (k : Std.Usize) (votes : Slice jam_codec.Judgment) :
+  Result (Option Outcome)
+  := do
   let t ← verdict_outcome_loop votes 0#usize 0#usize
   let i ← k / 3#usize
   let i1 ← 2#usize * i
@@ -239,10 +241,10 @@ def verdict_outcome
          else ok none
 
 /-- [jam_disputes::votes_ordered]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 206:4-213:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 170:4-177:1 -/
 @[rust_loop]
 def votes_ordered_loop
-  (votes : Slice Judgment) (i : Std.Usize) : Result Bool := do
+  (votes : Slice jam_codec.Judgment) (i : Std.Usize) : Result Bool := do
   let i1 := Slice.len votes
   if i < i1
   then
@@ -257,25 +259,26 @@ def votes_ordered_loop
 partial_fixpoint
 
 /-- [jam_disputes::votes_ordered]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 204:0-213:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 168:0-177:1 -/
 @[reducible]
-def votes_ordered (votes : Slice Judgment) : Result Bool := do
+def votes_ordered (votes : Slice jam_codec.Judgment) : Result Bool := do
   votes_ordered_loop votes 1#usize
 
 /-- [jam_disputes::check_votes]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-229:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-193:1 -/
 @[rust_loop]
 def check_votes_loop
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
-  (keys : Slice (Array Std.U8 32#usize)) (v : Verdict) (i : Std.Usize) :
+  (keys : Slice (Array Std.U8 32#usize)) (v : jam_codec.Verdict)
+  (i : Std.Usize) :
   Result (core.result.Result Unit DisputesError)
   := do
   let i1 := alloc.vec.Vec.len v.votes
   if i < i1
   then
     let j ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Judgment)
-        v.votes i
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.Judgment) v.votes i
     let i2 ← lift (UScalar.cast .Usize j.index)
     let i3 := Slice.len keys
     if i2 >= i3
@@ -297,24 +300,24 @@ def check_votes_loop
 partial_fixpoint
 
 /-- [jam_disputes::check_votes]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 216:0-229:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 180:0-193:1 -/
 @[reducible]
 def check_votes
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
-  (keys : Slice (Array Std.U8 32#usize)) (v : Verdict) :
+  (keys : Slice (Array Std.U8 32#usize)) (v : jam_codec.Verdict) :
   Result (core.result.Result Unit DisputesError)
   := do
   check_votes_loop jam_ed25519EdVerifyInst keys v 0#usize
 
 /-- [jam_disputes::check_verdict]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 233:0-264:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 197:0-228:1
     Visibility: public -/
 def check_verdict
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (epoch_len : Std.U32) (slot : Std.U32)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (v : Verdict) :
+  (v : jam_codec.Verdict) :
   Result (core.result.Result Unit DisputesError)
   := do
   let i ← epoch_of slot epoch_len
@@ -429,10 +432,10 @@ def check_verdict
     else ok (core.result.Result.Err DisputesError.BadJudgementAge)
 
 /-- [jam_disputes::verdicts_ordered]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 269:4-276:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 233:4-240:1 -/
 @[rust_loop]
 def verdicts_ordered_loop
-  (vs : Slice Verdict) (i : Std.Usize) : Result Bool := do
+  (vs : Slice jam_codec.Verdict) (i : Std.Usize) : Result Bool := do
   let i1 := Slice.len vs
   if i < i1
   then
@@ -448,16 +451,16 @@ def verdicts_ordered_loop
 partial_fixpoint
 
 /-- [jam_disputes::verdicts_ordered]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 267:0-276:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 231:0-240:1 -/
 @[reducible]
-def verdicts_ordered (vs : Slice Verdict) : Result Bool := do
+def verdicts_ordered (vs : Slice jam_codec.Verdict) : Result Bool := do
   verdicts_ordered_loop vs 1#usize
 
 /-- [jam_disputes::culprits_ordered]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 281:4-288:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 245:4-252:1 -/
 @[rust_loop]
 def culprits_ordered_loop
-  (cs : Slice Culprit) (i : Std.Usize) : Result Bool := do
+  (cs : Slice jam_codec.Culprit) (i : Std.Usize) : Result Bool := do
   let i1 := Slice.len cs
   if i < i1
   then
@@ -473,15 +476,16 @@ def culprits_ordered_loop
 partial_fixpoint
 
 /-- [jam_disputes::culprits_ordered]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 279:0-288:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 243:0-252:1 -/
 @[reducible]
-def culprits_ordered (cs : Slice Culprit) : Result Bool := do
+def culprits_ordered (cs : Slice jam_codec.Culprit) : Result Bool := do
   culprits_ordered_loop cs 1#usize
 
 /-- [jam_disputes::faults_ordered]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 293:4-300:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 257:4-264:1 -/
 @[rust_loop]
-def faults_ordered_loop (fs : Slice Fault) (i : Std.Usize) : Result Bool := do
+def faults_ordered_loop
+  (fs : Slice jam_codec.Fault) (i : Std.Usize) : Result Bool := do
   let i1 := Slice.len fs
   if i < i1
   then
@@ -497,20 +501,20 @@ def faults_ordered_loop (fs : Slice Fault) (i : Std.Usize) : Result Bool := do
 partial_fixpoint
 
 /-- [jam_disputes::faults_ordered]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 291:0-300:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 255:0-264:1 -/
 @[reducible]
-def faults_ordered (fs : Slice Fault) : Result Bool := do
+def faults_ordered (fs : Slice jam_codec.Fault) : Result Bool := do
   faults_ordered_loop fs 1#usize
 
 /-- [jam_disputes::check_verdicts]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 312:4-320:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 276:4-284:1 -/
 @[rust_loop]
 def check_verdicts_loop
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (epoch_len : Std.U32) (slot : Std.U32)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (vs : Slice Verdict) (i : Std.Usize) :
+  (vs : Slice jam_codec.Verdict) (i : Std.Usize) :
   Result (core.result.Result Unit DisputesError)
   := do
   let i1 := Slice.len vs
@@ -530,26 +534,26 @@ def check_verdicts_loop
 partial_fixpoint
 
 /-- [jam_disputes::check_verdicts]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 303:0-320:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 267:0-284:1 -/
 @[reducible]
 def check_verdicts
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (epoch_len : Std.U32) (slot : Std.U32)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (vs : Slice Verdict) :
+  (vs : Slice jam_codec.Verdict) :
   Result (core.result.Result Unit DisputesError)
   := do
   check_verdicts_loop jam_ed25519EdVerifyInst epoch_len slot active_ed
     previous_ed psi vs 0#usize
 
 /-- [jam_disputes::verdicts]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 334:4-343:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 298:4-307:1
     Visibility: public -/
 @[rust_loop]
 def verdicts_loop
   (active_ed : Slice (Array Std.U8 32#usize))
-  (previous_ed : Slice (Array Std.U8 32#usize)) (vs : Slice Verdict)
+  (previous_ed : Slice (Array Std.U8 32#usize)) (vs : Slice jam_codec.Verdict)
   (e : Std.U32) (out : alloc.vec.Vec ((Array Std.U8 32#usize) × Outcome))
   (i : Std.Usize) :
   Result (Option (alloc.vec.Vec ((Array Std.U8 32#usize) × Outcome)))
@@ -574,12 +578,13 @@ def verdicts_loop
 partial_fixpoint
 
 /-- [jam_disputes::verdicts]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 324:0-343:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 288:0-307:1
     Visibility: public -/
 def verdicts
   (epoch_len : Std.U32) (slot : Std.U32)
   (active_ed : Slice (Array Std.U8 32#usize))
-  (previous_ed : Slice (Array Std.U8 32#usize)) (vs : Slice Verdict) :
+  (previous_ed : Slice (Array Std.U8 32#usize)) (vs : Slice jam_codec.Verdict)
+  :
   Result (Option (alloc.vec.Vec ((Array Std.U8 32#usize) × Outcome)))
   := do
   let e ← epoch_of slot epoch_len
@@ -587,7 +592,7 @@ def verdicts
     32#usize) × Outcome)) 0#usize
 
 /-- [jam_disputes::add_judged]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 349:4-352:5 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 313:4-316:5 -/
 @[rust_loop]
 def add_judged_loop0
   (s : jam_collections.SortedSet (Array Std.U8 32#usize))
@@ -608,7 +613,7 @@ def add_judged_loop0
 partial_fixpoint
 
 /-- [jam_disputes::add_judged]: loop 1:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 354:4-359:5 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 318:4-323:5 -/
 @[rust_loop]
 def add_judged_loop1
   (v : Slice ((Array Std.U8 32#usize) × Outcome)) (o : Outcome)
@@ -632,7 +637,7 @@ def add_judged_loop1
 partial_fixpoint
 
 /-- [jam_disputes::add_judged]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 346:0-361:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 310:0-325:1 -/
 def add_judged
   (s : jam_collections.SortedSet (Array Std.U8 32#usize))
   (v : Slice ((Array Std.U8 32#usize) × Outcome)) (o : Outcome) :
@@ -644,7 +649,7 @@ def add_judged
   add_judged_loop1 v o out1 0#usize
 
 /-- [jam_disputes::add_offenders]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 367:4-370:5 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 331:4-334:5 -/
 @[rust_loop]
 def add_offenders_loop0
   (s : jam_collections.SortedSet (Array Std.U8 32#usize))
@@ -665,20 +670,20 @@ def add_offenders_loop0
 partial_fixpoint
 
 /-- [jam_disputes::add_offenders]: loop 1:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 372:4-375:5 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 336:4-339:5 -/
 @[rust_loop]
 def add_offenders_loop1
-  (x : Disputes) (out : jam_collections.SortedSet (Array Std.U8 32#usize))
-  (c : Std.Usize) :
-  Result ((alloc.vec.Vec Fault) × (jam_collections.SortedSet (Array Std.U8
-    32#usize)))
+  (x : jam_codec.Disputes)
+  (out : jam_collections.SortedSet (Array Std.U8 32#usize)) (c : Std.Usize) :
+  Result ((alloc.vec.Vec jam_codec.Fault) × (jam_collections.SortedSet (Array
+    Std.U8 32#usize)))
   := do
   let i := alloc.vec.Vec.len x.culprits
   if c < i
   then
     let c1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Culprit)
-        x.culprits c
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.Culprit) x.culprits c
     let out1 ←
       jam_collections.SortedSet.insert jam_collections.ArrayU832.Insts.Jam_collectionsKey out
         c1.key
@@ -688,10 +693,10 @@ def add_offenders_loop1
 partial_fixpoint
 
 /-- [jam_disputes::add_offenders]: loop 2:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 377:4-380:5 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 341:4-344:5 -/
 @[rust_loop]
 def add_offenders_loop2
-  (v : alloc.vec.Vec Fault)
+  (v : alloc.vec.Vec jam_codec.Fault)
   (out : jam_collections.SortedSet (Array Std.U8 32#usize)) (f : Std.Usize) :
   Result (jam_collections.SortedSet (Array Std.U8 32#usize))
   := do
@@ -699,7 +704,8 @@ def add_offenders_loop2
   if f < i
   then
     let f1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Fault) v f
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.Fault) v f
     let out1 ←
       jam_collections.SortedSet.insert jam_collections.ArrayU832.Insts.Jam_collectionsKey out
         f1.key
@@ -709,9 +715,10 @@ def add_offenders_loop2
 partial_fixpoint
 
 /-- [jam_disputes::add_offenders]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 364:0-382:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 328:0-346:1 -/
 def add_offenders
-  (s : jam_collections.SortedSet (Array Std.U8 32#usize)) (x : Disputes) :
+  (s : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (x : jam_codec.Disputes) :
   Result (jam_collections.SortedSet (Array Std.U8 32#usize))
   := do
   let out ←
@@ -721,11 +728,11 @@ def add_offenders
   add_offenders_loop2 v out2 0#usize
 
 /-- [jam_disputes::posterior]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 385:0-392:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 349:0-356:1
     Visibility: public -/
 def posterior
   (psi : DisputesState) (v : Slice ((Array Std.U8 32#usize) × Outcome))
-  (x : Disputes) :
+  (x : jam_codec.Disputes) :
   Result DisputesState
   := do
   let ss ← add_judged psi.good v Outcome.Good
@@ -735,7 +742,7 @@ def posterior
   ok { good := ss, bad := ss1, wonky := ss2, offenders := ss3 }
 
 /-- [jam_disputes::is_offence_key]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 395:0-397:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 359:0-361:1
     Visibility: public -/
 def is_offence_key
   (active_ed : Slice (Array Std.U8 32#usize))
@@ -761,7 +768,7 @@ def is_offence_key
     else ok false
 
 /-- [jam_disputes::offence_key_error]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 400:0-406:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 364:0-370:1 -/
 def offence_key_error
   (psi : DisputesState) (f : Array Std.U8 32#usize) (e : DisputesError) :
   Result DisputesError
@@ -774,13 +781,13 @@ def offence_key_error
   else ok e
 
 /-- [jam_disputes::check_culprits]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-431:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-395:1 -/
 @[rust_loop]
 def check_culprits_loop
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (post : DisputesState) (cs : Slice Culprit) (i : Std.Usize) :
+  (post : DisputesState) (cs : Slice jam_codec.Culprit) (i : Std.Usize) :
   Result (core.result.Result Unit DisputesError)
   := do
   let i1 := Slice.len cs
@@ -814,26 +821,26 @@ def check_culprits_loop
 partial_fixpoint
 
 /-- [jam_disputes::check_culprits]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 409:0-431:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 373:0-395:1 -/
 @[reducible]
 def check_culprits
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (post : DisputesState) (cs : Slice Culprit) :
+  (post : DisputesState) (cs : Slice jam_codec.Culprit) :
   Result (core.result.Result Unit DisputesError)
   := do
   check_culprits_loop jam_ed25519EdVerifyInst active_ed previous_ed psi post cs
     0#usize
 
 /-- [jam_disputes::check_faults]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-459:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-423:1 -/
 @[rust_loop]
 def check_faults_loop
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (post : DisputesState) (fs : Slice Fault) (i : Std.Usize) :
+  (post : DisputesState) (fs : Slice jam_codec.Fault) (i : Std.Usize) :
   Result (core.result.Result Unit DisputesError)
   := do
   let i1 := Slice.len fs
@@ -873,23 +880,23 @@ def check_faults_loop
 partial_fixpoint
 
 /-- [jam_disputes::check_faults]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 435:0-459:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 399:0-423:1 -/
 @[reducible]
 def check_faults
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (post : DisputesState) (fs : Slice Fault) :
+  (post : DisputesState) (fs : Slice jam_codec.Fault) :
   Result (core.result.Result Unit DisputesError)
   := do
   check_faults_loop jam_ed25519EdVerifyInst active_ed previous_ed psi post fs
     0#usize
 
 /-- [jam_disputes::has_fault]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 464:4-471:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 428:4-435:1 -/
 @[rust_loop]
 def has_fault_loop
-  (fs : Slice Fault) (r : Array Std.U8 32#usize) (i : Std.Usize) :
+  (fs : Slice jam_codec.Fault) (r : Array Std.U8 32#usize) (i : Std.Usize) :
   Result Bool
   := do
   let i1 := Slice.len fs
@@ -905,17 +912,17 @@ def has_fault_loop
 partial_fixpoint
 
 /-- [jam_disputes::has_fault]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 462:0-471:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 426:0-435:1 -/
 @[reducible]
 def has_fault
-  (fs : Slice Fault) (r : Array Std.U8 32#usize) : Result Bool := do
+  (fs : Slice jam_codec.Fault) (r : Array Std.U8 32#usize) : Result Bool := do
   has_fault_loop fs r 0#usize
 
 /-- [jam_disputes::enough_faults]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-483:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-447:1 -/
 @[rust_loop]
 def enough_faults_loop
-  (v : Slice ((Array Std.U8 32#usize) × Outcome)) (fs : Slice Fault)
+  (v : Slice ((Array Std.U8 32#usize) × Outcome)) (fs : Slice jam_codec.Fault)
   (i : Std.Usize) :
   Result Bool
   := do
@@ -937,16 +944,17 @@ def enough_faults_loop
 partial_fixpoint
 
 /-- [jam_disputes::enough_faults]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 474:0-483:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 438:0-447:1 -/
 @[reducible]
 def enough_faults
-  (v : Slice ((Array Std.U8 32#usize) × Outcome)) (fs : Slice Fault) :
+  (v : Slice ((Array Std.U8 32#usize) × Outcome)) (fs : Slice jam_codec.Fault)
+  :
   Result Bool
   := do
   enough_faults_loop v fs 0#usize
 
 /-- [jam_disputes::negative]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-495:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 1:0-459:1 -/
 @[rust_loop]
 def negative_loop
   (v : Slice ((Array Std.U8 32#usize) × Outcome)) (h : Array Std.U8 32#usize)
@@ -975,7 +983,7 @@ def negative_loop
 partial_fixpoint
 
 /-- [jam_disputes::negative]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 486:0-495:1 -/
+    Source: 'crates/jam-disputes/src/lib.rs', lines 450:0-459:1 -/
 @[reducible]
 def negative
   (v : Slice ((Array Std.U8 32#usize) × Outcome)) (h : Array Std.U8 32#usize)
@@ -985,7 +993,7 @@ def negative
   negative_loop v h 0#usize
 
 /-- [jam_disputes::clear_non_positive]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 506:4-522:5
+    Source: 'crates/jam-disputes/src/lib.rs', lines 470:4-486:5
     Visibility: public -/
 @[rust_loop]
 def clear_non_positive_loop
@@ -1032,7 +1040,7 @@ def clear_non_positive_loop
 partial_fixpoint
 
 /-- [jam_disputes::clear_non_positive]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 499:0-524:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 463:0-488:1
     Visibility: public -/
 @[reducible]
 def clear_non_positive
@@ -1045,19 +1053,21 @@ def clear_non_positive
     (Option jam_codec.AvailAssignment)) 0#usize
 
 /-- [jam_disputes::offenders_mark]: loop 0:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 530:4-533:5
+    Source: 'crates/jam-disputes/src/lib.rs', lines 494:4-497:5
     Visibility: public -/
 @[rust_loop]
 def offenders_mark_loop0
-  (x : Disputes) (m : alloc.vec.Vec (Array Std.U8 32#usize)) (c : Std.Usize) :
-  Result ((alloc.vec.Vec Fault) × (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (x : jam_codec.Disputes) (m : alloc.vec.Vec (Array Std.U8 32#usize))
+  (c : Std.Usize) :
+  Result ((alloc.vec.Vec jam_codec.Fault) × (alloc.vec.Vec (Array Std.U8
+    32#usize)))
   := do
   let i := alloc.vec.Vec.len x.culprits
   if c < i
   then
     let c1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Culprit)
-        x.culprits c
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.Culprit) x.culprits c
     let m1 ← alloc.vec.Vec.push m c1.key
     let c2 ← c + 1#usize
     offenders_mark_loop0 x m1 c2
@@ -1065,19 +1075,20 @@ def offenders_mark_loop0
 partial_fixpoint
 
 /-- [jam_disputes::offenders_mark]: loop 1:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 535:4-538:5
+    Source: 'crates/jam-disputes/src/lib.rs', lines 499:4-502:5
     Visibility: public -/
 @[rust_loop]
 def offenders_mark_loop1
-  (v : alloc.vec.Vec Fault) (m : alloc.vec.Vec (Array Std.U8 32#usize))
-  (f : Std.Usize) :
+  (v : alloc.vec.Vec jam_codec.Fault)
+  (m : alloc.vec.Vec (Array Std.U8 32#usize)) (f : Std.Usize) :
   Result (alloc.vec.Vec (Array Std.U8 32#usize))
   := do
   let i := alloc.vec.Vec.len v
   if f < i
   then
     let f1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Fault) v f
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.Fault) v f
     let m1 ← alloc.vec.Vec.push m f1.key
     let f2 ← f + 1#usize
     offenders_mark_loop1 v m1 f2
@@ -1085,23 +1096,26 @@ def offenders_mark_loop1
 partial_fixpoint
 
 /-- [jam_disputes::offenders_mark]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 527:0-540:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 491:0-504:1
     Visibility: public -/
 def offenders_mark
-  (x : Disputes) : Result (alloc.vec.Vec (Array Std.U8 32#usize)) := do
+  (x : jam_codec.Disputes) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
   let (v, m) ←
     offenders_mark_loop0 x (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
   offenders_mark_loop1 v m 0#usize
 
 /-- [jam_disputes::disputes_transition]:
-    Source: 'crates/jam-disputes/src/lib.rs', lines 545:0-597:1
+    Source: 'crates/jam-disputes/src/lib.rs', lines 509:0-561:1
     Visibility: public -/
 def disputes_transition
   {Hs : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (epoch_len : Std.U32)
   (slot : Std.U32) (active_ed : Slice (Array Std.U8 32#usize))
   (previous_ed : Slice (Array Std.U8 32#usize)) (psi : DisputesState)
-  (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (x : Disputes) :
+  (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+  (x : jam_codec.Disputes) :
   Result (core.result.Result DisputesOutput DisputesError)
   := do
   let i := alloc.vec.Vec.len x.verdicts

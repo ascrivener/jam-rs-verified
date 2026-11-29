@@ -14,46 +14,10 @@
 #![forbid(unsafe_code)]
 
 use core::cmp::Ordering;
-use jam_codec::{AvailAssignment, Encode, Hash};
+use jam_codec::{AvailAssignment, Culprit, Disputes, Encode, Fault, Hash, Judgment, Verdict};
 use jam_collections::{Key, SortedSet};
 use jam_ed25519::EdVerify;
 use jam_shuffle::Hasher;
-
-/// A judgment $(v, i, s)$: validity, judge index, signature.
-pub struct Judgment {
-    pub valid: bool,
-    pub index: u16,
-    pub signature: [u8; 64],
-}
-
-/// A verdict $(r, a, \mathbf{j})$: report hash, epoch index, judgments.
-pub struct Verdict {
-    pub target: Hash,
-    pub age: u32,
-    pub votes: Vec<Judgment>,
-}
-
-/// A culprit $(r, f, s)$: report hash, offender's Ed25519 key, signature.
-pub struct Culprit {
-    pub target: Hash,
-    pub key: Hash,
-    pub signature: [u8; 64],
-}
-
-/// A fault $(r, v, f, s)$: report hash, validity, offender's Ed25519 key, signature.
-pub struct Fault {
-    pub target: Hash,
-    pub valid: bool,
-    pub key: Hash,
-    pub signature: [u8; 64],
-}
-
-/// The disputes extrinsic $\mathbf{E}_D = (\mathbf{E}_V, \mathbf{E}_C, \mathbf{E}_F)$.
-pub struct Disputes {
-    pub verdicts: Vec<Verdict>,
-    pub culprits: Vec<Culprit>,
-    pub faults: Vec<Fault>,
-}
 
 /// The disputes state $\psi = (\psi_G, \psi_B, \psi_W, \psi_O)$.
 pub struct DisputesState {
