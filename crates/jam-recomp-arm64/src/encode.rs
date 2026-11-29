@@ -228,6 +228,16 @@ pub struct Imm19(u32);
 pub struct Imm26(u32);
 
 impl Imm2 {
+    /// The field 0.
+    pub const ZERO: Imm2 = Imm2(0);
+
+    /// A literal field: `v` must be below 2^2. Checked at compile time in a `const` context,
+    /// and otherwise a panic (which the proofs show cannot happen for in-range literals).
+    pub const fn lit(v: u8) -> Imm2 {
+        assert!(v < 4);
+        Imm2(v)
+    }
+
     /// `Some` exactly when `v < 2^2`.
     pub fn new(v: u32) -> Option<Imm2> {
         if v < 4 {
@@ -242,6 +252,16 @@ impl Imm2 {
 }
 
 impl Imm6 {
+    /// The field 0.
+    pub const ZERO: Imm6 = Imm6(0);
+
+    /// A literal field: `v` must be below 2^6. Checked at compile time in a `const` context,
+    /// and otherwise a panic (which the proofs show cannot happen for in-range literals).
+    pub const fn lit(v: u8) -> Imm6 {
+        assert!(v < 64);
+        Imm6(v)
+    }
+
     /// `Some` exactly when `v < 2^6`.
     pub fn new(v: u32) -> Option<Imm6> {
         if v < 64 {
@@ -256,6 +276,16 @@ impl Imm6 {
 }
 
 impl Imm12 {
+    /// The field 0.
+    pub const ZERO: Imm12 = Imm12(0);
+
+    /// A literal field: `v` must be below 2^12. Checked at compile time in a `const` context,
+    /// and otherwise a panic (which the proofs show cannot happen for in-range literals).
+    pub const fn lit(v: u16) -> Imm12 {
+        assert!(v < 4096);
+        Imm12(v)
+    }
+
     /// `Some` exactly when `v < 2^12`.
     pub fn new(v: u32) -> Option<Imm12> {
         if v < 4096 {
@@ -270,6 +300,16 @@ impl Imm12 {
 }
 
 impl Imm19 {
+    /// The field 0.
+    pub const ZERO: Imm19 = Imm19(0);
+
+    /// A literal field: `v` must be below 2^19. Checked at compile time in a `const` context,
+    /// and otherwise a panic (which the proofs show cannot happen for in-range literals).
+    pub const fn lit(v: u32) -> Imm19 {
+        assert!(v < 524288);
+        Imm19(v)
+    }
+
     /// `Some` exactly when `v < 2^19`.
     pub fn new(v: u32) -> Option<Imm19> {
         if v < 0x8_0000 {
@@ -284,6 +324,16 @@ impl Imm19 {
 }
 
 impl Imm26 {
+    /// The field 0.
+    pub const ZERO: Imm26 = Imm26(0);
+
+    /// A literal field: `v` must be below 2^26. Checked at compile time in a `const` context,
+    /// and otherwise a panic (which the proofs show cannot happen for in-range literals).
+    pub const fn lit(v: u32) -> Imm26 {
+        assert!(v < 67108864);
+        Imm26(v)
+    }
+
     /// `Some` exactly when `v < 2^26`.
     pub fn new(v: u32) -> Option<Imm26> {
         if v < 0x400_0000 {

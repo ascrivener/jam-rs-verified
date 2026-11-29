@@ -1389,3 +1389,48 @@ fn jump_long_reaches_target() {
     )
     .is_none());
 }
+
+// The literal constructors agree with the checked ones.
+#[test]
+fn imm_lit() {
+    const R: Imm6 = Imm6::lit(31);
+    assert_eq!(R, Imm6::new(31).unwrap());
+    assert_eq!(Imm6::ZERO, Imm6::new(0).unwrap());
+    assert_eq!(Imm2::lit(3), Imm2::new(3).unwrap());
+    assert_eq!(Imm12::lit(4095), Imm12::new(4095).unwrap());
+    assert_eq!(
+        Imm19::lit((1 << 19) - 1),
+        Imm19::new((1 << 19) - 1).unwrap()
+    );
+    assert_eq!(
+        Imm26::lit((1 << 26) - 1),
+        Imm26::new((1 << 26) - 1).unwrap()
+    );
+}
+
+// An out-of-range literal panics (each width on its own).
+#[test]
+#[should_panic]
+fn imm6_lit_out_of_range() {
+    let _ = Imm6::lit(std::hint::black_box(64));
+}
+#[test]
+#[should_panic]
+fn imm2_lit_out_of_range() {
+    let _ = Imm2::lit(std::hint::black_box(4));
+}
+#[test]
+#[should_panic]
+fn imm12_lit_out_of_range() {
+    let _ = Imm12::lit(std::hint::black_box(4096));
+}
+#[test]
+#[should_panic]
+fn imm19_lit_out_of_range() {
+    let _ = Imm19::lit(std::hint::black_box(1 << 19));
+}
+#[test]
+#[should_panic]
+fn imm26_lit_out_of_range() {
+    let _ = Imm26::lit(std::hint::black_box(1 << 26));
+}
