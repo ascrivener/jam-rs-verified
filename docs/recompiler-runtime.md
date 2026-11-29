@@ -363,3 +363,108 @@ memory operation adds a generic helper, proved once from `MemOK`.
 - `memoryOf`.
 
 The refactor regenerates `lean/Generated/JamPvm` (CI checks it), and the difftest is unchanged.
+
+## 7. Minimising the trusted part (study for Adam, @parent's points 1–4)
+
+Today's draft (§3–§4) trusts five things: an opaque `Native` instance with seven accessors,
+`mmap` with the region layout, code installation, the icache flush, and a trampoline of about 25
+instructions. Below, each item is checked for whether it can move into proved code, and at what
+cost.
+
+### 7.1 Accessors: Rust-owned buffers (recommended; removes the accessor clauses)
+
+**Idea.** The extracted crate allocates every data region as ordinary Rust values:
+- the PVM region: `vec![0u8; 1 << 32]`;
+- the page table: `vec![0u8; 1 << 20]`;
+- the djump table: `Vec<u64>`;
+- the context block: `[u64; 23]`.
+
+Reads and writes, including the host handlers' `Mem` instance, are then plain indexing. That is
+proved Rust: `MemOK` for the native memory becomes a theorem instead of a clause of H6. The only
+trusted fact left is that the native code sees those buffers at their addresses.
+
+**Cost.**
+- `vec![0; 2^32]` relies on calloc. On 64-bit Linux, glibc and musl serve it with a lazy
+  zero-filled `mmap`, so memory use grows with the pages touched, and a fresh instance per Ψ_M
+  costs one mmap/munmap.
+- In Lean the buffers are `Vec`s (lists): fine for proofs, since nothing runs the native path in
+  Lean. The difftest of the native loop runs in Rust on hardware or QEMU.
+- `Mem` for the native memory needs its own proof (simple indexing, plus `MemRel` restated over
+  buffer contents).
+- The region needs no particular alignment: every guest access is bounds-checked by the templates
+  (32-bit offset from B). Unaligned accesses are allowed under our trusted base (alignment
+  checking is off, memory is Normal).
+
+**What changes in H6.** The opaque `N`, the abstraction σ and the accessor clauses (a) and (b) all
+go. The call clause is stated directly over the buffers' contents (§7.4).
+
+### 7.2 mmap/mprotect/icache: one trusted call
+
+The code buffer cannot be a `Vec`. It must be page-aligned and is remapped read-execute (W^X), and
+`mprotect` on heap memory would also hit neighbouring allocations. The data buffers need none of
+this (§7.1). So the trusted part shrinks to:
+
+```rust
+pub struct ExecBuf { ptr: *const u8, len: usize }        // trusted crate
+pub fn ExecBuf::new(code: &[u8]) -> ExecBuf               // mmap RW, copy, mprotect RX, icache flush
+pub fn ExecBuf::addr(&self) -> u64
+impl Drop for ExecBuf                                     // munmap
+```
+
+There are two options for the system calls:
+
+| Option | Trusted lines (ours) | Notes |
+|---|---|---|
+| **(a) `libc` for `mmap`/`mprotect`/`munmap`; `__clear_cache` via `extern "C"`** | about 30 | `libc` is only bindings. The C library behind it is already in the trusted base through `std`. No hand-written asm |
+| (b) raw syscalls (`svc #0` for numbers 222, 226 and 215) plus our own `DC CVAU`/`IC IVAU` loop | about 55, including about 20 of asm | No new dependency, but more hand-written trusted code |
+
+**Recommendation: (a).** It adds fewer lines that we write, and no new trusted code: the libc it
+binds to is already trusted. Choose (b) only if a zero-dependency trusted crate matters more than
+line count.
+
+### 7.3 The trampoline
+
+| Option | Trampoline | Change to proved code | Cost |
+|---|---|---|---|
+| (A) today's draft | about 25 instructions: save x19–x30, load X20–X23 from a bases array, `adr x24`, `br`, restore, `ret` | none | — |
+| **(B) the entry stub loads the bases** | **14 instructions**: 6 `stp` (x19–x30), `blr x1` (x0 = ctx, so x30 = exitAddr), 6 `ldp`, `ret` | The entry stub (2d, proved) starts with `mov x23, x0; mov x24, x30; ldp x20, x21, [x23, #8*19]; ldr x22, [x23, #8*21]`. The ctx block grows from 20 to 23 words, with the bases in words 19–21. `Called` loses `Fixed`'s register conjuncts, which the entry stub now establishes | 2d re-proves `call_ok`. `Called` and `Fixed` change in `Relation.lean`, and `stubsOK` follows. About 1–2 days. The interface change is weakening only (less assumed at the call) |
+| (C) no asm trampoline | Rust calls `callAddr` directly as `extern "C" fn(*mut u64)`; 1 line of transmute | The entry stub also stores x19–x30 into the ctx block (12 more words), and the exit stub restores them and `ret`s. The AAPCS64 callee-saved contract is then **proved**: a new conjunct of `AtExit`, x19–x29 restored | About 1 week. 2d's stubs and proofs grow. `exitAddr` becomes the caller's return address, known only at run time, so H6 must assert it lies outside every region (`BasesOK`) |
+
+**Recommendation: (B).** It removes all data handling from the trampoline, which keeps only the
+ABI save and restore around one `blr`. Its proof cost is small. (C) leaves 1 line of trusted Rust
+instead of 14 asm instructions, but it costs about a week and makes `exitAddr` a run-time value.
+(C) can come later, as a follow-up to (B).
+
+### 7.4 What remains trusted, with (7.1) + (7.2a) + (7.3B)
+
+- **Code (exact counts once written; estimates):**
+  - `trampoline.S`: 14 instructions;
+  - `ExecBuf`: about 30 lines of Rust (new, addr, drop);
+  - the call itself: about 5 lines (cast `ExecBuf::addr() + call` to the trampoline's
+    `extern "C" fn(ctx: *mut u64, entry: u64)` and call it);
+  - `as_ptr() as u64` for the four data buffers: about 5 lines.
+
+  **Total: about 40 lines of Rust and 14 asm instructions.** Not one check is in the trusted crate:
+  `place`, every bound and every computed value stay in the extracted crate.
+- **H6, reduced to one clause** (plus the unchanged OS/CPU items 2 and 4 of §8 of
+  recompiler-core.md):
+
+  ```lean
+  -- NativeCall', over the Rust values only (no opaque N, no σ):
+  ∀ bufs code entry, BasesOK m (basesOf bufs code) →
+    let s₀ := an ISA state whose bytes at memBase/permBase/ctxBase/djumpBase are bufs' contents,
+              whose program map holds `code` at codeBase, with pc = callAddr, x0 = ctxBase,
+              x30 = exitAddr, Cfg
+    (∃ k, pc (run k s₀) = exitAddr) →
+    rt.call bufs code entry ⦃ bufs' => ∃ k, first arrival at exitAddr ∧
+                                 bufs'.contents = the bytes of run k s₀ at those addresses ⦄
+  ```
+
+  "The bytes at the buffers' addresses" is the only link between the Rust values and the model.
+
+### 7.5 What it costs overall
+
+- 7.1 replaces the opaque `Native` trait with the buffers. It *simplifies* the proof of
+  `psi_h_native_spec` (no σ bookkeeping), and adds the native memory's `Mem` proof (small).
+- 7.3B is a weakening change to `Called`, with 2d's entry-stub proof redone (about 1–2 days).
+- **Recommendation: adopt 7.1, 7.2(a) and 7.3(B).**
