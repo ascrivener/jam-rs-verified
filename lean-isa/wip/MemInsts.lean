@@ -1,0 +1,121 @@
+import RecompArm64.Insts
+
+/-!
+# The instructions of the memory templates (group 2b), and one LNSym step of each
+
+Kernel-only. Builders give LNSym's decoded form; the encoder child's theorem connects them to
+bytes. Needs LNSym ≥ ff95be4 (register-offset loads and stores, LDRH/STRH, LDRS*).
+-/
+
+namespace Recomp.Arm64
+
+/-! ## Builders -/
+
+/-- `ADD Wd, Wn, Wm` (32-bit, shifted register, LSL #0): `Xd := zeroExtend (Wn + Wm)`. -/
+def addRegW (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Add_sub_shifted_reg
+    { sf := 0#1, op := 0#1, S := 0#1, shift := 0#2, Rm := m, imm6 := 0#6, Rn := n, Rd := d })
+
+/-- `ADD Xd, Xn, #imm12` (64-bit, no flags). -/
+def addImm (d n : BitVec 5) (imm12 : BitVec 12) : ArmInst :=
+  .DPI (.Add_sub_imm { sf := 1#1, op := 0#1, S := 0#1, sh := 0#1, imm12 := imm12, Rn := n, Rd := d })
+
+/-- `CMP Xn, #imm12, LSL #(12·sh)` = `SUBS XZR, Xn, #…` (64-bit). -/
+def cmpImm (n : BitVec 5) (imm12 : BitVec 12) (sh : BitVec 1) : ArmInst :=
+  .DPI (.Add_sub_imm { sf := 1#1, op := 1#1, S := 1#1, sh := sh, imm12 := imm12, Rn := n, Rd := 31#5 })
+
+/-- `ORR Xd, XZR, Xm, LSR #sh` (64-bit): `Xd := Xm >>> sh`. -/
+def lsrImm (d m : BitVec 5) (sh : BitVec 6) : ArmInst :=
+  .DPR (.Logical_shifted_reg
+    { sf := 1#1, opc := 1#2, shift := 1#2, N := 0#1, Rm := m, imm6 := sh, Rn := 31#5, Rd := d })
+
+/-- Load or store, register offset (`[Xn, Xm]`, LSL #0), GPR. `size`/`opc` as in the Arm ARM. -/
+def ldstReg (size opc : BitVec 2) (t n m : BitVec 5) : ArmInst :=
+  .LDST (.Reg_reg_offset (Reg_reg_offset_cls.mk size 0b111#3 0#1 0#2 opc 1#1 m 0b011#3 0#1 0b10#2 n t))
+
+/-- `CBZ Wt, label` (32-bit compare). -/
+def cbzW (t : BitVec 5) (imm19 : BitVec 19) : ArmInst :=
+  .BR (.Compare_branch { sf := 0#1, op := 0#1, imm19 := imm19, Rt := t })
+
+/-- `B.cond label`. -/
+def bCond (cond : BitVec 4) (imm19 : BitVec 19) : ArmInst :=
+  .BR (.Cond_branch_imm { imm19 := imm19, o0 := 0#1, cond := cond })
+
+/-- `BL label`. -/
+def blImm (imm26 : BitVec 26) : ArmInst :=
+  .BR (.Uncond_branch_imm { op := 1#1, imm26 := imm26 })
+
+/-! ## One step of each -/
+
+theorem exec_addRegW (s : ArmState) (d n m : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5)
+    (hm : m ≠ 31#5) :
+    exec_inst (addRegW d n m) s =
+      regStep s d ((read_gpr 32 n s + read_gpr 32 m s).setWidth 64) := by
+  simp only [addRegW, exec_inst, DPR.exec_add_sub_shifted_reg]
+  simp [read_gpr_zr, write_gpr_zr, hd, hn, hm, decode_shift, shift_reg, fst_AddWithCarry_eq_add,
+    regStep]
+  simp [write_gpr]
+
+theorem zero_append_12 (imm12 : BitVec 12) : (0#52 ++ imm12) = imm12.setWidth 64 := by
+  apply BitVec.eq_of_toNat_eq; simp; have := imm12.isLt; omega
+
+theorem exec_addImm (s : ArmState) (d n : BitVec 5) (imm12 : BitVec 12) (hd : d ≠ 31#5) :
+    exec_inst (addImm d n imm12) s = regStep s d (read_gpr 64 n s + imm12.setWidth 64) := by
+  simp only [addImm, exec_inst, DPI.exec_add_sub_imm]
+  simp [write_gpr_zr, hd, fst_AddWithCarry_eq_add, regStep, zero_append_12]
+
+theorem exec_cmpImm (s : ArmState) (n : BitVec 5) (imm12 : BitVec 12) (sh : BitVec 1) :
+    FlagWrite s (exec_inst (cmpImm n imm12 sh) s)
+      (AddWithCarry (read_gpr 64 n s)
+        (~~~(if sh = 0#1 then imm12.setWidth 64 else imm12.setWidth 64 <<< 12)) 1#1).2 := by
+  have : exec_inst (cmpImm n imm12 sh) s = write_pstate
+      (AddWithCarry (read_gpr 64 n s)
+        (~~~(if sh = 0#1 then imm12.setWidth 64 else imm12.setWidth 64 <<< 12)) 1#1).2
+      (write_pc (read_pc s + 4#64) s) := by
+    simp only [cmpImm, exec_inst, DPI.exec_add_sub_imm]
+    simp [write_gpr_zr, zero_append_12]
+  rw [this]; exact flagWrite_of _ _
+
+theorem exec_lsrImm (s : ArmState) (d m : BitVec 5) (sh : BitVec 6) (hd : d ≠ 31#5)
+    (hm : m ≠ 31#5) :
+    exec_inst (lsrImm d m sh) s = regStep s d (read_gpr 64 m s >>> sh.toNat) := by
+  simp only [lsrImm, exec_inst, DPR.exec_logical_shifted_reg]
+  simp [read_gpr_zr, write_gpr_zr, hd, hm, decode_shift, shift_reg, DPR.decode_op,
+    DPR.exec_logical_shifted_reg_op, regStep]
+
+theorem exec_ldrbReg (s : ArmState) (t n m : BitVec 5) (ht : t ≠ 31#5) (hn : n ≠ 31#5)
+    (hm : m ≠ 31#5) :
+    exec_inst (ldstReg 0#2 1#2 t n m) s =
+      write_pc (read_pc s + 4#64)
+        (write_gpr 64 t ((read_mem_bytes 1 (read_gpr 64 n s + read_gpr 64 m s) s).setWidth 64) s) := by
+  simp only [ldstReg, exec_inst, LDST.exec_reg_reg_offset]
+  have h1 : (1#2 : BitVec 2).lsb 1 = 0#1 := by decide
+  simp [LDST.supported_reg_imm, LDST.reg_imm_operation, read_gpr_zr, write_gpr_zr, ht, hn, hm, h1]
+  simp [write_gpr]
+
+theorem exec_cbzW (s : ArmState) (t : BitVec 5) (imm19 : BitVec 19) (ht : t ≠ 31#5) :
+    exec_inst (cbzW t imm19) s =
+      write_pc (if read_gpr 32 t s = 0#32 then read_pc s + (imm19 ++ 0b00#2).signExtend 64
+        else read_pc s + 4#64) s := by
+  simp only [cbzW, exec_inst, BR.exec_compare_branch]
+  simp [BR.Compare_branch_inst.condition_holds, BR.Compare_branch_inst.branch_taken_pc,
+    read_gpr_zr, ht]
+
+theorem exec_bCond (s : ArmState) (cond : BitVec 4) (imm19 : BitVec 19) :
+    exec_inst (bCond cond imm19) s =
+      write_pc (if ConditionHolds cond s then read_pc s + (imm19 ++ 0b00#2).signExtend 64
+        else read_pc s + 4#64) s := by
+  simp only [bCond, exec_inst, BR.exec_cond_branch_imm]
+  have : BR.Cond_branch_imm_inst.condition_holds { imm19 := imm19, o0 := 0#1, cond := cond } s =
+      ConditionHolds cond s := rfl
+  simp only [this, BR.Cond_branch_imm_inst.branch_taken_pc]
+  split <;> rfl
+
+theorem exec_blImm (s : ArmState) (imm26 : BitVec 26) :
+    exec_inst (blImm imm26) s =
+      write_pc (read_pc s + (imm26 ++ 0b00#2).signExtend 64)
+        (write_gpr 64 30#5 (read_pc s + 4#64) s) := by
+  simp only [blImm, exec_inst, BR.exec_uncond_branch_imm]
+  simp [BR.Uncond_branch_imm_inst.branch_taken_pc]
+
+end Recomp.Arm64
