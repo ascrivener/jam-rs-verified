@@ -20,6 +20,8 @@
 | `impl Encode for WorkReport` | `JAM.WorkReport.encode` | `Refines.JamCodec.workReport_encode_refines` |
 | `HashSet::from_sorted` | strictly ascending in `compare` (the order of `OctetSet`) | `Refines.JamCodec.hashSet_from_sorted_spec` |
 | `HashDict::from_sorted` | keys strictly ascending (the order of `OctetDict`) | `Refines.JamCodec.hashDict_from_sorted_spec` |
+| `HashSet::as_slice` | `(Bridge.hashSet s).toList`, the elements in ascending order (under `hsorted`) | `Refines.JamCodec.hashSet_as_slice_spec` |
+| `HashDict::as_slice` | `(Bridge.hashDict d).toList`, the entries in ascending key order (under `hkeys`) | `Refines.JamCodec.hashDict_as_slice_spec` |
 
 **What the theorems say.** Each encoder theorem says the function returns without panicking and
 appends exactly jam-lean's encoding of the Rust value. Every encoder theorem assumes that the output
@@ -58,3 +60,19 @@ it for every value the Rust API builds: in Lean, Aeneas translates each newtype 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type
 implemented so far (`work_result_0`, `work_result_1`, `refine_context`, `work_item`, `work_report`).
+
+**Mutation testing.** `cargo mutants` (the `mutants` workflow) leaves 5 surviving mutants in this
+crate. All five are equivalent: they cannot change any result.
+- `hash_lt`, `<` → `<=` in `return a[i] < b[i]`. That line runs only when `a[i] != b[i]`, where the
+  two agree.
+- `decode_nat`'s two canonicity checks, the length check `enc.len() != n + 1` and `eq_at`, each
+  reject exactly the non-canonical inputs on their own. If the decoded length matches, `x` lies in
+  the band its prefix octet names, so its encoding is the input octets; if it doesn't, the first
+  octets already differ in their leading ones. So weakening either check changes nothing. The
+  mutants are `eq_at` → `true`, `eq_at`'s `<` → `==` or `>`, and `||` → `&&`. This was checked by
+  brute force over every input of up to 3 octets, plus random longer ones. `decode_nat_spec`
+  covers the function as written, with both checks.
+
+Every other mutant is caught by a Rust test. Each rejection path has a test that only it catches,
+except non-canonical `decode_nat` input: no test can separate the two checks above, since both
+reject the same inputs.

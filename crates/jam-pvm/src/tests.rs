@@ -261,3 +261,202 @@ mod alu64 {
         }
     }
 }
+
+/// Tests aimed at the mutants `cargo mutants` found that no test caught (each check alone).
+mod mutant_kills {
+    use crate::alu::*;
+    use crate::decode::*;
+    use crate::instr::*;
+    use crate::operands::*;
+
+    #[test]
+    fn bitwise_ops() {
+        let (a, b) = (0b1100u64 | 1 << 63, 0b1010u64 | 1 << 40);
+        assert_eq!(and(a, b), 0b1000);
+        assert_eq!(or(a, b), 0b1110 | 1 << 63 | 1 << 40);
+        assert_eq!(xor(a, b), 0b0110 | 1 << 63 | 1 << 40);
+    }
+
+    #[test]
+    fn every_register_octet() {
+        // reg_idx is min(12, x), and Reg::index reads it back, for every octet.
+        for x in 0..=255u8 {
+            assert_eq!(reg_idx(x).index(), (x as usize).min(12), "x = {x}");
+        }
+        // Each register has a distinct index.
+        let mut seen = [false; 13];
+        for x in 0..13u8 {
+            let k = reg_idx(x).index();
+            assert!(!seen[k]);
+            seen[k] = true;
+        }
+    }
+
+    #[test]
+    fn sub_sat_and_min4() {
+        for a in 0..10usize {
+            for b in 0..10usize {
+                assert_eq!(sub_sat(a, b), a.saturating_sub(b));
+            }
+            assert_eq!(min4(a), a.min(4));
+        }
+    }
+
+    #[test]
+    fn reads_at_the_end_of_the_data() {
+        // The last octet is read; the next one is padding (0 for ζ, 1 for the bitmask).
+        let c = [7u8, 8, 9];
+        assert_eq!(zeta(&c, 0, 2), 9);
+        assert_eq!(zeta(&c, 0, 3), 0);
+        assert_eq!(zeta(&c, 1, 2), 0);
+        let k = [false, false, false];
+        assert!(!mask_ext(&k, 0, 2));
+        assert!(mask_ext(&k, 0, 3));
+        assert!(mask_ext(&k, 2, 1));
+    }
+
+    /// The paper's $\imath + \mathcal{Z}_n(\dots)$ over i128.
+    fn offset_ref(code: &[u8], i: usize, off: usize, n: usize) -> i128 {
+        let mut a: i128 = 0;
+        for k in (0..n).rev() {
+            a = a * 256 + *code.get(i + off + k).unwrap_or(&0) as i128;
+        }
+        let w = 1i128 << (8 * n);
+        let z = if n > 0 && a >= w / 2 { a - w } else { a };
+        i as i128 + z
+    }
+
+    #[test]
+    fn offsets_at_the_sign_boundary() {
+        for n in 1..=4usize {
+            let half = 1u64 << (8 * n - 1);
+            for a in [0, 1, half - 1, half, half + 1, (half << 1) - 1] {
+                let mut code = vec![0u8; 1];
+                code.extend_from_slice(&a.to_le_bytes()[..n]);
+                for i in [0usize, 5, 1000] {
+                    let mut c = vec![0u8; i];
+                    c.extend_from_slice(&code[1..]);
+                    assert_eq!(
+                        offset_at(&c, i, 0, n),
+                        offset_ref(&c, i, 0, n),
+                        "n={n} a={a} i={i}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// An instruction as (opcode, operands): registers as indices, immediates as u64, offsets as i128.
+    fn flat(ins: Instr) -> (u8, Vec<i128>) {
+        let r = |x: Reg| x.index() as i128;
+        let u = |x: u64| x as i128;
+        match ins {
+            Instr::NoArgs(o) => (o as u8, vec![]),
+            Instr::OneImm(o, x) => (o as u8, vec![u(x)]),
+            Instr::RegExtImm(o, a, x) => (o as u8, vec![r(a), u(x)]),
+            Instr::TwoImm(o, x, y) => (o as u8, vec![u(x), u(y)]),
+            Instr::OneOffset(o, x) => (o as u8, vec![x]),
+            Instr::RegImm(o, a, x) => (o as u8, vec![r(a), u(x)]),
+            Instr::RegTwoImm(o, a, x, y) => (o as u8, vec![r(a), u(x), u(y)]),
+            Instr::RegImmOffset(o, a, x, y) => (o as u8, vec![r(a), u(x), y]),
+            Instr::TwoReg(o, d, a) => (o as u8, vec![r(d), r(a)]),
+            Instr::TwoRegImm(o, a, b, x) => (o as u8, vec![r(a), r(b), u(x)]),
+            Instr::TwoRegOffset(o, a, b, x) => (o as u8, vec![r(a), r(b), x]),
+            Instr::TwoRegTwoImm(o, a, b, x, y) => (o as u8, vec![r(a), r(b), u(x), u(y)]),
+            Instr::ThreeReg(o, a, b, d) => (o as u8, vec![r(a), r(b), r(d)]),
+        }
+    }
+
+    /// Decoding from the paper's operand definitions (GP v0.8.1 §A.5), independently of `decode`.
+    fn decode_ref(c: &[u8], k: &[bool], i: usize) -> Option<(u8, Vec<i128>)> {
+        let z = |j: usize| *c.get(j).unwrap_or(&0) as u128;
+        let ext = |j: usize| *k.get(j).unwrap_or(&true);
+        let l = (0..24).find(|&j| ext(i + 1 + j)).unwrap_or(24);
+        let le = |s: usize, n: usize| (0..n).rev().fold(0u128, |acc, j| acc * 256 + z(s + j));
+        let sx = |s: usize, n: usize| -> i128 {
+            let v = le(s, n);
+            if n > 0 && v >= 1 << (8 * n - 1) {
+                (v + (1u128 << 64) - (1u128 << (8 * n))) as i128
+            } else {
+                v as i128
+            }
+        };
+        let off = |s: usize, n: usize| -> i128 {
+            let v = le(s, n) as i128;
+            i as i128
+                + if n > 0 && v >= 1 << (8 * n - 1) {
+                    v - (1i128 << (8 * n))
+                } else {
+                    v
+                }
+        };
+        let lo = (z(i + 1) % 16).min(12) as i128;
+        let hi = (z(i + 1) / 16).min(12) as i128;
+        let op = z(i) as u8;
+        let sub = |a: usize, b: usize| a.saturating_sub(b);
+        let f = format_of(op)?;
+        let v = match f {
+            ArgFormat::NoArgs => vec![],
+            ArgFormat::OneImm => vec![sx(i + 1, l.min(4))],
+            ArgFormat::RegExtImm => vec![lo, le(i + 2, 8) as i128],
+            ArgFormat::TwoImm => {
+                let lx = ((z(i + 1) % 8) as usize).min(4);
+                let ly = sub(sub(l, lx), 1).min(4);
+                vec![sx(i + 2, lx), sx(i + 2 + lx, ly)]
+            }
+            ArgFormat::OneOffset => vec![off(i + 1, l.min(4))],
+            ArgFormat::RegImm => vec![lo, sx(i + 2, sub(l, 1).min(4))],
+            ArgFormat::RegTwoImm | ArgFormat::RegImmOffset => {
+                let lx = ((z(i + 1) / 16 % 8) as usize).min(4);
+                let ly = sub(sub(l, lx), 1).min(4);
+                let y = if f == ArgFormat::RegTwoImm {
+                    sx(i + 2 + lx, ly)
+                } else {
+                    off(i + 2 + lx, ly)
+                };
+                vec![lo, sx(i + 2, lx), y]
+            }
+            ArgFormat::TwoReg => vec![lo, hi],
+            ArgFormat::TwoRegImm => vec![lo, hi, sx(i + 2, sub(l, 1).min(4))],
+            ArgFormat::TwoRegOffset => vec![lo, hi, off(i + 2, sub(l, 1).min(4))],
+            ArgFormat::TwoRegTwoImm => {
+                let lx = ((z(i + 2) % 8) as usize).min(4);
+                let ly = sub(sub(l, lx), 2).min(4);
+                vec![lo, hi, sx(i + 3, lx), sx(i + 3 + lx, ly)]
+            }
+            ArgFormat::ThreeReg => vec![lo, hi, (z(i + 2) % 16).min(12) as i128],
+        };
+        Some((op, v))
+    }
+
+    #[test]
+    fn decode_matches_paper_operands() {
+        let mut x: u64 = 99;
+        let mut next = || {
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            x >> 24
+        };
+        for op in 0..=255u8 {
+            for skip_len in 0..=26usize {
+                for _ in 0..6 {
+                    let len = 1 + skip_len + (next() % 12) as usize;
+                    let mut code: Vec<u8> = (0..len).map(|_| next() as u8).collect();
+                    code[0] = op;
+                    let mut mask = vec![false; len];
+                    mask[0] = true;
+                    if 1 + skip_len < len {
+                        mask[1 + skip_len] = true;
+                    }
+                    let got = decode(&code, &mask, 0).map(flat);
+                    assert_eq!(
+                        got,
+                        decode_ref(&code, &mask, 0),
+                        "op={op} skip={skip_len} code={code:?}"
+                    );
+                }
+            }
+        }
+    }
+}

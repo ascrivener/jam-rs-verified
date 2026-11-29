@@ -546,13 +546,6 @@ theorem regOfLean_reg (r : instr.Reg) : regOfLean (reg r) = r := by
 theorem reg_injective : Function.Injective reg :=
   Function.LeftInverse.injective regOfLean_reg
 
-theorem u64_ofNat_injective (x y : U64) (h : UInt64.ofNat x.val = UInt64.ofNat y.val) : x = y := by
-  have hx : x.val < 2 ^ 64 := by have := x.hBounds; simpa [U64.size, U64.numBits] using this
-  have hy : y.val < 2 ^ 64 := by have := y.hBounds; simpa [U64.size, U64.numBits] using this
-  have := congrArg UInt64.toNat h
-  simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this
-  scalar_tac
-
 theorem i128_val_injective (x y : I128) (h : x.val = y.val) : x = y := by scalar_tac
 
 theorem u64_ofNat_inj (x y : U64) : UInt64.ofNat x.val = UInt64.ofNat y.val ↔ x = y :=

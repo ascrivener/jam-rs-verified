@@ -325,6 +325,18 @@ inductive instr.ArgFormat where
 | TwoRegTwoImm : instr.ArgFormat
 | ThreeReg : instr.ArgFormat
 
+/-- [jam_pvm::exec::Status]
+    Source: 'crates/jam-pvm/src/exec.rs', lines 9:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive exec.Status where
+| Cont : exec.Status
+| Halt : exec.Status
+| Panic : exec.Status
+| Oog : exec.Status
+| Fault : Std.U64 → exec.Status
+| Host : Std.U64 → exec.Status
+
 /-- [jam_pvm::memory::SortedMap]
     Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
     Visibility: public -/
@@ -354,5 +366,21 @@ inductive memory.MemCheck where
 | Ok : memory.MemCheck
 | Panic : memory.MemCheck
 | Fault : Std.U64 → memory.MemCheck
+
+/-- [jam_pvm::program::Program]
+    Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
+    Visibility: public -/
+structure program.Program where
+  code : Slice Std.U8
+  mask : Slice Bool
+  jump_table : Slice Std.U32
+
+/-- [jam_pvm::program::ProgramBuf]
+    Source: 'crates/jam-pvm/src/program.rs', lines 20:0-27:1
+    Visibility: public -/
+structure program.ProgramBuf where
+  code : alloc.vec.Vec Std.U8
+  mask : alloc.vec.Vec Bool
+  jump_table : alloc.vec.Vec Std.U32
 
 end jam_pvm

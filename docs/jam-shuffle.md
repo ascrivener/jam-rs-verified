@@ -19,3 +19,14 @@ $\mathcal{H}$ always yields 32 octets, and `Bridge.hashRefines_model` is an inst
 No Blake2b implementation is verified here. The tests use the `blake2` crate
 (a dev-dependency); the differential test checks it against jam-lean's Blake2b. `cargo test` runs
 the davxy shuffle vectors (v0.8.0, vendored in `crates/jam-shuffle/tests/vectors`).
+
+**Mutation testing.** `cargo mutants` (the `mutants` workflow) leaves 6 surviving mutants in this
+crate. All are in `seq_from_hash`'s counter octets $\mathcal{E}_4(\lfloor i/8 \rfloor)$, and the tests cannot catch them:
+- 4 are equivalent: `% 256` → `+ 256` in each of the four octets. The value is cast with `as u8`,
+  which keeps only the low 8 bits, so adding 256 changes nothing.
+- 2 change only octet 3: `q / 16777216 % 256` with `%` → `/`, or `/` → `*`. That octet is nonzero
+  only for $i \ge 2^{27}$, so a test would need a sequence of over 134 million elements.
+  `Refines.JamShuffle.seq_from_hash_spec` covers them: it equates the function, as written, with
+  jam-lean's `seqFromHash` for every `l`.
+
+Octets 0 to 2 are tested by `seq_counter_octets`, up to $\lfloor i/8 \rfloor = 2^{16} + 1$.
