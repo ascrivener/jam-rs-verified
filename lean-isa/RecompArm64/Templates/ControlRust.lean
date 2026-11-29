@@ -1,5 +1,7 @@
 import RecompArm64.Templates.ControlOK
 import RecompArm64.Templates.AluRust
+import Spec.JamPvm.Decode
+import Refines.JamPvm.Decode
 
 /-!
 # The Rust control templates emit the proved template (`control_templateOKOn`)
@@ -358,5 +360,365 @@ theorem emit_unlikely (cx : module.EmitCtx) :
   unfold templates.control.emit templates.control.mov_wide
   step*
   simp_all [ctlOff]; ln_simp
+
+
+attribute [local step] emit_djump_ln
+
+set_option maxHeartbeats 4000000 in
+theorem emit_ln (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx)
+    (h : Spec.Recomp.isCtrl (Bridge.Pvm.Instr.toLean ins) = true) :
+    templates.control.emit ins cx ⦃ w => w.val.map lnsymOpt = (ctlOff ins cx).map some ⦄ := by
+  unfold templates.control.emit templates.control.mov_wide templates.control.cmp
+    templates.control.add_sub_reg
+  cases ins with
+  | NoArgs o =>
+    cases o <;> step* <;> simp_all [Out, ctlOff] <;> ln_simp
+  | OneImm o x =>
+    step*
+    simp only [Out] at *
+    simp only [w_post1, v2_post1, v1_post, v_post1, List.map_append, List.map_cons, List.map_nil,
+      i1_post, i2_post, core.num.U64.wrapping_add_bv_eq, alloc.vec.Vec.new]
+    simp [ctlOff, UScalar.cast_bv_eq]
+    ln_simp
+  | OneOffset o y =>
+    step*; simp_all [Out, ctlOff]
+  | RegImm o a y =>
+    cases o
+    case JumpInd =>
+      step*
+      simp_all [Out, ctlOff, AluRust.regBv_gprOf]
+    all_goals simp [Bridge.Pvm.Instr.toLean, Bridge.Pvm.RegImmOp.toLean, Spec.Recomp.isCtrl] at h
+  | RegImmOffset o a x y =>
+    cases o
+    case LoadImmJump =>
+      step*
+      simp only [Out] at *
+      simp only [w_post1, v_post1, List.map_append, i_post, core.num.U64.wrapping_add_bv_eq,
+        alloc.vec.Vec.new, g_post, AluRust.regBv_gprOf]
+      simp [ctlOff]
+    all_goals
+      step*
+      simp only [Out] at *
+      simp only [w_post1, v1_post, v_post1, List.map_append, List.map_cons, List.map_nil, i1_post,
+        i2_post, c_post, core.num.U64.wrapping_add_bv_eq, alloc.vec.Vec.new, g_post,
+        AluRust.regBv_gprOf]
+      simp [ctlOff, apply_ite U64.bv]
+      simp [lnsymOpt, encode.Inst.WF, RecompArm64.Encode.lnsymOf, AluRust.regBv_gprOf]
+      ln_simp
+  | TwoRegOffset o a b y =>
+    step*
+    simp only [Out] at *
+    simp only [w_post1, v_post, List.map_append, List.map_cons, List.map_nil, i1_post,
+      i2_post, c_post, core.num.U64.wrapping_add_bv_eq, alloc.vec.Vec.new, g_post, g1_post,
+      AluRust.regBv_gprOf]
+    simp [ctlOff, apply_ite U64.bv]
+    simp [lnsymOpt, encode.Inst.WF, RecompArm64.Encode.lnsymOf, AluRust.regBv_gprOf]
+    ln_simp
+  | TwoRegTwoImm o a b x y =>
+    cases o
+    step*
+    simp_all [Out, ctlOff, AluRust.regBv_gprOf]
+  | _ => simp [Bridge.Pvm.Instr.toLean, Spec.Recomp.isCtrl] at h
+
+/-- The dispatcher sends a control row to the control group. -/
+theorem emit_eq_control (r : jam_pvm.instr.Instr) (cx : module.EmitCtx)
+    (h : Spec.Recomp.isCtrl (Bridge.Pvm.Instr.toLean r) = true) :
+    templates.emit r cx = templates.control.emit r cx := by
+  unfold templates.emit templates.group
+  cases r with
+  | RegImm o a y =>
+    cases o <;> simp [Bridge.Pvm.Instr.toLean, Bridge.Pvm.RegImmOp.toLean, Spec.Recomp.isCtrl] at h
+    simp [jam_pvm.exec_mem.is_mem_instr]; rfl
+  | _ => first
+    | (simp [Bridge.Pvm.Instr.toLean, Spec.Recomp.isCtrl] at h; done)
+    | (simp [jam_pvm.exec_mem.is_mem_instr]; rfl)
+
+/-! ## Offsets and absolute addresses -/
+
+theorem sub_add_eq' (t f k : BitVec 64) : t - (f + k) = (t - f) - k := by bv_omega
+
+theorem jumpTo_congr {near : Bool} {f t f' t' : BitVec 64} (h : t - f = t' - f') :
+    jumpTo near f t = jumpTo near f' t' := by
+  cases near <;> simp [jumpTo, jumpFar, h]
+
+theorem branch2_congr {near : Bool} {f t e f' t' e' : BitVec 64} (c : BitVec 4)
+    (ht : t - f = t' - f') (he : e - f = e' - f') :
+    branch2 near f c t e = branch2 near f' c t' e' := by
+  cases near <;> simp [branch2, jumpFar, sub_add_eq', ht, he]
+
+theorem djTail_congr {near : Bool} {p e d p' e' d' : BitVec 64} (len : Nat)
+    (hp : p - d = p' - d') (he : e - d = e' - d') :
+    djTail near p e d len = djTail near p' e' d' len := by
+  have h1 : jumpTo near (d + 80#64) e = jumpTo near (d' + 80#64) e' :=
+    jumpTo_congr (by rw [sub_add_eq', sub_add_eq', he])
+  have h2 : ∀ k : BitVec 64, jumpTo near (d + k) p = jumpTo near (d' + k) p' := fun k =>
+    jumpTo_congr (by rw [sub_add_eq', sub_add_eq', hp])
+  simp only [djTail, h1, h2]
+
+theorem djumpCode_congr {near : Bool} {p e b p' e' b' : BitVec 64} (len : Nat) (r : BitVec 5)
+    (y : BitVec 64) (pre : List ArmInst) (hp : p - b = p' - b') (he : e - b = e' - b') :
+    djumpCode near p e b len r y pre = djumpCode near p' e' b' len r y pre := by
+  simp only [djumpCode]; congr 1
+  exact djTail_congr len (by rw [sub_add_eq', sub_add_eq', hp]) (by rw [sub_add_eq', sub_add_eq', he])
+
+theorem djumpCode_mod {near : Bool} {p e b : BitVec 64} (len : Nat) (r : BitVec 5) (y : BitVec 64)
+    (pre : List ArmInst) :
+    djumpCode near p e b (len % 2 ^ 64) r y pre = djumpCode near p e b len r y pre := by
+  have : BitVec.ofNat 64 (len % 18446744073709551616) = BitVec.ofNat 64 len := by
+    apply BitVec.eq_of_toNat_eq; simp
+  simp [djumpCode, djTail, this]
+
+theorem u64_ofNat_val (n : Nat) : (⟨BitVec.ofNat 64 n⟩ : Std.U64).val = n % 2 ^ 64 := by
+  show (BitVec.ofNat 64 n).toNat = _; simp
+
+/-- The exit stub's address: as `panicStub`, the stub group's offset from `codeBase`. -/
+noncomputable def exitStubOf (L : RecompilerCore.Layout) : BitVec 64 := L.codeBase + stubsConst.exit.bv
+
+theorem off_bv (L : RecompilerCore.Layout) (a : BitVec 64) : (off L a).bv = a - L.codeBase := rfl
+
+theorem diff_off (cb a b : BitVec 64) : (b - cb) - (a - cb) = b - a := by bv_omega
+theorem diff_abs (cb a o : BitVec 64) : (cb + o) - a = o - (a - cb) := by bv_omega
+
+theorem target_eq_iff (L : RecompilerCore.Layout) (t : BitVec 64) :
+    off L t = stubsConst.panic ↔ t = L.codeBase + stubsConst.panic.bv := by
+  constructor
+  · intro h; have := congrArg U64.bv h; rw [off_bv] at this; rw [← this]; bv_omega
+  · intro h; apply UScalar.eq_of_val_eq; show (off L t).bv.toNat = _
+    have e : (L.codeBase + stubsConst.panic.bv) - L.codeBase = stubsConst.panic.bv := by bv_omega
+    rw [off_bv, h, e]; rfl
+
+/-- The `else` arm: offsets and absolute addresses differ by the same base. -/
+theorem els_diff (L : RecompilerCore.Layout) (tgt cont h : BitVec 64) :
+    (if off L tgt = stubsConst.panic then stubsConst.panic else off L cont).bv - (off L h).bv =
+      (if tgt = L.codeBase + stubsConst.panic.bv then L.codeBase + stubsConst.panic.bv else cont) - h := by
+  by_cases ht : tgt = L.codeBase + stubsConst.panic.bv
+  · rw [if_pos ((target_eq_iff L tgt).2 ht), if_pos ht]; simp only [off_bv]; bv_omega
+  · rw [if_neg (mt (target_eq_iff L tgt).1 ht), if_neg ht]; simp only [off_bv]; bv_omega
+
+set_option maxHeartbeats 1000000 in
+/-- **On the backend's context, the offset form is `emitControl`.** -/
+theorem ctlOff_eq (c : RecompilerCore.Ctx) (r : jam_pvm.instr.Instr)
+    (hr : Bridge.Pvm.Instr.toLean r = c.ins) (hi : c.i < 2 ^ 32) :
+    ctlOff r (ctxOf c) = emitControl arm64Backend.panicStub exitStubOf c := by
+  obtain ⟨i, ins, term, cont, tgt, L⟩ := c
+  simp only at hr hi; subst hr
+  have hp : arm64Backend.panicStub L = L.codeBase + stubsConst.panic.bv := rfl
+  cases r with
+  | NoArgs o =>
+    cases o <;> simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean, Bridge.Pvm.NoArgsOp.toLean, hp]
+    all_goals first | rfl | (apply jumpTo_congr; simp only [off_bv]; bv_omega)
+  | OneImm o x =>
+    cases o
+    simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean, Bridge.Pvm.OneImmOp.toLean,
+      AluRust.toBitVec_ofNat_val]
+    have hw : BitVec.setWidth 64 (U32.bv ⟨BitVec.ofNat 32 i⟩) = BitVec.ofNat 64 i := by
+      apply BitVec.eq_of_toNat_eq
+      show (BitVec.setWidth 64 (BitVec.ofNat 32 i)).toNat = (BitVec.ofNat 64 i).toNat
+      simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
+    rw [hw]; congr 1
+    apply jumpTo_congr; simp only [off_bv, exitStubOf]; bv_omega
+  | OneOffset o y =>
+    cases o
+    simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean, Bridge.Pvm.OneOffsetOp.toLean]
+    apply jumpTo_congr; simp only [off_bv]; bv_omega
+  | RegImm o a y =>
+    cases o <;> simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean,
+      Bridge.Pvm.RegImmOp.toLean, AluRust.toBitVec_ofNat_val]
+    rw [u64_ofNat_val, djumpCode_mod]
+    apply djumpCode_congr <;> simp only [off_bv, hp, exitStubOf] <;> bv_omega
+  | RegImmOffset o a x y =>
+    cases o <;> simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean,
+      Bridge.Pvm.RegImmOffsetOp.toLean, AluRust.toBitVec_ofNat_val, hp]
+    · congr 1; apply jumpTo_congr; simp only [off_bv]; bv_omega
+    all_goals
+      congr 1
+      apply branch2_congr
+      · simp only [off_bv]; bv_omega
+      · rw [show (off L (L.entryL i)).bv + 20#64 = (off L (L.entryL i + 20#64)).bv by
+          simp only [off_bv]; bv_omega]
+        exact els_diff L tgt cont _
+  | TwoRegOffset o a b y =>
+    simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean, hp]
+    congr 1
+    apply branch2_congr
+    · simp only [off_bv]; bv_omega
+    · rw [show (off L (L.entryL i)).bv + 4#64 = (off L (L.entryL i + 4#64)).bv by
+        simp only [off_bv]; bv_omega]
+      exact els_diff L tgt cont _
+  | TwoRegTwoImm o a b x y =>
+    cases o
+    simp only [ctlOff, ctxOf, emitControl, Bridge.Pvm.Instr.toLean,
+      Bridge.Pvm.TwoRegTwoImmOp.toLean, AluRust.toBitVec_ofNat_val]
+    rw [u64_ofNat_val, djumpCode_mod]
+    apply djumpCode_congr <;> simp only [off_bv, hp, exitStubOf] <;> bv_omega
+  | _ => rfl
+
+/-! ## Every decoded control row has a Rust preimage -/
+
+/-- Offsets of a decoded instruction are `ı + 𝒵_n(…)` with `n ≤ 4`. -/
+def OffsetsAt (P : PVM.Program) (i : Nat) : PVM.Instr → Prop
+  | .oneOffset _ y => ∃ s n, n ≤ 4 ∧ y = P.offsetAt i s n
+  | .regImmOffset _ _ _ y => ∃ s n, n ≤ 4 ∧ y = P.offsetAt i s n
+  | .twoRegOffset _ _ _ y => ∃ s n, n ≤ 4 ∧ y = P.offsetAt i s n
+  | _ => True
+
+theorem decode_offsetsAt (P : PVM.Program) (i : Nat) (ins : PVM.Instr)
+    (hd : P.decode i = some ins) : OffsetsAt P i ins := by
+  cases hf : PVM.formatOf? (P.zeta i) with
+  | none => rw [Spec.Pvm.decode_none P i hf] at hd; cases hd
+  | some f =>
+    cases f
+    all_goals first
+      | rw [Spec.Pvm.decode_noArgs P i hf] at hd | rw [Spec.Pvm.decode_oneImm P i hf] at hd
+      | rw [Spec.Pvm.decode_regExtImm P i hf] at hd | rw [Spec.Pvm.decode_twoImm P i hf] at hd
+      | rw [Spec.Pvm.decode_oneOffset P i hf] at hd | rw [Spec.Pvm.decode_regImm P i hf] at hd
+      | rw [Spec.Pvm.decode_regTwoImm P i hf] at hd | rw [Spec.Pvm.decode_regImmOffset P i hf] at hd
+      | rw [Spec.Pvm.decode_twoReg P i hf] at hd | rw [Spec.Pvm.decode_twoRegImm P i hf] at hd
+      | rw [Spec.Pvm.decode_twoRegOffset P i hf] at hd
+      | rw [Spec.Pvm.decode_twoRegTwoImm P i hf] at hd | rw [Spec.Pvm.decode_threeReg P i hf] at hd
+    all_goals
+      simp only [Option.map_eq_some_iff] at hd
+      obtain ⟨o, -, rfl⟩ := hd
+      first | trivial | exact ⟨_, _, by omega, rfl⟩
+
+theorem offsetAt_bound (P : PVM.Program) (i s n : Nat) (hn : n ≤ 4) (hi : i < 2 ^ 32) :
+    -2 ^ 31 ≤ P.offsetAt i s n ∧ P.offsetAt i s n < 2 ^ 33 := by
+  rw [Spec.Pvm.offsetAt_eq, Spec.Pvm.signed_eq]
+  have hz := Refines.JamPvm.zetaLE_lt P s n
+  have h8 : 2 ^ (8 * n) ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hK : 2 ^ (8 * n) = 2 * 2 ^ (8 * n - 1) ∨ n = 0 := by
+    rcases Nat.eq_zero_or_pos n with rfl | hpos
+    · right; rfl
+    · left; rw [← Nat.pow_succ']; congr 1; omega
+  generalize hA : 2 ^ (8 * n) = A at *
+  generalize hB : 2 ^ (8 * n - 1) = B at *
+  generalize P.zetaLE s n = z at *
+  have hA' : ((2 : Int) ^ (8 * n)) = (A : Int) := by rw [← hA]; push_cast; rfl
+  rw [hA']
+  rcases hK with hK | rfl
+  · split <;> omega
+  · simp at hA; subst hA; split <;> omega
+
+theorem i128_val (y : Int) (h0 : -2 ^ 31 ≤ y) (h1 : y < 2 ^ 33) :
+    (⟨BitVec.ofInt 128 y⟩ : Std.I128).val = y := by
+  show (BitVec.ofInt 128 y).toInt = y
+  rw [BitVec.toInt_ofInt]
+  apply Int.bmod_eq_of_le <;> omega
+
+theorem noArgs_toLean_ofLean (o : PVM.NoArgsOp) :
+    Bridge.Pvm.NoArgsOp.toLean (Bridge.Pvm.NoArgsOp.ofLean o) = o := by cases o <;> rfl
+
+/-- **Every decoded control row has a Rust preimage** (offsets fit an `i128`). -/
+theorem ctrl_preimage (P : PVM.Program) (i : Nat) (ins : PVM.Instr) (hd : P.decode i = some ins)
+    (hc : Spec.Recomp.isCtrl ins = true) (hi : i < 2 ^ 32) :
+    ∃ r, Bridge.Pvm.Instr.toLean r = ins := by
+  have hoff := decode_offsetsAt P i ins hd
+  cases ins with
+  | noArgs o => exact ⟨.NoArgs (Bridge.Pvm.NoArgsOp.ofLean o), by
+      simp [Bridge.Pvm.Instr.toLean, noArgs_toLean_ofLean]⟩
+  | oneImm o x => cases o; exact ⟨.OneImm .Ecalli ⟨x.toBitVec⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, Bridge.Pvm.OneImmOp.toLean, AluRust.imm_ofLean]⟩
+  | oneOffset o y =>
+    cases o
+    obtain ⟨s, n, hn, rfl⟩ := hoff
+    obtain ⟨h0, h1⟩ := offsetAt_bound P i s n hn hi
+    exact ⟨.OneOffset .Jump ⟨BitVec.ofInt 128 (P.offsetAt i s n)⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, Bridge.Pvm.OneOffsetOp.toLean, i128_val _ h0 h1]⟩
+  | regImm o a y =>
+    cases o <;> simp [Spec.Recomp.isCtrl] at hc
+    exact ⟨.RegImm .JumpInd (Bridge.Pvm.regOfLean a) ⟨y.toBitVec⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, Bridge.Pvm.RegImmOp.toLean, AluRust.reg_regOfLean,
+        AluRust.imm_ofLean]⟩
+  | regImmOffset o a x y =>
+    obtain ⟨s, n, hn, rfl⟩ := hoff
+    obtain ⟨h0, h1⟩ := offsetAt_bound P i s n hn hi
+    exact ⟨.RegImmOffset (Bridge.Pvm.RegImmOffsetOp.ofLean o) (Bridge.Pvm.regOfLean a) ⟨x.toBitVec⟩
+      ⟨BitVec.ofInt 128 (P.offsetAt i s n)⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, AluRust.reg_regOfLean, AluRust.imm_ofLean, i128_val _ h0 h1]
+      cases o <;> rfl⟩
+  | twoRegOffset o a b y =>
+    obtain ⟨s, n, hn, rfl⟩ := hoff
+    obtain ⟨h0, h1⟩ := offsetAt_bound P i s n hn hi
+    exact ⟨.TwoRegOffset (Bridge.Pvm.TwoRegOffsetOp.ofLean o) (Bridge.Pvm.regOfLean a)
+      (Bridge.Pvm.regOfLean b) ⟨BitVec.ofInt 128 (P.offsetAt i s n)⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, AluRust.reg_regOfLean, i128_val _ h0 h1]
+      cases o <;> rfl⟩
+  | twoRegTwoImm o a b x y =>
+    cases o
+    exact ⟨.TwoRegTwoImm .LoadImmJumpInd (Bridge.Pvm.regOfLean a) (Bridge.Pvm.regOfLean b)
+      ⟨x.toBitVec⟩ ⟨y.toBitVec⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, Bridge.Pvm.TwoRegTwoImmOp.toLean, AluRust.reg_regOfLean,
+        AluRust.imm_ofLean]⟩
+  | _ => simp [Spec.Recomp.isCtrl] at hc
+
+/-! ## The backend's bytes, and the frozen interface -/
+
+theorem spec_ok_exists {α : Type} {m : Result α} {p : α → Prop} (h : m ⦃ x => p x ⦄) :
+    ∃ x, m = ok x ∧ p x := by
+  cases m using Result.cases with
+  | ret r => exact ⟨r, rfl, (spec_ok r).mp h⟩
+  | vis i k => exact ((spec_vis i k).mp h).elim
+  | div => exact (spec_div.mp h).elim
+
+/-- The control rows (docs/recomp-control.md §1). -/
+def CtlRows (ins : PVM.Instr) : Prop := Spec.Recomp.isCtrl ins = true
+
+theorem emit_facts (c : RecompilerCore.Ctx) (P : PVM.Program) (hd : P.decode c.i = some c.ins)
+    (h : CtlRows c.ins) (hi : c.i < 2 ^ 32) :
+    (AluRust.emitWf c).map RecompArm64.Encode.lnsymOf = emitControl arm64Backend.panicStub exitStubOf c ∧
+      arm64Backend.emitInstr c =
+        ((AluRust.emitWf c).map (fun x => Refines.JamRecompArm64.Encode.encWord x.1)).flatMap Recomp.Arm64.leBytes := by
+  obtain ⟨r, hr⟩ := ctrl_preimage P c.i c.ins hd h hi
+  have hrc : Spec.Recomp.isCtrl (Bridge.Pvm.Instr.toLean r) = true := hr ▸ h
+  obtain ⟨v, hv, hm⟩ := spec_ok_exists (emit_ln r (ctxOf c) hrc)
+  have he : templates.emit r (ctxOf c) = ok v := by rw [emit_eq_control r _ hrc, hv]
+  obtain ⟨h1, h2⟩ := AluRust.filterMap_wfOf v.val _ hm
+  have hw : AluRust.emitWf c = v.val.filterMap AluRust.wfOf := by
+    simp [AluRust.emitWf, ← hr, AluRust.rustInstr_toLean, he, AluRust.okOr_ok]
+  refine ⟨by rw [hw, h1, ctlOff_eq c r hr hi], ?_⟩
+  simp only [arm64Backend, ← hr, AluRust.rustInstr_toLean, he, AluRust.okOr_ok, bytesOf, hw]
+  conv_lhs => rw [← h2]
+  simp only [List.flatMap_map, List.map_map]
+  apply List.flatMap_congr
+  intro x _
+  obtain ⟨w, hw1, hw2⟩ := Refines.JamRecompArm64.Encode.encode_spec x.1 x.2
+  simp [hw1, AluRust.okOr_ok, hw2, Refines.JamRecompArm64.leBytes, Recomp.Arm64.leBytes]
+
+/-- A template whose bytes are inside the code lies inside the code. -/
+theorem inCode_of_codeHas {L : RecompilerCore.Layout} {a : BitVec 64} {bs : List (BitVec 8)}
+    (hc : L.CodeHas a bs) : (a - L.codeBase).toNat + bs.length ≤ L.code.length := by
+  obtain ⟨off, rfl, hoff, -⟩ := hc
+  have e : L.codeBase + BitVec.ofNat 64 off - L.codeBase = BitVec.ofNat 64 off := by bv_omega
+  rw [e, BitVec.toNat_ofNat]
+  have := Nat.mod_le off (2 ^ 64); omega
+
+/-- **The ARM64 backend's control templates meet the frozen interface**: `TemplateOKOn` for the
+    control rows and the real backend `arm64Backend` (the Aeneas translation of `templates::emit`
+    and the encoder). Hypothesis, about the stub blob only (discharged by group 2d's stub theorems
+    once the stub group is fixed): at the stub offsets, the panic stub meets `PanicOK`, the exit
+    stub meets `ExitOK`, and both are 4-aligned code addresses (`ControlCtxOK`). -/
+theorem control_templateOKOn
+    (hstub : ∀ L : RecompilerCore.Layout, L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L) →
+      RecompilerCore.ExitOutsideCode L → RecompilerCore.LayoutDisjoint L →
+      L.InCode (arm64Backend.stubBase L) →
+      PanicOK L (arm64Backend.panicStub L) ∧ ExitOK L (exitStubOf L) ∧
+      ControlCtxOK L (arm64Backend.panicStub L) (exitStubOf L)) :
+    TemplateOKOn arm64Backend CtlRows := by
+  intro L P i c hrow hctx hcode hstubs hx hdis hsb hi hcont s gas φ μ hc hst hat
+  have hci : c.i = i := hctx.1
+  have hd : P.decode c.i = some c.ins := by rw [hci]; exact hctx.2.2.1
+  obtain ⟨hm, hb⟩ := emit_facts c P hd hrow (by omega)
+  rw [hb] at hcode hc hcont
+  obtain ⟨hP, hE, hCC⟩ := hstub L hstubs hx hdis hsb
+  have hasm := asmAt_of_codeAt RecompArm64.Encode.lnsymOf
+    (fun x => Refines.JamRecompArm64.Encode.encWord x.1) RecompArm64.Encode.decode_encWord hc
+  rw [hm] at hasm
+  have hlen : (List.flatMap Recomp.Arm64.leBytes ((AluRust.emitWf c).map
+      (fun x => Refines.JamRecompArm64.Encode.encWord x.1))).length =
+      4 * (emitControl arm64Backend.panicStub exitStubOf c).length := by
+    rw [length_flatMap_leBytes, List.length_map, ← hm, List.length_map]
+  refine controlTemplateOK arm64Backend exitStubOf L P i c hrow hctx
+    (fun k hk => exitClear hcode hx k (by rw [hlen]; omega)) (by rw [← hlen]; exact inCode_of_codeHas hcode)
+    hstubs hx hdis hsb hi (fun ht => by rw [hcont ht, hlen]) hCC hP hE s gas φ μ hasm hst hat
 
 end Recomp.Arm64.ControlRust
