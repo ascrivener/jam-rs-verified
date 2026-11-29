@@ -12,7 +12,7 @@ open DiffTest
 /-- The case tags this module checks. -/
 def tags : List String :=
   ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "term", "alu", "alu3", "alu2i", "alu2",
-    "ctl", "exec", "psi"]
+    "ctl", "exec", "psi", "psim"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -218,6 +218,17 @@ def runCase (ws : List String) : Option Bool :=
     let rr := ",".intercalate (r.val.map (fun x => toString x.val))
     pure (st ++ ":" ++ toString pc.val ++ ":" ++ toString g.val ++ ":" ++ (if c then "1" else "0") ++
       ":" ++ rr ++ ":" ++ ",".intercalate probes == out)
+  | ["psim", bh, i, gas, ah, out] => do
+    let b ← codeOf bh
+    let a ← codeOf ah
+    let i ← usize i
+    let gas : U64 := ⟨BitVec.ofNat 64 (← gas.toNat?)⟩
+    let ((u, o), _) ← okVal (jam_pvm.psi_m.psi_m jam_pvm.psi_h.NullHost.Insts.Jam_pvmPsi_hHost b i gas a ())
+    let os := match o with
+      | .Oog => "O" | .Panic => "P"
+      | .Ok v => "K" ++ (if v.val.isEmpty then "-" else String.join (v.val.map fun x =>
+          let s := (Nat.toDigits 16 x.val).asString; if s.length < 2 then "0" ++ s else s))
+    pure (toString u.val ++ ":" ++ os == out)
   | _ => none
 
 end DiffTest.JamPvm

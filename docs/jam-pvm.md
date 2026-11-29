@@ -61,6 +61,8 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::control::follows_terminator` | `PVM.Program.followsTerminator` | `Refines.JamPvm.follows_terminator_spec` |
 | `jam_pvm::control::is_block_start`, `is_block_start_int` | `PVM.Program.isBlockStart`, `isBlockStartInt` ($\varpi$) | `Refines.JamPvm.is_block_start_spec`, `is_block_start_int_spec` |
 | `jam_pvm::control::block_start_of` | `PVM.Program.blockStartOf` ($\mathfrak{L}$) | `Refines.JamPvm.block_start_of_spec` |
+| `jam_pvm::psi_m::psi_m` | `PVM.psiM` (Ψ_M, GP §A.8): gas used, output, handler state | `Refines.JamPvm.psi_m_spec` (witnesses `psi_m_null`, `psi_m_panic`) |
+| `jam_pvm::psi_m::range_readable` | `PVM.Memory.rangeReadable` | `Refines.JamPvm.range_readable_spec` |
 | `jam_pvm::exec::psi` | `PVM.psi` (Ψ, GP §A.1): status, index, gas, flag, registers, memory | `Refines.JamPvm.psi_spec` |
 | `jam_pvm::exec::run` | `PVM.psi` over a parsed program with 𝔳_blob | `Refines.JamPvm.run_spec` |
 | `jam_pvm::exec::step` | `PVM.Program.step` (Ψ₁, GP eqs. (A.7)–(A.10)) | `Refines.JamPvm.step_spec` |
@@ -156,6 +158,40 @@ unreachable and covered only by the proofs:
 | `after_decode`: the start-slot guard → `true`, `> 0` → `>= 0` (2) | no program found where more than 5 entries are ready in one cycle (3,000 random blocks searched against jam-lean's model with the check removed); covered by `transition_spec` |
 | `block_cost_opt`: `c < 1` → `c <= 1` | equivalent: both give 1 for c ≤ 1 |
 | `block_cost_opt`: `c < 1` → `c == 1` | differs only when the simulation ends by cycle 3, which no block found does (the least seen is 4); covered by `block_cost_opt_spec` |
+
+**Argument invocation $\Psi_M$** (`psi_m.rs`; GP v0.8.1 §A.8, jam-lean's `PVM.psiM`).
+
+- **What it proves.** `Refines.JamPvm.psi_m_spec` concerns `psi_m(b, i, gas, a, host)`. It runs:
+  - $Y$, standard program initialization (`blob::standard_init`, `Refines.JamPvmInit.standard_init_spec`);
+  - $\Psi_H$ (`psi_h::psi_h`, `psi_h_spec`);
+  - $R$, which extracts the result.
+
+  The function returns without panicking, so it terminates. Its gas used, output (bridged by `Bridge.Pvm.invOutputOf`) and final handler state equal jam-lean's `psiM`.
+- **Hypotheses.** Only these:
+  - `h64`;
+  - $\Psi_H$'s handler parameters `hf : f.GasNonIncreasing` and `hhost : HostRefines inst f`.
+
+  `MemInv` comes from `standard_init_spec`. `hc`, `hi` and `hlen` are discharged inside `psi_spec`.
+- **$R$ (GP v0.8.1 §A.8).**
+  - $u = \varrho - \varrho'$.
+  - On $\infty$ the output is $\infty$.
+  - On $\blacksquare$ the output is $\mu'[\varphi'_7 \dots+\varphi'_8]$ if $\mathbb{N}_{\varphi'_7 \dots+\varphi'_8} \subseteq \mathbb{V}_{\mu'}$, and **the empty blob otherwise**. This is the paper's definition, not an error path: an unreadable output range halts with an empty result, not ☇.
+  - On every other exit the output is ☇.
+  - If $Y$ fails, the result is $(0, \text{☇})$.
+- **Range check.** `range_readable` checks the range page by page (`range_readable_spec`, against `Memory.rangeReadable`).
+- **Witnesses.** `psi_m_null` and `psi_m_panic` apply the theorem to `NullHost` and `PanicHost`.
+- **What it does not prove.** Any concrete host function ($\Omega_\ast$); refine or accumulate semantics.
+- **Tests.**
+  - Cargo tests cover:
+    - an invalid blob;
+    - ∎ returning the arguments;
+    - ∎ with an unreadable range, and ∎ with n = 0;
+    - ∞;
+    - ☇;
+    - arguments longer than $\mathsf{Z}_I$;
+    - a host call that changes the output length.
+  - Difftest `psim` runs with `NullHost` on standard blobs around the Ψ test blobs: random metadata, data sections, heap and stack, sometimes corrupted.
+- **Mutation testing** (`cargo mutants -f crates/jam-pvm/src/psi_m.rs`): 35 mutants, 31 caught, 2 unviable, 1 timeout (`k += 1` → `k *= 1` loops forever), 1 missed, which is equivalent: `a > 2^32` → `a >= 2^32` in `range_readable`. At `a = 2^32` the second clause `n > 2^32 - a = 0` already rejects every `n ≥ 1`, and `n = 0` returns earlier. The first run left 10 survivors in `range_readable`, all caught only by `range_readable_spec`; the `range_readable` tests now kill them.
 
 **Host calls $\Psi_H$** (`psi_h.rs`; GP v0.8.1 §A.6, jam-lean's `PVM.psiHStar`, `PVM.psiH`).
 
