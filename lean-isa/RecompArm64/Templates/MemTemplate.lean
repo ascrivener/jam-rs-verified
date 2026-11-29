@@ -29,7 +29,7 @@ theorem permCode_length (acc : Acc) (δ : Nat) :
 
 theorem callCode_length (near : Bool) (x y : BitVec 64) :
     (callCode near x y).length = (callCode near 0 0).length := by
-  cases near <;> simp [callCode, movConst]
+  cases near <;> simp [callCode, farJump]
 
 theorem add4_one (a : BitVec 64) (j : Nat) :
     a + BitVec.ofNat 64 (4 * j) + 4#64 = a + BitVec.ofNat 64 (4 * (j + 1)) := by
@@ -176,9 +176,10 @@ theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
   set mC := (callCode near (callAt base acc) (E acc.n acc.w)).length with hmC
   set s3 := target.isa.run mC s2 with hs3
   have hF3 : Frame sx s3 := T2.frame.trans S3.frame
-  have k3 : ∀ r : BitVec 5, (r.toNat < 13 ∨ (16 < r.toNat ∧ r.toNat < 30)) →
+  have k3 : ∀ r : BitVec 5, (r.toNat < 13 ∨ (17 < r.toNat ∧ r.toNat < 30)) →
       read_gpr 64 r s3 = read_gpr 64 r sx := fun r hr => by
-    rw [K3 r (fun e => by subst e; simp at hr) (fun e => by subst e; simp [linkReg] at hr)]
+    rw [K3 r (fun e => by subst e; simp at hr) (fun e => by subst e; simp at hr)
+      (fun e => by subst e; simp [linkReg] at hr)]
     exact T2.keep r (by omega)
   have hfix3 : Fixed target L s3 := fixed_frame hF3 (fun r h1 h2 => k3 r (.inr ⟨by omega, by omega⟩)) hfix
   have hregs3 : RegsRel target s3 φ := fun k => (k3 _ (.inl (regMap_lt k))).trans (hregs k)
@@ -188,9 +189,9 @@ theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
   -- (4) the slow path
   obtain ⟨m, hm0, seg3, hres⟩ := hslow acc.n acc.w hn s3 (acc.addr φ % 2 ^ 32) i gas φ μ
     (storeVal acc φ) _ ha hi P3 hfix3 hregs3 hmem3 hgas3
-    (by rw [K3 _ (by decide) (by decide)]; exact X13')
-    (by rw [K3 _ (by decide) (by decide)]; exact X14')
-    (fun hw => by rw [K3 _ (by decide) (by decide)]; exact X15' hw) L3
+    (by rw [K3 _ (by decide) (by decide) (by decide)]; exact X13')
+    (by rw [K3 _ (by decide) (by decide) (by decide)]; exact X14')
+    (fun hw => by rw [K3 _ (by decide) (by decide) (by decide)]; exact X15' hw) L3
   -- the template part up to the stub
   have segA : Segment target L sx ((2 + (argCode acc).length) + mC) := by
     refine (seg_straight T2.straight fun k hk => ?_).trans ?_
@@ -290,7 +291,7 @@ theorem fast_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
   rw [← hs1] at D
   have hsl : slowLen near acc + 1 < 2 ^ 24 := by
     unfold slowLen; have := callCode_length near 0 0
-    cases near <;> simp [callCode, movConst, argCode, fixCode] <;>
+    cases near <;> simp [callCode, farJump, argCode, fixCode] <;>
       rcases acc.kind with ⟨_, _ | _⟩ | _ | _ <;> simp
   have hs2 : stepi (stepi s) = write_pc (here + 4#64 + BitVec.ofNat 64 (4 * (slowLen near acc + 1)))
       (stepi s) := by

@@ -111,11 +111,18 @@ def accessInst (acc : Acc) : ArmInst :=
   | .storeReg a => ldstReg (sizeOf acc.n) 0#2 (regMap a) memBaseReg (X 13)
   | .storeImm _ => ldstReg (sizeOf acc.n) 0#2 (X 15) memBaseReg (X 13)
 
-/-- The call to the slow path from `here` to `t`: `BL` for near code, else `ADR X30` and a long
-    jump through X16. -/
+/-- The position-independent far jump from `here` to `t` through X16 and X17 (the encoder's
+    `jump_far`): `ADR X16, #0 ; MOVZ/MOVK X17, #(t − here) ; ADD X16, X16, X17 ; BR X16`. -/
+def farJump (here t : BitVec 64) : List ArmInst :=
+  [adr (X 16) 0#21, movz (X 17) 0 (chunk (t - here) 0), movk (X 17) 1 (chunk (t - here) 1),
+   movk (X 17) 2 (chunk (t - here) 2), movk (X 17) 3 (chunk (t - here) 3),
+   addReg (X 16) (X 16) (X 17), brReg (X 16)]
+
+/-- The call to the slow path from `here` to `t`: `BL` for near code, else `ADR X30` (the return
+    address, 8 instructions on) and the far jump. -/
 def callCode (near : Bool) (here t : BitVec 64) : List ArmInst :=
   if near then [blImm (bField (t - here))]
-  else [adr linkReg (BitVec.ofNat 21 24)] ++ movConst (X 16) t ++ [retReg (X 16)]
+  else [adr linkReg (BitVec.ofNat 21 32)] ++ farJump (here + 4#64) t
 
 /-- Before the call: a register store's value into X15. -/
 def argCode (acc : Acc) : List ArmInst :=

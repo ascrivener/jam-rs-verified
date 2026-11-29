@@ -86,6 +86,16 @@ theorem goto_long (s : ArmState) (here t : BitVec 64) (hpc : read_pc s = here)
 
 /-! ## Builders -/
 
+/-- `BR Xn`. -/
+def brReg (n : BitVec 5) : ArmInst :=
+  .BR (.Uncond_branch_reg { opc := 0b0000#4, op2 := 0b11111#5, op3 := 0#6, Rn := n, op4 := 0#5 })
+
+theorem exec_brReg (s : ArmState) (n : BitVec 5) :
+    exec_inst (brReg n) s = write_pc (read_gpr 64 n s) s := by
+  simp only [brReg, exec_inst, BR.exec_uncond_branch_reg]
+  simp
+
+
 /-- `ADD Wd, Wn, Wm` (32-bit, shifted register, LSL #0): `Xd := zeroExtend (Wn + Wm)`. -/
 def addRegW (d n m : BitVec 5) : ArmInst :=
   .DPR (.Add_sub_shifted_reg

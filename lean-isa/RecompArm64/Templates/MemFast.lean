@@ -609,34 +609,96 @@ theorem call_block (near : Bool) {s : ArmState} {here t : BitVec 64} (hpc : read
     let m := (callCode near here t).length
     Straight s here m (target.isa.run m s) ∧ read_pc (target.isa.run m s) = t ∧
       read_gpr 64 linkReg (target.isa.run m s) = here + BitVec.ofNat 64 (4 * m) ∧
-      ∀ r, r ≠ X 16 → r ≠ linkReg → read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s := by
+      ∀ r, r ≠ X 16 → r ≠ X 17 → r ≠ linkReg →
+        read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s := by
   intro m
   cases near
-  · -- ADR X30, #24; movConst X16, t; RET X16
-    have hm : m = 6 := rfl
-    have hc : callCode false here t = [adr linkReg (BitVec.ofNat 21 24)] ++
-        (movConst (X 16) t ++ [retReg (X 16)]) := rfl
-    rw [hc] at hasm
+  · -- ADR X30, #32; then the far jump
+    have hm : m = 8 := rfl
+    rw [show callCode false here t = adr linkReg (BitVec.ofNat 21 32) :: farJump (here + 4#64) t
+      from rfl] at hasm
+    set d := t - (here + 4#64) with hd
+    -- 1: X30 := here + 32
     have hs1 : stepi s = write_pc (read_pc s + 4#64)
-        (write_gpr 64 linkReg (read_pc s + (BitVec.ofNat 21 24).signExtend 64) s) := by
+        (write_gpr 64 linkReg (read_pc s + (BitVec.ofNat 21 32).signExtend 64) s) := by
       rw [step_asm hasm hpc herr]; exact exec_adr s _ _ (by decide)
-    have hF1 : Frame s (stepi s) := hs1 ▸ frame_pc_gpr _ _ _
-    have hpc1 : read_pc (stepi s) = here + 4#64 := by rw [hs1, read_pc_write_pc, hpc]
-    have hasm2 : AsmAt (stepi s) (here + 4#64) (movConst (X 16) t ++ [retReg (X 16)]) := by
-      have := hasm.append_right; simp only [List.length_singleton] at this
-      exact AsmAt.of_frame hF1 this
-    obtain ⟨S, P, K⟩ := goto_long (stepi s) (here + 4#64) t hpc1 (hF1.2.2.trans herr) hasm2
-    have hrun : target.isa.run m s = target.isa.run 5 (stepi s) := by rw [hm]; rfl
-    have S1 : Straight s here 1 (stepi s) :=
-      (Straight.zero hpc).snoc (by simp [hpc]) hF1
+    have e32 : (BitVec.ofNat 21 32).signExtend 64 = BitVec.ofNat 64 32 := by decide
+    rw [e32, hpc] at hs1
+    have F1 : Frame s (stepi s) := hs1 ▸ frame_pc_gpr _ _ _
+    have S1 : Straight s here 1 (stepi s) := (Straight.zero hpc).snoc (by simp [hpc]) F1
+    have p1 : read_pc (stepi s) = here + 4#64 := by rw [hs1, read_pc_write_pc]
+    have g1 : ∀ r, read_gpr 64 r (stepi s) = if r = linkReg then here + BitVec.ofNat 64 32
+        else read_gpr 64 r s := fun r => by rw [hs1, read_gpr_write_pc, read_gpr_write_gpr]
+    have hasmF : AsmAt s (here + 4#64) (farJump (here + 4#64) t) := hasm.tail
+    -- 2–8: the far jump, from stepi s
+    have herr1 : read_err (stepi s) = StateError.None := F1.2.2.trans herr
+    have hasm2 : AsmAt (stepi s) (here + 4#64) (farJump (here + 4#64) t) := AsmAt.of_frame F1 hasmF
+    have hlF : (farJump (here + 4#64) t).length = 7 := rfl
+    -- ADR X16, #0
+    have hw2 : RegWrite (stepi s) (exec_inst (adr (X 16) 0#21) (stepi s)) (X 16) (here + 4#64) := by
+      rw [exec_adr _ _ _ (by decide), p1]
+      have := regWrite_gpr_pc (stepi s) (X 16) (here + 4#64 + (0#21 : BitVec 21).signExtend 64)
+      rw [read_pc_write_gpr, p1] at this
+      simpa using this
+    have T0 : Straight (stepi s) (here + 4#64) 0 (stepi s) := Straight.zero p1
+    have step2 := T0.next hasm2 (by rw [hlF]; omega) herr1 (by simp [p1])
+    rw [show (farJump (here + 4#64) t)[0] = adr (X 16) 0#21 from rfl] at step2
+    rw [← step2] at hw2
+    have T1 := T0.snoc (by simp [p1]) hw2.1
+    -- MOVZ / MOVK X17
+    have mov : ∀ (k : Nat) (x : ArmInst) (s' : ArmState) (v : BitVec 64),
+        Straight (stepi s) (here + 4#64) k s' → k < 7 → (farJump (here + 4#64) t)[k]? = some x →
+        read_pc s' = here + 4#64 + BitVec.ofNat 64 (4 * k) →
+        RegWrite s' (exec_inst x s') (X 17) v →
+        Straight (stepi s) (here + 4#64) (k + 1) (stepi s') ∧
+          read_pc (stepi s') = here + 4#64 + BitVec.ofNat 64 (4 * (k + 1)) ∧
+          ∀ r, read_gpr 64 r (stepi s') = if r = X 17 then v else read_gpr 64 r s' := by
+      intro k x s' v Sk hk hx hp hw
+      have hxk : (farJump (here + 4#64) t)[k]'(by rw [hlF]; omega) = x := by
+        rw [List.getElem?_eq_some_iff] at hx; obtain ⟨_, hx⟩ := hx; exact hx
+      have hs' := Sk.next hasm2 (by rw [hlF]; omega) herr1 hp
+      rw [hxk] at hs'
+      rw [← hs'] at hw
+      exact ⟨Sk.snoc hp hw.1, by rw [hw.2.1, hp, pc4], hw.2.2⟩
+    have hr17 : X 17 ≠ 31#5 := by decide
+    obtain ⟨T2, P2, G2⟩ := mov 1 _ _ _ T1 (by omega) rfl (by rw [hw2.2.1, p1]; try simp)
+      (regWrite_movz _ hr17 0 (chunk d 0))
+    obtain ⟨T3, P3, G3⟩ := mov 2 _ _ _ T2 (by omega) rfl P2 (regWrite_movk _ hr17 1 (chunk d 1))
+    obtain ⟨T4, P4, G4⟩ := mov 3 _ _ _ T3 (by omega) rfl P3 (regWrite_movk _ hr17 2 (chunk d 2))
+    obtain ⟨T5, P5, G5⟩ := mov 4 _ _ _ T4 (by omega) rfl P4 (regWrite_movk _ hr17 3 (chunk d 3))
+    set s5 := stepi (stepi (stepi (stepi (stepi (stepi s)))))
+    have v17 : read_gpr 64 (X 17) s5 = d := by
+      rw [G5, if_pos rfl, G4, if_pos rfl, G3, if_pos rfl, G2, if_pos rfl]
+      simp only [chunk, BitVec.toNat_ofNat]
+      have := partInstall4 d
+      simpa using this
+    -- ADD X16, X16, X17
+    have hs6 := T5.next hasm2 (by rw [hlF]; omega) herr1 P5
+    rw [show (farJump (here + 4#64) t)[5] = addReg (X 16) (X 16) (X 17) from rfl,
+      exec_addReg _ _ _ _ (by decide) (by decide) (by decide)] at hs6
+    have v16 : read_gpr 64 (X 16) s5 = here + 4#64 := by
+      rw [G5, if_neg (by decide), G4, if_neg (by decide), G3, if_neg (by decide), G2,
+        if_neg (by decide), hw2.2.2, if_pos rfl]
+    rw [v16, v17, hd, BitVec.add_comm, BitVec.sub_add_cancel] at hs6
+    have T6 := T5.snoc P5 (hs6 ▸ regStep_frame _ _ _)
+    have P6 : read_pc (stepi s5) = here + 4#64 + BitVec.ofNat 64 (4 * 6) := by
+      rw [hs6, regStep_pc, P5, pc4]
+    -- BR X16
+    have hs7 := T6.next hasm2 (by rw [hlF]; omega) herr1 P6
+    rw [show (farJump (here + 4#64) t)[6] = brReg (X 16) from rfl, exec_brReg] at hs7
+    have T7 := T6.snoc P6 (hs7 ▸ Frame.write_pc _ _)
+    have hrun : target.isa.run m s = stepi (stepi s5) := by rw [hm]; rfl
     rw [hrun]
-    refine ⟨?_, P, ?_, fun r h16 h30 => ?_⟩
-    · have := S1.append (show Straight (stepi s) (here + BitVec.ofNat 64 (4 * 1)) 5 _ by simpa using S)
+    have gF : ∀ r, r ≠ X 16 → r ≠ X 17 → read_gpr 64 r (stepi (stepi s5)) = read_gpr 64 r (stepi s) :=
+      fun r h16 h17 => by
+        rw [hs7, read_gpr_write_pc, hs6, regStep_gpr, if_neg h16, G5, if_neg h17, G4, if_neg h17,
+          G3, if_neg h17, G2, if_neg h17, hw2.2.2, if_neg h16]
+    refine ⟨?_, ?_, ?_, fun r h16 h17 h30 => ?_⟩
+    · have := S1.append (show Straight (stepi s) (here + BitVec.ofNat 64 (4 * 1)) 7 _ by simpa using T7)
       rw [hm]; exact this
-    · rw [K _ (by decide), hs1, read_gpr_write_pc, read_gpr_write_gpr, if_pos rfl, hpc, hm]
-      have : (BitVec.ofNat 21 24).signExtend 64 = BitVec.ofNat 64 24 := by decide
-      rw [this]
-    · rw [K r h16, hs1, read_gpr_write_pc, read_gpr_write_gpr, if_neg h30]
+    · rw [hs7, read_pc_write_pc, hs6, regStep_gpr, if_pos rfl]
+    · rw [gF _ (by decide) (by decide), g1, if_pos rfl, hm]
+    · rw [gF r h16 h17, g1, if_neg h30]
   · -- BL
     have hm : m = 1 := rfl
     have hc : callCode true here t = [blImm (bField (t - here))] := rfl
@@ -649,7 +711,7 @@ theorem call_block (near : Bool) {s : ArmState} {here t : BitVec 64} (hpc : read
     rw [hfit', hpc] at hs
     have hrun : target.isa.run m s = stepi s := by rw [hm]; rfl
     rw [hrun]
-    refine ⟨?_, ?_, ?_, fun r h16 h30 => ?_⟩
+    refine ⟨?_, ?_, ?_, fun r h16 _ h30 => ?_⟩
     · have := (Straight.zero hpc).snoc (by simp [hpc]) (hs ▸ frame_pc_gpr _ _ _)
       rw [hm]; exact this
     · rw [hs, read_pc_write_pc, BitVec.add_comm]; exact BitVec.sub_add_cancel t here
