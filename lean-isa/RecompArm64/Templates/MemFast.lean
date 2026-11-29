@@ -230,4 +230,102 @@ theorem addr_block (acc : Acc) {s : ArmState} {a : BitVec 64} (hpc : read_pc s =
   refine ⟨T, A2, fun v hv => ?_⟩
   rw [K2 _ (by decide) (by decide)]; exact V1 v hv
 
+/-! ## Block 2: one page, no wrap -/
+
+/-- A word offset `δ < 2^18` encoded in imm19 is `4δ` bytes. -/
+theorem imm19_off (δ : Nat) (h : δ < 2 ^ 18) :
+    BitVec.signExtend 64 (BitVec.ofNat 19 δ ++ 0b00#2) = BitVec.ofNat 64 (4 * δ) := by
+  rw [BitVec.signExtend_eq_setWidth_of_msb_false]
+  · apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_append, Nat.shiftLeft_eq]; omega
+  · rw [BitVec.msb_eq_decide]; simp [BitVec.toNat_append, Nat.shiftLeft_eq]; omega
+
+theorem nat_xor_eq_zero {x y : Nat} (h : x ^^^ y = 0) : x = y := by
+  apply Nat.eq_of_testBit_eq; intro i
+  have := congrArg (fun z => Nat.testBit z i) h
+  simp only [Nat.testBit_xor, Nat.zero_testBit] at this
+  cases hx : x.testBit i <;> cases hy : y.testBit i <;> simp_all
+
+/-- `(a + k) ⊕ a < 4096` iff the octets `a` and `a + k` are on one page. -/
+theorem xor_lt_page (a k : Nat) : ((a + k) ^^^ a) < 4096 ↔ a % 4096 + k < 4096 := by
+  have h : ((a + k) ^^^ a) / 2 ^ 12 = (a + k) / 2 ^ 12 ^^^ a / 2 ^ 12 := Nat.xor_div_two_pow
+  constructor
+  · intro hx
+    have : (a + k) / 2 ^ 12 ^^^ a / 2 ^ 12 = 0 := by rw [← h]; omega
+    have := nat_xor_eq_zero this
+    omega
+  · intro hk
+    have e : (a + k) / 2 ^ 12 = a / 2 ^ 12 := by omega
+    have : ((a + k) ^^^ a) / 2 ^ 12 = 0 := by rw [h, e, Nat.xor_self]
+    omega
+
+theorem flagWrite_c {s s' : ArmState} {p : PState} (h : FlagWrite s s' p) : read_flag .C s' = p.c :=
+  h.2.2.2.2.2.1
+
+/-- The page check of an access of `n > 1` octets at `a < 2^32` (X13 = a). If the access stays on
+    one page it falls through; otherwise it branches to `here + 4·3 + 4δ`. -/
+theorem check_block (acc : Acc) (hn1 : acc.n ≠ 1) (hn : acc.n ≤ 8) (δ : Nat) (hδ : δ < 2 ^ 18)
+    {s : ArmState} {here : BitVec 64} (hpc : read_pc s = here) (herr : read_err s = StateError.None)
+    (hasm : AsmAt s here (checkCode acc δ)) {a : Nat} (ha : a < 2 ^ 32)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a) :
+    Straight s here 4 (target.isa.run 4 s) ∧ KeepsNonScratch s (target.isa.run 4 s) ∧
+      Frame s (target.isa.run 4 s) ∧
+      read_gpr 64 (X 13) (target.isa.run 4 s) = BitVec.ofNat 64 a ∧
+      read_pc (target.isa.run 4 s) =
+        if a % 4096 + (acc.n - 1) < 4096 then here + BitVec.ofNat 64 (4 * 4)
+        else here + BitVec.ofNat 64 (4 * 3) + BitVec.ofNat 64 (4 * δ) := by
+  have hc : checkCode acc δ = [addImm (X 14) (X 13) (BitVec.ofNat 12 (acc.n - 1)),
+      logReg 2#2 0#1 (X 14) (X 14) (X 13), cmpImm (X 14) 1#12 1#1,
+      bCond 0b0010#4 (BitVec.ofNat 19 δ)] := by simp [checkCode, hn1]
+  rw [hc] at hasm
+  -- X14 := a + (n - 1)
+  have hw1 := regWrite_regStep s (X 14) (read_gpr 64 (X 13) s + (BitVec.ofNat 12 (acc.n - 1)).setWidth 64)
+  rw [← exec_addImm _ _ _ _ (by decide)] at hw1
+  obtain ⟨T1, G1, O1⟩ := (Track.start hpc).scratch hasm (by simp) herr (r := X 14) (by decide)
+    (by simpa using hw1)
+  have v1 : read_gpr 64 (X 14) (stepi s) = BitVec.ofNat 64 (a + (acc.n - 1)) := by
+    rw [G1, h13]; apply BitVec.eq_of_toNat_eq; simp; omega
+  -- X14 := (a + n − 1) ⊕ a
+  have hw2 := exec_logReg (stepi s) 2#2 0#1 (X 14) (X 14) (X 13) (by decide) (by decide) (by decide)
+    (by decide) (by decide)
+  obtain ⟨T2, G2, O2⟩ := T1.scratch hasm (by simp) herr (r := X 14) (by decide) (by simpa using hw2)
+  have v2 : read_gpr 64 (X 14) (stepi (stepi s)) = BitVec.ofNat 64 ((a + (acc.n - 1)) ^^^ a) := by
+    rw [G2, v1, O1 _ (by decide), h13]
+    simp only [DPR.decode_op, DPR.exec_logical_shifted_reg_op]
+    have hx : (a + (acc.n - 1)) ^^^ a < 2 ^ 64 :=
+      lt_trans (Nat.xor_lt_two_pow (n := 33) (by omega) (by omega)) (by decide)
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_xor, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega : a + (acc.n - 1) < 2 ^ 64), Nat.mod_eq_of_lt (by omega : a < 2 ^ 64),
+      Nat.mod_eq_of_lt hx]
+  -- CMP X14, #4096
+  obtain ⟨T3, G3, F3⟩ := T2.flag hasm (by simp) herr (by simpa using exec_cmpImm (stepi (stepi s)) (X 14) 1#12 1#1)
+  have hC : read_flag .C (stepi (stepi (stepi s))) =
+      if ((a + (acc.n - 1)) ^^^ a) < 4096 then 0#1 else 1#1 := by
+    rw [flagWrite_c F3, v2]
+    have : (18446744073709547519#64 : BitVec 64) = ~~~(4096#64) := by decide
+    rw [this, cmp_c]
+    have hx : ((a + (acc.n - 1)) ^^^ a) < 2 ^ 64 :=
+      lt_trans (Nat.xor_lt_two_pow (n := 33) (by omega) (by omega)) (by decide)
+    simp only [BitVec.ult, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt hx]
+    simp
+  -- B.HS
+  have hx4 := exec_bCond (stepi (stepi (stepi s))) 0b0010#4 (BitVec.ofNat 19 δ)
+  rw [cond_cs, hC, imm19_off δ hδ] at hx4
+  have hrun : target.isa.run 4 s = stepi (stepi (stepi (stepi s))) := rfl
+  rw [hrun]
+  have key := xor_lt_page a (acc.n - 1)
+  by_cases hp : a % 4096 + (acc.n - 1) < 4096
+  · have hlt : ((a + (acc.n - 1)) ^^^ a) < 4096 := key.mpr hp
+    simp only [hlt, if_true] at hx4
+    obtain ⟨T4, G4⟩ := T3.fall hasm (by simp) herr (by simpa using hx4)
+    refine ⟨T4.straight, T4.keep, T4.frame, by rw [G4, G3, O2 _ (by decide), O1 _ (by decide), h13], ?_⟩
+    rw [if_pos hp, T4.pc]
+  · have hge : ¬ ((a + (acc.n - 1)) ^^^ a) < 4096 := fun h => hp (key.mp h)
+    simp only [hge, if_false] at hx4
+    obtain ⟨S4, P4, G4, F4⟩ := T3.jump hasm (by simp) herr (by simpa using hx4)
+    refine ⟨S4, fun q hq => (G4 q).trans (T3.keep q hq), S4.frame,
+      by rw [G4, G3, O2 _ (by decide), O1 _ (by decide), h13], ?_⟩
+    rw [if_neg hp, P4, T3.pc]
+
 end Recomp.Arm64.Mem
