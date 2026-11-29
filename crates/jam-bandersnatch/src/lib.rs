@@ -17,9 +17,5 @@ pub mod h2c;
 pub mod thin;
 pub mod transcript;
 
-/// SHA-512 (FIPS 180-4), taken as a parameter. The theorems hold for any implementation whose
-/// output equals jam-lean's `JAM.Sha512.hash`.
-pub trait Sha512 {
-    /// The 64-octet SHA-512 digest of `m`.
-    fn sha512(m: &[u8]) -> [u8; 64];
-}
+/// SHA-512, taken as a parameter (declared in `jam-crypto-field`, shared with Ed25519).
+pub use jam_crypto_field::Sha512;
