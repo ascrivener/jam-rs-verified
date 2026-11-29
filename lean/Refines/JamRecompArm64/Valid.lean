@@ -171,4 +171,94 @@ theorem LayOK.chg_at (h : LayOK prog lay near) (Sb : List (BitVec 8)) (hSb : Sb.
       Nat.add_sub_cancel_left]
     exact flatMap_range_drop_take (fun k => bytesOf (CB prog lay near stubsR k)) hj
 
+
+/-! ## Entries -/
+
+theorem abs_inj (b : Bases) {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : abs b x = abs b y) :
+    x = y := by
+  have := congrArg (fun a => (a - b.codeBase).toNat) h
+  simp only [abs_sub b x hx, abs_sub b y hy] at this; exact this
+
+theorem ELof_getD (k : Nat) : (ELof prog near).getD k panicOff =
+    if k < prog.code.length ∧ (programOf prog).vInst k then offL prog near tStart k else panicOff := by
+  unfold ELof entL
+  by_cases hk : k < prog.code.length
+  · simp [hk, List.getD_eq_getElem?_getD]
+  · simp [hk, List.getD_eq_getElem?_getD]
+
+theorem ECof_getD (k : Nat) : (ECof prog near).getD k panicOff =
+    if k < prog.code.length ∧ (programOf prog).vInst k then
+      offC prog (TTof prog near) (chSize near) k else panicOff := by
+  unfold ECof entC
+  by_cases hk : k < prog.code.length
+  · simp [hk, List.getD_eq_getElem?_getD]
+  · simp [hk, List.getD_eq_getElem?_getD]
+
+theorem entryVal_eq (ch : Bool) (k : Nat) :
+    entryVal (ELof prog near) (ECof prog near) ch k panicOff =
+      if ch then (ELof prog near).getD k panicOff else (ECof prog near).getD k panicOff := by
+  unfold entryVal
+  have h1 : (ELof prog near).length = prog.code.length := by simp [ELof]
+  have h2 : (ECof prog near).length = prog.code.length := by simp [ECof]
+  by_cases hk : k < prog.code.length
+  · cases ch <;> simp [h1, hk, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem,
+      show k < (ECof prog near).length by omega]
+  · cases ch <;> simp [h1, hk, List.getD_eq_getElem?_getD, List.getElem?_eq_none,
+      show (ECof prog near).length ≤ k by omega, show (ELof prog near).length ≤ k by omega]
+
+
+/-! ## Order and alignment of the offsets -/
+
+theorem rins_of_vInst (hU : Usize.max = 2 ^ 64 - 1) (hn : prog.code.length ≤ 2 ^ 25) {j : Nat}
+    (hj : j < prog.code.length) (hv : (programOf prog).vInst j = true) :
+    ∃ r, rins prog j = some r := by
+  have hjv : (⟨BitVec.ofNat _ j⟩ : Usize).val = j := by
+    simp [UScalar.val]; apply Nat.mod_eq_of_lt
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> omega
+  obtain ⟨o, -, r, -, hr⟩ := spec_eq_ok (decode_valid prog ⟨BitVec.ofNat _ j⟩ (by rw [hjv]; exact hv))
+  exact ⟨r, by rw [← hjv]; exact hr⟩
+
+theorem stepL_pos (hU : Usize.max = 2 ^ 64 - 1) (hn : prog.code.length ≤ 2 ^ 25) {j : Nat}
+    (hj : j < prog.code.length) (hv : (programOf prog).vInst j = true) :
+    4 ≤ stepL prog near j := by
+  obtain ⟨r, hr⟩ := rins_of_vInst hU hn hj hv
+  obtain ⟨n, hn', -⟩ := len_ok r near
+  have := len_pos r near n hn'
+  simp [stepL, hv, tlen, hr, hn', okOr_ok]; omega
+
+theorem stepL_dvd (j : Nat) : stepL prog near j % 4 = 0 := by
+  unfold stepL; split <;> omega
+
+theorem chSize_pos (near : Bool) : 4 ≤ chSize near ∧ chSize near % 4 = 0 := by
+  obtain ⟨c, hc, -⟩ := charge_len_ok' near
+  have := charge_len_pos near c hc
+  simp only [chSize, hc, okOr_ok]; omega
+
+theorem offL_dvd (j : Nat) : offL prog near tStart j % 4 = 0 := by
+  induction j with
+  | zero => simp [offL]; exact stubsR_facts.2.2.2.2.1
+  | succ j ih => simp only [offL]; have := stepL_dvd (prog := prog) (near := near) j; omega
+
+theorem offC_dvd (T : Nat) (hT : T % 4 = 0) (j : Nat) : offC prog T (chSize near) j % 4 = 0 := by
+  induction j with
+  | zero => simp [offC, hT]
+  | succ j ih =>
+    simp only [offC]; have := (chSize_pos near).2; split <;> omega
+
+theorem offL_lt (hU : Usize.max = 2 ^ 64 - 1) (hn : prog.code.length ≤ 2 ^ 25) {i j : Nat}
+    (hij : i < j) (hi : i < prog.code.length) (hv : (programOf prog).vInst i = true) :
+    offL prog near tStart i + 4 ≤ offL prog near tStart j := by
+  have h1 := stepL_pos (near := near) hU hn hi hv
+  have h2 := offL_mono prog near tStart (Nat.succ_le_of_lt hij)
+  simp only [offL] at h2; omega
+
+theorem offC_lt {i j : Nat} (T : Nat) (hij : i < j) (hv : (programOf prog).vInst i = true) :
+    offC prog T (chSize near) i + 4 ≤ offC prog T (chSize near) j := by
+  have h1 := (chSize_pos near).1
+  have h2 := offC_mono prog T (chSize near) (Nat.succ_le_of_lt hij)
+  simp only [offC, hv, ite_true] at h2; omega
+
+theorem TT_le_offC (j : Nat) : TTof prog near ≤ offC prog (TTof prog near) (chSize near) j := by
+  have := offC_mono prog (TTof prog near) (chSize near) (Nat.zero_le j); simpa [offC] using this
+
 end Refines.JamRecompArm64.Lay
