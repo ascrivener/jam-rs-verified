@@ -124,7 +124,7 @@ dependencies = [
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
- "blake2",
+ "jam-hash",
 ]
 
 [[package]]

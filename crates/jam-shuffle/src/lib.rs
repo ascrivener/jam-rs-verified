@@ -29,13 +29,11 @@ pub fn shuffle<T: Copy>(mut s: Vec<T>, r: &[u32]) -> Vec<T> {
     out
 }
 
-/// The 256-bit hash $\mathcal{H}$ (Blake2b-256 in the paper), taken as a parameter: cryptography
-/// stays outside the verified code. The theorems about [`seq_from_hash`] and [`shuffle_hash`] hold
-/// for any implementation whose output equals jam-lean's `JAM.Blake2b.hash256`.
-pub trait Hasher {
-    /// $\mathcal{H}(m)$: the 32-octet hash of `m`.
-    fn hash256(m: &[u8]) -> [u8; 32];
-}
+/// The 256-bit hash $\mathcal{H}$ (Blake2b-256 in the paper) is taken as a parameter through
+/// [`jam_hash::Blake2b256`]. The theorems about [`seq_from_hash`] and [`shuffle_hash`] hold for any
+/// implementation whose output equals jam-lean's `JAM.Blake2b.hash256`; the proved
+/// [`jam_hash::Blake2b`] is one.
+pub use jam_hash::Blake2b256;
 
 /// $\mathcal{Q}_l(h)$ (GP eq. F.3): element $i$ is $\mathcal{E}_4^{-1}$ of octets
 /// $4i \bmod 32 \ldots 4i \bmod 32 + 4$ of $\mathcal{H}(h \frown \mathcal{E}_4(\lfloor i/8 \rfloor))$.
@@ -44,7 +42,7 @@ pub trait Hasher {
 /// which cannot overflow.)
 ///
 /// Refines `JAM.Shuffle.seqFromHash l h`.
-pub fn seq_from_hash<H: Hasher>(l: usize, h: &[u8]) -> Vec<u32> {
+pub fn seq_from_hash<H: Blake2b256>(l: usize, h: &[u8]) -> Vec<u32> {
     let mut out: Vec<u32> = Vec::new();
     let mut i = 0;
     while i < l {
@@ -74,7 +72,7 @@ pub fn seq_from_hash<H: Hasher>(l: usize, h: &[u8]) -> Vec<u32> {
 /// $\mathcal{F}(\mathbf{s}, h) = \mathcal{F}(\mathbf{s}, \mathcal{Q}_{|\mathbf{s}|}(h))$ (GP eq. F.3).
 ///
 /// Refines `JAM.Shuffle.shuffleHash s h`.
-pub fn shuffle_hash<T: Copy, H: Hasher>(s: Vec<T>, h: &[u8]) -> Vec<T> {
+pub fn shuffle_hash<T: Copy, H: Blake2b256>(s: Vec<T>, h: &[u8]) -> Vec<T> {
     let r = seq_from_hash::<H>(s.len(), h);
     shuffle(s, &r)
 }
@@ -129,7 +127,7 @@ mod tests {
     /// counter's $\mathcal{E}_4(\lfloor i/8 \rfloor)$) into every four-octet slot of the block, so
     /// element `i` of $\mathcal{Q}_l$ reads back $\lfloor i/8 \rfloor$.
     struct EchoCounter;
-    impl Hasher for EchoCounter {
+    impl Blake2b256 for EchoCounter {
         fn hash256(m: &[u8]) -> [u8; 32] {
             let t = &m[m.len() - 4..];
             let mut b = [0u8; 32];
@@ -156,7 +154,7 @@ mod tests {
     #[test]
     fn seq_message_starts_with_h() {
         struct Head;
-        impl Hasher for Head {
+        impl Blake2b256 for Head {
             fn hash256(m: &[u8]) -> [u8; 32] {
                 let mut b = [0u8; 32];
                 b[..m.len().min(32)].copy_from_slice(&m[..m.len().min(32)]);
