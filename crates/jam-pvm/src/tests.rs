@@ -86,26 +86,33 @@ mod decode {
     fn three_reg() {
         // add_32 r_A = 1, r_B = 2, r_D = 3
         let r = dec(&[190, 0x21, 0x03], &[true, false, false], 0);
-        assert!(r == Some(Instr::ThreeReg(ThreeRegOp::Add32, 1, 2, 3)));
+        assert!(
+            r == Some(Instr::ThreeReg(
+                ThreeRegOp::Add32,
+                Reg::R1,
+                Reg::R2,
+                Reg::R3
+            ))
+        );
     }
 
     #[test]
     fn register_indices_cap_at_12() {
         let r = dec(&[100, 0xff], &[true, false], 0);
-        assert!(r == Some(Instr::TwoReg(TwoRegOp::MoveReg, 12, 12)));
+        assert!(r == Some(Instr::TwoReg(TwoRegOp::MoveReg, Reg::R12, Reg::R12)));
     }
 
     #[test]
     fn immediates_are_sign_extended() {
         // load_imm r_A = 5, ℓ = 2, l_X = 1, ν_X = X_1(0xff)
         let r = dec(&[51, 0x05, 0xff], &[true, false, false], 0);
-        assert!(r == Some(Instr::RegImm(RegImmOp::LoadImm, 5, u64::MAX)));
+        assert!(r == Some(Instr::RegImm(RegImmOp::LoadImm, Reg::R5, u64::MAX)));
         // load_imm_64 reads 8 octets without sign extension
         let r = dec(&[20, 0x0c, 1, 2, 3, 4, 5, 6, 7, 0x88], &[true; 1], 0);
         assert!(
             r == Some(Instr::RegExtImm(
                 RegExtImmOp::LoadImm64,
-                12,
+                Reg::R12,
                 0x8807_0605_0403_0201
             ))
         );

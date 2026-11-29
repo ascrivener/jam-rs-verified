@@ -36,6 +36,12 @@ def okVal {α} (r : Result α) : Option α :=
 /-- An opcode enumeration's discriminant (its opcode). -/
 def disc {α} [Aeneas.Std.Discriminant α Isize] (o : α) : String := toString (read_discriminant o : Isize).val
 
+/-- A register as its index, via the generated `Reg::index`. -/
+def rg (r : jam_pvm.instr.Reg) : String :=
+  match okVal (jam_pvm.instr.Reg.index r) with
+  | some k => toString k.val
+  | none => "?"
+
 /-- A decoded instruction as `crates/jam-difftest/src/pvm.rs` renders it. -/
 def renderInstr : Option jam_pvm.instr.Instr → String
   | none => "-"
@@ -43,18 +49,18 @@ def renderInstr : Option jam_pvm.instr.Instr → String
     let fs : List String := match ins with
       | .NoArgs o => [disc o]
       | .OneImm o x => [disc o, toString x.val]
-      | .RegExtImm o a x => [disc o, toString a.val, toString x.val]
+      | .RegExtImm o a x => [disc o, rg a, toString x.val]
       | .TwoImm o x y => [disc o, toString x.val, toString y.val]
       | .OneOffset o x => [disc o, toString x.val]
-      | .RegImm o a x => [disc o, toString a.val, toString x.val]
-      | .RegTwoImm o a x y => [disc o, toString a.val, toString x.val, toString y.val]
-      | .RegImmOffset o a x y => [disc o, toString a.val, toString x.val, toString y.val]
-      | .TwoReg o d a => [disc o, toString d.val, toString a.val]
-      | .TwoRegImm o a b x => [disc o, toString a.val, toString b.val, toString x.val]
-      | .TwoRegOffset o a b x => [disc o, toString a.val, toString b.val, toString x.val]
+      | .RegImm o a x => [disc o, rg a, toString x.val]
+      | .RegTwoImm o a x y => [disc o, rg a, toString x.val, toString y.val]
+      | .RegImmOffset o a x y => [disc o, rg a, toString x.val, toString y.val]
+      | .TwoReg o d a => [disc o, rg d, rg a]
+      | .TwoRegImm o a b x => [disc o, rg a, rg b, toString x.val]
+      | .TwoRegOffset o a b x => [disc o, rg a, rg b, toString x.val]
       | .TwoRegTwoImm o a b x y =>
-        [disc o, toString a.val, toString b.val, toString x.val, toString y.val]
-      | .ThreeReg o a b d => [disc o, toString a.val, toString b.val, toString d.val]
+        [disc o, rg a, rg b, toString x.val, toString y.val]
+      | .ThreeReg o a b d => [disc o, rg a, rg b, rg d]
     ",".intercalate fs
 
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
