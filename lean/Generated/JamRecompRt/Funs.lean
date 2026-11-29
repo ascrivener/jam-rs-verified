@@ -26,7 +26,7 @@ noncomputable section
 namespace jam_recomp_rt
 
 /-- [jam_recomp_rt::host_loop::entry]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 32:0-44:1 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 34:0-46:1 -/
 def host_loop.entry
   (pl : place.Placed) (ch : Bool) (i : Std.U64) : Result Std.U64 := do
   if ch
@@ -50,7 +50,7 @@ def host_loop.entry
     else ok pl.panic
 
 /-- [jam_recomp_rt::host_loop::decode_status]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 47:0-56:1 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 49:0-58:1 -/
 def host_loop.decode_status
   (kind : Std.U64) (payload : Std.U64) : Result jam_pvm.exec.Status := do
   match kind with
@@ -62,12 +62,12 @@ def host_loop.decode_status
   | _ => ok jam_pvm.exec.Status.Panic
 
 /-- [jam_recomp_rt::host_loop::call_once]: loop 0:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 73:4-76:5 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 75:4-78:5 -/
 @[rust_loop]
 def host_loop.call_once_loop0
-  (a : Array Std.U64 20#usize) (regs : Array Std.U64 13#usize) (k : Std.Usize)
+  (a : Array Std.U64 22#usize) (regs : Array Std.U64 13#usize) (k : Std.Usize)
   :
-  Result (Array Std.U64 20#usize)
+  Result (Array Std.U64 22#usize)
   := do
   if k < 13#usize
   then
@@ -80,7 +80,7 @@ def host_loop.call_once_loop0
 partial_fixpoint
 
 /-- [jam_recomp_rt::host_loop::call_once]: loop 1:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 80:4-83:5 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 82:4-85:5 -/
 @[rust_loop]
 def host_loop.call_once_loop1
   (ctx : host_loop.Ctx) (regs : Array Std.U64 13#usize) (k : Std.Usize) :
@@ -97,7 +97,7 @@ def host_loop.call_once_loop1
 partial_fixpoint
 
 /-- [jam_recomp_rt::host_loop::call_once]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 59:0-85:1 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 61:0-87:1 -/
 def host_loop.call_once
   {C : Type _} (CallInst : host_loop.Call C) (pl : place.Placed) (c : C)
   (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (i : Std.U64)
@@ -115,7 +115,7 @@ def host_loop.call_once
   let i2 ← host_loop.entry pl ch i
   let a4 ← Array.update a3 18#usize i2
   let s := alloc.vec.Vec.deref pl.djump
-  let (c1, mem1, ctx1) ← CallInst.call c mem { w := a4 } s
+  let (c1, mem1, ctx1) ← CallInst.call c mem { w := a4 } s pl.call
   let (ctx2, regs1) ← host_loop.call_once_loop1 ctx1 regs 0#usize
   let i3 ← Array.index_usize ctx2.w 0#usize
   let i4 ← Array.index_usize ctx2.w 1#usize
@@ -126,7 +126,7 @@ def host_loop.call_once
   ok ((s1, i5, i6, i7 != 0#u64), c1, ctx2, mem1, regs1)
 
 /-- [jam_recomp_rt::host_loop::run]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 90:0-119:1 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 92:0-121:1 -/
 def host_loop.run
   {C : Type _} {H : Type _} (CallInst : host_loop.Call C)
   (jam_pvmpsi_hHostHNativeMemInst : jam_pvm.psi_h.Host H native_mem.NativeMem)
@@ -172,7 +172,7 @@ def host_loop.run
 partial_fixpoint
 
 /-- [jam_recomp_rt::host_loop::psi_h_native]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 126:0-149:1
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 128:0-151:1
     Visibility: public -/
 def host_loop.psi_h_native
   {C : Type _} {H : Type _} (CallInst : host_loop.Call C)
@@ -453,5 +453,103 @@ def place.place
     ok (some
       { entry_l := v, entry_c := v1, djump := v2, panic := i4, call := i5 })
   else ok none
+
+/-- [jam_recomp_rt::place::code_ok]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 112:0-116:1 -/
+def place.code_ok
+  (code_len : Std.U64) (code : Std.U64) (exit : Std.U64) : Result Bool := do
+  let i ← lift (UScalar.cast .U128 code_len)
+  let f ← place.fits code i
+  let i1 ← lift (core.num.U64.wrapping_sub exit code)
+  ok (f && (i1 >= code_len))
+
+/-- [jam_recomp_rt::place::place_code]:
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 126:0-137:1
+    Visibility: public -/
+def place.place_code
+  (m : jam_recomp_arm64.module.Module) (code : Std.U64) (exit : Std.U64) :
+  Result (Option place.Placed)
+  := do
+  let i := alloc.vec.Vec.len m.code
+  let i1 ← lift (UScalar.cast .U64 i)
+  let b ← place.code_ok i1 code exit
+  if b
+  then
+    let s := alloc.vec.Vec.deref m.entry_l
+    let v ← place.relocate code s
+    let s1 := alloc.vec.Vec.deref m.entry_c
+    let v1 ← place.relocate code s1
+    let s2 := alloc.vec.Vec.deref m.djump
+    let v2 ← place.relocate code s2
+    let i2 ← lift (core.num.U64.wrapping_add code m.stubs.panic)
+    let i3 ← lift (core.num.U64.wrapping_add code m.stubs.call)
+    ok (some
+      { entry_l := v, entry_c := v1, djump := v2, panic := i2, call := i3 })
+  else ok none
+
+/-- [jam_recomp_rt::psi_m::psi_m_native]:
+    Source: 'crates/jam-recomp-rt/src/psi_m.rs', lines 31:0-70:1
+    Visibility: public -/
+def psi_m.psi_m_native
+  {R : Type _} {H : Type _} (RuntimeInst : psi_m.Runtime R)
+  (jam_pvmpsi_hHostHNativeMemInst : jam_pvm.psi_h.Host H native_mem.NativeMem)
+  (rt : R) (b : Slice Std.U8) (i : Std.Usize) (gas : Std.U64)
+  (a : Slice Std.U8) (host : H) :
+  Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × R × H)
+  := do
+  let mem ← native_mem.NativeMem.new
+  let (o, mem1) ←
+    jam_pvm.blob.standard_init_into native_mem.NativeMem.Insts.Jam_pvmMemMem b
+      a mem
+  match o with
+  | none => ok ((0#u64, jam_pvm.psi_m.InvOutput.Panic), rt, host)
+  | some t =>
+    let (p, regs) := t
+    let s := alloc.vec.Vec.deref p
+    let m ← jam_recomp_arm64.compile.compile s
+    let s1 := alloc.vec.Vec.deref m.code
+    let ((code, exit), rt1) ← RuntimeInst.install rt s1
+    let o1 ← place.place_code m code exit
+    match o1 with
+    | none => ok ((0#u64, jam_pvm.psi_m.InvOutput.Panic), rt1, host)
+    | some pl =>
+      let a1 := Array.repeat 22#usize 0#u64
+      let s2 := alloc.vec.Vec.deref p
+      let i1 ← lift (UScalar.cast .U64 i)
+      let ((s3, _, g, _), rt2, _, mem2, regs1, host1) ←
+        host_loop.psi_h_native RuntimeInst.host_loopCallInst
+          jam_pvmpsi_hHostHNativeMemInst s2 pl rt1 { w := a1 } mem1 i1 gas
+          false regs host
+      let u ← if gas >= g
+                then gas - g
+                else ok 0#u64
+      match s3 with
+      | jam_pvm.exec.Status.Cont =>
+        ok ((u, jam_pvm.psi_m.InvOutput.Panic), rt2, host1)
+      | jam_pvm.exec.Status.Halt =>
+        let ad ← Array.index_usize regs1 7#usize
+        let n ← Array.index_usize regs1 8#usize
+        let b1 ←
+          jam_pvm.psi_m.range_readable native_mem.NativeMem.Insts.Jam_pvmMemMem
+            mem2 ad n
+        if b1
+        then
+          let i2 ← lift (UScalar.cast .U32 ad)
+          let i3 ← lift (UScalar.cast .Usize n)
+          let out ←
+            jam_pvm.mem.read_n native_mem.NativeMem.Insts.Jam_pvmMemMem mem2 i2
+              i3 (alloc.vec.Vec.new Std.U8)
+          ok ((u, jam_pvm.psi_m.InvOutput.Ok out), rt2, host1)
+        else
+          ok ((u, jam_pvm.psi_m.InvOutput.Ok (alloc.vec.Vec.new Std.U8)), rt2,
+            host1)
+      | jam_pvm.exec.Status.Panic =>
+        ok ((u, jam_pvm.psi_m.InvOutput.Panic), rt2, host1)
+      | jam_pvm.exec.Status.Oog =>
+        ok ((u, jam_pvm.psi_m.InvOutput.Oog), rt2, host1)
+      | jam_pvm.exec.Status.Fault _ =>
+        ok ((u, jam_pvm.psi_m.InvOutput.Panic), rt2, host1)
+      | jam_pvm.exec.Status.Host _ =>
+        ok ((u, jam_pvm.psi_m.InvOutput.Panic), rt2, host1)
 
 end jam_recomp_rt

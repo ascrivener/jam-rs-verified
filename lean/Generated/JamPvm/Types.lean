@@ -550,7 +550,7 @@ structure psi_h.CountingHost where
   calls : Std.U64
 
 /-- [jam_pvm::psi_m::InvOutput]
-    Source: 'crates/jam-pvm/src/psi_m.rs', lines 11:0-18:1
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 12:0-19:1
     Visibility: public -/
 @[discriminant isize]
 inductive psi_m.InvOutput where

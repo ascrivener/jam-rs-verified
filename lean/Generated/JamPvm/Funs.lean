@@ -8342,30 +8342,34 @@ def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 :
 }
 
 /-- [jam_pvm::psi_m::range_readable]: loop 0:
-    Source: 'crates/jam-pvm/src/psi_m.rs', lines 33:4-40:1
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 36:4-43:1
     Visibility: public -/
 @[rust_loop]
 def psi_m.range_readable_loop
-  (mem : memory.Memory) (page : Std.U64) (last : Std.U64) (k : Std.U64) :
+  {M : Type _} (memMemInst : mem.Mem M) (mem : M) (page : Std.U64)
+  (last : Std.U64) (k : Std.U64) :
   Result Bool
   := do
   if k <= last
   then
     let i ← k * page
     let i1 ← lift (UScalar.cast .U32 i)
-    let b ← memory.Memory.readable mem i1
+    let b ← memMemInst.readable mem i1
     if b
-    then let k1 ← k + 1#u64
-         psi_m.range_readable_loop mem page last k1
+    then
+      let k1 ← k + 1#u64
+      psi_m.range_readable_loop memMemInst mem page last k1
     else ok false
   else ok true
 partial_fixpoint
 
 /-- [jam_pvm::psi_m::range_readable]:
-    Source: 'crates/jam-pvm/src/psi_m.rs', lines 23:0-40:1
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 26:0-43:1
     Visibility: public -/
 def psi_m.range_readable
-  (mem : memory.Memory) (a : Std.U64) (n : Std.U64) : Result Bool := do
+  {M : Type _} (memMemInst : mem.Mem M) (mem : M) (a : Std.U64) (n : Std.U64) :
+  Result Bool
+  := do
   if n = 0#u64
   then ok true
   else
@@ -8382,10 +8386,10 @@ def psi_m.range_readable
         let i3 ← i2 - 1#u64
         let last ← i3 / page
         let k ← a / page
-        psi_m.range_readable_loop mem page last k
+        psi_m.range_readable_loop memMemInst mem page last k
 
 /-- [jam_pvm::psi_m::psi_m]:
-    Source: 'crates/jam-pvm/src/psi_m.rs', lines 48:0-71:1
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 51:0-74:1
     Visibility: public -/
 def psi_m.psi_m
   {H : Type _} (psi_hHostHMemoryInst : psi_h.Host H memory.Memory)
@@ -8397,10 +8401,10 @@ def psi_m.psi_m
   match o with
   | none => ok ((0#u64, psi_m.InvOutput.Panic), host)
   | some t =>
-    let (p, regs, mem) := t
+    let (p, regs, ram) := t
     let s := alloc.vec.Vec.deref p
-    let ((s1, _, g, _), regs1, mem1, host1) ←
-      psi_h.psi_h psi_hHostHMemoryInst s i gas regs mem host
+    let ((s1, _, g, _), regs1, ram1, host1) ←
+      psi_h.psi_h psi_hHostHMemoryInst s i gas regs ram host
     let u ← if gas >= g
               then gas - g
               else ok 0#u64
@@ -8409,12 +8413,15 @@ def psi_m.psi_m
     | exec.Status.Halt =>
       let ad ← Array.index_usize regs1 7#usize
       let n ← Array.index_usize regs1 8#usize
-      let b1 ← psi_m.range_readable mem1 ad n
+      let b1 ←
+        psi_m.range_readable memory.Memory.Insts.Jam_pvmMemMem ram1 ad n
       if b1
       then
         let i1 ← lift (UScalar.cast .U32 ad)
         let i2 ← lift (UScalar.cast .Usize n)
-        let out ← memory.Memory.read_n mem1 i1 i2 (alloc.vec.Vec.new Std.U8)
+        let out ←
+          mem.read_n memory.Memory.Insts.Jam_pvmMemMem ram1 i1 i2
+            (alloc.vec.Vec.new Std.U8)
         ok ((u, psi_m.InvOutput.Ok out), host1)
       else ok ((u, psi_m.InvOutput.Ok (alloc.vec.Vec.new Std.U8)), host1)
     | exec.Status.Panic => ok ((u, psi_m.InvOutput.Panic), host1)
