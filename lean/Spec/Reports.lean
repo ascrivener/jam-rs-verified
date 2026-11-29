@@ -67,6 +67,23 @@ theorem orderedUniqByNat_iff {α : Type} (key : α → Nat) (l : List α) :
         have := h (k + 1) (by simp at hk ⊢; omega)
         simp only [List.getElem_cons_succ] at this ⊢; exact this
 
+/-- `orderedUniqByNat`: the keys strictly increase along the whole list. -/
+theorem orderedUniqByNat_pairwise {α : Type} (key : α → Nat) (l : List α)
+    (h : orderedUniqByNat key l = true) : (l.map key).Pairwise (· < ·) := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    cases l with
+    | nil => simp
+    | cons b rest =>
+      simp only [orderedUniqByNat, Bool.and_eq_true, decide_eq_true_eq] at h
+      have ih' := ih h.2
+      simp only [List.map_cons, List.pairwise_cons, List.mem_cons, List.mem_map] at ih' ⊢
+      refine ⟨?_, ih'⟩
+      rintro x (rfl | ⟨y, hy, rfl⟩)
+      · exact h.1
+      · exact Nat.lt_trans h.1 (ih'.1 _ ⟨y, hy, rfl⟩)
+
 theorem Xguarantee_eq : Xguarantee = [106, 97, 109, 95, 103, 117, 97, 114, 97, 110, 116, 101, 101] := by
   decide +kernel
 
