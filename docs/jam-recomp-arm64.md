@@ -24,7 +24,8 @@ one field of the instruction word.
 | `MovWide` | MOVN/MOVZ/MOVK | `DPI.Move_wide_imm` |
 | `Bitfield` | SBFM/UBFM: LSL/LSR/ASR (immediate), SXTB/SXTH/SXTW, UXTB/UXTH | `DPI.Bitfield` |
 | `LdStImm` | LDR/STR B/H/W/X, LDRSB/LDRSH/LDRSW (unsigned offset) | `LDST.Reg_unsigned_imm` |
-| `LdStReg` | the same, register offset | **not yet decoded by LNSym** |
+| `Extr` | EXTR, ROR (immediate) | `DPI.Extract` |
+| `LdStReg` | the same, register offset | `LDST.Reg_reg_offset` |
 | `B` | B, BL | `BR.Uncond_branch_imm` |
 | `BCond` | B.cond | `BR.Cond_branch_imm` |
 | `Cbz` | CBZ/CBNZ | `BR.Compare_branch` |
@@ -54,25 +55,27 @@ one field of the instruction word.
 | `jump_long_spec` | `Some` exactly when the page distance fits 21 signed bits. It is then the three instructions above, with well-formed fields, and `(from >>> 12 <<< 12) + signExtend 64 (immhi : immlo : 0¹²) + lo12 = to` |
 | `b_short_spec`, `bcond_short_spec`, `cbz_short_spec` | each short form is its variant with the offset helper's field |
 
-**LNSym part, in `lean-isa/JamRecompArm64/Encode.lean`** (decision D6):
+**LNSym part, in `lean-isa/RecompArm64/`** (decision D6). The subset type is the subtype
+`WfInst := {x : Inst // x.WF}`.
 
 | Theorem | Statement |
 |---|---|
-| `decode_encWord` | `decode_raw_inst (encWord x) = some (lnsymOf x)`, for every `x` except `LdStReg` |
-| `encode_correct` | for `x.WF`, `∃ w, encode x = ok w ∧ decode_raw_inst w.bv = some (lnsymOf x)` |
-| `lnsymOf_injective` | for well-formed `x`, `y`, `lnsymOf x = lnsymOf y → x = y` |
+| `Encode.decode_encWord` | for every `x : WfInst`, `decode_raw_inst (encWord x.1) = some (lnsymOf x)` |
+| `Encode.encode_correct` | for every `x : WfInst`, `∃ w, encode x.1 = ok w ∧ decode_raw_inst w.bv = some (lnsymOf x)` |
+| `Encode.lnsymOf_injective` | `Function.Injective lnsymOf` |
+| `JumpLong.jump_long_steps` | if `jump_long from to = Some [i0, i1, i2]`, the state is error-free with `pc = from`, and the program holds `encWord i0/i1/i2` at `from`, `from+4`, `from+8`, then three `stepi`s give exactly `write_pc to (write_gpr 64 16 to s)` |
 
-**The bridge `lnsymOf`.**
+**The bridge `lnsymOf : WfInst → ArmInst`.**
 - It goes constructor by constructor to LNSym's `ArmInst`, field to field.
 - Registers, flags and enums map to constants.
-- An `ImmN` maps to `imm.bv.setWidth N`. That truncation is lossless exactly on well-formed values,
-  and `lnsymOf_injective` is proved under `WF`.
+- An `ImmN` maps to `BitVec.ofNatLT imm.val h`, with `h` from `WF`. Nothing is truncated or reduced.
+- `ofNatLT_val` rewrites this to `imm.bv.setWidth N` for proofs.
 - Fields the encoding fixes are constants: `S = 0` where there is no flag-setting form, `V = 0` on
   integer loads and stores, and `Ra = 31` on UMULH/SMULH.
 
-**Hypotheses.**
-- `x.WF` (every `ImmN` field below 2^N) is established by the constructors.
-- `LdStReg` is excluded until LNSym decodes register-offset loads and stores.
+**Hypotheses.** Only `x.WF` (every `ImmN` field below 2^N), carried by the subtype.
+`Imm2_new_lt` … `Imm26_new_lt` and the offset helpers establish it. For constants, `WF` is
+decidable.
 
 All theorems pass `#print axioms` with only `propext`, `Classical.choice` and `Quot.sound`. They
 use kernel-checked tactics only: no `bv_decide` and no `native_decide`. The decode proofs read the
@@ -81,8 +84,11 @@ with `simp +decide`.
 
 ## What is not proved
 
-- That LNSym's **execution** of these instructions is right. That is the templates' theorems,
-  over LNSym's semantics, which is in the trusted base (recompiler-core.md §4).
+- That LNSym's **execution** of these instructions is right. LNSym's semantics is in the trusted
+  base (recompiler-core.md §4); the templates prove their behaviour over it. The one execution
+  result here is `jump_long_steps`.
+- **Register-offset loads and stores with UXTW, SXTW or SXTX.** These decode, but LNSym executes
+  only `option = LSL`.
 - **Semantic validity beyond decoding.** Some reserved encodings decode in LNSym, for example a
   32-bit shift amount ≥ 32 or a REV64 with `sf = W`. `WF` does not exclude them, and the templates
   must not emit them.
@@ -92,7 +98,7 @@ with `simp +decide`.
 ## Tests
 
 - `llvm_mc_agrees`: an independent cross-check. LLVM's assembler (`llvm-mc -triple=aarch64`)
-  assembles 108 cases and their bytes are compared with `encode_le`. The cases cover every family,
+  assembles 111 cases and their bytes are compared with `encode_le`. The cases cover every family,
   every value of every enum field, and the ends of the immediate ranges.
 - Rejection paths, each tested alone:
   - every checked constructor at its first out-of-range value;
@@ -102,7 +108,7 @@ with `simp +decide`.
 
 ## Building `lean-isa`
 
-`lean-isa/` requires LNSym (the fork `ascrivener/LNSym`, branch `pvm-recompiler`) and then
+`lean-isa/` requires LNSym (the fork `ascrivener/LNSym`, pinned by commit) and then
 `../lean`. The order matters: with `../lean` last, Mathlib's dependency pins (`Cli`) take
 precedence over LNSym's doc tooling, and `lake exe cache get` works.
 
