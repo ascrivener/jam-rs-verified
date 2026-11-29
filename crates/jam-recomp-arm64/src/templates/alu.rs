@@ -8,9 +8,9 @@
 //!
 //! Every row's body mirrors the Lean function `Recomp.Arm64.aluBody` (lean-isa
 //! `RecompArm64/Templates/Alu.lean`), whose correctness against jam-lean is
-//! `Recomp.Arm64.alu_templateOKAsm`. Rows outside `AluRows` there (mul_upper_*, rot_l_32,
-//! div/rem 32, reverse_bytes, the bit counts, load_imm, load_imm_64) are emitted here but **not yet
-//! proved**.
+//! `Recomp.Arm64.alu_templateOKAsm`. `AluRows` covers every row of the group: the 83 ALU rows,
+//! load_imm and load_imm_64. `Recomp.Arm64.alu_templateOK` proves this file emits that template.
+//! Instructions outside the group get one NOP, unreachable through `templates::group`.
 
 use crate::encode::{
     AddShift, Cond, CselOp, Gpr, Hw, Imm6, Inst, LogicOp, MovOp, RevOpc, Sf, Shift, ShiftVOp,
@@ -209,7 +209,7 @@ pub fn body3(out: &mut Vec<Inst>, op: ThreeRegOp, ra: Gpr, rb: Gpr, rd: Gpr) {
     }
 }
 
-/// 32-bit divide (not yet proved): `{U,S}DIV W13`, sign-extend, then all ones if φ_B mod 2^32 = 0.
+/// 32-bit divide (Lean `nat_div32`): `{U,S}DIV W13`, sign-extend, then all ones if φ_B mod 2^32 = 0.
 fn div32(out: &mut Vec<Inst>, signed: bool, ra: Gpr, rb: Gpr, rd: Gpr) {
     out.push(Inst::Div { sf: Sf::W, signed, rm: rb, rn: ra, rd: S0 });
     out.push(movw(MovOp::Movz, Hw::H0, 32, S1));
@@ -219,14 +219,14 @@ fn div32(out: &mut Vec<Inst>, signed: bool, ra: Gpr, rb: Gpr, rd: Gpr) {
     out.push(csel(CselOp::Csinv, rd, S0, ZR, Cond::Ne));
 }
 
-/// 32-bit remainder (not yet proved): `{U,S}DIV W13; MSUB W13`, then sign-extend.
+/// 32-bit remainder (Lean `pre_rem32`): `{U,S}DIV W13; MSUB W13`, then sign-extend.
 fn rem32(out: &mut Vec<Inst>, signed: bool, ra: Gpr, rb: Gpr, rd: Gpr) {
     out.push(Inst::Div { sf: Sf::W, signed, rm: rb, rn: ra, rd: S0 });
     out.push(mul_add(Sf::W, true, S0, S0, rb, ra));
     sext32_tail(out, rd);
 }
 
-/// Count set bits of X13 into `rd` (SWAR; not yet proved). Clobbers X13–X15.
+/// Count set bits of X13 into `rd` (SWAR; Lean `popList`, `swar_toNat`). Clobbers X13–X15.
 fn popcount_x13(out: &mut Vec<Inst>, rd: Gpr) {
     out.push(movw(MovOp::Movz, Hw::H0, 1, S1));
     out.push(shiftv(Sf::X, ShiftVOp::Lsrv, S2, S0, S1));
@@ -350,7 +350,7 @@ pub fn body(ins: &Instr) -> Vec<Inst> {
             }
             None => out.push(Inst::Nop),
         },
-        // φ_A := ν_X (load_imm, load_imm_64; not yet proved).
+        // φ_A := ν_X (load_imm, load_imm_64; Lean `loadImm_template`).
         Instr::RegImm(RegImmOp::LoadImm, a, x) => mov_const(&mut out, gpr(a), x),
         Instr::RegExtImm(RegExtImmOp::LoadImm64, a, x) => mov_const(&mut out, gpr(a), x),
         // Not dispatched to this group (`templates::group`); a template is never empty.

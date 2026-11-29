@@ -1,4 +1,5 @@
 import RecompArm64.Templates.MiscCharge
+import RecompArm64.Templates.MiscCodeSub
 import RecompArm64.Encode
 import Refines.JamRecompArm64.Misc
 import Refines.JamRecompArm64.Backend
@@ -159,7 +160,7 @@ theorem stubs_asm (L : RecompilerCore.Layout)
     (hst : L.CodeHas L.codeBase (arm64Backend.stubs L)) (hx : RecompilerCore.ExitOutsideCode L)
     (s : ArmState) (hc : CodeAt s L.codeBase L.code) :
     AsmAt s L.codeBase (callAsm ++ panicAsm ++ exitAsm) := by
-  obtain ⟨off, hoff, hle, htake⟩ := hst
+  obtain ⟨off, hoff, -, -, hle, htake⟩ := hst
   have hlen := stubs_length_ge L
   have h0 : off = 0 := by
     have h1 : (BitVec.ofNat 64 off) = 0#64 := by
@@ -323,15 +324,13 @@ theorem pieces_asm (s : ArmState) (a : BitVec 64) (A B C D : List encode.Inst)
 theorem asm_at_off {s : ArmState} {a : BitVec 64} {xs : List ArmInst} {n m : Nat} (h : n = m)
     (ha : AsmAt s (a + BitVec.ofNat 64 n) xs) : AsmAt s (a + BitVec.ofNat 64 m) xs := h ▸ ha
 
-/-- **The charge sequence, at its charging entry, with the charging entry 4-aligned.** This is
-    `ChargeTemplateOK` for `arm64Backend` with the extra hypothesis
-    `(L.entryC i - L.codeBase).toNat % 4 = 0`. -/
-theorem chargeTemplateOK_aligned (L : RecompilerCore.Layout) (i cost : Nat) (hcost : cost < 2 ^ 64)
+/-- **The charge sequence, at its charging entry** (the body of `chargeTemplateOK`). The charging
+    entry is 4-aligned because `CodeHas` places code at 4-aligned offsets. -/
+theorem chargeTemplateOK_of (L : RecompilerCore.Layout) (i cost : Nat) (hcost : cost < 2 ^ 64)
     (hCH : L.CodeHas (L.entryC i) (arm64Backend.emitCharge L i cost))
     (hst : L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L))
     (hx : RecompilerCore.ExitOutsideCode L) (hd : RecompilerCore.LayoutDisjoint L)
     (hi : i < 2 ^ 32) (hin : L.InCode (L.entryL i))
-    (hal : (L.entryC i - L.codeBase).toNat % 4 = 0)
     (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory)
     (hc : target.isa.CodeAt s (L.entryC i) (arm64Backend.emitCharge L i cost))
     (hat : RecompilerCore.AtPvm target L s i gas false φ μ) :
@@ -361,7 +360,7 @@ theorem chargeTemplateOK_aligned (L : RecompilerCore.Layout) (i cost : Nat) (hco
   have hcl : (arm64Backend.emitCharge L i cost).length = 4 * (11 + 2 * jl) := by
     rw [hemit, bytesOf]; simp [H, O, hl1, hl2, Refines.JamRecompArm64.Misc.chargeHead,
       Refines.JamRecompArm64.Misc.chargeOog, Refines.JamRecompArm64.leBytes]; omega
-  obtain ⟨offC, heC, hoffC, -⟩ := id hCH
+  obtain ⟨offC, heC, hoffC4, -, hoffC, -⟩ := id hCH
   have hxl := hx.1
   have hoffC' : (eC - cb).toNat = offC := by
     rw [heC, show cb + BitVec.ofNat 64 offC - cb = BitVec.ofNat 64 offC by
@@ -380,7 +379,7 @@ theorem chargeTemplateOK_aligned (L : RecompilerCore.Layout) (i cost : Nat) (hco
   have hH7 : (chargeHead (BitVec.ofNat 64 cost) (BitVec.ofNatLT bw.val hbwlt)).length = 7 := rfl
   have hO4 : (Recomp.Arm64.Misc.chargeOog i).length = 4 := rfl
   have heC' : eC = cb + BitVec.ofNat 64 offC := heC
-  have hoff4 : offC % 4 = 0 := by rw [← hoffC']; exact hal
+  have hoff4 : offC % 4 = 0 := hoffC4
   cases hn : nearOf L
   · -- far: both jumps in the long form
     rw [hn] at hj1 hj2 hbw hf2
@@ -489,5 +488,67 @@ theorem stub_offsets_slow_ranges (s : module.StubOffsets) (hs : templates.stub_o
   rw [stub_offsets_dispatch] at hs
   obtain rfl := Result.ok_injective hs
   decide
+
+/-- **The ARM64 backend meets `ChargeTemplateOK`**: the charge sequence is jam-lean's gas stage
+    (`chargeGas` with ϱ̃ = ⊥), case for case. No hypotheses. -/
+theorem chargeTemplateOK : RecompilerCore.ChargeTemplateOK target arm64Backend := by
+  intro L i cost hcost hCH hst hx hd _ hi hin _ s gas φ μ hc _ hat
+  exact chargeTemplateOK_of L i cost hcost hCH hst hx hd hi hin s gas φ μ hc hat
+
+/-- **ARM64's `CodeSub`**: installed code contains every sub-range `CodeHas` names. -/
+theorem codeSub : RecompilerCore.CodeSub target := by
+  intro s L a bs hc hh
+  obtain ⟨off, rfl, h4, hl, hle, hbs⟩ := hh
+  exact codeAt_sub hc h4 hl hle hbs
+
+/-! ## The memory slow path in the code (for group 2b) -/
+
+theorem slow_codeHas (L : RecompilerCore.Layout)
+    (hst : L.CodeHas L.codeBase (arm64Backend.stubs L)) (hx : RecompilerCore.ExitOutsideCode L) :
+    ∃ w, templates.mem.emit_slow (nearOf L) = ok w ∧
+      L.CodeHas (L.codeBase + stubsConst.mem_slow.bv) (bytesOf w) := by
+  obtain ⟨w, hw, hsplit⟩ := stubs_split L
+  refine ⟨w, hw, ?_⟩
+  have hge := stubs_length_ge L
+  obtain ⟨off, hoff, h4, hl, hle, htake⟩ := hst
+  have h0 : off = 0 := by
+    have h1 : (BitVec.ofNat 64 off) = 0#64 := by
+      have := congrArg (· - L.codeBase) hoff
+      simpa using this.symm
+    have h2 : off < 2 ^ 64 := by have := hx.1; omega
+    have := congrArg BitVec.toNat h1
+    simp at this; omega
+  subst h0
+  have hS := stubsWf_bytes_length
+  rw [hsplit] at hl hle htake
+  rw [List.drop_zero] at htake
+  rw [List.length_append, hS] at hl hle htake
+  refine ⟨156, ?_, by decide, by omega, by omega, ?_⟩
+  · rw [stubsConst_eq]; rfl
+  · have h2 := congrArg (List.drop 156) htake
+    rw [List.drop_take, List.drop_left' hS] at h2
+    simpa using h2
+
+theorem slow_codeAt (L : RecompilerCore.Layout)
+    (hst : L.CodeHas L.codeBase (arm64Backend.stubs L)) (hx : RecompilerCore.ExitOutsideCode L)
+    (s : ArmState) (hF : RecompilerCore.Fixed target L s) :
+    ∃ w, templates.mem.emit_slow (nearOf L) = ok w ∧
+      CodeAt s (L.codeBase + stubsConst.mem_slow.bv) (bytesOf w) := by
+  obtain ⟨w, hw, hh⟩ := slow_codeHas L hst hx
+  exact ⟨w, hw, codeSub s L _ _ hF.1 hh⟩
+
+theorem slow_inCode (L : RecompilerCore.Layout)
+    (hst : L.CodeHas L.codeBase (arm64Backend.stubs L)) (hx : RecompilerCore.ExitOutsideCode L)
+    (w : alloc.vec.Vec encode.Inst) (hw : templates.mem.emit_slow (nearOf L) = ok w)
+    (k : Nat) (hk : 4 * k < (bytesOf w).length) :
+    L.InCode (L.codeBase + stubsConst.mem_slow.bv + BitVec.ofNat 64 (4 * k)) := by
+  obtain ⟨w', hw', hh⟩ := slow_codeHas L hst hx
+  rw [hw] at hw'; obtain rfl := Result.ok_injective hw'
+  obtain ⟨off, hoff, h4, -, hle, -⟩ := hh
+  have hxl := hx.1
+  have e : L.codeBase + stubsConst.mem_slow.bv + BitVec.ofNat 64 (4 * k) - L.codeBase =
+      BitVec.ofNat 64 (off + 4 * k) := by
+    rw [hoff]; apply BitVec.eq_of_toNat_eq; simp; omega
+  refine ⟨?_, ?_⟩ <;> rw [e] <;> simp <;> omega
 
 end Recomp.Arm64.MiscRust
