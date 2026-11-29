@@ -3,8 +3,17 @@ import RecompArm64.JumpFar
 import RecompArm64.Target
 import RecompArm64.Step
 import RecompArm64.Insts
+import RecompArm64.Popcount
 import RecompArm64.Templates.Alu
 import RecompArm64.Templates.MemTemplate
 import RecompArm64.Templates.MemStub
 import RecompArm64.Templates.MemOK
 import RecompArm64.Templates.MemLink
+import RecompArm64.Templates.AluRust
+import RecompArm64.Stubs
+import RecompArm64.Templates.Control
+import RecompArm64.Templates.ControlSteps
+import RecompArm64.Templates.ControlRun
+import RecompArm64.Templates.ControlRows
+import RecompArm64.Templates.ControlDjump
+import RecompArm64.Templates.ControlOK
