@@ -1,5 +1,6 @@
 import Generated.JamRecompArm64.Funs
 import Refines.JamRecompArm64.Encode
+import Bridge.JamPvm.Instr
 
 /-!
 # The memory templates' interface facts (template group 2b, `templates/mem.rs`)
@@ -66,17 +67,30 @@ theorem fixL_le (a : templates.mem.Acc) : fixL a ≤ 2 := by
   rw [Encode.Imm6_lit_spec v h]; exact (spec_ok _).mpr rfl
 
 @[step] theorem chunk_spec (v : U64) (k : U32) (hk : k.val < 4) :
-    templates.mem.chunk v k ⦃ _ => True ⦄ := by
+    templates.mem.chunk v k ⦃ r => r.bv = v.bv.extractLsb' (16 * k.val) 16 ⦄ := by
   unfold templates.mem.chunk
   step*
+  apply BitVec.eq_of_toNat_eq
+  have h2 : i2.val = i1.val % 2 ^ 16 := by
+    rw [i2_post, UScalar.val_and, show (65535#u64).val = 2 ^ 16 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  simp only [U16.bv, UScalar.bv_toNat, UScalar.cast_val_eq, UScalarTy.numBits, BitVec.extractLsb'_toNat, h2, i1_post, i_post]
+  rw [Nat.mod_mod_of_dvd _ (by norm_num)]
 
-@[step] theorem gpr_spec (r : jam_pvm.instr.Reg) : templates.mem.gpr r ⦃ _ => True ⦄ := by
-  cases r <;> simp [templates.mem.gpr]
-@[step] theorem size_of_spec (n : Usize) : templates.mem.size_of n ⦃ _ => True ⦄ := by
-  unfold templates.mem.size_of; split <;> simp
+/-- The size field's code (Lean `sizeOf`). -/
+def sizeCode (n : Nat) : Nat := if n = 1 then 0 else if n = 2 then 1 else if n = 4 then 2 else 3
+
+/-- The slow-path entry index (Lean `slowIndex`). -/
+def slowIdx (n : Nat) (w : Bool) : Nat := sizeCode n + (if w then 4 else 0)
+
+@[step] theorem gpr_spec (r : jam_pvm.instr.Reg) : templates.mem.gpr r ⦃ g =>
+    Encode.regBv g = BitVec.ofNat 5 (Bridge.Pvm.reg r).val ⦄ := by
+  cases r <;> simp [templates.mem.gpr] <;> rfl
+@[step] theorem size_of_spec (n : Usize) : templates.mem.size_of n ⦃ s =>
+    (Encode.sizeBv s).toNat = sizeCode n.val ⦄ := by
+  unfold templates.mem.size_of sizeCode; split <;> simp_all [Encode.sizeBv] <;> scalar_tac
 @[step] theorem slow_index_spec (n : Usize) (w : Bool) :
-    templates.mem.slow_index n w ⦃ r => r.val < 8 ⦄ := by
-  unfold templates.mem.slow_index; split <;> cases w <;> simp <;> step* <;> scalar_tac
+    templates.mem.slow_index n w ⦃ r => r.val < 8 ∧ r.val = slowIdx n.val w ⦄ := by
+  unfold templates.mem.slow_index slowIdx sizeCode; split <;> cases w <;> simp_all <;> step* <;> scalar_tac
 
 theorem push_len {α : Type} (v : alloc.vec.Vec α) (x : α) (h : v.val.length < 2 ^ 16) :
     alloc.vec.Vec.push v x ⦃ w => w.val.length = v.val.length + 1 ⦄ :=
@@ -182,8 +196,9 @@ end parts
     templates.mem.fix_len a ⦃ r => r.val = fixL a ∧ r.val ≤ 2 ⦄ := by
   obtain ⟨base, off, n, kind⟩ := a
   unfold templates.mem.fix_len fixL; rcases kind with ⟨d, sg⟩ | r | x <;> (try cases sg) <;> simp
-@[step] theorem acc_w_spec (a : templates.mem.Acc) : templates.mem.acc_w a ⦃ _ => True ⦄ := by
-  unfold templates.mem.acc_w; split <;> simp
+@[step] theorem acc_w_spec (a : templates.mem.Acc) : templates.mem.acc_w a ⦃ b => b = decide (permL a = 4) ⦄ := by
+  obtain ⟨base, off, n, kind⟩ := a
+  unfold templates.mem.acc_w permL; rcases kind with ⟨d, sg⟩ | r | x <;> simp
 
 @[step] theorem fast_len_spec (a : templates.mem.Acc) : templates.mem.fast_len a ⦃ r =>
     r.val = valL a + addrL a + checkL a + permL a + 2 ⦄ := by

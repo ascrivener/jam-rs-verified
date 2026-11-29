@@ -7,3 +7,4 @@ import RecompArm64.Templates.Alu
 import RecompArm64.Templates.MemTemplate
 import RecompArm64.Templates.MemStub
 import RecompArm64.Templates.MemOK
+import RecompArm64.Templates.MemLink
