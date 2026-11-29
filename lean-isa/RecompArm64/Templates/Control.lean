@@ -204,26 +204,26 @@ panic:
   jumpTo panicStub
 ```
 -/
+def djTail (near : Bool) (panicStub exitStub d : BitVec 64) (len : Nat) : List ArmInst :=
+  let panicAt := 20 + (jumpTo near 0 0).length
+  [movz (X 14) 1 0xFFFF#16, cmpReg (X 13) (X 14), bCond 0b0000#4 (BitVec.ofNat 19 15),
+   orrShift 1#2 (X 14) (X 13) 1#6, addReg (X 15) (X 14) (X 14), cmpReg (X 13) (X 15),
+   bCond 0b0001#4 (BitVec.ofNat 19 (panicAt - 6)),
+   subImm (X 14) (X 14) 1#12] ++
+  movConst (X 15) (BitVec.ofNat 64 len) ++
+  [cmpReg (X 14) (X 15), bCond 0b0010#4 (BitVec.ofNat 19 (panicAt - 13)),
+   orrShift 0#2 (X 14) (X 14) 3#6, ldrXReg (X 16) djumpBaseReg (X 14), brReg (X 16)] ++
+  [movz (X 13) 0 1#16, movz (X 14) 0 0#16, movz (X 15) 0 0#16] ++
+  jumpTo near (d + 80#64) exitStub ++
+  jumpTo near (d + BitVec.ofNat 64 (4 * panicAt)) panicStub
+
+/-- The djump sequence: the address into X13, then `pre`, then `djTail` (whose word offsets
+    count from its own start, at `base + 4|head|`). -/
 def djumpCode (near : Bool) (panicStub exitStub base : BitVec 64) (len : Nat) (r : BitVec 5)
     (y : BitVec 64) (pre : List ArmInst) : List ArmInst :=
   let head := [movz (X 14) 0 (y.extractLsb' 0 16), movk (X 14) 1 (y.extractLsb' 16 16),
     addRegW (X 13) r (X 14)] ++ pre
-  let h := head.length
-  -- word indices of the halt and panic labels
-  let haltAt := h + 17
-  let panicAt := haltAt + 3 + (jumpTo near 0 0).length
-  head ++
-  [movz (X 14) 1 0xFFFF#16, cmpReg (X 13) (X 14),
-   bCond 0b0000#4 (BitVec.ofNat 19 (haltAt - (h + 2))),
-   orrShift 1#2 (X 14) (X 13) 1#6, addReg (X 15) (X 14) (X 14), cmpReg (X 13) (X 15),
-   bCond 0b0001#4 (BitVec.ofNat 19 (panicAt - (h + 6))),
-   subImm (X 14) (X 14) 1#12] ++
-  movConst (X 15) (BitVec.ofNat 64 len) ++
-  [cmpReg (X 14) (X 15), bCond 0b0010#4 (BitVec.ofNat 19 (panicAt - (h + 13))),
-   orrShift 0#2 (X 14) (X 14) 3#6, ldrXReg (X 16) djumpBaseReg (X 14), brReg (X 16)] ++
-  [movz (X 13) 0 1#16, movz (X 14) 0 0#16, movz (X 15) 0 0#16] ++
-  jumpTo near (base + BitVec.ofNat 64 (4 * (haltAt + 3))) exitStub ++
-  jumpTo near (base + BitVec.ofNat 64 (4 * panicAt)) panicStub
+  head ++ djTail near panicStub exitStub (base + BitVec.ofNat 64 (4 * head.length)) len
 
 /-- **The control template** for context `c`, with the panic stub `panicStub` and the exit
     stub `exitStub`. `near` is decided from the code size, as the backend does. A static branch
