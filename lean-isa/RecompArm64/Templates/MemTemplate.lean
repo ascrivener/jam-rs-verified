@@ -265,4 +265,49 @@ theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
     refine ⟨(2 + (argCode acc).length) + mC + m, by omega, segA.trans (hrunA ▸ seg3), ?_⟩
     rw [Isa.run_add, hrunA]; exact hres
 
+/-! ## The fast tail -/
+
+theorem fast_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L : Layout}
+    (hd : LayoutDisjoint L) {P : PVM.Program} {i : Nat} {gas : UInt64} {φ : PVM.Regs}
+    {μ : PVM.Memory} (near : Bool) {s : ArmState} {here : BitVec 64} (hpc : read_pc s = here)
+    (hasm : AsmAt s here [accessInst acc, bImm (BitVec.ofNat 26 (slowLen near acc + 1))])
+    (hex0 : here ≠ L.exitAddr) (hex1 : here + 4#64 ≠ L.exitAddr)
+    (hend : here + 4#64 + BitVec.ofNat 64 (4 * (slowLen near acc + 1)) = L.entryL (P.next i))
+    (hfix : Fixed target L s) (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 (acc.addr φ % 2 ^ 32))
+    (hpage : acc.addr φ % 2 ^ 32 % 4096 + acc.n ≤ 4096)
+    (h15 : ∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) s = v.toBitVec)
+    (hexc : accessExc μ acc.w (acc.addr φ) acc.n = none) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ MemPost L P i gas φ μ acc (target.isa.run n s) := by
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have D := access_step hacc hd hpc hfix hregs hmem h13 hpage h15
+  have hs1 : stepi s = exec_inst (accessInst acc) s := step_asm hasm hpc herr
+  rw [← hs1] at D
+  have hsl : slowLen near acc + 1 < 2 ^ 24 := by
+    unfold slowLen; have := callCode_length near 0 0
+    cases near <;> simp [callCode, movConst, argCode, fixCode] <;>
+      rcases acc.kind with ⟨_, _ | _⟩ | _ | _ <;> simp
+  have hs2 : stepi (stepi s) = write_pc (here + 4#64 + BitVec.ofNat 64 (4 * (slowLen near acc + 1)))
+      (stepi s) := by
+    rw [step_asm (AsmAt.of_fetch D.fetch hasm.tail) D.pc (D.err.trans herr), exec_bImm, D.pc,
+      imm26_off _ hsl]
+  refine ⟨2, by omega, ?_, ?_⟩
+  · show Segment target L s (1 + 1)
+    refine (seg_one (hpc ▸ hex0) D.conf).trans ?_
+    refine seg_one (by show read_pc (stepi s) ≠ _; rw [D.pc]; exact hex1) fun x _ => ?_
+    show read_mem x (stepi (stepi s)) = read_mem x (stepi s)
+    rw [hs2]; exact (Frame.write_pc _ _).2.1 x
+  · show MemPost L P i gas φ μ acc (stepi (stepi s))
+    unfold MemPost; rw [hexc]
+    have hF : Frame (stepi s) (stepi (stepi s)) := hs2 ▸ Frame.write_pc _ _
+    have hg : ∀ q, read_gpr 64 q (stepi (stepi s)) = read_gpr 64 q (stepi s) := fun q => by
+      rw [hs2, read_gpr_write_pc]
+    refine ⟨fixed_frame hF (fun r _ _ => hg r) D.fixed, ?_, ?_, fun k => (hg _).trans (D.regs k),
+      memRel_frame hF D.mem⟩
+    · show read_pc _ = L.entry true (P.next i)
+      rw [hs2, read_pc_write_pc, Layout.entry, if_pos rfl, hend]
+    · show read_gpr 64 gasReg _ = _
+      rw [hg, D.high _ (by decide)]; exact hgas
+
 end Recomp.Arm64.Mem
