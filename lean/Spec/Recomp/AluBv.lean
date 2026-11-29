@@ -423,6 +423,18 @@ theorem row_rotR32_bv :
   apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat, BitVec.toNat_mod_cancel]
   congr 2
 
+theorem row_sharR32_bv :
+    (UInt64.ofNat (threeRegAlu .sharR32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 ((x.toBitVec.setWidth 32).sshiftRight (y.toNat % 32)) := by
+  rw [row_sharR32, ofNat_u64_bv, floorShift_eq, s32_eq]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_ofInt]
+  have h : (BitVec.signExtend 64 ((x.toBitVec.setWidth 32).sshiftRight (y.toNat % 32))).toInt =
+      Int.bmod x.toNat (2 ^ 32) >>> (y.toNat % 32) := by
+    rw [BitVec.toInt_signExtend_of_le (by omega), BitVec.toInt_sshiftRight, BitVec.toInt_setWidth]
+    rfl
+  rw [← h, BitVec.toInt_bmod_cancel]
+
 end three32
 
 /-! ## Two-register-immediate rows (§A.5.10) as three-register rows -/

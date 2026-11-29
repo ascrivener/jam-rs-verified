@@ -24,7 +24,7 @@ def threeRegCovered : List PVM.ThreeRegOp :=
   [.add64, .sub64, .mul64, .and, .andInv, .or, .orInv, .xor, .xnor, .shloL64, .shloR64, .rotR64,
     .cmovIz, .cmovNz, .setLtU, .setLtS, .maxU, .minU, .max, .min, .sharR64, .rotL64,
     .add32, .sub32, .mul32, .shloL32, .shloR32, .rotR32,
-    .divU64, .divS64, .remU64, .remS64]
+    .divU64, .divS64, .remU64, .remS64, .sharR32]
 
 /-- A source operand: a PVM register (X0–X12) or the immediate register X14. -/
 def SrcOK (r : BitVec 5) : Prop := r.toNat < 13 ∨ r = scratch1
@@ -78,6 +78,7 @@ def body3 (op : PVM.ThreeRegOp) (ra rb rd : BitVec 5) : List ArmInst :=
     | .shloL32 => (shiftVW 0b001000#6 scratch0 ra rb :: (sext32Tail rd).1) ++ [(sext32Tail rd).2]
     | .shloR32 => (shiftVW 0b001001#6 scratch0 ra rb :: (sext32Tail rd).1) ++ [(sext32Tail rd).2]
     | .rotR32 => (shiftVW 0b001011#6 scratch0 ra rb :: (sext32Tail rd).1) ++ [(sext32Tail rd).2]
+    | .sharR32 => (shiftVW 0b001010#6 scratch0 ra rb :: (sext32Tail rd).1) ++ [(sext32Tail rd).2]
     | .divU64 => [divReg false scratch0 ra rb, cmpReg rb xzr] ++ [csinv rd scratch0 xzr 0b0001#4]
     | .divS64 => [divReg true scratch0 ra rb, cmpReg rb xzr] ++ [csinv rd scratch0 xzr 0b0001#4]
     | .remU64 => [divReg false scratch0 ra rb] ++ [msub rd scratch0 rb ra]
@@ -537,6 +538,9 @@ theorem rv_shloR32 : rowBv .shloR32 x y z = BitVec.signExtend 64 (x.setWidth 32 
 theorem rv_rotR32 : rowBv .rotR32 x y z =
     BitVec.signExtend 64 ((x.setWidth 32).rotateRight (y.toNat % 32)) := by
   rw [rowBv_eq, rowBv_toBitVec, row_rotR32_bv] <;> rfl
+theorem rv_sharR32 : rowBv .sharR32 x y z =
+    BitVec.signExtend 64 ((x.setWidth 32).sshiftRight (y.toNat % 32)) := by
+  rw [rowBv_eq, rowBv_toBitVec, row_sharR32_bv] <;> rfl
 theorem rv_divU64 : rowBv .divU64 x y z = if y = 0#64 then BitVec.allOnes 64 else x / y := by
   rw [rowBv_eq, rowBv_toBitVec, row_divU64_bv] <;> rfl
 theorem rv_divS64 : rowBv .divS64 x y z = if y = 0#64 then BitVec.allOnes 64 else x.sdiv y := by
@@ -774,7 +778,7 @@ theorem nat_body3 (op : PVM.ThreeRegOp) (hop : op ∈ threeRegCovered) :
   simp only [threeRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
   rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl
+    rfl | rfl | rfl
   · exact nat_add64 hra hrb hrd
   · exact nat_sub64 hra hrb hrd
   · exact nat_mul64 hra hrb hrd
@@ -853,6 +857,14 @@ theorem nat_body3 (op : PVM.ThreeRegOp) (hop : op ∈ threeRegCovered) :
       rw [rv_remU64]; exact sub_udiv_mul _ _
   · exact nat_rem hra hrb hrd .remS64 true rfl fun x y z => by
       rw [rv_remS64]; exact sub_sdiv_mul _ _
+  · exact nat_sext32 hra hrb hrd .sharR32 _
+      (fun x y => BitVec.setWidth 64 (shift_reg (x.setWidth 32) (decode_shift ((0b001010#6 : BitVec 6).extractLsb' 0 2))
+        (BitVec.ofInt 6 ((y.setWidth 32).toInt % (32 : Nat))))) rfl
+      (fun s => exec_shiftVW s 0b001010#6 scratch0 ra rb (by decide) hra.ne31 hrb.ne31 (by decide))
+      (fun x y z => by
+        rw [setWidth_setWidth_32, rv_sharR32]
+        simp only [decode_shift, shift_reg, amount32_toNat]
+        try (congr 2; simp))
 
 end nat
 
@@ -863,7 +875,7 @@ theorem body3_ne {ra rb rd : BitVec 5} (hra : SrcOK ra) (hrb : SrcOK rb) (op : P
   simp only [threeRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
   rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl <;> simp [body3, nat1]
+    rfl | rfl | rfl <;> simp [body3, nat1]
 
 /-- The template theorem for every three-register row whose body meets `BodyOK` with jam-lean's
     result. -/
@@ -1044,7 +1056,7 @@ theorem twoRegImm_template (op : PVM.TwoRegImmOp) (G : UInt64 → UInt64 → UIn
     covered. -/
 def twoRegImmCovered : List PVM.TwoRegImmOp :=
   [.addImm32, .andImm, .xorImm, .orImm, .mulImm32, .setLtUImm, .setLtSImm, .shloLImm32,
-    .shloRImm32, .negAddImm32, .setGtUImm, .setGtSImm, .shloLImmAlt32, .shloRImmAlt32,
+    .shloRImm32, .sharRImm32, .sharRImmAlt32, .negAddImm32, .setGtUImm, .setGtSImm, .shloLImmAlt32, .shloRImmAlt32,
     .cmovIzImm, .cmovNzImm, .addImm64, .mulImm64, .shloLImm64, .shloRImm64, .sharRImm64,
     .negAddImm64, .shloLImmAlt64, .shloRImmAlt64, .sharRImmAlt64, .rotR64Imm, .rotR64ImmAlt,
     .rotR32Imm, .rotR32ImmAlt]
@@ -1054,7 +1066,7 @@ theorem immMap_covered (op : PVM.TwoRegImmOp) (hop : op ∈ twoRegImmCovered) :
       (k ≠ .cmov → op' ≠ .cmovIz ∧ op' ≠ .cmovNz) := by
   simp only [twoRegImmCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
   rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     exact ⟨_, _, rfl, by decide, by decide⟩
 
 theorem imm_template_args (op : PVM.TwoRegImmOp) (hop : op ∈ twoRegImmCovered) :
