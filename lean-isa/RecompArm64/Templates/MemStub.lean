@@ -78,4 +78,218 @@ theorem slowStub_length (panicF : BitVec 19) (exitF : BitVec 26) :
 def slowEntryAt (S : BitVec 64) (n : Nat) (w : Bool) : BitVec 64 :=
   S + BitVec.ofNat 64 (8 * slowIndex n w)
 
+/-! ## The stubs the slow path exits through
+
+Local copies of 2c's contracts (`claude/recomp-control`, `Templates/Control.lean`), identical
+definitions; replaced by an import once they are in a shared file. -/
+
+def exitCharged : PVM.Status → Bool
+  | .fault _ => true
+  | .host _ => true
+  | _ => false
+
+def PanicOK (L : Layout) (p : BitVec 64) : Prop :=
+  ∀ (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory),
+    read_pc s = p → Fixed target L s → RegsRel target s φ → MemRel target L s μ →
+    read_gpr 64 gasReg s = gas.toBitVec →
+    ∃ m, 0 < m ∧ Segment target L s m ∧
+      AtExit target L (target.isa.run m s) ⟨.panic, 0, gas, false, φ, μ⟩
+
+def ExitOK (L : Layout) (e : BitVec 64) : Prop :=
+  ∀ (s : ArmState) (r : PVM.Result),
+    read_pc s = e → Fixed target L s → RegsRel target s r.regs → MemRel target L s r.mem →
+    read_gpr 64 gasReg s = r.gas.toBitVec →
+    read_gpr 64 (X 13) s = (statusWords r.status).1 →
+    read_gpr 64 (X 14) s = (statusWords r.status).2 →
+    read_gpr 64 (X 15) s = BitVec.ofNat 64 r.pc →
+    r.charged = exitCharged r.status →
+    ∃ m, 0 < m ∧ Segment target L s m ∧ AtExit target L (target.isa.run m s) r
+
+/-! ## Tracking a straight run of the stub (scratch X13–X17) -/
+
+def KeepS (s s' : ArmState) : Prop :=
+  ∀ q : BitVec 5, (q.toNat < 13 ∨ 18 ≤ q.toNat) → read_gpr 64 q s' = read_gpr 64 q s
+
+structure STrack (s₀ : ArmState) (a : BitVec 64) (m : Nat) (s : ArmState) : Prop where
+  straight : Straight s₀ a m s
+  pc : read_pc s = a + BitVec.ofNat 64 (4 * m)
+  keep : KeepS s₀ s
+
+theorem STrack.start {s : ArmState} {a : BitVec 64} (hpc : read_pc s = a) : STrack s a 0 s :=
+  ⟨Straight.zero hpc, by simp [hpc], fun _ _ => rfl⟩
+
+theorem STrack.run {s₀ s : ArmState} {a : BitVec 64} {m : Nat} (h : STrack s₀ a m s) :
+    target.isa.run m s₀ = s := h.straight.1
+
+theorem STrack.frame {s₀ s : ArmState} {a : BitVec 64} {m : Nat} (h : STrack s₀ a m s) :
+    Frame s₀ s := h.straight.frame
+
+theorem STrack.scratch {s₀ s : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : STrack s₀ a m s) (hasm : AsmAt s₀ a xs) (hm : m < xs.length)
+    (herr : read_err s₀ = StateError.None) {r : BitVec 5} (hr : 13 ≤ r.toNat ∧ r.toNat < 18)
+    {v : BitVec 64} (hx : RegWrite s (exec_inst xs[m] s) r v) :
+    STrack s₀ a (m + 1) (stepi s) ∧ read_gpr 64 r (stepi s) = v ∧
+      ∀ q, q ≠ r → read_gpr 64 q (stepi s) = read_gpr 64 q s := by
+  have hs := h.straight.next hasm hm herr h.pc
+  rw [← hs] at hx
+  refine ⟨⟨h.straight.snoc h.pc hx.1, by rw [hx.2.1, h.pc, pc4], fun q hq => ?_⟩, ?_, fun q hq => ?_⟩
+  · rw [hx.2.2, if_neg (fun e => by subst e; omega), h.keep q hq]
+  · rw [hx.2.2, if_pos rfl]
+  · rw [hx.2.2, if_neg hq]
+
+theorem STrack.flag {s₀ s : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : STrack s₀ a m s) (hasm : AsmAt s₀ a xs) (hm : m < xs.length)
+    (herr : read_err s₀ = StateError.None) {p : PState}
+    (hx : FlagWrite s (exec_inst xs[m] s) p) :
+    STrack s₀ a (m + 1) (stepi s) ∧ (∀ q, read_gpr 64 q (stepi s) = read_gpr 64 q s) ∧
+      FlagWrite s (stepi s) p := by
+  have hs := h.straight.next hasm hm herr h.pc
+  rw [← hs] at hx
+  exact ⟨⟨h.straight.snoc h.pc hx.1, by rw [hx.2.1, h.pc, pc4], fun q hq =>
+    (hx.2.2.1 q).trans (h.keep q hq)⟩, hx.2.2.1, hx⟩
+
+theorem STrack.jump {s₀ s : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : STrack s₀ a m s) (hasm : AsmAt s₀ a xs) (hm : m < xs.length)
+    (herr : read_err s₀ = StateError.None) {t : BitVec 64}
+    (hx : exec_inst xs[m] s = write_pc t s) :
+    Straight s₀ a (m + 1) (stepi s) ∧ read_pc (stepi s) = t ∧
+      (∀ q, read_gpr 64 q (stepi s) = read_gpr 64 q s) ∧ KeepS s₀ (stepi s) := by
+  have hs := (h.straight.next hasm hm herr h.pc).trans hx
+  have hF : Frame s (stepi s) := hs ▸ Frame.write_pc _ _
+  have hg : ∀ q, read_gpr 64 q (stepi s) = read_gpr 64 q s := fun q => by rw [hs, read_gpr_write_pc]
+  exact ⟨h.straight.snoc h.pc hF, by rw [hs, read_pc_write_pc], hg,
+    fun q hq => (hg q).trans (h.keep q hq)⟩
+
+theorem STrack.fall {s₀ s : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : STrack s₀ a m s) (hasm : AsmAt s₀ a xs) (hm : m < xs.length)
+    (herr : read_err s₀ = StateError.None)
+    (hx : exec_inst xs[m] s = write_pc (read_pc s + 4#64) s) :
+    STrack s₀ a (m + 1) (stepi s) ∧ (∀ q, read_gpr 64 q (stepi s) = read_gpr 64 q s) := by
+  obtain ⟨S, P, G, K⟩ := h.jump hasm hm herr hx
+  exact ⟨⟨S, by rw [P, h.pc, pc4], K⟩, G⟩
+
+theorem keepS_inv {L : Layout} {s s' : ArmState} {φ : PVM.Regs} {μ : PVM.Memory} {gas : UInt64}
+    (hF : Frame s s') (hK : KeepS s s') (hfix : Fixed target L s)
+    (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
+    Fixed target L s' ∧ RegsRel target s' φ ∧ MemRel target L s' μ ∧
+      read_gpr 64 gasReg s' = gas.toBitVec :=
+  ⟨fixed_frame hF (fun r h1 _ => hK r (.inr (by omega))) hfix,
+    fun k => (hK _ (.inl (regMap_lt k))).trans (hregs k), memRel_frame hF hmem,
+    (hK gasReg (by decide)).trans hgas⟩
+
+/-! ## The exception path (words 51–58) -/
+
+/-- The exception path's code. -/
+def excTail (panicF : BitVec 19) (exitF : BitVec 26) : List ArmInst :=
+  [lsrImm (X 17) (X 17) 12#6, lslImm (X 17) (X 17) 12#6, cmpImm (X 17) 16#12 1#1,
+   bCond 0b0011#4 panicF,
+   movz (X 13) 0 4#16, lsrImm (X 15) (X 14) 0#6, lsrImm (X 14) (X 17) 0#6, bImm exitF]
+
+/-- From `exc` with X17 = q (an address) and X14 = ı: ☇ through the panic stub when q's page base is
+    below 2^16, else F at the page base through the exit stub. -/
+theorem exc_block {L : Layout} (panicF : BitVec 19) (exitF : BitVec 26) {here panicA exitA : BitVec 64}
+    (hP : BitVec.signExtend 64 (panicF ++ 0b00#2) = panicA - (here + BitVec.ofNat 64 (4 * 3)))
+    (hE : BitVec.signExtend 64 (exitF ++ 0b00#2) = exitA - (here + BitVec.ofNat 64 (4 * 7)))
+    (hpanic : PanicOK L panicA) (hexitS : ExitOK L exitA)
+    (hex : ∀ k, k < 8 → here + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    {s : ArmState} (hpc : read_pc s = here) (herr : read_err s = StateError.None)
+    (hasm : AsmAt s here (excTail panicF exitF))
+    {q i : Nat} (hq : q < 2 ^ 32) (h17 : read_gpr 64 (X 17) s = BitVec.ofNat 64 q)
+    (h14 : read_gpr 64 (X 14) s = BitVec.ofNat 64 i)
+    {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory} (hfix : Fixed target L s)
+    (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    (hgas : read_gpr 64 gasReg s = gas.toBitVec) :
+    ∃ m, 0 < m ∧ Segment target L s m ∧
+      AtExit target L (target.isa.run m s)
+        (excExit i gas φ μ (if q < 2 ^ 16 then none else some (4096 * (q / 4096)))) := by
+  have hl : (excTail panicF exitF).length = 8 := rfl
+  -- X17 := q >>> 12, then <<< 12
+  have hw1 := regWrite_regStep s (X 17) (read_gpr 64 (X 17) s >>> (12#6 : BitVec 6).toNat)
+  rw [← exec_lsrImm _ _ _ _ (by decide) (by decide)] at hw1
+  obtain ⟨T1, G1, O1⟩ := (STrack.start hpc).scratch hasm (by rw [hl]; omega) herr (r := X 17)
+    (by decide) (by simpa [excTail] using hw1)
+  have hw2 := regWrite_regStep (stepi s) (X 17) (read_gpr 64 (X 17) (stepi s) <<< (12#6 : BitVec 6).toNat)
+  rw [← exec_lslImm _ _ _ _ (by decide) (by decide)] at hw2
+  obtain ⟨T2, G2, O2⟩ := T1.scratch hasm (by rw [hl]; omega) herr (r := X 17) (by decide)
+    (by simpa [excTail] using hw2)
+  set pb := 4096 * (q / 4096) with hpb
+  have hpbl : pb < 2 ^ 32 := by omega
+  have v2 : read_gpr 64 (X 17) (stepi (stepi s)) = BitVec.ofNat 64 pb := by
+    rw [G2, G1, h17]; apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
+    omega
+  -- CMP X17, #65536
+  obtain ⟨T3, G3, F3⟩ := T2.flag hasm (by rw [hl]; omega) herr
+    (by simpa [excTail] using exec_cmpImm (stepi (stepi s)) (X 17) 16#12 1#1)
+  have hC : read_flag .C (stepi (stepi (stepi s))) = if pb < 65536 then 0#1 else 1#1 := by
+    rw [F3.2.2.2.2.2.1, v2]
+    have : (18446744073709486079#64 : BitVec 64) = ~~~(65536#64) := by decide
+    rw [this, cmp_c]
+    simp only [BitVec.ult, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega : pb < 2 ^ 64)]
+    simp
+  have hx4 := exec_bCond (stepi (stepi (stepi s))) 0b0011#4 panicF
+  rw [cond_cc, hC] at hx4
+  have hpbq : (pb < 65536) = (q < 2 ^ 16) := by apply propext; omega
+  have hseg3 : ∀ k, k ≤ 3 → k < 8 := fun k hk => by omega
+  have F3' : Frame s (stepi (stepi (stepi s))) := T3.frame
+  obtain ⟨fix3, regs3, mem3, gas3⟩ := keepS_inv F3' T3.keep hfix hregs hmem hgas
+  by_cases hlow : q < 2 ^ 16
+  · -- panic
+    have hlow' : pb < 65536 := by omega
+    simp only [hlow', if_true, Bool.not_true, decide_true] at hx4
+    have hx4' : exec_inst (excTail panicF exitF)[3] (stepi (stepi (stepi s))) =
+        write_pc panicA (stepi (stepi (stepi s))) := by
+      show exec_inst (bCond 0b0011#4 panicF) _ = _
+      rw [hx4, T3.pc, hP, if_pos (by decide), show (0 + 1 + 1 + 1 : Nat) = 3 from rfl,
+        BitVec.add_comm, BitVec.sub_add_cancel]
+    obtain ⟨S4, P4, G4, K4⟩ := T3.jump hasm (by rw [hl]; omega) herr hx4'
+    obtain ⟨fix4, regs4, mem4, gas4⟩ := keepS_inv S4.frame K4 hfix hregs hmem hgas
+    obtain ⟨m, hm0, segm, hatm⟩ := hpanic _ gas φ μ P4 fix4 regs4 mem4 gas4
+    refine ⟨4 + m, by omega, ?_, ?_⟩
+    · refine (seg_straight S4 fun k hk => hex k (by omega)).trans ?_
+      rw [S4.1]; exact segm
+    · rw [Isa.run_add, S4.1]; simp only [hlow, if_true, excExit]; exact hatm
+  · -- fault at the page base
+    have hhi : ¬ pb < 65536 := by omega
+    simp only [hhi, if_false] at hx4
+    obtain ⟨T4, G4⟩ := T3.fall hasm (by rw [hl]; omega) herr (by simpa [excTail] using hx4)
+    -- X13 := 4
+    obtain ⟨T5, G5, O5⟩ := T4.scratch hasm (by rw [hl]; omega) herr (r := X 13) (by decide)
+      (by simpa [excTail] using (regWrite_movz (stepi (stepi (stepi (stepi s)))) (r := X 13)
+        (by decide) 0 4#16))
+    -- X15 := ı
+    have hw6 := regWrite_regStep (stepi (stepi (stepi (stepi (stepi s))))) (X 15)
+      (read_gpr 64 (X 14) (stepi (stepi (stepi (stepi (stepi s))))) >>> (0#6 : BitVec 6).toNat)
+    rw [← exec_lsrImm _ _ _ _ (by decide) (by decide)] at hw6
+    obtain ⟨T6, G6, O6⟩ := T5.scratch hasm (by rw [hl]; omega) herr (r := X 15) (by decide)
+      (by simpa [excTail] using hw6)
+    -- X14 := page base
+    have hw7 := regWrite_regStep (stepi (stepi (stepi (stepi (stepi (stepi s)))))) (X 14)
+      (read_gpr 64 (X 17) (stepi (stepi (stepi (stepi (stepi (stepi s)))))) >>> (0#6 : BitVec 6).toNat)
+    rw [← exec_lsrImm _ _ _ _ (by decide) (by decide)] at hw7
+    obtain ⟨T7, G7, O7⟩ := T6.scratch hasm (by rw [hl]; omega) herr (r := X 14) (by decide)
+      (by simpa [excTail] using hw7)
+    set s7 := stepi (stepi (stepi (stepi (stepi (stepi (stepi s))))))
+    have hx8 : exec_inst (excTail panicF exitF)[7] s7 = write_pc exitA s7 := by
+      show exec_inst (bImm exitF) s7 = _
+      rw [exec_bImm, T7.pc, hE, show (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1 : Nat) = 7 from rfl,
+        BitVec.add_comm, BitVec.sub_add_cancel]
+    obtain ⟨S8, P8, G8, K8⟩ := T7.jump hasm (by rw [hl]; omega) herr hx8
+    obtain ⟨fix8, regs8, mem8, gas8⟩ := keepS_inv S8.frame K8 hfix hregs hmem hgas
+    have x13 : read_gpr 64 (X 13) (stepi s7) = 4#64 := by
+      rw [G8, O7 _ (by decide), O6 _ (by decide), G5]; try decide
+    have x15 : read_gpr 64 (X 15) (stepi s7) = BitVec.ofNat 64 i := by
+      rw [G8, O7 _ (by decide), G6, O5 _ (by decide), G4, G3, O2 _ (by decide), O1 _ (by decide), h14]
+    have x14 : read_gpr 64 (X 14) (stepi s7) = BitVec.ofNat 64 pb := by
+      rw [G8, G7, O6 _ (by decide), O5 _ (by decide), G4, G3, v2]
+    obtain ⟨m, hm0, segm, hatm⟩ := hexitS _ ⟨.fault (UInt64.ofNat pb), i, gas, true, φ, μ⟩ P8 fix8
+      regs8 mem8 gas8 (by rw [x13]; rfl)
+      (by rw [x14]; simp [statusWords]; rfl) x15 rfl
+    refine ⟨8 + m, by omega, ?_, ?_⟩
+    · refine (seg_straight S8 fun k hk => hex k (by omega)).trans ?_
+      rw [S8.1]; exact segm
+    · rw [Isa.run_add, S8.1]; simp only [hlow, if_false, excExit]; exact hatm
+
 end Recomp.Arm64.Mem
