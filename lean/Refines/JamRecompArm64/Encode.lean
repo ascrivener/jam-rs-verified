@@ -500,99 +500,36 @@ theorem imm19_offset_spec (f t : Std.U64) : ∃ r, encode.imm19_offset f t = ok 
     simp [UScalarTy.numBits, U64.numBits] at *
     omega
 
-/-- ADRP's page arithmetic plus the low 12 bits reach `t`, when the page distance fits 21 bits. -/
-theorem adrp_add (f t : BitVec 64)
-    (hr : (((t >>> 12) - (f >>> 12)).toNat + 2^20) % 2^64 < 2^21) :
-    (f >>> 12) <<< 12 + signExtend 64 ((((t >>> 12) - (f >>> 12)) >>> 2).setWidth 19 ++
-      ((t >>> 12) - (f >>> 12)).setWidth 2 ++ 0#12) + (t.setWidth 12).setWidth 64 = t := by
-  apply BitVec.eq_of_toNat_eq
-  have hf := f.isLt; have ht := t.isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_ushiftRight, BitVec.toNat_add, BitVec.toNat_shiftLeft] at hr ⊢
-  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide]
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_append_eq_mul_add, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat,
-    BitVec.toNat_sub, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.zero_mod] at hr ⊢
-  split <;> simp_all <;> omega
-
-theorem cast_mask2 (y : Std.U64) :
-    (UScalar.cast .U8 (y &&& 3#u64)).val < 2^2 ∧
-    (UScalar.cast .U8 (y &&& 3#u64)).bv.setWidth 2 = y.bv.setWidth 2 := by
-  have hv : (UScalar.cast .U8 (y &&& 3#u64)).val = y.bv.toNat % 2^2 := by
-    show (y.bv.toNat &&& 3) % 2^8 = _
-    rw [show (3 : Nat) = 2^2 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-    omega
-  refine ⟨by omega, ?_⟩
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
-  omega
-
-theorem cast_mask19' (y : Std.U64) :
-    (UScalar.cast .U32 (y &&& 524287#u64)).val < 2^19 ∧
-    (UScalar.cast .U32 (y &&& 524287#u64)).bv.setWidth 19 = y.bv.setWidth 19 := by
-  have hv : (UScalar.cast .U32 (y &&& 524287#u64)).val = y.bv.toNat % 2^19 := by
-    show (y.bv.toNat &&& 524287) % 2^32 = _
-    rw [show (524287 : Nat) = 2^19 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-    omega
-  refine ⟨by omega, ?_⟩
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
-  omega
-
-theorem cast_mask12 (y : Std.U64) :
-    (UScalar.cast .U16 (y &&& 4095#u64)).val < 2^12 ∧
-    ((UScalar.cast .U16 (y &&& 4095#u64)).bv.setWidth 12).setWidth 64 =
-      (y.bv.setWidth 12).setWidth 64 := by
-  have hv : (UScalar.cast .U16 (y &&& 4095#u64)).val = y.bv.toNat % 2^12 := by
-    show (y.bv.toNat &&& 4095) % 2^16 = _
-    rw [show (4095 : Nat) = 2^12 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-    omega
-  refine ⟨by omega, ?_⟩
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_setWidth, UScalar.bv_toNat, hv]
-  omega
-
 theorem bv_mk64 (b : BitVec 64) : (⟨b⟩ : Std.U64).bv = b := rfl
 
-/-- **`jump_long(from, to)`** is `Some` exactly when the page distance `(to >> 12) - (from >> 12)`
-    fits 21 signed bits (±4 GiB). Then it is `ADRP X16 ; ADD X16, X16, #lo12 ; BR X16` with
-    well-formed fields, and the ADRP and ADD fields compute `to` from an ADRP placed at `from`. -/
-theorem jump_long_spec (f t : Std.U64) : ∃ r, encode.jump_long f t = ok r ∧
-    (r.isSome ↔ (((t.bv >>> 12) - (f.bv >>> 12)).toNat + 2^20) % 2^64 < 2^21) ∧
-    ∀ a, r = some a → ∃ immlo immhi lo12,
-      a.val = [.Adr true immlo immhi .X16, .AddSubImm .X false false false lo12 .X16 .X16,
-        .BrReg .Br .X16] ∧
-      immlo.val < 2^2 ∧ immhi.val < 2^19 ∧ lo12.val < 2^12 ∧
-      (f.bv >>> 12) <<< 12 + signExtend 64 (immhi.bv.setWidth 19 ++ immlo.bv.setWidth 2 ++ 0#12) +
-        (lo12.bv.setWidth 12).setWidth 64 = t.bv := by
-  simp (disch := first | decide | scalar_tac) only [encode.jump_long, lift, bind_ok, shr64_spec,
-    shl64_spec]
-  have h12 : I32.toNat 12#i32 = 12 := by decide
-  have h2 : I32.toNat 2#i32 = 2 := by decide
-  have ht := t.hBounds; have hf := f.hBounds
-  simp only [h12, h2]
-  split <;> rename_i h <;> simp [UScalar.lt_equiv, U64.size] at h <;>
-    simp [UScalarTy.numBits, U64.numBits, val_mk64] at h ht hf
-  · refine ⟨_, rfl, ?_, ?_⟩
-    · simp only [Option.isSome_some, true_iff, BitVec.toNat_sub, BitVec.toNat_ushiftRight,
-        UScalar.bv_toNat]
-      simp [UScalarTy.numBits, U64.numBits] at *
-      omega
-    · intro a ha
-      cases ha
-      have hl := cast_mask2 (core.num.U64.wrapping_sub ⟨t.bv >>> 12⟩ ⟨f.bv >>> 12⟩)
-      have hh := cast_mask19' ⟨(core.num.U64.wrapping_sub ⟨t.bv >>> 12⟩ ⟨f.bv >>> 12⟩).bv >>> 2⟩
-      have hc := cast_mask12 t
-      refine ⟨_, _, _, rfl, hl.1, hh.1, hc.1, ?_⟩
-      rw [hl.2, hh.2, hc.2]
-      simp only [core.num.U64.wrapping_sub_bv_eq, bv_mk64]
-      apply adrp_add
-      simp only [BitVec.toNat_sub, BitVec.toNat_ushiftRight, UScalar.bv_toNat]
-      simp [UScalarTy.numBits, U64.numBits] at *
-      omega
-  · refine ⟨_, rfl, ?_, fun a ha => nomatch ha⟩
-    simp only [Option.isSome_none, Bool.false_eq_true, false_iff, BitVec.toNat_sub,
-      BitVec.toNat_ushiftRight, UScalar.bv_toNat]
-    simp [UScalarTy.numBits, U64.numBits] at *
-    omega
+/-- One 16-bit piece of a word: `(w >>> k) &&& 0xffff`, truncated to 16 bits, is bits `k .. k+15`. -/
+theorem half_bv (w : BitVec 64) (k : Nat) :
+    ((w >>> k) &&& 65535#64).setWidth 16 = w.extractLsb' k 16 := by
+  apply BitVec.eq_of_getElem_eq; intro j hj
+  simp only [BitVec.getElem_setWidth, BitVec.getElem_extractLsb', BitVec.getLsbD_and,
+    BitVec.getLsbD_ushiftRight]
+  have : (65535#64).getLsbD j = true := by
+    obtain _|_|_|_|_|_|_|_|_|_|_|_|_|_|_|_|j := j <;> first | rfl | omega
+  simp [this]
+
+/-- **`jump_far(from, to)`** is the 7 instructions `ADR X16, #0 ; MOVZ X17, #d0 ;
+    MOVK X17, #d1, LSL #16 ; MOVK X17, #d2, LSL #32 ; MOVK X17, #d3, LSL #48 ; ADD X16, X16, X17 ;
+    BR X16`, where `d0`..`d3` are the 16-bit pieces of `d = to − from` (mod 2^64). -/
+theorem jump_far_spec (f t : Std.U64) : ∃ (a : Array encode.Inst 7#usize) (c0 c1 c2 c3 : Std.U16),
+    encode.jump_far f t = ok a ∧
+    a.val = [encode.Inst.Adr false 0#u8 0#u32 .X16, .MovWide .X .Movz .H0 c0 .X17,
+      .MovWide .X .Movk .H1 c1 .X17, .MovWide .X .Movk .H2 c2 .X17,
+      .MovWide .X .Movk .H3 c3 .X17, .AddSubReg .X false false .Lsl .X17 0#u8 .X16 .X16,
+      .BrReg .Br .X16] ∧
+    c0.bv = (t.bv - f.bv).extractLsb' 0 16 ∧ c1.bv = (t.bv - f.bv).extractLsb' 16 16 ∧
+    c2.bv = (t.bv - f.bv).extractLsb' 32 16 ∧ c3.bv = (t.bv - f.bv).extractLsb' 48 16 := by
+  simp (disch := first | decide | scalar_tac) only [encode.jump_far, lift, bind_ok, shr64_spec]
+  refine ⟨_, _, _, _, _, rfl, rfl, ?_, ?_, ?_, ?_⟩ <;>
+  simp only [UScalar.cast, UScalar.bv_and, core.num.U64.wrapping_sub_bv_eq, bv_mk64]
+  · rw [← half_bv _ 0]; simp
+  · exact half_bv _ 16
+  · exact half_bv _ 32
+  · exact half_bv _ 48
 
 /-- `b_short` is `B` with `imm26_offset`'s field (see `imm26_offset_spec`). -/
 theorem b_short_spec (f t : Std.U64) : ∃ r, encode.imm26_offset f t = ok r ∧

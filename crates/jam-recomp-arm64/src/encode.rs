@@ -1066,38 +1066,60 @@ pub fn cbz_short(sf: Sf, nonzero: bool, rt: Gpr, from: u64, to: u64) -> Option<I
     }
 }
 
-/// The long, position-independent jump from `from` to `to` through X16:
-/// `ADRP X16, page(to)` ; `ADD X16, X16, #(to mod 4096)` ; `BR X16`, with the ADRP at `from`.
-/// `Some` exactly when the page distance `(to >> 12) - (from >> 12)` (mod 2^52) lies in
-/// [-2^20, 2^20), i.e. within ±4 GiB.
-pub fn jump_long(from: u64, to: u64) -> Option<[Inst; 3]> {
-    let pages = (to >> 12).wrapping_sub(from >> 12);
-    if pages.wrapping_add(1 << 20) < (1 << 21) {
-        let immlo = Imm2((pages & 3) as u8);
-        let immhi = Imm19(((pages >> 2) & 0x7_ffff) as u32);
-        let lo12 = Imm12((to & 0xfff) as u16);
-        Some([
-            Inst::Adr {
-                page: true,
-                immlo,
-                immhi,
-                rd: Gpr::X16,
-            },
-            Inst::AddSubImm {
-                sf: Sf::X,
-                sub: false,
-                setflags: false,
-                lsl12: false,
-                imm12: lo12,
-                rn: Gpr::X16,
-                rd: Gpr::X16,
-            },
-            Inst::BrReg {
-                op: BrOp::Br,
-                rn: Gpr::X16,
-            },
-        ])
-    } else {
-        None
-    }
+/// The far jump from `from` to `to`, any distance, position-independent, through X16 and X17:
+/// `ADR X16, #0` ; `MOVZ X17, #d0` ; `MOVK X17, #d1, LSL #16` ; `MOVK X17, #d2, LSL #32` ;
+/// `MOVK X17, #d3, LSL #48` ; `ADD X16, X16, X17` ; `BR X16`, with the ADR at `from` and
+/// `d = to - from` (mod 2^64) in 16-bit pieces `d0`..`d3`. Always 7 instructions.
+pub fn jump_far(from: u64, to: u64) -> [Inst; 7] {
+    let d = to.wrapping_sub(from);
+    [
+        Inst::Adr {
+            page: false,
+            immlo: Imm2(0),
+            immhi: Imm19(0),
+            rd: Gpr::X16,
+        },
+        Inst::MovWide {
+            sf: Sf::X,
+            op: MovOp::Movz,
+            hw: Hw::H0,
+            imm16: (d & 0xffff) as u16,
+            rd: Gpr::X17,
+        },
+        Inst::MovWide {
+            sf: Sf::X,
+            op: MovOp::Movk,
+            hw: Hw::H1,
+            imm16: ((d >> 16) & 0xffff) as u16,
+            rd: Gpr::X17,
+        },
+        Inst::MovWide {
+            sf: Sf::X,
+            op: MovOp::Movk,
+            hw: Hw::H2,
+            imm16: ((d >> 32) & 0xffff) as u16,
+            rd: Gpr::X17,
+        },
+        Inst::MovWide {
+            sf: Sf::X,
+            op: MovOp::Movk,
+            hw: Hw::H3,
+            imm16: ((d >> 48) & 0xffff) as u16,
+            rd: Gpr::X17,
+        },
+        Inst::AddSubReg {
+            sf: Sf::X,
+            sub: false,
+            setflags: false,
+            shift: AddShift::Lsl,
+            rm: Gpr::X17,
+            imm6: Imm6(0),
+            rn: Gpr::X16,
+            rd: Gpr::X16,
+        },
+        Inst::BrReg {
+            op: BrOp::Br,
+            rn: Gpr::X16,
+        },
+    ]
 }
