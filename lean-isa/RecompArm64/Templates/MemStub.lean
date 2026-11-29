@@ -709,4 +709,69 @@ theorem chk_block (w : Bool) {src : BitVec 5} (hsrc : 13 ≤ src.toNat ∧ src.t
       refine ⟨S4, K4, fun r hr => (G4 r).trans ((G3 r).trans (hO r hr)), ?_⟩
       rw [P4, T3.pc, if_neg (by simpa using hb)]
 
+/-! ## Entries -/
+
+theorem AsmAt.drop {s : ArmState} {a : BitVec 64} {xs : List ArmInst} (h : AsmAt s a xs) (k : Nat) :
+    AsmAt s (a + BitVec.ofNat 64 (4 * k)) (xs.drop k) := by
+  intro m hm
+  simp only [List.length_drop] at hm
+  obtain ⟨w, hw, hd⟩ := h (k + m) (by omega)
+  refine ⟨w, ?_, by simpa using hd⟩
+  rw [BitVec.add_assoc, ← hw]; congr 2
+  apply BitVec.eq_of_toNat_eq; simp; omega
+
+/-- The common part an entry jumps to. -/
+def commonAt (w : Bool) : Nat := if w then 31 else 16
+
+theorem AsmAt.pick {s : ArmState} {a : BitVec 64} {xs ys : List ArmInst} (h : AsmAt s a xs)
+    (k : Nat) (hk : k + ys.length ≤ xs.length)
+    (hy : ∀ i (hi : i < ys.length), xs[k + i]'(by omega) = ys[i]) :
+    AsmAt s (a + BitVec.ofNat 64 (4 * k)) ys := by
+  intro m hm
+  obtain ⟨w, hw, hd⟩ := h (k + m) (by omega)
+  refine ⟨w, ?_, by rw [← hy m hm]; exact hd⟩
+  rw [BitVec.add_assoc, ← hw]; congr 2
+  apply BitVec.eq_of_toNat_eq; simp; omega
+
+/-- An entry: X16 := n, then on to `common_w`. Only X16 changes. -/
+theorem entry_block (n : Nat) (w : Bool) (hn : n = 1 ∨ n = 2 ∨ n = 4 ∨ n = 8)
+    (panicF : BitVec 19) (exitF : BitVec 26) {S : BitVec 64} {s : ArmState}
+    (hasm : AsmAt s S (slowStub panicF exitF)) (hpc : read_pc s = slowEntryAt S n w)
+    (herr : read_err s = StateError.None) :
+    Straight s (slowEntryAt S n w) 2 (target.isa.run 2 s) ∧
+      read_pc (target.isa.run 2 s) = S + BitVec.ofNat 64 (4 * commonAt w) ∧
+      read_gpr 64 (X 16) (target.isa.run 2 s) = BitVec.ofNat 64 n ∧
+      (∀ r, r ≠ X 16 → read_gpr 64 r (target.isa.run 2 s) = read_gpr 64 r s) := by
+  have hj : slowEntryAt S n w = S + BitVec.ofNat 64 (4 * (2 * slowIndex n w)) := by
+    simp only [slowEntryAt]; congr 2; omega
+  have ha : AsmAt s (slowEntryAt S n w) [movz (X 16) 0 (BitVec.ofNat 16 n),
+      bImm (off26 (2 * slowIndex n w + 1) (commonAt w))] := by
+    rw [hj]
+    refine AsmAt.pick hasm _ (by rw [slowStub_length]; rcases hn with rfl | rfl | rfl | rfl <;>
+      cases w <;> decide) ?_
+    intro i hi
+    simp only [List.length_cons, List.length_nil] at hi
+    rcases hn with rfl | rfl | rfl | rfl <;> cases w <;> (interval_cases i <;> rfl)
+  -- MOVZ X16, #n
+  have hw1 := regWrite_movz s (r := X 16) (by decide) 0 (BitVec.ofNat 16 n)
+  have hs1 : stepi s = exec_inst (movz (X 16) 0 (BitVec.ofNat 16 n)) s := step_asm ha hpc herr
+  rw [← hs1] at hw1
+  have S1 := (Straight.zero hpc).snoc (by simp [hpc]) hw1.1
+  have hpc1 : read_pc (stepi s) = slowEntryAt S n w + 4#64 := by rw [hw1.2.1, hpc]
+  -- B common
+  have hs2 : stepi (stepi s) = write_pc (read_pc (stepi s) +
+      (off26 (2 * slowIndex n w + 1) (commonAt w) ++ 0b00#2).signExtend 64) (stepi s) := by
+    rw [step_asm (AsmAt.of_frame hw1.1 ha.tail) hpc1 (hw1.1.2.2.trans herr), exec_bImm]
+  have S2 := S1.snoc (by rw [hpc1]; try simp) (hs2 ▸ Frame.write_pc _ _)
+  have hrun : target.isa.run 2 s = stepi (stepi s) := rfl
+  rw [hrun]
+  refine ⟨S2, ?_, ?_, fun r hr => ?_⟩
+  · rw [hs2, read_pc_write_pc, hpc1, hj]
+    rcases hn with rfl | rfl | rfl | rfl <;> cases w <;>
+      (simp only [commonAt, slowIndex, off26]; rw [BitVec.add_assoc, BitVec.add_assoc]; congr 1)
+  · rw [hs2, read_gpr_write_pc, hw1.2.2, if_pos rfl]
+    apply BitVec.eq_of_toNat_eq
+    rcases hn with rfl | rfl | rfl | rfl <;> decide
+  · rw [hs2, read_gpr_write_pc, hw1.2.2, if_neg hr]
+
 end Recomp.Arm64.Mem
