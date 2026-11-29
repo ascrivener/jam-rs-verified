@@ -3,6 +3,7 @@ import Refines.JamBls12381.Fq6
 import Refines.JamBls12381.Fq12
 import Refines.JamBls12381.G1
 import Refines.JamBls12381.Pairing
+import Refines.JamBls12381.Msm
 
 /-! # `crates/jam-bls12381` refines jam-lean's BLS12-381 (`JamCrypto.Pairing`)
 
@@ -11,4 +12,6 @@ import Refines.JamBls12381.Pairing
 * `G1`: Jacobian and affine points (`JacRepr`, `AffRepr`): dbl, addMixed, addJ, negJ, toAff,
   onCurve, smul, inSubgroup.
 * `Pairing`: `Fq2.pow`, the Frobenius (`frob`, `frobGammas`), `powX`, the final exponentiation,
-  the Miller loop (`lines`, `miller`) and the product check (`pairing_check_spec` = `pairingCheck`). -/
+  the Miller loop (`lines`, `miller`) and the product check (`pairing_check_spec` = `pairingCheck`).
+* `Msm`: the window choice (`window_spec`), digits, buckets and the Pippenger sum: `msm_spec`
+  equals jam-lean's `G1.msm` for up to $2^{16}$ points. -/
