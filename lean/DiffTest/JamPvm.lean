@@ -11,7 +11,7 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode"]
+  ["sext", "zeta", "mask_ext", "skip", "read_le", "imm_at", "offset_at", "decode", "alu"]
 
 /-- An Aeneas slice holding `xs`; `none` if longer than `usize::MAX`. -/
 def pvmSliceOf {α} (xs : List α) : Option (Slice α) :=
@@ -63,32 +63,70 @@ def renderInstr : Option jam_pvm.instr.Instr → String
       | .ThreeReg o a b d => [disc o, rg a, rg b, rg d]
     ",".intercalate fs
 
+/-- The functions of `jam_pvm::alu` by name. -/
+def aluApply (op : String) (a b d : U64) : Option (Result U64) :=
+  match op with
+  | "add_64" => some (jam_pvm.alu.add_64 a b)
+  | "sub_64" => some (jam_pvm.alu.sub_64 a b)
+  | "mul_64" => some (jam_pvm.alu.mul_64 a b)
+  | "div_u_64" => some (jam_pvm.alu.div_u_64 a b)
+  | "div_s_64" => some (jam_pvm.alu.div_s_64 a b)
+  | "rem_u_64" => some (jam_pvm.alu.rem_u_64 a b)
+  | "rem_s_64" => some (jam_pvm.alu.rem_s_64 a b)
+  | "shlo_l_64" => some (jam_pvm.alu.shlo_l_64 a b)
+  | "shlo_r_64" => some (jam_pvm.alu.shlo_r_64 a b)
+  | "shar_r_64" => some (jam_pvm.alu.shar_r_64 a b)
+  | "and" => some (jam_pvm.alu.and a b)
+  | "xor" => some (jam_pvm.alu.xor a b)
+  | "or" => some (jam_pvm.alu.or a b)
+  | "and_inv" => some (jam_pvm.alu.and_inv a b)
+  | "or_inv" => some (jam_pvm.alu.or_inv a b)
+  | "xnor" => some (jam_pvm.alu.xnor a b)
+  | "mul_upper_s_s" => some (jam_pvm.alu.mul_upper_s_s a b)
+  | "mul_upper_u_u" => some (jam_pvm.alu.mul_upper_u_u a b)
+  | "mul_upper_s_u" => some (jam_pvm.alu.mul_upper_s_u a b)
+  | "set_lt_u" => some (jam_pvm.alu.set_lt_u a b)
+  | "set_lt_s" => some (jam_pvm.alu.set_lt_s a b)
+  | "rot_l_64" => some (jam_pvm.alu.rot_l_64 a b)
+  | "rot_r_64" => some (jam_pvm.alu.rot_r_64 a b)
+  | "max" => some (jam_pvm.alu.max a b)
+  | "max_u" => some (jam_pvm.alu.max_u a b)
+  | "min" => some (jam_pvm.alu.min a b)
+  | "min_u" => some (jam_pvm.alu.min_u a b)
+  | "cmov_iz" => some (jam_pvm.alu.cmov_iz a b d)
+  | "cmov_nz" => some (jam_pvm.alu.cmov_nz a b d)
+  | _ => none
+
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (ws : List String) : Option Bool :=
   match ws with
   | ["sext", n, x, out] => do
-    let r := jam_pvm.sext (← usize n) ⟨BitVec.ofNat _ (← x.toNat?)⟩
+    let r := jam_pvm.operands.sext (← usize n) ⟨BitVec.ofNat _ (← x.toNat?)⟩
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["zeta", c, i, off, out] => do
-    let r := jam_pvm.zeta (← codeOf c) (← usize i) (← usize off)
+    let r := jam_pvm.operands.zeta (← codeOf c) (← usize i) (← usize off)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["mask_ext", k, i, off, out] => do
-    let r := jam_pvm.mask_ext (← maskOf k) (← usize i) (← usize off)
+    let r := jam_pvm.operands.mask_ext (← maskOf k) (← usize i) (← usize off)
     pure (okVal r == some (out == "1"))
   | ["skip", k, i, out] => do
-    let r := jam_pvm.skip (← maskOf k) (← usize i)
+    let r := jam_pvm.operands.skip (← maskOf k) (← usize i)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["read_le", c, i, off, n, out] => do
-    let r := jam_pvm.read_le (← codeOf c) (← usize i) (← usize off) (← usize n)
+    let r := jam_pvm.operands.read_le (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["imm_at", c, i, off, n, out] => do
-    let r := jam_pvm.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    let r := jam_pvm.operands.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["offset_at", c, i, off, n, out] => do
-    let r := jam_pvm.instr.offset_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    let r := jam_pvm.decode.offset_at (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toInt?)
+  | ["alu", op, a, b, d, out] => do
+    let u (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
+    let r ← aluApply op (← u a) (← u b) (← u d)
+    pure ((okVal r).map (·.val) == out.toNat?)
   | ["decode", c, k, i, out] => do
-    let r := jam_pvm.instr.decode (← codeOf c) (← maskOf k) (← usize i)
+    let r := jam_pvm.decode.decode (← codeOf c) (← maskOf k) (← usize i)
     pure ((okVal r).map renderInstr == some out)
   | _ => none
 
