@@ -524,4 +524,247 @@ theorem cmpFlags_slt {s : ArmState} {x y : BitVec 64} (h : CmpFlags s x y) :
   · simp only [hs, Bool.not_false, decide_eq_true_eq]; exact (cmp_nv x y).2 (by simp [hs])
 
 
+/-! ## High multiply, count leading zeros, bit reverse -/
+
+/-- `SMULH`/`UMULH Xd, Xn, Xm`: the high 64 bits of the 128-bit product. -/
+def mulh (sgn : Bool) (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_three_source
+    { sf := 1#1, op54 := 0#2, op31 := if sgn then 0b010#3 else 0b110#3, Rm := m, o0 := 0#1,
+      Ra := 31#5, Rn := n, Rd := d })
+
+/-- `CLZ` (`sf = 1`: 64-bit, `sf = 0`: 32-bit). -/
+def clzI (sf : BitVec 1) (d n : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_one_source
+    { sf := sf, S := 0#1, opcode2 := 0#5, opcode := 0b000100#6, Rn := n, Rd := d })
+
+/-- `RBIT` (`sf = 1`: 64-bit, `sf = 0`: 32-bit). -/
+def rbitI (sf : BitVec 1) (d n : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_one_source
+    { sf := sf, S := 0#1, opcode2 := 0#5, opcode := 0#6, Rn := n, Rd := d })
+
+theorem exec_mulh (s : ArmState) (sgn : Bool) (d n m : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5)
+    (hm : m ≠ 31#5) :
+    RegWrite s (exec_inst (mulh sgn d n m) s) d
+      (if sgn then ((read_gpr 64 n s).signExtend 128 * (read_gpr 64 m s).signExtend 128).extractLsb' 64 64
+       else ((read_gpr 64 n s).zeroExtend 128 * (read_gpr 64 m s).zeroExtend 128).extractLsb' 64 64) := by
+  have : exec_inst (mulh sgn d n m) s = write_pc (read_pc (write_gpr 64 d
+      (if sgn then ((read_gpr 64 n s).signExtend 128 * (read_gpr 64 m s).signExtend 128).extractLsb' 64 64
+       else ((read_gpr 64 n s).zeroExtend 128 * (read_gpr 64 m s).zeroExtend 128).extractLsb' 64 64) s) + 4#64)
+      (write_gpr 64 d
+      (if sgn then ((read_gpr 64 n s).signExtend 128 * (read_gpr 64 m s).signExtend 128).extractLsb' 64 64
+       else ((read_gpr 64 n s).zeroExtend 128 * (read_gpr 64 m s).zeroExtend 128).extractLsb' 64 64) s) := by
+    cases sgn <;>
+    simp [mulh, exec_inst, DPR.exec_data_processing_three_source, DPR.exec_data_processing_mulh,
+      read_gpr_zr, write_gpr_zr, hd, hn, hm]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_clz64 (s : ArmState) (d n : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) :
+    RegWrite s (exec_inst (clzI 1#1 d n) s) d (read_gpr 64 n s).clz := by
+  have : exec_inst (clzI 1#1 d n) s = write_pc (read_pc (write_gpr 64 d (read_gpr 64 n s).clz s) + 4#64)
+      (write_gpr 64 d (read_gpr 64 n s).clz s) := by
+    simp [clzI, exec_inst, DPR.exec_data_processing_one_source, DPR.exec_data_processing_clz,
+      read_gpr_zr, write_gpr_zr, hd, hn]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_clz32 (s : ArmState) (d n : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) :
+    RegWrite s (exec_inst (clzI 0#1 d n) s) d (((read_gpr 64 n s).setWidth 32).clz.setWidth 64) := by
+  have : exec_inst (clzI 0#1 d n) s = write_pc (read_pc (write_gpr 64 d
+      (((read_gpr 64 n s).setWidth 32).clz.setWidth 64) s) + 4#64)
+      (write_gpr 64 d (((read_gpr 64 n s).setWidth 32).clz.setWidth 64) s) := by
+    simp [clzI, exec_inst, DPR.exec_data_processing_one_source, DPR.exec_data_processing_clz,
+      read_gpr_zr, write_gpr_zr, hd, hn, write_gpr, read_gpr32]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_rbit64 (s : ArmState) (d n : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) :
+    RegWrite s (exec_inst (rbitI 1#1 d n) s) d (read_gpr 64 n s).reverse := by
+  have : exec_inst (rbitI 1#1 d n) s = write_pc (read_pc (write_gpr 64 d (read_gpr 64 n s).reverse s) + 4#64)
+      (write_gpr 64 d (read_gpr 64 n s).reverse s) := by
+    simp [rbitI, exec_inst, DPR.exec_data_processing_one_source, DPR.exec_data_processing_rbit,
+      read_gpr_zr, write_gpr_zr, hd, hn]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_rbit32 (s : ArmState) (d n : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) :
+    RegWrite s (exec_inst (rbitI 0#1 d n) s) d (((read_gpr 64 n s).setWidth 32).reverse.setWidth 64) := by
+  have : exec_inst (rbitI 0#1 d n) s = write_pc (read_pc (write_gpr 64 d
+      (((read_gpr 64 n s).setWidth 32).reverse.setWidth 64) s) + 4#64)
+      (write_gpr 64 d (((read_gpr 64 n s).setWidth 32).reverse.setWidth 64) s) := by
+    simp [rbitI, exec_inst, DPR.exec_data_processing_one_source, DPR.exec_data_processing_rbit,
+      read_gpr_zr, write_gpr_zr, hd, hn, write_gpr, read_gpr32]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+
+/-! ## 32-bit divide and multiply-subtract -/
+
+/-- `UDIV`/`SDIV Wd, Wn, Wm` (32-bit). -/
+def divRegW (sgn : Bool) (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_two_source
+    { sf := 0#1, S := 0#1, Rm := m, opcode := divOpcode sgn, Rn := n, Rd := d })
+
+/-- `MSUB Wd, Wn, Wm, Wa` (32-bit): `Wa − Wn·Wm`. -/
+def msubW (d n m a : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_three_source
+    { sf := 0#1, op54 := 0#2, op31 := 0#3, Rm := m, o0 := 1#1, Ra := a, Rn := n, Rd := d })
+
+theorem exec_divRegW (s : ArmState) (sgn : Bool) (d n m : BitVec 5) (hd : d ≠ 31#5)
+    (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
+    RegWrite s (exec_inst (divRegW sgn d n m) s) d
+      (BitVec.setWidth 64 (if sgn then ((read_gpr 64 n s).setWidth 32).sdiv ((read_gpr 64 m s).setWidth 32)
+       else ((read_gpr 64 n s).setWidth 32).udiv ((read_gpr 64 m s).setWidth 32))) := by
+  have : exec_inst (divRegW sgn d n m) s = write_pc (read_pc (write_gpr 64 d
+      (BitVec.setWidth 64 (if sgn then ((read_gpr 64 n s).setWidth 32).sdiv ((read_gpr 64 m s).setWidth 32)
+       else ((read_gpr 64 n s).setWidth 32).udiv ((read_gpr 64 m s).setWidth 32))) s) + 4#64)
+      (write_gpr 64 d
+      (BitVec.setWidth 64 (if sgn then ((read_gpr 64 n s).setWidth 32).sdiv ((read_gpr 64 m s).setWidth 32)
+       else ((read_gpr 64 n s).setWidth 32).udiv ((read_gpr 64 m s).setWidth 32))) s) := by
+    cases sgn <;>
+    simp [divRegW, divOpcode, exec_inst, DPR.exec_data_processing_two_source, DPR.exec_data_processing_div,
+      read_gpr_zr, write_gpr_zr, hd, hn, hm, write_gpr, read_gpr32]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_msubW (s : ArmState) (d n m a : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5)
+    (hm : m ≠ 31#5) (ha : a ≠ 31#5) :
+    RegWrite s (exec_inst (msubW d n m a) s) d
+      (BitVec.setWidth 64 ((read_gpr 64 a s).setWidth 32 -
+        (read_gpr 64 n s).setWidth 32 * (read_gpr 64 m s).setWidth 32)) := by
+  have : exec_inst (msubW d n m a) s = write_pc (read_pc (write_gpr 64 d
+      (BitVec.setWidth 64 ((read_gpr 64 a s).setWidth 32 -
+        (read_gpr 64 n s).setWidth 32 * (read_gpr 64 m s).setWidth 32)) s) + 4#64)
+      (write_gpr 64 d (BitVec.setWidth 64 ((read_gpr 64 a s).setWidth 32 -
+        (read_gpr 64 n s).setWidth 32 * (read_gpr 64 m s).setWidth 32)) s) := by
+    simp [msubW, exec_inst, DPR.exec_data_processing_three_source, DPR.exec_data_processing_msub,
+      read_gpr_zr, write_gpr_zr, hd, hn, hm, ha, write_gpr, read_gpr32]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem sub_udiv_mul32 (a b : BitVec 32) : a - a / b * b = a % b := by
+  apply BitVec.eq_of_toNat_eq
+  have ha := a.isLt; have hb := b.isLt
+  have hle : a.toNat / b.toNat * b.toNat ≤ a.toNat := Nat.div_mul_le_self _ _
+  rw [BitVec.toNat_sub, BitVec.toNat_mul, BitVec.toNat_udiv, BitVec.toNat_umod,
+    Nat.mod_eq_of_lt (show a.toNat / b.toNat * b.toNat < 2 ^ 32 by omega)]
+  have := Nat.div_add_mod a.toNat b.toNat
+  rw [Nat.mul_comm] at this
+  omega
+
+theorem sub_sdiv_mul32 (a b : BitVec 32) : a - a.sdiv b * b = a.srem b := by
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_sub, BitVec.toInt_mul, BitVec.toInt_sdiv, BitVec.toInt_srem]
+  rw [Int.sub_bmod_bmod,
+    ← Int.sub_bmod_bmod (x := a.toInt) (y := (a.toInt.tdiv b.toInt).bmod (2 ^ 32) * b.toInt),
+    Int.bmod_mul_bmod, Int.sub_bmod_bmod]
+  have hq := Int.tmod_add_tdiv_mul a.toInt b.toInt
+  rw [show a.toInt - a.toInt.tdiv b.toInt * b.toInt = a.toInt.tmod b.toInt by omega,
+    ← BitVec.toInt_srem]
+  exact BitVec.toInt_bmod_cancel _
+
+
+/-! ## 32-bit compare -/
+
+/-- `CMP Wn, Wm` = `SUBS WZR, Wn, Wm` (32-bit). -/
+def cmpRegW (n m : BitVec 5) : ArmInst :=
+  .DPR (.Add_sub_shifted_reg
+    { sf := 0#1, op := 1#1, S := 1#1, shift := 0#2, Rm := m, imm6 := 0#6, Rn := n, Rd := 31#5 })
+
+theorem cmp_result32 (x y : BitVec 32) :
+    BitVec.setWidth 32 (BitVec.setWidth 33 x + BitVec.setWidth 33 (~~~y) + 1#33) = x - y := by
+  apply BitVec.eq_of_toNat_eq
+  have hx := x.isLt; have hy := y.isLt
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_not, BitVec.toNat_sub,
+    BitVec.toNat_ofNat]
+  omega
+
+theorem cmp_z32 (x y : BitVec 32) :
+    (AddWithCarry x (~~~y) 1#1).2.z = if x = y then 1#1 else 0#1 := by
+  simp only [AddWithCarry, make_pstate, BitVec.zeroExtend_eq_setWidth, Nat.reduceAdd]
+  simp only [show BitVec.setWidth 33 1#1 = 1#33 by decide, cmp_result32]
+  by_cases h : x = y
+  · subst h; simp
+  · have : x - y ≠ BitVec.zero 32 := by
+      intro e; apply h
+      have := congrArg (· + y) e
+      simp only [BitVec.sub_add_cancel] at this
+      simpa using this
+    simp only [h, ite_false]
+    rw [if_neg this]
+
+theorem exec_cmpZeroW (s : ArmState) (n : BitVec 5) (hn : n ≠ 31#5) :
+    FlagWrite s (exec_inst (cmpRegW n xzr) s)
+      (AddWithCarry ((read_gpr 64 n s).setWidth 32) (~~~0#32) 1#1).2 := by
+  have : exec_inst (cmpRegW n xzr) s = write_pstate
+      (AddWithCarry ((read_gpr 64 n s).setWidth 32) (~~~0#32) 1#1).2 (write_pc (read_pc s + 4#64) s) := by
+    simp only [cmpRegW, exec_inst, DPR.exec_add_sub_shifted_reg]
+    simp [read_gpr_zr, write_gpr_zr, hn, xzr, decode_shift, shift_reg, read_gpr32]
+  rw [this]; exact flagWrite_of _ _
+
+
+/-! ## Byte reverse -/
+
+theorem toNat_append_add {m n : Nat} (a : BitVec m) (b : BitVec n) :
+    (a ++ b).toNat = a.toNat * 2 ^ n + b.toNat := by
+  rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt b.isLt, Nat.shiftLeft_eq]
+
+theorem rev_elems_step (n : Nat) (x : BitVec (n + 8)) (h₀ : 8 ∣ n + 8) (h₁ : 0 < 8) (hn : 0 < n) :
+    (rev_elems (n + 8) 8 x h₀ h₁).toNat =
+      x.toNat % 2 ^ 8 * 2 ^ n + (rev_elems n 8 ((x >>> 8).setWidth n)
+        (by have := Nat.dvd_sub h₀ (Nat.dvd_refl 8); simpa using this) h₁).toNat := by
+  rw [rev_elems.eq_1, dif_neg (by omega)]
+  simp only [BitVec.toNat_cast, toNat_append_add, BitVec.toNat_setWidth]
+  congr 2 <;> simp
+
+theorem rev_elems_8 (x : BitVec 8) (h₀ : 8 ∣ 8) (h₁ : 0 < 8) : rev_elems 8 8 x h₀ h₁ = x := by
+  rw [rev_elems.eq_1, dif_pos (Nat.le_refl 8)]
+
+theorem toNat_shr8 {m n : Nat} (y : BitVec m) (h : m = n + 8) :
+    ((y >>> 8).setWidth n).toNat = y.toNat / 2 ^ 8 := by
+  subst h
+  rw [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  apply Nat.mod_eq_of_lt
+  have := y.isLt
+  rw [Nat.div_lt_iff_lt_mul (by decide), ← Nat.pow_add]; exact this
+
+theorem rev_elems_64 (x : BitVec 64) (h₀ : 8 ∣ 64) (h₁ : 0 < 8) :
+    (rev_elems 64 8 x h₀ h₁).toNat =
+      x.toNat / 2 ^ 56 % 256 + x.toNat / 2 ^ 48 % 256 * 2 ^ 8 + x.toNat / 2 ^ 40 % 256 * 2 ^ 16 +
+      x.toNat / 2 ^ 32 % 256 * 2 ^ 24 + x.toNat / 2 ^ 24 % 256 * 2 ^ 32 + x.toNat / 2 ^ 16 % 256 * 2 ^ 40 +
+      x.toNat / 2 ^ 8 % 256 * 2 ^ 48 + x.toNat % 256 * 2 ^ 56 := by
+  rw [rev_elems_step 56 x h₀ h₁ (by decide)]
+  rw [rev_elems_step 48 _ (by decide) h₁ (by decide)]
+  rw [rev_elems_step 40 _ (by decide) h₁ (by decide)]
+  rw [rev_elems_step 32 _ (by decide) h₁ (by decide)]
+  rw [rev_elems_step 24 _ (by decide) h₁ (by decide)]
+  rw [rev_elems_step 16 _ (by decide) h₁ (by decide)]
+  rw [rev_elems_step 8 _ (by decide) h₁ (by decide)]
+  rw [rev_elems_8]
+  simp (disch := decide) only [toNat_shr8, Nat.div_div_eq_div_mul]
+  norm_num
+  omega
+
+/-- The byte reversal of a 64-bit value, as a sum of its bytes. -/
+def revBytes (v : Nat) : Nat :=
+  v / 2 ^ 56 % 256 + v / 2 ^ 48 % 256 * 2 ^ 8 + v / 2 ^ 40 % 256 * 2 ^ 16 +
+    v / 2 ^ 32 % 256 * 2 ^ 24 + v / 2 ^ 24 % 256 * 2 ^ 32 + v / 2 ^ 16 % 256 * 2 ^ 40 +
+    v / 2 ^ 8 % 256 * 2 ^ 48 + v % 256 * 2 ^ 56
+
+theorem rev_vector_64 (v : BitVec 64) (h0 h1 h2 h3 h4) :
+    rev_vector 64 64 8 v h0 h1 h2 h3 h4 = BitVec.ofNat 64 (revBytes v.toNat) := by
+  rw [rev_vector.eq_1, dif_pos rfl]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_cast, rev_elems_64, BitVec.toNat_cast, BitVec.toNat_ofNat, revBytes]
+  have := v.isLt
+  omega
+
+/-- `REV Xd, Xn` (64-bit byte reverse). -/
+def revI (d n : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_one_source
+    { sf := 1#1, S := 0#1, opcode2 := 0#5, opcode := 0b000011#6, Rn := n, Rd := d })
+
+theorem exec_rev64 (s : ArmState) (d n : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) :
+    RegWrite s (exec_inst (revI d n) s) d (BitVec.ofNat 64 (revBytes (read_gpr 64 n s).toNat)) := by
+  have : exec_inst (revI d n) s = write_pc (read_pc (write_gpr 64 d
+      (BitVec.ofNat 64 (revBytes (read_gpr 64 n s).toNat)) s) + 4#64)
+      (write_gpr 64 d (BitVec.ofNat 64 (revBytes (read_gpr 64 n s).toNat)) s) := by
+    simp [revI, exec_inst, DPR.exec_data_processing_one_source, DPR.exec_data_processing_rev,
+      read_gpr_zr, write_gpr_zr, hd, hn, rev_vector_64]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+
 end Recomp.Arm64
