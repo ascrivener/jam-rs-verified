@@ -36,7 +36,13 @@ def words : List (BitVec 32) :=
    0x9a880500#32,
    0xd65f03c0#32]
 
--- 0x0: tbnz	w0, #0x7, 0xc  -- NOT DECODED by LNSym
+/-- `0x0: tbnz	w0, #0x7, 0xc` -/
+def i_0 : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x07#5, imm14 := 0x0003#14, Rt := 0x00#5 })
+
+theorem dec_0 : decode_raw_inst 0x37380060#32 = some i_0 := by decide
 
 /-- `0x4: mov	x0, xzr` -/
 def i_4 : ArmInst :=
@@ -77,7 +83,13 @@ def i_c : ArmInst :=
 
 theorem dec_c : decode_raw_inst 0x12001c08#32 = some i_c := by decide
 
--- 0x10: tbnz	w8, #0x6, 0x1c  -- NOT DECODED by LNSym
+/-- `0x10: tbnz	w8, #0x6, 0x1c` -/
+def i_10 : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x06#5, imm14 := 0x0003#14, Rt := 0x08#5 })
+
+theorem dec_10 : decode_raw_inst 0x37300068#32 = some i_10 := by decide
 
 /-- `0x14: mov	w0, #0x1                // =1` -/
 def i_14 : ArmInst :=
@@ -95,7 +107,13 @@ def i_18 : ArmInst :=
 
 theorem dec_18 : decode_raw_inst 0xd65f03c0#32 = some i_18 := by decide
 
--- 0x1c: tbnz	w8, #0x5, 0x28  -- NOT DECODED by LNSym
+/-- `0x1c: tbnz	w8, #0x5, 0x28` -/
+def i_1c : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x05#5, imm14 := 0x0003#14, Rt := 0x08#5 })
+
+theorem dec_1c : decode_raw_inst 0x37280068#32 = some i_1c := by decide
 
 /-- `0x20: mov	w0, #0x2                // =2` -/
 def i_20 : ArmInst :=
@@ -113,7 +131,13 @@ def i_24 : ArmInst :=
 
 theorem dec_24 : decode_raw_inst 0xd65f03c0#32 = some i_24 := by decide
 
--- 0x28: tbnz	w8, #0x4, 0x34  -- NOT DECODED by LNSym
+/-- `0x28: tbnz	w8, #0x4, 0x34` -/
+def i_28 : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x04#5, imm14 := 0x0003#14, Rt := 0x08#5 })
+
+theorem dec_28 : decode_raw_inst 0x37200068#32 = some i_28 := by decide
 
 /-- `0x2c: mov	w0, #0x3                // =3` -/
 def i_2c : ArmInst :=
@@ -131,7 +155,13 @@ def i_30 : ArmInst :=
 
 theorem dec_30 : decode_raw_inst 0xd65f03c0#32 = some i_30 := by decide
 
--- 0x34: tbnz	w8, #0x3, 0x40  -- NOT DECODED by LNSym
+/-- `0x34: tbnz	w8, #0x3, 0x40` -/
+def i_34 : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x03#5, imm14 := 0x0003#14, Rt := 0x08#5 })
+
+theorem dec_34 : decode_raw_inst 0x37180068#32 = some i_34 := by decide
 
 /-- `0x38: mov	w0, #0x4                // =4` -/
 def i_38 : ArmInst :=
@@ -149,7 +179,13 @@ def i_3c : ArmInst :=
 
 theorem dec_3c : decode_raw_inst 0xd65f03c0#32 = some i_3c := by decide
 
--- 0x40: tbnz	w8, #0x2, 0x4c  -- NOT DECODED by LNSym
+/-- `0x40: tbnz	w8, #0x2, 0x4c` -/
+def i_40 : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x02#5, imm14 := 0x0003#14, Rt := 0x08#5 })
+
+theorem dec_40 : decode_raw_inst 0x37100068#32 = some i_40 := by decide
 
 /-- `0x44: mov	w0, #0x5                // =5` -/
 def i_44 : ArmInst :=
@@ -167,7 +203,13 @@ def i_48 : ArmInst :=
 
 theorem dec_48 : decode_raw_inst 0xd65f03c0#32 = some i_48 := by decide
 
--- 0x4c: tbnz	w8, #0x1, 0x58  -- NOT DECODED by LNSym
+/-- `0x4c: tbnz	w8, #0x1, 0x58` -/
+def i_4c : ArmInst :=
+    ArmInst.BR
+      (BranchInst.Test_branch
+        { b5 := 0x0#1, _fixed := 0x1b#6, op := 0x1#1, b40 := 0x01#5, imm14 := 0x0003#14, Rt := 0x08#5 })
+
+theorem dec_4c : decode_raw_inst 0x37080068#32 = some i_4c := by decide
 
 /-- `0x50: mov	w0, #0x6                // =6` -/
 def i_50 : ArmInst :=

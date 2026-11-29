@@ -94,4 +94,29 @@ def Outcome {α : Type} (s₀ : ArmState) (frame : Nat) (e : BitVec 64) (offs : 
     (res : ArmState → α → Prop) (r : Result α) (s : ArmState) : Prop :=
   (∃ v, r = .ok v ∧ Returns s₀ s frame ∧ res s v) ∨ (∃ err, r = .fail err ∧ Panics e offs s)
 
+/-! ## Aeneas's checked arithmetic, as cases -/
+
+theorem tryMk_ok {ty : UScalarTy} {n : Nat} (h : n < 2 ^ ty.numBits) :
+    ∃ z, UScalar.tryMk ty n = .ok z ∧ z.val = n := by
+  have := UScalar.tryMkOpt_eq ty n
+  cases hh : UScalar.tryMkOpt ty n with
+  | none => simp [hh, UScalar.inBounds] at this; omega
+  | some z => exact ⟨z, by simp [UScalar.tryMk, Result.ofOption, hh], by simp [hh] at this; exact this.1⟩
+
+theorem tryMk_fail {ty : UScalarTy} {n : Nat} (h : 2 ^ ty.numBits ≤ n) :
+    ∃ e, UScalar.tryMk ty n = .fail e := by
+  have := UScalar.tryMkOpt_eq ty n
+  cases hh : UScalar.tryMkOpt ty n with
+  | none => exact ⟨.integerOverflow, by simp [UScalar.tryMk, Result.ofOption, hh]⟩
+  | some z => simp [hh, UScalar.inBounds] at this; omega
+
+/-- A leaf return (no stack frame): registers `X19`–`X31` (so `sp` and the callee-saved registers),
+    code and memory as at entry. -/
+theorem Returns.leaf {s₀ s : ArmState} (herr : read_err s = StateError.None)
+    (hpc : read_pc s = read_gpr 64 30#5 s₀)
+    (hgpr : ∀ k : BitVec 5, 19 ≤ k.toNat → read_gpr 64 k s = read_gpr 64 k s₀)
+    (hcode : ∀ a, fetch_inst a s = fetch_inst a s₀) (hmem : ∀ a, read_mem a s = read_mem a s₀) :
+    Returns s₀ s 0 :=
+  ⟨herr, hpc, hgpr 31#5 (by decide), fun k hk _ => hgpr k hk, hcode, fun a _ => hmem a⟩
+
 end BinarySpike

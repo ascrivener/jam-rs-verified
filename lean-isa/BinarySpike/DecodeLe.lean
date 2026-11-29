@@ -348,20 +348,6 @@ theorem exit_ok (e : BitVec 64) (s₀ s : ArmState) (hc : WordsAt s₀ e words)
 
 /-! ## Aeneas's checked arithmetic, as cases -/
 
-theorem tryMk_ok {ty : UScalarTy} {n : Nat} (h : n < 2 ^ ty.numBits) :
-    ∃ z, UScalar.tryMk ty n = .ok z ∧ z.val = n := by
-  have := UScalar.tryMkOpt_eq ty n
-  cases hh : UScalar.tryMkOpt ty n with
-  | none => simp [hh, UScalar.inBounds] at this; omega
-  | some z => exact ⟨z, by simp [UScalar.tryMk, Result.ofOption, hh], by simp [hh] at this; exact this.1⟩
-
-theorem tryMk_fail {ty : UScalarTy} {n : Nat} (h : 2 ^ ty.numBits ≤ n) :
-    ∃ e, UScalar.tryMk ty n = .fail e := by
-  have := UScalar.tryMkOpt_eq ty n
-  cases hh : UScalar.tryMkOpt ty n with
-  | none => exact ⟨.integerOverflow, by simp [UScalar.tryMk, Result.ofOption, hh]⟩
-  | some z => simp [hh, UScalar.inBounds] at this; omega
-
 theorem index_ok (bs : Slice U8) (i : Usize) (h : i.val < bs.length) :
     Slice.index_usize bs i = .ok bs.val[i.val] := by
   simp [Slice.index_usize, h]

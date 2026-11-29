@@ -65,7 +65,23 @@ def i_c : ArmInst :=
 
 theorem dec_c : decode_raw_inst 0xd2f00000#32 = some i_c := by decide
 
--- 0x10: ccmp	x8, x0, #0x0, eq  -- NOT DECODED by LNSym
+/-- `0x10: ccmp	x8, x0, #0x0, eq` -/
+def i_10 : ArmInst :=
+    ArmInst.DPR
+      (DataProcRegInst.Conditional_compare
+        { sf := 0x1#1,
+          op := 0x1#1,
+          S := 0x1#1,
+          _fixed := 0xd2#8,
+          Rm := 0x00#5,
+          cond := 0x0#4,
+          imm := 0x0#1,
+          o2 := 0x0#1,
+          Rn := 0x08#5,
+          o3 := 0x0#1,
+          nzcv := 0x0#4 })
+
+theorem dec_10 : decode_raw_inst 0xfa400100#32 = some i_10 := by decide
 
 /-- `0x14: b.eq	0x1c` -/
 def i_14 : ArmInst :=
