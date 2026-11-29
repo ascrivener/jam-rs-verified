@@ -61,9 +61,16 @@ dependencies = [
 [[package]]
 name = "jam-codec"
 version = "0.0.0"
+dependencies = [
+ "jam-collections",
+]
 
 [[package]]
 name = "jam-collections"
+version = "0.0.0"
+
+[[package]]
+name = "jam-crypto-field"
 version = "0.0.0"
 
 [[package]]
@@ -74,6 +81,7 @@ dependencies = [
  "jam-authorization",
  "jam-codec",
  "jam-collections",
+ "jam-crypto-field",
  "jam-history",
  "jam-pvm",
  "jam-shuffle",

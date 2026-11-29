@@ -76,3 +76,22 @@ crate. All five are equivalent: they cannot change any result.
 Every other mutant is caught by a Rust test. Each rejection path has a test that only it catches,
 except non-canonical `decode_nat` input: no test can separate the two checks above, since both
 reject the same inputs.
+
+## Guarantees, assurances and availability assignments
+
+Block and state entries that the assurances, guarantees and disputes transitions read
+(jam-lean `JAM/Block.lean`, `JAM/Disputes.lean`):
+
+| Rust | jam-lean | Encoding | Theorem |
+|---|---|---|---|
+| `Credential` | `(Nat × Blob)` | $\mathcal{E}_2(v) \frown s$ | `credential_encode_refines` |
+| `Guarantee` | `Guarantee` | `Guarantee.encode` | `guarantee_encode_refines` (under `ReportSorted`) |
+| `Assurance` | `Assurance` | `Codec.bits f ++ fixed 2 v ++ blob s` (an element of `encodeAssurances`) | `assurance_encode_refines` |
+| `AvailAssignment` | `AvailAssignment` | `g.encode ++ fixed 4 t` (an entry of ρ in `JAM/State.lean`) | `availAssignment_encode_refines` (under `ReportSorted`) |
+| `encode_bits` | `Codec.bits` | ⌈n/8⌉ octets, least significant bit first | `encode_bits_spec` |
+
+The bridges `credential`, `guarantee`, `assurance`, `availAssignment` are field-by-field; injective:
+`credential_injective`, `assurance_injective`, and `guarantee_injective_of_sorted`,
+`availAssignment_injective_of_sorted` under `ReportSorted` (the report's order invariants, which
+the `HashSet`/`HashDict` constructors establish). `bits_octet` computes `8 * k` and indexes
+`8 * k + i` only below `bs.len()`, so no index arithmetic can overflow for any input length.

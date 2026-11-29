@@ -530,6 +530,128 @@ impl Encode for WorkReport {
     }
 }
 
+/// Appends an Ed25519 signature: $\mathcal{E}(s) = s$ (64 octets).
+pub fn encode_signature(s: &[u8; 64], out: &mut Vec<u8>) {
+    out.extend_from_slice(s);
+}
+
+/// Octet `k` of $\mathcal{E}$ of a bit sequence: bit $i$ is `bs[8k + i]`, false past the end.
+/// Requires `8 * k <= bs.len()`.
+fn bits_octet(bs: &[bool], k: usize) -> u8 {
+    let base = 8 * k;
+    let rem = bs.len() - base;
+    let mut acc: u8 = 0;
+    let mut w: u8 = 1;
+    let mut i = 0;
+    while i < 8 {
+        if i < rem && bs[base + i] {
+            acc += w;
+        }
+        if i < 7 {
+            w *= 2;
+        }
+        i += 1;
+    }
+    acc
+}
+
+/// Appends $\mathcal{E}$ of a bit sequence (GP Appendix C, jam-lean `Codec.bits`):
+/// $\lceil |bs| / 8 \rceil$ octets, each packing eight bits least significant first.
+pub fn encode_bits(bs: &[bool], out: &mut Vec<u8>) {
+    let n = bs.len() / 8 + if bs.len() % 8 == 0 { 0 } else { 1 };
+    let mut k = 0;
+    while k < n {
+        out.push(bits_octet(bs, k));
+        k += 1;
+    }
+}
+
+/// A validator signature $(v, s)$ in a guarantee's credential $\mathbf{a}$ (GP v0.8.1 eq. 5.7).
+pub struct Credential {
+    /// $v$, the validator index.
+    pub validator: u16,
+    /// $s$, the Ed25519 signature.
+    pub signature: [u8; 64],
+}
+
+impl Encode for Credential {
+    /// $\mathcal{E}_2(v) \frown s$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_fixed(2, self.validator as u64, out);
+        encode_signature(&self.signature, out);
+    }
+}
+
+/// A guarantee $(r, t, \mathbf{a})$ (GP v0.8.1 eq. `guaranteesextrinsic`; jam-lean `Guarantee`).
+pub struct Guarantee {
+    /// $r$, the work report.
+    pub report: WorkReport,
+    /// $t$, the timeslot.
+    pub slot: u32,
+    /// $\mathbf{a}$, the credential.
+    pub credential: Vec<Credential>,
+}
+
+impl Encode for Guarantee {
+    /// $\mathcal{E}(r, \mathcal{E}_4(t), \updownarrow[(\mathcal{E}_2(v), s)])$ (GP v0.8.1 Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.report.encode(out);
+        encode_fixed(4, self.slot as u64, out);
+        encode_var_seq(&self.credential, out);
+    }
+}
+
+/// An assurance $(f, v, s)$ (GP v0.8.1 eq. `xtassurances`; jam-lean `Assurance`).
+pub struct Assurance {
+    /// $f$, the availability bit field.
+    pub bitfield: Vec<bool>,
+    /// $v$, the assurer's validator index.
+    pub assurer: u16,
+    /// $s$, the Ed25519 signature.
+    pub signature: [u8; 64],
+}
+
+impl Encode for Assurance {
+    /// $f \frown \mathcal{E}_2(v) \frown s$ (an element of $\mathcal{E}_A$, GP v0.8.1 Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_bits(&self.bitfield, out);
+        encode_fixed(2, self.assurer as u64, out);
+        encode_signature(&self.signature, out);
+    }
+}
+
+/// An availability assignment $(g, t)$ (GP eq. `reportingstate`; jam-lean `AvailAssignment`).
+pub struct AvailAssignment {
+    /// $g$, the guarantee.
+    pub guarantee: Guarantee,
+    /// $t$, the timeslot at which it was reported.
+    pub time: u32,
+}
+
+impl Encode for AvailAssignment {
+    /// $\mathcal{E}(g) \frown \mathcal{E}_4(t)$ (an entry of $\rho$'s serialization).
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.guarantee.encode(out);
+        encode_fixed(4, self.time as u64, out);
+    }
+}
+
+
+/// One entry of the recent blocks $\beta_H$ (GP v0.8.1 eq. `recenthistoryspec`): header hash $h$,
+/// state root $s$, accumulation-output super-peak $b$, timeslot $t$, and the reported packages
+/// $\mathbf{p}$ (work-package hash to segment root). Shared by the history transition (which builds it)
+/// and guarantee checking (which reads it).
+///
+/// The reported packages are a `jam_collections::SortedMap`, kept in strictly ascending key order by
+/// its API; it is read as jam-lean's `OctetDict` through `Bridge.JamCollections.sortedMap`.
+pub struct RecentBlock {
+    pub header_hash: Hash,
+    pub state_root: Hash,
+    pub acc_root: Hash,
+    pub slot: u32,
+    pub reported: jam_collections::SortedMap<Hash, Hash>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -789,5 +911,41 @@ mod tests {
         let got: Vec<(Hash, Hash)> = d.as_slice().iter().map(|p| (p.key, p.value)).collect();
         assert_eq!(got, vec![(a, b), (b, a)]);
         assert!(HashDict::empty().as_slice().is_empty());
+    }
+    /// Independent reference for E(bits) straight from the paper: bit i of octet k is bs[8k + i].
+    fn bits_ref(bs: &[bool]) -> Vec<u8> {
+        (0..(bs.len() + 7) / 8)
+            .map(|k| (0..8).map(|i| if bs.get(8 * k + i) == Some(&true) { 1u8 << i } else { 0 }).sum())
+            .collect()
+    }
+
+    #[test]
+    fn bits_match_reference() {
+        let mut seed: u32 = 1;
+        for n in 0..70 {
+            let mut bs = Vec::new();
+            for _ in 0..n {
+                seed = seed.wrapping_mul(1103515245).wrapping_add(12345);
+                bs.push(seed >> 16 & 1 == 1);
+            }
+            let mut out = Vec::new();
+            encode_bits(&bs, &mut out);
+            assert_eq!(out, bits_ref(&bs), "n = {n}");
+        }
+        let mut out = Vec::new();
+        encode_bits(&[true, false, false, false, false, false, false, false, false, true], &mut out);
+        assert_eq!(out, vec![1, 2]);
+    }
+
+    #[test]
+    fn credential_assurance_layout() {
+        let mut out = Vec::new();
+        Credential { validator: 0x0102, signature: [7; 64] }.encode(&mut out);
+        assert_eq!(&out[..2], &[2, 1]);
+        assert_eq!(&out[2..], &[7u8; 64][..]);
+        let mut out = Vec::new();
+        Assurance { bitfield: vec![true, true], assurer: 5, signature: [9; 64] }.encode(&mut out);
+        assert_eq!(&out[..3], &[3, 5, 0]);
+        assert_eq!(out.len(), 1 + 2 + 64);
     }
 }

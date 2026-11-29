@@ -2,6 +2,7 @@
 -- [jam_codec]: type definitions
 module
 public import Aeneas
+public import Generated.JamCodec.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -151,5 +152,46 @@ structure WorkReport where
   auth_trace : alloc.vec.Vec Std.U8
   segment_root_lookup : HashDict
   digests : alloc.vec.Vec WorkDigest
+
+/-- [jam_codec::Credential]
+    Source: 'crates/jam-codec/src/lib.rs', lines 570:0-575:1
+    Visibility: public -/
+structure Credential where
+  validator : Std.U16
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Guarantee]
+    Source: 'crates/jam-codec/src/lib.rs', lines 586:0-593:1
+    Visibility: public -/
+structure Guarantee where
+  report : WorkReport
+  slot : Std.U32
+  credential : alloc.vec.Vec Credential
+
+/-- [jam_codec::Assurance]
+    Source: 'crates/jam-codec/src/lib.rs', lines 605:0-612:1
+    Visibility: public -/
+structure Assurance where
+  bitfield : alloc.vec.Vec Bool
+  assurer : Std.U16
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::AvailAssignment]
+    Source: 'crates/jam-codec/src/lib.rs', lines 624:0-629:1
+    Visibility: public -/
+structure AvailAssignment where
+  guarantee : Guarantee
+  time : Std.U32
+
+/-- [jam_codec::RecentBlock]
+    Source: 'crates/jam-codec/src/lib.rs', lines 647:0-653:1
+    Visibility: public -/
+structure RecentBlock where
+  header_hash : Array Std.U8 32#usize
+  state_root : Array Std.U8 32#usize
+  acc_root : Array Std.U8 32#usize
+  slot : Std.U32
+  reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
+    32#usize)
 
 end jam_codec

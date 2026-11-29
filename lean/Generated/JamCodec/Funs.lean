@@ -19,6 +19,9 @@ set_option maxHeartbeats 1000000
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
 
+/- You can remove the following line by using the CLI option `-all-computable`: -/
+noncomputable section
+
 namespace jam_codec
 
 /-- [jam_codec::encode_fixed]: loop 0:
@@ -666,6 +669,163 @@ def WorkReport.Insts.Jam_codecEncode.encode
 @[reducible]
 def WorkReport.Insts.Jam_codecEncode : Encode WorkReport := {
   encode := WorkReport.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::encode_signature]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 534:0-536:1
+    Visibility: public -/
+def encode_signature
+  (s : Array Std.U8 64#usize) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s1 ← lift (Array.to_slice s)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s1
+
+/-- [jam_codec::bits_octet]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1:0-554:5 -/
+@[rust_loop]
+def bits_octet_loop
+  (bs : Slice Bool) (base : Std.Usize) (rem : Std.Usize) (acc : Std.U8)
+  (w : Std.U8) (i : Std.Usize) :
+  Result Std.U8
+  := do
+  if i < 8#usize
+  then
+    let acc1 ←
+      if i < rem
+      then
+        do
+        let i1 ← base + i
+        let b ← Slice.index_usize bs i1
+        if b
+        then acc + w
+        else ok acc
+      else ok acc
+    let w1 ← if i < 7#usize
+               then w * 2#u8
+               else ok w
+    let i1 ← i + 1#usize
+    bits_octet_loop bs base rem acc1 w1 i1
+  else ok acc
+partial_fixpoint
+
+/-- [jam_codec::bits_octet]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 540:0-556:1 -/
+def bits_octet (bs : Slice Bool) (k : Std.Usize) : Result Std.U8 := do
+  let base ← 8#usize * k
+  let i := Slice.len bs
+  let rem ← i - base
+  bits_octet_loop bs base rem 0#u8 1#u8 0#usize
+
+/-- [jam_codec::encode_bits]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 563:4-566:5
+    Visibility: public -/
+@[rust_loop]
+def encode_bits_loop
+  (bs : Slice Bool) (out : alloc.vec.Vec Std.U8) (n : Std.Usize)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < n
+  then
+    let i ← bits_octet bs k
+    let out1 ← alloc.vec.Vec.push out i
+    let k1 ← k + 1#usize
+    encode_bits_loop bs out1 n k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_codec::encode_bits]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 560:0-567:1
+    Visibility: public -/
+def encode_bits
+  (bs : Slice Bool) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len bs
+  let i1 ← i / 8#usize
+  let i2 := Slice.len bs
+  let i3 ← i2 % 8#usize
+  let i4 ← if i3 = 0#usize
+             then ok 0#usize
+             else ok 1#usize
+  let n ← i1 + i4
+  encode_bits_loop bs out n 0#usize
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Credential}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 579:4-582:5
+    Visibility: public -/
+def Credential.Insts.Jam_codecEncode.encode
+  (self : Credential) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 self.validator)
+  let out1 ← encode_fixed 2#usize i out
+  encode_signature self.signature out1
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Credential}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 577:0-583:1 -/
+@[reducible]
+def Credential.Insts.Jam_codecEncode : Encode Credential := {
+  encode := Credential.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Guarantee}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 597:4-601:5
+    Visibility: public -/
+def Guarantee.Insts.Jam_codecEncode.encode
+  (self : Guarantee) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← WorkReport.Insts.Jam_codecEncode.encode self.report out
+  let i ← lift (UScalar.cast .U64 self.slot)
+  let out2 ← encode_fixed 4#usize i out1
+  let s := alloc.vec.Vec.deref self.credential
+  encode_var_seq Credential.Insts.Jam_codecEncode s out2
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Guarantee}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 595:0-602:1 -/
+@[reducible]
+def Guarantee.Insts.Jam_codecEncode : Encode Guarantee := {
+  encode := Guarantee.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Assurance}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 616:4-620:5
+    Visibility: public -/
+def Assurance.Insts.Jam_codecEncode.encode
+  (self : Assurance) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s := alloc.vec.Vec.deref self.bitfield
+  let out1 ← encode_bits s out
+  let i ← lift (UScalar.cast .U64 self.assurer)
+  let out2 ← encode_fixed 2#usize i out1
+  encode_signature self.signature out2
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Assurance}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 614:0-621:1 -/
+@[reducible]
+def Assurance.Insts.Jam_codecEncode : Encode Assurance := {
+  encode := Assurance.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::AvailAssignment}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 633:4-636:5
+    Visibility: public -/
+def AvailAssignment.Insts.Jam_codecEncode.encode
+  (self : AvailAssignment) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← Guarantee.Insts.Jam_codecEncode.encode self.guarantee out
+  let i ← lift (UScalar.cast .U64 self.time)
+  encode_fixed 4#usize i out1
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::AvailAssignment}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 631:0-637:1 -/
+@[reducible]
+def AvailAssignment.Insts.Jam_codecEncode : Encode AvailAssignment := {
+  encode := AvailAssignment.Insts.Jam_codecEncode.encode
 }
 
 end jam_codec

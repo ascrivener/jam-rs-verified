@@ -7,6 +7,7 @@ import DiffTest.JamPvmGas
 import DiffTest.JamPvmExecMem
 import DiffTest.JamTrie
 import DiffTest.JamCollections
+import DiffTest.JamCryptoField
 import DiffTest.JamAuthorization
 import DiffTest.JamHistory
 
@@ -34,6 +35,7 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamPvmExecMem.tags, DiffTest.JamPvmExecMem.runCase),
    (DiffTest.JamTrie.tags, DiffTest.JamTrie.runCase),
    (DiffTest.JamCollections.tags, DiffTest.JamCollections.runCase),
+   (DiffTest.JamCryptoField.tags, DiffTest.JamCryptoField.runCase),
    (DiffTest.JamAuthorization.tags, DiffTest.JamAuthorization.runCase),
    (DiffTest.JamHistory.tags, DiffTest.JamHistory.runCase)]
 
