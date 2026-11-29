@@ -8,7 +8,8 @@
 //! ancestor-set condition on lookup anchors is a parameter too ([`LookupAnchor`]), as in jam-lean.
 //!
 //! Arithmetic follows jam-lean's natural numbers exactly: truncated subtraction, division and
-//! remainder by 0 as in `Nat`, and sums in `u128` (no `u64` sum of `usize`-many terms can exceed it).
+//! remainder by 0 as in `Nat`, and `u128` only for sums that can exceed $2^{64}$ (no `u64` sum of `usize`-many terms can exceed
+//! $2^{128}$), with a comment at each site.
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains, no `dyn`.
 
@@ -323,6 +324,7 @@ fn first_pass<H: Hasher, E: EdVerify>(
             Ok(()) => {}
             Err(e) => return Err(e),
         }
+        // `u128`: the `Nat` sum of `u64` gas limits can exceed $2^{64}$ (see `Sums`).
         if sums(&r.digests).gas_limit > params.report_acc_gas as u128 {
             return Err(ReportsError::WorkReportGasTooHigh);
         }

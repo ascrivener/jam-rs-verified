@@ -35,7 +35,7 @@ structure assign.Assignments where
   keys : alloc.vec.Vec (Array Std.U8 32#usize)
 
 /-- [jam_reports::RecentBlock]
-    Source: 'crates/jam-reports/src/lib.rs', lines 26:0-32:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 27:0-33:1
     Visibility: public -/
 structure RecentBlock where
   header_hash : Array Std.U8 32#usize
@@ -46,7 +46,7 @@ structure RecentBlock where
     32#usize)
 
 /-- [jam_reports::ReportsInput]
-    Source: 'crates/jam-reports/src/lib.rs', lines 41:0-60:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 42:0-61:1
     Visibility: public -/
 structure ReportsInput where
   slot : Std.U32
@@ -60,7 +60,7 @@ structure ReportsInput where
   known : jam_collections.SortedSet (Array Std.U8 32#usize)
 
 /-- [jam_reports::checks::Sums]
-    Source: 'crates/jam-reports/src/checks.rs', lines 34:0-41:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 40:0-47:1
     Visibility: public -/
 structure checks.Sums where
   gas_used : Std.U128
@@ -71,7 +71,7 @@ structure checks.Sums where
   gas_limit : Std.U128
 
 /-- [jam_reports::ReportsError]
-    Source: 'crates/jam-reports/src/lib.rs', lines 64:0-97:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 65:0-98:1
     Visibility: public -/
 @[discriminant isize]
 inductive ReportsError where
@@ -109,13 +109,13 @@ inductive ReportsError where
 | AuthGasTooHigh : ReportsError
 
 /-- Trait declaration: [jam_reports::LookupAnchor]
-    Source: 'crates/jam-reports/src/lib.rs', lines 36:0-38:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 37:0-39:1
     Visibility: public -/
 structure LookupAnchor (Self : Type _) where
   known : jam_codec.RefineContext → Result Bool
 
 /-- [jam_reports::ReportsOutput]
-    Source: 'crates/jam-reports/src/lib.rs', lines 100:0-104:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 101:0-105:1
     Visibility: public -/
 structure ReportsOutput where
   assignments : alloc.vec.Vec (Option jam_codec.AvailAssignment)

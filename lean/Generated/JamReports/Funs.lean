@@ -208,19 +208,19 @@ def assign.prior_assignments
     ok { cores := v, keys := v1 }
 
 /-- [jam_reports::checks::MAX_BUNDLE_SIZE]
-    Source: 'crates/jam-reports/src/checks.rs', lines 9:0-9:43
+    Source: 'crates/jam-reports/src/checks.rs', lines 9:0-9:42
     Visibility: public -/
 @[global_simps, irreducible]
-def checks.MAX_BUNDLE_SIZE : Std.U128 := 13904950#u128
+def checks.MAX_BUNDLE_SIZE : Std.U32 := 13904950#u32
 
 /-- [jam_reports::checks::SEGMENT_FOOTPRINT]
-    Source: 'crates/jam-reports/src/checks.rs', lines 11:0-11:41
+    Source: 'crates/jam-reports/src/checks.rs', lines 12:0-12:41
     Visibility: public -/
 @[global_simps, irreducible]
 def checks.SEGMENT_FOOTPRINT : Std.U128 := 4488#u128
 
 /-- [jam_reports::checks::result_size]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 14:0-19:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 17:0-22:1
     Visibility: public -/
 def checks.result_size (r : jam_codec.WorkResult) : Result Std.U128 := do
   match r with
@@ -230,7 +230,7 @@ def checks.result_size (r : jam_codec.WorkResult) : Result Std.U128 := do
   | jam_codec.WorkResult.Err _ => ok 0#u128
 
 /-- [jam_reports::checks::results_size]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 25:4-28:5 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 29:4-32:5 -/
 @[rust_loop]
 def checks.results_size_loop
   (ds : Slice jam_codec.WorkDigest) (s : Std.U128) (j : Std.Usize) :
@@ -248,14 +248,14 @@ def checks.results_size_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::results_size]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 22:0-30:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 26:0-34:1 -/
 @[reducible]
 def checks.results_size
   (ds : Slice jam_codec.WorkDigest) : Result Std.U128 := do
   checks.results_size_loop ds 0#u128 0#usize
 
 /-- [jam_reports::checks::sums]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 46:4-55:5
+    Source: 'crates/jam-reports/src/checks.rs', lines 52:4-61:5
     Visibility: public -/
 @[rust_loop]
 def checks.sums_loop
@@ -289,7 +289,7 @@ def checks.sums_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::sums]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 43:0-57:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 49:0-63:1
     Visibility: public -/
 def checks.sums (ds : Slice jam_codec.WorkDigest) : Result checks.Sums := do
   let (i, i1, i2, i3, i4, i5) ←
@@ -305,44 +305,43 @@ def checks.sums (ds : Slice jam_codec.WorkDigest) : Result checks.Sums := do
     }
 
 /-- [jam_reports::checks::check_report_shape]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 60:0-73:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 66:0-81:1
     Visibility: public -/
 def checks.check_report_shape
   (params : jam_work.Params) (r : jam_codec.WorkReport) :
   Result (core.result.Result Unit ReportsError)
   := do
-  let i := alloc.vec.Vec.len r.digests
-  let n ← lift (UScalar.cast .U128 i)
-  if 1#u128 <= n
+  let n := alloc.vec.Vec.len r.digests
+  if 1#usize <= n
   then
-    let i1 ← lift (UScalar.cast .U128 params.max_package_items)
-    if n <= i1
+    let i ← lift (UScalar.cast .Usize params.max_package_items)
+    if n <= i
     then
       let s ← jam_codec.HashDict.as_slice r.segment_root_lookup
-      let i2 := Slice.len s
-      let i3 ← lift (UScalar.cast .U128 i2)
+      let i1 := Slice.len s
+      let i2 ← lift (UScalar.cast .U128 i1)
       let s1 ← jam_codec.HashSet.as_slice r.context.prerequisites
-      let i4 := Slice.len s1
-      let i5 ← lift (UScalar.cast .U128 i4)
-      let deps ← i3 + i5
-      let i6 ← lift (UScalar.cast .U128 params.max_report_deps)
-      if deps > i6
+      let i3 := Slice.len s1
+      let i4 ← lift (UScalar.cast .U128 i3)
+      let deps ← i2 + i4
+      let i5 ← lift (UScalar.cast .U128 params.max_report_deps)
+      if deps > i5
       then ok (core.result.Result.Err ReportsError.TooManyDependencies)
       else
-        let i7 := alloc.vec.Vec.len r.auth_trace
-        let i8 ← lift (UScalar.cast .U128 i7)
+        let i6 := alloc.vec.Vec.len r.auth_trace
+        let i7 ← lift (UScalar.cast .U128 i6)
         let s2 := alloc.vec.Vec.deref r.digests
-        let i9 ← checks.results_size s2
-        let i10 ← i8 + i9
-        let i11 ← lift (UScalar.cast .U128 params.max_report_var_size)
-        if i10 > i11
+        let i8 ← checks.results_size s2
+        let i9 ← i7 + i8
+        let i10 ← lift (UScalar.cast .U128 params.max_report_var_size)
+        if i9 > i10
         then ok (core.result.Result.Err ReportsError.WorkReportTooBig)
         else ok (core.result.Result.Ok ())
     else ok (core.result.Result.Err ReportsError.MissingWorkResults)
   else ok (core.result.Result.Err ReportsError.MissingWorkResults)
 
 /-- [jam_reports::checks::check_report_load]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 76:0-103:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 84:0-112:1
     Visibility: public -/
 def checks.check_report_load
   (params : jam_work.Params) (r : jam_codec.WorkReport) :
@@ -374,18 +373,15 @@ def checks.check_report_load
             if s1.input > i5
             then ok (core.result.Result.Err ReportsError.RefineLoadTooHigh)
             else
-              let i6 ← lift (UScalar.cast .U128 r.spec.bundle_length)
-              if i6 > checks.MAX_BUNDLE_SIZE
+              if r.spec.bundle_length > checks.MAX_BUNDLE_SIZE
               then ok (core.result.Result.Err ReportsError.BundleTooBig)
               else
-                let i7 ← lift (UScalar.cast .U128 r.auth_gas_used)
-                let i8 ← lift (UScalar.cast .U128 params.package_auth_gas)
-                if i7 > i8
+                if r.auth_gas_used > params.package_auth_gas
                 then ok (core.result.Result.Err ReportsError.AuthGasTooHigh)
                 else ok (core.result.Result.Ok ())
 
 /-- [jam_reports::checks::hash_eq]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 107:4-114:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 116:4-123:1 -/
 @[rust_loop]
 def checks.hash_eq_loop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -403,14 +399,14 @@ def checks.hash_eq_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::hash_eq]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 105:0-114:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 114:0-123:1 -/
 @[reducible]
 def checks.hash_eq
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
   checks.hash_eq_loop a b 0#usize
 
 /-- [jam_reports::checks::anchor_flags]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 150:0-158:1 -/
+    Source: 'crates/jam-reports/src/checks.rs', lines 159:0-167:1 -/
 def checks.anchor_flags
   (y : RecentBlock) (x : jam_codec.RefineContext) :
   Result (Bool × Bool × Bool × Bool)
@@ -429,7 +425,7 @@ def checks.anchor_flags
   else ok (false, false, false, false)
 
 /-- [jam_reports::checks::check_anchor]: loop 0:
-    Source: 'crates/jam-reports/src/checks.rs', lines 125:4-132:5
+    Source: 'crates/jam-reports/src/checks.rs', lines 134:4-141:5
     Visibility: public -/
 @[rust_loop]
 def checks.check_anchor_loop
@@ -460,7 +456,7 @@ def checks.check_anchor_loop
 partial_fixpoint
 
 /-- [jam_reports::checks::check_anchor]:
-    Source: 'crates/jam-reports/src/checks.rs', lines 119:0-146:1
+    Source: 'crates/jam-reports/src/checks.rs', lines 128:0-155:1
     Visibility: public -/
 def checks.check_anchor
   (recent : Slice RecentBlock) (x : jam_codec.RefineContext) :
@@ -482,14 +478,14 @@ def checks.check_anchor
   else ok (core.result.Result.Err ReportsError.AnchorNotRecent)
 
 /-- Trait implementation: [jam_reports::{impl core::marker::StructuralPartialEq for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:18 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 64:9-64:18 -/
 @[reducible]
 def ReportsError.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq ReportsError := {
 }
 
 /-- [jam_reports::{impl core::cmp::PartialEq<jam_reports::ReportsError> for jam_reports::ReportsError}::eq]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:18
+    Source: 'crates/jam-reports/src/lib.rs', lines 64:9-64:18
     Visibility: public -/
 def ReportsError.Insts.CoreCmpPartialEqReportsError.eq
   (self : ReportsError) (other : ReportsError) : Result Bool := do
@@ -498,7 +494,7 @@ def ReportsError.Insts.CoreCmpPartialEqReportsError.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [jam_reports::{impl core::cmp::PartialEq<jam_reports::ReportsError> for jam_reports::ReportsError}]
-    Source: 'crates/jam-reports/src/lib.rs', lines 63:9-63:18 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 64:9-64:18 -/
 @[reducible]
 def ReportsError.Insts.CoreCmpPartialEqReportsError : core.cmp.PartialEq
   ReportsError ReportsError := {
@@ -506,7 +502,7 @@ def ReportsError.Insts.CoreCmpPartialEqReportsError : core.cmp.PartialEq
 }
 
 /-- [jam_reports::X_GUARANTEE]
-    Source: 'crates/jam-reports/src/lib.rs', lines 110:0-110:96
+    Source: 'crates/jam-reports/src/lib.rs', lines 111:0-111:96
     Visibility: public -/
 @[global_simps, irreducible]
 def X_GUARANTEE : Array Std.U8 13#usize :=
@@ -516,7 +512,7 @@ def X_GUARANTEE : Array Std.U8 13#usize :=
     ]
 
 /-- [jam_reports::guarantee_message]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 113:0-121:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 114:0-122:1
     Visibility: public -/
 def guarantee_message
   {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
@@ -535,7 +531,7 @@ def guarantee_message
   jam_codec.encode_hash h m
 
 /-- [jam_reports::hash_eq]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 125:4-132:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 126:4-133:1 -/
 @[rust_loop]
 def hash_eq_loop
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -553,14 +549,14 @@ def hash_eq_loop
 partial_fixpoint
 
 /-- [jam_reports::hash_eq]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 123:0-132:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 124:0-133:1 -/
 @[reducible]
 def hash_eq
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
   hash_eq_loop a b 0#usize
 
 /-- [jam_reports::credential_ordered]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 137:4-144:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 138:4-145:1 -/
 @[rust_loop]
 def credential_ordered_loop
   (c : Slice jam_codec.Credential) (j : Std.Usize) : Result Bool := do
@@ -578,13 +574,13 @@ def credential_ordered_loop
 partial_fixpoint
 
 /-- [jam_reports::credential_ordered]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 135:0-144:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 136:0-145:1 -/
 @[reducible]
 def credential_ordered (c : Slice jam_codec.Credential) : Result Bool := do
   credential_ordered_loop c 1#usize
 
 /-- [jam_reports::cores_ordered]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 149:4-156:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 150:4-157:1 -/
 @[rust_loop]
 def cores_ordered_loop
   (xs : Slice jam_codec.Guarantee) (j : Std.Usize) : Result Bool := do
@@ -602,13 +598,13 @@ def cores_ordered_loop
 partial_fixpoint
 
 /-- [jam_reports::cores_ordered]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 147:0-156:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 148:0-157:1 -/
 @[reducible]
 def cores_ordered (xs : Slice jam_codec.Guarantee) : Result Bool := do
   cores_ordered_loop xs 1#usize
 
 /-- [jam_reports::check_credentials]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-191:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-192:1 -/
 @[rust_loop]
 def check_credentials_loop
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
@@ -665,7 +661,7 @@ def check_credentials_loop
 partial_fixpoint
 
 /-- [jam_reports::check_credentials]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 159:0-191:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 160:0-192:1 -/
 @[reducible]
 def check_credentials
   {E : Type _} (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
@@ -678,7 +674,7 @@ def check_credentials
     (Array Std.U8 32#usize)) 0#usize
 
 /-- [jam_reports::check_guarantee]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 195:0-225:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 196:0-226:1
     Visibility: public -/
 def check_guarantee
   {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
@@ -731,7 +727,7 @@ def check_guarantee
     else ok (core.result.Result.Err ReportsError.InsufficientGuarantees)
 
 /-- [jam_reports::check_service]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 228:0-239:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 229:0-240:1 -/
 def check_service
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (d : jam_codec.WorkDigest) :
@@ -747,7 +743,7 @@ def check_service
     else ok (core.result.Result.Ok ())
 
 /-- [jam_reports::check_services]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 244:4-252:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 245:4-253:1 -/
 @[rust_loop]
 def check_services_loop
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -768,7 +764,7 @@ def check_services_loop
 partial_fixpoint
 
 /-- [jam_reports::check_services]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 242:0-252:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 243:0-253:1 -/
 @[reducible]
 def check_services
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -778,7 +774,7 @@ def check_services
   check_services_loop delta ds 0#usize
 
 /-- [jam_reports::pool_contains]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 257:4-264:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 258:4-265:1 -/
 @[rust_loop]
 def pool_contains_loop
   (pool : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize)
@@ -798,7 +794,7 @@ def pool_contains_loop
 partial_fixpoint
 
 /-- [jam_reports::pool_contains]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 255:0-264:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 256:0-265:1 -/
 @[reducible]
 def pool_contains
   (pool : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize) :
@@ -807,7 +803,7 @@ def pool_contains
   pool_contains_loop pool h 0#usize
 
 /-- [jam_reports::authorized]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 267:0-273:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 268:0-274:1 -/
 def authorized
   (pools : Slice (alloc.vec.Vec (Array Std.U8 32#usize))) (c : Std.Usize)
   (h : Array Std.U8 32#usize) :
@@ -822,7 +818,7 @@ def authorized
   else ok false
 
 /-- [jam_reports::core_free]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 276:0-282:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 277:0-283:1 -/
 def core_free
   (rho : Slice (Option jam_codec.AvailAssignment)) (c : Std.Usize) :
   Result Bool
@@ -834,7 +830,7 @@ def core_free
   else ok true
 
 /-- [jam_reports::first_pass]: loop 1:
-    Source: 'crates/jam-reports/src/lib.rs', lines 305:8-308:9 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 306:8-309:9 -/
 @[rust_loop]
 def first_pass_loop0_loop0
   (reporters : jam_collections.SortedSet (Array Std.U8 32#usize))
@@ -856,7 +852,7 @@ def first_pass_loop0_loop0
 partial_fixpoint
 
 /-- [jam_reports::first_pass]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-336:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-338:1 -/
 @[rust_loop]
 def first_pass_loop0
   {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
@@ -926,7 +922,7 @@ def first_pass_loop0
 partial_fixpoint
 
 /-- [jam_reports::first_pass]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 286:0-336:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 287:0-338:1 -/
 def first_pass
   {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (params : jam_work.Params)
@@ -945,7 +941,7 @@ def first_pass
     rho xs cur prior reporters 0#usize
 
 /-- [jam_reports::map_has_pair]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 339:0-344:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 341:0-346:1 -/
 def map_has_pair
   (m : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
   32#usize)) (k : Array Std.U8 32#usize) (v : Array Std.U8 32#usize) :
@@ -958,7 +954,7 @@ def map_has_pair
   | some w => hash_eq w v
 
 /-- [jam_reports::recent_has_pair]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 349:4-356:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 351:4-358:1 -/
 @[rust_loop]
 def recent_has_pair_loop
   (recent : Slice RecentBlock) (k : Array Std.U8 32#usize)
@@ -978,7 +974,7 @@ def recent_has_pair_loop
 partial_fixpoint
 
 /-- [jam_reports::recent_has_pair]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 347:0-356:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 349:0-358:1 -/
 @[reducible]
 def recent_has_pair
   (recent : Slice RecentBlock) (k : Array Std.U8 32#usize)
@@ -988,7 +984,7 @@ def recent_has_pair
   recent_has_pair_loop recent k v 0#usize
 
 /-- [jam_reports::recent_has_key]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 361:4-368:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 363:4-370:1 -/
 @[rust_loop]
 def recent_has_key_loop
   (recent : Slice RecentBlock) (k : Array Std.U8 32#usize) (j : Std.Usize) :
@@ -1009,14 +1005,14 @@ def recent_has_key_loop
 partial_fixpoint
 
 /-- [jam_reports::recent_has_key]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 359:0-368:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 361:0-370:1 -/
 @[reducible]
 def recent_has_key
   (recent : Slice RecentBlock) (k : Array Std.U8 32#usize) : Result Bool := do
   recent_has_key_loop recent k 0#usize
 
 /-- [jam_reports::lookups_ok]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 373:4-380:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 375:4-382:1 -/
 @[rust_loop]
 def lookups_ok_loop
   (p : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
@@ -1042,7 +1038,7 @@ def lookups_ok_loop
 partial_fixpoint
 
 /-- [jam_reports::lookups_ok]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 371:0-380:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 373:0-382:1 -/
 @[reducible]
 def lookups_ok
   (p : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
@@ -1052,7 +1048,7 @@ def lookups_ok
   lookups_ok_loop p recent l 0#usize
 
 /-- [jam_reports::prerequisites_ok]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 385:4-392:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 387:4-394:1 -/
 @[rust_loop]
 def prerequisites_ok_loop
   (p : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
@@ -1079,7 +1075,7 @@ def prerequisites_ok_loop
 partial_fixpoint
 
 /-- [jam_reports::prerequisites_ok]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 383:0-392:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 385:0-394:1 -/
 @[reducible]
 def prerequisites_ok
   (p : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
@@ -1089,7 +1085,7 @@ def prerequisites_ok
   prerequisites_ok_loop p recent q 0#usize
 
 /-- [jam_reports::code_hash_ok]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 395:0-400:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 397:0-402:1 -/
 def code_hash_ok
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (d : jam_codec.WorkDigest) :
@@ -1102,7 +1098,7 @@ def code_hash_ok
   | some a => hash_eq a.code_hash d.code_hash
 
 /-- [jam_reports::code_hashes_ok]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 405:4-412:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 407:4-414:1 -/
 @[rust_loop]
 def code_hashes_ok_loop
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -1122,7 +1118,7 @@ def code_hashes_ok_loop
 partial_fixpoint
 
 /-- [jam_reports::code_hashes_ok]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 403:0-412:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 405:0-414:1 -/
 @[reducible]
 def code_hashes_ok
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -1132,7 +1128,7 @@ def code_hashes_ok
   code_hashes_ok_loop delta ds 0#usize
 
 /-- [jam_reports::second_pass]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-450:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-452:1 -/
 @[rust_loop]
 def second_pass_loop
   {A : Type _} (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params)
@@ -1194,7 +1190,7 @@ def second_pass_loop
 partial_fixpoint
 
 /-- [jam_reports::second_pass]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 415:0-450:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 417:0-452:1 -/
 @[reducible]
 def second_pass
   {A : Type _} (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params)
@@ -1207,7 +1203,7 @@ def second_pass
   second_pass_loop LookupAnchorInst params i delta p xs 0#usize
 
 /-- [jam_reports::reported_packages]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 456:4-459:5 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 458:4-461:5 -/
 @[rust_loop]
 def reported_packages_loop
   (xs : Slice jam_codec.Guarantee)
@@ -1229,7 +1225,7 @@ def reported_packages_loop
 partial_fixpoint
 
 /-- [jam_reports::reported_packages]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 453:0-461:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 455:0-463:1 -/
 def reported_packages
   (xs : Slice jam_codec.Guarantee) :
   Result (jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
@@ -1241,7 +1237,7 @@ def reported_packages
   reported_packages_loop xs p 0#usize
 
 /-- [jam_reports::placeholder]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 464:0-495:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 466:0-497:1 -/
 def placeholder : Result jam_codec.Guarantee := do
   let a := Array.repeat 32#usize 0#u8
   let a1 := Array.repeat 32#usize 0#u8
@@ -1290,7 +1286,7 @@ def placeholder : Result jam_codec.Guarantee := do
     }
 
 /-- [jam_reports::post_rho]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 503:4-510:5 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 505:4-512:5 -/
 @[rust_loop]
 def post_rho_loop
   (slot : Std.U32) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -1327,7 +1323,7 @@ def post_rho_loop
 partial_fixpoint
 
 /-- [jam_reports::post_rho]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 499:0-512:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 501:0-514:1 -/
 @[reducible]
 def post_rho
   (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -1337,7 +1333,7 @@ def post_rho
   post_rho_loop slot rho xs 0#usize
 
 /-- [jam_reports::guarantees]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 515:0-539:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 517:0-541:1
     Visibility: public -/
 def guarantees
   {H : Type _} {E : Type _} {A : Type _} (jam_shuffleHasherInst :

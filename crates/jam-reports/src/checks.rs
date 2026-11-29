@@ -6,11 +6,14 @@ use jam_codec::{RefineContext, WorkDigest, WorkReport, WorkResult};
 use jam_work::Params;
 
 /// $\mathsf{W}_B$ (jam-lean `Constants.Cmaxbundlesize`).
-pub const MAX_BUNDLE_SIZE: u128 = 13904950;
+pub const MAX_BUNDLE_SIZE: u32 = 13904950;
 /// $\mathsf{W}_G \cdot \lceil \mathsf{W}_P / \mathsf{W}_E \rceil$ (jam-lean `Constants.Csegmentfootprint`).
+/// `u128` because it multiplies a `u64` import count in the `Nat` sum $\sum (z + i \cdot \mathsf{W}_F)$.
 pub const SEGMENT_FOOTPRINT: u128 = 4488;
 
 /// $L(d_l)$: the length of a successful output, 0 for an error.
+/// `u128` because these lengths are summed below, and jam-lean's `Nat` sum of `usize`-many
+/// `usize` lengths can exceed $2^{64}$.
 pub fn result_size(r: &WorkResult) -> u128 {
     match r {
         WorkResult::Ok(o) => o.len() as u128,
@@ -18,7 +21,8 @@ pub fn result_size(r: &WorkResult) -> u128 {
     }
 }
 
-/// $\sum L(d_l)$ over the digests.
+/// $\sum L(d_l)$ over the digests. `u128`: the `Nat` sum of up to $2^{64}$ lengths, each below
+/// $2^{64}$, can exceed $2^{64}$ but not $2^{128}$.
 fn results_size(ds: &[WorkDigest]) -> u128 {
     let mut s: u128 = 0;
     let mut j = 0;
@@ -31,6 +35,8 @@ fn results_size(ds: &[WorkDigest]) -> u128 {
 
 /// The six sums over the digests that `checkReportLoad` bounds: $\sum u$, $\sum i$, $\sum e$, $\sum x$,
 /// $\sum (z + i \cdot \mathsf{W}_F)$, and $\sum g$ (the gas limits, for `checkGuarantees`).
+/// Each is `u128`: every term is a `u64` field (or $z + i \cdot 4488$ with `u32`/`u64` fields), and
+/// jam-lean's `Nat` sum of up to $2^{64}$ such terms can exceed $2^{64}$ but stays below $2^{128}$.
 pub struct Sums {
     pub gas_used: u128,
     pub imports: u128,
@@ -58,14 +64,16 @@ pub fn sums(ds: &[WorkDigest]) -> Sums {
 
 /// The conditions on a work report alone (jam-lean `checkReportShape`).
 pub fn check_report_shape(params: &Params, r: &WorkReport) -> Result<(), ReportsError> {
-    let n = r.digests.len() as u128;
-    if !(1 <= n && n <= params.max_package_items as u128) {
+    let n = r.digests.len();
+    if !(1 <= n && n <= params.max_package_items as usize) {
         return Err(ReportsError::MissingWorkResults);
     }
+    // `u128`: the `Nat` sum of two `usize` lengths can exceed $2^{64}$.
     let deps = r.segment_root_lookup.as_slice().len() as u128 + r.context.prerequisites.as_slice().len() as u128;
     if deps > params.max_report_deps as u128 {
         return Err(ReportsError::TooManyDependencies);
     }
+    // `u128`: the trace length plus the `Nat` sum of output lengths can exceed $2^{64}$.
     if r.auth_trace.len() as u128 + results_size(&r.digests) > params.max_report_var_size as u128 {
         return Err(ReportsError::WorkReportTooBig);
     }
@@ -81,6 +89,7 @@ pub fn check_report_load(params: &Params, r: &WorkReport) -> Result<(), ReportsE
     if s.imports > params.max_package_imports as u128 {
         return Err(ReportsError::RefineLoadTooHigh);
     }
+    // `u128`: compared with the `u128` sum of export counts.
     if r.spec.segment_count as u128 != s.exports {
         return Err(ReportsError::BadExportsCount);
     }
@@ -93,10 +102,10 @@ pub fn check_report_load(params: &Params, r: &WorkReport) -> Result<(), ReportsE
     if s.input > params.max_input_size as u128 {
         return Err(ReportsError::RefineLoadTooHigh);
     }
-    if r.spec.bundle_length as u128 > MAX_BUNDLE_SIZE {
+    if r.spec.bundle_length > MAX_BUNDLE_SIZE {
         return Err(ReportsError::BundleTooBig);
     }
-    if r.auth_gas_used as u128 > params.package_auth_gas as u128 {
+    if r.auth_gas_used > params.package_auth_gas {
         return Err(ReportsError::AuthGasTooHigh);
     }
     Ok(())
