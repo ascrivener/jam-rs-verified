@@ -237,10 +237,13 @@ pub fn deblob(p: &[u8], i: usize) -> Option<ProgramBuf> {
 // ---- Standard program initialisation Y (GP v0.8.1 §A.7). ----
 
 /// $\mathsf{Z}_Z = 2^{16}$, the major zone size (GP v0.8.1 eq. `jamblobformat`).
-pub const ZONE_SIZE: u64 = 1 << 16;
+pub const ZONE_SIZE: u64 = 65536;
 
 /// $\mathsf{Z}_I = 2^{24}$, the most argument octets (GP v0.8.1 eq. `jamblobformat`).
-pub const INPUT_SIZE: u64 = 1 << 24;
+pub const INPUT_SIZE: u64 = 16777216;
+
+/// $2^{32}$.
+const TWO32: u64 = 4294967296;
 
 /// A standard JAM program blob's parts (GP v0.8.1 eq. `jamblobformat`): read-only data $\mathbf{o}$,
 /// read-write data $\mathbf{w}$, `heap_pages` ($z$, from $\mathcal{E}_2$), `stack_size` ($s$, from $\mathcal{E}_3$) and the PVM
@@ -362,12 +365,12 @@ pub fn standard_init(b: &[u8], a: &[u8]) -> Option<(Vec<u8>, Regs, Memory)> {
     let rw = jb.rw.len() as u64;
     let z = jb.heap_pages as u64;
     let s = jb.stack_size as u64;
-    if 5 * ZONE_SIZE + round_zone(ro) + round_zone(rw + z * 4096) + round_zone(s) + INPUT_SIZE > (1u64 << 32) {
+    if 5 * ZONE_SIZE + round_zone(ro) + round_zone(rw + z * 4096) + round_zone(s) + INPUT_SIZE > TWO32 {
         return None;
     }
     let rw_start = 2 * ZONE_SIZE + round_zone(ro);
-    let stack_end = (1u64 << 32) - 2 * ZONE_SIZE - INPUT_SIZE;
-    let arg_start = (1u64 << 32) - ZONE_SIZE - INPUT_SIZE;
+    let stack_end = TWO32 - 2 * ZONE_SIZE - INPUT_SIZE;
+    let arg_start = TWO32 - ZONE_SIZE - INPUT_SIZE;
     let mut m = Memory::empty();
     set_pages(&mut m, (ZONE_SIZE / 4096) as u32, (round_page(ro) / 4096) as u32, Access::Read);
     set_pages(&mut m, (rw_start / 4096) as u32, (round_page(rw) / 4096 + z) as u32, Access::Write);
@@ -377,7 +380,7 @@ pub fn standard_init(b: &[u8], a: &[u8]) -> Option<(Vec<u8>, Regs, Memory)> {
     write_bytes(&mut m, rw_start as u32, &jb.rw);
     write_bytes(&mut m, arg_start as u32, a);
     let mut regs: Regs = [0; 13];
-    regs[0] = (1u64 << 32) - (1u64 << 16);
+    regs[0] = TWO32 - 65536;
     regs[1] = stack_end;
     regs[7] = arg_start;
     regs[8] = a.len() as u64;

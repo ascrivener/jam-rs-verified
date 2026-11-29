@@ -1733,19 +1733,21 @@ def blob.deblob
     else ok none
 
 /-- [jam_pvm::blob::ZONE_SIZE]
-    Source: 'crates/jam-pvm/src/blob.rs', lines 240:0-240:35
+    Source: 'crates/jam-pvm/src/blob.rs', lines 240:0-240:33
     Visibility: public -/
-@[global_simps, irreducible]
-def blob.ZONE_SIZE : Result Std.U64 := 1#u64 <<< 16#i32
+@[global_simps, irreducible] def blob.ZONE_SIZE : Std.U64 := 65536#u64
 
 /-- [jam_pvm::blob::INPUT_SIZE]
-    Source: 'crates/jam-pvm/src/blob.rs', lines 243:0-243:36
+    Source: 'crates/jam-pvm/src/blob.rs', lines 243:0-243:37
     Visibility: public -/
-@[global_simps, irreducible]
-def blob.INPUT_SIZE : Result Std.U64 := 1#u64 <<< 24#i32
+@[global_simps, irreducible] def blob.INPUT_SIZE : Std.U64 := 16777216#u64
+
+/-- [jam_pvm::blob::TWO32]
+    Source: 'crates/jam-pvm/src/blob.rs', lines 246:0-246:30 -/
+@[global_simps, irreducible] def blob.TWO32 : Std.U64 := 4294967296#u64
 
 /-- [jam_pvm::blob::copy_range]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 262:4-265:5 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 265:4-268:5 -/
 @[rust_loop]
 def blob.copy_range_loop
   (b : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize)
@@ -1763,7 +1765,7 @@ def blob.copy_range_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::copy_range]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 259:0-267:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 262:0-270:1 -/
 @[reducible]
 def blob.copy_range
   (b : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize) :
@@ -1772,7 +1774,7 @@ def blob.copy_range
   blob.copy_range_loop b pos n (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [jam_pvm::blob::parse_jam_blob]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 274:0-303:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 277:0-306:1
     Visibility: public -/
 def blob.parse_jam_blob
   (b : Slice Std.U8) (base : Std.Usize) : Result (Option blob.JamBlob) := do
@@ -1828,7 +1830,7 @@ def blob.parse_jam_blob
               ok (some { ro, rw, heap_pages := z, stack_size := s, code })
 
 /-- [jam_pvm::blob::parse_std]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 308:0-317:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 311:0-320:1
     Visibility: public -/
 def blob.parse_std (b : Slice Std.U8) : Result (Option blob.JamBlob) := do
   let o ← blob.decode_nat b 0#usize
@@ -1847,20 +1849,19 @@ def blob.parse_std (b : Slice Std.U8) : Result (Option blob.JamBlob) := do
       blob.parse_jam_blob b i4
 
 /-- [jam_pvm::blob::round_page]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 320:0-322:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 323:0-325:1 -/
 def blob.round_page (x : Std.U64) : Result Std.U64 := do
   let i ← x + 4095#u64
   let i1 ← i / 4096#u64
   4096#u64 * i1
 
 /-- [jam_pvm::blob::round_zone]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 325:0-327:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 328:0-330:1 -/
 def blob.round_zone (x : Std.U64) : Result Std.U64 := do
-  let i ← blob.ZONE_SIZE
-  let i1 ← x + i
-  let i2 ← i1 - 1#u64
-  let i3 ← i2 / i
-  i * i3
+  let i ← x + blob.ZONE_SIZE
+  let i1 ← i - 1#u64
+  let i2 ← i1 / blob.ZONE_SIZE
+  blob.ZONE_SIZE * i2
 
 /-- [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::Access}::clone]:
     Source: 'crates/jam-pvm/src/memory.rs', lines 74:9-74:14
@@ -1956,7 +1957,7 @@ def memory.Memory.set_page
   ok { self with pages := sm }
 
 /-- [jam_pvm::blob::set_pages]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 332:4-335:5 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 335:4-338:5 -/
 @[rust_loop]
 def blob.set_pages_loop
   (m : memory.Memory) (first : Std.U32) (count : Std.U32) (acc : memory.Access)
@@ -1973,7 +1974,7 @@ def blob.set_pages_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::set_pages]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 330:0-336:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 333:0-339:1 -/
 @[reducible]
 def blob.set_pages
   (m : memory.Memory) (first : Std.U32) (count : Std.U32) (acc : memory.Access)
@@ -1993,7 +1994,7 @@ def memory.Memory.write
   ok { self with bytes := sm }
 
 /-- [jam_pvm::blob::write_bytes]: loop 0:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 341:4-344:5 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 344:4-347:5 -/
 @[rust_loop]
 def blob.write_bytes_loop
   (m : memory.Memory) (a : Std.U32) (bs : Slice Std.U8) (k : Std.Usize) :
@@ -2012,7 +2013,7 @@ def blob.write_bytes_loop
 partial_fixpoint
 
 /-- [jam_pvm::blob::write_bytes]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 339:0-345:1 -/
+    Source: 'crates/jam-pvm/src/blob.rs', lines 342:0-348:1 -/
 @[reducible]
 def blob.write_bytes
   (m : memory.Memory) (a : Std.U32) (bs : Slice Std.U8) :
@@ -2038,7 +2039,7 @@ def memory.Memory.empty : Result memory.Memory := do
   ok { bytes := sm, pages := sm1 }
 
 /-- [jam_pvm::blob::standard_init]:
-    Source: 'crates/jam-pvm/src/blob.rs', lines 353:0-385:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 356:0-388:1
     Visibility: public -/
 def blob.standard_init
   (b : Slice Std.U8) (a : Slice Std.U8) :
@@ -2047,88 +2048,83 @@ def blob.standard_init
   := do
   let i := Slice.len a
   let i1 ← lift (UScalar.cast .U64 i)
-  let i2 ← blob.INPUT_SIZE
-  if i1 > i2
+  if i1 > blob.INPUT_SIZE
   then ok none
   else
     let o ← blob.parse_std b
     match o with
     | none => ok none
     | some jb =>
-      let i3 := alloc.vec.Vec.len jb.ro
-      let ro ← lift (UScalar.cast .U64 i3)
-      let i4 := alloc.vec.Vec.len jb.rw
-      let rw ← lift (UScalar.cast .U64 i4)
+      let i2 := alloc.vec.Vec.len jb.ro
+      let ro ← lift (UScalar.cast .U64 i2)
+      let i3 := alloc.vec.Vec.len jb.rw
+      let rw ← lift (UScalar.cast .U64 i3)
       let z ← lift (UScalar.cast .U64 jb.heap_pages)
       let s ← lift (UScalar.cast .U64 jb.stack_size)
-      let i5 ← blob.ZONE_SIZE
-      let i6 ← 5#u64 * i5
-      let i7 ← blob.round_zone ro
-      let i8 ← i6 + i7
-      let i9 ← z * 4096#u64
-      let i10 ← rw + i9
-      let i11 ← blob.round_zone i10
-      let i12 ← i8 + i11
-      let i13 ← blob.round_zone s
-      let i14 ← i12 + i13
-      let i15 ← i14 + i2
-      let i16 ← 1#u64 <<< 32#i32
-      if i15 > i16
+      let i4 ← 5#u64 * blob.ZONE_SIZE
+      let i5 ← blob.round_zone ro
+      let i6 ← i4 + i5
+      let i7 ← z * 4096#u64
+      let i8 ← rw + i7
+      let i9 ← blob.round_zone i8
+      let i10 ← i6 + i9
+      let i11 ← blob.round_zone s
+      let i12 ← i10 + i11
+      let i13 ← i12 + blob.INPUT_SIZE
+      if i13 > blob.TWO32
       then ok none
       else
-        let i17 ← 2#u64 * i5
-        let rw_start ← i17 + i7
-        let i18 ← 2#u64 * i5
-        let i19 ← i16 - i18
-        let stack_end ← i19 - i2
-        let i20 ← i16 - i5
-        let arg_start ← i20 - i2
+        let i14 ← 2#u64 * blob.ZONE_SIZE
+        let rw_start ← i14 + i5
+        let i15 ← blob.TWO32 - i14
+        let stack_end ← i15 - blob.INPUT_SIZE
+        let i16 ← blob.TWO32 - blob.ZONE_SIZE
+        let arg_start ← i16 - blob.INPUT_SIZE
         let m ← memory.Memory.empty
-        let i21 ← i5 / 4096#u64
-        let i22 ← lift (UScalar.cast .U32 i21)
-        let i23 ← blob.round_page ro
-        let i24 ← i23 / 4096#u64
-        let i25 ← lift (UScalar.cast .U32 i24)
-        let m1 ← blob.set_pages m i22 i25 memory.Access.Read
-        let i26 ← rw_start / 4096#u64
+        let i17 ← blob.ZONE_SIZE / 4096#u64
+        let i18 ← lift (UScalar.cast .U32 i17)
+        let i19 ← blob.round_page ro
+        let i20 ← i19 / 4096#u64
+        let i21 ← lift (UScalar.cast .U32 i20)
+        let m1 ← blob.set_pages m i18 i21 memory.Access.Read
+        let i22 ← rw_start / 4096#u64
+        let i23 ← lift (UScalar.cast .U32 i22)
+        let i24 ← blob.round_page rw
+        let i25 ← i24 / 4096#u64
+        let i26 ← i25 + z
         let i27 ← lift (UScalar.cast .U32 i26)
-        let i28 ← blob.round_page rw
-        let i29 ← i28 / 4096#u64
-        let i30 ← i29 + z
+        let m2 ← blob.set_pages m1 i23 i27 memory.Access.Write
+        let i28 ← blob.round_page s
+        let i29 ← stack_end - i28
+        let i30 ← i29 / 4096#u64
         let i31 ← lift (UScalar.cast .U32 i30)
-        let m2 ← blob.set_pages m1 i27 i31 memory.Access.Write
-        let i32 ← blob.round_page s
-        let i33 ← stack_end - i32
-        let i34 ← i33 / 4096#u64
+        let i32 ← i28 / 4096#u64
+        let i33 ← lift (UScalar.cast .U32 i32)
+        let m3 ← blob.set_pages m2 i31 i33 memory.Access.Write
+        let i34 ← arg_start / 4096#u64
         let i35 ← lift (UScalar.cast .U32 i34)
-        let i36 ← i32 / 4096#u64
-        let i37 ← lift (UScalar.cast .U32 i36)
-        let m3 ← blob.set_pages m2 i35 i37 memory.Access.Write
-        let i38 ← arg_start / 4096#u64
-        let i39 ← lift (UScalar.cast .U32 i38)
-        let i40 := Slice.len a
-        let i41 ← lift (UScalar.cast .U64 i40)
-        let i42 ← blob.round_page i41
-        let i43 ← i42 / 4096#u64
-        let i44 ← lift (UScalar.cast .U32 i43)
-        let m4 ← blob.set_pages m3 i39 i44 memory.Access.Read
-        let i45 ← lift (UScalar.cast .U32 i5)
+        let i36 := Slice.len a
+        let i37 ← lift (UScalar.cast .U64 i36)
+        let i38 ← blob.round_page i37
+        let i39 ← i38 / 4096#u64
+        let i40 ← lift (UScalar.cast .U32 i39)
+        let m4 ← blob.set_pages m3 i35 i40 memory.Access.Read
+        let i41 ← lift (UScalar.cast .U32 blob.ZONE_SIZE)
         let s1 := alloc.vec.Vec.deref jb.ro
-        let m5 ← blob.write_bytes m4 i45 s1
-        let i46 ← lift (UScalar.cast .U32 rw_start)
+        let m5 ← blob.write_bytes m4 i41 s1
+        let i42 ← lift (UScalar.cast .U32 rw_start)
         let s2 := alloc.vec.Vec.deref jb.rw
-        let m6 ← blob.write_bytes m5 i46 s2
-        let i47 ← lift (UScalar.cast .U32 arg_start)
-        let m7 ← blob.write_bytes m6 i47 a
+        let m6 ← blob.write_bytes m5 i42 s2
+        let i43 ← lift (UScalar.cast .U32 arg_start)
+        let m7 ← blob.write_bytes m6 i43 a
         let regs := Array.repeat 13#usize 0#u64
-        let i48 ← 1#u64 <<< 16#i32
-        let i49 ← i16 - i48
-        let regs1 ← Array.update regs 0#usize i49
+        let i44 ← blob.TWO32 - 65536#u64
+        let regs1 ← Array.update regs 0#usize i44
         let regs2 ← Array.update regs1 1#usize stack_end
         let regs3 ← Array.update regs2 7#usize arg_start
-        let i50 := Slice.len a
-        let i51 ← lift (UScalar.cast .U64 i50)
-        let regs4 ← Array.update regs3 8#usize i51
+        let i45 := Slice.len a
+        let i46 ← lift (UScalar.cast .U64 i45)
+        let regs4 ← Array.update regs3 8#usize i46
         ok (some (jb.code, regs4, m7))
 
 /-- [jam_pvm::decode::sub_sat]:
