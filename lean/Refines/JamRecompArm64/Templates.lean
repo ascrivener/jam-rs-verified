@@ -1,6 +1,7 @@
 import Generated.JamRecompArm64.Funs
 import Refines.JamPvm.ExecMem
 import Refines.JamRecompArm64.Encode
+import Refines.JamRecompArm64.Misc
 
 /-!
 # The template interface the compiler's proof relies on
@@ -91,32 +92,45 @@ theorem misc_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usi
   intro v hv; simp [hv]
 end misc_placeholder
 
-section charge_stubs_placeholder
+section charge_stubs
+-- Group 2d (`templates/misc.rs`): the charge sequence and the stubs, evaluated in
+-- `Refines.JamRecompArm64.Misc`.
 theorem charge_len_ok (near : Bool) :
     ∃ n, templates.misc.charge_len near = ok n ∧ n.val ≤ maxLen :=
-  ⟨1#usize, rfl, by simp [maxLen]⟩
+  ⟨_, Misc.charge_len_eq near, by cases near <;> simp [maxLen]⟩
+/-- Long branch forms are never shorter. -/
+theorem charge_len_mono :
+    ∃ a b, templates.misc.charge_len true = ok a ∧ templates.misc.charge_len false = ok b ∧
+      a.val ≤ b.val :=
+  ⟨_, _, Misc.charge_len_eq true, Misc.charge_len_eq false, by simp⟩
+theorem charge_len_pos (near : Bool) :
+    ∃ n, templates.misc.charge_len near = ok n ∧ 0 < n.val :=
+  ⟨_, Misc.charge_len_eq near, by cases near <;> simp⟩
 theorem charge_emit_len (cost : U64) (cx : module.EmitCtx) (n : Usize)
     (hn : templates.misc.charge_len cx.near = ok n) :
     templates.misc.emit_charge cost cx ⦃ xs => xs.val.length = n.val ⦄ := by
-  simp only [templates.misc.charge_len] at hn
+  rw [Misc.charge_len_eq] at hn
   obtain rfl := Result.ok_injective hn
-  unfold templates.misc.emit_charge
-  apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
-  intro v hv; simp [hv]
+  obtain ⟨c0, c1, c2, c3, i0, i1, bw, f1, f2, j1, j2, h, -, -, -, -, -, -, -, -, -, hj1, hj2, he⟩ :=
+    Misc.emit_charge_eq cost cx
+  rw [he]
+  apply (spec_ok _).mpr
+  have := hj1.length; have := hj2.length
+  cases hn : cx.near <;> simp_all [Misc.chargeHead, Misc.chargeOog]
 theorem stubs_len_ok : ∃ n, templates.misc.stubs_len = ok n ∧ n.val ≤ maxLen :=
-  ⟨4#usize, rfl, by simp [maxLen]⟩
-theorem stub_offsets_ok : ∃ s, templates.misc.stub_offsets = ok s := ⟨_, rfl⟩
+  ⟨39#usize, Misc.stubs_len_eq, by simp [maxLen]⟩
+theorem stub_offsets_eq :
+    templates.misc.stub_offsets = ok ⟨64#u64, 76#u64, 0#u64, 0#u64⟩ := rfl
+theorem stub_offsets_ok : ∃ s, templates.misc.stub_offsets = ok s := ⟨_, stub_offsets_eq⟩
 theorem stubs_emit_len (near : Bool) (n : Usize) (hn : templates.misc.stubs_len = ok n) :
     templates.misc.emit_stubs near ⦃ xs => xs.val.length = n.val ⦄ := by
-  simp only [templates.misc.stubs_len] at hn
+  rw [Misc.stubs_len_eq] at hn
   obtain rfl := Result.ok_injective hn
-  unfold templates.misc.emit_stubs
-  step as ⟨v1, h1⟩
-  step as ⟨v2, h2⟩
-  step as ⟨v3, h3⟩
-  step as ⟨v4, h4⟩
-  simp_all
-end charge_stubs_placeholder
+  obtain ⟨h, he⟩ := Misc.emit_stubs_eq near
+  rw [he]
+  apply (spec_ok _).mpr
+  simp [Misc.stubsList, Misc.callList, Misc.panicList, Misc.exitList]
+end charge_stubs
 
 -- `encode_ok` (the encoder is total) is proved in `Refines.JamRecompArm64.Encode`.
 
