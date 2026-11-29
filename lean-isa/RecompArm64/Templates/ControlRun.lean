@@ -331,4 +331,92 @@ theorem nearOK_of {L : Layout} {here t : BitVec 64} {k len : Nat}
     omega
   refine ⟨by rw [e]; omega, by have := ht.1; omega, by rw [e]; omega, ht.2⟩
 
+/-- A straight prefix that keeps the registers, then a reach, is a reach. -/
+theorem reach_cons {L : Layout} {s : ArmState} {a t : BitVec 64} {m n : Nat}
+    (S : Straight s a m (target.isa.run m s)) (hx : ∀ k, k < m → a + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hk : ∀ r, r ≠ X 16 → r ≠ X 17 → read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s)
+    (hR : Reach L (target.isa.run m s) n t) : Reach L s (m + n) t := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := reach_prefix S hx hR
+  exact ⟨h1, h2, h3, h4, fun r a b => (h5 r a b).trans (hk r a b)⟩
+
+/-! ## Two-way branches -/
+
+theorem branch2_length (near : Bool) (b : BitVec 64) (cond : BitVec 4) (t e : BitVec 64) :
+    (branch2 near b cond t e).length = if near then 2 else 15 := by
+  cases near <;> simp [branch2, jumpFar, movConst]
+
+theorem branch2_reach {L : Layout} {near : Bool} {b t e : BitVec 64} {cond : BitVec 4}
+    {s : ArmState} {xs : List ArmInst} (hasm : AsmAt s b (branch2 near b cond t e ++ xs))
+    (hpc : read_pc s = b) (herr : read_err s = StateError.None)
+    (hneg : ConditionHolds (negCond cond) s = !ConditionHolds cond s)
+    (hnear : near = true → NearOK L.codeBase b t ∧ NearOK L.codeBase (b + 4#64) e)
+    (hx : ∀ k, k < (branch2 near b cond t e).length → b + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    ∃ n, Reach L s n (if ConditionHolds cond s then t else e) := by
+  have herr' : ∀ {s'}, Frame s s' → read_err s' = StateError.None := fun h => h.2.2.trans herr
+  cases near with
+  | true =>
+    obtain ⟨⟨h1, h2, h3, h4⟩, hne⟩ := hnear rfl
+    simp only [branch2, ite_true, List.cons_append, List.nil_append] at hasm hx
+    obtain ⟨S, e1⟩ := pcWrite_run hasm hpc herr (exec_bCond s _ _)
+    have hx0 : ∀ k, k < 1 → b + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr :=
+      fun k hk => hx k (by simp; omega)
+    by_cases hc : ConditionHolds cond s = true
+    · refine ⟨1, by decide, seg_of_straight S hx0, ?_, S.frame, fun r _ _ => ?_⟩
+      · rw [e1, read_pc_write_pc, if_pos hc, hpc, if_pos hc]
+        exact condField_ok L.codeBase b t h1 h2 h3 h4
+      · rw [e1, read_gpr_write_pc]
+    · simp only [Bool.not_eq_true] at hc
+      simp only [hc, Bool.false_eq_true, ite_false]
+      have hp1 : read_pc (target.isa.run 1 s) = b + 4#64 := by
+        rw [e1, read_pc_write_pc, hc, hpc]; rfl
+      have hasm2 : AsmAt (target.isa.run 1 s) (b + 4#64) (jumpTo true (b + 4#64) e ++ xs) := by
+        have := AsmAt.of_frame S.frame hasm.tail
+        simpa [jumpTo] using this
+      have hR := reach_jump hasm2 hp1 (herr' S.frame) (fun _ => hne)
+        (fun k hk => by
+          have := hx (1 + k) (by simp [jumpTo] at hk ⊢; omega)
+          rwa [show b + BitVec.ofNat 64 (4 * (1 + k)) = b + 4#64 + BitVec.ofNat 64 (4 * k) by
+            addr_eq] at this)
+      exact ⟨_, reach_cons S hx0 (fun r _ _ => by rw [e1, read_gpr_write_pc]) hR⟩
+  | false =>
+    simp only [branch2, Bool.false_eq_true, ite_false, List.cons_append, List.append_assoc,
+      List.nil_append] at hasm hx
+    obtain ⟨S, e1⟩ := pcWrite_run hasm hpc herr (exec_bCond s _ _)
+    have hx0 : ∀ k, k < 1 → b + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr :=
+      fun k hk => hx k (by simp [jumpFar, movConst]; omega)
+    have hl : (jumpFar (b + 4#64) t).length = 7 := by simp [jumpFar, movConst]
+    by_cases hc : ConditionHolds cond s = true
+    · -- !cond fails: fall into the first far jump, to t
+      simp only [hc, ite_true]
+      have hp1 : read_pc (target.isa.run 1 s) = b + 4#64 := by
+        rw [e1, read_pc_write_pc, hneg, hc, hpc]; rfl
+      have hasm2 : AsmAt (target.isa.run 1 s) (b + 4#64)
+          (jumpTo false (b + 4#64) t ++ (jumpFar (b + 32#64) e ++ xs)) := by
+        have := AsmAt.of_frame S.frame hasm.tail
+        simpa [jumpTo] using this
+      have hR := reach_jump hasm2 hp1 (herr' S.frame) (fun h => absurd h (by decide))
+        (fun k hk => by
+          have := hx (1 + k) (by simp [jumpTo, jumpFar, movConst] at hk ⊢; omega)
+          rwa [show b + BitVec.ofNat 64 (4 * (1 + k)) = b + 4#64 + BitVec.ofNat 64 (4 * k) by
+            addr_eq] at this)
+      exact ⟨_, reach_cons S hx0 (fun r _ _ => by rw [e1, read_gpr_write_pc]) hR⟩
+    · -- !cond holds: skip to the second far jump, to e
+      simp only [Bool.not_eq_true] at hc
+      simp only [hc, Bool.false_eq_true, ite_false]
+      have hp1 : read_pc (target.isa.run 1 s) = b + 32#64 := by
+        rw [e1, read_pc_write_pc, hneg, hc, hpc]
+        simp only [Bool.not_false, ite_true]
+        have hse : BitVec.signExtend 64 (8#19 ++ 0#2) = 32#64 := by decide
+        rw [hse]
+      have hasm2 : AsmAt (target.isa.run 1 s) (b + 32#64) (jumpTo false (b + 32#64) e ++ xs) := by
+        have h3 := (AsmAt.of_frame S.frame hasm.tail).append_right
+        rw [hl, show b + 4#64 + BitVec.ofNat 64 (4 * 7) = b + 32#64 by addr_eq] at h3
+        simpa [jumpTo] using h3
+      have hR := reach_jump hasm2 hp1 (herr' S.frame) (fun h => absurd h (by decide))
+        (fun k hk => by
+          have := hx (8 + k) (by simp [jumpTo, jumpFar, movConst] at hk ⊢; omega)
+          rwa [show b + BitVec.ofNat 64 (4 * (8 + k)) = b + 32#64 + BitVec.ofNat 64 (4 * k) by
+            addr_eq] at this)
+      exact ⟨_, reach_cons S hx0 (fun r _ _ => by rw [e1, read_gpr_write_pc]) hR⟩
+
 end Recomp.Arm64.Control

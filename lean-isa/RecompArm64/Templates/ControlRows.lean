@@ -232,4 +232,171 @@ theorem loadImmJump_ok (h : Hyps B exitStub L P i c s gas φ μ) (a : PVM.RegIdx
       (fun r hk => hg r (keep16 hk) (keep17 hk))⟩
   rw [h.free, hins, Spec.Pvm.exec_loadImmJump]; simp
 
+/-! ## Conditional branches -/
+
+theorem immCond_neg (op : PVM.RegImmOffsetOp) (hop : op ≠ .loadImmJump) (s : ArmState) :
+    ConditionHolds (negCond (immCond op)) s = !ConditionHolds (immCond op) s := by
+  cases op <;> first | exact absurd rfl hop | simp [negCond, immCond, ConditionHolds, BitVec.lsb]
+theorem regCond_neg (op : PVM.TwoRegOffsetOp) (s : ArmState) :
+    ConditionHolds (negCond (regCond op)) s = !ConditionHolds (regCond op) s := by
+  cases op <;> simp [negCond, regCond, ConditionHolds, BitVec.lsb]
+
+theorem cmpFlags_of {s' : ArmState} {p : PState} {x y : BitVec 64}
+    (hp : p = (AddWithCarry x (~~~y) 1#1).2)
+    (hn : read_flag .N s' = p.n) (hz : read_flag .Z s' = p.z) (hc : read_flag .C s' = p.c)
+    (hv : read_flag .V s' = p.v) : CmpFlags s' x y := by
+  subst hp; exact ⟨hn, hz, hc, hv⟩
+
+theorem immCond_holds {s : ArmState} {a x : BitVec 64} (h : CmpFlags s a x)
+    (op : PVM.RegImmOffsetOp) (hop : op ≠ .loadImmJump) :
+    ConditionHolds (immCond op) s = Spec.Recomp.immCondBv op a x := by
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩ := cond_of_cmp h
+  cases op
+  · exact absurd rfl hop
+  all_goals simp only [immCond, Spec.Recomp.immCondBv]
+  · exact c1
+  · exact c2
+  · exact c3
+  · exact c6
+  · exact c4
+  · exact c5
+  · exact c7
+  · exact c10
+  · exact c8
+  · exact c9
+
+theorem regCond_holds {s : ArmState} {a b : BitVec 64} (h : CmpFlags s a b)
+    (op : PVM.TwoRegOffsetOp) :
+    ConditionHolds (regCond op) s = Spec.Recomp.regCondBv op a b := by
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩ := cond_of_cmp h
+  cases op <;> simp only [regCond, Spec.Recomp.regCondBv]
+  · exact c1
+  · exact c2
+  · exact c3
+  · exact c7
+  · exact c4
+  · exact c8
+
+/-- The end of a static conditional branch: from a reach to `if cb then target else els`, with
+    jam-lean's `branch i y cb`, to `InstrPost`. -/
+theorem post_branch (h : Hyps B exitStub L P i c s gas φ μ) {n : Nat} {y : Int} {cb : Bool}
+    (hr : resolveC P i c.ins = some (P.branch i y true))
+    (hfree : P.freeStep i φ μ = ((P.branch i y cb).1, (P.branch i y cb).2, φ, μ))
+    (hterm : PVM.isTerminator (P.zeta i) = true)
+    (hR : 0 < n ∧ Segment target L s n ∧
+      read_pc (target.isa.run n s) =
+        (if cb then c.target else if c.target = B.panicStub L then B.panicStub L else c.contAddr) ∧
+      Inv L (target.isa.run n s) gas φ μ) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  obtain ⟨hn, hseg, hp, hi⟩ := hR
+  obtain ⟨-, hne, ht⟩ := h.target hr
+  have hct : c.term = true := by rw [h.ctx.2.2.2.1, hterm]
+  have hca : c.contAddr = L.entryC (P.next i) := by
+    have := h.ctx.2.2.2.2.1; rw [hct] at this; simpa [Layout.entry] using this
+  rcases Spec.Pvm.branch_status P i y true with hc | hc
+  · -- both ends start blocks: to b or to the next instruction
+    have hb := Spec.Recomp.branch_of_cont P i y cb hc
+    have htp : c.target ≠ B.panicStub L := hne hc
+    rw [if_pos hc] at ht
+    refine ⟨n, hn, hseg, ?_⟩
+    simp only [InstrPost, hfree, hb, hterm, Bool.not_true]
+    cases cb
+    · simp only [Bool.false_eq_true, ite_false]
+      refine atPvm_of hi ?_
+      rw [hp]; simp only [Bool.false_eq_true, ite_false, if_neg htp, hca]; rfl
+    · simp only [ite_true]
+      refine atPvm_of hi ?_
+      rw [hp]; simp only [ite_true, ht]; rfl
+  · -- a resolution panics: both arms are the panic stub
+    have hb := Spec.Recomp.branch_of_panic P i y cb hc
+    rw [if_neg (by rw [hc]; decide)] at ht
+    have hp' : read_pc (target.isa.run n s) = B.panicStub L := by
+      rw [hp]; cases cb <;> simp [ht]
+    obtain ⟨n', hn', hseg', hat⟩ := panic_of h.panic hn hseg hp' hi
+    refine ⟨n', hn', hseg', ?_⟩
+    simp only [InstrPost, hfree, hb]
+    exact hat
+
+/-- The `else` arm's address is a code address. -/
+theorem els_inCode (h : Hyps B exitStub L P i c s gas φ μ) (hct : c.term = true) :
+    InCode L (if c.target = B.panicStub L then B.panicStub L else c.contAddr) := by
+  split
+  · exact h.cc.2.1
+  · exact h.cc.2.2.2.1 hct
+
+theorem branchImm_ok (h : Hyps B exitStub L P i c s gas φ μ) (op : PVM.RegImmOffsetOp)
+    (hop : op ≠ .loadImmJump) (a : PVM.RegIdx) (x : UInt64) (y : Int)
+    (hins : c.ins = .regImmOffset op a x y) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  set near := decide (L.code.length ≤ 2 ^ 20)
+  set els := if c.target = B.panicStub L then B.panicStub L else c.contAddr
+  have hemit : emitControl B.panicStub exitStub c =
+      movConst (X 14) x.toBitVec ++ ([cmpReg (regMap a) (X 14)] ++
+        branch2 near (L.entryL i + 20#64) (immCond op) c.target els) := by
+    simp only [emitControl, hins, h.layout, h.ci, near, els]
+    cases op <;> first | exact absurd rfl hop | rfl
+  have hasm : AsmAt s (L.entryL i) (movConst (X 14) x.toBitVec ++ ([cmpReg (regMap a) (X 14)] ++
+      (branch2 near (L.entryL i + 20#64) (immCond op) c.target els ++ []))) := by
+    rw [List.append_nil, ← hemit]; exact h.asm
+  have hlen : (emitControl B.panicStub exitStub c).length =
+      5 + (branch2 near (L.entryL i + 20#64) (immCond op) c.target els).length := by
+    rw [hemit]; simp [movConst]; omega
+  have hterm : PVM.isTerminator (P.zeta i) = true := by
+    rw [h.term, hins]; simp [Spec.Recomp.ctrlTerm]
+  have hct : c.term = true := by rw [h.ctx.2.2.2.1, hterm]
+  have hr : resolveC P i c.ins = some (P.branch i y true) := by
+    rw [hins]; cases op <;> first | exact absurd rfl hop | rfl
+  obtain ⟨hin, -, -⟩ := h.target hr
+  have herr' : ∀ {s'}, Frame s s' → read_err s' = StateError.None := fun hF => hF.2.2.trans h.err
+  -- X14 := x
+  obtain ⟨S1, p1, g1, k1⟩ := movConst_run (by decide) hasm h.pc h.err
+  -- CMP φ_a, X14
+  have hasm2 := AsmAt.of_frame S1.frame hasm.append_right
+  rw [show L.entryL i + BitVec.ofNat 64 (4 * (movConst (X 14) x.toBitVec).length) =
+    L.entryL i + BitVec.ofNat 64 16 by simp [movConst]] at hasm2
+  obtain ⟨S2, p2, g2, fn, fz, fc, fv⟩ := flagWrite_run hasm2 p1 (herr' S1.frame)
+    (exec_cmpReg _ _ _ (regMap_ne_31 a) (by decide))
+  have hregA : read_gpr 64 (regMap a) (target.isa.run 4 s) = (φ.get a).toBitVec := by
+    rw [k1 _ (regMap_ne_of_ge (by decide))]; exact h.inv.2.2.1 a
+  have hcf : CmpFlags (target.isa.run 1 (target.isa.run 4 s)) (φ.get a).toBitVec x.toBitVec :=
+    cmpFlags_of (by rw [hregA, g1]) fn fz fc fv
+  -- the branch
+  have hasm3 := AsmAt.of_frame S2.frame hasm2.tail
+  have h20 : L.entryL i + BitVec.ofNat 64 16 + 4#64 = L.entryL i + 20#64 := by addr_eq
+  rw [h20] at hasm3 p2
+  have hl2 := branch2_length near (L.entryL i + 20#64) (immCond op) c.target els
+  obtain ⟨n3, hR3⟩ := branch2_reach hasm3 p2 (herr' (S1.frame.trans S2.frame))
+    (immCond_neg op hop _)
+    (fun hn => ⟨by
+        rw [show L.entryL i + 20#64 = L.entryL i + BitVec.ofNat 64 (4 * 5) by rfl]
+        exact h.near_ok (by rw [hlen, hl2, show near = true from hn]; decide) hin hn,
+      by
+        rw [show L.entryL i + 20#64 + 4#64 = L.entryL i + BitVec.ofNat 64 (4 * 6) by addr_eq]
+        exact h.near_ok (by rw [hlen, hl2, show near = true from hn]; decide)
+          (els_inCode h hct) hn⟩)
+    (fun k hk => by
+      have := h.exit (5 + k) (by rw [hlen]; omega)
+      rwa [show L.entryL i + BitVec.ofNat 64 (4 * (5 + k)) = L.entryL i + 20#64 +
+        BitVec.ofNat 64 (4 * k) by addr_eq] at this)
+  -- assemble
+  have S12 : Straight s (L.entryL i) 5 (target.isa.run 5 s) := by
+    have := Straight.append S1 (Straight.cast S2 (by addr_eq))
+    rw [show target.isa.run 5 s = target.isa.run 1 (target.isa.run 4 s) from run_add 4 1 s]
+    exact this
+  have hk12 : ∀ r, r ≠ X 16 → r ≠ X 17 → Kept r →
+      read_gpr 64 r (target.isa.run 5 s) = read_gpr 64 r s := by
+    intro r _ _ hk
+    rw [show target.isa.run 5 s = target.isa.run 1 (target.isa.run 4 s) by rw [← run_add]]
+    rw [g2, k1 r (by rintro rfl; rcases hk with hk | hk <;> simp_all)]
+  rw [show target.isa.run 1 (target.isa.run 4 s) = target.isa.run 5 s by rw [← run_add]] at hR3
+  obtain ⟨hn, hseg, hp, hF, hg⟩ := reach_prefix S12 (fun k hk => h.exit k (by rw [hlen]; omega)) hR3
+  refine post_branch h hr (cb := Spec.Recomp.immCondBv op (φ.get a).toBitVec x.toBitVec) ?_ hterm
+    ⟨hn, hseg, ?_, inv_frame h.inv (S12.frame.trans (by rw [run_add] at hF ⊢; exact hR3.2.2.2.1))
+      (fun r hk => (hg r (keep16 hk) (keep17 hk)).trans (hk12 r (keep16 hk) (keep17 hk) hk))⟩
+  · rw [h.free, hins, Spec.Pvm.exec_branchImm P i φ μ op hop, Spec.Recomp.regImmBranchCond_bv]
+  · rw [hp]
+    have e := immCond_holds hcf op hop
+    rw [show target.isa.run 1 (target.isa.run 4 s) = target.isa.run 5 s by rw [← run_add]] at e
+    rw [e]
+
 end Recomp.Arm64.Control
