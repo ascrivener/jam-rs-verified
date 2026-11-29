@@ -242,6 +242,46 @@ def guaranteeStep (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : A
   checkReportLoad params r
   return rep
 
+/-- `guaranteeStep`, as a chain of conditions. -/
+theorem guaranteeStep_eq (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep : OctetSet) (g : Guarantee) :
+    guaranteeStep params crypto i δ ρ rep g =
+    match checkGuarantee params crypto i g with
+    | .error e => .error e
+    | .ok ks =>
+      match checkReportShape params g.report with
+      | .error e => .error e
+      | .ok () =>
+        if ¬ g.report.spec.erasureShards = i.activeEd.length then .error .badErasureShards
+        else if ¬ (ρ.getD g.report.core none).isNone = true then .error .coreEngaged
+        else if ¬ (i.authPools.getD g.report.core []).contains g.report.authorizerHash.toList = true then
+          .error .coreUnauthorized
+        else match checkServices δ g.report.digests with
+          | .error e => .error e
+          | .ok () =>
+            if ¬ (g.report.digests.map (·.gasLimit)).sum ≤ params.reportAccGas then
+              .error .workReportGasTooHigh
+            else match checkReportLoad params g.report with
+              | .error e => .error e
+              | .ok () => .ok (ks.foldl (·.insert ·) rep) := by
+  unfold guaranteeStep
+  dsimp only
+  rcases checkGuarantee params crypto i g with e | ks
+  · rfl
+  rcases checkReportShape params g.report with e | u
+  · rfl
+  by_cases h1 : g.report.spec.erasureShards = i.activeEd.length <;> simp only [h1, not_true_eq_false,
+    not_false_eq_true, ↓reduceIte] <;> try rfl
+  by_cases h2 : (ρ.getD g.report.core none).isNone = true <;> simp only [h2, not_true_eq_false,
+    not_false_eq_true, ↓reduceIte] <;> try rfl
+  by_cases h3 : (i.authPools.getD g.report.core []).contains g.report.authorizerHash.toList = true <;>
+    simp only [h3, not_true_eq_false, not_false_eq_true, ↓reduceIte] <;> try rfl
+  rcases checkServices δ g.report.digests with e | u
+  · rfl
+  by_cases h4 : (g.report.digests.map (·.gasLimit)).sum ≤ params.reportAccGas <;>
+    simp only [h4, not_true_eq_false, not_false_eq_true, ↓reduceIte] <;> try rfl
+  rcases checkReportLoad params g.report with e | u <;> rfl
+
 /-- The first pass of `guarantees`. -/
 def firstPass (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
     (ρ : AvailAssignments) : OctetSet → List Guarantee → Except ReportsError OctetSet
