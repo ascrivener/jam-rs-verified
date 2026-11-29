@@ -50,7 +50,7 @@ Work only on what `JAM.importBlockWith` (jam-lean `JAM/BlockImport.lean`) reache
   - Blake2b;
   - Keccak, for history and accumulation outputs.
 - **Not needed:**
-  - BLS (Beefy only, §18);
+  - BLS signatures (Beefy only, §18). The BLS12-381 curve and pairing ARE needed, because the Ring VRF verifies through them (jam-lean `JamCrypto/RingVerify.lean`);
   - erasure coding (off-chain; import checks only the shard count, and the done crate is kept);
   - refine and is-authorized (off-chain, in guaranteeing);
   - work-package, segment and audit handling;
