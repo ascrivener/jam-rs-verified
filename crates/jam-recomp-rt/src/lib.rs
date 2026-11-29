@@ -4,6 +4,7 @@
 //!
 //! Style as in `jam-pvm`: no `unsafe`, plain `while` loops, no iterator chains.
 
+pub mod host_loop;
 pub mod native_mem;
 pub mod place;
 

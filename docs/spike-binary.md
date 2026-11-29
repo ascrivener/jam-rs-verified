@@ -172,15 +172,13 @@ out-of-bounds index. Both panic, so the theorem holds either way.
   - The proof follows the unrolled ladder rung by rung against Aeneas's loop
     (`loop_rung`, `loop_eight`).
 
-These two use TBZ/TBNZ and CCMP semantics that the pinned LNSym lacks (§3). They are on branch
-`claude/binary-spike-tbz` and join `lean-isa/BinarySpike/` once ascrivener/LNSym#9 merges and
-`lean-isa`'s pin is bumped; they build and pass AxiomCheck against the patched LNSym.
+These two use the TBZ/TBNZ and CCMP semantics added in ascrivener/LNSym#9 (§3); they landed with
+the pin bump to the fork's `ff24e6a`.
 
 ### Axioms
 
-On the pinned LNSym, a full `lake build` of `lean-isa` with `decode_le_binary` passes, and so does
-`AxiomCheck.lean`, which now covers `BinarySpike/` (1540 theorems). With the LNSym patch and all
-three proofs: 1645 theorems. Only the three axioms in both. No `bv_decide`,
+A full `lake build` of `lean-isa` passes, and so does `AxiomCheck.lean`, which covers
+`BinarySpike/`: 1770 theorems at LNSym `ff24e6a`, only the three axioms. No `bv_decide`,
 `native_decide` or `bv_check` is used.
 
 ### What helped
@@ -245,7 +243,9 @@ The exec errors are:
   harness runs one instruction in line and compares registers only, so a taken branch would skip its
   epilogue.
 
-Neither check has run yet: the fork PR's CI is the first run.
+LNSym#9 merged (`ff24e6a`) with all checks green, including the hardware co-simulation of
+CCMP/CCMN on Linux and macOS; the sail-arm differential test on main, whose generators now draw TBZ/TBNZ and CCMP/CCMN, passed
+(run 46297460143, 2026-11-29).
 
 **Next gaps** (not touched; adding them needs @parent's OK):
 1. the `LDUR`/`STUR` family, about 1.3% of instructions, used for stack spills and struct fields;
@@ -370,6 +370,6 @@ contract).
 | `extract.py`, `gencode.py` | code by symbol, and the generated `Code/*.lean` |
 | `coverage.py` | LNSym coverage measurement |
 | `Basic.lean` | the theorem shape (`WordsAt`, `Reaches`, `Returns`, `Panics`, `Outcome`) |
-| `DecodeLe.lean` | the proof (`DivS64.lean`, `LeadingOnes.lean` follow after the pin bump) |
+| `DecodeLe.lean`, `DivS64.lean`, `LeadingOnes.lean` | the proofs |
 
 `lean-isa/lakefile.lean` gains the `BinarySpike` library. `lean-isa/AxiomCheck.lean` checks it.
