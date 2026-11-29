@@ -281,12 +281,4 @@ theorem step_measure_lt (p : ByteArray) (gas : UInt64) (ch : Bool) (hP : deblob 
       runMeasure p i gas ch :=
   PVM.step_measure_lt hP hs
 
-/-- deblob, once parsed: the program and $\mathfrak{v}_{\text{blob}}$ do not depend on $\imath$. -/
-theorem deblob_eq (p : ByteArray) :
-    deblob p i = match Blob.parse? p with
-      | none => none
-      | some Q => if Q.vBlob && Q.vInst i then some Q else none := by
-  unfold deblob
-  cases Blob.parse? p <;> rfl
-
 end Spec.Pvm
