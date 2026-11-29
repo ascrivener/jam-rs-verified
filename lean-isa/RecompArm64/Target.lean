@@ -68,7 +68,7 @@ def CodeAt (s : ArmState) (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
 
 /-- LNSym as an `Isa`: `stepi`, `read_pc`, 64-bit GPR reads, byte reads of memory, and the
     program map for code. -/
-def isa : Isa where
+abbrev isa : Isa where
   State := ArmState
   Reg := BitVec 5
   step := stepi
@@ -78,7 +78,7 @@ def isa : Isa where
   CodeAt := CodeAt
 
 /-- The ARM64 target. `Cfg`: no error recorded. -/
-def target : Target where
+abbrev target : Target where
   isa := isa
   regMap := regMap
   gasReg := gasReg

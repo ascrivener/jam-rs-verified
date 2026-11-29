@@ -1,0 +1,251 @@
+import RecompArm64.Step
+
+/-!
+# The instructions the templates emit, and what one LNSym step of each does
+
+Builders give LNSym's decoded form (`ArmInst`) of each instruction; the encoder child's theorem
+connects them to bytes. Each `exec_*` lemma characterises `exec_inst` on one form as a
+`RegWrite` (one register written) or a `FlagWrite` (flags only). Kernel-only: the flag facts
+(`cmp_z`, `cmp_c`) are reproved here instead of using LNSym's `bv_decide` lemmas.
+-/
+
+namespace Recomp.Arm64
+
+/-! ## Builders -/
+
+/-- `ADD Xd, Xn, Xm` (shifted register, LSL #0, 64-bit, no flags). -/
+def addReg (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Add_sub_shifted_reg
+    { sf := 1#1, op := 0#1, S := 0#1, shift := 0#2, Rm := m, imm6 := 0#6, Rn := n, Rd := d })
+
+/-- `SUB Xd, Xn, Xm` (shifted register, LSL #0, 64-bit, no flags). -/
+def subReg (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Add_sub_shifted_reg
+    { sf := 1#1, op := 1#1, S := 0#1, shift := 0#2, Rm := m, imm6 := 0#6, Rn := n, Rd := d })
+
+/-- The logical shifted-register group, LSL #0, 64-bit: `opc`/`N` select AND, BIC, ORR, ORN,
+    EOR, EON. -/
+def logReg (opc : BitVec 2) (N : BitVec 1) (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Logical_shifted_reg
+    { sf := 1#1, opc := opc, shift := 0#2, N := N, Rm := m, imm6 := 0#6, Rn := n, Rd := d })
+
+/-- `MADD Xd, Xn, Xm, Xa` (64-bit): `Xa + Xn·Xm`. With `Xa = XZR` this is `MUL`. -/
+def madd (d n m a : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_three_source
+    { sf := 1#1, op54 := 0#2, op31 := 0#3, Rm := m, o0 := 0#1, Ra := a, Rn := n, Rd := d })
+
+/-- `LSLV`/`LSRV`/`ASRV`/`RORV Xd, Xn, Xm` (64-bit), by `opcode`. -/
+def shiftV (opcode : BitVec 6) (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_two_source { sf := 1#1, S := 0#1, Rm := m, opcode := opcode, Rn := n, Rd := d })
+
+/-- The zero register as a source. -/
+def xzr : BitVec 5 := 31#5
+
+/-- `CMP Xn, Xm` = `SUBS XZR, Xn, Xm` (shifted register, LSL #0, 64-bit). -/
+def cmpReg (n m : BitVec 5) : ArmInst :=
+  .DPR (.Add_sub_shifted_reg
+    { sf := 1#1, op := 1#1, S := 1#1, shift := 0#2, Rm := m, imm6 := 0#6, Rn := n, Rd := 31#5 })
+
+/-- `CSEL Xd, Xn, Xm, cond` (64-bit). -/
+def csel (d n m : BitVec 5) (cond : BitVec 4) : ArmInst :=
+  .DPR (.Conditional_select
+    { sf := 1#1, op := 0#1, S := 0#1, Rm := m, cond := cond, op2 := 0#2, Rn := n, Rd := d })
+
+
+/-! ## Register-writing steps -/
+
+theorem exec_subReg (s : ArmState) (d n m : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
+    RegWrite s (exec_inst (subReg d n m) s) d (read_gpr 64 n s - read_gpr 64 m s) := by
+  have : exec_inst (subReg d n m) s = regStep s d (read_gpr 64 n s - read_gpr 64 m s) := by
+    simp only [subReg, exec_inst, DPR.exec_add_sub_shifted_reg]
+    simp [read_gpr_zr, write_gpr_zr, hd, hn, hm, decode_shift, shift_reg, fst_AddWithCarry_eq_sub_neg, regStep]
+  rw [this]; exact regWrite_regStep _ _ _
+
+theorem exec_logReg (s : ArmState) (opc : BitVec 2) (N : BitVec 1) (d n m : BitVec 5)
+    (hd : d ≠ 31#5) (hn : n ≠ 31#5) (hm : m ≠ 31#5) (hopc : opc = 0#2 ∨ opc = 1#2 ∨ opc = 2#2) (hN : N = 0#1 ∨ N = 1#1) :
+    RegWrite s (exec_inst (logReg opc N d n m) s) d
+      (DPR.exec_logical_shifted_reg_op (DPR.decode_op opc N) (read_gpr 64 n s) (read_gpr 64 m s)).1 := by
+  have : exec_inst (logReg opc N d n m) s = regStep s d
+      (DPR.exec_logical_shifted_reg_op (DPR.decode_op opc N) (read_gpr 64 n s) (read_gpr 64 m s)).1 := by
+    rcases hopc with rfl | rfl | rfl <;> rcases hN with rfl | rfl <;>
+    simp [logReg, exec_inst, DPR.exec_logical_shifted_reg, DPR.decode_op,
+      DPR.exec_logical_shifted_reg_op, read_gpr_zr, write_gpr_zr, hd, hn, hm, decode_shift,
+      shift_reg, regStep]
+  rw [this]; exact regWrite_regStep _ _ _
+
+theorem exec_madd (s : ArmState) (d n m a : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
+    RegWrite s (exec_inst (madd d n m a) s) d (read_gpr_zr 64 a s + read_gpr 64 n s * read_gpr 64 m s) := by
+  have : exec_inst (madd d n m a) s = write_pc (read_pc (write_gpr 64 d (read_gpr_zr 64 a s + read_gpr 64 n s * read_gpr 64 m s) s) + 4#64) (write_gpr 64 d (read_gpr_zr 64 a s + read_gpr 64 n s * read_gpr 64 m s) s) := by
+    simp only [madd, exec_inst, DPR.exec_data_processing_three_source]
+    simp [DPR.exec_data_processing_madd, read_gpr_zr, write_gpr_zr, hd, hn, hm]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem amount_toNat (y : BitVec 64) : (BitVec.ofInt 6 (y.toInt % (64 : Nat))).toNat = y.toNat % 64 := by
+  rw [BitVec.toNat_ofInt]
+  rw [BitVec.toInt_eq_toNat_cond]
+  have := y.isLt
+  split <;> omega
+
+theorem exec_shiftV (s : ArmState) (opcode : BitVec 6) (d n m : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) (hm : m ≠ 31#5)
+    (hop : opcode = 0b001000#6 ∨ opcode = 0b001001#6 ∨ opcode = 0b001010#6 ∨ opcode = 0b001011#6) :
+    RegWrite s (exec_inst (shiftV opcode d n m) s) d
+      (shift_reg (read_gpr 64 n s) (decode_shift (opcode.extractLsb' 0 2))
+        (BitVec.ofInt 6 ((read_gpr 64 m s).toInt % (64 : Nat)))) := by
+  have : exec_inst (shiftV opcode d n m) s = write_pc (read_pc (write_gpr 64 d (shift_reg (read_gpr 64 n s) (decode_shift (opcode.extractLsb' 0 2))
+        (BitVec.ofInt 6 ((read_gpr 64 m s).toInt % (64 : Nat)))) s) + 4#64) (write_gpr 64 d (shift_reg (read_gpr 64 n s) (decode_shift (opcode.extractLsb' 0 2))
+        (BitVec.ofInt 6 ((read_gpr 64 m s).toInt % (64 : Nat)))) s) := by
+    rcases hop with rfl | rfl | rfl | rfl <;>
+    simp [shiftV, exec_inst, DPR.exec_data_processing_two_source, DPR.exec_data_processing_shift, read_gpr_zr, write_gpr_zr, hd, hn, hm]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_addReg (s : ArmState) (d n m : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
+    exec_inst (addReg d n m) s = regStep s d (read_gpr 64 n s + read_gpr 64 m s) := by
+  simp only [addReg, exec_inst, DPR.exec_add_sub_shifted_reg]
+  simp [read_gpr_zr, write_gpr_zr, hd, hn, hm, decode_shift, shift_reg, fst_AddWithCarry_eq_add, regStep]
+
+
+/-- A one-instruction body that writes `u` to φ_d's register. -/
+theorem regMap_ne_31 (k : PVM.RegIdx) : regMap k ≠ 31#5 := regMap_ne_of_ge (by decide)
+
+theorem read_gpr_zr_regMap (s : ArmState) (k : PVM.RegIdx) :
+    read_gpr_zr 64 (regMap k) s = read_gpr 64 (regMap k) s := by
+  simp [read_gpr_zr, regMap_ne_31 k]
+
+/-- `MOVZ X13, #1`. -/
+theorem exec_movz_one (s : ArmState) :
+    RegWrite s (exec_inst (movz scratch0 0 1#16) s) scratch0 1#64 := by
+  have h := exec_movz s scratch0 (by decide) 0 1#16
+  have hv : BitVec.partInstall ((0 : BitVec 2) ++ 0b0000#4).toNat 16 1#16 0#64 = 1#64 := by decide
+  rw [hv] at h
+  rw [h]
+  refine ⟨(Frame.write_gpr _ _ _).trans (Frame.write_pc _ _), ?_, fun q => ?_⟩
+  · rw [read_pc_write_pc]
+  · rw [read_gpr_write_pc, read_gpr_write_gpr]
+
+theorem flag_movz (s : ArmState) (d : BitVec 5) (hd : d ≠ 31#5) (hw : BitVec 2) (v : BitVec 16)
+    (f : PFlag) : read_flag f (exec_inst (movz d hw v) s) = read_flag f s := by
+  rw [exec_movz s d hd hw v]; simp only [read_flag, write_pc, write_gpr]
+  rw [r_of_w_different (by simp), r_of_w_different (by simp)]
+
+theorem flag_regWrite {s s' : ArmState} {r : BitVec 5} {v : BitVec 64} (h : RegWrite s s' r v)
+    (f : PFlag) (hs : s' = write_pc (read_pc s + 4#64) (write_gpr 64 r v s) ∨
+      s' = write_gpr 64 r v (write_pc (read_pc s + 4#64) s)) : read_flag f s' = read_flag f s := by
+  rcases hs with rfl | rfl <;> simp only [read_flag, write_pc, write_gpr] <;>
+    rw [r_of_w_different (by simp), r_of_w_different (by simp)]
+
+
+/-! ## Flags -/
+
+/-- `s'` is `s` with the flags set from `p` and the pc advanced by 4; registers, memory, code
+    and error field unchanged. -/
+def FlagWrite (s s' : ArmState) (p : PState) : Prop :=
+  Frame s s' ∧ read_pc s' = read_pc s + 4#64 ∧ (∀ q, read_gpr 64 q s' = read_gpr 64 q s) ∧
+    read_flag .N s' = p.n ∧ read_flag .Z s' = p.z ∧ read_flag .C s' = p.c ∧ read_flag .V s' = p.v
+
+theorem flagWrite_of (s : ArmState) (p : PState) :
+    FlagWrite s (write_pstate p (write_pc (read_pc s + 4#64) s)) p := by
+  refine ⟨?_, ?_, fun q => ?_, ?_, ?_, ?_, ?_⟩
+  · simp only [write_pstate]
+    exact (Frame.write_pc _ _).trans ((Frame.w (by simp) _).trans ((Frame.w (by simp) _).trans
+      ((Frame.w (by simp) _).trans (Frame.w (by simp) _))))
+  · simp only [write_pstate, read_pc]
+    rw [r_of_w_different (by simp), r_of_w_different (by simp), r_of_w_different (by simp),
+      r_of_w_different (by simp)]
+    exact read_pc_write_pc _ _
+  · simp only [write_pstate, read_gpr]
+    rw [r_of_w_different (by simp), r_of_w_different (by simp), r_of_w_different (by simp),
+      r_of_w_different (by simp)]
+    exact read_gpr_write_pc _ _ _
+  · simp only [write_pstate, read_flag]
+    rw [r_of_w_different (by simp), r_of_w_different (by simp), r_of_w_different (by simp),
+      r_of_w_same]
+  · simp only [write_pstate, read_flag]
+    rw [r_of_w_different (by simp), r_of_w_different (by simp), r_of_w_same]
+  · simp only [write_pstate, read_flag]
+    rw [r_of_w_different (by simp), r_of_w_same]
+  · simp only [write_pstate, read_flag, r_of_w_same]
+
+theorem exec_cmpReg (s : ArmState) (n m : BitVec 5) (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
+    FlagWrite s (exec_inst (cmpReg n m) s)
+      (AddWithCarry (read_gpr 64 n s) (~~~(read_gpr 64 m s)) 1#1).2 := by
+  have : exec_inst (cmpReg n m) s = write_pstate
+      (AddWithCarry (read_gpr 64 n s) (~~~(read_gpr 64 m s)) 1#1).2
+      (write_pc (read_pc s + 4#64) s) := by
+    simp only [cmpReg, exec_inst, DPR.exec_add_sub_shifted_reg]
+    simp [read_gpr_zr, write_gpr_zr, hn, hm, decode_shift, shift_reg]
+  rw [this]; exact flagWrite_of _ _
+
+theorem exec_csel (s : ArmState) (d n m : BitVec 5) (cond : BitVec 4) (hd : d ≠ 31#5) :
+    RegWrite s (exec_inst (csel d n m cond) s) d
+      (if ConditionHolds cond s then read_gpr_zr 64 n s else read_gpr_zr 64 m s) := by
+  have : exec_inst (csel d n m cond) s = write_gpr 64 d
+      (if ConditionHolds cond s then read_gpr_zr 64 n s else read_gpr_zr 64 m s)
+      (write_pc (read_pc s + 4#64) s) := by
+    simp only [csel, exec_inst, DPR.exec_conditional_select]
+    simp [write_gpr_zr, hd]
+  rw [this]; exact regWrite_regStep _ _ _
+
+/-! Flags after `CMP x, y`. -/
+theorem cmp_result (x y : BitVec 64) :
+    BitVec.setWidth 64 (BitVec.setWidth 65 x + BitVec.setWidth 65 (~~~y) + 1#65) =
+      x - y := by
+  apply BitVec.eq_of_toNat_eq
+  have hx := x.isLt; have hy := y.isLt
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_not, BitVec.toNat_sub,
+    BitVec.toNat_ofNat]
+  omega
+
+theorem sw1 : BitVec.setWidth 65 1#1 = 1#65 := by decide
+
+theorem cmp_z (x y : BitVec 64) : (AddWithCarry x (~~~y) 1#1).2.z = if x = y then 1#1 else 0#1 := by
+  simp only [AddWithCarry, make_pstate, BitVec.zeroExtend_eq_setWidth, Nat.reduceAdd]
+  simp only [sw1, cmp_result]
+  by_cases h : x = y
+  · subst h; simp
+  · have : x - y ≠ BitVec.zero 64 := by
+      intro e; apply h
+      have := congrArg (· + y) e
+      simp only [BitVec.sub_add_cancel] at this
+      simpa using this
+    simp only [h, ite_false]
+    rw [if_neg this]
+
+theorem cmp_c (x y : BitVec 64) : (AddWithCarry x (~~~y) 1#1).2.c = if x.ult y then 0#1 else 1#1 := by
+  simp only [AddWithCarry, make_pstate, BitVec.zeroExtend_eq_setWidth, Nat.reduceAdd]
+  simp only [sw1, cmp_result]
+  have hx := x.isLt; have hy := y.isLt
+  by_cases h : x.toNat < y.toNat
+  · have e : BitVec.setWidth 65 (x - y) =
+        BitVec.setWidth 65 x + BitVec.setWidth 65 (~~~y) + 1#65 := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_not, BitVec.toNat_sub,
+        BitVec.toNat_ofNat]
+      omega
+    simp [e, BitVec.ult, h]
+  · have e : BitVec.setWidth 65 (x - y) ≠
+        BitVec.setWidth 65 x + BitVec.setWidth 65 (~~~y) + 1#65 := by
+      intro e; have := congrArg BitVec.toNat e
+      simp only [BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_not, BitVec.toNat_sub,
+        BitVec.toNat_ofNat] at this
+      omega
+    simp [e, BitVec.ult, h]
+
+theorem exec_cmpZero (s : ArmState) (n : BitVec 5) (hn : n ≠ 31#5) :
+    FlagWrite s (exec_inst (cmpReg n xzr) s) (AddWithCarry (read_gpr 64 n s) (~~~0#64) 1#1).2 := by
+  have : exec_inst (cmpReg n xzr) s = write_pstate
+      (AddWithCarry (read_gpr 64 n s) (~~~0#64) 1#1).2 (write_pc (read_pc s + 4#64) s) := by
+    simp only [cmpReg, exec_inst, DPR.exec_add_sub_shifted_reg]
+    simp [read_gpr_zr, write_gpr_zr, hn, xzr, decode_shift, shift_reg]
+  rw [this]; exact flagWrite_of _ _
+
+theorem cond_eq (s : ArmState) : ConditionHolds 0b0000#4 s = decide (read_flag .Z s = 1#1) := by
+  simp [ConditionHolds]
+theorem cond_ne (s : ArmState) : ConditionHolds 0b0001#4 s = !decide (read_flag .Z s = 1#1) := by
+  have : (1#4 : BitVec 4).lsb 0 = 1#1 := by decide
+  simp [ConditionHolds, this]
+theorem cond_cc (s : ArmState) : ConditionHolds 0b0011#4 s = !decide (read_flag .C s = 1#1) := by
+  have : (3#4 : BitVec 4).lsb 0 = 1#1 := by decide
+  simp [ConditionHolds, this]
+
+
+end Recomp.Arm64
