@@ -80,6 +80,9 @@ dependencies = [
 [[package]]
 name = "jam-codec"
 version = "0.0.0"
+dependencies = [
+ "jam-collections",
+]
 
 [[package]]
 name = "jam-collections"
