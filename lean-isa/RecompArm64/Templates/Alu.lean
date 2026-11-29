@@ -88,6 +88,11 @@ def body3 (op : PVM.ThreeRegOp) (ra rb rd : BitVec 5) : List ArmInst :=
     covered (they are excluded by `AluRows`). -/
 def aluBody : PVM.Instr → List ArmInst
   | .threeReg op a b d => body3 op (regMap a) (regMap b) (regMap d)
+  | .twoRegImm op a b x =>
+    match Spec.Pvm.immMap op with
+    | some (op', .bx) => movConst scratch1 x.toBitVec ++ body3 op' (regMap b) scratch1 (regMap a)
+    | some (op', _) => movConst scratch1 x.toBitVec ++ body3 op' scratch1 (regMap b) (regMap a)
+    | none => []
   | .twoReg .moveReg d a => [logReg 1 0 (regMap d) xzr (regMap a)]
   | .twoReg .zeroExtend16 d a => [movz scratch0 0 0xFFFF#16] ++ [logReg 0 0 (regMap d) (regMap a) scratch0]
   | .twoReg .signExtend8 d a => [movz scratch1 0 56#16, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
@@ -1003,10 +1008,99 @@ end rows2
 /-- The two-register rows covered so far. -/
 def twoRegCovered : List PVM.TwoRegOp := [.moveReg, .zeroExtend16, .signExtend8, .signExtend16]
 
+/-! ## Two-register-immediate rows -/
+
+/-- The template theorem for every two-register-immediate row whose body meets `BodyOK` with
+    jam-lean's result `G` (where `twoRegImmAlu` gives `some (G …)`). -/
+theorem twoRegImm_template (op : PVM.TwoRegImmOp) (G : UInt64 → UInt64 → UInt64 → Nat)
+    (hG : ∀ pa pb x : UInt64, PVM.Exec.twoRegImmAlu op pa.toNat pb.toNat x.toNat = some (G pa pb x))
+    (hne : ∀ a b x, aluBody (.twoRegImm op a b x) ≠ [])
+    (hbody : ∀ a b x φ, BodyOK (aluBody (.twoRegImm op a b x)) φ
+      (φ.set a (UInt64.ofNat (G (φ.get a) (φ.get b) x))))
+    {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c : Ctx}
+    (a b : PVM.RegIdx) (x : UInt64) (hins : c.ins = .twoRegImm op a b x)
+    (hctx : CtxFor L (B.panicStub L) P i c) {s : ArmState} {gas : UInt64} {φ : PVM.Regs}
+    {μ : PVM.Memory} (hasm : AsmAt s (L.entryL i) (emitAlu c))
+    (hat : AtPvm target L s i gas true φ μ)
+    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hcont : c.term = false →
+      c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  have hdec : P.decode i = some (.twoRegImm op a b x) := hins ▸ hctx.2.2.1
+  have hterm : c.term = false := by
+    rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_twoRegImm P i _ a b x hdec
+  have hemit : emitAlu c = aluBody (.twoRegImm op a b x) ++
+      gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * (aluBody (.twoRegImm op a b x)).length))
+        c.contAddr := by
+    have hc := hcont hterm
+    simp only [emitAlu, hins] at hc ⊢
+    rw [hc]; simp [gotoFrom]
+  rw [hemit] at hasm hexit
+  exact alu_template hctx hterm (hne a b x)
+    (Spec.Pvm.freeStep_twoRegImm P i φ μ op a b x _ (hG (φ.get a) (φ.get b) x) hdec)
+    (hbody a b x φ) hasm hat hexit
+
+/-- The two-register-immediate rows covered so far: every row whose three-register form is
+    covered. -/
+def twoRegImmCovered : List PVM.TwoRegImmOp :=
+  [.addImm32, .andImm, .xorImm, .orImm, .mulImm32, .setLtUImm, .setLtSImm, .shloLImm32,
+    .shloRImm32, .negAddImm32, .setGtUImm, .setGtSImm, .shloLImmAlt32, .shloRImmAlt32,
+    .cmovIzImm, .cmovNzImm, .addImm64, .mulImm64, .shloLImm64, .shloRImm64, .sharRImm64,
+    .negAddImm64, .shloLImmAlt64, .shloRImmAlt64, .sharRImmAlt64, .rotR64Imm, .rotR64ImmAlt,
+    .rotR32Imm, .rotR32ImmAlt]
+
+theorem immMap_covered (op : PVM.TwoRegImmOp) (hop : op ∈ twoRegImmCovered) :
+    ∃ op' k, Spec.Pvm.immMap op = some (op', k) ∧ op' ∈ threeRegCovered ∧
+      (k ≠ .cmov → op' ≠ .cmovIz ∧ op' ≠ .cmovNz) := by
+  simp only [twoRegImmCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
+  rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact ⟨_, _, rfl, by decide, by decide⟩
+
+theorem imm_template_args (op : PVM.TwoRegImmOp) (hop : op ∈ twoRegImmCovered) :
+    ∃ op' k, Spec.Pvm.immMap op = some (op', k) ∧
+    (∀ a b x, aluBody (.twoRegImm op a b x) ≠ []) ∧
+    (∀ (a b : PVM.RegIdx) (x : UInt64) (φ : PVM.Regs), BodyOK (aluBody (.twoRegImm op a b x)) φ
+      (φ.set a (UInt64.ofNat (PVM.Exec.threeRegAlu op'
+        (Spec.Pvm.immArgs k (φ.get a).toNat (φ.get b).toNat x.toNat).1
+        (Spec.Pvm.immArgs k (φ.get a).toNat (φ.get b).toNat x.toNat).2.1
+        (Spec.Pvm.immArgs k (φ.get a).toNat (φ.get b).toNat x.toNat).2.2)))) := by
+  obtain ⟨op', k, hm, hc, hk⟩ := immMap_covered op hop
+  refine ⟨op', k, hm, fun a b x => ?_, fun a b x φ => ?_⟩
+  · cases k <;> simp only [aluBody, hm] <;> simp [movConst]
+  · have h14 : SrcOK scratch1 := .inr rfl
+    cases k with
+    | bx =>
+      simp only [aluBody, hm]
+      refine bodyOK_imm (nat_body3 (regMap_src b) h14 (regMap_lt a) op' hc) fun s hregs hx => ?_
+      have hb' : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      rw [hb', hx]
+      show (UInt64.ofNat _).toBitVec = _
+      simp only [Spec.Pvm.immArgs]
+      rw [Spec.Pvm.threeRegAlu_indep op' (hk (by decide)).1 (hk (by decide)).2]
+      rfl
+    | xb =>
+      simp only [aluBody, hm]
+      refine bodyOK_imm (nat_body3 h14 (regMap_src b) (regMap_lt a) op' hc) fun s hregs hx => ?_
+      have hb' : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      rw [hb', hx]
+      show (UInt64.ofNat _).toBitVec = _
+      simp only [Spec.Pvm.immArgs]
+      rw [Spec.Pvm.threeRegAlu_indep op' (hk (by decide)).1 (hk (by decide)).2]
+      rfl
+    | cmov =>
+      simp only [aluBody, hm]
+      refine bodyOK_imm (nat_body3 h14 (regMap_src b) (regMap_lt a) op' hc) fun s hregs hx => ?_
+      have hb' : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+      have ha' : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+      rw [hb', hx, ha']
+      rfl
+
 /-- The rows covered so far. -/
 def AluRows (ins : PVM.Instr) : Prop :=
   (∃ op a b d, op ∈ threeRegCovered ∧ ins = .threeReg op a b d) ∨
-  (∃ op d a, op ∈ twoRegCovered ∧ ins = .twoReg op d a)
+  (∃ op d a, op ∈ twoRegCovered ∧ ins = .twoReg op d a) ∨
+  (∃ op a b x, op ∈ twoRegImmCovered ∧ ins = .twoRegImm op a b x)
 
 /-- **The ALU group's template theorem** (rows so far). For every backend, every context the
     compiler can produce for a covered ALU row, and every state representing (ı, ϱ, ⊤, φ, μ)
@@ -1023,7 +1117,16 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
     (hcont : c.term = false →
       c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
-  rcases hrows with ⟨op, a, b, d, hop, hins⟩ | ⟨op, d, a, hop, hins⟩
+  rcases hrows with ⟨op, a, b, d, hop, hins⟩ | ⟨op, d, a, hop, hins⟩ | ⟨op, a, b, x, hop, hins⟩
+  rotate_right
+  · obtain ⟨op', k, hm, hne, hbody⟩ := imm_template_args op hop
+    exact twoRegImm_template op
+      (fun pa pb x => PVM.Exec.threeRegAlu op' (Spec.Pvm.immArgs k pa.toNat pb.toNat x.toNat).1
+        (Spec.Pvm.immArgs k pa.toNat pb.toNat x.toNat).2.1
+        (Spec.Pvm.immArgs k pa.toNat pb.toNat x.toNat).2.2)
+      (fun pa pb x => Spec.Pvm.twoRegImmAlu_immMap op op' k hm _ _ _ pb.toNat_lt_size
+        x.toNat_lt_size)
+      hne hbody a b x hins hctx hasm hat hexit hcont
   swap
   · simp only [twoRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
     have go := fun hne hbody => twoReg_template op hne hbody d a hins hctx hasm hat hexit hcont
