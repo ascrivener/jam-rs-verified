@@ -61,6 +61,10 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `Memory::load` (`n ≤ 8`), `store` (any `n`) | `PVM.Num.decodeLE (μ.readN a n)`, `μ.writeN a (PVM.Num.encodeLE n v)` | `Refines.JamPvm.load_spec`, `store_spec` |
 | `Memory::memory_exception` | `PVM.memoryException` for one range of reads or writes | `Refines.JamPvm.memory_exception_spec` |
 | memory bridges | `memoryOf` injective under `MemInv`; `access`, `byte`, `memCheckOf` injective | `Bridge.Pvm.memoryOf_injective_of_sorted`, `access_injective`, `byte_injective`, `memCheckOf_injective` |
+| `blob::parse` | `PVM.Blob.parse?` (the encoding of eq. `deblob`, with the $\mathsf{Z}_J$, $\mathsf{Z}_C$, $z \le 4$ bounds and the bitmask padding) | `Refines.JamPvmBlob.parse_spec` |
+| `blob::v_inst`, `v_blob` | `PVM.Program.vInst`, `vBlob` ($\mathfrak{v}_{\text{inst}}$, $\mathfrak{v}_{\text{blob}}$; total) | `Refines.JamPvmBlob.v_inst_spec`, `v_blob_spec` |
+| `blob::deblob` | `PVM.deblob` | `Refines.JamPvmBlob.deblob_spec` |
+| blob bridge | `programBufOf` injective; equal to `programOf` of the borrowed program | `Bridge.Pvm.programBufOf_injective`, `Refines.JamPvmBlob.programBufOf_eq` |
 
 The PVM theorems (GP Appendix A) say the function returns without panicking and computes
 jam-lean's value, for every input (`read_le`, `imm_at`, `offset_at`: operands of at most 8
@@ -105,3 +109,10 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
 | `h64 : 2^32 < Usize.max` (usize is 64 bits) | `Refines.JamPvm.write_spec`, `set_page_spec`, `store_spec` | **64-bit target; not discharged in Lean** (Aeneas leaves the usize width open). With it, `length_le_of_sorted` (at most `2^32` distinct `u32` keys) gives Aeneas's `Vec::insert`/`push` size bound |
 | `n ≤ 8` | `Refines.JamPvm.load_spec` | every load in GP §A.5 reads 1, 2, 4 or 8 octets |
 | `start.val = A % 2^64` | `Refines.JamPvm.memory_exception_spec` | not a hypothesis to discharge: it names the raw index `A` whose range the Rust checks |
+
+**Blob** (`blob.rs`; Lean `{Spec,Bridge,Refines}/JamPvm/Blob.lean`).
+- `parse_spec` is an exact equality with jam-lean's `Blob.parse?`. Every bound and check of the encoding is inside it: $\mathsf{Z}_J$, $\mathsf{Z}_C$, $z \le 4$, the lengths, exactly $\lceil |\mathbf{c}|/8 \rceil$ mask octets, and zero padding bits.
+- **The jump table is lossless.** Each entry is $\mathcal{E}_z^{-1}$ of $z \le 4$ octets, so it is below $2^{32}$ (`Spec.Pvm.jumpEntries_lt`). The `u32` cast in the Rust is therefore exact, which `parse_spec` relies on.
+- **Total.** `v_blob` walks the instructions with a plain loop. `v_blob_spec` proves it returns `ok` and equals jam-lean's fuelled `vBlob`, using jam-lean's `vBlobAux_fuel`. Each step moves forward and stays within $|\mathbf{k}|$ (`Spec.Pvm.next_le_size`, `skip_of_ge`).
+- **Duplicated code.** `encode_fixed`, `encode_nat`, `leading_ones`, `decode_le`, `eq_at`, `nat_value` and `decode_nat` are copies of jam-codec's. They are textually identical apart from comments; the generated Lean matches jam-codec's apart from namespace and line wrapping. Their proofs are `Refines.JamCodec`'s, copied unchanged into `Refines/JamPvm/Blob.lean` (namespace `Refines.JamPvmBlob`; original `Refines.JamCodec.decode_nat_spec`). They go away with cross-crate extraction.
+- **Hypotheses.** Only `hc`/`hk`, which name the program whose $\mathbf{c}$ and $\mathbf{k}$ the slices hold, as for the other program-data theorems. `parse_spec` and `deblob_spec` have none.
