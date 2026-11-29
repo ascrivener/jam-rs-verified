@@ -3,9 +3,9 @@
 module
 public import Aeneas
 public import Generated.JamAccount.Types
+public import Generated.JamCollections.Types
 public import Generated.JamShuffle.Types
 public import Generated.JamCodec.Types
-public import Generated.JamCollections.Types
 public import Generated.JamPvm.Types
 public import Generated.JamWork.Types
 public import Generated.JamAccumulate.TypesExternal
@@ -26,5 +26,44 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
 
 namespace jam_accumulate
+
+/-- [jam_accumulate::ctx::PartialState]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 14:0-23:1
+    Visibility: public -/
+structure ctx.PartialState where
+  accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount
+  staging : alloc.vec.Vec (Array Std.U8 336#usize)
+  auth_queue : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
+  manager : Std.U32
+  assigners : alloc.vec.Vec Std.U32
+  delegator : Std.U32
+  registrar : Std.U32
+  always_acc : jam_collections.SortedMap Std.U32 Std.U64
+
+/-- [jam_accumulate::ctx::Provision]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 26:0-29:1
+    Visibility: public -/
+structure ctx.Provision where
+  service : Std.U32
+  blob : alloc.vec.Vec Std.U8
+
+/-- [jam_accumulate::ctx::Implications]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 34:0-42:1
+    Visibility: public -/
+structure ctx.Implications where
+  id : Std.U32
+  state : ctx.PartialState
+  next_free : Std.U32
+  xfers : alloc.vec.Vec jam_work.DeferredTransfer
+  yield_ : Option (Array Std.U8 32#usize)
+  provisions : alloc.vec.Vec ctx.Provision
+  modified : jam_collections.SortedSet Std.U32
+
+/-- [jam_accumulate::ctx::AccCtx]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 45:0-48:1
+    Visibility: public -/
+structure ctx.AccCtx where
+  x : ctx.Implications
+  y : ctx.Implications
 
 end jam_accumulate
