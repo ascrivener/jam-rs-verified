@@ -86,6 +86,23 @@ trusted too. Finally, the theorems say the Rust equals jam-lean; that jam-lean f
 Gray Paper v0.8.1 is assumed here, not proved (jam-lean is tested against the paper's test vectors,
 which is evidence, not proof).
 
+**The recompiler adds to the trusted base** (`lean/Recomp`, `crates/jam-recomp-arm64`;
+docs/recompiler-core.md §4). Its theorems are about the emitted machine code as run by an ISA model
+in Lean, so the following are trusted:
+- **The ISA model.** That is LNSym's decoder and instruction semantics for the instructions the
+  recompiler emits, including the instructions our LNSym fork adds. The additions are validated
+  against Arm's sail-arm model and real ARM64 hardware.
+- **The CPU's conformance** to Armv8.0-A for that subset.
+- **The OS-level steps of code installation:** the code mapped read-execute and never writable, the
+  computed bytes landing where the model's program map says, and the instruction-cache flush.
+- **The OS's non-interference:** preemption and signals preserve state, and no other writer touches
+  the module's memory during a call.
+- **The Rust-to-native call boundary.**
+
+These are exactly what the stated hypothesis `NativeCall` covers. The values the runtime writes
+(relocated entries, the djump table, the page table) are not trusted: they are computed by runtime
+Rust whose proof is still to come (piece 4).
+
 **Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
 functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
 Aeneas generated from them on the same inputs (one module per crate on each side:

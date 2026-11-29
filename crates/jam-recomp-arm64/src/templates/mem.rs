@@ -16,3 +16,15 @@ pub fn emit(_ins: &Instr, _cx: &EmitCtx) -> Vec<Inst> {
     v.push(Inst::Nop);
     v
 }
+
+/// Instruction count of the memory slow path (placeholder).
+pub fn slow_len() -> usize {
+    1
+}
+
+/// The memory slow path, spliced into the stubs at `stubs.mem_slow` (placeholder).
+pub fn emit_slow(_near: bool) -> Vec<Inst> {
+    let mut v = Vec::new();
+    v.push(Inst::Nop);
+    v
+}
