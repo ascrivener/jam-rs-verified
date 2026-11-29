@@ -4,3 +4,10 @@ import RecompArm64.Target
 import RecompArm64.Step
 import RecompArm64.Insts
 import RecompArm64.Templates.Alu
+import RecompArm64.StubSpec
+import RecompArm64.Templates.MiscInsts
+import RecompArm64.Templates.MiscWord
+import RecompArm64.Templates.MiscRun
+import RecompArm64.Templates.MiscStubs
+import RecompArm64.Templates.MiscCharge
+import RecompArm64.Templates.MiscRust
