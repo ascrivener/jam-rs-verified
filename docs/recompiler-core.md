@@ -723,21 +723,29 @@ piece 4); `TemplateOK`/`ChargeTemplateOK`/`StubsOK` are pieces 2–3.
 obligations `len_mono`/`len_pos`/`charge_len_*`/`stub_offsets_in_range`; the entry stub at stub
 offset 0.
 
-**Status (2026-11-29):** merged in #84 (e81933f), together with C1' (`InCode (entryC i)`) and
-`CodeHas` alignment (offset and length multiples of 4). Templates.lean: alu (2a, #81) and control
-(2c, #87) sections are real; mem (2b) and misc (2d) still hold placeholders, which they replace.
-`CodeSub` for ARM64 is 2d's (#88).
+**Status (2026-11-29, 16:15):**
+- #84 merged (e81933f): `compile_spec`, `compile_total`, C1' and the `CodeHas` alignment.
+- #91 merged (ea327d5): `lean-isa/RecompArm64/EndToEnd.lean`, with
+  - `arm64_compile_correct` (over `CodeSub`/`TemplateOK`/`ChargeTemplateOK`/`StubsOK`);
+  - `rows_cover` (every instruction is `AluRows ∨ isMemRow ∨ isCtrl`, the `templates::group` partition);
+  - `templateOK_of_alu_mem_ctl`;
+  - `arm64_compile_correct_of_groups` (ALU discharged, conditional on the rest).
+- Templates.lean: alu (2a) and control (2c) sections are real; mem (2b) and misc (2d) are still placeholders.
 
-**Next (approved by @parent with corrections): the end-to-end ARM64 theorem**, on branch
-`claude/recomp-arm64-e2e`, file `lean-isa/RecompArm64/EndToEnd.lean`:
-- `arm64_compile_correct (hT : TemplateOK target arm64Backend) (hCh : ChargeTemplateOK …)
-  (hS : StubsOK …) (blob) (h64) : compile.compile blob ⦃ m => ∀ b, BasesOK (moduleOf m) b →
-  CallSimulation target (place (moduleOf m) b) (byteArray blob) ⦄`, from `compile_spec`,
-  `obligations_of_backend` (with `CodeSub` from #88), `call_simulation`, `core_simulation_holds`.
-  The result is related to Ψ's up to `Equiv32` (D1).
-- `arm64_compile_correct'`: `hT` assembled from the groups' `TemplateOKOn` plus a coverage lemma
-  from `templates::group`; `hCh`/`hS` from misc. README cites only this hypothesis-free form; until
-  every group lands, the row says "conditional on" the named pending obligations.
-- README trusted base: the trampoline sets the bases X20–X23 and X24 = exitAddr (ctx word 18 is
-  written by the host loop, proved Rust, piece 4). Does not prove: Ψ_H host loop, Rust `place`,
-  LNSym fidelity (cross-checked by sail-arm and hardware co-sim), Ψ_M/accumulation integration.
+**Open items for piece 5, in order:**
+1. **`arm64_compile_correct'`, the hypothesis-free form.** Write it once these land, and switch the README "what's proved" row to it:
+   - 2b's `Recomp.Arm64.Mem.Link.mem_templateOKOn_isMemRow : TemplateOKOn arm64Backend (isMemRow · = true)`, in its closed form after #88;
+   - 2c's Rust link for control: `TemplateOKOn arm64Backend (isCtrl · = true)`, with ControlCtxOK/PanicOK/ExitOK discharged (asked 2c how);
+   - 2d's #88: `ChargeTemplateOK`, `StubsOK` and `CodeSub target`.
+2. **Piece 4, the recompiler runtime** (assigned to me by @parent, 2026-11-29; statement first). It has three parts:
+   - Rust `place`: relocation, the djump table, guest memory and permissions from `jam-pvm` pmem, and the ctx block (ϱ, φ, word 18). Prove it gives the Lean `place`, `BasesOK` and `Called`.
+   - The host loop: the native Ψ_H. Prove it equals jam-lean's Ψ_H/Ψ_M, reusing `psi_h_spec`'s structure.
+   - The trusted trampoline: it loads X20–X24, calls and returns, with its contract stated as `NativeCall`.
+
+   Send @parent the crate layout, theorem statements, bridges and the trusted contract before any proof. The branch is `claude/recomp-runtime`.
+
+**Standing facts for the next session:**
+- Merge queue protocol: read notifications before every merge, squash on green.
+- 2a = session_01FAPLsdTfDsCtbBMTn8KW3z, 2b = …b1AiPHnF5Zgr59pbY, 2c = …aWEg8VA9aWAhMzNnT, 2d = …eMRTQZhGfGebAv2R8.
+- Build: `lake build` in `lean/`, and `lake exe cache get` plus `lake build` in `lean-isa/`. AxiomCheck: `lake env lean AxiomCheck.lean` in each.
+- Extraction: `scripts/extract.sh` (tools/bin has charon and aeneas).
