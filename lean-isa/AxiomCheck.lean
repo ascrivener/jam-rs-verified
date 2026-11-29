@@ -1,14 +1,15 @@
 import RecompArm64
 
-/-! The axiom check of the ISA package (CLAUDE.md, "Axioms"), as `../lean/AxiomCheck.lean` does
-for `lean/`.
+/-! The axiom check (CLAUDE.md, "Axioms").
 
-1. **Coverage.** Every `.lean` file under `RecompArm64/` must be loaded, i.e. imported (directly
-   or not) by `RecompArm64.lean`. A file missing from the import graph would otherwise escape
-   the check.
+The ISA package's copy of `lean/AxiomCheck.lean`.
+
+1. **Coverage.** Every `.lean` file under `RecompArm64/` must be loaded, i.e. imported (directly or
+   not) by `RecompArm64.lean`. A file missing from the import graph would otherwise escape the check.
 2. **Axioms.** Every theorem declared in those modules may depend only on `propext`,
    `Classical.choice` and `Quot.sound`. In particular no `sorryAx`, no `Lean.ofReduceBool` (the
-   axiom behind kernel-skipping evaluation) and none of Aeneas's library axioms.
+   axiom behind kernel-skipping evaluation) and none of Aeneas's library axioms. LNSym's own lemmas that
+   use `bv_decide` depend on `Lean.ofReduceBool`, so using one is caught here.
 
 Run with `lake env lean AxiomCheck.lean` from `lean-isa/` after `lake build`; it fails (non-zero exit)
 on a missing module, a disallowed axiom, or if it finds no theorems at all. -/

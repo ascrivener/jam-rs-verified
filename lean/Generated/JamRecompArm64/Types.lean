@@ -2,6 +2,7 @@
 -- [jam_recomp_arm64]: type definitions
 module
 public import Aeneas
+public import Generated.JamPvm.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -19,6 +20,158 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
 
 namespace jam_recomp_arm64
+
+/-- [jam_recomp_arm64::encode::BrOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 204:0-207:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.BrOp where
+| Br : encode.BrOp
+| Ret : encode.BrOp
+
+/-- [jam_recomp_arm64::encode::Cond]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 182:0-199:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.Cond where
+| Eq : encode.Cond
+| Ne : encode.Cond
+| Hs : encode.Cond
+| Lo : encode.Cond
+| Mi : encode.Cond
+| Pl : encode.Cond
+| Vs : encode.Cond
+| Vc : encode.Cond
+| Hi : encode.Cond
+| Ls : encode.Cond
+| Ge : encode.Cond
+| Lt : encode.Cond
+| Gt : encode.Cond
+| Le : encode.Cond
+| Al : encode.Cond
+| Nv : encode.Cond
+
+/-- [jam_recomp_arm64::encode::Extend]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 172:0-177:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.Extend where
+| Uxtw : encode.Extend
+| Lsl : encode.Extend
+| Sxtw : encode.Extend
+| Sxtx : encode.Extend
+
+/-- [jam_recomp_arm64::encode::LdStOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 163:0-167:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.LdStOp where
+| Str : encode.LdStOp
+| Ldr : encode.LdStOp
+| Ldrs : encode.LdStOp
+
+/-- [jam_recomp_arm64::encode::Size]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 152:0-157:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.Size where
+| B : encode.Size
+| H : encode.Size
+| W : encode.Size
+| X : encode.Size
+
+/-- [jam_recomp_arm64::encode::RevOpc]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 143:0-147:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.RevOpc where
+| Rev16 : encode.RevOpc
+| Rev32 : encode.RevOpc
+| Rev64 : encode.RevOpc
+
+/-- [jam_recomp_arm64::encode::BfOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 135:0-138:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.BfOp where
+| Sbfm : encode.BfOp
+| Ubfm : encode.BfOp
+
+/-- [jam_recomp_arm64::encode::Hw]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 125:0-130:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.Hw where
+| H0 : encode.Hw
+| H1 : encode.Hw
+| H2 : encode.Hw
+| H3 : encode.Hw
+
+/-- [jam_recomp_arm64::encode::MovOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 116:0-120:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.MovOp where
+| Movn : encode.MovOp
+| Movz : encode.MovOp
+| Movk : encode.MovOp
+
+/-- [jam_recomp_arm64::encode::CselOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 106:0-111:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.CselOp where
+| Csel : encode.CselOp
+| Csinc : encode.CselOp
+| Csinv : encode.CselOp
+| Csneg : encode.CselOp
+
+/-- [jam_recomp_arm64::encode::ShiftVOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 96:0-101:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.ShiftVOp where
+| Lslv : encode.ShiftVOp
+| Lsrv : encode.ShiftVOp
+| Asrv : encode.ShiftVOp
+| Rorv : encode.ShiftVOp
+
+/-- [jam_recomp_arm64::encode::LogicOp]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 86:0-91:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.LogicOp where
+| And : encode.LogicOp
+| Orr : encode.LogicOp
+| Eor : encode.LogicOp
+| Ands : encode.LogicOp
+
+/-- [jam_recomp_arm64::encode::Shift]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 76:0-81:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.Shift where
+| Lsl : encode.Shift
+| Lsr : encode.Shift
+| Asr : encode.Shift
+| Ror : encode.Shift
+
+/-- [jam_recomp_arm64::encode::AddShift]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 67:0-71:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.AddShift where
+| Lsl : encode.AddShift
+| Lsr : encode.AddShift
+| Asr : encode.AddShift
+
+/-- [jam_recomp_arm64::encode::Sf]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 59:0-62:1
+    Visibility: public -/
+@[discriminant isize]
+inductive encode.Sf where
+| W : encode.Sf
+| X : encode.Sf
 
 /-- [jam_recomp_arm64::encode::Gpr]
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 21:0-54:1
@@ -58,175 +211,11 @@ inductive encode.Gpr where
 | X30 : encode.Gpr
 | R31 : encode.Gpr
 
-/-- [jam_recomp_arm64::encode::Sf]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 59:0-62:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.Sf where
-| W : encode.Sf
-| X : encode.Sf
-
-/-- [jam_recomp_arm64::encode::AddShift]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 67:0-71:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.AddShift where
-| Lsl : encode.AddShift
-| Lsr : encode.AddShift
-| Asr : encode.AddShift
-
-/-- [jam_recomp_arm64::encode::Shift]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 76:0-81:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.Shift where
-| Lsl : encode.Shift
-| Lsr : encode.Shift
-| Asr : encode.Shift
-| Ror : encode.Shift
-
-/-- [jam_recomp_arm64::encode::LogicOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 86:0-91:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.LogicOp where
-| And : encode.LogicOp
-| Orr : encode.LogicOp
-| Eor : encode.LogicOp
-| Ands : encode.LogicOp
-
-/-- [jam_recomp_arm64::encode::ShiftVOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 96:0-101:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.ShiftVOp where
-| Lslv : encode.ShiftVOp
-| Lsrv : encode.ShiftVOp
-| Asrv : encode.ShiftVOp
-| Rorv : encode.ShiftVOp
-
-/-- [jam_recomp_arm64::encode::CselOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 106:0-111:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.CselOp where
-| Csel : encode.CselOp
-| Csinc : encode.CselOp
-| Csinv : encode.CselOp
-| Csneg : encode.CselOp
-
-/-- [jam_recomp_arm64::encode::MovOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 116:0-120:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.MovOp where
-| Movn : encode.MovOp
-| Movz : encode.MovOp
-| Movk : encode.MovOp
-
-/-- [jam_recomp_arm64::encode::Hw]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 125:0-130:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.Hw where
-| H0 : encode.Hw
-| H1 : encode.Hw
-| H2 : encode.Hw
-| H3 : encode.Hw
-
-/-- [jam_recomp_arm64::encode::BfOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 135:0-138:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.BfOp where
-| Sbfm : encode.BfOp
-| Ubfm : encode.BfOp
-
-/-- [jam_recomp_arm64::encode::RevOpc]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 143:0-147:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.RevOpc where
-| Rev16 : encode.RevOpc
-| Rev32 : encode.RevOpc
-| Rev64 : encode.RevOpc
-
-/-- [jam_recomp_arm64::encode::Size]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 152:0-157:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.Size where
-| B : encode.Size
-| H : encode.Size
-| W : encode.Size
-| X : encode.Size
-
-/-- [jam_recomp_arm64::encode::LdStOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 163:0-167:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.LdStOp where
-| Str : encode.LdStOp
-| Ldr : encode.LdStOp
-| Ldrs : encode.LdStOp
-
-/-- [jam_recomp_arm64::encode::Extend]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 172:0-177:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.Extend where
-| Uxtw : encode.Extend
-| Lsl : encode.Extend
-| Sxtw : encode.Extend
-| Sxtx : encode.Extend
-
-/-- [jam_recomp_arm64::encode::Cond]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 182:0-199:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.Cond where
-| Eq : encode.Cond
-| Ne : encode.Cond
-| Hs : encode.Cond
-| Lo : encode.Cond
-| Mi : encode.Cond
-| Pl : encode.Cond
-| Vs : encode.Cond
-| Vc : encode.Cond
-| Hi : encode.Cond
-| Ls : encode.Cond
-| Ge : encode.Cond
-| Lt : encode.Cond
-| Gt : encode.Cond
-| Le : encode.Cond
-| Al : encode.Cond
-| Nv : encode.Cond
-
-/-- [jam_recomp_arm64::encode::BrOp]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 204:0-207:1
-    Visibility: public -/
-@[discriminant isize]
-inductive encode.BrOp where
-| Br : encode.BrOp
-| Ret : encode.BrOp
-
-/-- [jam_recomp_arm64::encode::Imm2]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 212:0-212:20
+/-- [jam_recomp_arm64::encode::Imm26]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 228:0-228:22
     Visibility: public -/
 @[reducible]
-def encode.Imm2 := Std.U8
-
-/-- [jam_recomp_arm64::encode::Imm6]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 216:0-216:20
-    Visibility: public -/
-@[reducible]
-def encode.Imm6 := Std.U8
-
-/-- [jam_recomp_arm64::encode::Imm12]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 220:0-220:22
-    Visibility: public -/
-@[reducible]
-def encode.Imm12 := Std.U16
+def encode.Imm26 := Std.U32
 
 /-- [jam_recomp_arm64::encode::Imm19]
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 224:0-224:22
@@ -234,14 +223,26 @@ def encode.Imm12 := Std.U16
 @[reducible]
 def encode.Imm19 := Std.U32
 
-/-- [jam_recomp_arm64::encode::Imm26]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 228:0-228:22
+/-- [jam_recomp_arm64::encode::Imm12]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 220:0-220:22
     Visibility: public -/
 @[reducible]
-def encode.Imm26 := Std.U32
+def encode.Imm12 := Std.U16
+
+/-- [jam_recomp_arm64::encode::Imm6]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 216:0-216:20
+    Visibility: public -/
+@[reducible]
+def encode.Imm6 := Std.U8
+
+/-- [jam_recomp_arm64::encode::Imm2]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 212:0-212:20
+    Visibility: public -/
+@[reducible]
+def encode.Imm2 := Std.U8
 
 /-- [jam_recomp_arm64::encode::Inst]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:0-465:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:0-467:1
     Visibility: public -/
 @[discriminant isize]
 inductive encode.Inst where
@@ -366,6 +367,46 @@ inductive encode.Inst where
 | BCond : encode.Cond → encode.Imm19 → encode.Inst
 | Cbz : encode.Sf → Bool → encode.Imm19 → encode.Gpr → encode.Inst
 | BrReg : encode.BrOp → encode.Gpr → encode.Inst
+| Nop : encode.Inst
 | Adr : Bool → encode.Imm2 → encode.Imm19 → encode.Gpr → encode.Inst
+
+/-- [jam_recomp_arm64::module::StubOffsets]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 9:0-18:1
+    Visibility: public -/
+structure module.StubOffsets where
+  panic : Std.U64
+  exit : Std.U64
+  mem_slow : Std.U64
+  call : Std.U64
+
+/-- [jam_recomp_arm64::module::Module]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 45:0-56:1
+    Visibility: public -/
+structure module.Module where
+  code : alloc.vec.Vec Std.U8
+  entry_l : alloc.vec.Vec Std.U64
+  entry_c : alloc.vec.Vec Std.U64
+  djump : alloc.vec.Vec Std.U64
+  stubs : module.StubOffsets
+
+/-- [jam_recomp_arm64::compile::Layout]
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 58:0-65:1
+    Visibility: public -/
+structure compile.Layout where
+  entry_l : alloc.vec.Vec Std.U64
+  entry_c : alloc.vec.Vec Std.U64
+  size : Std.U64
+
+/-- [jam_recomp_arm64::module::EmitCtx]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 22:0-39:1
+    Visibility: public -/
+structure module.EmitCtx where
+  «at» : Std.U64
+  cont : Std.U64
+  target : Std.U64
+  i : Std.U32
+  term : Bool
+  near : Bool
+  stubs : module.StubOffsets
 
 end jam_recomp_arm64

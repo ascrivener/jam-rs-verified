@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamRecompArm64.Types
+public import Generated.JamRecompArm64.FunsExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -19,7 +20,1222 @@ set_option maxHeartbeats 1000000
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
 
+/- You can remove the following line by using the CLI option `-all-computable`: -/
+noncomputable section
+
 namespace jam_recomp_arm64
+
+/-- [jam_recomp_arm64::compile::NEAR_LIMIT]
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 32:0-32:36
+    Visibility: public -/
+@[global_simps, irreducible]
+def compile.NEAR_LIMIT : Result Std.U64 := 1#u64 <<< 20#i32
+
+/-- [jam_recomp_arm64::encode::br_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 666:0-671:1
+    Visibility: public -/
+def encode.br_bits (op : encode.BrOp) : Result Std.U32 := do
+  match op with
+  | encode.BrOp.Br => ok 0#u32
+  | encode.BrOp.Ret => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::div_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 658:0-664:1
+    Visibility: public -/
+def encode.div_bits (signed : Bool) : Result Std.U32 := do
+  if signed
+  then ok 3#u32
+  else ok 2#u32
+
+/-- [jam_recomp_arm64::encode::cond_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 636:0-655:1
+    Visibility: public -/
+def encode.cond_bits (c : encode.Cond) : Result Std.U32 := do
+  match c with
+  | encode.Cond.Eq => ok 0#u32
+  | encode.Cond.Ne => ok 1#u32
+  | encode.Cond.Hs => ok 2#u32
+  | encode.Cond.Lo => ok 3#u32
+  | encode.Cond.Mi => ok 4#u32
+  | encode.Cond.Pl => ok 5#u32
+  | encode.Cond.Vs => ok 6#u32
+  | encode.Cond.Vc => ok 7#u32
+  | encode.Cond.Hi => ok 8#u32
+  | encode.Cond.Ls => ok 9#u32
+  | encode.Cond.Ge => ok 10#u32
+  | encode.Cond.Lt => ok 11#u32
+  | encode.Cond.Gt => ok 12#u32
+  | encode.Cond.Le => ok 13#u32
+  | encode.Cond.Al => ok 14#u32
+  | encode.Cond.Nv => ok 15#u32
+
+/-- [jam_recomp_arm64::encode::extend_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 627:0-634:1
+    Visibility: public -/
+def encode.extend_bits (e : encode.Extend) : Result Std.U32 := do
+  match e with
+  | encode.Extend.Uxtw => ok 2#u32
+  | encode.Extend.Lsl => ok 3#u32
+  | encode.Extend.Sxtw => ok 6#u32
+  | encode.Extend.Sxtx => ok 7#u32
+
+/-- [jam_recomp_arm64::encode::ldst_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 619:0-625:1
+    Visibility: public -/
+def encode.ldst_bits (op : encode.LdStOp) : Result Std.U32 := do
+  match op with
+  | encode.LdStOp.Str => ok 0#u32
+  | encode.LdStOp.Ldr => ok 1#u32
+  | encode.LdStOp.Ldrs => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::size_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 610:0-617:1
+    Visibility: public -/
+def encode.size_bits (s : encode.Size) : Result Std.U32 := do
+  match s with
+  | encode.Size.B => ok 0#u32
+  | encode.Size.H => ok 1#u32
+  | encode.Size.W => ok 2#u32
+  | encode.Size.X => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::rev_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 602:0-608:1
+    Visibility: public -/
+def encode.rev_bits (opc : encode.RevOpc) : Result Std.U32 := do
+  match opc with
+  | encode.RevOpc.Rev16 => ok 1#u32
+  | encode.RevOpc.Rev32 => ok 2#u32
+  | encode.RevOpc.Rev64 => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::bf_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 594:0-599:1
+    Visibility: public -/
+def encode.bf_bits (op : encode.BfOp) : Result Std.U32 := do
+  match op with
+  | encode.BfOp.Sbfm => ok 0#u32
+  | encode.BfOp.Ubfm => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::hw_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 585:0-592:1
+    Visibility: public -/
+def encode.hw_bits (hw : encode.Hw) : Result Std.U32 := do
+  match hw with
+  | encode.Hw.H0 => ok 0#u32
+  | encode.Hw.H1 => ok 1#u32
+  | encode.Hw.H2 => ok 2#u32
+  | encode.Hw.H3 => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::mov_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 577:0-583:1
+    Visibility: public -/
+def encode.mov_bits (op : encode.MovOp) : Result Std.U32 := do
+  match op with
+  | encode.MovOp.Movn => ok 0#u32
+  | encode.MovOp.Movz => ok 2#u32
+  | encode.MovOp.Movk => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::csel_op2_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 568:0-575:1
+    Visibility: public -/
+def encode.csel_op2_bits (op : encode.CselOp) : Result Std.U32 := do
+  match op with
+  | encode.CselOp.Csel => ok 0#u32
+  | encode.CselOp.Csinc => ok 1#u32
+  | encode.CselOp.Csinv => ok 0#u32
+  | encode.CselOp.Csneg => ok 1#u32
+
+/-- [jam_recomp_arm64::encode::csel_op_bit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 558:0-565:1
+    Visibility: public -/
+def encode.csel_op_bit (op : encode.CselOp) : Result Std.U32 := do
+  match op with
+  | encode.CselOp.Csel => ok 0#u32
+  | encode.CselOp.Csinc => ok 0#u32
+  | encode.CselOp.Csinv => ok 1#u32
+  | encode.CselOp.Csneg => ok 1#u32
+
+/-- [jam_recomp_arm64::encode::shiftv_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 548:0-555:1
+    Visibility: public -/
+def encode.shiftv_bits (op : encode.ShiftVOp) : Result Std.U32 := do
+  match op with
+  | encode.ShiftVOp.Lslv => ok 8#u32
+  | encode.ShiftVOp.Lsrv => ok 9#u32
+  | encode.ShiftVOp.Asrv => ok 10#u32
+  | encode.ShiftVOp.Rorv => ok 11#u32
+
+/-- [jam_recomp_arm64::encode::logic_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 538:0-545:1
+    Visibility: public -/
+def encode.logic_bits (op : encode.LogicOp) : Result Std.U32 := do
+  match op with
+  | encode.LogicOp.And => ok 0#u32
+  | encode.LogicOp.Orr => ok 1#u32
+  | encode.LogicOp.Eor => ok 2#u32
+  | encode.LogicOp.Ands => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::shift_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 529:0-536:1
+    Visibility: public -/
+def encode.shift_bits (s : encode.Shift) : Result Std.U32 := do
+  match s with
+  | encode.Shift.Lsl => ok 0#u32
+  | encode.Shift.Lsr => ok 1#u32
+  | encode.Shift.Asr => ok 2#u32
+  | encode.Shift.Ror => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::add_shift_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 521:0-527:1
+    Visibility: public -/
+def encode.add_shift_bits (s : encode.AddShift) : Result Std.U32 := do
+  match s with
+  | encode.AddShift.Lsl => ok 0#u32
+  | encode.AddShift.Lsr => ok 1#u32
+  | encode.AddShift.Asr => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::sf_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 514:0-519:1
+    Visibility: public -/
+def encode.sf_bits (sf : encode.Sf) : Result Std.U32 := do
+  match sf with
+  | encode.Sf.W => ok 0#u32
+  | encode.Sf.X => ok 1#u32
+
+/-- [jam_recomp_arm64::encode::bit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 506:0-512:1
+    Visibility: public -/
+def encode.bit (b : Bool) : Result Std.U32 := do
+  if b
+  then ok 1#u32
+  else ok 0#u32
+
+/-- [jam_recomp_arm64::encode::reg_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 469:0-504:1
+    Visibility: public -/
+def encode.reg_bits (r : encode.Gpr) : Result Std.U32 := do
+  match r with
+  | encode.Gpr.X0 => ok 0#u32
+  | encode.Gpr.X1 => ok 1#u32
+  | encode.Gpr.X2 => ok 2#u32
+  | encode.Gpr.X3 => ok 3#u32
+  | encode.Gpr.X4 => ok 4#u32
+  | encode.Gpr.X5 => ok 5#u32
+  | encode.Gpr.X6 => ok 6#u32
+  | encode.Gpr.X7 => ok 7#u32
+  | encode.Gpr.X8 => ok 8#u32
+  | encode.Gpr.X9 => ok 9#u32
+  | encode.Gpr.X10 => ok 10#u32
+  | encode.Gpr.X11 => ok 11#u32
+  | encode.Gpr.X12 => ok 12#u32
+  | encode.Gpr.X13 => ok 13#u32
+  | encode.Gpr.X14 => ok 14#u32
+  | encode.Gpr.X15 => ok 15#u32
+  | encode.Gpr.X16 => ok 16#u32
+  | encode.Gpr.X17 => ok 17#u32
+  | encode.Gpr.X18 => ok 18#u32
+  | encode.Gpr.X19 => ok 19#u32
+  | encode.Gpr.X20 => ok 20#u32
+  | encode.Gpr.X21 => ok 21#u32
+  | encode.Gpr.X22 => ok 22#u32
+  | encode.Gpr.X23 => ok 23#u32
+  | encode.Gpr.X24 => ok 24#u32
+  | encode.Gpr.X25 => ok 25#u32
+  | encode.Gpr.X26 => ok 26#u32
+  | encode.Gpr.X27 => ok 27#u32
+  | encode.Gpr.X28 => ok 28#u32
+  | encode.Gpr.X29 => ok 29#u32
+  | encode.Gpr.X30 => ok 30#u32
+  | encode.Gpr.R31 => ok 31#u32
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 295:4-297:5
+    Visibility: public -/
+def encode.Imm26.get (self : encode.Imm26) : Result Std.U32 := do
+  ok self
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 281:4-283:5
+    Visibility: public -/
+def encode.Imm19.get (self : encode.Imm19) : Result Std.U32 := do
+  ok self
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 267:4-269:5
+    Visibility: public -/
+def encode.Imm12.get (self : encode.Imm12) : Result Std.U32 := do
+  ok (UScalar.cast .U32 self)
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 253:4-255:5
+    Visibility: public -/
+def encode.Imm6.get (self : encode.Imm6) : Result Std.U32 := do
+  ok (UScalar.cast .U32 self)
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 239:4-241:5
+    Visibility: public -/
+def encode.Imm2.get (self : encode.Imm2) : Result Std.U32 := do
+  ok (UScalar.cast .U32 self)
+
+/-- [jam_recomp_arm64::encode::encode]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 675:0-955:1
+    Visibility: public -/
+def encode.encode (x : encode.Inst) : Result Std.U32 := do
+  match x with
+  | encode.Inst.AddSubImm sf sub setflags lsl12 imm12 rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.bit sub
+    let i3 ← i2 <<< 30#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← encode.bit setflags
+    let i6 ← i5 <<< 29#i32
+    let i7 ← lift (i4 ||| i6)
+    let i8 ← 34#u32 <<< 23#i32
+    let i9 ← lift (i7 ||| i8)
+    let i10 ← encode.bit lsl12
+    let i11 ← i10 <<< 22#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.Imm12.get imm12
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.AddSubReg sf sub setflags shift rm imm6 rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.bit sub
+    let i3 ← i2 <<< 30#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← encode.bit setflags
+    let i6 ← i5 <<< 29#i32
+    let i7 ← lift (i4 ||| i6)
+    let i8 ← 11#u32 <<< 24#i32
+    let i9 ← lift (i7 ||| i8)
+    let i10 ← encode.add_shift_bits shift
+    let i11 ← i10 <<< 22#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rm
+    let i14 ← i13 <<< 16#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.Imm6.get imm6
+    let i17 ← i16 <<< 10#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rn
+    let i20 ← i19 <<< 5#i32
+    let i21 ← lift (i18 ||| i20)
+    let i22 ← encode.reg_bits rd
+    ok (i21 ||| i22)
+  | encode.Inst.LogicalReg sf op invert shift rm imm6 rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.logic_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 10#u32 <<< 24#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.shift_bits shift
+    let i8 ← i7 <<< 22#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.bit invert
+    let i11 ← i10 <<< 21#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rm
+    let i14 ← i13 <<< 16#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.Imm6.get imm6
+    let i17 ← i16 <<< 10#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rn
+    let i20 ← i19 <<< 5#i32
+    let i21 ← lift (i18 ||| i20)
+    let i22 ← encode.reg_bits rd
+    ok (i21 ||| i22)
+  | encode.Inst.LogicalImm sf op n immr imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.logic_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 36#u32 <<< 23#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.bit n
+    let i8 ← i7 <<< 22#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get immr
+    let i11 ← i10 <<< 16#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.Imm6.get imms
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.ShiftV sf op rm rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 214#u32 <<< 21#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.reg_bits rm
+    let i5 ← i4 <<< 16#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.shiftv_bits op
+    let i8 ← i7 <<< 10#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rn
+    let i11 ← i10 <<< 5#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rd
+    ok (i12 ||| i13)
+  | encode.Inst.Div sf signed rm rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 214#u32 <<< 21#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.reg_bits rm
+    let i5 ← i4 <<< 16#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.div_bits signed
+    let i8 ← i7 <<< 10#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rn
+    let i11 ← i10 <<< 5#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rd
+    ok (i12 ||| i13)
+  | encode.Inst.MulAdd sf sub rm ra rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 27#u32 <<< 24#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.reg_bits rm
+    let i5 ← i4 <<< 16#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.bit sub
+    let i8 ← i7 <<< 15#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits ra
+    let i11 ← i10 <<< 10#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.MulHigh signed rm rn rd =>
+    let i ← 1#u32 <<< 31#i32
+    let i1 ← 27#u32 <<< 24#i32
+    let i2 ← lift (i ||| i1)
+    let i3 ← encode.bit (¬ signed)
+    let i4 ← i3 <<< 23#i32
+    let i5 ← lift (i2 ||| i4)
+    let i6 ← 2#u32 <<< 21#i32
+    let i7 ← lift (i5 ||| i6)
+    let i8 ← encode.reg_bits rm
+    let i9 ← i8 <<< 16#i32
+    let i10 ← lift (i7 ||| i9)
+    let i11 ← 31#u32 <<< 10#i32
+    let i12 ← lift (i10 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.Rbit sf rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 1#u32 <<< 30#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 214#u32 <<< 21#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.reg_bits rn
+    let i7 ← i6 <<< 5#i32
+    let i8 ← lift (i5 ||| i7)
+    let i9 ← encode.reg_bits rd
+    ok (i8 ||| i9)
+  | encode.Inst.Clz sf rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 1#u32 <<< 30#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 214#u32 <<< 21#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← 4#u32 <<< 10#i32
+    let i7 ← lift (i5 ||| i6)
+    let i8 ← encode.reg_bits rn
+    let i9 ← i8 <<< 5#i32
+    let i10 ← lift (i7 ||| i9)
+    let i11 ← encode.reg_bits rd
+    ok (i10 ||| i11)
+  | encode.Inst.Rev sf opc rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 1#u32 <<< 30#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 214#u32 <<< 21#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.rev_bits opc
+    let i7 ← i6 <<< 10#i32
+    let i8 ← lift (i5 ||| i7)
+    let i9 ← encode.reg_bits rn
+    let i10 ← i9 <<< 5#i32
+    let i11 ← lift (i8 ||| i10)
+    let i12 ← encode.reg_bits rd
+    ok (i11 ||| i12)
+  | encode.Inst.CondSel sf op rm cond rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.csel_op_bit op
+    let i3 ← i2 <<< 30#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 212#u32 <<< 21#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.reg_bits rm
+    let i8 ← i7 <<< 16#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.cond_bits cond
+    let i11 ← i10 <<< 12#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.csel_op2_bits op
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.MovWide sf op hw imm16 rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.mov_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 37#u32 <<< 23#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.hw_bits hw
+    let i8 ← i7 <<< 21#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← lift (UScalar.cast .U32 imm16)
+    let i11 ← i10 <<< 5#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rd
+    ok (i12 ||| i13)
+  | encode.Inst.Bitfield sf op n immr imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.bf_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 38#u32 <<< 23#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.bit n
+    let i8 ← i7 <<< 22#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get immr
+    let i11 ← i10 <<< 16#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.Imm6.get imms
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.Extr sf n rm imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 39#u32 <<< 23#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.bit n
+    let i5 ← i4 <<< 22#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.reg_bits rm
+    let i8 ← i7 <<< 16#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get imms
+    let i11 ← i10 <<< 10#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.LdStImm size op imm12 rn rt =>
+    let i ← encode.size_bits size
+    let i1 ← i <<< 30#i32
+    let i2 ← 7#u32 <<< 27#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 1#u32 <<< 24#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.ldst_bits op
+    let i7 ← i6 <<< 22#i32
+    let i8 ← lift (i5 ||| i7)
+    let i9 ← encode.Imm12.get imm12
+    let i10 ← i9 <<< 10#i32
+    let i11 ← lift (i8 ||| i10)
+    let i12 ← encode.reg_bits rn
+    let i13 ← i12 <<< 5#i32
+    let i14 ← lift (i11 ||| i13)
+    let i15 ← encode.reg_bits rt
+    ok (i14 ||| i15)
+  | encode.Inst.LdStReg size op rm ext scaled rn rt =>
+    let i ← encode.size_bits size
+    let i1 ← i <<< 30#i32
+    let i2 ← 7#u32 <<< 27#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.ldst_bits op
+    let i5 ← i4 <<< 22#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← 1#u32 <<< 21#i32
+    let i8 ← lift (i6 ||| i7)
+    let i9 ← encode.reg_bits rm
+    let i10 ← i9 <<< 16#i32
+    let i11 ← lift (i8 ||| i10)
+    let i12 ← encode.extend_bits ext
+    let i13 ← i12 <<< 13#i32
+    let i14 ← lift (i11 ||| i13)
+    let i15 ← encode.bit scaled
+    let i16 ← i15 <<< 12#i32
+    let i17 ← lift (i14 ||| i16)
+    let i18 ← 2#u32 <<< 10#i32
+    let i19 ← lift (i17 ||| i18)
+    let i20 ← encode.reg_bits rn
+    let i21 ← i20 <<< 5#i32
+    let i22 ← lift (i19 ||| i21)
+    let i23 ← encode.reg_bits rt
+    ok (i22 ||| i23)
+  | encode.Inst.B link imm26 =>
+    let i ← encode.bit link
+    let i1 ← i <<< 31#i32
+    let i2 ← 5#u32 <<< 26#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.Imm26.get imm26
+    ok (i3 ||| i4)
+  | encode.Inst.BCond cond imm19 =>
+    let i ← 84#u32 <<< 24#i32
+    let i1 ← encode.Imm19.get imm19
+    let i2 ← i1 <<< 5#i32
+    let i3 ← lift (i ||| i2)
+    let i4 ← encode.cond_bits cond
+    ok (i3 ||| i4)
+  | encode.Inst.Cbz sf nonzero imm19 rt =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 26#u32 <<< 25#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.bit nonzero
+    let i5 ← i4 <<< 24#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.Imm19.get imm19
+    let i8 ← i7 <<< 5#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rt
+    ok (i9 ||| i10)
+  | encode.Inst.BrReg op rn =>
+    let i ← 107#u32 <<< 25#i32
+    let i1 ← encode.br_bits op
+    let i2 ← i1 <<< 21#i32
+    let i3 ← lift (i ||| i2)
+    let i4 ← 31#u32 <<< 16#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.reg_bits rn
+    let i7 ← i6 <<< 5#i32
+    ok (i5 ||| i7)
+  | encode.Inst.Nop => let i ← 872498#u32 <<< 12#i32
+                       ok (i ||| 31#u32)
+  | encode.Inst.Adr page immlo immhi rd =>
+    let i ← encode.bit page
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.Imm2.get immlo
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 16#u32 <<< 24#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.Imm19.get immhi
+    let i8 ← i7 <<< 5#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rd
+    ok (i9 ||| i10)
+
+/-- [jam_recomp_arm64::compile::push_insts]: loop 0:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 37:4-44:5
+    Visibility: public -/
+@[rust_loop]
+def compile.push_insts_loop
+  (code : alloc.vec.Vec Std.U8) (xs : alloc.vec.Vec encode.Inst)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := alloc.vec.Vec.len xs
+  if k < i
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice encode.Inst)
+        xs k
+    let w ← encode.encode i1
+    let i2 ← lift (w &&& 255#u32)
+    let i3 ← lift (UScalar.cast .U8 i2)
+    let code1 ← alloc.vec.Vec.push code i3
+    let i4 ← w >>> 8#i32
+    let i5 ← lift (i4 &&& 255#u32)
+    let i6 ← lift (UScalar.cast .U8 i5)
+    let code2 ← alloc.vec.Vec.push code1 i6
+    let i7 ← w >>> 16#i32
+    let i8 ← lift (i7 &&& 255#u32)
+    let i9 ← lift (UScalar.cast .U8 i8)
+    let code3 ← alloc.vec.Vec.push code2 i9
+    let i10 ← w >>> 24#i32
+    let i11 ← lift (i10 &&& 255#u32)
+    let i12 ← lift (UScalar.cast .U8 i11)
+    let code4 ← alloc.vec.Vec.push code3 i12
+    let k1 ← k + 1#usize
+    compile.push_insts_loop code4 xs k1
+  else ok code
+partial_fixpoint
+
+/-- [jam_recomp_arm64::compile::push_insts]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 35:0-45:1
+    Visibility: public -/
+@[reducible]
+def compile.push_insts
+  (code : alloc.vec.Vec Std.U8) (xs : alloc.vec.Vec encode.Inst) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  compile.push_insts_loop code xs 0#usize
+
+/-- [jam_recomp_arm64::templates::misc::emit_stubs]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 43:0-50:1
+    Visibility: public -/
+def templates.misc.emit_stubs
+  (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  let v1 ← alloc.vec.Vec.push v encode.Inst.Nop
+  let v2 ← alloc.vec.Vec.push v1 encode.Inst.Nop
+  alloc.vec.Vec.push v2 encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::emit_stubs]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 75:0-77:1
+    Visibility: public -/
+def templates.emit_stubs
+  (near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
+  templates.misc.emit_stubs near
+
+/-- [jam_recomp_arm64::templates::misc::stub_offsets]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 38:0-40:1
+    Visibility: public -/
+def templates.misc.stub_offsets : Result module.StubOffsets := do
+  ok { panic := 0#u64, exit := 4#u64, mem_slow := 8#u64, call := 12#u64 }
+
+/-- [jam_recomp_arm64::templates::stub_offsets]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 70:0-72:1
+    Visibility: public -/
+def templates.stub_offsets : Result module.StubOffsets := do
+  templates.misc.stub_offsets
+
+/-- [jam_recomp_arm64::compile::stubs_only]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 49:0-54:1
+    Visibility: public -/
+def compile.stubs_only : Result module.Module := do
+  let xs ← templates.emit_stubs true
+  let code ← compile.push_insts (alloc.vec.Vec.new Std.U8) xs
+  let so ← templates.stub_offsets
+  ok
+    {
+      code,
+      entry_l := (alloc.vec.Vec.new Std.U64),
+      entry_c := (alloc.vec.Vec.new Std.U64),
+      djump := (alloc.vec.Vec.new Std.U64),
+      stubs := so
+    }
+
+/-- [jam_recomp_arm64::templates::misc::stubs_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 33:0-35:1
+    Visibility: public -/
+def templates.misc.stubs_len : Result Std.Usize := do
+  ok 4#usize
+
+/-- [jam_recomp_arm64::templates::stubs_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 65:0-67:1
+    Visibility: public -/
+def templates.stubs_len : Result Std.Usize := do
+  templates.misc.stubs_len
+
+/-- [jam_recomp_arm64::templates::misc::charge_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 21:0-23:1
+    Visibility: public -/
+def templates.misc.charge_len (_near : Bool) : Result Std.Usize := do
+  ok 1#usize
+
+/-- [jam_recomp_arm64::templates::charge_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 54:0-56:1
+    Visibility: public -/
+def templates.charge_len (near : Bool) : Result Std.Usize := do
+  templates.misc.charge_len near
+
+/-- [jam_recomp_arm64::templates::group]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 18:0-31:1
+    Visibility: public -/
+def templates.group (ins : jam_pvm.instr.Instr) : Result Std.U8 := do
+  let b ← jam_pvm.exec_mem.is_mem_instr ins
+  if b
+  then ok 1#u8
+  else
+    match ins with
+    | jam_pvm.instr.Instr.NoArgs _ => ok 3#u8
+    | jam_pvm.instr.Instr.OneImm _ _ => ok 3#u8
+    | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok 0#u8
+    | jam_pvm.instr.Instr.TwoImm _ _ _ => ok 0#u8
+    | jam_pvm.instr.Instr.OneOffset _ _ => ok 2#u8
+    | jam_pvm.instr.Instr.RegImm rio _ _ =>
+      match rio with
+      | jam_pvm.instr.RegImmOp.JumpInd => ok 2#u8
+      | jam_pvm.instr.RegImmOp.LoadImm => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadU8 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadI8 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadU16 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadI16 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadU32 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadI32 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.LoadU64 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.StoreU8 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.StoreU16 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.StoreU32 => ok 0#u8
+      | jam_pvm.instr.RegImmOp.StoreU64 => ok 0#u8
+    | jam_pvm.instr.Instr.RegTwoImm _ _ _ _ => ok 0#u8
+    | jam_pvm.instr.Instr.RegImmOffset _ _ _ _ => ok 2#u8
+    | jam_pvm.instr.Instr.TwoReg _ _ _ => ok 0#u8
+    | jam_pvm.instr.Instr.TwoRegImm _ _ _ _ => ok 0#u8
+    | jam_pvm.instr.Instr.TwoRegOffset _ _ _ _ => ok 2#u8
+    | jam_pvm.instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok 2#u8
+    | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok 0#u8
+
+/-- [jam_recomp_arm64::templates::misc::len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 9:0-11:1
+    Visibility: public -/
+def templates.misc.len
+  (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
+  ok 1#usize
+
+/-- [jam_recomp_arm64::templates::mem::len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 9:0-11:1
+    Visibility: public -/
+def templates.mem.len
+  (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
+  ok 1#usize
+
+/-- [jam_recomp_arm64::templates::control::len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 9:0-11:1
+    Visibility: public -/
+def templates.control.len
+  (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
+  ok 1#usize
+
+/-- [jam_recomp_arm64::templates::alu::len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 9:0-11:1
+    Visibility: public -/
+def templates.alu.len
+  (_ins : jam_pvm.instr.Instr) (_near : Bool) : Result Std.Usize := do
+  ok 1#usize
+
+/-- [jam_recomp_arm64::templates::len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 34:0-41:1
+    Visibility: public -/
+def templates.len
+  (ins : jam_pvm.instr.Instr) (near : Bool) : Result Std.Usize := do
+  let i ← templates.group ins
+  match i with
+  | 0#uscalar => templates.alu.len ins near
+  | 1#uscalar => templates.mem.len ins near
+  | 2#uscalar => templates.control.len ins near
+  | _ => templates.misc.len ins near
+
+/-- [jam_recomp_arm64::compile::layout]: loop 0:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 75:4-94:5
+    Visibility: public -/
+@[rust_loop]
+def compile.layout_loop
+  (s : Slice Std.U8) (s1 : Slice Bool) (near : Bool)
+  (stubs : module.StubOffsets) (entry_l : alloc.vec.Vec Std.U64)
+  (entry_c : alloc.vec.Vec Std.U64) (off : Std.U64) (charge : Std.U64)
+  (i : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U64) × (alloc.vec.Vec Std.U64) × Std.U64)
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let b ← jam_pvm.blob.v_inst s s1 i
+    let (entry_l1, entry_c1, off1, placed) ←
+      if b
+      then
+        do
+        let o ← jam_pvm.decode.decode s s1 i
+        match o with
+        | none => ok (entry_l, entry_c, off, false)
+        | some ins =>
+          let entry_c2 ← alloc.vec.Vec.push entry_c off
+          let off2 ← off + charge
+          let entry_l2 ← alloc.vec.Vec.push entry_l off2
+          let i2 ← templates.len ins near
+          let i3 ← lift (UScalar.cast .U64 i2)
+          let i4 ← 4#u64 * i3
+          let off3 ← off2 + i4
+          ok (entry_l2, entry_c2, off3, true)
+      else ok (entry_l, entry_c, off, false)
+    let (stubs1, entry_l2, entry_c2) ←
+      if placed
+      then ok (stubs, entry_l1, entry_c1)
+      else
+        do
+        let entry_c3 ← alloc.vec.Vec.push entry_c1 stubs.panic
+        let entry_l3 ← alloc.vec.Vec.push entry_l1 stubs.panic
+        ok (stubs, entry_l3, entry_c3)
+    let i2 ← i + 1#usize
+    compile.layout_loop s s1 near stubs1 entry_l2 entry_c2 off1 charge i2
+  else ok (entry_l, entry_c, off)
+partial_fixpoint
+
+/-- [jam_recomp_arm64::compile::layout]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 68:0-96:1
+    Visibility: public -/
+def compile.layout
+  (prog : jam_pvm.program.Program) (near : Bool) : Result compile.Layout := do
+  let stubs ← templates.stub_offsets
+  let i ← templates.stubs_len
+  let i1 ← lift (UScalar.cast .U64 i)
+  let off ← 4#u64 * i1
+  let i2 ← templates.charge_len near
+  let i3 ← lift (UScalar.cast .U64 i2)
+  let charge ← 4#u64 * i3
+  let (entry_l, entry_c, off1) ←
+    compile.layout_loop prog.code prog.mask near stubs (alloc.vec.Vec.new
+      Std.U64) (alloc.vec.Vec.new Std.U64) off charge 0#usize
+  ok { entry_l, entry_c, size := off1 }
+
+/-- [jam_recomp_arm64::compile::entry]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 99:0-109:1
+    Visibility: public -/
+def compile.entry
+  (lay : compile.Layout) (ch : Bool) (j : Std.Usize) (panic1 : Std.U64) :
+  Result Std.U64
+  := do
+  let i := alloc.vec.Vec.len lay.entry_l
+  if j < i
+  then
+    if ch
+    then
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        lay.entry_l j
+    else
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        lay.entry_c j
+  else ok panic1
+
+/-- [jam_recomp_arm64::compile::resolve]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 126:0-136:1
+    Visibility: public -/
+def compile.resolve
+  (prog : jam_pvm.program.Program) (i : Std.Usize) (ins : jam_pvm.instr.Instr)
+  :
+  Result (Option (jam_pvm.exec.Status × Std.Usize))
+  := do
+  match ins with
+  | jam_pvm.instr.Instr.NoArgs _ => ok none
+  | jam_pvm.instr.Instr.OneImm _ _ => ok none
+  | jam_pvm.instr.Instr.RegExtImm _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoImm _ _ _ => ok none
+  | jam_pvm.instr.Instr.OneOffset _ x =>
+    let p ← jam_pvm.control.sjump prog i x
+    ok (some p)
+  | jam_pvm.instr.Instr.RegImm _ _ _ => ok none
+  | jam_pvm.instr.Instr.RegTwoImm _ _ _ _ => ok none
+  | jam_pvm.instr.Instr.RegImmOffset op _ _ y =>
+    match op with
+    | jam_pvm.instr.RegImmOffsetOp.LoadImmJump =>
+      let p ← jam_pvm.control.sjump prog i y
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchEqImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchNeImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchLtUImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchLeUImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchGeUImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchGtUImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchLtSImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchLeSImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchGeSImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+    | jam_pvm.instr.RegImmOffsetOp.BranchGtSImm =>
+      let p ← jam_pvm.control.branch prog i y true
+      ok (some p)
+  | jam_pvm.instr.Instr.TwoReg _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoRegImm _ _ _ _ => ok none
+  | jam_pvm.instr.Instr.TwoRegOffset _ _ _ x =>
+    let p ← jam_pvm.control.branch prog i x true
+    ok (some p)
+  | jam_pvm.instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok none
+  | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok none
+
+/-- [jam_recomp_arm64::compile::static_target]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 114:0-122:1
+    Visibility: public -/
+def compile.static_target
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
+  (ins : jam_pvm.instr.Instr) (panic1 : Std.U64) :
+  Result Std.U64
+  := do
+  let o ← compile.resolve prog i ins
+  match o with
+  | none => ok 0#u64
+  | some p =>
+    let (st, t) := p
+    match st with
+    | jam_pvm.exec.Status.Cont => compile.entry lay false t panic1
+    | jam_pvm.exec.Status.Halt => ok panic1
+    | jam_pvm.exec.Status.Panic => ok panic1
+    | jam_pvm.exec.Status.Oog => ok panic1
+    | jam_pvm.exec.Status.Fault _ => ok panic1
+    | jam_pvm.exec.Status.Host _ => ok panic1
+
+/-- [jam_recomp_arm64::templates::misc::emit_charge]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 26:0-30:1
+    Visibility: public -/
+def templates.misc.emit_charge
+  (_cost : Std.U64) (_cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::emit_charge]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 60:0-62:1
+    Visibility: public -/
+def templates.emit_charge
+  (cost : Std.U64) (cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  templates.misc.emit_charge cost cx
+
+/-- [jam_recomp_arm64::templates::misc::emit]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 14:0-18:1
+    Visibility: public -/
+def templates.misc.emit
+  (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::mem::emit]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 14:0-18:1
+    Visibility: public -/
+def templates.mem.emit
+  (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::control::emit]:
+    Source: 'crates/jam-recomp-arm64/src/templates/control.rs', lines 14:0-18:1
+    Visibility: public -/
+def templates.control.emit
+  (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::alu::emit]:
+    Source: 'crates/jam-recomp-arm64/src/templates/alu.rs', lines 14:0-18:1
+    Visibility: public -/
+def templates.alu.emit
+  (_ins : jam_pvm.instr.Instr) (_cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::emit]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 44:0-51:1
+    Visibility: public -/
+def templates.emit
+  (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i ← templates.group ins
+  match i with
+  | 0#uscalar => templates.alu.emit ins cx
+  | 1#uscalar => templates.mem.emit ins cx
+  | 2#uscalar => templates.control.emit ins cx
+  | _ => templates.misc.emit ins cx
+
+/-- [jam_recomp_arm64::compile::emit_all]: loop 0:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 145:4-181:5
+    Visibility: public -/
+@[rust_loop]
+def compile.emit_all_loop0
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
+  (lay : compile.Layout) (near : Bool) (stubs : module.StubOffsets)
+  (code : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (compile.Layout × module.StubOffsets × (alloc.vec.Vec Std.U8))
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let b ← jam_pvm.blob.v_inst s s1 i
+    let (lay1, stubs1, code1) ←
+      if b
+      then
+        do
+        let o ← jam_pvm.decode.decode s s1 i
+        match o with
+        | none => ok (lay, stubs, code)
+        | some ins =>
+          let i2 ← Slice.index_usize s i
+          let term ← jam_pvm.terminator.is_terminator i2
+          let nx ←
+            jam_pvm.control.next { code := s, mask := s1, jump_table := s2 } i
+          let i3 ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+              lay.entry_c i
+          let i4 ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+              lay.entry_l i
+          let i5 ← lift (UScalar.cast .U32 i)
+          let i6 ←
+            jam_pvm.control.block_start_of
+              { code := s, mask := s1, jump_table := s2 } i
+          let cost ←
+            jam_pvm.gas.block_cost { code := s, mask := s1, jump_table := s2 }
+              i6
+          let cs ←
+            templates.emit_charge cost
+              {
+                «at» := i3,
+                cont := i4,
+                target := 0#u64,
+                i := i5,
+                term := false,
+                near,
+                stubs
+              }
+          let code2 ← compile.push_insts code cs
+          let i7 ← compile.entry lay (¬ term) nx stubs.panic
+          let i8 ←
+            compile.static_target { code := s, mask := s1, jump_table := s2 }
+              lay i ins stubs.panic
+          let i9 ← lift (UScalar.cast .U32 i)
+          let ts ←
+            templates.emit ins
+              {
+                «at» := i4,
+                cont := i7,
+                target := i8,
+                i := i9,
+                term,
+                near,
+                stubs
+              }
+          let code3 ← compile.push_insts code2 ts
+          ok (lay, stubs, code3)
+      else ok (lay, stubs, code)
+    let i2 ← i + 1#usize
+    compile.emit_all_loop0 s s1 s2 lay1 near stubs1 code1 i2
+  else ok (lay, stubs, code)
+partial_fixpoint
+
+/-- [jam_recomp_arm64::compile::emit_all]: loop 1:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 184:4-192:5
+    Visibility: public -/
+@[rust_loop]
+def compile.emit_all_loop1
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
+  (lay : compile.Layout) (stubs : module.StubOffsets)
+  (djump : alloc.vec.Vec Std.U64) (k : Std.Usize) :
+  Result (module.StubOffsets × (alloc.vec.Vec Std.U64))
+  := do
+  let i := Slice.len s2
+  if k < i
+  then
+    let i1 ← Slice.index_usize s2 k
+    let t ← lift (UScalar.cast .Usize i1)
+    let b ←
+      jam_pvm.control.is_block_start
+        { code := s, mask := s1, jump_table := s2 } t
+    let djump1 ←
+      if b
+      then
+        do
+        let i2 ← compile.entry lay false t stubs.panic
+        alloc.vec.Vec.push djump i2
+      else alloc.vec.Vec.push djump stubs.panic
+    let k1 ← k + 1#usize
+    compile.emit_all_loop1 s s1 s2 lay stubs djump1 k1
+  else ok (stubs, djump)
+partial_fixpoint
+
+/-- [jam_recomp_arm64::compile::emit_all]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-194:1
+    Visibility: public -/
+def compile.emit_all
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool) :
+  Result module.Module
+  := do
+  let stubs ← templates.stub_offsets
+  let xs ← templates.emit_stubs near
+  let code ← compile.push_insts (alloc.vec.Vec.new Std.U8) xs
+  let (lay1, stubs1, code1) ←
+    compile.emit_all_loop0 prog.code prog.mask prog.jump_table lay near stubs
+      code 0#usize
+  let (stubs2, djump) ←
+    compile.emit_all_loop1 prog.code prog.mask prog.jump_table lay1 stubs1
+      (alloc.vec.Vec.new Std.U64) 0#usize
+  ok
+    {
+      code := code1,
+      entry_l := lay1.entry_l,
+      entry_c := lay1.entry_c,
+      djump,
+      stubs := stubs2
+    }
+
+/-- [jam_recomp_arm64::compile::compile]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 198:0-215:1
+    Visibility: public -/
+def compile.compile (blob : Slice Std.U8) : Result module.Module := do
+  let o ← jam_pvm.blob.parse blob
+  match o with
+  | none => compile.stubs_only
+  | some pb =>
+    let prog ← jam_pvm.program.ProgramBuf.as_program pb
+    let b ← jam_pvm.blob.v_blob prog.code prog.mask
+    if b
+    then
+      let lay ← compile.layout prog true
+      let i ← compile.NEAR_LIMIT
+      if lay.size <= i
+      then compile.emit_all prog lay true
+      else
+        let far ← compile.layout prog false
+        compile.emit_all prog far false
+    else compile.stubs_only
 
 /-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Gpr}::clone]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 19:9-19:14
@@ -475,12 +1691,6 @@ def encode.Imm2.new (v : Std.U32) : Result (Option encode.Imm2) := do
        ok (some i)
   else ok none
 
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::get]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 239:4-241:5
-    Visibility: public -/
-def encode.Imm2.get (self : encode.Imm2) : Result Std.U32 := do
-  ok (UScalar.cast .U32 self)
-
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::new]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 246:4-252:5
     Visibility: public -/
@@ -489,12 +1699,6 @@ def encode.Imm6.new (v : Std.U32) : Result (Option encode.Imm6) := do
   then let i ← lift (UScalar.cast .U8 v)
        ok (some i)
   else ok none
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::get]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 253:4-255:5
-    Visibility: public -/
-def encode.Imm6.get (self : encode.Imm6) : Result Std.U32 := do
-  ok (UScalar.cast .U32 self)
 
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::new]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 260:4-266:5
@@ -505,12 +1709,6 @@ def encode.Imm12.new (v : Std.U32) : Result (Option encode.Imm12) := do
        ok (some i)
   else ok none
 
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::get]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 267:4-269:5
-    Visibility: public -/
-def encode.Imm12.get (self : encode.Imm12) : Result Std.U32 := do
-  ok (UScalar.cast .U32 self)
-
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::new]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 274:4-280:5
     Visibility: public -/
@@ -519,12 +1717,6 @@ def encode.Imm19.new (v : Std.U32) : Result (Option encode.Imm19) := do
   then ok (some v)
   else ok none
 
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::get]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 281:4-283:5
-    Visibility: public -/
-def encode.Imm19.get (self : encode.Imm19) : Result Std.U32 := do
-  ok self
-
 /-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::new]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 288:4-294:5
     Visibility: public -/
@@ -532,12 +1724,6 @@ def encode.Imm26.new (v : Std.U32) : Result (Option encode.Imm26) := do
   if v < 67108864#u32
   then ok (some v)
   else ok none
-
-/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::get]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 295:4-297:5
-    Visibility: public -/
-def encode.Imm26.get (self : encode.Imm26) : Result Std.U32 := do
-  ok self
 
 /-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Inst}::clone]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 302:9-302:14
@@ -560,608 +1746,8 @@ def encode.Inst.Insts.CoreMarkerCopy : core.marker.Copy encode.Inst := {
   cloneInst := encode.Inst.Insts.CoreCloneClone
 }
 
-/-- [jam_recomp_arm64::encode::reg_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 467:0-502:1
-    Visibility: public -/
-def encode.reg_bits (r : encode.Gpr) : Result Std.U32 := do
-  match r with
-  | encode.Gpr.X0 => ok 0#u32
-  | encode.Gpr.X1 => ok 1#u32
-  | encode.Gpr.X2 => ok 2#u32
-  | encode.Gpr.X3 => ok 3#u32
-  | encode.Gpr.X4 => ok 4#u32
-  | encode.Gpr.X5 => ok 5#u32
-  | encode.Gpr.X6 => ok 6#u32
-  | encode.Gpr.X7 => ok 7#u32
-  | encode.Gpr.X8 => ok 8#u32
-  | encode.Gpr.X9 => ok 9#u32
-  | encode.Gpr.X10 => ok 10#u32
-  | encode.Gpr.X11 => ok 11#u32
-  | encode.Gpr.X12 => ok 12#u32
-  | encode.Gpr.X13 => ok 13#u32
-  | encode.Gpr.X14 => ok 14#u32
-  | encode.Gpr.X15 => ok 15#u32
-  | encode.Gpr.X16 => ok 16#u32
-  | encode.Gpr.X17 => ok 17#u32
-  | encode.Gpr.X18 => ok 18#u32
-  | encode.Gpr.X19 => ok 19#u32
-  | encode.Gpr.X20 => ok 20#u32
-  | encode.Gpr.X21 => ok 21#u32
-  | encode.Gpr.X22 => ok 22#u32
-  | encode.Gpr.X23 => ok 23#u32
-  | encode.Gpr.X24 => ok 24#u32
-  | encode.Gpr.X25 => ok 25#u32
-  | encode.Gpr.X26 => ok 26#u32
-  | encode.Gpr.X27 => ok 27#u32
-  | encode.Gpr.X28 => ok 28#u32
-  | encode.Gpr.X29 => ok 29#u32
-  | encode.Gpr.X30 => ok 30#u32
-  | encode.Gpr.R31 => ok 31#u32
-
-/-- [jam_recomp_arm64::encode::bit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 504:0-510:1
-    Visibility: public -/
-def encode.bit (b : Bool) : Result Std.U32 := do
-  if b
-  then ok 1#u32
-  else ok 0#u32
-
-/-- [jam_recomp_arm64::encode::sf_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 512:0-517:1
-    Visibility: public -/
-def encode.sf_bits (sf : encode.Sf) : Result Std.U32 := do
-  match sf with
-  | encode.Sf.W => ok 0#u32
-  | encode.Sf.X => ok 1#u32
-
-/-- [jam_recomp_arm64::encode::add_shift_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 519:0-525:1
-    Visibility: public -/
-def encode.add_shift_bits (s : encode.AddShift) : Result Std.U32 := do
-  match s with
-  | encode.AddShift.Lsl => ok 0#u32
-  | encode.AddShift.Lsr => ok 1#u32
-  | encode.AddShift.Asr => ok 2#u32
-
-/-- [jam_recomp_arm64::encode::shift_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 527:0-534:1
-    Visibility: public -/
-def encode.shift_bits (s : encode.Shift) : Result Std.U32 := do
-  match s with
-  | encode.Shift.Lsl => ok 0#u32
-  | encode.Shift.Lsr => ok 1#u32
-  | encode.Shift.Asr => ok 2#u32
-  | encode.Shift.Ror => ok 3#u32
-
-/-- [jam_recomp_arm64::encode::logic_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 536:0-543:1
-    Visibility: public -/
-def encode.logic_bits (op : encode.LogicOp) : Result Std.U32 := do
-  match op with
-  | encode.LogicOp.And => ok 0#u32
-  | encode.LogicOp.Orr => ok 1#u32
-  | encode.LogicOp.Eor => ok 2#u32
-  | encode.LogicOp.Ands => ok 3#u32
-
-/-- [jam_recomp_arm64::encode::shiftv_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 546:0-553:1
-    Visibility: public -/
-def encode.shiftv_bits (op : encode.ShiftVOp) : Result Std.U32 := do
-  match op with
-  | encode.ShiftVOp.Lslv => ok 8#u32
-  | encode.ShiftVOp.Lsrv => ok 9#u32
-  | encode.ShiftVOp.Asrv => ok 10#u32
-  | encode.ShiftVOp.Rorv => ok 11#u32
-
-/-- [jam_recomp_arm64::encode::csel_op_bit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 556:0-563:1
-    Visibility: public -/
-def encode.csel_op_bit (op : encode.CselOp) : Result Std.U32 := do
-  match op with
-  | encode.CselOp.Csel => ok 0#u32
-  | encode.CselOp.Csinc => ok 0#u32
-  | encode.CselOp.Csinv => ok 1#u32
-  | encode.CselOp.Csneg => ok 1#u32
-
-/-- [jam_recomp_arm64::encode::csel_op2_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 566:0-573:1
-    Visibility: public -/
-def encode.csel_op2_bits (op : encode.CselOp) : Result Std.U32 := do
-  match op with
-  | encode.CselOp.Csel => ok 0#u32
-  | encode.CselOp.Csinc => ok 1#u32
-  | encode.CselOp.Csinv => ok 0#u32
-  | encode.CselOp.Csneg => ok 1#u32
-
-/-- [jam_recomp_arm64::encode::mov_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 575:0-581:1
-    Visibility: public -/
-def encode.mov_bits (op : encode.MovOp) : Result Std.U32 := do
-  match op with
-  | encode.MovOp.Movn => ok 0#u32
-  | encode.MovOp.Movz => ok 2#u32
-  | encode.MovOp.Movk => ok 3#u32
-
-/-- [jam_recomp_arm64::encode::hw_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 583:0-590:1
-    Visibility: public -/
-def encode.hw_bits (hw : encode.Hw) : Result Std.U32 := do
-  match hw with
-  | encode.Hw.H0 => ok 0#u32
-  | encode.Hw.H1 => ok 1#u32
-  | encode.Hw.H2 => ok 2#u32
-  | encode.Hw.H3 => ok 3#u32
-
-/-- [jam_recomp_arm64::encode::bf_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 592:0-597:1
-    Visibility: public -/
-def encode.bf_bits (op : encode.BfOp) : Result Std.U32 := do
-  match op with
-  | encode.BfOp.Sbfm => ok 0#u32
-  | encode.BfOp.Ubfm => ok 2#u32
-
-/-- [jam_recomp_arm64::encode::rev_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 600:0-606:1
-    Visibility: public -/
-def encode.rev_bits (opc : encode.RevOpc) : Result Std.U32 := do
-  match opc with
-  | encode.RevOpc.Rev16 => ok 1#u32
-  | encode.RevOpc.Rev32 => ok 2#u32
-  | encode.RevOpc.Rev64 => ok 3#u32
-
-/-- [jam_recomp_arm64::encode::size_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 608:0-615:1
-    Visibility: public -/
-def encode.size_bits (s : encode.Size) : Result Std.U32 := do
-  match s with
-  | encode.Size.B => ok 0#u32
-  | encode.Size.H => ok 1#u32
-  | encode.Size.W => ok 2#u32
-  | encode.Size.X => ok 3#u32
-
-/-- [jam_recomp_arm64::encode::ldst_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 617:0-623:1
-    Visibility: public -/
-def encode.ldst_bits (op : encode.LdStOp) : Result Std.U32 := do
-  match op with
-  | encode.LdStOp.Str => ok 0#u32
-  | encode.LdStOp.Ldr => ok 1#u32
-  | encode.LdStOp.Ldrs => ok 2#u32
-
-/-- [jam_recomp_arm64::encode::extend_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 625:0-632:1
-    Visibility: public -/
-def encode.extend_bits (e : encode.Extend) : Result Std.U32 := do
-  match e with
-  | encode.Extend.Uxtw => ok 2#u32
-  | encode.Extend.Lsl => ok 3#u32
-  | encode.Extend.Sxtw => ok 6#u32
-  | encode.Extend.Sxtx => ok 7#u32
-
-/-- [jam_recomp_arm64::encode::cond_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 634:0-653:1
-    Visibility: public -/
-def encode.cond_bits (c : encode.Cond) : Result Std.U32 := do
-  match c with
-  | encode.Cond.Eq => ok 0#u32
-  | encode.Cond.Ne => ok 1#u32
-  | encode.Cond.Hs => ok 2#u32
-  | encode.Cond.Lo => ok 3#u32
-  | encode.Cond.Mi => ok 4#u32
-  | encode.Cond.Pl => ok 5#u32
-  | encode.Cond.Vs => ok 6#u32
-  | encode.Cond.Vc => ok 7#u32
-  | encode.Cond.Hi => ok 8#u32
-  | encode.Cond.Ls => ok 9#u32
-  | encode.Cond.Ge => ok 10#u32
-  | encode.Cond.Lt => ok 11#u32
-  | encode.Cond.Gt => ok 12#u32
-  | encode.Cond.Le => ok 13#u32
-  | encode.Cond.Al => ok 14#u32
-  | encode.Cond.Nv => ok 15#u32
-
-/-- [jam_recomp_arm64::encode::div_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 656:0-662:1
-    Visibility: public -/
-def encode.div_bits (signed : Bool) : Result Std.U32 := do
-  if signed
-  then ok 3#u32
-  else ok 2#u32
-
-/-- [jam_recomp_arm64::encode::br_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 664:0-669:1
-    Visibility: public -/
-def encode.br_bits (op : encode.BrOp) : Result Std.U32 := do
-  match op with
-  | encode.BrOp.Br => ok 0#u32
-  | encode.BrOp.Ret => ok 2#u32
-
-/-- [jam_recomp_arm64::encode::encode]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 673:0-952:1
-    Visibility: public -/
-def encode.encode (x : encode.Inst) : Result Std.U32 := do
-  match x with
-  | encode.Inst.AddSubImm sf sub setflags lsl12 imm12 rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.bit sub
-    let i3 ← i2 <<< 30#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← encode.bit setflags
-    let i6 ← i5 <<< 29#i32
-    let i7 ← lift (i4 ||| i6)
-    let i8 ← 34#u32 <<< 23#i32
-    let i9 ← lift (i7 ||| i8)
-    let i10 ← encode.bit lsl12
-    let i11 ← i10 <<< 22#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.Imm12.get imm12
-    let i14 ← i13 <<< 10#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rn
-    let i17 ← i16 <<< 5#i32
-    let i18 ← lift (i15 ||| i17)
-    let i19 ← encode.reg_bits rd
-    ok (i18 ||| i19)
-  | encode.Inst.AddSubReg sf sub setflags shift rm imm6 rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.bit sub
-    let i3 ← i2 <<< 30#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← encode.bit setflags
-    let i6 ← i5 <<< 29#i32
-    let i7 ← lift (i4 ||| i6)
-    let i8 ← 11#u32 <<< 24#i32
-    let i9 ← lift (i7 ||| i8)
-    let i10 ← encode.add_shift_bits shift
-    let i11 ← i10 <<< 22#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rm
-    let i14 ← i13 <<< 16#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.Imm6.get imm6
-    let i17 ← i16 <<< 10#i32
-    let i18 ← lift (i15 ||| i17)
-    let i19 ← encode.reg_bits rn
-    let i20 ← i19 <<< 5#i32
-    let i21 ← lift (i18 ||| i20)
-    let i22 ← encode.reg_bits rd
-    ok (i21 ||| i22)
-  | encode.Inst.LogicalReg sf op invert shift rm imm6 rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.logic_bits op
-    let i3 ← i2 <<< 29#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← 10#u32 <<< 24#i32
-    let i6 ← lift (i4 ||| i5)
-    let i7 ← encode.shift_bits shift
-    let i8 ← i7 <<< 22#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.bit invert
-    let i11 ← i10 <<< 21#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rm
-    let i14 ← i13 <<< 16#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.Imm6.get imm6
-    let i17 ← i16 <<< 10#i32
-    let i18 ← lift (i15 ||| i17)
-    let i19 ← encode.reg_bits rn
-    let i20 ← i19 <<< 5#i32
-    let i21 ← lift (i18 ||| i20)
-    let i22 ← encode.reg_bits rd
-    ok (i21 ||| i22)
-  | encode.Inst.LogicalImm sf op n immr imms rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.logic_bits op
-    let i3 ← i2 <<< 29#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← 36#u32 <<< 23#i32
-    let i6 ← lift (i4 ||| i5)
-    let i7 ← encode.bit n
-    let i8 ← i7 <<< 22#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.Imm6.get immr
-    let i11 ← i10 <<< 16#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.Imm6.get imms
-    let i14 ← i13 <<< 10#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rn
-    let i17 ← i16 <<< 5#i32
-    let i18 ← lift (i15 ||| i17)
-    let i19 ← encode.reg_bits rd
-    ok (i18 ||| i19)
-  | encode.Inst.ShiftV sf op rm rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 214#u32 <<< 21#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.reg_bits rm
-    let i5 ← i4 <<< 16#i32
-    let i6 ← lift (i3 ||| i5)
-    let i7 ← encode.shiftv_bits op
-    let i8 ← i7 <<< 10#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.reg_bits rn
-    let i11 ← i10 <<< 5#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rd
-    ok (i12 ||| i13)
-  | encode.Inst.Div sf signed rm rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 214#u32 <<< 21#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.reg_bits rm
-    let i5 ← i4 <<< 16#i32
-    let i6 ← lift (i3 ||| i5)
-    let i7 ← encode.div_bits signed
-    let i8 ← i7 <<< 10#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.reg_bits rn
-    let i11 ← i10 <<< 5#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rd
-    ok (i12 ||| i13)
-  | encode.Inst.MulAdd sf sub rm ra rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 27#u32 <<< 24#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.reg_bits rm
-    let i5 ← i4 <<< 16#i32
-    let i6 ← lift (i3 ||| i5)
-    let i7 ← encode.bit sub
-    let i8 ← i7 <<< 15#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.reg_bits ra
-    let i11 ← i10 <<< 10#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rn
-    let i14 ← i13 <<< 5#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rd
-    ok (i15 ||| i16)
-  | encode.Inst.MulHigh signed rm rn rd =>
-    let i ← 1#u32 <<< 31#i32
-    let i1 ← 27#u32 <<< 24#i32
-    let i2 ← lift (i ||| i1)
-    let i3 ← encode.bit (¬ signed)
-    let i4 ← i3 <<< 23#i32
-    let i5 ← lift (i2 ||| i4)
-    let i6 ← 2#u32 <<< 21#i32
-    let i7 ← lift (i5 ||| i6)
-    let i8 ← encode.reg_bits rm
-    let i9 ← i8 <<< 16#i32
-    let i10 ← lift (i7 ||| i9)
-    let i11 ← 31#u32 <<< 10#i32
-    let i12 ← lift (i10 ||| i11)
-    let i13 ← encode.reg_bits rn
-    let i14 ← i13 <<< 5#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rd
-    ok (i15 ||| i16)
-  | encode.Inst.Rbit sf rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 1#u32 <<< 30#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← 214#u32 <<< 21#i32
-    let i5 ← lift (i3 ||| i4)
-    let i6 ← encode.reg_bits rn
-    let i7 ← i6 <<< 5#i32
-    let i8 ← lift (i5 ||| i7)
-    let i9 ← encode.reg_bits rd
-    ok (i8 ||| i9)
-  | encode.Inst.Clz sf rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 1#u32 <<< 30#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← 214#u32 <<< 21#i32
-    let i5 ← lift (i3 ||| i4)
-    let i6 ← 4#u32 <<< 10#i32
-    let i7 ← lift (i5 ||| i6)
-    let i8 ← encode.reg_bits rn
-    let i9 ← i8 <<< 5#i32
-    let i10 ← lift (i7 ||| i9)
-    let i11 ← encode.reg_bits rd
-    ok (i10 ||| i11)
-  | encode.Inst.Rev sf opc rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 1#u32 <<< 30#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← 214#u32 <<< 21#i32
-    let i5 ← lift (i3 ||| i4)
-    let i6 ← encode.rev_bits opc
-    let i7 ← i6 <<< 10#i32
-    let i8 ← lift (i5 ||| i7)
-    let i9 ← encode.reg_bits rn
-    let i10 ← i9 <<< 5#i32
-    let i11 ← lift (i8 ||| i10)
-    let i12 ← encode.reg_bits rd
-    ok (i11 ||| i12)
-  | encode.Inst.CondSel sf op rm cond rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.csel_op_bit op
-    let i3 ← i2 <<< 30#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← 212#u32 <<< 21#i32
-    let i6 ← lift (i4 ||| i5)
-    let i7 ← encode.reg_bits rm
-    let i8 ← i7 <<< 16#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.cond_bits cond
-    let i11 ← i10 <<< 12#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.csel_op2_bits op
-    let i14 ← i13 <<< 10#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rn
-    let i17 ← i16 <<< 5#i32
-    let i18 ← lift (i15 ||| i17)
-    let i19 ← encode.reg_bits rd
-    ok (i18 ||| i19)
-  | encode.Inst.MovWide sf op hw imm16 rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.mov_bits op
-    let i3 ← i2 <<< 29#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← 37#u32 <<< 23#i32
-    let i6 ← lift (i4 ||| i5)
-    let i7 ← encode.hw_bits hw
-    let i8 ← i7 <<< 21#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← lift (UScalar.cast .U32 imm16)
-    let i11 ← i10 <<< 5#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rd
-    ok (i12 ||| i13)
-  | encode.Inst.Bitfield sf op n immr imms rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.bf_bits op
-    let i3 ← i2 <<< 29#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← 38#u32 <<< 23#i32
-    let i6 ← lift (i4 ||| i5)
-    let i7 ← encode.bit n
-    let i8 ← i7 <<< 22#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.Imm6.get immr
-    let i11 ← i10 <<< 16#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.Imm6.get imms
-    let i14 ← i13 <<< 10#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rn
-    let i17 ← i16 <<< 5#i32
-    let i18 ← lift (i15 ||| i17)
-    let i19 ← encode.reg_bits rd
-    ok (i18 ||| i19)
-  | encode.Inst.Extr sf n rm imms rn rd =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 39#u32 <<< 23#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.bit n
-    let i5 ← i4 <<< 22#i32
-    let i6 ← lift (i3 ||| i5)
-    let i7 ← encode.reg_bits rm
-    let i8 ← i7 <<< 16#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.Imm6.get imms
-    let i11 ← i10 <<< 10#i32
-    let i12 ← lift (i9 ||| i11)
-    let i13 ← encode.reg_bits rn
-    let i14 ← i13 <<< 5#i32
-    let i15 ← lift (i12 ||| i14)
-    let i16 ← encode.reg_bits rd
-    ok (i15 ||| i16)
-  | encode.Inst.LdStImm size op imm12 rn rt =>
-    let i ← encode.size_bits size
-    let i1 ← i <<< 30#i32
-    let i2 ← 7#u32 <<< 27#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← 1#u32 <<< 24#i32
-    let i5 ← lift (i3 ||| i4)
-    let i6 ← encode.ldst_bits op
-    let i7 ← i6 <<< 22#i32
-    let i8 ← lift (i5 ||| i7)
-    let i9 ← encode.Imm12.get imm12
-    let i10 ← i9 <<< 10#i32
-    let i11 ← lift (i8 ||| i10)
-    let i12 ← encode.reg_bits rn
-    let i13 ← i12 <<< 5#i32
-    let i14 ← lift (i11 ||| i13)
-    let i15 ← encode.reg_bits rt
-    ok (i14 ||| i15)
-  | encode.Inst.LdStReg size op rm ext scaled rn rt =>
-    let i ← encode.size_bits size
-    let i1 ← i <<< 30#i32
-    let i2 ← 7#u32 <<< 27#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.ldst_bits op
-    let i5 ← i4 <<< 22#i32
-    let i6 ← lift (i3 ||| i5)
-    let i7 ← 1#u32 <<< 21#i32
-    let i8 ← lift (i6 ||| i7)
-    let i9 ← encode.reg_bits rm
-    let i10 ← i9 <<< 16#i32
-    let i11 ← lift (i8 ||| i10)
-    let i12 ← encode.extend_bits ext
-    let i13 ← i12 <<< 13#i32
-    let i14 ← lift (i11 ||| i13)
-    let i15 ← encode.bit scaled
-    let i16 ← i15 <<< 12#i32
-    let i17 ← lift (i14 ||| i16)
-    let i18 ← 2#u32 <<< 10#i32
-    let i19 ← lift (i17 ||| i18)
-    let i20 ← encode.reg_bits rn
-    let i21 ← i20 <<< 5#i32
-    let i22 ← lift (i19 ||| i21)
-    let i23 ← encode.reg_bits rt
-    ok (i22 ||| i23)
-  | encode.Inst.B link imm26 =>
-    let i ← encode.bit link
-    let i1 ← i <<< 31#i32
-    let i2 ← 5#u32 <<< 26#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.Imm26.get imm26
-    ok (i3 ||| i4)
-  | encode.Inst.BCond cond imm19 =>
-    let i ← 84#u32 <<< 24#i32
-    let i1 ← encode.Imm19.get imm19
-    let i2 ← i1 <<< 5#i32
-    let i3 ← lift (i ||| i2)
-    let i4 ← encode.cond_bits cond
-    ok (i3 ||| i4)
-  | encode.Inst.Cbz sf nonzero imm19 rt =>
-    let i ← encode.sf_bits sf
-    let i1 ← i <<< 31#i32
-    let i2 ← 26#u32 <<< 25#i32
-    let i3 ← lift (i1 ||| i2)
-    let i4 ← encode.bit nonzero
-    let i5 ← i4 <<< 24#i32
-    let i6 ← lift (i3 ||| i5)
-    let i7 ← encode.Imm19.get imm19
-    let i8 ← i7 <<< 5#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.reg_bits rt
-    ok (i9 ||| i10)
-  | encode.Inst.BrReg op rn =>
-    let i ← 107#u32 <<< 25#i32
-    let i1 ← encode.br_bits op
-    let i2 ← i1 <<< 21#i32
-    let i3 ← lift (i ||| i2)
-    let i4 ← 31#u32 <<< 16#i32
-    let i5 ← lift (i3 ||| i4)
-    let i6 ← encode.reg_bits rn
-    let i7 ← i6 <<< 5#i32
-    ok (i5 ||| i7)
-  | encode.Inst.Adr page immlo immhi rd =>
-    let i ← encode.bit page
-    let i1 ← i <<< 31#i32
-    let i2 ← encode.Imm2.get immlo
-    let i3 ← i2 <<< 29#i32
-    let i4 ← lift (i1 ||| i3)
-    let i5 ← 16#u32 <<< 24#i32
-    let i6 ← lift (i4 ||| i5)
-    let i7 ← encode.Imm19.get immhi
-    let i8 ← i7 <<< 5#i32
-    let i9 ← lift (i6 ||| i8)
-    let i10 ← encode.reg_bits rd
-    ok (i9 ||| i10)
-
 /-- [jam_recomp_arm64::encode::encode_le]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 955:0-963:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 958:0-966:1
     Visibility: public -/
 def encode.encode_le (x : encode.Inst) : Result (Array Std.U8 4#usize) := do
   let w ← encode.encode x
@@ -1179,7 +1765,7 @@ def encode.encode_le (x : encode.Inst) : Result (Array Std.U8 4#usize) := do
   ok (Array.make 4#usize [ i1, i4, i7, i10 ])
 
 /-- [jam_recomp_arm64::encode::imm26_offset]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 967:0-974:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 970:0-977:1
     Visibility: public -/
 def encode.imm26_offset
   («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm26) := do
@@ -1200,7 +1786,7 @@ def encode.imm26_offset
   else ok none
 
 /-- [jam_recomp_arm64::encode::imm19_offset]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 978:0-985:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 981:0-988:1
     Visibility: public -/
 def encode.imm19_offset
   («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm19) := do
@@ -1221,7 +1807,7 @@ def encode.imm19_offset
   else ok none
 
 /-- [jam_recomp_arm64::encode::b_short]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 988:0-993:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 991:0-996:1
     Visibility: public -/
 def encode.b_short
   («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Inst) := do
@@ -1231,7 +1817,7 @@ def encode.b_short
   | some imm26 => ok (some (encode.Inst.B false imm26))
 
 /-- [jam_recomp_arm64::encode::bcond_short]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 996:0-1001:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 999:0-1004:1
     Visibility: public -/
 def encode.bcond_short
   (cond : encode.Cond) («from» : Std.U64) («to» : Std.U64) :
@@ -1243,7 +1829,7 @@ def encode.bcond_short
   | some imm19 => ok (some (encode.Inst.BCond cond imm19))
 
 /-- [jam_recomp_arm64::encode::cbz_short]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1004:0-1014:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1007:0-1017:1
     Visibility: public -/
 def encode.cbz_short
   (sf : encode.Sf) (nonzero : Bool) (rt : encode.Gpr) («from» : Std.U64)
@@ -1256,7 +1842,7 @@ def encode.cbz_short
   | some imm19 => ok (some (encode.Inst.Cbz sf nonzero imm19 rt))
 
 /-- [jam_recomp_arm64::encode::jump_long]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1020:0-1050:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1023:0-1053:1
     Visibility: public -/
 def encode.jump_long
   («from» : Std.U64) («to» : Std.U64) :
@@ -1284,5 +1870,49 @@ def encode.jump_long
         encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16
         ]))
   else ok none
+
+/-- [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::StubOffsets}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:9-8:14
+    Visibility: public -/
+def module.StubOffsets.Insts.CoreCloneClone.clone
+  (self : module.StubOffsets) : Result module.StubOffsets := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::StubOffsets}]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:9-8:14 -/
+@[reducible]
+def module.StubOffsets.Insts.CoreCloneClone : core.clone.Clone
+  module.StubOffsets := {
+  clone := module.StubOffsets.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::module::{impl core::marker::Copy for jam_recomp_arm64::module::StubOffsets}]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:16-8:20 -/
+@[reducible]
+def module.StubOffsets.Insts.CoreMarkerCopy : core.marker.Copy
+  module.StubOffsets := {
+  cloneInst := module.StubOffsets.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::EmitCtx}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 21:9-21:14
+    Visibility: public -/
+def module.EmitCtx.Insts.CoreCloneClone.clone
+  (self : module.EmitCtx) : Result module.EmitCtx := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::EmitCtx}]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 21:9-21:14 -/
+@[reducible]
+def module.EmitCtx.Insts.CoreCloneClone : core.clone.Clone module.EmitCtx := {
+  clone := module.EmitCtx.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::module::{impl core::marker::Copy for jam_recomp_arm64::module::EmitCtx}]
+    Source: 'crates/jam-recomp-arm64/src/module.rs', lines 21:16-21:20 -/
+@[reducible]
+def module.EmitCtx.Insts.CoreMarkerCopy : core.marker.Copy module.EmitCtx := {
+  cloneInst := module.EmitCtx.Insts.CoreCloneClone
+}
 
 end jam_recomp_arm64

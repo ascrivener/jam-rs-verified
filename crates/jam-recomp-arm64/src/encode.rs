@@ -455,6 +455,8 @@ pub enum Inst {
     },
     /// BR/RET.
     BrReg { op: BrOp, rn: Gpr },
+    /// NOP (HINT #0), for padding fixed-size templates.
+    Nop,
     /// ADR (`page = false`) / ADRP: `rd := base + signExtend(immhi : immlo)` (× 4096 for ADRP).
     Adr {
         page: bool,
@@ -936,6 +938,7 @@ pub fn encode(x: &Inst) -> u32 {
         Inst::BrReg { op, rn } => {
             (0b1101011 << 25) | (br_bits(op) << 21) | (0b11111 << 16) | (reg_bits(rn) << 5)
         }
+        Inst::Nop => (0b11010101000000110010 << 12) | (0b11111),
         Inst::Adr {
             page,
             immlo,

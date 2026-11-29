@@ -1,0 +1,218 @@
+//! The compiler: blob → `Module` (docs/recompiler-core.md §2.2, §2.6, decision D7).
+//!
+//! **Layout.** `[stubs][C_i, L_i for each valid index i in order]`: the charge sequence `C_i` of
+//! a valid index is followed directly by its template `L_i`, so the charge falls through. An index
+//! where deblob fails gets the panic stub for both entries and no code.
+//!
+//! **Passes.** (1) Lay out with short branch forms; if the code fits in `NEAR_LIMIT` bytes keep
+//! that, else (2) lay out again with long forms everywhere. Template sizes depend only on the
+//! instruction and the flag, never on addresses, and long forms are never shorter, so
+//! `near ⇔ final code length ≤ NEAR_LIMIT`. (3) Emit.
+//!
+//! Every fact the layout needs about the program comes from `jam-pvm`'s proved functions:
+//! `blob::parse`, `v_blob`, `v_inst` (deblob), `decode::decode`, `control::next`,
+//! `control::sjump`/`branch`/`is_block_start`, `control::block_start_of`, `gas::block_cost` and
+//! `terminator::is_terminator`.
+
+use crate::encode::encode;
+use crate::encode::Inst;
+use crate::module::{EmitCtx, Module, StubOffsets};
+use crate::templates;
+use jam_pvm::blob::{parse, v_blob, v_inst};
+use jam_pvm::control::{block_start_of, branch, is_block_start, next, sjump};
+use jam_pvm::decode::decode;
+use jam_pvm::exec::Status;
+use jam_pvm::gas::block_cost;
+use jam_pvm::instr::{Instr, RegImmOffsetOp};
+use jam_pvm::program::Program;
+use jam_pvm::terminator::is_terminator;
+
+/// Short branch forms (`B.cond`, `CBZ`: ±1 MiB) reach every address in code of at most this
+/// many bytes.
+pub const NEAR_LIMIT: u64 = 1 << 20;
+
+/// Appends the little-endian bytes of each instruction's encoding.
+pub fn push_insts(code: &mut Vec<u8>, xs: &Vec<Inst>) {
+    let mut k: usize = 0;
+    while k < xs.len() {
+        let w = encode(&xs[k]);
+        code.push((w & 0xff) as u8);
+        code.push(((w >> 8) & 0xff) as u8);
+        code.push(((w >> 16) & 0xff) as u8);
+        code.push(((w >> 24) & 0xff) as u8);
+        k += 1;
+    }
+}
+
+/// The module for a blob that deblob rejects at every index: the stubs, every entry the panic
+/// stub (no entries listed), and no djump table.
+pub fn stubs_only() -> Module {
+    let mut code = Vec::new();
+    let xs = templates::emit_stubs(true);
+    push_insts(&mut code, &xs);
+    Module { code, entry_l: Vec::new(), entry_c: Vec::new(), djump: Vec::new(), stubs: templates::stub_offsets() }
+}
+
+/// The entries of every index and the code length, for one value of `near`. `valid[i]` is
+/// `v_inst` at `i` (the program has already passed `parse` and `v_blob`).
+pub struct Layout {
+    /// No-charge entries.
+    pub entry_l: Vec<u64>,
+    /// Charging entries.
+    pub entry_c: Vec<u64>,
+    /// Total code length in bytes.
+    pub size: u64,
+}
+
+/// Pass 1 or 2: offsets of every entry.
+pub fn layout(prog: Program, near: bool) -> Layout {
+    let stubs = templates::stub_offsets();
+    let mut entry_l = Vec::new();
+    let mut entry_c = Vec::new();
+    let mut off: u64 = 4 * (templates::stubs_len() as u64);
+    let charge = 4 * (templates::charge_len(near) as u64);
+    let mut i: usize = 0;
+    while i < prog.code.len() {
+        let mut placed = false;
+        if v_inst(prog.code, prog.mask, i) {
+            match decode(prog.code, prog.mask, i) {
+                Some(ins) => {
+                    entry_c.push(off);
+                    off += charge;
+                    entry_l.push(off);
+                    off += 4 * (templates::len(&ins, near) as u64);
+                    placed = true;
+                }
+                None => {}
+            }
+        }
+        if !placed {
+            entry_c.push(stubs.panic);
+            entry_l.push(stubs.panic);
+        }
+        i += 1;
+    }
+    Layout { entry_l, entry_c, size: off }
+}
+
+/// The entry for (index `j`, charged flag `ch`): the panic stub beyond the listed indices.
+pub fn entry(lay: &Layout, ch: bool, j: usize, panic: u64) -> u64 {
+    if j < lay.entry_l.len() {
+        if ch {
+            lay.entry_l[j]
+        } else {
+            lay.entry_c[j]
+        }
+    } else {
+        panic
+    }
+}
+
+/// The static target of the instruction at `i`, resolved as jam-lean's `sjump` (jump,
+/// load_imm_jump) or `branch` with the condition taken (the conditional branches): the charging
+/// entry of the target if they continue, else the panic stub. Zero for other instructions.
+pub fn static_target(prog: Program, lay: &Layout, i: usize, ins: &Instr, panic: u64) -> u64 {
+    match resolve(prog, i, ins) {
+        None => 0,
+        Some((st, t)) => match st {
+            Status::Cont => entry(lay, false, t, panic),
+            _ => panic,
+        },
+    }
+}
+
+/// jam-lean's resolution of a static jump or branch at `i` (`sjump`, or `branch` with the
+/// condition taken); `None` for other instructions.
+pub fn resolve(prog: Program, i: usize, ins: &Instr) -> Option<(Status, usize)> {
+    match ins {
+        Instr::OneOffset(_, x) => Some(sjump(prog, i, *x)),
+        Instr::RegImmOffset(op, _, _, y) => match op {
+            RegImmOffsetOp::LoadImmJump => Some(sjump(prog, i, *y)),
+            _ => Some(branch(prog, i, *y, true)),
+        },
+        Instr::TwoRegOffset(_, _, _, x) => Some(branch(prog, i, *x, true)),
+        _ => None,
+    }
+}
+
+/// Pass 3: the code and the djump table, for a program that passed `parse` and `v_blob`.
+pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
+    let stubs: StubOffsets = templates::stub_offsets();
+    let mut code = Vec::new();
+    let xs = templates::emit_stubs(near);
+    push_insts(&mut code, &xs);
+    let mut i: usize = 0;
+    while i < prog.code.len() {
+        if v_inst(prog.code, prog.mask, i) {
+            match decode(prog.code, prog.mask, i) {
+                Some(ins) => {
+                    let term = is_terminator(prog.code[i]);
+                    let nx = next(prog, i);
+                    // The charge sequence depends only on (index, cost, offsets): `term` is not
+                    // part of the backend's `emitCharge` interface, so it is fixed to `false` here.
+                    let cx_c = EmitCtx {
+                        at: lay.entry_c[i],
+                        cont: lay.entry_l[i],
+                        target: 0,
+                        i: i as u32,
+                        term: false,
+                        near,
+                        stubs,
+                    };
+                    let cost = block_cost(&prog, block_start_of(prog, i));
+                    let cs = templates::emit_charge(cost, &cx_c);
+                    push_insts(&mut code, &cs);
+                    let cx = EmitCtx {
+                        at: lay.entry_l[i],
+                        cont: entry(&lay, !term, nx, stubs.panic),
+                        target: static_target(prog, &lay, i, &ins, stubs.panic),
+                        i: i as u32,
+                        term,
+                        near,
+                        stubs,
+                    };
+                    let ts = templates::emit(&ins, &cx);
+                    push_insts(&mut code, &ts);
+                }
+                None => {}
+            }
+        }
+        i += 1;
+    }
+    let mut djump = Vec::new();
+    let mut k: usize = 0;
+    while k < prog.jump_table.len() {
+        let t = prog.jump_table[k] as usize;
+        if is_block_start(prog, t) {
+            djump.push(entry(&lay, false, t, stubs.panic));
+        } else {
+            djump.push(stubs.panic);
+        }
+        k += 1;
+    }
+    Module { code, entry_l: lay.entry_l, entry_c: lay.entry_c, djump, stubs }
+}
+
+/// **The compiler.** Every blob compiles: one that deblob rejects at every index (it does not
+/// parse, or fails 𝔳_blob) gives the stubs only.
+pub fn compile(blob: &[u8]) -> Module {
+    match parse(blob) {
+        None => stubs_only(),
+        Some(pb) => {
+            let prog = pb.as_program();
+            if !v_blob(prog.code, prog.mask) {
+                return stubs_only();
+            }
+            let lay = layout(prog, true);
+            if lay.size <= NEAR_LIMIT {
+                emit_all(prog, lay, true)
+            } else {
+                let far = layout(prog, false);
+                emit_all(prog, far, false)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -120,6 +120,7 @@ def lnsymOf : WfInst → _root_.ArmInst
   | ⟨.BrReg op rn, _⟩ =>
     .BR <| .Uncond_branch_reg
       { opc := brBv op, op2 := 0b11111, op3 := 0, Rn := regBv rn, op4 := 0 }
+  | ⟨.Nop, _⟩ => .BR <| .Hints { CRm := 0, op2 := 0 }
   | ⟨.Adr page immlo immhi rd, h⟩ =>
     .DPI <| .PC_rel_addressing
       { op := bitBv page, immlo := BitVec.ofNatLT immlo.val (show immlo.val < 2^2 from h.1),
@@ -350,6 +351,10 @@ theorem decode_Adr (page : Bool) (immlo : encode.Imm2) (immhi : encode.Imm19) (r
   decode_case decode_data_proc_imm
   split_bit extractLsb' 18 1 (setWidth 19 immhi.bv)
 
+theorem decode_Nop (h : (encode.Inst.Nop).WF) :
+    decode_raw_inst (encWord .Nop) = some (lnsymOf ⟨.Nop, h⟩) := by
+  rfl
+
 theorem decode_Extr (sf : encode.Sf) (n : Bool) (rm : encode.Gpr) (imms : encode.Imm6)
     (rn rd : encode.Gpr) (h : (encode.Inst.Extr sf n rm imms rn rd).WF) :
     decode_raw_inst (encWord (.Extr sf n rm imms rn rd)) =
@@ -390,6 +395,7 @@ theorem decode_encWord (x : WfInst) : decode_raw_inst (encWord x.1) = some (lnsy
   case Adr => apply decode_Adr
   case Extr => apply decode_Extr
   case LdStReg => apply decode_LdStReg
+  case Nop => apply decode_Nop
 
 /-- **The bridge is injective** on well-formed instructions: distinct instructions decode to
     distinct LNSym instructions. -/
@@ -398,8 +404,9 @@ theorem lnsymOf_injective : Function.Injective lnsymOf := by
   apply Subtype.ext
   cases x <;> cases y <;> simp only [lnsymOf, reduceCtorEq, _root_.ArmInst.DPI.injEq,
     _root_.ArmInst.DPR.injEq, _root_.ArmInst.BR.injEq, _root_.ArmInst.LDST.injEq] at h <;>
-    simp only [encode.Inst.WF] at hx hy <;>
+    (try simp only [encode.Inst.WF] at hx hy) <;>
     first
+    | rfl
     | (simp at h
        done)
     | (simp at h

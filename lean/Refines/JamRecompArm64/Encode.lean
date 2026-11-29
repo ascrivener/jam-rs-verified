@@ -60,7 +60,7 @@ def _root_.jam_recomp_arm64.encode.Inst.WF : encode.Inst → Prop
   | .LogicalReg _ _ _ _ _ imm6 _ _ => imm6.val < 2^6
   | .LogicalImm _ _ _ immr imms _ _ => immr.val < 2^6 ∧ imms.val < 2^6
   | .ShiftV .. | .Div .. | .MulAdd .. | .MulHigh .. | .Rbit .. | .Clz .. | .Rev .. => True
-  | .CondSel .. | .MovWide .. | .LdStReg .. | .BrReg .. => True
+  | .CondSel .. | .MovWide .. | .LdStReg .. | .BrReg .. | .Nop => True
   | .Bitfield _ _ _ immr imms _ _ => immr.val < 2^6 ∧ imms.val < 2^6
   | .Extr _ _ _ imms _ _ => imms.val < 2^6
   | .LdStImm _ _ imm12 _ _ => imm12.val < 2^12
@@ -127,6 +127,7 @@ def encWord : encode.Inst → BitVec 32
   | .Cbz sf nonzero imm19 rt =>
     sfBv sf ++ 0b011010#6 ++ bitBv nonzero ++ imm19.bv.setWidth 19 ++ regBv rt
   | .BrReg op rn => 0b1101011#7 ++ brBv op ++ 0b11111#5 ++ 0#6 ++ regBv rn ++ 0#5
+  | .Nop => 0b11010101000000110010#20 ++ 0#4 ++ 0#3 ++ 0b11111#5
   | .Adr page immlo immhi rd =>
     bitBv page ++ immlo.bv.setWidth 2 ++ 0b10000#5 ++ immhi.bv.setWidth 19 ++ regBv rd
 
@@ -238,6 +239,7 @@ theorem encode_spec (x : encode.Inst) (hx : x.WF) :
   case BCond => encode_close
   case Cbz => encode_close
   case BrReg => encode_close
+  case Nop => encode_close
   case Adr => encode_close
 
 /-- A logical right shift of a `u32` by an in-range `i32` literal. -/
@@ -256,6 +258,11 @@ theorem byte_bv (w : BitVec 32) (k : Nat) :
   have : (255#32).getLsbD j = true := by
     obtain _|_|_|_|_|_|_|_|j := j <;> first | rfl | omega
   simp [this]
+
+/-- `encode` never fails, whatever the fields hold: every shift amount is a constant below 32.
+    (Without `WF` the word may mix fields, which `encode_spec` excludes.) -/
+theorem _root_.Refines.JamRecompArm64.encode_ok (x : encode.Inst) : ∃ w, encode.encode x = ok w := by
+  cases x <;> encode_unfold <;> exact ⟨_, rfl⟩
 
 /-- **The code bytes are the spec word, little-endian.** -/
 theorem encode_le_spec (x : encode.Inst) (hx : x.WF) :

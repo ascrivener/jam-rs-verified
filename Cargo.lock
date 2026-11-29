@@ -81,6 +81,9 @@ dependencies = [
 [[package]]
 name = "jam-recomp-arm64"
 version = "0.0.0"
+dependencies = [
+ "jam-pvm",
+]
 
 [[package]]
 name = "jam-shuffle"

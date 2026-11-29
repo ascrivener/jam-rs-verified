@@ -1152,6 +1152,8 @@ fn cases() -> Vec<(Inst, &'static str)> {
             },
             "ret x3",
         ),
+        // hint
+        (Inst::Nop, "nop"),
         // pc-relative addresses
         (
             Inst::Adr {
