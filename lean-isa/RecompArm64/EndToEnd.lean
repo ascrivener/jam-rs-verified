@@ -1,5 +1,7 @@
 import RecompArm64.Target
 import RecompArm64.Templates.AluRust
+import Spec.JamPvm.ExecMem
+import Spec.Recomp.Control
 import Refines.JamRecompArm64.CompileSpec
 import Recomp.Core.Core
 import Recomp.Core.Backend
@@ -57,17 +59,47 @@ theorem arm64_compile_correct (hsub : CodeSub target)
   obtain ⟨hob, hcall⟩ := obligations_of_backend arm64Backend _ hsub (hm b hb) hT hCh hS
   exact call_simulation _ hcall (core_simulation_holds _ hob)
 
-/-- The ALU group discharged (`alu_templateOK`, 2a). The memory, control and misc template
-    obligations (`hmem`, `hctl`, `hmisc` over their row predicates, with `cover`), `ChargeTemplateOK`,
-    `StubsOK` and `CodeSub` stay hypotheses until those groups land; each is pending. -/
-theorem arm64_compile_correct_of_groups {Rm Rc Rx : PVM.Instr → Prop} (hsub : CodeSub target)
-    (hmem : TemplateOKOn arm64Backend Rm) (hctl : TemplateOKOn arm64Backend Rc)
-    (hmisc : TemplateOKOn arm64Backend Rx) (cover : ∀ ins, AluRows ins ∨ Rm ins ∨ Rc ins ∨ Rx ins)
+/-- Every instruction is an ALU row, a memory row or a control row. This is the partition
+    `templates::group` dispatches on: memory rows (`is_mem_instr`) go to group 1, control rows to
+    group 2 (it includes `ecalli`, `trap` and `fallthrough`), and all the rest to the ALU group 0. -/
+theorem rows_cover (ins : PVM.Instr) :
+    AluRows ins ∨ Spec.Pvm.isMemRow ins = true ∨ Spec.Recomp.isCtrl ins = true := by
+  cases ins with
+  | threeReg op a b d => exact .inl (.inl ⟨op, a, b, d, by cases op <;> decide, rfl⟩)
+  | twoReg op d a => exact .inl (.inr (.inl ⟨op, d, a, by cases op <;> decide, rfl⟩))
+  | twoRegImm op a b x =>
+    cases op <;> first
+      | exact .inr (.inl rfl)
+      | exact .inl (.inr (.inr (.inl ⟨_, a, b, x, by decide, rfl⟩)))
+  | regImm op a x =>
+    cases op <;> first
+      | exact .inr (.inl rfl)
+      | exact .inr (.inr rfl)
+      | exact .inl (.inr (.inr (.inr ⟨a, x, .inl rfl⟩)))
+  | regExtImm op a x => cases op; exact .inl (.inr (.inr (.inr ⟨a, x, .inr rfl⟩)))
+  | _ => first | exact .inr (.inl rfl) | exact .inr (.inr rfl)
+
+/-- Three groups' obligations give `TemplateOK` (by `rows_cover`). -/
+theorem templateOK_of_alu_mem_ctl {B : Backend} (h₁ : TemplateOKOn B AluRows)
+    (h₂ : TemplateOKOn B (fun ins => Spec.Pvm.isMemRow ins = true))
+    (h₃ : TemplateOKOn B (fun ins => Spec.Recomp.isCtrl ins = true)) : TemplateOK target B := by
+  rw [templateOK_iff_on]
+  intro L P i c _ hc
+  rcases rows_cover c.ins with h | h | h
+  · exact h₁ L P i c h hc
+  · exact h₂ L P i c h hc
+  · exact h₃ L P i c h hc
+
+/-- The ALU group discharged (`alu_templateOK`, 2a). The memory rows' and control rows' template
+    obligations (`hmem`, `hctl`), `ChargeTemplateOK`, `StubsOK` and `CodeSub` stay hypotheses until
+    those groups land; each is pending. -/
+theorem arm64_compile_correct_of_groups (hsub : CodeSub target)
+    (hmem : TemplateOKOn arm64Backend (fun ins => Spec.Pvm.isMemRow ins = true))
+    (hctl : TemplateOKOn arm64Backend (fun ins => Spec.Recomp.isCtrl ins = true))
     (hCh : ChargeTemplateOK target arm64Backend) (hS : StubsOK target arm64Backend)
     (blob : Slice U8) (h64 : 2 ^ 32 < Usize.max) :
     compile.compile blob ⦃ m => ∀ b, BasesOK (moduleOf m) b →
       CallSimulation target (place (moduleOf m) b) (Bridge.Pvm.byteArray blob) ⦄ :=
-  arm64_compile_correct hsub
-    (templateOK_of_groups alu_templateOK hmem hctl hmisc cover) hCh hS blob h64
+  arm64_compile_correct hsub (templateOK_of_alu_mem_ctl alu_templateOK hmem hctl) hCh hS blob h64
 
 end Recomp.Arm64
