@@ -16,6 +16,7 @@
 | `exec_mem.rs` | `ExecMem.lean` | the 30 memory instructions with $\varepsilon^\mu$ | exec-mem child |
 | `gas.rs` | `Gas.lean`, `GasSim.lean` | instruction and block costs | gas child |
 | `gas_charge.rs` | `GasCharge.lean` | the gas stage of $\Psi_1$ | gas child |
+| `psi_h.rs` | `{Spec,Bridge,Refines}/…/PsiH.lean` | the host-call invocation $\Psi_H$ | gas child |
 | `blob.rs` | `Blob.lean` | deblob, program setup | memory/blob child |
 
 Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`, `Refines.JamPvmExecMem.*`).
@@ -152,6 +153,24 @@ unreachable and covered only by the proofs:
 | `after_decode`: the start-slot guard → `true`, `> 0` → `>= 0` (2) | no program found where more than 5 entries are ready in one cycle (3,000 random blocks searched against jam-lean's model with the check removed); covered by `transition_spec` |
 | `block_cost_opt`: `c < 1` → `c <= 1` | equivalent: both give 1 for c ≤ 1 |
 | `block_cost_opt`: `c < 1` → `c == 1` | differs only when the simulation ends by cycle 3, which no block found does (the least seen is 4); covered by `block_cost_opt_spec` |
+
+**Host calls $\Psi_H$** (`psi_h.rs`; GP v0.8.1 §A.6, jam-lean's `PVM.psiHStar`, `PVM.psiH`).
+
+- **What it proves.** `Refines.JamPvm.psi_h_star_spec` and `psi_h_spec` concern `psi_h_star` and `psi_h`. These loop over the lead's `exec::psi`, call the handler on $\hbar \times h$, and re-enter at $\imath' + 1 + \text{skip}(\imath')$ on $\blacktriangleright$. They return without panicking, and their exit reason, index, gas, charged flag, registers, memory and handler state are jam-lean's.
+- **For which handlers.** Every Rust handler (`psi_h::Host`, its state being jam-lean's context $X$) that refines a jam-lean handler `f`, stated as `Bridge.Pvm.HostRefines`, where `f` never adds gas (`f.GasNonIncreasing`).
+- **What it does not prove.** It proves nothing about real host calls: the handler is a parameter, and the host functions $\Omega_\ast$ of refine and accumulate are not modelled here.
+- **No fuel.** The Rust loop has no fuel. It terminates because `f` never adds gas: jam-lean's `psi_host_measure` and `runMeasure_mono_gas` give a measure that decreases at each continuing host call. A handler implementation that increased gas could loop forever. The handlers this project will use are themselves to be proved.
+- **Parse once.** The blob is parsed and $\mathfrak{v}_{\text{blob}}$ checked once, up front. The loop then runs the parsed program with the lead's `exec::run` (`run_spec`), so a host call costs no re-parse. A blob that fails either check makes $\Psi$ panic with no host call (`Spec.Pvm.PsiH.psi_host_parse`), and `psi_h_star` returns `exec::psi`'s result.
+- **Re-entry.** Re-entering uses `control::next` on the parsed program. It equals jam-lean's `blobNext` because the blob is constant (`blobNext_of_parse`). The index bound comes from `Spec.Pvm.PsiH.psi_host_pc_lt`: a host call exits at an index inside $\mathbf{c}$, since the `ecalli` decoded there. The bound $|\mathbf{c}| \le 2^{25}$ comes from deblob (`parse_code_le`), and `h64` supplies the rest.
+- **Bridge.** `Bridge.Pvm.hostStatusOf` maps each constructor to jam-lean's, with `hostStatusOf_injective`.
+- **Witnesses.** `NullHost` (always continues) and `PanicHost` refine `nullHostFn` and `panicHostFn` (`null_host_refines`, `panic_host_refines`). The corollaries `psi_h_null` and `psi_h_panic` apply the theorem to them.
+- **Tests.** Cargo tests cover each of the following on its own:
+  - continuing after a call (with the handler's register write and gas charge visible);
+  - a handler's ☇;
+  - a handler's $\infty$;
+  - no host call;
+  - a blob that does not parse;
+  - a blob that fails $\mathfrak{v}_{\text{blob}}$.
 
 **Hypotheses.**
 
