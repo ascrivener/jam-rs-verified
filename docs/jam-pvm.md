@@ -82,6 +82,14 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `Memory::load` (`n ≤ 8`), `store` (any `n`) | `PVM.Num.decodeLE (μ.readN a n)`, `μ.writeN a (PVM.Num.encodeLE n v)` | `Refines.JamPvm.load_spec`, `store_spec` |
 | `Memory::memory_exception` | `PVM.memoryException` for one range of reads or writes | `Refines.JamPvm.memory_exception_spec` |
 | memory bridges | `memoryOf` injective under `MemInv`; `access`, `byte`, `memCheckOf` injective | `Bridge.Pvm.memoryOf_injective_of_sorted`, `access_injective`, `byte_injective`, `memCheckOf_injective` |
+| `pmem::PMem::empty` | `PVM.Memory.empty` | `Refines.JamPvmPMem.empty_spec` |
+| `PMem::read`, `write` | `PVM.Memory.read`, `write` (exact, explicit zeros included) | `Refines.JamPvmPMem.read_spec`, `write_spec` |
+| `PMem::readable`, `writable` | `PVM.Memory.readable`, `writable` | `Refines.JamPvmPMem.readable_spec`, `writable_spec` |
+| `PMem::set_page` (an address; its page) | `μ.setPages (a / 4096) 1 acc` (insert, or erase for `Perm::None`) | `Refines.JamPvmPMem.set_page_spec` |
+| `PMem::read_n` | `PVM.Memory.readN` | `Refines.JamPvmPMem.read_n_spec` |
+| `PMem::load` (`n ≤ 8`), `store` (any `n`), in-page and octet-by-octet paths | `PVM.Num.decodeLE (μ.readN a n)`, `μ.writeN a (PVM.Num.encodeLE n v)` | `Refines.JamPvmPMem.load_spec`, `store_spec` |
+| `PMem::memory_exception` | `PVM.memoryException` for one range of reads or writes | `Refines.JamPvmPMem.memory_exception_spec` |
+| page-memory bridges | `pmemOf` injective under `PMemInv`; `permOf` injective | `Bridge.Pvm.pmemOf_injective_of_inv`, `permOf_injective` |
 | `blob::parse` | `PVM.Blob.parse?` (the encoding of eq. `deblob`, with the $\mathsf{Z}_J$, $\mathsf{Z}_C$, $z \le 4$ bounds and the bitmask padding) | `Refines.JamPvmBlob.parse_spec` |
 | `blob::v_inst`, `v_blob` | `PVM.Program.vInst`, `vBlob` ($\mathfrak{v}_{\text{inst}}$, $\mathfrak{v}_{\text{blob}}$; total) | `Refines.JamPvmBlob.v_inst_spec`, `v_blob_spec` |
 | `blob::deblob` | `PVM.deblob` | `Refines.JamPvmBlob.deblob_spec` |
@@ -297,6 +305,27 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
 | `h64 : 2^32 < Usize.max` (usize is 64 bits) | `Refines.JamPvm.write_spec`, `set_page_spec`, `store_spec` | **64-bit target; not discharged in Lean** (Aeneas leaves the usize width open). With it, `length_le_of_sorted` (at most `2^32` distinct `u32` keys) gives Aeneas's `Vec::insert`/`push` size bound |
 | `n ≤ 8` | `Refines.JamPvm.load_spec` | every load in GP §A.5 reads 1, 2, 4 or 8 octets |
 | `start.val = A % 2^64` | `Refines.JamPvm.memory_exception_spec` | not a hypothesis to discharge: it names the raw index `A` whose range the Rust checks |
+
+**Page memory** (`pmem.rs`; Lean `Bridge/JamPvm/PMem.lean`, `Spec/JamPvm/PMem.lean`, `Refines/JamPvm/PMem.lean`).
+The same RAM as `memory.rs`, laid out for speed and for the recompiler's runtime. Not yet used by Ψ:
+`memory.rs` will be replaced by it in a following PR, keeping the theorem statements' shape.
+- **Representation.**
+  - `perms`: one byte per page (`Perm::None = 0`, `Read = 1`, `Write = 2`), a dense table of $2^{20}$ entries, the permission table native code will check.
+  - `dirs`: $2^{10}$ directories of $2^{10}$ page slots, each allocated on the first write into it. An allocated page holds its 4096 octets `data` and `mark`, the offsets written.
+  - jam-lean's `write` stores explicit zeros, so `mark` records which offsets jam-lean's octet map has an entry for. An unmarked octet is 0, so `read` never looks at `mark`.
+- **Bridge.** `Bridge.Pvm.pmemOf` gives jam-lean's octet map an entry at address $i$ exactly when $i$'s page is allocated and marked at $i$'s offset (`cell`), and its page map an entry at page $p$ exactly when `perms[p]` is `Read` or `Write` (`permOf`, constructor to constructor). Both maps are read through `ofList` from lists that enumerate addresses and pages in ascending order, the bridge rule's ordered-map exception.
+  - `pmemOf_injective_of_inv`: injective under `PMemInv`, which rules out the two ways the Rust could hold more than jam-lean's μ: an unmarked non-zero octet, and an allocated page (or directory) with nothing written in it.
+  - `PMemInv` is established by `empty_spec` and preserved by `write_spec`, `set_page_spec` and `store_spec`.
+- **`set_page` takes an address**, not a page index, so the page is below $2^{20}$ by its type and the theorem needs no bound. jam-lean's page map can hold any page index; the indices a `u32` address reaches are exactly the ones the dense table holds.
+- **Fast paths.** `load` and `store` of $n$ octets that stay inside one page read and write the page's arrays directly; otherwise (across a page boundary or past $2^{32}$) they go octet by octet. Both paths are covered by `load_spec` and `store_spec`.
+- **No `h64`.** The page memory never grows a vector beyond its fixed sizes, so none of its theorems needs the 64-bit hypothesis.
+- **Speed** (`cargo run --release -p jam-pvm --example mem_bench [MiB]`, against `memory.rs`; one run, 4 MiB image): `empty()` 22 µs (sorted map: ~1 ns); octet-by-octet image write 5.8× faster; random 8-octet loads 74× faster; random 8-octet stores to fresh addresses 200× faster.
+
+| Hypothesis | Carried by | Discharged by |
+|---|---|---|
+| `PMemInv m` | every `Refines.JamPvmPMem` theorem on an existing memory | **Discharged for every page memory built through the API**: `empty_spec` establishes it; `write_spec`, `set_page_spec` and `store_spec` preserve it |
+| `n ≤ 8` | `Refines.JamPvmPMem.load_spec` | every load in GP §A.5 reads 1, 2, 4 or 8 octets |
+| `start.val = A % 2^64` | `Refines.JamPvmPMem.memory_exception_spec` | names the raw index `A`, as for `memory.rs` |
 
 **Blob** (`blob.rs`; Lean `{Spec,Bridge,Refines}/JamPvm/Blob.lean`).
 - `parse_spec` is an exact equality with jam-lean's `Blob.parse?`. Every bound and check of the encoding is inside it: $\mathsf{Z}_J$, $\mathsf{Z}_C$, $z \le 4$, the lengths, exactly $\lceil |\mathbf{c}|/8 \rceil$ mask octets, and zero padding bits.
