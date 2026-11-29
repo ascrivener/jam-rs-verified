@@ -282,4 +282,93 @@ set_option maxHeartbeats 1000000 in
     subst ho
     simp [OptPt]
 
+@[step] theorem decode_on_curve_spec (bs : Slice U8) :
+    codec.decode_on_curve bs ⦃ o => OptPt o (JamCrypto.Bandersnatch.decodeOnCurve (sbytes bs)) ⦄ := by
+  unfold codec.decode_on_curve
+  by_cases hl : bs.length = 32
+  · have : ¬ (Slice.len bs != 32#usize) = true := by simp; scalar_tac
+    simp only [this, ↓reduceIte]
+    step with decode_on_curve_at_spec bs 0#usize (by simp; omega) as ⟨o, ho⟩
+    have : ((sbytes bs).drop (0#usize : Usize).val).take 32 = sbytes bs := by
+      simp [List.take_of_length_le, hl]
+    rw [this] at ho; exact ho
+  · have : (Slice.len bs != 32#usize) = true := by
+      simp; intro h; apply hl; have := congrArg UScalar.val h; simpa using this
+    simp only [this, ↓reduceIte, WP.spec_ok]
+    rw [Spec.Bandersnatch.decodeOnCurve_eq]
+    have : ((sbytes bs).length == 32) = false := by simp [sbytes]; exact hl
+    simp [this, OptPt]
+
+theorem order_minus_1_val : limbsVal codec.ORDER_MINUS_1.val = r - 1 := by
+  rw [Spec.Bandersnatch.r_eq]; unfold codec.ORDER_MINUS_1; simp [limbsVal, Std.Array.make]
+
+theorem order_val : limbsVal codec.ORDER.val = r := by
+  rw [Spec.Bandersnatch.r_eq]; unfold codec.ORDER; simp [limbsVal, Std.Array.make]
+
+/-- The subgroup check: jam-lean's `inSubgroup` ($[r-1]P = -P$). -/
+@[step] theorem in_subgroup_spec {P : edwards.Point} {p : Point} (hP : PtRepr P p) :
+    codec.in_subgroup P ⦃ b => b = JamCrypto.Bandersnatch.inSubgroup p ⦄ := by
+  unfold codec.in_subgroup
+  step with smul_spec codec.ORDER_MINUS_1 hP as ⟨P1, hP1⟩
+  step with neg_spec hP as ⟨P2, hP2⟩
+  step with eq_spec hP1 hP2 as ⟨b, hb⟩
+  rw [hb, Spec.Bandersnatch.inSubgroup_eq, order_minus_1_val]
+
+/-- **Point decoding** (string_to_point): the 32 octets at `off` decode as jam-lean's `decode`. -/
+@[step] theorem decode_at_spec (bs : Slice U8) (off : Usize) (hb : off.val + 32 ≤ bs.length) :
+    codec.decode_at bs off ⦃ o =>
+      OptPt o (JamCrypto.Bandersnatch.decode (((sbytes bs).drop off.val).take 32)) ⦄ := by
+  unfold codec.decode_at
+  step with decode_on_curve_at_spec bs off hb as ⟨o, ho⟩
+  rw [Spec.Bandersnatch.decode_eq]
+  generalize JamCrypto.Bandersnatch.decodeOnCurve _ = v at ho ⊢
+  cases o with
+  | none => cases v <;> simp_all [OptPt]
+  | some P =>
+    cases v with
+    | none => simp [OptPt] at ho
+    | some p =>
+      simp only [OptPt] at ho
+      simp only [Option.bind_some]
+      step with in_subgroup_spec ho as ⟨b, hb'⟩
+      by_cases hs : JamCrypto.Bandersnatch.inSubgroup p = true
+      · simp [hb', hs, OptPt, ho]
+      · have : JamCrypto.Bandersnatch.inSubgroup p = false := by simpa using hs
+        simp [hb', this, OptPt]
+
+/-- dec_scalar: the 32-octet little-endian integer at `off`, if it is below $r$. -/
+@[step] theorem decode_scalar_at_spec (bs : Slice U8) (off : Usize) (hb : off.val + 32 ≤ bs.length) :
+    codec.decode_scalar_at bs off ⦃ o =>
+      let v := JamCrypto.Modular.leToNat (((sbytes bs).drop off.val).take 32)
+      if v < r then ∃ s, o = some s ∧ limbsVal s.val = v else o = none ⦄ := by
+  unfold codec.decode_scalar_at
+  step with limbs_from_le_spec 4#usize bs off (by simpa using hb) as ⟨s, hs⟩
+  step as ⟨b, hb'⟩
+  rw [sbytes_window, leToNat_map]
+  simp only at hs
+  rw [hb', order_val, hs]
+  by_cases hlt : leU8 ((bs.val.drop off.val).take 32) < r
+  · simp [hlt, hs]
+  · simp [hlt]
+
+/-- The 16-octet little-endian integer at `off` (as limbs). -/
+@[step] theorem decode_scalar16_at_spec (bs : Slice U8) (off : Usize) (hb : off.val + 16 ≤ bs.length) :
+    codec.decode_scalar16_at bs off ⦃ s =>
+      limbsVal s.val = JamCrypto.Modular.leToNat (((sbytes bs).drop off.val).take 16) ⦄ := by
+  unfold codec.decode_scalar16_at
+  step with limbs_from_le_spec 2#usize bs off (by simpa using hb) as ⟨lo, hlo⟩
+  step as ⟨i, hi⟩
+  step as ⟨i1, hi1⟩
+  have e : ((bs.val.drop off.val).take 16).map (fun b => UInt8.ofNat b.val) =
+      ((sbytes bs).drop off.val).take 16 := by simp [sbytes, List.map_drop, List.map_take]
+  rw [← e, leToNat_map]
+  simp only at hlo
+  rw [← hlo]
+  have h2 := limbsVal_drop lo.val 0 (by simp)
+  have h3 := limbsVal_drop lo.val 1 (by simp)
+  simp only [List.drop_zero, Nat.zero_add] at h2 h3
+  have h4 : lo.val.drop 2 = [] := by simp
+  simp only [h4, limbsVal_nil, Nat.mul_zero, Nat.add_zero] at h3
+  simp [Std.Array.make, limbsVal, h2, h3, hi, hi1]
+
 end Refines.JamBandersnatch
