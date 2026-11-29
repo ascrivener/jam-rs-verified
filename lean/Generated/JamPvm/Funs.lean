@@ -21,6 +21,1654 @@ set_option maxRecDepth 2048
 
 namespace jam_pvm
 
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:9-15:14
+    Visibility: public -/
+def instr.ArgFormat.Insts.CoreCloneClone.clone
+  (self : instr.ArgFormat) : Result instr.ArgFormat := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:9-15:14 -/
+@[reducible]
+def instr.ArgFormat.Insts.CoreCloneClone : core.clone.Clone instr.ArgFormat
+  := {
+  clone := instr.ArgFormat.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::ArgFormat}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:16-15:20 -/
+@[reducible]
+def instr.ArgFormat.Insts.CoreMarkerCopy : core.marker.Copy instr.ArgFormat
+  := {
+  cloneInst := instr.ArgFormat.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::ArgFormat}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:22-15:31 -/
+@[reducible]
+def instr.ArgFormat.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.ArgFormat := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::ArgFormat> for jam_pvm::instr::ArgFormat}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:22-15:31
+    Visibility: public -/
+def instr.ArgFormat.Insts.CoreCmpPartialEqArgFormat.eq
+  (self : instr.ArgFormat) (other : instr.ArgFormat) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::ArgFormat> for jam_pvm::instr::ArgFormat}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:22-15:31 -/
+@[reducible]
+def instr.ArgFormat.Insts.CoreCmpPartialEqArgFormat : core.cmp.PartialEq
+  instr.ArgFormat instr.ArgFormat := {
+  eq := instr.ArgFormat.Insts.CoreCmpPartialEqArgFormat.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::ArgFormat}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 15:33-15:35 -/
+@[reducible]
+impl_def instr.ArgFormat.Insts.CoreCmpEq : core.cmp.Eq instr.ArgFormat := {
+  partialEqInst := instr.ArgFormat.Insts.CoreCmpPartialEqArgFormat
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.ArgFormat.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::format_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 35:0-178:1
+    Visibility: public -/
+def instr.format_of (op : Std.U8) : Result (Option instr.ArgFormat) := do
+  match op with
+  | 0#uscalar => ok (some instr.ArgFormat.NoArgs)
+  | 1#uscalar => ok (some instr.ArgFormat.NoArgs)
+  | 2#uscalar => ok (some instr.ArgFormat.NoArgs)
+  | 10#uscalar => ok (some instr.ArgFormat.OneImm)
+  | 20#uscalar => ok (some instr.ArgFormat.RegExtImm)
+  | 30#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 31#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 32#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 33#uscalar => ok (some instr.ArgFormat.TwoImm)
+  | 40#uscalar => ok (some instr.ArgFormat.OneOffset)
+  | 50#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 51#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 52#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 53#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 54#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 55#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 56#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 57#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 58#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 59#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 60#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 61#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 62#uscalar => ok (some instr.ArgFormat.RegImm)
+  | 70#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 71#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 72#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 73#uscalar => ok (some instr.ArgFormat.RegTwoImm)
+  | 80#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 81#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 82#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 83#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 84#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 85#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 86#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 87#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 88#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 89#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 90#uscalar => ok (some instr.ArgFormat.RegImmOffset)
+  | 100#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 101#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 102#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 103#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 104#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 105#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 106#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 107#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 108#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 109#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 110#uscalar => ok (some instr.ArgFormat.TwoReg)
+  | 120#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 121#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 122#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 123#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 124#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 125#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 126#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 127#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 128#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 129#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 130#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 131#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 132#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 133#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 134#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 135#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 136#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 137#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 138#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 139#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 140#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 141#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 142#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 143#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 144#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 145#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 146#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 147#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 148#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 149#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 150#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 151#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 152#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 153#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 154#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 155#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 156#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 157#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 158#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 159#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 160#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 161#uscalar => ok (some instr.ArgFormat.TwoRegImm)
+  | 170#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 171#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 172#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 173#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 174#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 175#uscalar => ok (some instr.ArgFormat.TwoRegOffset)
+  | 180#uscalar => ok (some instr.ArgFormat.TwoRegTwoImm)
+  | 190#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 191#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 192#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 193#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 194#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 195#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 196#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 197#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 198#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 199#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 200#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 201#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 202#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 203#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 204#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 205#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 206#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 207#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 208#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 209#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 210#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 211#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 212#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 213#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 214#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 215#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 216#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 217#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 218#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 219#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 220#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 221#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 222#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 223#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 224#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 225#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 226#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 227#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 228#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 229#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | 230#uscalar => ok (some instr.ArgFormat.ThreeReg)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::NoArgsOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:9-181:14
+    Visibility: public -/
+def instr.NoArgsOp.Insts.CoreCloneClone.clone
+  (self : instr.NoArgsOp) : Result instr.NoArgsOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::NoArgsOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:9-181:14 -/
+@[reducible]
+def instr.NoArgsOp.Insts.CoreCloneClone : core.clone.Clone instr.NoArgsOp := {
+  clone := instr.NoArgsOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::NoArgsOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:16-181:20 -/
+@[reducible]
+def instr.NoArgsOp.Insts.CoreMarkerCopy : core.marker.Copy instr.NoArgsOp := {
+  cloneInst := instr.NoArgsOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::NoArgsOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:22-181:31 -/
+@[reducible]
+def instr.NoArgsOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.NoArgsOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::NoArgsOp> for jam_pvm::instr::NoArgsOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:22-181:31
+    Visibility: public -/
+def instr.NoArgsOp.Insts.CoreCmpPartialEqNoArgsOp.eq
+  (self : instr.NoArgsOp) (other : instr.NoArgsOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::NoArgsOp> for jam_pvm::instr::NoArgsOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:22-181:31 -/
+@[reducible]
+def instr.NoArgsOp.Insts.CoreCmpPartialEqNoArgsOp : core.cmp.PartialEq
+  instr.NoArgsOp instr.NoArgsOp := {
+  eq := instr.NoArgsOp.Insts.CoreCmpPartialEqNoArgsOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::NoArgsOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 181:33-181:35 -/
+@[reducible]
+impl_def instr.NoArgsOp.Insts.CoreCmpEq : core.cmp.Eq instr.NoArgsOp := {
+  partialEqInst := instr.NoArgsOp.Insts.CoreCmpPartialEqNoArgsOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.NoArgsOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::no_args_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 194:0-201:1
+    Visibility: public -/
+def instr.no_args_op_of (op : Std.U8) : Result (Option instr.NoArgsOp) := do
+  match op with
+  | 0#uscalar => ok (some instr.NoArgsOp.Trap)
+  | 1#uscalar => ok (some instr.NoArgsOp.Fallthrough)
+  | 2#uscalar => ok (some instr.NoArgsOp.Unlikely)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::OneImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:9-204:14
+    Visibility: public -/
+def instr.OneImmOp.Insts.CoreCloneClone.clone
+  (self : instr.OneImmOp) : Result instr.OneImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::OneImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:9-204:14 -/
+@[reducible]
+def instr.OneImmOp.Insts.CoreCloneClone : core.clone.Clone instr.OneImmOp := {
+  clone := instr.OneImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::OneImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:16-204:20 -/
+@[reducible]
+def instr.OneImmOp.Insts.CoreMarkerCopy : core.marker.Copy instr.OneImmOp := {
+  cloneInst := instr.OneImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::OneImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:22-204:31 -/
+@[reducible]
+def instr.OneImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.OneImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::OneImmOp> for jam_pvm::instr::OneImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:22-204:31
+    Visibility: public -/
+def instr.OneImmOp.Insts.CoreCmpPartialEqOneImmOp.eq
+  (self : instr.OneImmOp) (other : instr.OneImmOp) : Result Bool := do
+  ok true
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::OneImmOp> for jam_pvm::instr::OneImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:22-204:31 -/
+@[reducible]
+def instr.OneImmOp.Insts.CoreCmpPartialEqOneImmOp : core.cmp.PartialEq
+  instr.OneImmOp instr.OneImmOp := {
+  eq := instr.OneImmOp.Insts.CoreCmpPartialEqOneImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::OneImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 204:33-204:35 -/
+@[reducible]
+impl_def instr.OneImmOp.Insts.CoreCmpEq : core.cmp.Eq instr.OneImmOp := {
+  partialEqInst := instr.OneImmOp.Insts.CoreCmpPartialEqOneImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.OneImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::one_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 213:0-218:1
+    Visibility: public -/
+def instr.one_imm_op_of (op : Std.U8) : Result (Option instr.OneImmOp) := do
+  match op with
+  | 10#uscalar => ok (some instr.OneImmOp.Ecalli)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegExtImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:9-221:14
+    Visibility: public -/
+def instr.RegExtImmOp.Insts.CoreCloneClone.clone
+  (self : instr.RegExtImmOp) : Result instr.RegExtImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegExtImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:9-221:14 -/
+@[reducible]
+def instr.RegExtImmOp.Insts.CoreCloneClone : core.clone.Clone instr.RegExtImmOp
+  := {
+  clone := instr.RegExtImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::RegExtImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:16-221:20 -/
+@[reducible]
+def instr.RegExtImmOp.Insts.CoreMarkerCopy : core.marker.Copy instr.RegExtImmOp
+  := {
+  cloneInst := instr.RegExtImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::RegExtImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:22-221:31 -/
+@[reducible]
+def instr.RegExtImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.RegExtImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegExtImmOp> for jam_pvm::instr::RegExtImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:22-221:31
+    Visibility: public -/
+def instr.RegExtImmOp.Insts.CoreCmpPartialEqRegExtImmOp.eq
+  (self : instr.RegExtImmOp) (other : instr.RegExtImmOp) : Result Bool := do
+  ok true
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegExtImmOp> for jam_pvm::instr::RegExtImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:22-221:31 -/
+@[reducible]
+def instr.RegExtImmOp.Insts.CoreCmpPartialEqRegExtImmOp : core.cmp.PartialEq
+  instr.RegExtImmOp instr.RegExtImmOp := {
+  eq := instr.RegExtImmOp.Insts.CoreCmpPartialEqRegExtImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::RegExtImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 221:33-221:35 -/
+@[reducible]
+impl_def instr.RegExtImmOp.Insts.CoreCmpEq : core.cmp.Eq instr.RegExtImmOp := {
+  partialEqInst := instr.RegExtImmOp.Insts.CoreCmpPartialEqRegExtImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.RegExtImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::reg_ext_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 230:0-235:1
+    Visibility: public -/
+def instr.reg_ext_imm_op_of
+  (op : Std.U8) : Result (Option instr.RegExtImmOp) := do
+  match op with
+  | 20#uscalar => ok (some instr.RegExtImmOp.LoadImm64)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:9-238:14
+    Visibility: public -/
+def instr.TwoImmOp.Insts.CoreCloneClone.clone
+  (self : instr.TwoImmOp) : Result instr.TwoImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:9-238:14 -/
+@[reducible]
+def instr.TwoImmOp.Insts.CoreCloneClone : core.clone.Clone instr.TwoImmOp := {
+  clone := instr.TwoImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::TwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:16-238:20 -/
+@[reducible]
+def instr.TwoImmOp.Insts.CoreMarkerCopy : core.marker.Copy instr.TwoImmOp := {
+  cloneInst := instr.TwoImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::TwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:22-238:31 -/
+@[reducible]
+def instr.TwoImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.TwoImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoImmOp> for jam_pvm::instr::TwoImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:22-238:31
+    Visibility: public -/
+def instr.TwoImmOp.Insts.CoreCmpPartialEqTwoImmOp.eq
+  (self : instr.TwoImmOp) (other : instr.TwoImmOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoImmOp> for jam_pvm::instr::TwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:22-238:31 -/
+@[reducible]
+def instr.TwoImmOp.Insts.CoreCmpPartialEqTwoImmOp : core.cmp.PartialEq
+  instr.TwoImmOp instr.TwoImmOp := {
+  eq := instr.TwoImmOp.Insts.CoreCmpPartialEqTwoImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::TwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 238:33-238:35 -/
+@[reducible]
+impl_def instr.TwoImmOp.Insts.CoreCmpEq : core.cmp.Eq instr.TwoImmOp := {
+  partialEqInst := instr.TwoImmOp.Insts.CoreCmpPartialEqTwoImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.TwoImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::two_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 253:0-261:1
+    Visibility: public -/
+def instr.two_imm_op_of (op : Std.U8) : Result (Option instr.TwoImmOp) := do
+  match op with
+  | 30#uscalar => ok (some instr.TwoImmOp.StoreImmU8)
+  | 31#uscalar => ok (some instr.TwoImmOp.StoreImmU16)
+  | 32#uscalar => ok (some instr.TwoImmOp.StoreImmU32)
+  | 33#uscalar => ok (some instr.TwoImmOp.StoreImmU64)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::OneOffsetOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:9-264:14
+    Visibility: public -/
+def instr.OneOffsetOp.Insts.CoreCloneClone.clone
+  (self : instr.OneOffsetOp) : Result instr.OneOffsetOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::OneOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:9-264:14 -/
+@[reducible]
+def instr.OneOffsetOp.Insts.CoreCloneClone : core.clone.Clone instr.OneOffsetOp
+  := {
+  clone := instr.OneOffsetOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::OneOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:16-264:20 -/
+@[reducible]
+def instr.OneOffsetOp.Insts.CoreMarkerCopy : core.marker.Copy instr.OneOffsetOp
+  := {
+  cloneInst := instr.OneOffsetOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::OneOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:22-264:31 -/
+@[reducible]
+def instr.OneOffsetOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.OneOffsetOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::OneOffsetOp> for jam_pvm::instr::OneOffsetOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:22-264:31
+    Visibility: public -/
+def instr.OneOffsetOp.Insts.CoreCmpPartialEqOneOffsetOp.eq
+  (self : instr.OneOffsetOp) (other : instr.OneOffsetOp) : Result Bool := do
+  ok true
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::OneOffsetOp> for jam_pvm::instr::OneOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:22-264:31 -/
+@[reducible]
+def instr.OneOffsetOp.Insts.CoreCmpPartialEqOneOffsetOp : core.cmp.PartialEq
+  instr.OneOffsetOp instr.OneOffsetOp := {
+  eq := instr.OneOffsetOp.Insts.CoreCmpPartialEqOneOffsetOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::OneOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 264:33-264:35 -/
+@[reducible]
+impl_def instr.OneOffsetOp.Insts.CoreCmpEq : core.cmp.Eq instr.OneOffsetOp := {
+  partialEqInst := instr.OneOffsetOp.Insts.CoreCmpPartialEqOneOffsetOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.OneOffsetOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::one_offset_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 273:0-278:1
+    Visibility: public -/
+def instr.one_offset_op_of
+  (op : Std.U8) : Result (Option instr.OneOffsetOp) := do
+  match op with
+  | 40#uscalar => ok (some instr.OneOffsetOp.Jump)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:9-281:14
+    Visibility: public -/
+def instr.RegImmOp.Insts.CoreCloneClone.clone
+  (self : instr.RegImmOp) : Result instr.RegImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:9-281:14 -/
+@[reducible]
+def instr.RegImmOp.Insts.CoreCloneClone : core.clone.Clone instr.RegImmOp := {
+  clone := instr.RegImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::RegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:16-281:20 -/
+@[reducible]
+def instr.RegImmOp.Insts.CoreMarkerCopy : core.marker.Copy instr.RegImmOp := {
+  cloneInst := instr.RegImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::RegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:22-281:31 -/
+@[reducible]
+def instr.RegImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.RegImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegImmOp> for jam_pvm::instr::RegImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:22-281:31
+    Visibility: public -/
+def instr.RegImmOp.Insts.CoreCmpPartialEqRegImmOp.eq
+  (self : instr.RegImmOp) (other : instr.RegImmOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegImmOp> for jam_pvm::instr::RegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:22-281:31 -/
+@[reducible]
+def instr.RegImmOp.Insts.CoreCmpPartialEqRegImmOp : core.cmp.PartialEq
+  instr.RegImmOp instr.RegImmOp := {
+  eq := instr.RegImmOp.Insts.CoreCmpPartialEqRegImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::RegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 281:33-281:35 -/
+@[reducible]
+impl_def instr.RegImmOp.Insts.CoreCmpEq : core.cmp.Eq instr.RegImmOp := {
+  partialEqInst := instr.RegImmOp.Insts.CoreCmpPartialEqRegImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.RegImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::reg_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 314:0-331:1
+    Visibility: public -/
+def instr.reg_imm_op_of (op : Std.U8) : Result (Option instr.RegImmOp) := do
+  match op with
+  | 50#uscalar => ok (some instr.RegImmOp.JumpInd)
+  | 51#uscalar => ok (some instr.RegImmOp.LoadImm)
+  | 52#uscalar => ok (some instr.RegImmOp.LoadU8)
+  | 53#uscalar => ok (some instr.RegImmOp.LoadI8)
+  | 54#uscalar => ok (some instr.RegImmOp.LoadU16)
+  | 55#uscalar => ok (some instr.RegImmOp.LoadI16)
+  | 56#uscalar => ok (some instr.RegImmOp.LoadU32)
+  | 57#uscalar => ok (some instr.RegImmOp.LoadI32)
+  | 58#uscalar => ok (some instr.RegImmOp.LoadU64)
+  | 59#uscalar => ok (some instr.RegImmOp.StoreU8)
+  | 60#uscalar => ok (some instr.RegImmOp.StoreU16)
+  | 61#uscalar => ok (some instr.RegImmOp.StoreU32)
+  | 62#uscalar => ok (some instr.RegImmOp.StoreU64)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegTwoImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:9-334:14
+    Visibility: public -/
+def instr.RegTwoImmOp.Insts.CoreCloneClone.clone
+  (self : instr.RegTwoImmOp) : Result instr.RegTwoImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:9-334:14 -/
+@[reducible]
+def instr.RegTwoImmOp.Insts.CoreCloneClone : core.clone.Clone instr.RegTwoImmOp
+  := {
+  clone := instr.RegTwoImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::RegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:16-334:20 -/
+@[reducible]
+def instr.RegTwoImmOp.Insts.CoreMarkerCopy : core.marker.Copy instr.RegTwoImmOp
+  := {
+  cloneInst := instr.RegTwoImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::RegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:22-334:31 -/
+@[reducible]
+def instr.RegTwoImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.RegTwoImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegTwoImmOp> for jam_pvm::instr::RegTwoImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:22-334:31
+    Visibility: public -/
+def instr.RegTwoImmOp.Insts.CoreCmpPartialEqRegTwoImmOp.eq
+  (self : instr.RegTwoImmOp) (other : instr.RegTwoImmOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegTwoImmOp> for jam_pvm::instr::RegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:22-334:31 -/
+@[reducible]
+def instr.RegTwoImmOp.Insts.CoreCmpPartialEqRegTwoImmOp : core.cmp.PartialEq
+  instr.RegTwoImmOp instr.RegTwoImmOp := {
+  eq := instr.RegTwoImmOp.Insts.CoreCmpPartialEqRegTwoImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::RegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 334:33-334:35 -/
+@[reducible]
+impl_def instr.RegTwoImmOp.Insts.CoreCmpEq : core.cmp.Eq instr.RegTwoImmOp := {
+  partialEqInst := instr.RegTwoImmOp.Insts.CoreCmpPartialEqRegTwoImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.RegTwoImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::reg_two_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 349:0-357:1
+    Visibility: public -/
+def instr.reg_two_imm_op_of
+  (op : Std.U8) : Result (Option instr.RegTwoImmOp) := do
+  match op with
+  | 70#uscalar => ok (some instr.RegTwoImmOp.StoreImmIndU8)
+  | 71#uscalar => ok (some instr.RegTwoImmOp.StoreImmIndU16)
+  | 72#uscalar => ok (some instr.RegTwoImmOp.StoreImmIndU32)
+  | 73#uscalar => ok (some instr.RegTwoImmOp.StoreImmIndU64)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegImmOffsetOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:9-360:14
+    Visibility: public -/
+def instr.RegImmOffsetOp.Insts.CoreCloneClone.clone
+  (self : instr.RegImmOffsetOp) : Result instr.RegImmOffsetOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::RegImmOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:9-360:14 -/
+@[reducible]
+def instr.RegImmOffsetOp.Insts.CoreCloneClone : core.clone.Clone
+  instr.RegImmOffsetOp := {
+  clone := instr.RegImmOffsetOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::RegImmOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:16-360:20 -/
+@[reducible]
+def instr.RegImmOffsetOp.Insts.CoreMarkerCopy : core.marker.Copy
+  instr.RegImmOffsetOp := {
+  cloneInst := instr.RegImmOffsetOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::RegImmOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:22-360:31 -/
+@[reducible]
+def instr.RegImmOffsetOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.RegImmOffsetOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegImmOffsetOp> for jam_pvm::instr::RegImmOffsetOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:22-360:31
+    Visibility: public -/
+def instr.RegImmOffsetOp.Insts.CoreCmpPartialEqRegImmOffsetOp.eq
+  (self : instr.RegImmOffsetOp) (other : instr.RegImmOffsetOp) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::RegImmOffsetOp> for jam_pvm::instr::RegImmOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:22-360:31 -/
+@[reducible]
+def instr.RegImmOffsetOp.Insts.CoreCmpPartialEqRegImmOffsetOp :
+  core.cmp.PartialEq instr.RegImmOffsetOp instr.RegImmOffsetOp := {
+  eq := instr.RegImmOffsetOp.Insts.CoreCmpPartialEqRegImmOffsetOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::RegImmOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 360:33-360:35 -/
+@[reducible]
+impl_def instr.RegImmOffsetOp.Insts.CoreCmpEq : core.cmp.Eq
+  instr.RegImmOffsetOp := {
+  partialEqInst := instr.RegImmOffsetOp.Insts.CoreCmpPartialEqRegImmOffsetOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.RegImmOffsetOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::reg_imm_offset_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 389:0-404:1
+    Visibility: public -/
+def instr.reg_imm_offset_op_of
+  (op : Std.U8) : Result (Option instr.RegImmOffsetOp) := do
+  match op with
+  | 80#uscalar => ok (some instr.RegImmOffsetOp.LoadImmJump)
+  | 81#uscalar => ok (some instr.RegImmOffsetOp.BranchEqImm)
+  | 82#uscalar => ok (some instr.RegImmOffsetOp.BranchNeImm)
+  | 83#uscalar => ok (some instr.RegImmOffsetOp.BranchLtUImm)
+  | 84#uscalar => ok (some instr.RegImmOffsetOp.BranchLeUImm)
+  | 85#uscalar => ok (some instr.RegImmOffsetOp.BranchGeUImm)
+  | 86#uscalar => ok (some instr.RegImmOffsetOp.BranchGtUImm)
+  | 87#uscalar => ok (some instr.RegImmOffsetOp.BranchLtSImm)
+  | 88#uscalar => ok (some instr.RegImmOffsetOp.BranchLeSImm)
+  | 89#uscalar => ok (some instr.RegImmOffsetOp.BranchGeSImm)
+  | 90#uscalar => ok (some instr.RegImmOffsetOp.BranchGtSImm)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:9-407:14
+    Visibility: public -/
+def instr.TwoRegOp.Insts.CoreCloneClone.clone
+  (self : instr.TwoRegOp) : Result instr.TwoRegOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:9-407:14 -/
+@[reducible]
+def instr.TwoRegOp.Insts.CoreCloneClone : core.clone.Clone instr.TwoRegOp := {
+  clone := instr.TwoRegOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::TwoRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:16-407:20 -/
+@[reducible]
+def instr.TwoRegOp.Insts.CoreMarkerCopy : core.marker.Copy instr.TwoRegOp := {
+  cloneInst := instr.TwoRegOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::TwoRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:22-407:31 -/
+@[reducible]
+def instr.TwoRegOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.TwoRegOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegOp> for jam_pvm::instr::TwoRegOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:22-407:31
+    Visibility: public -/
+def instr.TwoRegOp.Insts.CoreCmpPartialEqTwoRegOp.eq
+  (self : instr.TwoRegOp) (other : instr.TwoRegOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegOp> for jam_pvm::instr::TwoRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:22-407:31 -/
+@[reducible]
+def instr.TwoRegOp.Insts.CoreCmpPartialEqTwoRegOp : core.cmp.PartialEq
+  instr.TwoRegOp instr.TwoRegOp := {
+  eq := instr.TwoRegOp.Insts.CoreCmpPartialEqTwoRegOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::TwoRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 407:33-407:35 -/
+@[reducible]
+impl_def instr.TwoRegOp.Insts.CoreCmpEq : core.cmp.Eq instr.TwoRegOp := {
+  partialEqInst := instr.TwoRegOp.Insts.CoreCmpPartialEqTwoRegOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.TwoRegOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::two_reg_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 436:0-451:1
+    Visibility: public -/
+def instr.two_reg_op_of (op : Std.U8) : Result (Option instr.TwoRegOp) := do
+  match op with
+  | 100#uscalar => ok (some instr.TwoRegOp.MoveReg)
+  | 101#uscalar => ok (some instr.TwoRegOp.CountSetBits64)
+  | 102#uscalar => ok (some instr.TwoRegOp.CountSetBits32)
+  | 103#uscalar => ok (some instr.TwoRegOp.LeadingZeroBits64)
+  | 104#uscalar => ok (some instr.TwoRegOp.LeadingZeroBits32)
+  | 105#uscalar => ok (some instr.TwoRegOp.TrailingZeroBits64)
+  | 106#uscalar => ok (some instr.TwoRegOp.TrailingZeroBits32)
+  | 107#uscalar => ok (some instr.TwoRegOp.SignExtend8)
+  | 108#uscalar => ok (some instr.TwoRegOp.SignExtend16)
+  | 109#uscalar => ok (some instr.TwoRegOp.ZeroExtend16)
+  | 110#uscalar => ok (some instr.TwoRegOp.ReverseBytes)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:9-454:14
+    Visibility: public -/
+def instr.TwoRegImmOp.Insts.CoreCloneClone.clone
+  (self : instr.TwoRegImmOp) : Result instr.TwoRegImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:9-454:14 -/
+@[reducible]
+def instr.TwoRegImmOp.Insts.CoreCloneClone : core.clone.Clone instr.TwoRegImmOp
+  := {
+  clone := instr.TwoRegImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::TwoRegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:16-454:20 -/
+@[reducible]
+def instr.TwoRegImmOp.Insts.CoreMarkerCopy : core.marker.Copy instr.TwoRegImmOp
+  := {
+  cloneInst := instr.TwoRegImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::TwoRegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:22-454:31 -/
+@[reducible]
+def instr.TwoRegImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.TwoRegImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegImmOp> for jam_pvm::instr::TwoRegImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:22-454:31
+    Visibility: public -/
+def instr.TwoRegImmOp.Insts.CoreCmpPartialEqTwoRegImmOp.eq
+  (self : instr.TwoRegImmOp) (other : instr.TwoRegImmOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegImmOp> for jam_pvm::instr::TwoRegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:22-454:31 -/
+@[reducible]
+def instr.TwoRegImmOp.Insts.CoreCmpPartialEqTwoRegImmOp : core.cmp.PartialEq
+  instr.TwoRegImmOp instr.TwoRegImmOp := {
+  eq := instr.TwoRegImmOp.Insts.CoreCmpPartialEqTwoRegImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::TwoRegImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 454:33-454:35 -/
+@[reducible]
+impl_def instr.TwoRegImmOp.Insts.CoreCmpEq : core.cmp.Eq instr.TwoRegImmOp := {
+  partialEqInst := instr.TwoRegImmOp.Insts.CoreCmpPartialEqTwoRegImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.TwoRegImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::two_reg_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 545:0-591:1
+    Visibility: public -/
+def instr.two_reg_imm_op_of
+  (op : Std.U8) : Result (Option instr.TwoRegImmOp) := do
+  match op with
+  | 120#uscalar => ok (some instr.TwoRegImmOp.StoreIndU8)
+  | 121#uscalar => ok (some instr.TwoRegImmOp.StoreIndU16)
+  | 122#uscalar => ok (some instr.TwoRegImmOp.StoreIndU32)
+  | 123#uscalar => ok (some instr.TwoRegImmOp.StoreIndU64)
+  | 124#uscalar => ok (some instr.TwoRegImmOp.LoadIndU8)
+  | 125#uscalar => ok (some instr.TwoRegImmOp.LoadIndI8)
+  | 126#uscalar => ok (some instr.TwoRegImmOp.LoadIndU16)
+  | 127#uscalar => ok (some instr.TwoRegImmOp.LoadIndI16)
+  | 128#uscalar => ok (some instr.TwoRegImmOp.LoadIndU32)
+  | 129#uscalar => ok (some instr.TwoRegImmOp.LoadIndI32)
+  | 130#uscalar => ok (some instr.TwoRegImmOp.LoadIndU64)
+  | 131#uscalar => ok (some instr.TwoRegImmOp.AddImm32)
+  | 132#uscalar => ok (some instr.TwoRegImmOp.AndImm)
+  | 133#uscalar => ok (some instr.TwoRegImmOp.XorImm)
+  | 134#uscalar => ok (some instr.TwoRegImmOp.OrImm)
+  | 135#uscalar => ok (some instr.TwoRegImmOp.MulImm32)
+  | 136#uscalar => ok (some instr.TwoRegImmOp.SetLtUImm)
+  | 137#uscalar => ok (some instr.TwoRegImmOp.SetLtSImm)
+  | 138#uscalar => ok (some instr.TwoRegImmOp.ShloLImm32)
+  | 139#uscalar => ok (some instr.TwoRegImmOp.ShloRImm32)
+  | 140#uscalar => ok (some instr.TwoRegImmOp.SharRImm32)
+  | 141#uscalar => ok (some instr.TwoRegImmOp.NegAddImm32)
+  | 142#uscalar => ok (some instr.TwoRegImmOp.SetGtUImm)
+  | 143#uscalar => ok (some instr.TwoRegImmOp.SetGtSImm)
+  | 144#uscalar => ok (some instr.TwoRegImmOp.ShloLImmAlt32)
+  | 145#uscalar => ok (some instr.TwoRegImmOp.ShloRImmAlt32)
+  | 146#uscalar => ok (some instr.TwoRegImmOp.SharRImmAlt32)
+  | 147#uscalar => ok (some instr.TwoRegImmOp.CmovIzImm)
+  | 148#uscalar => ok (some instr.TwoRegImmOp.CmovNzImm)
+  | 149#uscalar => ok (some instr.TwoRegImmOp.AddImm64)
+  | 150#uscalar => ok (some instr.TwoRegImmOp.MulImm64)
+  | 151#uscalar => ok (some instr.TwoRegImmOp.ShloLImm64)
+  | 152#uscalar => ok (some instr.TwoRegImmOp.ShloRImm64)
+  | 153#uscalar => ok (some instr.TwoRegImmOp.SharRImm64)
+  | 154#uscalar => ok (some instr.TwoRegImmOp.NegAddImm64)
+  | 155#uscalar => ok (some instr.TwoRegImmOp.ShloLImmAlt64)
+  | 156#uscalar => ok (some instr.TwoRegImmOp.ShloRImmAlt64)
+  | 157#uscalar => ok (some instr.TwoRegImmOp.SharRImmAlt64)
+  | 158#uscalar => ok (some instr.TwoRegImmOp.RotR64Imm)
+  | 159#uscalar => ok (some instr.TwoRegImmOp.RotR64ImmAlt)
+  | 160#uscalar => ok (some instr.TwoRegImmOp.RotR32Imm)
+  | 161#uscalar => ok (some instr.TwoRegImmOp.RotR32ImmAlt)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegOffsetOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:9-594:14
+    Visibility: public -/
+def instr.TwoRegOffsetOp.Insts.CoreCloneClone.clone
+  (self : instr.TwoRegOffsetOp) : Result instr.TwoRegOffsetOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:9-594:14 -/
+@[reducible]
+def instr.TwoRegOffsetOp.Insts.CoreCloneClone : core.clone.Clone
+  instr.TwoRegOffsetOp := {
+  clone := instr.TwoRegOffsetOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::TwoRegOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:16-594:20 -/
+@[reducible]
+def instr.TwoRegOffsetOp.Insts.CoreMarkerCopy : core.marker.Copy
+  instr.TwoRegOffsetOp := {
+  cloneInst := instr.TwoRegOffsetOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::TwoRegOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:22-594:31 -/
+@[reducible]
+def instr.TwoRegOffsetOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.TwoRegOffsetOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegOffsetOp> for jam_pvm::instr::TwoRegOffsetOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:22-594:31
+    Visibility: public -/
+def instr.TwoRegOffsetOp.Insts.CoreCmpPartialEqTwoRegOffsetOp.eq
+  (self : instr.TwoRegOffsetOp) (other : instr.TwoRegOffsetOp) :
+  Result Bool
+  := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegOffsetOp> for jam_pvm::instr::TwoRegOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:22-594:31 -/
+@[reducible]
+def instr.TwoRegOffsetOp.Insts.CoreCmpPartialEqTwoRegOffsetOp :
+  core.cmp.PartialEq instr.TwoRegOffsetOp instr.TwoRegOffsetOp := {
+  eq := instr.TwoRegOffsetOp.Insts.CoreCmpPartialEqTwoRegOffsetOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::TwoRegOffsetOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 594:33-594:35 -/
+@[reducible]
+impl_def instr.TwoRegOffsetOp.Insts.CoreCmpEq : core.cmp.Eq
+  instr.TwoRegOffsetOp := {
+  partialEqInst := instr.TwoRegOffsetOp.Insts.CoreCmpPartialEqTwoRegOffsetOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.TwoRegOffsetOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::two_reg_offset_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 613:0-623:1
+    Visibility: public -/
+def instr.two_reg_offset_op_of
+  (op : Std.U8) : Result (Option instr.TwoRegOffsetOp) := do
+  match op with
+  | 170#uscalar => ok (some instr.TwoRegOffsetOp.BranchEq)
+  | 171#uscalar => ok (some instr.TwoRegOffsetOp.BranchNe)
+  | 172#uscalar => ok (some instr.TwoRegOffsetOp.BranchLtU)
+  | 173#uscalar => ok (some instr.TwoRegOffsetOp.BranchLtS)
+  | 174#uscalar => ok (some instr.TwoRegOffsetOp.BranchGeU)
+  | 175#uscalar => ok (some instr.TwoRegOffsetOp.BranchGeS)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegTwoImmOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:9-626:14
+    Visibility: public -/
+def instr.TwoRegTwoImmOp.Insts.CoreCloneClone.clone
+  (self : instr.TwoRegTwoImmOp) : Result instr.TwoRegTwoImmOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::TwoRegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:9-626:14 -/
+@[reducible]
+def instr.TwoRegTwoImmOp.Insts.CoreCloneClone : core.clone.Clone
+  instr.TwoRegTwoImmOp := {
+  clone := instr.TwoRegTwoImmOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::TwoRegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:16-626:20 -/
+@[reducible]
+def instr.TwoRegTwoImmOp.Insts.CoreMarkerCopy : core.marker.Copy
+  instr.TwoRegTwoImmOp := {
+  cloneInst := instr.TwoRegTwoImmOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::TwoRegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:22-626:31 -/
+@[reducible]
+def instr.TwoRegTwoImmOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.TwoRegTwoImmOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegTwoImmOp> for jam_pvm::instr::TwoRegTwoImmOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:22-626:31
+    Visibility: public -/
+def instr.TwoRegTwoImmOp.Insts.CoreCmpPartialEqTwoRegTwoImmOp.eq
+  (self : instr.TwoRegTwoImmOp) (other : instr.TwoRegTwoImmOp) :
+  Result Bool
+  := do
+  ok true
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::TwoRegTwoImmOp> for jam_pvm::instr::TwoRegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:22-626:31 -/
+@[reducible]
+def instr.TwoRegTwoImmOp.Insts.CoreCmpPartialEqTwoRegTwoImmOp :
+  core.cmp.PartialEq instr.TwoRegTwoImmOp instr.TwoRegTwoImmOp := {
+  eq := instr.TwoRegTwoImmOp.Insts.CoreCmpPartialEqTwoRegTwoImmOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::TwoRegTwoImmOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 626:33-626:35 -/
+@[reducible]
+impl_def instr.TwoRegTwoImmOp.Insts.CoreCmpEq : core.cmp.Eq
+  instr.TwoRegTwoImmOp := {
+  partialEqInst := instr.TwoRegTwoImmOp.Insts.CoreCmpPartialEqTwoRegTwoImmOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.TwoRegTwoImmOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::two_reg_two_imm_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 635:0-640:1
+    Visibility: public -/
+def instr.two_reg_two_imm_op_of
+  (op : Std.U8) : Result (Option instr.TwoRegTwoImmOp) := do
+  match op with
+  | 180#uscalar => ok (some instr.TwoRegTwoImmOp.LoadImmJumpInd)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ThreeRegOp}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:9-643:14
+    Visibility: public -/
+def instr.ThreeRegOp.Insts.CoreCloneClone.clone
+  (self : instr.ThreeRegOp) : Result instr.ThreeRegOp := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ThreeRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:9-643:14 -/
+@[reducible]
+def instr.ThreeRegOp.Insts.CoreCloneClone : core.clone.Clone instr.ThreeRegOp
+  := {
+  clone := instr.ThreeRegOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::ThreeRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:16-643:20 -/
+@[reducible]
+def instr.ThreeRegOp.Insts.CoreMarkerCopy : core.marker.Copy instr.ThreeRegOp
+  := {
+  cloneInst := instr.ThreeRegOp.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::ThreeRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:22-643:31 -/
+@[reducible]
+def instr.ThreeRegOp.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.ThreeRegOp := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::ThreeRegOp> for jam_pvm::instr::ThreeRegOp}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:22-643:31
+    Visibility: public -/
+def instr.ThreeRegOp.Insts.CoreCmpPartialEqThreeRegOp.eq
+  (self : instr.ThreeRegOp) (other : instr.ThreeRegOp) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::ThreeRegOp> for jam_pvm::instr::ThreeRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:22-643:31 -/
+@[reducible]
+def instr.ThreeRegOp.Insts.CoreCmpPartialEqThreeRegOp : core.cmp.PartialEq
+  instr.ThreeRegOp instr.ThreeRegOp := {
+  eq := instr.ThreeRegOp.Insts.CoreCmpPartialEqThreeRegOp.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::ThreeRegOp}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 643:33-643:35 -/
+@[reducible]
+impl_def instr.ThreeRegOp.Insts.CoreCmpEq : core.cmp.Eq instr.ThreeRegOp := {
+  partialEqInst := instr.ThreeRegOp.Insts.CoreCmpPartialEqThreeRegOp
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.ThreeRegOp.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::three_reg_op_of]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 732:0-777:1
+    Visibility: public -/
+def instr.three_reg_op_of
+  (op : Std.U8) : Result (Option instr.ThreeRegOp) := do
+  match op with
+  | 190#uscalar => ok (some instr.ThreeRegOp.Add32)
+  | 191#uscalar => ok (some instr.ThreeRegOp.Sub32)
+  | 192#uscalar => ok (some instr.ThreeRegOp.Mul32)
+  | 193#uscalar => ok (some instr.ThreeRegOp.DivU32)
+  | 194#uscalar => ok (some instr.ThreeRegOp.DivS32)
+  | 195#uscalar => ok (some instr.ThreeRegOp.RemU32)
+  | 196#uscalar => ok (some instr.ThreeRegOp.RemS32)
+  | 197#uscalar => ok (some instr.ThreeRegOp.ShloL32)
+  | 198#uscalar => ok (some instr.ThreeRegOp.ShloR32)
+  | 199#uscalar => ok (some instr.ThreeRegOp.SharR32)
+  | 200#uscalar => ok (some instr.ThreeRegOp.Add64)
+  | 201#uscalar => ok (some instr.ThreeRegOp.Sub64)
+  | 202#uscalar => ok (some instr.ThreeRegOp.Mul64)
+  | 203#uscalar => ok (some instr.ThreeRegOp.DivU64)
+  | 204#uscalar => ok (some instr.ThreeRegOp.DivS64)
+  | 205#uscalar => ok (some instr.ThreeRegOp.RemU64)
+  | 206#uscalar => ok (some instr.ThreeRegOp.RemS64)
+  | 207#uscalar => ok (some instr.ThreeRegOp.ShloL64)
+  | 208#uscalar => ok (some instr.ThreeRegOp.ShloR64)
+  | 209#uscalar => ok (some instr.ThreeRegOp.SharR64)
+  | 210#uscalar => ok (some instr.ThreeRegOp.And)
+  | 211#uscalar => ok (some instr.ThreeRegOp.Xor)
+  | 212#uscalar => ok (some instr.ThreeRegOp.Or)
+  | 213#uscalar => ok (some instr.ThreeRegOp.MulUpperSS)
+  | 214#uscalar => ok (some instr.ThreeRegOp.MulUpperUU)
+  | 215#uscalar => ok (some instr.ThreeRegOp.MulUpperSU)
+  | 216#uscalar => ok (some instr.ThreeRegOp.SetLtU)
+  | 217#uscalar => ok (some instr.ThreeRegOp.SetLtS)
+  | 218#uscalar => ok (some instr.ThreeRegOp.CmovIz)
+  | 219#uscalar => ok (some instr.ThreeRegOp.CmovNz)
+  | 220#uscalar => ok (some instr.ThreeRegOp.RotL64)
+  | 221#uscalar => ok (some instr.ThreeRegOp.RotL32)
+  | 222#uscalar => ok (some instr.ThreeRegOp.RotR64)
+  | 223#uscalar => ok (some instr.ThreeRegOp.RotR32)
+  | 224#uscalar => ok (some instr.ThreeRegOp.AndInv)
+  | 225#uscalar => ok (some instr.ThreeRegOp.OrInv)
+  | 226#uscalar => ok (some instr.ThreeRegOp.Xnor)
+  | 227#uscalar => ok (some instr.ThreeRegOp.Max)
+  | 228#uscalar => ok (some instr.ThreeRegOp.MaxU)
+  | 229#uscalar => ok (some instr.ThreeRegOp.Min)
+  | 230#uscalar => ok (some instr.ThreeRegOp.MinU)
+  | _ => ok none
+
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::Instr}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:9-787:14
+    Visibility: public -/
+def instr.Instr.Insts.CoreCloneClone.clone
+  (self : instr.Instr) : Result instr.Instr := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::Instr}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:9-787:14 -/
+@[reducible]
+def instr.Instr.Insts.CoreCloneClone : core.clone.Clone instr.Instr := {
+  clone := instr.Instr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::Instr}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:16-787:20 -/
+@[reducible]
+def instr.Instr.Insts.CoreMarkerCopy : core.marker.Copy instr.Instr := {
+  cloneInst := instr.Instr.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::Instr}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:22-787:31 -/
+@[reducible]
+def instr.Instr.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.Instr := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::Instr> for jam_pvm::instr::Instr}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:22-787:31
+    Visibility: public -/
+def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
+  (self : instr.Instr) (other : instr.Instr) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | instr.Instr.NoArgs __self_0 =>
+      match other with
+      | instr.Instr.NoArgs __arg1_0 =>
+        instr.NoArgsOp.Insts.CoreCmpPartialEqNoArgsOp.eq __self_0 __arg1_0
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.OneImm __self_0 __self_1 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm __arg1_0 __arg1_1 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
+        if b
+        then instr.OneImmOp.Insts.CoreCmpPartialEqOneImmOp.eq __self_0 __arg1_0
+        else ok false
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.RegExtImm __self_0 __self_1 __self_2 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm __arg1_0 __arg1_1 __arg1_2 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_2 __arg1_2)
+        if b
+        then
+          let b1 ←
+            instr.RegExtImmOp.Insts.CoreCmpPartialEqRegExtImmOp.eq __self_0
+              __arg1_0
+          if b1
+          then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          else ok false
+        else ok false
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.TwoImm __self_0 __self_1 __self_2 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm __arg1_0 __arg1_1 __arg1_2 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_1 __arg1_1)
+        if b
+        then
+          let b1 ← lift (core.cmp.impls.PartialEqU64.eq __self_2 __arg1_2)
+          if b1
+          then
+            instr.TwoImmOp.Insts.CoreCmpPartialEqTwoImmOp.eq __self_0 __arg1_0
+          else ok false
+        else ok false
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.OneOffset __self_0 __self_1 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset __arg1_0 __arg1_1 =>
+        let b ← lift (core.cmp.impls.PartialEqI128.eq __self_1 __arg1_1)
+        if b
+        then
+          instr.OneOffsetOp.Insts.CoreCmpPartialEqOneOffsetOp.eq __self_0
+            __arg1_0
+        else ok false
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.RegImm __self_0 __self_1 __self_2 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm __arg1_0 __arg1_1 __arg1_2 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_2 __arg1_2)
+        if b
+        then
+          let b1 ←
+            instr.RegImmOp.Insts.CoreCmpPartialEqRegImmOp.eq __self_0 __arg1_0
+          if b1
+          then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          else ok false
+        else ok false
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.RegTwoImm __self_0 __self_1 __self_2 __self_3 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm __arg1_0 __arg1_1 __arg1_2 __arg1_3 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_2 __arg1_2)
+        if b
+        then
+          let b1 ← lift (core.cmp.impls.PartialEqU64.eq __self_3 __arg1_3)
+          if b1
+          then
+            let b2 ←
+              instr.RegTwoImmOp.Insts.CoreCmpPartialEqRegTwoImmOp.eq __self_0
+                __arg1_0
+            if b2
+            then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            else ok false
+          else ok false
+        else ok false
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.RegImmOffset __self_0 __self_1 __self_2 __self_3 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset __arg1_0 __arg1_1 __arg1_2 __arg1_3 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_2 __arg1_2)
+        if b
+        then
+          let b1 ← lift (core.cmp.impls.PartialEqI128.eq __self_3 __arg1_3)
+          if b1
+          then
+            let b2 ←
+              instr.RegImmOffsetOp.Insts.CoreCmpPartialEqRegImmOffsetOp.eq
+                __self_0 __arg1_0
+            if b2
+            then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            else ok false
+          else ok false
+        else ok false
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.TwoReg __self_0 __self_1 __self_2 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg __arg1_0 __arg1_1 __arg1_2 =>
+        let b ←
+          instr.TwoRegOp.Insts.CoreCmpPartialEqTwoRegOp.eq __self_0 __arg1_0
+        if b
+        then
+          let b1 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          if b1
+          then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+          else ok false
+        else ok false
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.TwoRegImm __self_0 __self_1 __self_2 __self_3 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm __arg1_0 __arg1_1 __arg1_2 __arg1_3 =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_3 __arg1_3)
+        if b
+        then
+          let b1 ←
+            instr.TwoRegImmOp.Insts.CoreCmpPartialEqTwoRegImmOp.eq __self_0
+              __arg1_0
+          if b1
+          then
+            let b2 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            if b2
+            then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+            else ok false
+          else ok false
+        else ok false
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.TwoRegOffset __self_0 __self_1 __self_2 __self_3 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset __arg1_0 __arg1_1 __arg1_2 __arg1_3 =>
+        let b ← lift (core.cmp.impls.PartialEqI128.eq __self_3 __arg1_3)
+        if b
+        then
+          let b1 ←
+            instr.TwoRegOffsetOp.Insts.CoreCmpPartialEqTwoRegOffsetOp.eq
+              __self_0 __arg1_0
+          if b1
+          then
+            let b2 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            if b2
+            then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+            else ok false
+          else ok false
+        else ok false
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.TwoRegTwoImm __self_0 __self_1 __self_2 __self_3 __self_4 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm __arg1_0 __arg1_1 __arg1_2 __arg1_3 __arg1_4
+        =>
+        let b ← lift (core.cmp.impls.PartialEqU64.eq __self_3 __arg1_3)
+        if b
+        then
+          let b1 ← lift (core.cmp.impls.PartialEqU64.eq __self_4 __arg1_4)
+          if b1
+          then
+            let b2 ←
+              instr.TwoRegTwoImmOp.Insts.CoreCmpPartialEqTwoRegTwoImmOp.eq
+                __self_0 __arg1_0
+            if b2
+            then
+              let b3 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+              if b3
+              then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      | instr.Instr.ThreeReg _ _ _ _ => fail panic
+    | instr.Instr.ThreeReg __self_0 __self_1 __self_2 __self_3 =>
+      match other with
+      | instr.Instr.NoArgs _ => fail panic
+      | instr.Instr.OneImm _ _ => fail panic
+      | instr.Instr.RegExtImm _ _ _ => fail panic
+      | instr.Instr.TwoImm _ _ _ => fail panic
+      | instr.Instr.OneOffset _ _ => fail panic
+      | instr.Instr.RegImm _ _ _ => fail panic
+      | instr.Instr.RegTwoImm _ _ _ _ => fail panic
+      | instr.Instr.RegImmOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoReg _ _ _ => fail panic
+      | instr.Instr.TwoRegImm _ _ _ _ => fail panic
+      | instr.Instr.TwoRegOffset _ _ _ _ => fail panic
+      | instr.Instr.TwoRegTwoImm _ _ _ _ _ => fail panic
+      | instr.Instr.ThreeReg __arg1_0 __arg1_1 __arg1_2 __arg1_3 =>
+        let b ←
+          instr.ThreeRegOp.Insts.CoreCmpPartialEqThreeRegOp.eq __self_0
+            __arg1_0
+        if b
+        then
+          let b1 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          if b1
+          then
+            let b2 ← lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+            if b2
+            then lift (core.cmp.impls.PartialEqU8.eq __self_3 __arg1_3)
+            else ok false
+          else ok false
+        else ok false
+  else ok false
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::Instr> for jam_pvm::instr::Instr}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:22-787:31 -/
+@[reducible]
+def instr.Instr.Insts.CoreCmpPartialEqInstr : core.cmp.PartialEq instr.Instr
+  instr.Instr := {
+  eq := instr.Instr.Insts.CoreCmpPartialEqInstr.eq
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::Instr}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:33-787:35
+    Visibility: public -/
+def instr.Instr.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : instr.Instr) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::Instr}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 787:33-787:35 -/
+@[reducible]
+def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
+  partialEqInst := instr.Instr.Insts.CoreCmpPartialEqInstr
+  assert_fields_are_eq := instr.Instr.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [jam_pvm::instr::reg_idx]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 820:0-826:1
+    Visibility: public -/
+def instr.reg_idx (x : Std.U8) : Result Std.U8 := do
+  if x < 12#u8
+  then ok x
+  else ok 12#u8
+
+/-- [jam_pvm::instr::sub_sat]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 831:0-837:1 -/
+def instr.sub_sat (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  if a >= b
+  then a - b
+  else ok 0#usize
+
+/-- [jam_pvm::instr::min4]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 840:0-846:1 -/
+def instr.min4 (x : Std.Usize) : Result Std.Usize := do
+  if x < 4#usize
+  then ok x
+  else ok 4#usize
+
+/-- [jam_pvm::zeta]:
+    Source: 'crates/jam-pvm/src/lib.rs', lines 37:0-43:1
+    Visibility: public -/
+def zeta
+  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) : Result Std.U8 := do
+  let i1 := Slice.len code
+  if i < i1
+  then
+    let i2 := Slice.len code
+    let i3 ← i2 - i
+    if off < i3
+    then let i4 ← i + off
+         Slice.index_usize code i4
+    else ok 0#u8
+  else ok 0#u8
+
+/-- [jam_pvm::read_le]: loop 0:
+    Source: 'crates/jam-pvm/src/lib.rs', lines 78:4-81:5
+    Visibility: public -/
+@[rust_loop]
+def read_le_loop
+  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (acc : Std.U64)
+  (k : Std.Usize) :
+  Result Std.U64
+  := do
+  if k > 0#usize
+  then
+    let k1 ← k - 1#usize
+    let i1 ← acc * 256#u64
+    let i2 ← off + k1
+    let i3 ← zeta code i i2
+    let i4 ← lift (UScalar.cast .U64 i3)
+    let acc1 ← i1 + i4
+    read_le_loop code i off acc1 k1
+  else ok acc
+partial_fixpoint
+
+/-- [jam_pvm::read_le]:
+    Source: 'crates/jam-pvm/src/lib.rs', lines 75:0-83:1
+    Visibility: public -/
+@[reducible]
+def read_le
+  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (n : Std.Usize) :
+  Result Std.U64
+  := do
+  read_le_loop code i off 0#u64 n
+
+/-- [jam_pvm::instr::offset_at]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 852:0-864:1
+    Visibility: public -/
+def instr.offset_at
+  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (n : Std.Usize) :
+  Result Std.I128
+  := do
+  let a ← read_le code i off n
+  let base ← lift (UScalar.hcast .I128 i)
+  if n = 0#usize
+  then ok base
+  else
+    let i1 ← 8#usize * n
+    let i2 ← i1 - 1#usize
+    let half ← 1#u64 <<< i2
+    if a < half
+    then let i3 ← lift (UScalar.hcast .I128 a)
+         base + i3
+    else
+      let i3 ← lift (UScalar.hcast .I128 a)
+      let i4 ← base + i3
+      let i5 ← lift (UScalar.hcast .I128 half)
+      let i6 ← 2#i128 * i5
+      i4 - i6
+
 /-- [jam_pvm::sext]:
     Source: 'crates/jam-pvm/src/lib.rs', lines 17:0-31:1
     Visibility: public -/
@@ -41,21 +1689,15 @@ def sext (n : Std.Usize) (x : Std.U64) : Result Std.U64 := do
            let i3 ← i2 + 1#u64
            m + i3
 
-/-- [jam_pvm::zeta]:
-    Source: 'crates/jam-pvm/src/lib.rs', lines 37:0-43:1
+/-- [jam_pvm::imm_at]:
+    Source: 'crates/jam-pvm/src/lib.rs', lines 88:0-90:1
     Visibility: public -/
-def zeta
-  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) : Result Std.U8 := do
-  let i1 := Slice.len code
-  if i < i1
-  then
-    let i2 := Slice.len code
-    let i3 ← i2 - i
-    if off < i3
-    then let i4 ← i + off
-         Slice.index_usize code i4
-    else ok 0#u8
-  else ok 0#u8
+def imm_at
+  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (n : Std.Usize) :
+  Result Std.U64
+  := do
+  let i1 ← read_le code i off n
+  sext n i1
 
 /-- [jam_pvm::mask_ext]:
     Source: 'crates/jam-pvm/src/lib.rs', lines 49:0-55:1
@@ -96,45 +1738,154 @@ partial_fixpoint
 def skip (mask : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
   skip_loop mask i 0#usize
 
-/-- [jam_pvm::read_le]: loop 0:
-    Source: 'crates/jam-pvm/src/lib.rs', lines 78:4-81:5
+/-- [jam_pvm::instr::decode]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 870:0-981:1
     Visibility: public -/
-@[rust_loop]
-def read_le_loop
-  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (acc : Std.U64)
-  (k : Std.Usize) :
-  Result Std.U64
+def instr.decode
+  (code : Slice Std.U8) (mask : Slice Bool) (i : Std.Usize) :
+  Result (Option instr.Instr)
   := do
-  if k > 0#usize
-  then
-    let k1 ← k - 1#usize
-    let i1 ← acc * 256#u64
-    let i2 ← off + k1
-    let i3 ← zeta code i i2
-    let i4 ← lift (UScalar.cast .U64 i3)
-    let acc1 ← i1 + i4
-    read_le_loop code i off acc1 k1
-  else ok acc
-partial_fixpoint
-
-/-- [jam_pvm::read_le]:
-    Source: 'crates/jam-pvm/src/lib.rs', lines 75:0-83:1
-    Visibility: public -/
-@[reducible]
-def read_le
-  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (n : Std.Usize) :
-  Result Std.U64
-  := do
-  read_le_loop code i off 0#u64 n
-
-/-- [jam_pvm::imm_at]:
-    Source: 'crates/jam-pvm/src/lib.rs', lines 88:0-90:1
-    Visibility: public -/
-def imm_at
-  (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (n : Std.Usize) :
-  Result Std.U64
-  := do
-  let i1 ← read_le code i off n
-  sext n i1
+  let op ← zeta code i 0#usize
+  let l ← skip mask i
+  let b1 ← zeta code i 1#usize
+  let i1 ← b1 % 16#u8
+  let lo ← instr.reg_idx i1
+  let i2 ← b1 / 16#u8
+  let hi ← instr.reg_idx i2
+  let o ← instr.format_of op
+  match o with
+  | none => ok none
+  | some af =>
+    match af with
+    | instr.ArgFormat.NoArgs =>
+      let o1 ← instr.no_args_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 => ok (some (instr.Instr.NoArgs o2))
+    | instr.ArgFormat.OneImm =>
+      let o1 ← instr.one_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← instr.min4 l
+        let i4 ← imm_at code i 1#usize i3
+        ok (some (instr.Instr.OneImm o2 i4))
+    | instr.ArgFormat.RegExtImm =>
+      let o1 ← instr.reg_ext_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← read_le code i 2#usize 8#usize
+        ok (some (instr.Instr.RegExtImm o2 lo i3))
+    | instr.ArgFormat.TwoImm =>
+      let o1 ← instr.two_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← b1 % 8#u8
+        let i4 ← lift (UScalar.cast .Usize i3)
+        let lx ← instr.min4 i4
+        let i5 ← instr.sub_sat l lx
+        let i6 ← instr.sub_sat i5 1#usize
+        let ly ← instr.min4 i6
+        let i7 ← imm_at code i 2#usize lx
+        let i8 ← 2#usize + lx
+        let i9 ← imm_at code i i8 ly
+        ok (some (instr.Instr.TwoImm o2 i7 i9))
+    | instr.ArgFormat.OneOffset =>
+      let o1 ← instr.one_offset_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← instr.min4 l
+        let i4 ← instr.offset_at code i 1#usize i3
+        ok (some (instr.Instr.OneOffset o2 i4))
+    | instr.ArgFormat.RegImm =>
+      let o1 ← instr.reg_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← instr.sub_sat l 1#usize
+        let i4 ← instr.min4 i3
+        let i5 ← imm_at code i 2#usize i4
+        ok (some (instr.Instr.RegImm o2 lo i5))
+    | instr.ArgFormat.RegTwoImm =>
+      let o1 ← instr.reg_two_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← i2 % 8#u8
+        let i4 ← lift (UScalar.cast .Usize i3)
+        let lx ← instr.min4 i4
+        let i5 ← instr.sub_sat l lx
+        let i6 ← instr.sub_sat i5 1#usize
+        let ly ← instr.min4 i6
+        let i7 ← imm_at code i 2#usize lx
+        let i8 ← 2#usize + lx
+        let i9 ← imm_at code i i8 ly
+        ok (some (instr.Instr.RegTwoImm o2 lo i7 i9))
+    | instr.ArgFormat.RegImmOffset =>
+      let o1 ← instr.reg_imm_offset_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← i2 % 8#u8
+        let i4 ← lift (UScalar.cast .Usize i3)
+        let lx ← instr.min4 i4
+        let i5 ← instr.sub_sat l lx
+        let i6 ← instr.sub_sat i5 1#usize
+        let ly ← instr.min4 i6
+        let i7 ← imm_at code i 2#usize lx
+        let i8 ← 2#usize + lx
+        let i9 ← instr.offset_at code i i8 ly
+        ok (some (instr.Instr.RegImmOffset o2 lo i7 i9))
+    | instr.ArgFormat.TwoReg =>
+      let o1 ← instr.two_reg_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 => ok (some (instr.Instr.TwoReg o2 lo hi))
+    | instr.ArgFormat.TwoRegImm =>
+      let o1 ← instr.two_reg_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← instr.sub_sat l 1#usize
+        let i4 ← instr.min4 i3
+        let i5 ← imm_at code i 2#usize i4
+        ok (some (instr.Instr.TwoRegImm o2 lo hi i5))
+    | instr.ArgFormat.TwoRegOffset =>
+      let o1 ← instr.two_reg_offset_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← instr.sub_sat l 1#usize
+        let i4 ← instr.min4 i3
+        let i5 ← instr.offset_at code i 2#usize i4
+        ok (some (instr.Instr.TwoRegOffset o2 lo hi i5))
+    | instr.ArgFormat.TwoRegTwoImm =>
+      let o1 ← instr.two_reg_two_imm_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← zeta code i 2#usize
+        let i4 ← i3 % 8#u8
+        let i5 ← lift (UScalar.cast .Usize i4)
+        let lx ← instr.min4 i5
+        let i6 ← instr.sub_sat l lx
+        let i7 ← instr.sub_sat i6 2#usize
+        let ly ← instr.min4 i7
+        let i8 ← imm_at code i 3#usize lx
+        let i9 ← 3#usize + lx
+        let i10 ← imm_at code i i9 ly
+        ok (some (instr.Instr.TwoRegTwoImm o2 lo hi i8 i10))
+    | instr.ArgFormat.ThreeReg =>
+      let o1 ← instr.three_reg_op_of op
+      match o1 with
+      | none => ok none
+      | some o2 =>
+        let i3 ← zeta code i 2#usize
+        let i4 ← i3 % 16#u8
+        let i5 ← instr.reg_idx i4
+        ok (some (instr.Instr.ThreeReg o2 lo hi i5))
 
 end jam_pvm
