@@ -1,0 +1,14 @@
+Accept an existentially quantified register type (e.g. a `range` synonym whose bound
+is a configuration constant) when naming register-type fields. sail-riscv master's
+`register written_trigger_index : option((trigger_index, tdata))` (Sdtrig) otherwise
+fails with "Unsupported register type". Only the generated field name is affected.
+--- a/src/lib/state.ml
++++ b/src/lib/state.ml
+@@ -123,6 +123,7 @@ let rec id_of_regtyp builtins (Typ_aux (t, l) as typ) =
+       else append_id id (String.concat "_" ("" :: List.map name_arg args))
+   | Typ_tuple typs ->
+       mk_id (String.concat "_" ("tuple_" :: List.map (fun typ -> string_of_id (id_of_regtyp builtins typ)) typs))
++  | Typ_exist (_, _, t') -> id_of_regtyp builtins t'
+   | _ -> raise (Reporting.err_typ l ("Unsupported register type " ^ string_of_typ typ))
+ 
+ let regstate_field typ = append_id (id_of_regtyp IdSet.empty typ) "_reg"
