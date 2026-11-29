@@ -54,6 +54,23 @@ def csel (d n m : BitVec 5) (cond : BitVec 4) : ArmInst :=
     { sf := 1#1, op := 0#1, S := 0#1, Rm := m, cond := cond, op2 := 0#2, Rn := n, Rd := d })
 
 
+/-- `UDIV`/`SDIV Xd, Xn, Xm` (64-bit): opcode 000010 / 000011. -/
+def divOpcode (sgn : Bool) : BitVec 6 := if sgn then 0b000011#6 else 0b000010#6
+
+def divReg (sgn : Bool) (d n m : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_two_source
+    { sf := 1#1, S := 0#1, Rm := m, opcode := divOpcode sgn, Rn := n, Rd := d })
+
+/-- `MSUB Xd, Xn, Xm, Xa` (64-bit): `Xa − Xn·Xm`. -/
+def msub (d n m a : BitVec 5) : ArmInst :=
+  .DPR (.Data_processing_three_source
+    { sf := 1#1, op54 := 0#2, op31 := 0#3, Rm := m, o0 := 1#1, Ra := a, Rn := n, Rd := d })
+
+/-- `CSINV Xd, Xn, Xm, cond` (64-bit). -/
+def csinv (d n m : BitVec 5) (cond : BitVec 4) : ArmInst :=
+  .DPR (.Conditional_select
+    { sf := 1#1, op := 1#1, S := 0#1, Rm := m, cond := cond, op2 := 0#2, Rn := n, Rd := d })
+
 /-! ## Register-writing steps -/
 
 theorem exec_subReg (s : ArmState) (d n m : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
@@ -161,6 +178,66 @@ theorem rotateRight_neg (x y : BitVec 64) :
     · rw [if_pos (by omega), if_pos h1]
     · rw [if_neg (by omega), if_neg h1]
       rw [show 64 - (64 - n) = n by omega]
+
+/-! ## Division -/
+
+theorem exec_divReg (s : ArmState) (sgn : Bool) (d n m : BitVec 5) (hd : d ≠ 31#5)
+    (hn : n ≠ 31#5) (hm : m ≠ 31#5) :
+    RegWrite s (exec_inst (divReg sgn d n m) s) d
+      (if sgn then (read_gpr 64 n s).sdiv (read_gpr 64 m s)
+       else (read_gpr 64 n s).udiv (read_gpr 64 m s)) := by
+  have : exec_inst (divReg sgn d n m) s = write_pc (read_pc (write_gpr 64 d
+      (if sgn then (read_gpr 64 n s).sdiv (read_gpr 64 m s)
+       else (read_gpr 64 n s).udiv (read_gpr 64 m s)) s) + 4#64) (write_gpr 64 d
+      (if sgn then (read_gpr 64 n s).sdiv (read_gpr 64 m s)
+       else (read_gpr 64 n s).udiv (read_gpr 64 m s)) s) := by
+    cases sgn <;>
+    simp [divReg, divOpcode, exec_inst, DPR.exec_data_processing_two_source, DPR.exec_data_processing_div,
+      read_gpr_zr, write_gpr_zr, hd, hn, hm]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_msub (s : ArmState) (d n m a : BitVec 5) (hd : d ≠ 31#5) (hn : n ≠ 31#5)
+    (hm : m ≠ 31#5) (ha : a ≠ 31#5) :
+    RegWrite s (exec_inst (msub d n m a) s) d
+      (read_gpr 64 a s - read_gpr 64 n s * read_gpr 64 m s) := by
+  have : exec_inst (msub d n m a) s = write_pc (read_pc (write_gpr 64 d
+      (read_gpr 64 a s - read_gpr 64 n s * read_gpr 64 m s) s) + 4#64)
+      (write_gpr 64 d (read_gpr 64 a s - read_gpr 64 n s * read_gpr 64 m s) s) := by
+    simp [msub, exec_inst, DPR.exec_data_processing_three_source, DPR.exec_data_processing_msub,
+      read_gpr_zr, write_gpr_zr, hd, hn, hm, ha]
+  rw [this]; exact regWrite_gpr_pc _ _ _
+
+theorem exec_csinv (s : ArmState) (d n m : BitVec 5) (cond : BitVec 4) (hd : d ≠ 31#5) :
+    RegWrite s (exec_inst (csinv d n m cond) s) d
+      (if ConditionHolds cond s then read_gpr_zr 64 n s else ~~~read_gpr_zr 64 m s) := by
+  have : exec_inst (csinv d n m cond) s = write_gpr 64 d
+      (if ConditionHolds cond s then read_gpr_zr 64 n s else ~~~read_gpr_zr 64 m s)
+      (write_pc (read_pc s + 4#64) s) := by
+    simp only [csinv, exec_inst, DPR.exec_conditional_select]
+    simp [write_gpr_zr, hd, BitVec.lsb]
+    rfl
+  rw [this]; exact regWrite_regStep _ _ _
+
+theorem sub_udiv_mul (a b : BitVec 64) : a - a / b * b = a % b := by
+  apply BitVec.eq_of_toNat_eq
+  have ha := a.isLt; have hb := b.isLt
+  have hle : a.toNat / b.toNat * b.toNat ≤ a.toNat := Nat.div_mul_le_self _ _
+  rw [BitVec.toNat_sub, BitVec.toNat_mul, BitVec.toNat_udiv, BitVec.toNat_umod,
+    Nat.mod_eq_of_lt (show a.toNat / b.toNat * b.toNat < 2 ^ 64 by omega)]
+  have := Nat.div_add_mod a.toNat b.toNat
+  rw [Nat.mul_comm] at this
+  omega
+
+theorem sub_sdiv_mul (a b : BitVec 64) : a - a.sdiv b * b = a.srem b := by
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_sub, BitVec.toInt_mul, BitVec.toInt_sdiv, BitVec.toInt_srem]
+  rw [Int.sub_bmod_bmod,
+    ← Int.sub_bmod_bmod (x := a.toInt) (y := (a.toInt.tdiv b.toInt).bmod (2 ^ 64) * b.toInt),
+    Int.bmod_mul_bmod, Int.sub_bmod_bmod]
+  have hq := Int.tmod_add_tdiv_mul a.toInt b.toInt
+  rw [show a.toInt - a.toInt.tdiv b.toInt * b.toInt = a.toInt.tmod b.toInt by omega,
+    ← BitVec.toInt_srem]
+  exact BitVec.toInt_bmod_cancel _
 
 /-! ## 32-bit forms and sign extension -/
 
