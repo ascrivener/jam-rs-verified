@@ -136,6 +136,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-safrole"
+version = "0.0.0"
+dependencies = [
+ "blake2",
+ "jam-codec",
+ "jam-shuffle",
+]
+
+[[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [

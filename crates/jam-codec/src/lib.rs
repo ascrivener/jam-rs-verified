@@ -637,6 +637,41 @@ impl Encode for AvailAssignment {
 }
 
 
+/// A ticket $(y, e)$ (GP eq. `ticket`): the identifier and the entry index.
+#[derive(Clone, Copy)]
+pub struct Ticket {
+    /// $y$, the identifier.
+    pub id: Hash,
+    /// $e$, the entry index.
+    pub attempt: u8,
+}
+
+/// An entry of the tickets extrinsic $\mathbf{E}_T$ (GP eq. `ticketsextrinsic`): the entry index and
+/// the Bandersnatch ring proof.
+pub struct TicketProof {
+    /// $e$, the entry index.
+    pub attempt: u8,
+    /// $p$, the ring VRF proof.
+    pub proof: [u8; 784],
+}
+
+/// One validator's keys in the epoch marker: Bandersnatch and Ed25519.
+#[derive(Clone, Copy)]
+pub struct EpochKeys {
+    pub bandersnatch: Hash,
+    pub ed25519: Hash,
+}
+
+/// The epoch marker $\mathbf{H}_E$ (GP eq. `epochmarker`): $\eta_0$, $\eta_1$ and the next validators' keys.
+pub struct EpochMark {
+    pub entropy: Hash,
+    pub tickets_entropy: Hash,
+    pub validators: Vec<EpochKeys>,
+}
+
+/// A validator key $k \in \mathbb{K} = \mathbb{B}_{336}$ (GP §6.3).
+pub type ValidatorKey = [u8; 336];
+
 #[cfg(test)]
 mod tests {
     use super::*;
