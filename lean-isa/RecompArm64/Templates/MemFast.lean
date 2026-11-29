@@ -591,4 +591,61 @@ theorem access_step {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) 
     rw [exec_store acc.n hn s _ _ _ (by decide) (by decide) (by decide), hB, hpc, hwriteN]
     exact store_done L hd hn ha han hpc hfix hregs hmem _ (h15 v hk)
 
+/-! ## Block 5: the call to the slow path -/
+
+/-- The call sequence from `here` to `t`: straight up to its last step, then at `t` with
+    X30 = here + 4·len; only X16 and X30 change. -/
+theorem call_block (near : Bool) {s : ArmState} {here t : BitVec 64} (hpc : read_pc s = here)
+    (herr : read_err s = StateError.None) (hasm : AsmAt s here (callCode near here t))
+    (hfit : near = true → bFits (t - here) = true) :
+    let m := (callCode near here t).length
+    Straight s here m (target.isa.run m s) ∧ read_pc (target.isa.run m s) = t ∧
+      read_gpr 64 linkReg (target.isa.run m s) = here + BitVec.ofNat 64 (4 * m) ∧
+      ∀ r, r ≠ X 16 → r ≠ linkReg → read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s := by
+  intro m
+  cases near
+  · -- ADR X30, #24; movConst X16, t; RET X16
+    have hm : m = 6 := rfl
+    have hc : callCode false here t = [adr linkReg (BitVec.ofNat 21 24)] ++
+        (movConst (X 16) t ++ [retReg (X 16)]) := rfl
+    rw [hc] at hasm
+    have hs1 : stepi s = write_pc (read_pc s + 4#64)
+        (write_gpr 64 linkReg (read_pc s + (BitVec.ofNat 21 24).signExtend 64) s) := by
+      rw [step_asm hasm hpc herr]; exact exec_adr s _ _ (by decide)
+    have hF1 : Frame s (stepi s) := hs1 ▸ frame_pc_gpr _ _ _
+    have hpc1 : read_pc (stepi s) = here + 4#64 := by rw [hs1, read_pc_write_pc, hpc]
+    have hasm2 : AsmAt (stepi s) (here + 4#64) (movConst (X 16) t ++ [retReg (X 16)]) := by
+      have := hasm.append_right; simp only [List.length_singleton] at this
+      exact AsmAt.of_frame hF1 this
+    obtain ⟨S, P, K⟩ := goto_long (stepi s) (here + 4#64) t hpc1 (hF1.2.2.trans herr) hasm2
+    have hrun : target.isa.run m s = target.isa.run 5 (stepi s) := by rw [hm]; rfl
+    have S1 : Straight s here 1 (stepi s) :=
+      (Straight.zero hpc).snoc (by simp [hpc]) hF1
+    rw [hrun]
+    refine ⟨?_, P, ?_, fun r h16 h30 => ?_⟩
+    · have := S1.append (show Straight (stepi s) (here + BitVec.ofNat 64 (4 * 1)) 5 _ by simpa using S)
+      rw [hm]; exact this
+    · rw [K _ (by decide), hs1, read_gpr_write_pc, read_gpr_write_gpr, if_pos rfl, hpc, hm]
+      have : (BitVec.ofNat 21 24).signExtend 64 = BitVec.ofNat 64 24 := by decide
+      rw [this]
+    · rw [K r h16, hs1, read_gpr_write_pc, read_gpr_write_gpr, if_neg h30]
+  · -- BL
+    have hm : m = 1 := rfl
+    have hc : callCode true here t = [blImm (bField (t - here))] := rfl
+    rw [hc] at hasm
+    have hfit' : BitVec.signExtend 64 (bField (t - here) ++ 0b00#2) = t - here := by
+      simpa [bFits] using hfit rfl
+    have hs : stepi s = write_pc (read_pc s + (bField (t - here) ++ 0b00#2).signExtend 64)
+        (write_gpr 64 30#5 (read_pc s + 4#64) s) := by
+      rw [step_asm hasm hpc herr]; exact exec_blImm s _
+    rw [hfit', hpc] at hs
+    have hrun : target.isa.run m s = stepi s := by rw [hm]; rfl
+    rw [hrun]
+    refine ⟨?_, ?_, ?_, fun r h16 h30 => ?_⟩
+    · have := (Straight.zero hpc).snoc (by simp [hpc]) (hs ▸ frame_pc_gpr _ _ _)
+      rw [hm]; exact this
+    · rw [hs, read_pc_write_pc, BitVec.add_comm]; exact BitVec.sub_add_cancel t here
+    · rw [hs, read_gpr_write_pc, read_gpr_write_gpr]; simp [linkReg, hm]
+    · rw [hs, read_gpr_write_pc, read_gpr_write_gpr, if_neg (by simpa [linkReg] using h30)]
+
 end Recomp.Arm64.Mem
