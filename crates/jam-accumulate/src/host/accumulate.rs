@@ -660,6 +660,56 @@ pub fn host_new<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: 
     }
 }
 
+/// `new`'s payment: the payer's balance and supervisor balance after paying $a_t$ from one of them,
+/// or `None` (CASH) if that one is short or the two fall below the payer's own $a_t$ (`u128`).
+fn new_pay(sb: u64, ssb: u64, smin: u128, t: u64, from_bal: bool) -> Option<(u64, u64)> {
+    let (bal, sbal) = if from_bal {
+        if sb < t {
+            return None;
+        }
+        (sb - t, ssb)
+    } else {
+        if ssb < t {
+            return None;
+        }
+        (sb, ssb - t)
+    };
+    if (bal as u128 + sbal as u128) < smin {
+        return None;
+    }
+    Some((bal, sbal))
+}
+
+/// The registrar choosing a protected id $i < \mathsf{S}$.
+fn new_reg_pick(x: &Implications, i: u64) -> bool {
+    if x.id == x.state.registrar {
+        i < MIN_PUBLIC
+    } else {
+        false
+    }
+}
+
+/// `new`'s FULL test: the registrar's chosen id is taken.
+fn new_full(x: &Implications, i: u64, reg_pick: bool) -> bool {
+    if reg_pick {
+        id_taken(&x.state.accounts, i)
+    } else {
+        false
+    }
+}
+
+/// `new`'s id $i'$ and next free id $i^*$.
+fn new_ids(x: &Implications, i: u64, reg_pick: bool) -> (u32, u32) {
+    if reg_pick {
+        (i as u32, x.next_free)
+    } else {
+        let start = MIN_PUBLIC
+            + ((x.next_free as u64).saturating_sub(MIN_PUBLIC) + 42) % ((1u64 << 32) - MIN_PUBLIC - (1u64 << 8));
+        let n = x.state.accounts.len() as u64 + 1;
+        (x.next_free, check_id(&x.state.accounts, n, start) as u32)
+    }
+}
+
 /// `new` on $x$ once the 60 octets `e` are read.
 fn new_checked<Hs: Hasher>(x: &mut Implications, s: u64, i: u64, mode: u64, e: &[u8], slot: u32) -> u64 {
     let ch = hash32(e);
@@ -708,35 +758,15 @@ fn new_checked<Hs: Hasher>(x: &mut Implications, s: u64, i: u64, mode: u64, e: &
     } else {
         a.supervisor_balance = t;
     }
-    // CASH: the payer's balance (or supervisor balance) less a_t, and the sum against its a_t (u128)
-    let (bal, sbal) = if mode_from_bal(mode) {
-        if sb < t {
-            return CASH;
-        }
-        (sb - t, ssb)
-    } else {
-        if ssb < t {
-            return CASH;
-        }
-        (sb, ssb - t)
+    let (bal, sbal) = match new_pay(sb, ssb, smin, t, mode_from_bal(mode)) {
+        None => return CASH,
+        Some(p) => p,
     };
-    if (bal as u128 + sbal as u128) < smin {
-        return CASH;
+    let reg_pick = new_reg_pick(x, i);
+    if new_full(x, i, reg_pick) {
+        return FULL;
     }
-    let reg_pick = if x.id == x.state.registrar { i < MIN_PUBLIC } else { false };
-    if reg_pick {
-        if x.state.accounts.contains(&(i as u32)) {
-            return FULL;
-        }
-    }
-    let (id, next) = if reg_pick {
-        (i as u32, x.next_free)
-    } else {
-        let start = MIN_PUBLIC
-            + ((x.next_free as u64).saturating_sub(MIN_PUBLIC) + 42) % ((1u64 << 32) - MIN_PUBLIC - (1u64 << 8));
-        let n = x.state.accounts.len() as u64 + 1;
-        (x.next_free, check_id(&x.state.accounts, n, start) as u32)
-    };
+    let (id, next) = new_ids(x, i, reg_pick);
     // as jam-lean: insert the new account, then s's updated account (which wins if they coincide)
     sa.balance = bal;
     sa.supervisor_balance = sbal;
@@ -745,4 +775,62 @@ fn new_checked<Hs: Hasher>(x: &mut Implications, s: u64, i: u64, mode: u64, e: &
     x.next_free = next;
     x.modified.insert(s);
     id as u64
+}
+
+/// `eject`'s HUH test: $d = x_s$, $x_s \ne E(\mathbf{d}, d)$, $d$ created in this slot, or $d$ still
+/// holding items.
+fn eject_refused(x: &Implications, d: u32, created: u32, items: u32, slot: u32) -> bool {
+    if d == x.id {
+        return true;
+    }
+    if x.id != effective_supervisor(&x.state.accounts, d) {
+        return true;
+    }
+    if created == slot {
+        return true;
+    }
+    items != 0
+}
+
+/// $\Omega_J$, `eject` = 23: remove service $d = \varphi_7$ and credit its balance and supervisor balance
+/// to $x_s$. WHO if $d$ is not a service; HUH if $d = x_s$, $x_s \ne E(\mathbf{d}, d)$, $d$ was created
+/// in this slot (`slot`, $\mathbf{H}_T$) or still has items; otherwise $d$ and $x_s$ join $x_\mathbf{w}$.
+/// $g = 458$.
+///
+/// The credit cannot exceed $2^{64}$ while the total balance is below $2^{64}$ (`BalanceBound`,
+/// Adam's D2); the addition saturates, so the Rust never panics. $x_s$ is always an account in
+/// $\Psi_A$ (`SelfInv`); without one the result is HUH, a path jam-lean reaches only from a context
+/// $\Psi_A$ never builds.
+///
+/// Refines `JAM.AccHost.eject`.
+pub fn host_eject(gas: u64, regs: &mut Regs, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
+    match charge(gas, Some(458)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => {
+            let d = regs[7];
+            regs[7] = if d > u32::MAX as u64 { WHO } else { eject_checked(&mut c.x, d as u32, slot) };
+            (HostStatus::Cont, left)
+        }
+    }
+}
+
+/// `eject`'s checks and update on $x$ for a service id $d$.
+fn eject_checked(x: &mut Implications, d: u32, slot: u32) -> u64 {
+    let (db, dsb, dc, di) = match x.state.accounts.get(&d) {
+        None => return WHO,
+        Some(da) => (da.balance, da.supervisor_balance, da.created, da.items),
+    };
+    if eject_refused(x, d, dc, di, slot) {
+        return HUH;
+    }
+    let mut me = match x.state.accounts.get(&x.id) {
+        None => return HUH,
+        Some(a) => a.clone(),
+    };
+    me.balance = me.balance.saturating_add(db).saturating_add(dsb);
+    x.state.accounts.remove(&d);
+    x.state.accounts.insert(x.id, me);
+    x.modified.insert(d);
+    x.modified.insert(x.id);
+    OK
 }
