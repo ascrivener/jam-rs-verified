@@ -14,7 +14,8 @@ import Recomp.Core.Obligations
   template emitters and the encoder. A context's absolute addresses become offsets by subtracting
   `codeBase`, and `near` is recomputed from the code length (decision D7). This is the backend's
   definition, not a bridge: `compile_spec` proves that the compiler's code bytes are its output.
-* `CompileSpec`: the compiler's theorem, as approved by @parent (statement first; proof to come).
+* `CompileSpec`: the compiler's theorem, as approved by @parent. It is proved as
+  `Refines.JamRecompArm64.Lay.compile_spec` (`Refines/JamRecompArm64/CompileSpec.lean`).
 -/
 
 namespace Refines.JamRecompArm64
@@ -122,7 +123,7 @@ def arm64Backend : Backend where
 
 /-! ## The compiler's statement -/
 
-/-- **`compile_spec`** (statement approved by @parent; proof to come). For every blob, `compile`
+/-- **`compile_spec`** (statement approved by @parent; proved as `Lay.compile_spec`). For every blob, `compile`
     returns without panicking a module that, placed at any bases the runtime accepts, is laid out
     as the recompiler core requires for the ARM64 backend. Hypothesis: `h64` (64-bit target), as
     for every `jam-pvm` theorem. `compile_total` is its corollary. -/

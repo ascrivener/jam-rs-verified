@@ -27,10 +27,10 @@ theorem obligations_of_backend (B : Backend) (p : ByteArray) (hsub : CodeSub T)
   refine ⟨fun i => ⟨?_, ?_, ?_⟩, hS.2 L hcall hstubs hexit hdisj hsb⟩
   · -- the gas stage
     intro P hP s gas φ μ hs
-    obtain ⟨⟨c, hc, -, -⟩, hcharge, hlt, hi32⟩ := hvalid i P hP
+    obtain ⟨⟨c, hc, -, -⟩, hcharge, hinC, hlt, hi32⟩ := hvalid i P hP
     have hin : L.InCode (L.entryL i) := hc.2.2.2.2.2.2.1
     obtain ⟨n, hn, hseg, h1, h2⟩ :=
-      hCh L i _ hlt hcharge hstubs hexit hdisj hsb hi32 hin s gas φ μ (hsub s L _ _ hs.1.1 hcharge) (stubsAt s hs.1) hs
+      hCh L i _ hlt hcharge hstubs hexit hdisj hsb hi32 hin hinC s gas φ μ (hsub s L _ _ hs.1.1 hcharge) (stubsAt s hs.1) hs
     refine ⟨n, hn, hseg, ?_⟩
     dsimp only
     rw [Spec.Pvm.GasCharge.chargeGas_eq]
@@ -42,7 +42,7 @@ theorem obligations_of_backend (B : Backend) (p : ByteArray) (hsub : CodeSub T)
       exact fun _ => h2 (by omega)
   · -- one instruction
     intro P hP s gas φ μ hs
-    obtain ⟨⟨c, hc, hcode, hcont⟩, -, -, hi32⟩ := hvalid i P hP
+    obtain ⟨⟨c, hc, hcode, hcont⟩, -, -, -, hi32⟩ := hvalid i P hP
     exact hT L P i c hc hcode hstubs hexit hdisj hsb hi32 hcont s gas φ μ (hsub s L _ _ hs.1.1 hcode) (stubsAt s hs.1) hs
   · -- deblob fails
     intro hP s gas ch φ μ hs

@@ -221,7 +221,7 @@ theorem asmAt_of_codeAt {E : Type} (lnsymOf : E → ArmInst) (encode : E → Bit
 theorem exitClear {L : Layout} {a : BitVec 64} {bs : List (BitVec 8)} (hc : L.CodeHas a bs)
     (hx : ExitOutsideCode L) (k : Nat) (hk : 4 * k < bs.length) :
     a + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr := by
-  obtain ⟨off, rfl, hoff, -⟩ := hc
+  obtain ⟨off, rfl, -, -, hoff, -⟩ := hc
   obtain ⟨hw, hout⟩ := hx
   intro e
   apply hout

@@ -34,10 +34,11 @@ pub fn stubs_len() -> usize {
     4
 }
 
-/// The stub offsets (placeholder). `mem_slow` is ignored: the dispatcher places the memory slow path
-/// right after these stubs.
+/// The stub offsets (placeholder). The entry stub must come first (`call = 0`: `LayoutSpec` has
+/// `callAddr = stubBase`); every offset is 4-aligned and inside these stubs. `mem_slow` is ignored:
+/// the dispatcher places the memory slow path right after these stubs.
 pub fn stub_offsets() -> StubOffsets {
-    StubOffsets { panic: 0, exit: 4, mem_slow: 0, call: 12 }
+    StubOffsets { panic: 4, exit: 8, mem_slow: 0, call: 0 }
 }
 
 /// The stubs (placeholder).
