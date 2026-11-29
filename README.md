@@ -170,8 +170,8 @@ the code base and the trampoline's return label (`CodeOK`), for modules meeting 
 Two operating-system facts sit behind it, on top of the list above:
 - **(a) The runtime's regions do not overlap** (mmap and the allocator keep live mappings apart):
   `BasesOK` of the per-call data bases with the code base in `NativeCallAt`.
-- **(b) The native stack frame at each call is disjoint from the writable region** (the PVM region
-  and context words 0–19). The trampoline saves the stack pointer in context word 20, which the
+- **(b) At each native call, the trampoline's 96-byte stack frame is disjoint from the Writable
+  region (the PVM region and ctx words 0–19). The trampoline saves the stack pointer in context word 20, which the
   native code may not write, and its saved registers on that frame; the core's `Segment` (in
   `CallSimulation`) shows every byte outside the writable region is unchanged up to the first
   return, so the trampoline's return half finds both. This is used where the trampoline's binary
