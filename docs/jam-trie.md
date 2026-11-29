@@ -50,3 +50,10 @@ sorted and reversed. `cargo test` checks `root` and `root_sorted` against the da
 (v0.8.0, fetched by `scripts/fetch-vectors.sh`), using each key's first 31 octets as jam-lean's trie
 test does, checks that `from_sorted` rejects each vector's entries reversed, and has a unit test for
 each rejection alone (descending keys; a repeated key).
+
+**Mutation testing.** `cargo mutants` (the mutants workflow) leaves one surviving mutant in
+`jam-trie`, and it is equivalent: in `key_lt`, `a[i] < b[i]` → `a[i] <= b[i]`. That comparison runs
+only when `a[i] != b[i]`, where `<` and `<=` agree, so no input can tell them apart. The mutants
+`fuel - 1` → `fuel + 1` / `fuel / 1` in `merkle`'s two recursive calls are caught by
+`merkle_fuel_left` and `merkle_fuel_right`, one test per call: two entries that separate only past
+the fuel must give $\mathcal{H}(B(\zerohash, \zerohash))$.

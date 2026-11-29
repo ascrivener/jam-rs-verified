@@ -287,6 +287,29 @@ mod tests {
         assert!(SortedEntries::empty().as_slice().is_empty());
     }
 
+    /// Two entries whose keys agree on bit 0 (both `b0`) and first differ at bit 5, run with fuel
+    /// 1: the split at depth 0 sends both to one side, where the fuel runs out, giving
+    /// $\mathcal{H}(B(\zerohash, \zerohash))$ (jam-lean's `merkle` with fuel exhausted on two
+    /// entries). Catches `fuel - 1` mutated in the recursive call on that side.
+    fn out_of_fuel(b0: bool) -> [u8; 32] {
+        let mut k1 = key(9);
+        k1[0] = if b0 { 0x80 } else { 0x00 };
+        let mut k2 = k1;
+        k2[0] ^= 0x04; // bit 5
+        let d: Vec<Entry> = vec![(k1, vec![1]), (k2, vec![2])];
+        merkle::<ToyHash>(1, 0, &d, &[0, 1])
+    }
+
+    #[test]
+    fn merkle_fuel_left() {
+        assert_eq!(out_of_fuel(false), ToyHash::hash256(&branch(&[0; 32], &[0; 32])));
+    }
+
+    #[test]
+    fn merkle_fuel_right() {
+        assert_eq!(out_of_fuel(true), ToyHash::hash256(&branch(&[0; 32], &[0; 32])));
+    }
+
     #[test]
     fn bits_msb_first() {
         let mut k = [0u8; 31];
