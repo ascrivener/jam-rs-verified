@@ -136,4 +136,12 @@ theorem assurances_eq (params : Params) (crypto : Crypto) (i : AssurancesInput) 
   unfold assurances
   exact forIn_checks crypto i ρ xs none _ (fun _ => rfl)
 
+/-- $\mathsf{X}_A$: the 13 octets of "jam_available". -/
+theorem Xavailable_eq : Xavailable = [106, 97, 109, 95, 97, 118, 97, 105, 108, 97, 98, 108, 101] := by
+  decide +kernel
+
+/-- The message an assurance signs. -/
+theorem assuranceMessage_eq (parent : Hash) (bits : List Bool) : assuranceMessage parent bits =
+    Xavailable ++ (Blake2b.hash256 ⟨(Codec.blob parent ++ Codec.bits bits).toArray⟩).toList := rfl
+
 end Spec.Assurances
