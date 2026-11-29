@@ -73,6 +73,34 @@ def NativeCallAt {C : Type} (M : ModuleL) (cb ex : BitVec 64) (inst : host_loop.
             ∃ k, (∀ j, j < k → T.isa.pc (T.isa.run j s) ≠ ex) ∧ T.isa.pc (T.isa.run k s) = ex ∧
               BufsAt T (place M (bAt cb ex mb pb xb db)) (T.isa.run k s) r.2.1 r.2.2 ⦄)
 
+/-- #122's clause `NativeCall′`, at one fixed layout `L`, with today's call signature (the djump
+    buffer and the entry stub's address). It is no longer a hypothesis of any theorem: it is
+    kept to show `NativeCallAt` is no stronger (`nativeCallAt_of_nativeCall'`). -/
+def NativeCall' {C : Type} (inst : host_loop.Call C) : Prop :=
+  ∀ (c : C) (mem : native_mem.NativeMem) (ctx : host_loop.Ctx) (dj : Slice U64) (ca : U64),
+    mem.region.length = 2 ^ 32 → mem.perms.length = 2 ^ 20 → dj.val.map (·.bv) = L.djumpTable →
+    ca.bv = L.callAddr →
+    ∃ s, Fixed T L s ∧ T.isa.pc s = L.callAddr ∧ BufsAt T L s mem ctx ∧
+    ((∃ k, T.isa.pc (T.isa.run k s) = L.exitAddr) →
+      inst.call c mem ctx dj ca ⦃ r => ∃ k, (∀ j, j < k → T.isa.pc (T.isa.run j s) ≠ L.exitAddr) ∧
+        T.isa.pc (T.isa.run k s) = L.exitAddr ∧ BufsAt T L (T.isa.run k s) r.2.1 r.2.2 ⦄)
+
+/-- **`NativeCallAt` is no stronger than #122's `NativeCall′`**: a call meeting `NativeCall′` at
+    one placement of `M` that `BasesOK` accepts meets `NativeCallAt` for `M` at that code base and
+    return address, with the trivial invariant. -/
+theorem nativeCallAt_of_nativeCall' {C : Type} (inst : host_loop.Call C) (M : ModuleL)
+    (cb ex mb pb xb db : BitVec 64) (hb : BasesOK M (bAt cb ex mb pb xb db))
+    (h : NativeCall' T (place M (bAt cb ex mb pb xb db)) inst) :
+    NativeCallAt T M cb ex inst (fun _ => True) := by
+  intro c mem ctx dj ca _ hl hp hdj hca _
+  have hdj' : dj.val.map (·.bv) = (place M (bAt cb ex mb pb xb db)).djumpTable := by
+    rw [hdj]; simp only [place, abs_bAt cb ex mb pb xb db]
+  have hca' : ca.bv = (place M (bAt cb ex mb pb xb db)).callAddr := by
+    rw [hca]; simp only [place, abs_bAt cb ex mb pb xb db]
+  obtain ⟨s, hF, hpc, hB, himp⟩ := h c mem ctx dj ca hl hp hdj' hca'
+  exact ⟨mb, pb, xb, db, hb, s, hF, hpc, hB, fun hr =>
+    WP.spec_mono (himp hr) fun r ⟨k, h1, h2, h3⟩ => ⟨trivial, k, h1, h2, h3⟩⟩
+
 /-! ## Machine-word facts -/
 
 theorem u64_toBitVec (x : U64) : (UInt64.ofNat x.val).toBitVec = x.bv := by
