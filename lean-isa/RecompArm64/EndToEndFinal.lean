@@ -53,7 +53,7 @@ theorem exitStubOf_eq (L : Layout) : ControlRust.exitStubOf L = L.codeBase + 76#
     and the stub offsets). -/
 theorem control_stub_facts : ∀ L : Layout, L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L) →
     ExitOutsideCode L → LayoutDisjoint L → L.InCode (arm64Backend.stubBase L) →
-    Control.PanicOK L (arm64Backend.panicStub L) ∧ Control.ExitOK L (ControlRust.exitStubOf L) ∧
+    PanicOK L (arm64Backend.panicStub L) ∧ ExitOK L (ControlRust.exitStubOf L) ∧
     Control.ControlCtxOK L (arm64Backend.panicStub L) (ControlRust.exitStubOf L) := by
   intro L hst hx hd _
   have hst' : L.CodeHas L.codeBase (arm64Backend.stubs L) := hst
