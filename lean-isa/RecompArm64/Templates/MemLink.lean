@@ -4,6 +4,7 @@ import RecompArm64.Encode
 import Refines.JamRecompArm64.TemplatesMem
 import Refines.JamRecompArm64.Backend
 import Refines.JamPvm.Exec
+import RecompArm64.Templates.MiscRust
 
 namespace Recomp.Arm64.Mem.Link
 
@@ -677,3 +678,79 @@ theorem emit_slow_link (near : Bool) (s : module.StubOffsets) (hs : templates.st
   · rw [ofNatLT_val, ← hee, hi36]; simp
 
 end stub
+
+/-! ## Closing the stub-blob hypotheses with the stub group's facts (`MiscRust`) -/
+
+noncomputable section
+open Refines.JamRecompArm64
+
+theorem bytesOf_eq (ws : List WfInst) (v : alloc.vec.Vec encode.Inst)
+    (hv : v.val = [] ++ ws.map Subtype.val) :
+    bytesOf v = (ws.map encW).flatMap Recomp.Arm64.leBytes := by
+  simp only [bytesOf, hv, List.nil_append]; simp [encW, List.flatMap_map]; rfl
+
+/-- The slow path as the backend emits it: its instructions, branch fields and bytes. -/
+theorem slow_facts (L : Layout) : ∃ (v : alloc.vec.Vec encode.Inst) (ws : List WfInst)
+    (pF : BitVec 19) (eF : BitVec 26),
+    templates.mem.emit_slow (nearOf L) = ok v ∧
+    bytesOf v = (ws.map encW).flatMap Recomp.Arm64.leBytes ∧ ws.map lnsymOf = slowStub pF eF ∧
+    BitVec.signExtend 64 (pF ++ 0#2) = 64#64 - (156#64 + 216#64) ∧
+    BitVec.signExtend 64 (eF ++ 0#2) = 76#64 - (156#64 + 232#64) := by
+  have hr := MiscRust.stub_offsets_slow_ranges _ MiscRust.stub_offsets_dispatch
+  obtain ⟨v, hv, pF, eF, ⟨ws, hws, hm⟩, hp, he⟩ := spec_eq_ok' (emit_slow_link (nearOf L) _
+    MiscRust.stub_offsets_dispatch hr.1 hr.2)
+  exact ⟨v, ws, pF, eF, hv, bytesOf_eq ws v hws, hm, hp, he⟩
+
+theorem slow_bytes_length (L : Layout) (v : alloc.vec.Vec encode.Inst)
+    (hv : templates.mem.emit_slow (nearOf L) = ok v) : (bytesOf v).length = 4 * 59 := by
+  obtain ⟨v', ws, pF, eF, hv', hb, hm, -, -⟩ := slow_facts L
+  rw [hv] at hv'; cases ok_inj hv'
+  rw [hb, length_flatMap_leBytes, List.length_map]
+  have := congrArg List.length hm; simp only [List.length_map, slowStub_length] at this; omega
+
+/-- **`hin` holds**: every slow-path entry is a code address (4-aligned). -/
+theorem mem_hin (L : Layout) (hst : L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L))
+    (hx : ExitOutsideCode L) (_hsb : L.InCode (arm64Backend.stubBase L)) (n : Nat) (w : Bool) :
+    L.InCode (memSlowEntry L n w) := by
+  obtain ⟨v, _, _, _, hv, -⟩ := slow_facts L
+  have h := MiscRust.slow_inCode L hst hx v hv (2 * slowIndex n w)
+    (by rw [slow_bytes_length L v hv]; have := slowIndex_lt n w; omega)
+  simpa [memSlowEntry, slowEntryAt, show 8 * slowIndex n w = 4 * (2 * slowIndex n w) by ring] using h
+
+/-- **`hslow` holds**: the slow-path entries meet `SlowPathOK`, by `slowPathOK_holds` with the
+    stub group's placement, panic and exit facts. -/
+theorem mem_hslow (L : Layout) (hst : L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L))
+    (hx : ExitOutsideCode L) (hd : LayoutDisjoint L) (_hsb : L.InCode (arm64Backend.stubBase L)) :
+    SlowPathOK L (memSlowEntry L) := by
+  obtain ⟨v, ws, pF, eF, hv, hb, hm, hp, he⟩ := slow_facts L
+  have hms : stubsConst.mem_slow.bv = 156#64 := by rw [MiscRust.stubsConst_eq]; rfl
+  have F : StubFacts L (L.codeBase + stubsConst.mem_slow.bv) pF eF (L.codeBase + 64#64)
+      (L.codeBase + 76#64) := {
+    code := fun s hF => by
+      obtain ⟨v', hv', hc⟩ := MiscRust.slow_codeAt L hst hx s hF
+      rw [hv] at hv'; cases ok_inj hv'
+      rw [hb] at hc
+      have := asmAt_of_codeAt lnsymOf encW encW_dec hc
+      rwa [hm] at this
+    hP := by
+      rw [hp, hms]; apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_sub, BitVec.toNat_add,
+        BitVec.toNat_ofNat]; have := L.codeBase.isLt; omega
+    hE := by
+      rw [he, hms]; apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_sub, BitVec.toNat_add,
+        BitVec.toNat_ofNat]; have := L.codeBase.isLt; omega
+    panic := MiscRust.panicOK_holds L hst hx hd
+    exit := MiscRust.exitOK_holds L hst hx hd
+    disj := hd
+    noexit := fun k hk => by
+      obtain ⟨v', hv', hc⟩ := MiscRust.slow_codeHas L hst hx
+      rw [hv] at hv'; cases ok_inj hv'
+      exact exitClear hc hx k (by rw [slow_bytes_length L v hv]; omega) }
+  exact slowPathOK_holds F
+
+/-- **The memory templates meet the frozen interface, with no hypotheses**: `TemplateOKOn` for
+    the 30 memory rows and the real backend, the stub-blob facts discharged by the stub group's
+    lemmas (`MiscRust`). -/
+theorem mem_templateOK_closed : TemplateOKOn arm64Backend (fun ins => Spec.Pvm.isMemRow ins = true) :=
+  mem_templateOKOn_isMemRow mem_hslow mem_hin
+
+end

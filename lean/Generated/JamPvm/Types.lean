@@ -169,26 +169,48 @@ structure blob.JamBlob where
   stack_size : Std.U32
   code : alloc.vec.Vec Std.U8
 
-/-- [jam_pvm::memory::Access]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 75:0-78:1
+/-- [jam_pvm::memory::Perm]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 45:0-49:1
+    Visibility: public -/
+@[discriminant u8]
+inductive memory.Perm where
+| None : memory.Perm
+| Read : memory.Perm
+| Write : memory.Perm
+
+/-- [jam_pvm::memory::Page]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 67:0-70:1
+    Visibility: public -/
+structure memory.Page where
+  data : Array Std.U8 4096#usize
+  mark : Array Bool 4096#usize
+
+/-- [jam_pvm::memory::Slot]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 54:0-57:1
     Visibility: public -/
 @[discriminant isize]
-inductive memory.Access where
-| Read : memory.Access
-| Write : memory.Access
+inductive memory.Slot (T : Type _) where
+| Empty : memory.Slot T
+| Full : T → memory.Slot T
 
-/-- [jam_pvm::memory::SortedMap]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
+/-- [jam_pvm::memory::Dir]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 74:0-76:1
     Visibility: public -/
-structure memory.SortedMap (V : Type _) where
-  entries : alloc.vec.Vec (Std.U32 × V)
+structure memory.Dir where
+  pages : alloc.vec.Vec (memory.Slot memory.Page)
+
+/-- [jam_pvm::memory::PermDir]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 61:0-63:1
+    Visibility: public -/
+structure memory.PermDir where
+  perms : Array memory.Perm 1024#usize
 
 /-- [jam_pvm::memory::Memory]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 82:0-85:1
+    Source: 'crates/jam-pvm/src/memory.rs', lines 79:0-82:1
     Visibility: public -/
 structure memory.Memory where
-  bytes : memory.SortedMap Std.U8
-  pages : memory.SortedMap memory.Access
+  perm_dirs : alloc.vec.Vec (memory.Slot memory.PermDir)
+  dirs : alloc.vec.Vec (memory.Slot memory.Dir)
 
 /-- [jam_pvm::program::Program]
     Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
@@ -466,7 +488,7 @@ structure gas.CostRow where
   div : gas.CostExpr
 
 /-- [jam_pvm::memory::MemCheck]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
+    Source: 'crates/jam-pvm/src/memory.rs', lines 28:0-32:1
     Visibility: public -/
 @[discriminant isize]
 inductive memory.MemCheck where
@@ -480,49 +502,6 @@ inductive memory.MemCheck where
 inductive exec_mem.MemOp where
 | Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
 | Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
-
-/-- [jam_pvm::pmem::Perm]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 37:0-41:1
-    Visibility: public -/
-@[discriminant u8]
-inductive pmem.Perm where
-| None : pmem.Perm
-| Read : pmem.Perm
-| Write : pmem.Perm
-
-/-- [jam_pvm::pmem::Slot]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 46:0-49:1
-    Visibility: public -/
-@[discriminant isize]
-inductive pmem.Slot (T : Type _) where
-| Empty : pmem.Slot T
-| Full : T → pmem.Slot T
-
-/-- [jam_pvm::pmem::PermDir]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 53:0-55:1
-    Visibility: public -/
-structure pmem.PermDir where
-  perms : Array pmem.Perm 1024#usize
-
-/-- [jam_pvm::pmem::Page]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 59:0-62:1
-    Visibility: public -/
-structure pmem.Page where
-  data : Array Std.U8 4096#usize
-  mark : Array Bool 4096#usize
-
-/-- [jam_pvm::pmem::Dir]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 66:0-68:1
-    Visibility: public -/
-structure pmem.Dir where
-  pages : alloc.vec.Vec (pmem.Slot pmem.Page)
-
-/-- [jam_pvm::pmem::PMem]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 71:0-74:1
-    Visibility: public -/
-structure pmem.PMem where
-  perm_dirs : alloc.vec.Vec (pmem.Slot pmem.PermDir)
-  dirs : alloc.vec.Vec (pmem.Slot pmem.Dir)
 
 /-- [jam_pvm::psi_h::HostStatus]
     Source: 'crates/jam-pvm/src/psi_h.rs', lines 14:0-21:1

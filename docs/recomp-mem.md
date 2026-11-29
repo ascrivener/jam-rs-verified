@@ -1,6 +1,6 @@
 # Recompiler group 2b: memory templates and the shared slow path
 
-Status: **proved** (assembly level and the link to the Rust emitter; two stub-blob hypotheses pending, §4, §7). Written 2026-11-29.
+Status: **proved, with no hypotheses**: `mem_templateOK_closed` (§4). Written 2026-11-29.
 
 Inputs: [recompiler-core.md](recompiler-core.md) (§2.3 `MemRel`, §2.4 the memory facts, §8 decisions),
 [recompiler-scoping.md](recompiler-scoping.md) §3.7, [jam-pvm.md](jam-pvm.md) (memory, exec_mem),
@@ -114,10 +114,15 @@ and q = A mod 2^32, `InstrPost` reads (via `Spec.Pvm.exec_loadIndU32`, `memoryEx
   branch fields satisfy `StubFacts.hP`/`hE`, given that the panic and exit stubs are in `B.cond`/`B`
   range of words 54 and 58 (hypotheses `hP`, `hE` on the stub offsets).
 
+- **`Recomp.Arm64.Mem.Link.mem_templateOK_closed`**: `TemplateOKOn arm64Backend (isMemRow · = true)`
+  with no hypotheses. `mem_hslow` builds `StubFacts` from the stub group's lemmas
+  (`MiscRust.slow_codeAt`, `slow_codeHas`, `panicOK_holds`, `exitOK_holds`, `stub_offsets_slow_ranges`)
+  and applies `slowPathOK_holds`; `mem_hin` is `MiscRust.slow_inCode`. `PanicOK`/`ExitOK` are the
+  shared contracts of `StubSpec.lean`.
+
 **What these do not prove**: anything about the stub's behaviour from states not set up as above;
-timing; that LNSym's LDR/STR match hardware (trusted, recompiler-core §4). `hslow` and `hin` are
-not discharged here: that needs the stub blob's layout (`emit_stubs` places `emit_slow` at
-`stubs.mem_slow`, groups 2d/core) and the stub group's `PanicOK`/`ExitOK`.
+timing; that LNSym's LDR/STR match hardware (trusted, recompiler-core §4; LNSym's loads and stores
+are co-simulated against hardware in ascrivener/LNSym#7).
 
 ## 5. Discrepancies and requests (for @parent)
 
@@ -188,9 +193,4 @@ the slow path ~500–800 lines; under 10 s of checking per template.
 - near: decided from the code size, as 2c and compile.rs do (accepted by @parent). The backend's
   `ctxOf` sets `near := nearOf c.layout` (core child), so no extra lemma is needed.
 
-**Open items, in order:**
-1. Swap the local PanicOK/ExitOK (MemStub.lean) for 2d's StubSpec.lean once it merges.
-2. After #84 merges: merge main (Templates.lean conflict: keep the core child's names), open the PR
-   with a Claims section, message @parent.
-3. Integration (not mine alone): discharge `hslow` (`slowPathOK_holds` + `StubFacts`, code from
-   `emit_slow_link` and the stub blob layout) and `hin`.
+**Open items:** none in this group. The PR follows #88 in the Templates.lean merge queue.

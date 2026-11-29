@@ -1,4 +1,5 @@
 import RecompArm64.Templates.MemTemplate
+import RecompArm64.StubSpec
 
 /-!
 # The shared memory slow path (group 2b): its code
@@ -80,30 +81,8 @@ def slowEntryAt (S : BitVec 64) (n : Nat) (w : Bool) : BitVec 64 :=
 
 /-! ## The stubs the slow path exits through
 
-Local copies of 2c's contracts (`claude/recomp-control`, `Templates/Control.lean`), identical
-definitions; replaced by an import once they are in a shared file. -/
-
-def exitCharged : PVM.Status → Bool
-  | .fault _ => true
-  | .host _ => true
-  | _ => false
-
-def PanicOK (L : Layout) (p : BitVec 64) : Prop :=
-  ∀ (s : ArmState) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory),
-    read_pc s = p → Fixed target L s → RegsRel target s φ → MemRel target L s μ →
-    read_gpr 64 gasReg s = gas.toBitVec →
-    ∃ m, 0 < m ∧ Segment target L s m ∧
-      AtExit target L (target.isa.run m s) ⟨.panic, 0, gas, false, φ, μ⟩
-
-def ExitOK (L : Layout) (e : BitVec 64) : Prop :=
-  ∀ (s : ArmState) (r : PVM.Result),
-    read_pc s = e → Fixed target L s → RegsRel target s r.regs → MemRel target L s r.mem →
-    read_gpr 64 gasReg s = r.gas.toBitVec →
-    read_gpr 64 (X 13) s = (statusWords r.status).1 →
-    read_gpr 64 (X 14) s = (statusWords r.status).2 →
-    read_gpr 64 (X 15) s = BitVec.ofNat 64 r.pc →
-    r.charged = exitCharged r.status →
-    ∃ m, 0 < m ∧ Segment target L s m ∧ AtExit target L (target.isa.run m s) r
+`PanicOK`, `ExitOK` and `exitCharged` are the shared contracts of `RecompArm64/StubSpec.lean`
+(proved for the real stubs by group 2d). -/
 
 /-! ## Tracking a straight run of the stub (scratch X13–X17) -/
 

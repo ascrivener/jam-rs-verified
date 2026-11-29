@@ -172,7 +172,7 @@ pub fn exec_mem(
 mod tests {
     use super::*;
     use crate::instr::{NoArgsOp, Reg};
-    use crate::memory::Access;
+    use crate::memory::Perm;
 
     /// Code of `len` octets, every octet an opcode start except those listed in `gaps`.
     fn mask_with(len: usize, gaps: &[usize]) -> Vec<bool> {
@@ -186,8 +186,8 @@ mod tests {
 
     fn mem() -> Memory {
         let mut m = Memory::empty();
-        m.set_page(16, Access::Write);
-        m.set_page(17, Access::Read);
+        m.set_page(16 * 4096, Perm::Write);
+        m.set_page(17 * 4096, Perm::Read);
         m
     }
 
