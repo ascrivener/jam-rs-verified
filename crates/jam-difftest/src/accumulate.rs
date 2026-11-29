@@ -1,0 +1,425 @@
+//! Differential cases for `crates/jam-accumulate/src/host/general.rs`, checked by
+//! `lean/DiffTest/JamAccumulate.lean`.
+//!
+//! Each case builds a page memory, a register file and the function's context, runs one general host
+//! function and records the exit reason, the gas left, the registers and a 16-octet window of memory:
+//!
+//! `acc_host <fn> <pages> <writes> <regs> <gas> <x1> <x2> <x3> <status> <gas'> <regs'> <win> <hex>`
+//!
+//! - `pages`: `addr:r`/`addr:w` by page address; `writes`: `addr:value`; registers comma-separated.
+//! - `gas`: no context (`x1 x2 x3` are `-`).
+//!
+//! `host_grow_heap` counts the writable pages of $[a, b)$, about $2^{20}$, which overflows the Lean
+//! interpreter's stack, so it is checked through its parts:
+//! `acc_bounds <blob> <a> <b>` (`heap_bounds`) and `acc_count <pages> <lo> <hi> <c>` (`count_writable`).
+//! Its proof (`host_grow_heap_spec`) covers the whole call.
+//! - `fetch`: `x1` the parameters (comma-separated, as `work_params`), `x2` the entropy (hex), `x3`
+//!   the inputs, `/`-separated: `t.<src>.<dst>.<sup>.<amount>.<memo>.<gas>` or
+//!   `o.<p>.<e>.<a>.<y>.<gas>.<trace>.<result>` (fields as `work_transfer` / `work_operand`).
+//! - `lookup`, `read`, `info`: `x1` the own account's operations and `x2` the other accounts,
+//!   `;`-separated `<id>=<ops>`. Operations are `acct_ops`'s `w<k>.<v>` (storage write) and `p<blob>`
+//!   (preimage), comma-separated, replayed from the empty account on both sides.
+
+use std::io::{self, Write};
+
+use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_accumulate::host::general::{count_writable, heap_bounds, host_fetch, host_gas, host_info, host_lookup, host_read};
+use jam_codec::{WorkError, WorkResult};
+use jam_collections::SortedMap;
+use jam_pvm::mem::Mem;
+use jam_pvm::memory::{Memory, Perm};
+use jam_pvm::psi_h::HostStatus;
+use jam_work::{AccumulateInput, DeferredTransfer, OperandTuple, Params};
+
+use crate::{hex, Lcg};
+
+/// Blake2b-256 from the `blake2` crate; the Lean side uses jam-lean's own `JAM.Blake2b.hash256`.
+struct Blake2b256;
+impl Hasher for Blake2b256 {
+    fn hash256(m: &[u8]) -> [u8; 32] {
+        use blake2::Digest;
+        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
+    }
+}
+type B = Blake2b256;
+
+/// The first page of the window the cases point at.
+const BASE: u32 = 0x10000;
+
+fn below(rng: &mut Lcg, n: u64) -> u64 {
+    (rng.next() >> 32) % n
+}
+
+fn bytes(rng: &mut Lcg, max: u64) -> Vec<u8> {
+    let n = below(rng, max + 1);
+    (0..n).map(|_| rng.next() as u8).collect()
+}
+
+fn join<T: ToString>(xs: &[T]) -> String {
+    if xs.is_empty() {
+        return "-".into();
+    }
+    xs.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
+}
+
+fn status_str(s: HostStatus) -> &'static str {
+    match s {
+        HostStatus::Cont => "cont",
+        HostStatus::Panic => "panic",
+        HostStatus::Oog => "oog",
+    }
+}
+
+fn empty_account() -> ServiceAccount {
+    ServiceAccount {
+        entries: SortedMap::empty(),
+        preimages: SortedMap::empty(),
+        items: 0,
+        octets: 0,
+        gratis: 0,
+        code_hash: [0; 32],
+        balance: 0,
+        supervisor: 0,
+        supervisor_created: 0,
+        supervisor_balance: 0,
+        min_acc_gas: 0,
+        min_memo_gas: 0,
+        created: 0,
+        last_acc: 0,
+        parent: 0,
+    }
+}
+
+/// An account from a few storage writes and preimages over a small key and blob alphabet, so lookups
+/// and reads hit and miss. Returns the account, its operation string, and the keys and hashes in it.
+fn account(rng: &mut Lcg) -> (ServiceAccount, String, Vec<Vec<u8>>, Vec<[u8; 32]>) {
+    let mut a = empty_account();
+    let mut ops = Vec::new();
+    let mut keys = Vec::new();
+    let mut hashes = Vec::new();
+    for _ in 0..1 + below(rng, 4) {
+        if below(rng, 2) == 0 {
+            let k = vec![below(rng, 4) as u8; below(rng, 3) as usize];
+            let v = bytes(rng, 40);
+            a.storage_write::<B>(&k, &v);
+            ops.push(format!("w{}.{}", hex(&k), hex(&v)));
+            keys.push(k);
+        } else {
+            let p = bytes(rng, 40);
+            let h = B::hash256(&p);
+            a.preimages.insert(h, p.clone());
+            ops.push(format!("p{}", hex(&p)));
+            hashes.push(h);
+        }
+    }
+    (a, if ops.is_empty() { "-".into() } else { ops.join(",") }, keys, hashes)
+}
+
+fn params(rng: &mut Lcg) -> (Params, String) {
+    let mut f = || rng.spread();
+    let p = Params {
+        item_deposit: f(),
+        byte_deposit: f(),
+        base_deposit: f(),
+        core_count: f() as u32,
+        expunge_period: f() as u32,
+        epoch_len: f() as u32,
+        report_acc_gas: f(),
+        package_auth_gas: f(),
+        package_ref_gas: f(),
+        block_acc_gas: f(),
+        recent_history_len: f() as u32,
+        max_package_items: f() as u32,
+        max_report_deps: f() as u32,
+        max_block_tickets: f() as u32,
+        max_lookup_anchor_age: f() as u32,
+        auth_pool_size: f() as u32,
+        slot_seconds: f() as u32,
+        auth_queue_size: f() as u32,
+        rotation_period: f() as u32,
+        max_package_xts: f() as u32,
+        assurance_timeout: f() as u32,
+        max_auth_code_size: f() as u32,
+        max_input_size: f() as u32,
+        max_service_code_size: f() as u32,
+        max_package_imports: f() as u32,
+        max_report_var_size: f() as u32,
+        memo_size: f() as u32,
+        max_package_exports: f() as u32,
+        epoch_tail_start: f() as u32,
+    };
+    let s = [
+        p.item_deposit,
+        p.byte_deposit,
+        p.base_deposit,
+        p.core_count as u64,
+        p.expunge_period as u64,
+        p.epoch_len as u64,
+        p.report_acc_gas,
+        p.package_auth_gas,
+        p.package_ref_gas,
+        p.block_acc_gas,
+        p.recent_history_len as u64,
+        p.max_package_items as u64,
+        p.max_report_deps as u64,
+        p.max_block_tickets as u64,
+        p.max_lookup_anchor_age as u64,
+        p.auth_pool_size as u64,
+        p.slot_seconds as u64,
+        p.auth_queue_size as u64,
+        p.rotation_period as u64,
+        p.max_package_xts as u64,
+        p.assurance_timeout as u64,
+        p.max_auth_code_size as u64,
+        p.max_input_size as u64,
+        p.max_service_code_size as u64,
+        p.max_package_imports as u64,
+        p.max_report_var_size as u64,
+        p.memo_size as u64,
+        p.max_package_exports as u64,
+        p.epoch_tail_start as u64,
+    ];
+    (p, join(&s))
+}
+
+fn hash32(rng: &mut Lcg) -> [u8; 32] {
+    let mut h = [0u8; 32];
+    for b in h.iter_mut() {
+        *b = rng.next() as u8;
+    }
+    h
+}
+
+fn inputs(rng: &mut Lcg) -> (Vec<AccumulateInput>, String) {
+    let mut xs = Vec::new();
+    let mut ss = Vec::new();
+    for _ in 0..below(rng, 4) {
+        if below(rng, 2) == 0 {
+            let t = DeferredTransfer {
+                source: rng.spread() as u32,
+                dest: rng.spread() as u32,
+                dest_supervisor: below(rng, 2) == 1,
+                amount: rng.spread(),
+                memo: bytes(rng, 16),
+                gas: rng.spread(),
+            };
+            ss.push(format!(
+                "t.{}.{}.{}.{}.{}.{}",
+                t.source,
+                t.dest,
+                t.dest_supervisor as u8,
+                t.amount,
+                hex(&t.memo),
+                t.gas
+            ));
+            xs.push(AccumulateInput::Transfer(t));
+        } else {
+            let (result, rs) = match below(rng, 3) {
+                0 => {
+                    let b = bytes(rng, 16);
+                    let s = format!("o{}", hex(&b));
+                    (WorkResult::Ok(b), s)
+                }
+                1 => (WorkResult::Err(WorkError::Panic), "e1".to_string()),
+                _ => (WorkResult::Err(WorkError::Big), "e5".to_string()),
+            };
+            let o = OperandTuple {
+                package_hash: hash32(rng),
+                segment_root: hash32(rng),
+                authorizer: hash32(rng),
+                payload_hash: hash32(rng),
+                gas_limit: rng.spread(),
+                auth_trace: bytes(rng, 16),
+                result,
+            };
+            ss.push(format!(
+                "o.{}.{}.{}.{}.{}.{}.{}",
+                hex(&o.package_hash),
+                hex(&o.segment_root),
+                hex(&o.authorizer),
+                hex(&o.payload_hash),
+                o.gas_limit,
+                hex(&o.auth_trace),
+                rs
+            ));
+            xs.push(AccumulateInput::Operand(o));
+        }
+    }
+    (xs, if ss.is_empty() { "-".into() } else { ss.join("/") })
+}
+
+/// A register value: an address in the window (often straddling a page), a small length, or any.
+fn reg(rng: &mut Lcg) -> u64 {
+    match below(rng, 4) {
+        0 => (BASE + below(rng, 3 * 4096) as u32) as u64,
+        1 => below(rng, 48),
+        2 => rng.spread(),
+        _ => u64::MAX - below(rng, 2),
+    }
+}
+
+pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
+    // The interpreter takes about 0.3 s a case (page memory), so CI runs a sample and the nightly
+    // full run (`DIFFTEST_SCALE=full`) runs more.
+    let count = if crate::full_scale() { n / 4 } else { n / 40 };
+    for k in 0..count {
+        // Three pages from BASE: unmapped, read-only or writable.
+        let mut pages = Vec::new();
+        let mut page_strs = Vec::new();
+        for p in 0..3u32 {
+            let perm = match below(rng, 4) {
+                0 => continue,
+                1 => Perm::Read,
+                _ => Perm::Write,
+            };
+            pages.push((BASE + p * 4096, perm));
+            page_strs.push(format!("{}:{}", BASE + p * 4096, if perm == Perm::Read { "r" } else { "w" }));
+        }
+        let mut m = Memory::empty();
+        for &(a, perm) in &pages {
+            Mem::set_page(&mut m, a, perm);
+        }
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = reg(rng);
+        }
+        let gas = match below(rng, 5) {
+            0 => below(rng, 3000),
+            1 => rng.spread(),
+            _ => 1_000_000_000,
+        };
+        let (mut x1, mut x2, mut x3) = ("-".to_string(), "-".to_string(), "-".to_string());
+        let mut writes: Vec<(u32, u8)> = Vec::new();
+        let f = ["gas", "grow_heap", "fetch", "lookup", "read", "info"][k % 6];
+        // the "grow_heap" slot writes its own lines and then a `gas` case
+        let tag = if f == "grow_heap" { "gas" } else { f };
+        let (regs0, (s, g)) = match f {
+            "gas" => (regs, host_gas(gas, &mut regs)),
+            "grow_heap" => {
+                // `host_grow_heap` itself counts the writable pages of [a, b), about 2^20 of them,
+                // which overflows the Lean interpreter's stack. Its parts are checked instead:
+                // `heap_bounds` on a blob, and `count_writable` on a window of the memory.
+                let code = bytes(rng, 24);
+                let (a, b) = heap_bounds(&code);
+                writeln!(w, "acc_bounds {} {a} {b}", hex(&code))?;
+                let lo = (BASE / 4096) as u64 - 1 + below(rng, 3);
+                let hi = lo + below(rng, 5);
+                let c = count_writable(&m, lo, hi);
+                writeln!(w, "acc_count {} {lo} {hi} {c}", join(&page_strs))?;
+                (regs, host_gas(gas, &mut regs))
+            }
+            "fetch" => {
+                let (p, ps) = params(rng);
+                let eta = bytes(rng, 40);
+                let (is, iss) = inputs(rng);
+                x1 = ps;
+                x2 = hex(&eta);
+                x3 = iss;
+                regs[10] = match below(rng, 4) {
+                    0 | 3 => [0, 1, 14, 15][below(rng, 4) as usize],
+                    1 => below(rng, 20),
+                    _ => rng.spread(),
+                };
+                regs[11] = below(rng, 5);
+                if below(rng, 4) != 0 {
+                    // a writable output window, a small offset and a payable length
+                    if let Some(&(pg, _)) = pages.iter().find(|(_, perm)| *perm == Perm::Write) {
+                        regs[7] = (pg + below(rng, 4096 - 64) as u32) as u64;
+                    }
+                    regs[8] = below(rng, 8);
+                    regs[9] = below(rng, 300);
+                }
+                (regs, host_fetch(gas, &mut regs, &mut m, &p, &eta, &is))
+            }
+            _ => {
+                let (this, this_ops, mut keys, mut hashes) = account(rng);
+                // the own account's keys and hashes first, so self lookups hit more often
+                let own = (keys.len(), hashes.len());
+                x1 = this_ops;
+                let mut d: Accounts = SortedMap::empty();
+                let mut ds = Vec::new();
+                for _ in 0..below(rng, 3) {
+                    let id = below(rng, 4) as u32;
+                    let (a, ops, ks, hs) = account(rng);
+                    keys.extend(ks);
+                    hashes.extend(hs);
+                    // a repeated id replaces the earlier account; the Lean side inserts in the same order
+                    d.insert(id, a);
+                    ds.push(format!("{id}={ops}"));
+                }
+                x2 = if ds.is_empty() { "-".into() } else { ds.join(";") };
+                regs[7] = match below(rng, 4) {
+                    0 | 3 => u64::MAX,
+                    1 => below(rng, 5),
+                    _ => rng.spread(),
+                };
+                // Put a known key or hash in memory at regs[8], when the page allows it.
+                let at = match pages.get(below(rng, pages.len() as u64 + 1) as usize) {
+                    Some(&(p, _)) => p + below(rng, 4096 - 32) as u32,
+                    None => BASE + below(rng, 2 * 4096) as u32,
+                };
+                let pick = |n: usize, own: usize, rng: &mut Lcg| -> usize {
+                    if own > 0 && below(rng, 2) == 0 { below(rng, own as u64) as usize } else { below(rng, n as u64 + 1) as usize }
+                };
+                let item: Vec<u8> = if f == "lookup" {
+                    let j = pick(hashes.len(), own.1, rng);
+                    hashes.get(j).map_or(vec![], |h| h.to_vec())
+                } else {
+                    let j = pick(keys.len(), own.0, rng);
+                    keys.get(j).cloned().unwrap_or_default()
+                };
+                for (j, &b) in item.iter().enumerate() {
+                    let a = at + j as u32;
+                    m.write(a, b);
+                    writes.push((a, b));
+                }
+                if below(rng, 4) != 0 {
+                    // o in a writable page and f₀, z small, so values are written, partly
+                    let (oi, fi, zi) = match f { "lookup" => (9, 10, 11), "read" => (10, 11, 12), _ => (8, 9, 10) };
+                    if let Some(&(p, _)) = pages.iter().find(|(_, perm)| *perm == Perm::Write) {
+                        regs[oi] = (p + below(rng, 4096 - 64) as u32) as u64;
+                    }
+                    regs[fi] = below(rng, 8);
+                    regs[zi] = below(rng, 48);
+                }
+                if below(rng, 4) != 0 {
+                    regs[8] = at as u64;
+                    if f == "read" {
+                        regs[9] = item.len() as u64;
+                    }
+                }
+                let r0 = regs;
+                (r0, match f {
+                    "lookup" => host_lookup(gas, &mut regs, &mut m, &this, &d),
+                    "read" => host_read::<B, _>(gas, &mut regs, &mut m, &this, &d),
+                    _ => host_info(gas, &mut regs, &mut m, &this, &d),
+                })
+            }
+        };
+        // The window: the output address o when it is in the three pages, else anywhere in them.
+        let o = match f {
+            "fetch" => regs0[7],
+            "lookup" => regs0[9],
+            "read" => regs0[10],
+            "info" => regs0[8],
+            _ => 0,
+        };
+        let win = if o >= BASE as u64 && o < (BASE + 3 * 4096 - 16) as u64 {
+            o as u32
+        } else {
+            BASE + below(rng, 3 * 4096 - 16) as u32
+        };
+        let win_bytes: Vec<u8> = (0..16).map(|j| m.read(win + j)).collect();
+        writeln!(
+            w,
+            "acc_host {tag} {} {} {} {gas} {x1} {x2} {x3} {} {g} {} {win} {}",
+            join(&page_strs),
+            join(&writes.iter().map(|(a, v)| format!("{a}:{v}")).collect::<Vec<_>>()),
+            join(&regs0),
+            status_str(s),
+            join(&regs),
+            hex(&win_bytes)
+        )?;
+    }
+    Ok(())
+}
