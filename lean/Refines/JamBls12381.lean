@@ -10,4 +10,5 @@ import Refines.JamBls12381.Pairing
   every operation against jam-lean's, with no hypotheses.
 * `G1`: Jacobian and affine points (`JacRepr`, `AffRepr`): dbl, addMixed, addJ, negJ, toAff,
   onCurve, smul, inSubgroup.
-* `Pairing`: `Fq2.pow`, the Frobenius (`frob`, `frobGammas`), `powX`, the final exponentiation. -/
+* `Pairing`: `Fq2.pow`, the Frobenius (`frob`, `frobGammas`), `powX`, the final exponentiation,
+  the Miller loop (`lines`, `miller`) and the product check (`pairing_check_spec` = `pairingCheck`). -/

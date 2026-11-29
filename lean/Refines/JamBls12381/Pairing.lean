@@ -49,7 +49,7 @@ theorem fq2_pow_loop_spec {K : Usize} {X : fq2.Fq2} {x : JamCrypto.Pairing.Fq2} 
     rw [this] at hacc
     simp only [WP.spec_ok]; exact hacc
 termination_by n.val - i.val
-decreasing_by all_goals scalar_decr_tac
+decreasing_by scalar_decr_tac
 
 /-- $x^e$ for the integer $e$ (u64 limbs), as jam-lean's `Fq2.pow`. -/
 @[step] theorem fq2_pow_spec {K : Usize} {X : fq2.Fq2} {x : JamCrypto.Pairing.Fq2} (hx : Fq2Repr X x)
@@ -345,7 +345,7 @@ theorem lines_loop_spec {QX QY : fq2.Fq2} {q : JamCrypto.Pairing.G2} (hqx : Fq2R
     simp only [WP.spec_ok]
     rw [lines_eq, ← hn, ← this]; exact hs.1
 termination_by n.val - i.val
-decreasing_by all_goals scalar_decr_tac
+decreasing_by scalar_decr_tac
 
 /-- The line coefficients of the Miller steps, as jam-lean's `Pairing.lines`. -/
 @[step] theorem lines_spec {Q : pairing.G2} {q : JamCrypto.Pairing.G2} (hq : G2Repr Q q) :
@@ -362,5 +362,222 @@ decreasing_by all_goals scalar_decr_tac
   apply lines_loop_spec hq.1 hq.2.1 hwi hwi3 hthree _ Q.x Q.y n 0#usize hn (by simp)
   · simp; exact ⟨hq.1, hq.2.1⟩
   · simp
+
+/-- The state of `lines` after $i$ steps. -/
+abbrev linesFold (q : JamCrypto.Pairing.G2) (i : Nat) : LinesState :=
+  (List.range' 0 i).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y)
+
+/-- The state of `miller`'s loop after $i$ steps. -/
+abbrev millerFold (p : JamCrypto.G1.Aff) (ls : Array (JamCrypto.Pairing.Fq12 × JamCrypto.Pairing.Fq12))
+    (i : Nat) : JamCrypto.Pairing.Fq12 × Nat :=
+  (List.range' 0 i).foldl (millerStep p ls JamCrypto.Pairing.blsX) (JamCrypto.Pairing.Fq12.one, 0)
+
+/-- Bit $i$ of the Miller loop (from the top). -/
+abbrev mbit (i : Nat) : Bool :=
+  (JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i)) % 2 == 1
+
+theorem foldl_range'_succ {σ : Type} (f : σ → Nat → σ) (s : σ) (i : Nat) :
+    (List.range' 0 (i + 1)).foldl f s = f ((List.range' 0 i).foldl f s) i := by
+  rw [List.range'_1_concat, List.foldl_append]; simp
+
+theorem linesFold_size_succ (q : JamCrypto.Pairing.G2) (i : Nat) :
+    (linesFold q (i + 1)).1.size = (linesFold q i).1.size + (if mbit i = true then 2 else 1) := by
+  simp only [linesFold]
+  rw [foldl_range'_succ]
+  generalize List.foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y) (List.range' 0 i) = S
+  unfold linesStep mbit
+  split <;> simp [linesAdd, linesDbl, *]
+
+theorem linesFold_size_mono (q : JamCrypto.Pairing.G2) {i j : Nat} (h : i ≤ j) :
+    (linesFold q i).1.size ≤ (linesFold q j).1.size := by
+  induction j with
+  | zero => have : i = 0 := by omega
+            subst this; exact le_refl _
+  | succ j ih =>
+    rcases Nat.lt_or_ge i (j + 1) with h' | h'
+    · have := ih (by omega); rw [linesFold_size_succ]; split <;> omega
+    · have : i = j + 1 := by omega
+      subst this; exact le_refl _
+
+theorem millerFold_k (p : JamCrypto.G1.Aff) (ls : Array (JamCrypto.Pairing.Fq12 × JamCrypto.Pairing.Fq12))
+    (q : JamCrypto.Pairing.G2) (i : Nat) : (millerFold p ls i).2 = (linesFold q i).1.size := by
+  induction i with
+  | zero => rfl
+  | succ i ih =>
+    rw [linesFold_size_succ, ← ih]
+    simp only [millerFold]
+    rw [foldl_range'_succ]
+    generalize List.foldl (millerStep p ls JamCrypto.Pairing.blsX) (JamCrypto.Pairing.Fq12.one, 0)
+      (List.range' 0 i) = M
+    unfold millerStep mbit
+    split <;> simp [*]
+
+theorem lines_size (q : JamCrypto.Pairing.G2) :
+    (JamCrypto.Pairing.lines q).size = (linesFold q JamCrypto.Pairing.blsX.log2).1.size := by
+  rw [lines_eq]
+
+@[step] theorem eval_line_spec {L : fq12.Fq12 × fq12.Fq12} {l : JamCrypto.Pairing.Fq12 × JamCrypto.Pairing.Fq12}
+    (hl : LRepr L l) {A : g1.Aff} {a : JamCrypto.G1.Aff} (ha : AffRepr A a) :
+    pairing.eval_line L A ⦃ r => Fq12Repr r (evalLineAt a l) ⦄ := by
+  obtain ⟨L1, L2⟩ := L
+  obtain ⟨h1, h2⟩ := hl
+  unfold pairing.eval_line
+  simp only
+  step with fq12_scale_spec h1 ha.1 as ⟨f2, hf2⟩
+  step with fq12_add_spec h2 hf2 as ⟨m, hm⟩
+  step with fq_zero_spec as ⟨z, hz⟩
+  step with fq2_add_spec hm.1.1 (Y := { a := A.y, b := z }) (y := ⟨a.y, 0⟩) ⟨ha.2.1, hz⟩ as ⟨c0, hc0⟩
+  exact ⟨⟨hc0, hm.1.2.1, hm.1.2.2⟩, hm.2⟩
+
+theorem miller_loop_spec {X Y : jam_crypto_field.fq.Fq} {B : Bool} {a : JamCrypto.G1.Aff}
+    (ha : AffRepr ⟨X, Y, B⟩ a) (q : JamCrypto.Pairing.G2)
+    (ls : alloc.vec.Vec (fq12.Fq12 × fq12.Fq12)) (hls : List.Forall₂ LRepr ls.val (JamCrypto.Pairing.lines q).toList)
+    (F : fq12.Fq12) (k n i : Usize) (hn : n.val = JamCrypto.Pairing.blsX.log2) (hi : i.val ≤ n.val)
+    (hF : Fq12Repr F (millerFold a (JamCrypto.Pairing.lines q) i.val).1)
+    (hk : k.val = (linesFold q i.val).1.size) :
+    pairing.miller_loop X Y B ls F k n i ⦃ r =>
+      Fq12Repr r (millerFold a (JamCrypto.Pairing.lines q) JamCrypto.Pairing.blsX.log2).1 ⦄ := by
+  unfold pairing.miller_loop
+  have h63 := log2_bls_x
+  have hlen : ls.val.length = (JamCrypto.Pairing.lines q).size := by
+    rw [hls.length_eq]; simp
+  split
+  · have hin : i.val < n.val := by scalar_tac
+    have hsz := linesFold_size_succ q i.val
+    have hmono := linesFold_size_mono q (i := i.val + 1) (j := JamCrypto.Pairing.blsX.log2) (by omega)
+    have htot := lines_size q
+    have hk0 : k.val < ls.val.length := by rw [hlen, htot]; split at hsz <;> omega
+    have hget : ∀ j (hj : j < ls.val.length), LRepr ls.val[j] (JamCrypto.Pairing.lines q)[j]! := by
+      intro j hj
+      have hj' : j < (JamCrypto.Pairing.lines q).size := by rw [← hlen]; exact hj
+      rw [getElem!_pos (JamCrypto.Pairing.lines q) j hj']
+      have := hls.get hj (by rw [← hls.length_eq]; exact hj)
+      simpa using this
+    have hstepeq : millerFold a (JamCrypto.Pairing.lines q) (i.val + 1) =
+        millerStep a (JamCrypto.Pairing.lines q) JamCrypto.Pairing.blsX
+          (millerFold a (JamCrypto.Pairing.lines q) i.val) i.val :=
+      foldl_range'_succ (millerStep a (JamCrypto.Pairing.lines q) JamCrypto.Pairing.blsX)
+        (JamCrypto.Pairing.Fq12.one, 0) i.val
+    have hk' : (millerFold a (JamCrypto.Pairing.lines q) i.val).2 = k.val := by
+      rw [hk, millerFold_k a _ q]
+    generalize hM : millerFold a (JamCrypto.Pairing.lines q) i.val = M at hF hk' hstepeq
+    obtain ⟨Mf, Mk⟩ := M
+    simp only at hF hk'
+    step with fq12_sq_spec hF as ⟨f3, hf3⟩
+    step as ⟨p0, hp0⟩
+    step with eval_line_spec (L := p0) (l := (JamCrypto.Pairing.lines q)[k.val]!)
+      (by rw [hp0]; exact hget k.val hk0) ha as ⟨f4, hf4⟩
+    step with fq12_mul_spec hf3 hf4 as ⟨f5, hf5⟩
+    step as ⟨k1, hk1⟩
+    step as ⟨i1, hi1⟩
+    step as ⟨i2, hi2⟩
+    step with bit_n_spec pairing.BLS_X i2 (by scalar_tac) as ⟨b, hb⟩
+    have hbit : (JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i.val)) % 2 = b.val := by
+      rw [Nat.shiftRight_eq_div_pow, hb, bls_x_val, hi2, hi1, hn]
+    split
+    · rename_i h1
+      have hc : mbit i.val = true := by simp only [mbit]; rw [hbit, h1]; rfl
+      rw [ite_eq_left_of_eq_true _ _ (eq_true hc)] at hsz
+      have hk1l : k1.val < ls.val.length := by rw [hlen, htot, hk1]; omega
+      step as ⟨p1, hp1⟩
+      step with eval_line_spec (L := p1) (l := (JamCrypto.Pairing.lines q)[k1.val]!)
+        (by rw [hp1]; exact hget k1.val hk1l) ha as ⟨f7, hf7⟩
+      step with fq12_mul_spec hf5 hf7 as ⟨f8, hf8⟩
+      step as ⟨k3, hk3⟩
+      step as ⟨i4, hi4⟩
+      apply miller_loop_spec ha q ls hls f8 k3 n i4 hn (by scalar_tac)
+      · rw [hi4, hstepeq]; unfold millerStep
+        have hc' : ((JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i.val)) % 2 == 1) = true := hc
+        rw [hc', ite_eq_left_of_eq_true _ _ (eq_self true)]
+        show Fq12Repr f8 ((Mf.sq.mul (evalLineAt a (JamCrypto.Pairing.lines q)[Mk]!)).mul
+          (evalLineAt a (JamCrypto.Pairing.lines q)[Mk + 1]!))
+        rw [hk', ← hk1]
+        exact hf8
+      · rw [hi4, hk3, hk1, hsz, hk]
+    · rename_i h1
+      have hb1 : b.val ≠ 1 := fun h => h1 (UScalar.eq_of_val_eq (by simpa using h))
+      have hc : mbit i.val = false := by simp only [mbit]; rw [hbit]; simpa using hb1
+      rw [hc] at hsz
+      step as ⟨i4, hi4⟩
+      apply miller_loop_spec ha q ls hls f5 k1 n i4 hn (by scalar_tac)
+      · rw [hi4, hstepeq]; unfold millerStep
+        have hc' : ((JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i.val)) % 2 == 1) = false := hc
+        rw [hc', ite_eq_right_of_eq_false _ _ Bool.false_eq_true]
+        show Fq12Repr f5 (Mf.sq.mul (evalLineAt a (JamCrypto.Pairing.lines q)[Mk]!))
+        rw [hk']
+        exact hf5
+      · rw [hi4, hk1, hsz, hk]; simp
+  · have : i.val = n.val := by scalar_tac
+    simp only [WP.spec_ok]
+    rw [← hn, ← this]; exact hF
+termination_by n.val - i.val
+decreasing_by scalar_decr_tac
+
+/-- **The Miller loop**, as jam-lean's `Pairing.miller`. -/
+@[step] theorem miller_spec {A : g1.Aff} {a : JamCrypto.G1.Aff} (ha : AffRepr A a) {Q : pairing.G2}
+    {q : JamCrypto.Pairing.G2} (hq : G2Repr Q q) :
+    pairing.miller A Q ⦃ r => Fq12Repr r (JamCrypto.Pairing.miller a q) ⦄ := by
+  unfold pairing.miller
+  rw [miller_eq, ← ha.2.2, ← hq.2.2]
+  split
+  · rename_i h; simp only [h, Bool.true_or, ↓reduceIte]; exact fq12_one_spec
+  · rename_i h
+    split
+    · rename_i h'; simp only [h', Bool.or_true, ↓reduceIte]; exact fq12_one_spec
+    · rename_i h'
+      simp only [h, h', Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+      step with lines_spec hq as ⟨ls, hls⟩
+      step with fq12_one_spec as ⟨one, hone⟩
+      step with log2_bls_x_spec as ⟨n, hn⟩
+      have ha' : AffRepr ⟨A.x, A.y, false⟩ a := ⟨ha.1, ha.2.1, by rw [← ha.2.2]; simpa using h⟩
+      step with miller_loop_spec (X := A.x) (Y := A.y) (B := false) ha' q ls hls one 0#usize n 0#usize hn
+        (by simp) hone rfl as ⟨f1, hf1⟩
+      exact fq12_conj_spec hf1
+
+/-- A Rust (G1, G2) pair represents jam-lean's. -/
+def PairRepr (P : g1.Aff × pairing.G2) (p : JamCrypto.G1.Aff × JamCrypto.Pairing.G2) : Prop :=
+  AffRepr P.1 p.1 ∧ G2Repr P.2 p.2
+
+/-- The product of the Miller loops over the pairs. -/
+abbrev millerProd (ps : List (JamCrypto.G1.Aff × JamCrypto.Pairing.G2)) : JamCrypto.Pairing.Fq12 :=
+  ps.foldl (fun acc pq => acc.mul (JamCrypto.Pairing.miller pq.1 pq.2)) JamCrypto.Pairing.Fq12.one
+
+theorem pairing_check_loop_spec (pairs : Slice (g1.Aff × pairing.G2))
+    (ps : List (JamCrypto.G1.Aff × JamCrypto.Pairing.G2)) (hps : List.Forall₂ PairRepr pairs.val ps)
+    (acc : fq12.Fq12) (i : Usize) (hi : i.val ≤ pairs.length)
+    (hacc : Fq12Repr acc (millerProd (ps.take i.val))) :
+    pairing.pairing_check_loop pairs acc i ⦃ r => Fq12Repr r (millerProd ps) ⦄ := by
+  unfold pairing.pairing_check_loop
+  have hlen : pairs.val.length = ps.length := hps.length_eq
+  simp only
+  split
+  · have hil : i.val < pairs.val.length := by scalar_tac
+    step as ⟨A, Q, hpq⟩
+    have hpr : PairRepr (A, Q) ps[i.val] := by
+      have := hps.get hil (by rw [← hlen]; exact hil)
+      simp at this; rw [← hpq] at this; exact this
+    step with miller_spec hpr.1 hpr.2 as ⟨f, hf⟩
+    step with fq12_mul_spec hacc hf as ⟨acc1, hacc1⟩
+    step as ⟨i2, hi2⟩
+    apply pairing_check_loop_spec pairs ps hps acc1 i2 (by scalar_tac)
+    rw [hi2, List.take_add_one, List.getElem?_eq_getElem (by rw [← hlen]; exact hil)]
+    simp only [Option.toList_some, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    exact hacc1
+  · have : i.val = pairs.length := by scalar_tac
+    simp only [WP.spec_ok]
+    rw [this, Slice.length, hlen, List.take_length] at hacc; exact hacc
+termination_by pairs.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- **The pairing check** $\prod_i e(P_i, Q_i) = 1$, as jam-lean's `Pairing.pairingCheck`. -/
+@[step] theorem pairing_check_spec (pairs : Slice (g1.Aff × pairing.G2))
+    (ps : List (JamCrypto.G1.Aff × JamCrypto.Pairing.G2)) (hps : List.Forall₂ PairRepr pairs.val ps) :
+    pairing.pairing_check pairs ⦃ b => b = JamCrypto.Pairing.pairingCheck ps ⦄ := by
+  unfold pairing.pairing_check
+  rw [pairingCheck_eq]
+  step with fq12_one_spec as ⟨one, hone⟩
+  step with pairing_check_loop_spec pairs ps hps one 0#usize (by simp) (by simpa using hone) as ⟨acc1, hacc1⟩
+  step with final_exp_spec hacc1 as ⟨f, hf⟩
+  exact fq12_eq_spec hf hone
 
 end Refines.JamBls12381
