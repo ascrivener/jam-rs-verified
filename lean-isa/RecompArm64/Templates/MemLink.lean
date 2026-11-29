@@ -535,15 +535,16 @@ theorem nearOK_of_inCode (L : Layout) (c : Ctx) (i : Nat) (hci : c.i = i) (hcl :
     * `hin`: every slow-path entry is a 4-aligned code address. -/
 theorem mem_templateOKOn
     (hslow : ∀ L : Layout, L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L) →
-      LayoutDisjoint L → L.InCode (arm64Backend.stubBase L) → SlowPathOK L (memSlowEntry L))
+      ExitOutsideCode L → LayoutDisjoint L → L.InCode (arm64Backend.stubBase L) →
+      SlowPathOK L (memSlowEntry L))
     (hin : ∀ L : Layout, L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L) →
-      L.InCode (arm64Backend.stubBase L) → ∀ n w, L.InCode (memSlowEntry L n w)) :
+      ExitOutsideCode L → L.InCode (arm64Backend.stubBase L) → ∀ n w, L.InCode (memSlowEntry L n w)) :
     TemplateOKOn arm64Backend MemRows := by
   intro L P i c hrow hctx hcode hstubs hx hdis hsb hi hcont s gas φ μ hc hst hat
   have hci : c.i = i := hctx.1
   have hcl : c.layout = L := hctx.2.1
   obtain ⟨ws, hb, hm⟩ := emitInstr_mem c hrow (by omega)
-    (nearOK_of_inCode L c i hci hcl hctx.2.2.2.2.2.2.1 (hin L hstubs hsb))
+    (nearOK_of_inCode L c i hci hcl hctx.2.2.2.2.2.2.1 (hin L hstubs hx hsb))
   rw [hb] at hcode hc hcont
   have hasm := asmAt_of_codeAt lnsymOf encW encW_dec hc
   rw [hm] at hasm
@@ -552,6 +553,19 @@ theorem mem_templateOKOn
     (fun ht => by rw [hcont ht, length_flatMap_leBytes, List.length_map, ← hm, List.length_map])
     s gas φ μ hasm hst hat
   rw [length_flatMap_leBytes, List.length_map]; rw [← hm, List.length_map] at hk; omega
+
+/-- `mem_templateOKOn` with the rows as `Spec.Pvm.isMemRow` (the form the end-to-end theorem
+    consumes; `MemRows` is the same predicate by `accOf_isSome`). -/
+theorem mem_templateOKOn_isMemRow
+    (hslow : ∀ L : Layout, L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L) →
+      ExitOutsideCode L → LayoutDisjoint L → L.InCode (arm64Backend.stubBase L) →
+      SlowPathOK L (memSlowEntry L))
+    (hin : ∀ L : Layout, L.CodeHas (arm64Backend.stubBase L) (arm64Backend.stubs L) →
+      ExitOutsideCode L → L.InCode (arm64Backend.stubBase L) → ∀ n w, L.InCode (memSlowEntry L n w)) :
+    TemplateOKOn arm64Backend (fun ins => Spec.Pvm.isMemRow ins = true) := by
+  have h := mem_templateOKOn hslow hin
+  intro L P i c hrow
+  exact h L P i c (by simp only [MemRows, accOf_isSome]; exact hrow)
 
 end
 

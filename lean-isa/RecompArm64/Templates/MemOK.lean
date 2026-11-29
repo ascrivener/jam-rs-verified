@@ -91,10 +91,10 @@ def MemRows (ins : PVM.Instr) : Prop := (accOf ins).isSome
     memory rows, given that the stubs hold a slow path meeting `SlowPathOK` at 4-aligned code
     addresses. -/
 theorem mem_templateOKAsm (B : Backend) (slowEntry : Layout → Nat → Bool → BitVec 64)
-    (hslow : ∀ L : Layout, L.CodeHas (B.stubBase L) (B.stubs L) → LayoutDisjoint L →
-      L.InCode (B.stubBase L) → SlowPathOK L (slowEntry L))
-    (hin : ∀ L : Layout, L.CodeHas (B.stubBase L) (B.stubs L) → L.InCode (B.stubBase L) →
-      ∀ n w, L.InCode (slowEntry L n w)) :
+    (hslow : ∀ L : Layout, L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
+      LayoutDisjoint L → L.InCode (B.stubBase L) → SlowPathOK L (slowEntry L))
+    (hin : ∀ L : Layout, L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
+      L.InCode (B.stubBase L) → ∀ n w, L.InCode (slowEntry L n w)) :
     TemplateOKAsmOn B MemRows (emitMem slowEntry) := by
   intro L P i c hrow hctx hexit hstubs hout hd hsb hi hcont s gas φ μ hasm hsa hat
   have hdec : P.decode i = some c.ins := hctx.2.2.1
@@ -102,8 +102,8 @@ theorem mem_templateOKAsm (B : Backend) (slowEntry : Layout → Nat → Bool →
   have hterm : c.term = false := by
     rw [hctx.2.2.2.1]; exact isTerminator_of_memRow P i hdec hmrow
   exact memTemplateOK B slowEntry L P i c hrow hctx hexit hstubs hout hd (hcont hterm)
-    (hslow L hstubs hd hsb) hi
-    (callFits_of_inCode L slowEntry c i hctx.1 hctx.2.1 hctx.2.2.2.2.2.2.1 (hin L hstubs hsb))
+    (hslow L hstubs hout hd hsb) hi
+    (callFits_of_inCode L slowEntry c i hctx.1 hctx.2.1 hctx.2.2.2.2.2.2.1 (hin L hstubs hout hsb))
     s gas φ μ hasm hsa hat
 
 end Recomp.Arm64.Mem

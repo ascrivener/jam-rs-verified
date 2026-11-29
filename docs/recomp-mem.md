@@ -1,6 +1,6 @@
 # Recompiler group 2b: memory templates and the shared slow path
 
-Status: **statements for review; nothing proved yet except the probe**. Written 2026-11-29.
+Status: **proved** (assembly level and the link to the Rust emitter; two stub-blob hypotheses pending, §4, §7). Written 2026-11-29.
 
 Inputs: [recompiler-core.md](recompiler-core.md) (§2.3 `MemRel`, §2.4 the memory facts, §8 decisions),
 [recompiler-scoping.md](recompiler-scoping.md) §3.7, [jam-pvm.md](jam-pvm.md) (memory, exec_mem),
