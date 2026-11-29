@@ -76,6 +76,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-bls12381"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-codec"
 version = "0.0.0"
 

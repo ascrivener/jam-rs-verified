@@ -9,6 +9,7 @@ import Refines.JamCryptoField
 import Refines.JamEd25519
 import Bridge.Sha512
 import Refines.JamBandersnatch
+import Refines.JamBls12381
 import Refines.JamAuthorization
 import Refines.JamRecompArm64
 import Refines.JamRecompRt

@@ -1,4 +1,4 @@
-import JamCrypto.Bls12381Field
+import JamCrypto.Bls12381Pairing
 import Spec.CryptoField
 
 /-! # Characterisation of jam-lean's BLS12-381 fields (`JamCrypto.Field`, `JamCrypto.Fq`)
@@ -69,5 +69,98 @@ theorem mul_eq (x y : Nat) : Fq.mul x y = x * y % Fq.P := rfl
 theorem sq_eq (x : Nat) : Fq.sq x = x * x % Fq.P := rfl
 theorem inv_eq (x : Nat) : Fq.inv x = Field.invMod x Fq.P := rfl
 theorem fr_inv_eq (x : Nat) : Fr.inv x = Field.invMod x Fr.R := rfl
+
+/-! ## The tower $\mathbb{F}_{q^2}$, $\mathbb{F}_{q^6}$, $\mathbb{F}_{q^{12}}$ (`JamCrypto.Pairing`), without `let`s -/
+
+section Tower
+open JamCrypto.Pairing
+
+theorem fq2_zero_eq : Fq2.zero = ⟨0, 0⟩ := rfl
+theorem fq2_one_eq : Fq2.one = ⟨1, 0⟩ := rfl
+theorem fq2_add_eq (x y : Fq2) : x.add y = ⟨Fq.add x.a y.a, Fq.add x.b y.b⟩ := rfl
+theorem fq2_sub_eq (x y : Fq2) : x.sub y = ⟨Fq.sub x.a y.a, Fq.sub x.b y.b⟩ := rfl
+theorem fq2_neg_eq (x : Fq2) : x.neg = ⟨Fq.neg x.a, Fq.neg x.b⟩ := rfl
+theorem fq2_mul_eq (x y : Fq2) : x.mul y =
+    ⟨Fq.sub (Fq.mul x.a y.a) (Fq.mul x.b y.b),
+     Fq.sub (Fq.sub (Fq.mul (Fq.add x.a x.b) (Fq.add y.a y.b)) (Fq.mul x.a y.a)) (Fq.mul x.b y.b)⟩ := rfl
+theorem fq2_sq_eq (x : Fq2) : x.sq = ⟨Fq.mul (Fq.add x.a x.b) (Fq.sub x.a x.b), Fq.mul (Fq.add x.a x.a) x.b⟩ := rfl
+theorem fq2_scale_eq (x : Fq2) (k : Nat) : x.scale k = ⟨Fq.mul x.a k, Fq.mul x.b k⟩ := rfl
+theorem fq2_mulXi_eq (x : Fq2) : x.mulXi = ⟨Fq.sub x.a x.b, Fq.add x.a x.b⟩ := rfl
+theorem fq2_inv_eq (x : Fq2) : x.inv =
+    ⟨Fq.mul x.a (Fq.inv (Fq.add (Fq.sq x.a) (Fq.sq x.b))),
+     Fq.neg (Fq.mul x.b (Fq.inv (Fq.add (Fq.sq x.a) (Fq.sq x.b))))⟩ := rfl
+theorem fq2_isZero_eq (x : Fq2) : x.isZero = (x.a == 0 && x.b == 0) := rfl
+theorem fq2_conj_eq (x : Fq2) : x.conj = ⟨x.a, Fq.neg x.b⟩ := rfl
+theorem fq2_beq_eq (x y : Fq2) : (x == y) = (x.a == y.a && x.b == y.b) := rfl
+
+theorem fq6_zero_eq : Fq6.zero = ⟨Fq2.zero, Fq2.zero, Fq2.zero⟩ := rfl
+theorem fq6_one_eq : Fq6.one = ⟨Fq2.one, Fq2.zero, Fq2.zero⟩ := rfl
+theorem fq6_add_eq (x y : Fq6) : x.add y = ⟨x.c0.add y.c0, x.c1.add y.c1, x.c2.add y.c2⟩ := rfl
+theorem fq6_sub_eq (x y : Fq6) : x.sub y = ⟨x.c0.sub y.c0, x.c1.sub y.c1, x.c2.sub y.c2⟩ := rfl
+theorem fq6_neg_eq (x : Fq6) : x.neg = ⟨x.c0.neg, x.c1.neg, x.c2.neg⟩ := rfl
+theorem fq6_mul_eq (x y : Fq6) : x.mul y =
+    ⟨(x.c0.mul y.c0).add ((((x.c1.add x.c2).mul (y.c1.add y.c2)).sub ((x.c1.mul y.c1).add (x.c2.mul y.c2))).mulXi),
+     (((x.c0.add x.c1).mul (y.c0.add y.c1)).sub ((x.c0.mul y.c0).add (x.c1.mul y.c1))).add (x.c2.mul y.c2).mulXi,
+     (((x.c0.add x.c2).mul (y.c0.add y.c2)).sub ((x.c0.mul y.c0).add (x.c2.mul y.c2))).add (x.c1.mul y.c1)⟩ := rfl
+theorem fq6_mulV_eq (x : Fq6) : x.mulV = ⟨x.c2.mulXi, x.c0, x.c1⟩ := rfl
+theorem fq6_scale_eq (x : Fq6) (k : Nat) : x.scale k = ⟨x.c0.scale k, x.c1.scale k, x.c2.scale k⟩ := rfl
+
+/-- The three cofactors and the norm of `Fq6.inv`. -/
+def fq6InvT0 (x : Fq6) : Fq2 := x.c0.sq.sub (x.c1.mul x.c2).mulXi
+def fq6InvT1 (x : Fq6) : Fq2 := x.c2.sq.mulXi.sub (x.c0.mul x.c1)
+def fq6InvT2 (x : Fq6) : Fq2 := x.c1.sq.sub (x.c0.mul x.c2)
+def fq6InvD (x : Fq6) : Fq2 :=
+  (x.c0.mul (fq6InvT0 x)).add (((x.c2.mul (fq6InvT1 x)).add (x.c1.mul (fq6InvT2 x))).mulXi)
+
+theorem fq6_inv_eq (x : Fq6) : x.inv =
+    ⟨(fq6InvT0 x).mul (fq6InvD x).inv, (fq6InvT1 x).mul (fq6InvD x).inv,
+     (fq6InvT2 x).mul (fq6InvD x).inv⟩ := rfl
+theorem fq6_beq_eq (x y : Fq6) : (x == y) = (x.c0 == y.c0 && (x.c1 == y.c1 && x.c2 == y.c2)) := rfl
+
+theorem fq12_one_eq : Fq12.one = ⟨Fq6.one, Fq6.zero⟩ := rfl
+theorem fq12_ofFq2_eq (x : Fq2) : Fq12.ofFq2 x = ⟨⟨x, Fq2.zero, Fq2.zero⟩, Fq6.zero⟩ := rfl
+theorem fq12_add_eq (x y : Fq12) : x.add y = ⟨x.d0.add y.d0, x.d1.add y.d1⟩ := rfl
+theorem fq12_mul_eq (x y : Fq12) : x.mul y =
+    ⟨(x.d0.mul y.d0).add (x.d1.mul y.d1).mulV,
+     ((x.d0.add x.d1).mul (y.d0.add y.d1)).sub ((x.d0.mul y.d0).add (x.d1.mul y.d1))⟩ := rfl
+theorem fq12_sq_eq (x : Fq12) : x.sq = x.mul x := rfl
+theorem fq12_scale_eq (x : Fq12) (k : Nat) : x.scale k = ⟨x.d0.scale k, x.d1.scale k⟩ := rfl
+theorem fq12_conj_eq (x : Fq12) : x.conj = ⟨x.d0, x.d1.neg⟩ := rfl
+theorem fq12_inv_eq (x : Fq12) : x.inv =
+    ⟨x.d0.mul ((x.d0.mul x.d0).sub (x.d1.mul x.d1).mulV).inv,
+     (x.d1.mul ((x.d0.mul x.d0).sub (x.d1.mul x.d1).mulV).inv).neg⟩ := rfl
+theorem fq12_beq_eq (x y : Fq12) : (x == y) = (x.d0 == y.d0 && x.d1 == y.d1) := rfl
+
+/-- A `for` loop whose body yields `f j s` or `g j s` by a test on the index is a fold. -/
+theorem forIn_ite_idx {σ : Type} (l : List Nat) (c : Nat → Bool) (f g : Nat → σ → σ) (init : σ) :
+    (forIn (m := Id) l init (fun j s => if c j = true then pure (ForInStep.yield (f j s))
+      else pure (ForInStep.yield (g j s)))) =
+      pure (l.foldl (fun s j => if c j = true then f j s else g j s) init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x l ih =>
+    rw [List.forIn_cons]
+    by_cases h : c x = true
+    · simp only [h, ↓reduceIte]
+      show (forIn (m := Id) l (f x init) _) = _
+      rw [ih]; simp [h]
+    · simp only [h, ↓reduceIte, Bool.false_eq_true]
+      show (forIn (m := Id) l (g x init) _) = _
+      rw [ih]; simp [h]
+
+/-- One round of `Fq12.pow`: square, then multiply by $x$ if bit $n - 1 - i$ of $e$ is set. -/
+def fq12PowStep (x : Fq12) (e n : Nat) (acc : Fq12) (i : Nat) : Fq12 :=
+  if (e >>> (n - 1 - i)) % 2 == 1 then acc.sq.mul x else acc.sq
+
+theorem fq12_pow_eq (x : Fq12) (e : Nat) :
+    x.pow e = (List.range' 0 (e.log2 + 1)).foldl (fq12PowStep x e (e.log2 + 1)) Fq12.one := by
+  unfold Fq12.pow
+  simp only [Id.run]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range']
+  rw [forIn_ite_idx]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
+  rfl
+
+end Tower
 
 end Spec.Bls12381
