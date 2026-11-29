@@ -10,5 +10,5 @@ if [ ! -d "$DEST/.git" ]; then
   git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$TAG" --filter=blob:none \
     --sparse "$REPO" "$DEST"
 fi
-git -C "$DEST" sparse-checkout set codec trie stf/authorizations
+git -C "$DEST" sparse-checkout set codec trie stf/authorizations stf/safrole
 echo "jam-test-vectors at $(git -C "$DEST" describe --tags)"

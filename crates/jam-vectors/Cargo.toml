@@ -9,6 +9,8 @@ publish = false
 jam-codec = { path = "../jam-codec" }
 
 [dev-dependencies]
+jam-safrole = { path = "../jam-safrole" }
+jam-hash = { path = "../jam-hash" }
 jam-authorization = { path = "../jam-authorization" }
 
 # A test harness: not extracted to Lean by scripts/extract.sh.

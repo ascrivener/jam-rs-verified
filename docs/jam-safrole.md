@@ -110,5 +110,11 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
 The difftest (`saf`, `sealv`) runs the extracted Lean, with a toy crypto identical on both sides,
 through the model instances.
 
-Not yet run: the davxy `stf/safrole` vectors, which need the real Bandersnatch primitives (or an
-oracle, as jam-lean uses).
+**Vectors.** `crates/jam-vectors/tests/safrole.rs` runs the davxy `stf/safrole` vectors (v0.8.0, tiny
+and full, 42 in all) through `safrole`, with jam-hash's proved Blake2b and a closed-world ring-VRF
+oracle read from the accepted vectors, as jam-lean's `Tests/SafroleHarness.lean` does. They check
+every part of §6 that is not cryptography: rotation and Φ, η, F and Z, the markers, the merge into
+γ′_A and the extrinsic's conditions. They also check that the right root, context and empty message
+reach the ring primitives. They check no Bandersnatch arithmetic.
+- jam-lean's v0.8.1 null-key edit (#543, `nullTo081`) is applied to the expected γ′_P and H_E.
+- Runs with the real primitives will come when jam-bandersnatch and the ring crate land.
