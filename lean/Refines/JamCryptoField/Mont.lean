@@ -1,5 +1,6 @@
 import Refines.JamCryptoField.Limbs
 import Mathlib.Data.ZMod.Basic
+import Spec.CryptoField
 
 /-! # Montgomery field arithmetic of `crates/jam-crypto-field` (`mont.rs`)
 
@@ -321,5 +322,74 @@ theorem repr_one {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p) (hp1
   unfold mont.pow
   step with pow_outer_spec h e m.r1 a 0#usize 1 x (repr_one h hp1) ha (by simp) as ⟨r, hr⟩
   simpa using hr
+
+/-! ## Square roots (Tonelli–Shanks, step for step as jam-lean's `sqrtTS`) -/
+
+theorem mont_mul_repr {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
+    {a b : Std.Array U64 N} {x y : Nat} (ha : Repr p a x) (hb : Repr p b y) :
+    limbs.mont_mul a b m.p m.ninv ⦃ c => Repr p c (x * y % p) ⦄ := by
+  have := mul_spec h ha hb; unfold mont.mul at this; exact this
+
+theorem repr_mod {N : Usize} {p : Nat} {a : Std.Array U64 N} {x : Nat} (ha : Repr p a x) :
+    Repr p a (x % p) := by rw [Nat.mod_eq_of_lt ha.2]; exact ha
+
+/-- $x$ is a nonzero square: jam-lean's `isSquare x p` (Euler's criterion), for `half` $= (p-1)/2$. -/
+@[step] theorem is_square_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
+    (hp1 : 1 < p) {a : Std.Array U64 N} {x : Nat} (ha : Repr p a x) (half : Std.Array U64 N)
+    (hhalf : limbsVal half.val = (p - 1) / 2) :
+    mont.is_square m a half ⦃ b => b = JamCrypto.Modular.isSquare x p ⦄ := by
+  unfold mont.is_square
+  step with pow_spec h hp1 ha half as ⟨c, hc⟩
+  step as ⟨b, hb⟩
+  rw [hb, Spec.CryptoField.isSquare_eq, ← hhalf]
+  rw [show (decide (c = m.r1)) = decide (x ^ limbsVal half.val % p = 1) from by
+    simp only [decide_eq_decide]; exact repr_eq_iff h hc (repr_one h hp1)]
+  by_cases hh : x ^ limbsVal half.val % p = 1 <;> simp [hh]
+
+theorem sq_n_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
+    (k j : U32) (b : Std.Array U64 N) (v : Nat) (hb : Repr p b v) (hj : j.val ≤ k.val) :
+    mont.sq_n_loop m k b j ⦃ r => Repr p r (v ^ (2 ^ (k.val - j.val)) % p) ⦄ := by
+  unfold mont.sq_n_loop
+  split
+  · step with mont_mul_repr h hb hb as ⟨b1, hb1⟩
+    step as ⟨j1, hj1⟩
+    step with sq_n_spec h k j1 b1 _ hb1 (by scalar_tac) as ⟨r, hr⟩
+    convert hr using 1
+    apply mod_eq_of_zmod
+    have hk : k.val - j.val = (k.val - j1.val) + 1 := by scalar_tac
+    rw [hk, Nat.pow_succ, Nat.mul_comm, pow_mul]
+    push_cast [ZMod.natCast_mod]; ring
+  · have : k.val - j.val = 0 := by scalar_tac
+    simp only [WP.spec_ok, this, pow_zero, pow_one]
+    exact repr_mod hb
+termination_by k.val - j.val
+decreasing_by scalar_decr_tac
+
+theorem ts_order_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p) (hp1 : 1 < p)
+    (mm i : U32) (u2 : Std.Array U64 N) (w : Nat) (hu : Repr p u2 w) (hi : i.val ≤ mm.val) :
+    mont.ts_order_loop m mm i u2 ⦃ r =>
+      r.val = (Spec.CryptoField.untilLoop (fun x => x.2 == 1) (fun x => (x.1 + 1, x.2 * x.2 % p))
+        (mm.val - i.val) (i.val, w)).1 ⦄ := by
+  unfold mont.ts_order_loop
+  split
+  · step as ⟨b, hb⟩
+    have hb' : b = decide (w = 1) := by
+      rw [hb]; simp only [decide_eq_decide]; exact repr_eq_iff h hu (repr_one h hp1)
+    have hk : mm.val - i.val = (mm.val - i.val - 1) + 1 := by scalar_tac
+    by_cases hw : w = 1
+    · simp only [hb', hw, decide_true, ↓reduceIte, WP.spec_ok]
+      rw [hk, Spec.CryptoField.untilLoop]; simp
+    · simp only [hb', hw, decide_false, ↓reduceIte, Bool.false_eq_true]
+      step with mont_mul_repr h hu hu as ⟨u21, hu21⟩
+      step as ⟨i1, hi1⟩
+      step with ts_order_spec h hp1 mm i1 u21 _ hu21 (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hk]
+      simp only [Spec.CryptoField.untilLoop, beq_iff_eq, hw, ↓reduceIte, hi1]
+      congr 2
+  · have : mm.val - i.val = 0 := by scalar_tac
+    simp only [WP.spec_ok, this, Spec.CryptoField.untilLoop]
+    omega
+termination_by mm.val - i.val
+decreasing_by clear hk; scalar_tac
 
 end Refines.JamCryptoField

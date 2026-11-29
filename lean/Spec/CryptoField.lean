@@ -98,4 +98,51 @@ theorem subMod_eq (a b p : Nat) : subMod a b p = (a + p - b % p) % p := rfl
 theorem isSquare_eq (a p : Nat) : isSquare a p = (a ^ ((p - 1) / 2) % p == 1) := by
   unfold isSquare; rw [powMod_eq]
 
+/-! ## Tonelli–Shanks (`sqrtTS`) as a recursive function -/
+
+/-- Iterate `g` at most `k` times, stopping early once `c` holds. -/
+def untilLoop {σ : Type} (c : σ → Bool) (g : σ → σ) : Nat → σ → σ
+  | 0, s => s
+  | k + 1, s => if c s then s else untilLoop c g k (g s)
+
+theorem forIn_until {α σ : Type} (l : List α) (c : σ → Bool) (g : σ → σ) (init : σ) :
+    (forIn (m := Id) l init (fun _ s => if c s = true then pure (ForInStep.done s)
+      else pure (ForInStep.yield (g s)))) = pure (untilLoop c g l.length init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x l ih =>
+    rw [List.forIn_cons]
+    by_cases h : c init = true
+    · simp only [h, ↓reduceIte]; simp [untilLoop, h]
+    · simp only [h, ↓reduceIte, Bool.false_eq_true]
+      show (forIn (m := Id) l (g init) _) = _
+      rw [ih]; simp [untilLoop, h]
+
+/-- The inner loop of `sqrtTS`: from $(0, u)$, square until 1, at most `m` times; `.1` is the
+    number of squarings. -/
+def tsInner (p m u : Nat) : Nat × Nat :=
+  untilLoop (fun x => x.2 == 1) (fun x => (x.1 + 1, x.2 * x.2 % p)) m (0, u)
+
+/-- One step of `sqrtTS`'s outer loop on $(m, c, u, r)$. -/
+def tsStep (p : Nat) (st : Nat × Nat × Nat × Nat) : Nat × Nat × Nat × Nat :=
+  let i := (tsInner p st.1 st.2.2.1).1
+  let b := st.2.1 ^ (2 ^ (st.1 - i - 1)) % p
+  (i, b * b % p, st.2.2.1 * (b * b % p) % p, st.2.2.2 * b % p)
+
+/-- jam-lean's `sqrtTS`, as `untilLoop` over `tsStep`. -/
+theorem sqrtTS_eq (p s t z n : Nat) :
+    sqrtTS p s t z n =
+      if n % p = 0 then some 0
+      else if isSquare (n % p) p = false then none
+      else
+        let st := untilLoop (fun st => st.2.2.1 == 1) (tsStep p) s
+          (s, z ^ t % p, (n % p) ^ t % p, (n % p) ^ ((t + 1) / 2) % p)
+        if st.2.2.2 * st.2.2.2 % p = n % p then some st.2.2.2 else none := by
+  unfold sqrtTS
+  simp only [Id.run, Prod.mk.eta, powMod_eq, Std.Legacy.Range.forIn_eq_forIn_range', forIn_until,
+    pure_bind, List.length_range', Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel,
+    Nat.div_one]
+  simp only [beq_iff_eq, Bool.not_eq_true']
+  rfl
+
 end Spec.CryptoField
