@@ -45,7 +45,8 @@ def Isa.readWord (M : Isa) (s : M.State) (a : BitVec 64) : BitVec 64 :=
 * `regMap k` holds PVM register φ_k (it must be injective and disjoint from the reserved
   registers: `Target.WellFormed`).
 * `gasReg` holds ϱ.
-* `memBaseReg`, `permBaseReg`, `djumpBaseReg` hold the bases B, T and the djump table (`Layout`).
+* `memBaseReg`, `permBaseReg`, `djumpBaseReg`, `ctxBaseReg` hold the bases B, T, the djump table
+  and the context block (`Layout`).
 * `Cfg s`: the configuration every template assumes and preserves (LNSym: no error recorded;
   Sail RV64: user mode, bare addressing, the extensions used enabled, …). It is per-target and
   is one of the hypotheses listed in docs/recompiler-core.md §4. -/
@@ -56,6 +57,7 @@ structure Target where
   memBaseReg : isa.Reg
   permBaseReg : isa.Reg
   djumpBaseReg : isa.Reg
+  ctxBaseReg : isa.Reg
   Cfg : isa.State → Prop
 
 /-- The register assignment is a projection: injective, and no PVM register shares a native
@@ -64,8 +66,10 @@ structure Target where
 def Target.WellFormed (T : Target) : Prop :=
   Function.Injective T.regMap ∧
   (∀ k, T.regMap k ≠ T.gasReg ∧ T.regMap k ≠ T.memBaseReg ∧ T.regMap k ≠ T.permBaseReg ∧
-    T.regMap k ≠ T.djumpBaseReg) ∧
+    T.regMap k ≠ T.djumpBaseReg ∧ T.regMap k ≠ T.ctxBaseReg) ∧
   T.gasReg ≠ T.memBaseReg ∧ T.gasReg ≠ T.permBaseReg ∧ T.gasReg ≠ T.djumpBaseReg ∧
-  T.memBaseReg ≠ T.permBaseReg ∧ T.memBaseReg ≠ T.djumpBaseReg ∧ T.permBaseReg ≠ T.djumpBaseReg
+  T.gasReg ≠ T.ctxBaseReg ∧
+  T.memBaseReg ≠ T.permBaseReg ∧ T.memBaseReg ≠ T.djumpBaseReg ∧ T.memBaseReg ≠ T.ctxBaseReg ∧
+  T.permBaseReg ≠ T.djumpBaseReg ∧ T.permBaseReg ≠ T.ctxBaseReg ∧ T.djumpBaseReg ≠ T.ctxBaseReg
 
 end RecompilerCore
