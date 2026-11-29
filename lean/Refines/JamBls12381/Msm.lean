@@ -156,4 +156,142 @@ theorem window_digit_spec (k : Std.Array U64 4#usize) (lo c : Usize) (hc : c.val
   unfold g1.window_digit
   exact window_digit_loop_spec k lo c 0#usize 0#usize hc hlo (by simp) (by simp [Nat.mod_one])
 
+/-- Rust buckets represent jam-lean's, index by index. -/
+def BRepr (V : alloc.vec.Vec g1.Jac) (A : Array JamCrypto.G1.Jac) : Prop :=
+  V.val.length = A.size ∧ ∀ j (h : j < A.size) (h' : j < V.val.length), JacRepr V.val[j] A[j]
+
+theorem dbl_loop_spec (c : Usize) (acc : g1.Jac) (s : Usize) (hs : s.val ≤ c.val) (a0 : JamCrypto.G1.Jac)
+    (hacc : JacRepr acc ((List.range' 0 s.val).foldl (fun a _ => JamCrypto.G1.dbl a) a0)) :
+    g1.msm_loop0_loop0 c acc s ⦃ r => JacRepr r ((List.range' 0 c.val).foldl (fun a _ => JamCrypto.G1.dbl a) a0) ⦄ := by
+  unfold g1.msm_loop0_loop0
+  split
+  · step with dbl_spec hacc as ⟨a1, ha1⟩
+    step as ⟨s1, hs1⟩
+    apply dbl_loop_spec c a1 s1 (by scalar_tac) a0
+    rw [hs1, List.range'_1_concat, List.foldl_append]; simpa using ha1
+  · have : s.val = c.val := by scalar_tac
+    simp only [WP.spec_ok]; rw [← this]; exact hacc
+termination_by c.val - s.val
+decreasing_by scalar_decr_tac
+
+theorem init_loop_spec (acc : g1.Jac) (hacc : JacRepr acc JamCrypto.G1.Jac.zero) (nb : Usize)
+    (hnb : nb.val ≤ 2 ^ 16) (B : alloc.vec.Vec g1.Jac) (t : Usize) (ht : t.val ≤ nb.val)
+    (hB : BRepr B (Array.replicate t.val JamCrypto.G1.Jac.zero)) :
+    g1.msm_loop0_loop1 acc nb B t ⦃ r => BRepr r (Array.replicate nb.val JamCrypto.G1.Jac.zero) ⦄ := by
+  unfold g1.msm_loop0_loop1
+  split
+  · have hBl : B.length < Usize.max := by
+      have := hB.1; simp at this
+      have : (2 : Nat) ^ 32 - 1 ≤ Usize.max := by scalar_tac
+      simp only [alloc.vec.Vec.length]; scalar_tac
+    step with alloc.vec.Vec.push_spec B acc hBl as ⟨B1, hB1⟩
+    step as ⟨t1, ht1⟩
+    apply init_loop_spec acc hacc nb hnb B1 t1 (by scalar_tac)
+    refine ⟨by simp [hB1, ht1]; have := hB.1; simp at this; omega, ?_⟩
+    intro j hj hj'
+    simp only [hB1] at hj' ⊢
+    simp only [Array.size_replicate] at hj
+    have hl : B.val.length = t.val := by have := hB.1; simpa using this
+    rw [Array.getElem_replicate]
+    by_cases hjl : j < B.val.length
+    · rw [List.getElem_append_left hjl]
+      have := hB.2 j (by simp; omega) hjl
+      simpa using this
+    · rw [List.getElem_append_right (by omega)]
+      simp only [List.getElem_singleton]; exact hacc
+  · have : t.val = nb.val := by scalar_tac
+    simp only [WP.spec_ok]; rw [← this]; exact hB
+termination_by nb.val - t.val
+decreasing_by scalar_decr_tac
+
+theorem usize_max_ge : (2 : Nat) ^ 32 - 1 ≤ Usize.max := by scalar_tac
+
+/-- One step of jam-lean's bucket fill (as in `msmBuckets`). -/
+abbrev fillStep (pts : Array JamCrypto.G1.Aff) (ks : Array Nat) (c w : Nat) (B : Array JamCrypto.G1.Jac) (i : Nat) :
+    Array JamCrypto.G1.Jac :=
+  if (msmDigit ks[i]! (w * c) c != 0) = true
+  then B.modify (msmDigit ks[i]! (w * c) c) (fun x => JamCrypto.G1.addMixed x pts[i]!) else B
+
+theorem msmDigit_lt (k lo c : Nat) : msmDigit k lo c < 2 ^ c := by
+  unfold msmDigit; rw [Nat.and_two_pow_sub_one_eq_mod]; exact Nat.mod_lt _ (by positivity)
+
+theorem fill_size (pts : Array JamCrypto.G1.Aff) (ks : Array Nat) (c w : Nat) (l : List Nat)
+    (B : Array JamCrypto.G1.Jac) : (l.foldl (fillStep pts ks c w) B).size = B.size := by
+  induction l generalizing B with
+  | nil => rfl
+  | cons x l ih => rw [List.foldl_cons, ih]; unfold fillStep; split <;> simp
+
+theorem fill_loop_spec (points : Slice g1.Aff) (scalars : Slice (Std.Array U64 4#usize))
+    (pts : Array JamCrypto.G1.Aff) (ks : Array Nat)
+    (hpl : points.length = pts.size) (hkl : scalars.length = ks.size)
+    (hpts : ∀ j (h : j < points.val.length), AffRepr points.val[j] pts[j]!)
+    (hks : ∀ j (h : j < scalars.val.length), ks[j]! = limbsVal scalars.val[j].val)
+    (n c w : Usize) (hn1 : n.val ≤ points.length) (hn2 : n.val ≤ scalars.length)
+    (hc1 : 1 ≤ c.val) (hc : c.val ≤ 16) (hw : w.val * c.val + c.val ≤ 2 ^ 16)
+    (B : alloc.vec.Vec g1.Jac) (i : Usize) (hi : i.val ≤ n.val)
+    (hB : BRepr B ((List.range' 0 i.val).foldl (fillStep pts ks c.val w.val) (Array.replicate (2 ^ c.val) JamCrypto.G1.Jac.zero))) :
+    g1.msm_loop0_loop2 points scalars n c w B i ⦃ r => BRepr r (msmBuckets pts ks n.val c.val w.val) ⦄ := by
+  unfold g1.msm_loop0_loop2
+  have h32 : (2 : Nat) ^ 32 - 1 ≤ Usize.max := usize_max_ge
+  split
+  · have hin : i.val < n.val := by scalar_tac
+    have hfold : (List.range' 0 (i.val + 1)).foldl (fillStep pts ks c.val w.val) (Array.replicate (2 ^ c.val) JamCrypto.G1.Jac.zero) =
+        fillStep pts ks c.val w.val ((List.range' 0 i.val).foldl (fillStep pts ks c.val w.val)
+          (Array.replicate (2 ^ c.val) JamCrypto.G1.Jac.zero)) i.val := by
+      rw [List.range'_1_concat, List.foldl_append]; simp
+    have hAs : ((List.range' 0 i.val).foldl (fillStep pts ks c.val w.val)
+        (Array.replicate (2 ^ c.val) JamCrypto.G1.Jac.zero)).size = 2 ^ c.val := by
+      rw [fill_size]; simp
+    generalize (List.range' 0 i.val).foldl (fillStep pts ks c.val w.val) (Array.replicate (2 ^ c.val) JamCrypto.G1.Jac.zero) = A at hB hfold hAs
+    step as ⟨a, ha⟩
+    have hka : ks[i.val]! = limbsVal a.val := by rw [hks i.val (by scalar_tac), ha]
+    step as ⟨i1, hi1⟩
+    step with window_digit_spec a i1 c hc (by scalar_tac) as ⟨d, hd⟩
+    rw [hi1, ← hka] at hd
+    have hdlt : d.val < 2 ^ c.val := by rw [hd]; exact msmDigit_lt _ _ _
+    have hBl : B.val.length = A.size := hB.1
+    split
+    · rename_i hd0
+      have hd0' : d.val ≠ 0 := by
+        intro h; simp only [bne_iff_ne, ne_eq] at hd0; exact hd0 (UScalar.eq_of_val_eq (by simpa using h))
+      have hdB : d.val < B.val.length := by rw [hBl, hAs]; exact hdlt
+      step as ⟨j, hj⟩
+      have hjr : JacRepr j A[d.val] := by
+        rw [hj]; exact hB.2 d.val (by rw [hAs]; exact hdlt) hdB
+      step as ⟨a1, ha1⟩
+      have ha1r : AffRepr a1 pts[i.val]! := by
+        rw [ha1]; exact hpts i.val (by scalar_tac)
+      step with add_mixed_spec hjr ha1r as ⟨j1, hj1⟩
+      step as ⟨x, hjj, hback⟩
+      obtain ⟨x1, back⟩ := x
+      simp only at hback
+      step as ⟨i2, hi2⟩
+      apply fill_loop_spec points scalars pts ks hpl hkl hpts hks n c w hn1 hn2 hc1 hc hw _ i2 (by scalar_tac)
+      rw [hi2, hfold]
+      unfold fillStep
+      have hc' : (msmDigit ks[i.val]! (w.val * c.val) c.val != 0) = true := by
+        rw [← hd]; simpa using hd0'
+      rw [hc', ite_eq_left_of_eq_true _ _ (eq_self true), hback]
+      refine ⟨by simp [hBl], ?_⟩
+      intro k hk hk'
+      simp only [Array.size_modify] at hk
+      rw [Array.getElem_modify]
+      simp only [alloc.vec.Vec.set_val_eq, List.getElem_set] at hk' ⊢
+      simp only [← hd]
+      by_cases hkd : d.val = k
+      · subst hkd; simp only [↓reduceIte]; exact hj1
+      · simp only [hkd, ↓reduceIte]; exact hB.2 k hk (by simpa using hk')
+    · rename_i hd0
+      have hd0' : d.val = 0 := by simpa using hd0
+      step as ⟨i2, hi2⟩
+      apply fill_loop_spec points scalars pts ks hpl hkl hpts hks n c w hn1 hn2 hc1 hc hw B i2 (by scalar_tac)
+      rw [hi2, hfold]
+      unfold fillStep
+      rw [← hd, hd0']
+      simpa using hB
+  · have : i.val = n.val := by scalar_tac
+    simp only [WP.spec_ok]; rw [this] at hB; unfold msmBuckets; exact hB
+termination_by n.val - i.val
+decreasing_by all_goals scalar_decr_tac
+
 end Refines.JamBls12381
