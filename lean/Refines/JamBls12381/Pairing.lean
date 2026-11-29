@@ -49,7 +49,7 @@ theorem fq2_pow_loop_spec {K : Usize} {X : fq2.Fq2} {x : JamCrypto.Pairing.Fq2} 
     rw [this] at hacc
     simp only [WP.spec_ok]; exact hacc
 termination_by n.val - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 /-- $x^e$ for the integer $e$ (u64 limbs), as jam-lean's `Fq2.pow`. -/
 @[step] theorem fq2_pow_spec {K : Usize} {X : fq2.Fq2} {x : JamCrypto.Pairing.Fq2} (hx : Fq2Repr X x)
@@ -106,7 +106,7 @@ theorem frob_gammas_loop_spec {G : fq2.Fq2} {g : JamCrypto.Pairing.Fq2} (hg : Fq
     intro k hk hk6
     exact harr k hk (by omega)
 termination_by 6 - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 /-- $\gamma^0, \dots, \gamma^5$ as jam-lean's `frobGammas` builds them. -/
 @[step] theorem frob_gammas_spec :
@@ -345,7 +345,7 @@ theorem lines_loop_spec {QX QY : fq2.Fq2} {q : JamCrypto.Pairing.G2} (hqx : Fq2R
     simp only [WP.spec_ok]
     rw [lines_eq, ← hn, ← this]; exact hs.1
 termination_by n.val - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 /-- The line coefficients of the Miller steps, as jam-lean's `Pairing.lines`. -/
 @[step] theorem lines_spec {Q : pairing.G2} {q : JamCrypto.Pairing.G2} (hq : G2Repr Q q) :
@@ -511,7 +511,7 @@ theorem miller_loop_spec {X Y : jam_crypto_field.fq.Fq} {B : Bool} {a : JamCrypt
     simp only [WP.spec_ok]
     rw [← hn, ← this]; exact hF
 termination_by n.val - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 /-- **The Miller loop**, as jam-lean's `Pairing.miller`. -/
 @[step] theorem miller_spec {A : g1.Aff} {a : JamCrypto.G1.Aff} (ha : AffRepr A a) {Q : pairing.G2}
@@ -567,7 +567,7 @@ theorem pairing_check_loop_spec (pairs : Slice (g1.Aff × pairing.G2))
     simp only [WP.spec_ok]
     rw [this, Slice.length, hlen, List.take_length] at hacc; exact hacc
 termination_by pairs.length - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 /-- **The pairing check** $\prod_i e(P_i, Q_i) = 1$, as jam-lean's `Pairing.pairingCheck`. -/
 @[step] theorem pairing_check_spec (pairs : Slice (g1.Aff × pairing.G2))
