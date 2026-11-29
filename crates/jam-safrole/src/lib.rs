@@ -280,18 +280,6 @@ fn insert_pos(out: &[Ticket], t: &Ticket) -> usize {
     out.len()
 }
 
-/// `ts` sorted by identifier, stably (jam-lean's `mergeSort`, as an insertion sort from the end).
-pub fn sort_tickets(ts: &[Ticket]) -> Vec<Ticket> {
-    let mut out: Vec<Ticket> = Vec::new();
-    let mut i = ts.len();
-    while i > 0 {
-        i -= 1;
-        let p = insert_pos(&out, &ts[i]);
-        out.insert(p, ts[i]);
-    }
-    out
-}
-
 /// The first `n` tickets of `ts`.
 fn take_tickets(ts: &[Ticket], n: usize) -> Vec<Ticket> {
     let mut out: Vec<Ticket> = Vec::new();
@@ -299,6 +287,39 @@ fn take_tickets(ts: &[Ticket], n: usize) -> Vec<Ticket> {
     while i < ts.len() && i < n {
         out.push(ts[i]);
         i += 1;
+    }
+    out
+}
+
+/// The first `cap` tickets of `t` inserted into the sorted `out` (of at most `cap` tickets) before
+/// the first ticket it is not above.
+fn insert_capped(out: Vec<Ticket>, t: &Ticket, cap: usize) -> Vec<Ticket> {
+    let p = insert_pos(&out, t);
+    if p >= cap {
+        return out;
+    }
+    let mut o = if out.len() >= cap {
+        take_tickets(&out, cap - 1)
+    } else {
+        out
+    };
+    o.insert(p, *t);
+    o
+}
+
+/// The first `cap` tickets of `new ++ base` sorted by identifier, stably (jam-lean's
+/// `(new ++ base).mergeSort … |>.take E`), by insertion from the end, never holding more than `cap`.
+pub fn accumulate(new: &[Ticket], base: &[Ticket], cap: usize) -> Vec<Ticket> {
+    let mut out: Vec<Ticket> = Vec::new();
+    let mut i = base.len();
+    while i > 0 {
+        i -= 1;
+        out = insert_capped(out, &base[i], cap);
+    }
+    let mut j = new.len();
+    while j > 0 {
+        j -= 1;
+        out = insert_capped(out, &new[j], cap);
     }
     out
 }
@@ -341,12 +362,13 @@ pub fn fallback_keys<H: Hasher>(epoch_len: u32, r: &Hash, k: &[ValidatorKey]) ->
     out
 }
 
-/// $n = \lceil 2\mathsf{E} / |\gamma'_P| \rceil$ (0 for an empty $\gamma'_P$, as natural division gives).
+/// $n = \lceil 2\mathsf{E} / |\gamma'_P| \rceil$ (0 for an empty $\gamma'_P$, as natural division gives),
+/// computed as $(2\mathsf{E} - 1) / |\gamma'_P| + 1$ so that it cannot overflow.
 pub fn max_attempts(epoch_len: u32, pending_len: usize) -> u64 {
-    if pending_len == 0 {
+    if pending_len == 0 || epoch_len == 0 {
         0
     } else {
-        (2 * epoch_len as u64 + pending_len as u64 - 1) / pending_len as u64
+        (2 * epoch_len as u64 - 1) / pending_len as u64 + 1
     }
 }
 
@@ -474,11 +496,9 @@ pub fn safrole<H: Hasher, V: BsVrf, R: BsRing>(
     if any_duplicate(&new, &accumulator) {
         return Err(SafroleError::DuplicateTicket);
     }
-    let mut all = new.clone();
-    if !change {
-        all.extend_from_slice(&accumulator);
-    }
-    let acc2 = take_tickets(&sort_tickets(&all), ep as usize);
+    let empty: Vec<Ticket> = Vec::new();
+    let base: &[Ticket] = if change { &empty } else { &accumulator };
+    let acc2 = accumulate(&new, base, ep as usize);
     if !all_kept(&new, &acc2) {
         return Err(SafroleError::UselessTicket);
     }

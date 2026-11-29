@@ -156,10 +156,14 @@ fn sort_is_stable_by_id() {
         ticket(2, 0),
         ticket(1, 1),
     ];
-    assert_eq!(
-        ids(&sort_tickets(&s)),
-        vec![(1, 0), (1, 1), (2, 0), (3, 0), (3, 1)]
-    );
+    let want = vec![(1, 0), (1, 1), (2, 0), (3, 0), (3, 1)];
+    assert_eq!(ids(&accumulate(&s, &[], 9)), want);
+    for cap in 0..7 {
+        let w = want[..cap.min(5)].to_vec();
+        assert_eq!(ids(&accumulate(&s, &[], cap)), w);
+        assert_eq!(ids(&accumulate(&s[..2], &s[2..], cap)), w);
+        assert_eq!(ids(&accumulate(&[], &s, cap)), w);
+    }
 }
 
 #[test]
@@ -168,6 +172,10 @@ fn max_attempts_is_ceiling() {
     assert_eq!(max_attempts(12, 5), 5);
     assert_eq!(max_attempts(600, 1023), 2);
     assert_eq!(max_attempts(12, 0), 0);
+    assert_eq!(max_attempts(0, 3), 0);
+    assert_eq!(max_attempts(1, 2), 1);
+    assert_eq!(max_attempts(u32::MAX, 1), 2 * u32::MAX as u64);
+    assert_eq!(max_attempts(u32::MAX, usize::MAX), 1);
 }
 
 #[test]
