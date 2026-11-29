@@ -366,6 +366,99 @@ theorem smul_eq (p : Jac) (k : Nat) :
   simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
   rfl
 
+/-- A `for` loop whose body yields `f j s` is a fold. -/
+theorem forIn_yield_foldl {σ : Type} (l : List Nat) (f : Nat → σ → σ) (init : σ) :
+    forIn (m := Id) l init (fun j s => pure (ForInStep.yield (f j s))) = pure (l.foldl (fun s j => f j s) init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x l ih => rw [List.forIn_cons]; exact ih (f x init)
+
+/-- A `for` loop whose body yields `f j s` or `g j s` by a test on the index and state is a fold. -/
+theorem forIn_ite_state {σ : Type} (l : List Nat) (c : Nat → σ → Bool) (f g : Nat → σ → σ) (init : σ) :
+    (forIn (m := Id) l init (fun j s => if c j s = true then pure (ForInStep.yield (f j s))
+      else pure (ForInStep.yield (g j s)))) =
+      pure (l.foldl (fun s j => if c j s = true then f j s else g j s) init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x l ih =>
+    rw [List.forIn_cons]
+    by_cases h : c x init = true
+    · simp only [h, ↓reduceIte]
+      show (forIn (m := Id) l (f x init) _) = _
+      rw [ih]; simp [h]
+    · simp only [h, ↓reduceIte, Bool.false_eq_true]
+      show (forIn (m := Id) l (g x init) _) = _
+      rw [ih]; simp [h]
+
+/-- `pure` in `Id` (to rewrite with, instead of a definitional check that may evaluate). -/
+theorem id_pure_eq {α : Type} (a : α) : (pure a : Id α) = a := rfl
+
+/-- As `forIn_ite_state`, with a decidable proposition as the test. -/
+theorem forIn_ite_prop {σ : Type} (l : List Nat) (c : Nat → σ → Prop) [∀ j s, Decidable (c j s)]
+    (f g : Nat → σ → σ) (init : σ) :
+    (forIn (m := Id) l init (fun j s => if c j s then pure (ForInStep.yield (f j s))
+      else pure (ForInStep.yield (g j s)))) =
+      pure (l.foldl (fun s j => if c j s then f j s else g j s) init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x l ih =>
+    rw [List.forIn_cons]
+    by_cases h : c x init
+    · simp only [h, ↓reduceIte]
+      show (forIn (m := Id) l (f x init) _) = _
+      rw [ih]; simp [h]
+    · simp only [h, ↓reduceIte]
+      show (forIn (m := Id) l (g x init) _) = _
+      rw [ih]; simp [h]
+
+/-- The cost of window width $c$ for $n$ points. -/
+def winCost (n c : Nat) : Nat := (scalarBits + c - 1) / c * (n + 2 ^ (c + 1))
+
+def winStep (n : Nat) (s : Nat × Nat) (c : Nat) : Nat × Nat :=
+  if winCost n c < s.2 then (c, winCost n c) else (s.1, s.2)
+
+theorem window_eq (n : Nat) :
+    window n = ((List.range' 2 15).foldl (winStep n) (1, (scalarBits + 0) * (n + 4))).1 := by
+  unfold window
+  simp only [Id.run]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', forIn_ite_prop]
+  have hf : (fun (s : Nat × Nat) (c : Nat) => if (scalarBits + c - 1) / c * (n + 2 ^ (c + 1)) < s.2
+      then (c, (scalarBits + c - 1) / c * (n + 2 ^ (c + 1))) else (s.1, s.2)) = winStep n := by
+    funext s c; rfl
+  simp only [Std.Legacy.Range.size, Nat.div_one]
+  rw [hf, show 17 - 2 + 1 - 1 = 15 from rfl, pure_bind, id_pure_eq]
+
+/-- The $c$-bit digit of $k$ at bit $lo$. -/
+def msmDigit (k lo c : Nat) : Nat := k >>> lo &&& 2 ^ c - 1
+
+/-- The buckets of window $w$: each point added (mixed) into the bucket of its digit. -/
+def msmBuckets (pts : Array Aff) (ks : Array Nat) (n c w : Nat) : Array Jac :=
+  (List.range' 0 n).foldl (fun B i => if (msmDigit ks[i]! (w * c) c != 0) = true
+      then B.modify (msmDigit ks[i]! (w * c) c) (fun x => addMixed x pts[i]!) else B)
+    (Array.replicate (2 ^ c) Jac.zero)
+
+/-- $\sum_d d \cdot B_d$ by running sums from the top bucket. -/
+def msmSum (c : Nat) (B : Array Jac) : Jac :=
+  ((List.range' 0 (2 ^ c - 1)).foldl (fun s k =>
+      (addJ s.1 B[2 ^ c - 1 - k]!, addJ s.2 (addJ s.1 B[2 ^ c - 1 - k]!))) (Jac.zero, Jac.zero)).2
+
+/-- One window of `msm`: $c$ doublings of the accumulator, then the window's sum added. -/
+def msmWin (pts : Array Aff) (ks : Array Nat) (n c nw : Nat) (acc : Jac) (wi : Nat) : Jac :=
+  addJ ((List.range' 0 c).foldl (fun a _ => dbl a) acc) (msmSum c (msmBuckets pts ks n c (nw - 1 - wi)))
+
+theorem msm_eq (pts : Array Aff) (ks : Array Nat) : msm pts ks =
+    (List.range' 0 ((scalarBits + window (min pts.size ks.size) - 1) / window (min pts.size ks.size))).foldl
+      (msmWin pts ks (min pts.size ks.size) (window (min pts.size ks.size))
+        ((scalarBits + window (min pts.size ks.size) - 1) / window (min pts.size ks.size))) Jac.zero := by
+  unfold msm
+  simp only [Id.run, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
+    Nat.add_sub_cancel, Nat.div_one, forIn_yield_foldl, forIn_ite_state, pure_bind, bind_pure_comp,
+    map_pure]
+  generalize min pts.size ks.size = n
+  generalize window n = c
+  rw [id_pure_eq]
+  congr 1
+
 theorem inSubgroup_eq (p : Aff) : inSubgroup p = (p.inf || (smul p.toJac Fr.R).z == 0) := rfl
 
 end G1
