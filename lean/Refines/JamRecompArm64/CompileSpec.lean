@@ -145,4 +145,51 @@ theorem compile_total (blob : Slice U8) (h64 : 2 ^ 32 < Usize.max) :
   obtain ⟨m, hm, -⟩ := spec_eq_ok (compile_spec blob h64)
   exact ⟨m, hm⟩
 
+/-- The compiled code is a whole number of 4-byte instructions. -/
+theorem compile_code4 (blob : Slice U8) (h64 : 2 ^ 32 < Usize.max) :
+    compile.compile blob ⦃ m => (moduleOf m).code.length % 4 = 0 ⦄ := by
+  have hU := usize_max_eq h64
+  have stubs4 : ∀ m : module.Module, m.code.val.map (·.bv) = bytesOf (okOr (templates.emit_stubs true) emptyVec) →
+      (moduleOf m).code.length % 4 = 0 := by
+    intro m hcode
+    have : (moduleOf m).code = bytesOf (okOr (templates.emit_stubs true) emptyVec) := by
+      simp [moduleOf, hcode]
+    rw [this, bytesOf_length]; omega
+  have emit4 : ∀ (prog : jam_pvm.program.Program) (near : Bool) (lay : compile.Layout),
+      lay.entry_l.val.map (·.val) = ELof prog near → lay.entry_c.val.map (·.val) = ECof prog near →
+      prog.code.length ≤ 2 ^ 25 →
+      compile.emit_all prog lay near ⦃ m => (moduleOf m).code.length % 4 = 0 ⦄ := by
+    intro prog near lay hl hc hn
+    have hlay : LayOK prog lay near := ⟨hl, hc, hU, hn⟩
+    apply spec_mono (emit_all_spec prog lay near _ _ hl hc hlay.hlen hlay.hEL hU hn)
+    rintro m ⟨hcode, -⟩
+    have hb : Bases := ⟨0, 0, 0, 0, 0, 0⟩
+    rw [show (moduleOf m).code = (place (moduleOf m) hb).code from rfl, place_code_len hb hlay hcode]
+    exact offC_dvd _ TT_dvd _
+  unfold compile.compile
+  step with Refines.JamPvmBlob.parse_spec blob as ⟨o, ho⟩
+  cases o with
+  | none =>
+    simp only []
+    apply spec_mono (stubs_only_spec hU)
+    rintro m ⟨hcode, -⟩; exact stubs4 m hcode
+  | some pb =>
+    dsimp only
+    step with Refines.JamPvm.as_program_spec as ⟨prog, h1, h2, h3⟩
+    have hP := Refines.JamPvm.programOf_as_program prog pb h1 h2 h3
+    have hparse : PVM.Blob.parse? (Bridge.Pvm.byteArray blob) = some (programOf prog) := by
+      rw [← ho, hP]; rfl
+    have hn : prog.code.length ≤ 2 ^ 25 := by
+      have := Spec.Pvm.PsiH.parse_code_le hparse; simpa using this
+    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
+    split
+    · step with layout_spec (prog := prog) (near := true) hn as ⟨lay, hl, hc, hsz⟩
+      step with near_limit_spec as ⟨lim, hlimv⟩
+      split
+      · exact emit4 prog true lay hl hc hn
+      · step with layout_spec (prog := prog) (near := false) hn as ⟨far, hfl, hfc, _⟩
+        exact emit4 prog false far hfl hfc hn
+    · apply spec_mono (stubs_only_spec hU)
+      rintro m ⟨hcode, -⟩; exact stubs4 m hcode
+
 end Refines.JamRecompArm64.Lay

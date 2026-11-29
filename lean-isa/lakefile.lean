@@ -8,11 +8,11 @@ Kept out of `lean/` so the target-neutral core stays ISA-free and its build fast
 * `RecompArm64/Target.lean`: the ARM64 `Target` instance over LNSym (register assignment, `Cfg`).
 * `RecompArm64/Templates/<Group>.lean`: assembly-level template lemmas, per group.
 
-LNSym is Adam's fork (`ascrivener/LNSym`, branch `pvm-recompiler`), pinned by commit. -/
+LNSym is Adam's fork (`ascrivener/LNSym`, branch `main`), pinned by commit. -/
 
 -- LNSym fork: Armv8 AArch64 model, extended with the instructions the templates need.
 require lnsym from git
-  "https://github.com/ascrivener/LNSym" @ "495319c75564fe74dddcb3df6f0a03e9dfb839ef"
+  "https://github.com/ascrivener/LNSym" @ "ff24e6a6f3572d74387c19c7e355f62c73928e55"
 
 -- The main package: the recompiler core interface (`Recomp.Core.*`) and `Spec`.
 require «jam-rs-verified» from "../lean"

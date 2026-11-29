@@ -2,6 +2,7 @@
 -- [jam_codec]: type definitions
 module
 public import Aeneas
+public import Generated.JamCodec.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -222,5 +223,16 @@ structure Disputes where
   verdicts : alloc.vec.Vec Verdict
   culprits : alloc.vec.Vec Culprit
   faults : alloc.vec.Vec Fault
+
+/-- [jam_codec::RecentBlock]
+    Source: 'crates/jam-codec/src/lib.rs', lines 684:0-690:1
+    Visibility: public -/
+structure RecentBlock where
+  header_hash : Array Std.U8 32#usize
+  state_root : Array Std.U8 32#usize
+  acc_root : Array Std.U8 32#usize
+  slot : Std.U32
+  reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
+    32#usize)
 
 end jam_codec
