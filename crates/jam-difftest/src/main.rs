@@ -20,16 +20,20 @@
 //! Each crate's cases live in their own module (`src/<crate>.rs`, checked by
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
+mod assurances;
 mod authorization;
+mod blocks;
 mod account;
 mod codec;
 mod collections;
 mod crypto_field;
+mod ed25519;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
 mod pvm_gas;
 mod pvm_exec_mem;
+mod reports;
 mod shuffle;
 mod trie;
 mod work;
@@ -133,5 +137,9 @@ fn main() -> io::Result<()> {
     crypto_field::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
+    ed25519::cases(&mut w, &mut rng, n)?;
+    blocks::cases(&mut w, &mut rng, n)?;
+    assurances::cases(&mut w, &mut rng, n)?;
+    reports::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
