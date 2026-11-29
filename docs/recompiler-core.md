@@ -76,7 +76,7 @@ structure Isa where
 structure Target where
   isa : Isa
   regMap : Fin 13 → isa.Reg                   -- φ_k lives in regMap k
-  gasReg memBaseReg permBaseReg djumpBaseReg : isa.Reg
+  gasReg memBaseReg permBaseReg djumpBaseReg ctxBaseReg : isa.Reg
   Cfg : isa.State → Prop                      -- LNSym: no error recorded; Sail: U-mode, bare, …
 ```
 
@@ -114,7 +114,7 @@ structure Layout where
 |---|---|---|
 | `RegsRel s φ` | `gpr s (regMap k) = (φ.get k).toBitVec` for all 13 k | projection; injective because `regMap` is |
 | `MemRel s μ` | `readByte s (B + a) = μ.read a` for every a < 2^32; `readByte s (T + k) = permByte (μ.pages.get? k)` for every k < 2^20 | projection; determines μ up to `Equiv32` |
-| `Fixed s` | the code is installed, the djump table is in memory, the base registers hold their bases, and `Cfg s` holds | not about PVM state |
+| `Fixed s` | the code is installed, the djump table is in memory, the base registers (B, T, djump table, context block) hold their bases, and `Cfg s` holds | not about PVM state |
 | `AtPvm s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = entry ϱ̃ i`, `gpr gasReg = ϱ`, `RegsRel`, `MemRel` | ϱ̃ is read from which entry the pc is at |
 | `AtExit s r` | `Fixed`, `pc = exitAddr`, and the context block holds (`statusWords r.status`, r.pc, r.gas, r.charged, r.regs); `MemRel s r.mem` | `statusWords` is injective by construction |
 | `Called s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = callAddr`, and the context block holds (ı : u64, ϱ, ϱ̃, φ); `MemRel` | what the host loop writes before a call |
@@ -292,6 +292,14 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - the panic stub, entered as an entry, exits ☇ with nothing else changed;
   - the entry stub meets `CallOK`, i.e. from `Called` it reaches `AtPvm`. An ı ≥ |𝐜| goes to the
     panic stub through the layout.
+- **Layout facts given to the per-target obligations** (added 2026-11-29, approved by @parent).
+  `TemplateOK`, `ChargeTemplateOK` and both halves of `StubsOK` also receive:
+  - `CodeHas` for their own bytes and for the stubs;
+  - `ExitOutsideCode L`.
+  Without these, no template could prove `Segment`'s "no earlier arrival at `exitAddr`": nothing
+  separated `exitAddr` from the template's addresses. The core discharges them from
+  `LayoutSpec`, so no top-level statement changes. In the same change, `Target` gained
+  `ctxBaseReg`, and `Fixed` says it holds `ctxBase`, so the exit stubs can find the context block.
 - `LayoutSpec L B p` is the compiler's obligation:
   - the stubs are placed;
   - every index where deblob fails has both entries at the panic stub;
@@ -299,7 +307,8 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
     `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`, with that cost < 2^64
     (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result);
   - the djump table is as in §2.6;
-  - the entries of valid indices are distinct.
+  - the entries of valid indices are distinct;
+  - `ExitOutsideCode`: `exitAddr` is outside the code, and the code does not wrap around 2^64.
 
 ### 3.4 End to end, for one target
 

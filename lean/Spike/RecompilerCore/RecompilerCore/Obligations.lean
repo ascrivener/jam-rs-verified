@@ -106,6 +106,11 @@ def CtxFor (panicStub : BitVec 64) (P : Program) (i : Nat) (c : Ctx) : Prop :=
   (∀ r, staticResolve P i c.ins = some r →
     c.target = if r.1 = .cont then L.entryC r.2 else panicStub)
 
+/-- `bs` occurs in the code at absolute address `a`. -/
+def Layout.CodeHas (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
+  ∃ off, a = L.codeBase + BitVec.ofNat 64 off ∧ off + bs.length ≤ L.code.length ∧
+    (L.code.drop off).take bs.length = bs
+
 /-! ## The backend and its per-target obligations -/
 
 /-- A backend: the target's emit functions (the Aeneas translation of the Rust backend trait
@@ -122,9 +127,13 @@ structure Backend where
 def StubsAt (B : Backend) (s : T.isa.State) : Prop := T.isa.CodeAt s (B.stubBase L) (B.stubs L)
 
 /-- **TemplateOK** (per target, per instruction form): for every context the compiler can
-    produce, the emitted bytes placed at the no-charge entry implement one gas-free step. -/
+    produce, the emitted bytes placed at the no-charge entry implement one gas-free step.
+    The layout facts (`CodeHas` of the template and of the stubs, `ExitOutsideCode`) let the
+    proof show that no step before the last reaches `exitAddr`. -/
 def TemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) P i c, CtxFor L (B.panicStub L) P i c →
+    L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
+    ExitOutsideCode L →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt T L B s →
       AtPvm T L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧ InstrPost T L P i gas φ μ (T.isa.run n s)
@@ -134,6 +143,8 @@ def TemplateOK (B : Backend) : Prop :=
     Stated with jam-lean's arithmetic: `cost` is a natural number below 2^64. -/
 def ChargeTemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) (i cost : Nat), cost < 2 ^ 64 →
+    L.CodeHas (L.entryC i) (B.emitCharge L i cost) → L.CodeHas (B.stubBase L) (B.stubs L) →
+    ExitOutsideCode L →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryC i) (B.emitCharge L i cost) → StubsAt T L B s →
       AtPvm T L s i gas false φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧
@@ -145,17 +156,14 @@ def ChargeTemplateOK (B : Backend) : Prop :=
     changed); the entry stub reaches `AtPvm` (as `CallOK`). Exit stubs used inside templates
     are internal to the target and covered by `TemplateOK`. -/
 def StubsOK (B : Backend) : Prop :=
-  (∀ (L : Layout) s i gas ch φ μ, StubsAt T L B s → L.entry ch i = B.panicStub L →
+  (∀ (L : Layout) s i gas ch φ μ, L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
+      StubsAt T L B s → L.entry ch i = B.panicStub L →
       AtPvm T L s i gas ch φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧ AtExit T L (T.isa.run n s) ⟨.panic, 0, gas, false, φ, μ⟩) ∧
-  (∀ (L : Layout), L.callAddr = B.stubBase L → CallOK T L)
+  (∀ (L : Layout), L.callAddr = B.stubBase L → L.CodeHas (B.stubBase L) (B.stubs L) →
+      ExitOutsideCode L → CallOK T L)
 
 /-! ## The compiler's obligation -/
-
-/-- `bs` occurs in the code at absolute address `a`. -/
-def Layout.CodeHas (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
-  ∃ off, a = L.codeBase + BitVec.ofNat 64 off ∧ off + bs.length ≤ L.code.length ∧
-    (L.code.drop off).take bs.length = bs
 
 /-- **LayoutSpec**: the module compiled from blob `p` and placed as `L` is laid out as the core
     proof needs. The compiler child proves `compile p = ok m → LayoutSpec B p (place m bases)`.
@@ -166,7 +174,8 @@ def Layout.CodeHas (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
   sequence for ϱ^Δ(𝔏(i)) at `entryC i`, with ϱ^Δ(𝔏(i)) < 2^64 (from `block_cost_spec`'s `U64`);
 * the djump table has |𝐣| entries; entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub;
 * entries of distinct valid indices, and the two entries of one index, are distinct
-  (so `AtPvm` determines (ı, ϱ̃) on valid indices). -/
+  (so `AtPvm` determines (ı, ϱ̃) on valid indices);
+* the return address is outside the code (`ExitOutsideCode`). -/
 def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
   L.CodeHas (B.stubBase L) (B.stubs L) ∧ L.callAddr = B.stubBase L ∧
   (∀ i, deblob p i = none → L.entryL i = B.panicStub L ∧ L.entryC i = B.panicStub L) ∧
@@ -182,6 +191,7 @@ def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
         else B.panicStub L) ∧
   (∀ i j P Q, deblob p i = some P → deblob p j = some Q →
     (L.entryL i = L.entryL j → i = j) ∧ (L.entryC i = L.entryC j → i = j) ∧
-    L.entryL i ≠ L.entryC j)
+    L.entryL i ≠ L.entryC j) ∧
+  ExitOutsideCode L
 
 end RecompilerCore
