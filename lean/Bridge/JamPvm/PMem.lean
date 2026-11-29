@@ -77,20 +77,243 @@ def pmemOf (m : pmem.PMem) : PVM.Memory where
 
 /-- An allocated page: every unmarked octet is 0, and some octet is marked. -/
 def PageInv (pg : pmem.Page) : Prop :=
-  (∀ o, pg.mark.val[o]? = some false → pg.data.val[o]? = some 0#u8) ∧
-    ∃ o, pg.mark.val[o]? = some true
+  (∀ o : Nat, pg.mark.val[o]? = some false → pg.data.val[o]? = some 0#u8) ∧
+    ∃ o : Nat, pg.mark.val[o]? = some true
 
 /-- An allocated directory: $2^{10}$ slots, each allocated page satisfying `PageInv`, and some page
     allocated. -/
 def DirInv (dir : pmem.Dir) : Prop :=
   dir.pages.length = 1024 ∧
-    (∀ j pg, dir.pages.val[j]? = some (some pg) → PageInv pg) ∧
-    ∃ j pg, dir.pages.val[j]? = some (some pg)
+    (∀ (j : Nat) pg, dir.pages.val[j]? = some (some pg) → PageInv pg) ∧
+    ∃ (j : Nat) (pg : pmem.Page), dir.pages.val[j]? = some (some pg)
 
 /-- The invariant of a Rust `PMem`: $2^{20}$ page modes, $2^{10}$ directories, each allocated
     directory satisfying `DirInv`. -/
 def PMemInv (m : pmem.PMem) : Prop :=
   m.perms.length = 2 ^ 20 ∧ m.dirs.length = 1024 ∧
-    ∀ d dir, m.dirs.val[d]? = some (some dir) → DirInv dir
+    ∀ (d : Nat) dir, m.dirs.val[d]? = some (some dir) → DirInv dir
+
+/-! ## Lookups and injectivity -/
+
+theorem find?_filterMap_range {β : Type} (g : Nat → Option β) (N j : Nat) :
+    ((List.range N).filterMap fun i => (g i).map (i, ·)).find? (fun p => p.1 == j) =
+      if j < N then (g j).map (j, ·) else none := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+    rw [List.range_succ, List.filterMap_append, List.find?_append, ih]
+    by_cases hjN : N = j
+    · subst hjN
+      rw [if_neg (Nat.lt_irrefl _), if_pos (Nat.lt_succ_self _)]
+      cases h : g N <;> simp [h]
+    · by_cases hj : j < N
+      · rw [if_pos hj, if_pos (by omega)]
+        cases h1 : g j <;> cases h2 : g N <;> simp [h2, hjN]
+      · rw [if_neg hj, if_neg (by omega)]
+        cases h2 : g N <;> simp [h2, hjN]
+
+theorem sorted_filterMap_range {β : Type} (g : Nat → Option β) (N : Nat) :
+    (((List.range N).filterMap fun i => (g i).map (i, ·)).map Prod.fst).Pairwise (· < ·) := by
+  rw [List.pairwise_map, List.pairwise_filterMap]
+  refine List.pairwise_lt_range.imp ?_
+  intro a b hab x hx y hy
+  cases ha : g a <;> cases hb : g b <;> simp_all
+  · subst hx; subst hy; exact hab
+
+theorem getElem?_ofList_range {β : Type} (g : Nat → Option β) (N j : Nat) :
+    (Std.ExtTreeMap.ofList ((List.range N).filterMap fun i => (g i).map (i, ·)) compare)[j]? =
+      if j < N then g j else none := by
+  rw [Spec.Pvm.getElem?_ofList_of_sorted _ (sorted_filterMap_range g N), find?_filterMap_range]
+  split <;> simp
+
+
+theorem bytes_getElem? (m : pmem.PMem) (i : Nat) :
+    (pmemOf m).bytes[i]? = if i < 2 ^ 32 then cell m i else none :=
+  getElem?_ofList_range (cell m) _ i
+
+theorem pages_getElem? (m : pmem.PMem) (p : Nat) :
+    (pmemOf m).pages[p]? = if p < 2 ^ 20 then permAt m p else none :=
+  getElem?_ofList_range (permAt m) _ p
+
+/-- The octet-map entry at offset `o` of page `1024 d + j`. -/
+theorem cell_split (m : pmem.PMem) (d j o : Nat) (hj : j < 1024) (ho : o < 4096) :
+    cell m (4096 * (1024 * d + j) + o) =
+      match m.dirs.val[d]? with
+      | some (some dir) =>
+        match dir.pages.val[j]? with
+        | some (some pg) => cellOf pg o
+        | _ => none
+      | _ => none := by
+  have h1 : (4096 * (1024 * d + j) + o) / 4096 = 1024 * d + j := by omega
+  have h2 : (4096 * (1024 * d + j) + o) % 4096 = o := by omega
+  have h3 : (1024 * d + j) / 1024 = d := by omega
+  have h4 : (1024 * d + j) % 1024 = j := by omega
+  unfold cell pageAt
+  rw [h1, h2, h3, h4]
+  split <;> (try split) <;> simp_all
+
+theorem page_ext {pg pg' : pmem.Page} (hd : pg.data.val = pg'.data.val)
+    (hm : pg.mark.val = pg'.mark.val) : pg = pg' := by
+  cases pg; cases pg'
+  simp only [pmem.Page.mk.injEq]
+  exact ⟨Aeneas.Std.Array.ext _ _ hd, Aeneas.Std.Array.ext _ _ hm⟩
+
+
+theorem length_data (pg : pmem.Page) : pg.data.val.length = 4096 := by simp
+theorem length_mark (pg : pmem.Page) : pg.mark.val.length = 4096 := by simp
+
+/-- An allocated page has an entry. -/
+theorem PageInv.exists_cell {pg : pmem.Page} (h : PageInv pg) :
+    ∃ o, o < 4096 ∧ (cellOf pg o).isSome := by
+  obtain ⟨o, ho⟩ := h.2
+  have hlt : o < 4096 := by
+    have := (List.getElem?_eq_some_iff.mp ho).1; simpa using this
+  have hd : ∃ b, pg.data.val[o]? = some b :=
+    ⟨_, List.getElem?_eq_getElem (by simpa using hlt)⟩
+  obtain ⟨b, hb⟩ := hd
+  exact ⟨o, hlt, by simp [cellOf, ho, hb]⟩
+
+/-- Two allocated pages with the same entries are equal. -/
+theorem page_eq_of_cells {pg pg' : pmem.Page} (h : PageInv pg) (h' : PageInv pg')
+    (hc : ∀ o, o < 4096 → cellOf pg o = cellOf pg' o) : pg = pg' := by
+  have key : ∀ o, o < 4096 → pg.mark.val[o]? = pg'.mark.val[o]? ∧ pg.data.val[o]? = pg'.data.val[o]? := by
+    intro o ho
+    have e := hc o ho
+    have l1 : o < pg.mark.val.length := by rw [length_mark]; exact ho
+    have l2 : o < pg'.mark.val.length := by rw [length_mark]; exact ho
+    have l3 : o < pg.data.val.length := by rw [length_data]; exact ho
+    have l4 : o < pg'.data.val.length := by rw [length_data]; exact ho
+    have hm : pg.mark.val[o]? = some pg.mark.val[o] := List.getElem?_eq_getElem l1
+    have hm' : pg'.mark.val[o]? = some pg'.mark.val[o] := List.getElem?_eq_getElem l2
+    have hd : pg.data.val[o]? = some pg.data.val[o] := List.getElem?_eq_getElem l3
+    have hd' : pg'.data.val[o]? = some pg'.data.val[o] := List.getElem?_eq_getElem l4
+    simp only [cellOf, hm, hm', hd, hd'] at e
+    rw [hm, hm', hd, hd']
+    cases hb : pg.mark.val[o] <;> cases hb' : pg'.mark.val[o] <;> simp only [hb, hb'] at e
+    · have z := h.1 o (by rw [hm, hb]); have z' := h'.1 o (by rw [hm', hb'])
+      rw [hd] at z; rw [hd'] at z'
+      simp_all
+    · simp at e
+    · simp at e
+    · simp only [Option.some.injEq] at e
+      exact ⟨rfl, by rw [byte_injective e]⟩
+  apply page_ext
+  · apply List.ext_getElem?; intro o
+    by_cases ho : o < 4096
+    · exact (key o ho).2
+    · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by simp; omega)]
+  · apply List.ext_getElem?; intro o
+    by_cases ho : o < 4096
+    · exact (key o ho).1
+    · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by simp; omega)]
+
+/-- The page slots of an allocated directory, through their entries. -/
+def slotCell (s : Option (Option pmem.Page)) (o : Nat) : Option UInt8 :=
+  match s with
+  | some (some pg) => cellOf pg o
+  | _ => none
+
+theorem DirInv.exists_cell {dir : pmem.Dir} (h : DirInv dir) :
+    ∃ j o, j < 1024 ∧ o < 4096 ∧ (slotCell dir.pages.val[j]? o).isSome := by
+  obtain ⟨j, pg, hj⟩ := h.2.2
+  have hlt : j < 1024 := by
+    have := (List.getElem?_eq_some_iff.mp hj).1; rw [← h.1]; exact this
+  obtain ⟨o, ho, hc⟩ := (h.2.1 j pg hj).exists_cell
+  exact ⟨j, o, hlt, ho, by simpa [slotCell, hj] using hc⟩
+
+/-- Two allocated directories with the same entries are equal. -/
+theorem dir_eq_of_cells {dir dir' : pmem.Dir} (h : DirInv dir) (h' : DirInv dir')
+    (hc : ∀ j o, j < 1024 → o < 4096 → slotCell dir.pages.val[j]? o = slotCell dir'.pages.val[j]? o) :
+    dir = dir' := by
+  cases dir with | mk pages =>
+  cases dir' with | mk pages' =>
+  simp only [pmem.Dir.mk.injEq]
+  apply alloc.vec.Vec.ext
+  apply List.ext_getElem?; intro j
+  by_cases hj : j < 1024
+  · have l1 : j < pages.val.length := by have := h.1; simp only [alloc.vec.Vec.length] at this; omega
+    have l2 : j < pages'.val.length := by have := h'.1; simp only [alloc.vec.Vec.length] at this; omega
+    have e1 := List.getElem?_eq_getElem l1
+    have e2 := List.getElem?_eq_getElem l2
+    have hcj := fun o ho => hc j o hj ho
+    simp only [e1, e2] at hcj ⊢
+    rcases hs : pages.val[j] with _ | pg <;> rcases hs' : pages'.val[j] with _ | pg'
+    · rfl
+    · obtain ⟨o, ho, hx⟩ := (h'.2.1 j pg' (by simp [e2, hs'])).exists_cell
+      have := hcj o ho; simp [slotCell, hs, hs'] at this; rw [← this] at hx; simp at hx
+    · obtain ⟨o, ho, hx⟩ := (h.2.1 j pg (by simp [e1, hs])).exists_cell
+      have := hcj o ho; simp [slotCell, hs, hs'] at this; rw [this] at hx; simp at hx
+    · rw [page_eq_of_cells (h.2.1 j pg (by simp [e1, hs])) (h'.2.1 j pg' (by simp [e2, hs']))
+        (fun o ho => by have := hcj o ho; simpa [slotCell, hs, hs'] using this)]
+  · have := h.1; have := h'.1
+    rw [List.getElem?_eq_none (by simp only [alloc.vec.Vec.length] at *; omega),
+      List.getElem?_eq_none (by simp only [alloc.vec.Vec.length] at *; omega)]
+
+/-- A directory slot's entries. -/
+def dirCell (s : Option (Option pmem.Dir)) (j o : Nat) : Option UInt8 :=
+  match s with
+  | some (some dir) => slotCell dir.pages.val[j]? o
+  | _ => none
+
+theorem cell_split' (m : pmem.PMem) (d j o : Nat) (hj : j < 1024) (ho : o < 4096) :
+    cell m (4096 * (1024 * d + j) + o) = dirCell m.dirs.val[d]? j o := by
+  rw [cell_split _ d j o hj ho]
+  unfold dirCell slotCell
+  rcases m.dirs.val[d]? with _ | _ | dir
+  · rfl
+  · rfl
+  · rcases dir.pages.val[j]? with _ | _ | pg <;> rfl
+
+/-- `pmemOf` is injective on memories satisfying `PMemInv`. -/
+theorem pmemOf_injective_of_inv {m m' : pmem.PMem} (h : PMemInv m) (h' : PMemInv m')
+    (heq : pmemOf m = pmemOf m') : m = m' := by
+  have hc : ∀ i, i < 2 ^ 32 → cell m i = cell m' i := by
+    intro i hi
+    have := congrArg (fun μ : PVM.Memory => μ.bytes[i]?) heq
+    simpa only [bytes_getElem?, if_pos hi] using this
+  have hp : ∀ p, p < 2 ^ 20 → permAt m p = permAt m' p := by
+    intro p hp
+    have := congrArg (fun μ : PVM.Memory => μ.pages[p]?) heq
+    simpa only [pages_getElem?, if_pos hp] using this
+  have hcd : ∀ d j o, d < 1024 → j < 1024 → o < 4096 →
+      dirCell m.dirs.val[d]? j o = dirCell m'.dirs.val[d]? j o := by
+    intro d j o hd hj ho
+    rw [← cell_split' _ d j o hj ho, ← cell_split' _ d j o hj ho]
+    exact hc _ (by omega)
+  obtain ⟨hl1, hl2, hd⟩ := h
+  obtain ⟨hl1', hl2', hd'⟩ := h'
+  cases m with | mk perms dirs =>
+  cases m' with | mk perms' dirs' =>
+  simp only [alloc.vec.Vec.length] at hl1 hl2 hl1' hl2' hd hd' hcd hp
+  simp only [pmem.PMem.mk.injEq]
+  constructor
+  · apply alloc.vec.Vec.ext
+    apply List.ext_getElem?; intro p
+    by_cases hp20 : p < 2 ^ 20
+    · have e1 := List.getElem?_eq_getElem (show p < perms.val.length by omega)
+      have e2 := List.getElem?_eq_getElem (show p < perms'.val.length by omega)
+      have := hp p hp20
+      simp only [permAt, e1, e2, Option.bind_some] at this ⊢
+      rw [permOf_injective this]
+    · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+  · apply alloc.vec.Vec.ext
+    apply List.ext_getElem?; intro d
+    by_cases hd10 : d < 1024
+    · have hcd' := fun j o hj ho => hcd d j o hd10 hj ho
+      have hd1 := hd d
+      have hd1' := hd' d
+      rcases hs : dirs.val[d]? with _ | _ | dir <;> rcases hs' : dirs'.val[d]? with _ | _ | dir' <;>
+        simp only [hs, hs'] at hcd' hd1 hd1'
+      all_goals first
+        | rfl
+        | (rw [List.getElem?_eq_none_iff] at hs; omega)
+        | (rw [List.getElem?_eq_none_iff] at hs'; omega)
+        | (obtain ⟨j, o, hj, ho, hx⟩ := (hd1' dir' rfl).exists_cell
+           have := hcd' j o hj ho; simp only [dirCell] at this; rw [← this] at hx; simp at hx)
+        | (obtain ⟨j, o, hj, ho, hx⟩ := (hd1 dir rfl).exists_cell
+           have := hcd' j o hj ho; simp only [dirCell] at this; rw [this] at hx; simp at hx)
+        | (rw [dir_eq_of_cells (hd1 dir rfl) (hd1' dir' rfl)
+             (fun j o hj ho => by have := hcd' j o hj ho; simpa only [dirCell] using this)])
+    · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
 
 end Bridge.Pvm
