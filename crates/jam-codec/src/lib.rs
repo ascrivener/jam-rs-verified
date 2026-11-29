@@ -637,6 +637,121 @@ impl Encode for AvailAssignment {
 }
 
 
+/// A validator's keys in the epoch marker: Bandersnatch and Ed25519.
+pub struct ValidatorKeys {
+    pub bandersnatch: Hash,
+    pub ed25519: Hash,
+}
+
+impl Encode for ValidatorKeys {
+    /// $b \frown e$.
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.bandersnatch, out);
+        encode_hash(&self.ed25519, out);
+    }
+}
+
+/// The epoch marker $\mathbf{H}_E$ (GP eq. `epochmarker`).
+pub struct EpochMark {
+    /// $\eta_0$, the entropy accumulator.
+    pub entropy: Hash,
+    /// $\eta_1$.
+    pub tickets_entropy: Hash,
+    /// $\mathbf{k}$, the next epoch's validators' keys.
+    pub validators: Vec<ValidatorKeys>,
+}
+
+/// A Safrole ticket $\mathbb{T} = (y, e)$ (GP eq. `ticket`).
+pub struct Ticket {
+    /// $y$, the ticket identifier.
+    pub id: Hash,
+    /// $e$, the entry index.
+    pub attempt: u8,
+}
+
+impl Encode for Ticket {
+    /// $\mathcal{E}(t) = y \frown \mathcal{E}_1(e)$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.id, out);
+        encode_fixed(1, self.attempt as u64, out);
+    }
+}
+
+/// A Bandersnatch signature (96 octets).
+pub type BsSignature = [u8; 96];
+
+/// The header $\mathbf{H}$ (GP eq. `header`).
+pub struct Header {
+    /// $\mathbf{H}_P$, the parent header hash.
+    pub parent: Hash,
+    /// $\mathbf{H}_R$, the prior state root.
+    pub prior_state_root: Hash,
+    /// $\mathbf{H}_X$, the extrinsic hash.
+    pub extrinsic_hash: Hash,
+    /// $\mathbf{H}_T$, the timeslot.
+    pub slot: u32,
+    /// $\mathbf{H}_E$, the epoch marker.
+    pub epoch_mark: Option<EpochMark>,
+    /// $\mathbf{H}_W$, the winning-tickets marker.
+    pub winners_mark: Option<Vec<Ticket>>,
+    /// $\mathbf{H}_O$, the offenders marker (Ed25519 keys).
+    pub offenders_mark: Vec<Hash>,
+    /// $\mathbf{H}_I$, the block author's index.
+    pub author_index: u16,
+    /// $\mathbf{H}_V$, the entropy-yielding VRF signature.
+    pub vrf_sig: BsSignature,
+    /// $\mathbf{H}_S$, the block seal.
+    pub seal_sig: BsSignature,
+}
+
+/// $\mathcal{E}_E(\mathbf{H}_E)$ (GP Appendix C): 0 for no marker, otherwise
+/// $\mathcal{E}(1) \frown \eta_0 \frown \eta_1 \frown \mathcal{E}(\updownarrow \mathbf{k})$.
+pub fn encode_epoch_mark(m: &Option<EpochMark>, out: &mut Vec<u8>) {
+    match m {
+        None => encode_nat(0, out),
+        Some(m) => {
+            encode_nat(1, out);
+            encode_hash(&m.entropy, out);
+            encode_hash(&m.tickets_entropy, out);
+            encode_var_seq(&m.validators, out);
+        }
+    }
+}
+
+/// $\mathcal{E}(¿\mathbf{H}_W)$ (GP Appendix C): 0 for no marker, otherwise 1 then the tickets.
+pub fn encode_winners_mark(w: &Option<Vec<Ticket>>, out: &mut Vec<u8>) {
+    match w {
+        None => out.push(0),
+        Some(ts) => {
+            out.push(1);
+            encode_seq(ts, out);
+        }
+    }
+}
+
+impl Header {
+    /// $\mathcal{E}_U(\mathbf{H})$, the unsigned header (GP Appendix C).
+    pub fn encode_unsigned(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.parent, out);
+        encode_hash(&self.prior_state_root, out);
+        encode_hash(&self.extrinsic_hash, out);
+        encode_fixed(4, self.slot as u64, out);
+        encode_epoch_mark(&self.epoch_mark, out);
+        encode_winners_mark(&self.winners_mark, out);
+        encode_fixed(2, self.author_index as u64, out);
+        out.extend_from_slice(&self.vrf_sig);
+        encode_var_seq(&self.offenders_mark, out);
+    }
+}
+
+impl Encode for Header {
+    /// $\mathcal{E}(\mathbf{H}) = \mathcal{E}_U(\mathbf{H}) \frown \mathbf{H}_S$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.encode_unsigned(out);
+        out.extend_from_slice(&self.seal_sig);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

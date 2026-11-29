@@ -182,4 +182,41 @@ structure AvailAssignment where
   guarantee : Guarantee
   time : Std.U32
 
+/-- [jam_codec::ValidatorKeys]
+    Source: 'crates/jam-codec/src/lib.rs', lines 641:0-644:1
+    Visibility: public -/
+structure ValidatorKeys where
+  bandersnatch : Array Std.U8 32#usize
+  ed25519 : Array Std.U8 32#usize
+
+/-- [jam_codec::EpochMark]
+    Source: 'crates/jam-codec/src/lib.rs', lines 655:0-662:1
+    Visibility: public -/
+structure EpochMark where
+  entropy : Array Std.U8 32#usize
+  tickets_entropy : Array Std.U8 32#usize
+  validators : alloc.vec.Vec ValidatorKeys
+
+/-- [jam_codec::Ticket]
+    Source: 'crates/jam-codec/src/lib.rs', lines 665:0-670:1
+    Visibility: public -/
+structure Ticket where
+  id : Array Std.U8 32#usize
+  attempt : Std.U8
+
+/-- [jam_codec::Header]
+    Source: 'crates/jam-codec/src/lib.rs', lines 684:0-705:1
+    Visibility: public -/
+structure Header where
+  parent : Array Std.U8 32#usize
+  prior_state_root : Array Std.U8 32#usize
+  extrinsic_hash : Array Std.U8 32#usize
+  slot : Std.U32
+  epoch_mark : Option EpochMark
+  winners_mark : Option (alloc.vec.Vec Ticket)
+  offenders_mark : alloc.vec.Vec (Array Std.U8 32#usize)
+  author_index : Std.U16
+  vrf_sig : Array Std.U8 96#usize
+  seal_sig : Array Std.U8 96#usize
+
 end jam_codec

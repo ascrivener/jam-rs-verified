@@ -825,4 +825,108 @@ def AvailAssignment.Insts.Jam_codecEncode : Encode AvailAssignment := {
   encode := AvailAssignment.Insts.Jam_codecEncode.encode
 }
 
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::ValidatorKeys}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 648:4-651:5
+    Visibility: public -/
+def ValidatorKeys.Insts.Jam_codecEncode.encode
+  (self : ValidatorKeys) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_hash self.bandersnatch out
+  encode_hash self.ed25519 out1
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::ValidatorKeys}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 646:0-652:1 -/
+@[reducible]
+def ValidatorKeys.Insts.Jam_codecEncode : Encode ValidatorKeys := {
+  encode := ValidatorKeys.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Ticket}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 674:4-677:5
+    Visibility: public -/
+def Ticket.Insts.Jam_codecEncode.encode
+  (self : Ticket) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_hash self.id out
+  let i ← lift (UScalar.cast .U64 self.attempt)
+  encode_fixed 1#usize i out1
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Ticket}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 672:0-678:1 -/
+@[reducible]
+def Ticket.Insts.Jam_codecEncode : Encode Ticket := {
+  encode := Ticket.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::encode_epoch_mark]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 709:0-719:1
+    Visibility: public -/
+def encode_epoch_mark
+  (m : Option EpochMark) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  match m with
+  | none => encode_nat 0#u64 out
+  | some m1 =>
+    let out1 ← encode_nat 1#u64 out
+    let out2 ← encode_hash m1.entropy out1
+    let out3 ← encode_hash m1.tickets_entropy out2
+    let s := alloc.vec.Vec.deref m1.validators
+    encode_var_seq ValidatorKeys.Insts.Jam_codecEncode s out3
+
+/-- [jam_codec::encode_winners_mark]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 722:0-730:1
+    Visibility: public -/
+def encode_winners_mark
+  (w : Option (alloc.vec.Vec Ticket)) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  match w with
+  | none => alloc.vec.Vec.push out 0#u8
+  | some ts =>
+    let out1 ← alloc.vec.Vec.push out 1#u8
+    let s := alloc.vec.Vec.deref ts
+    encode_seq Ticket.Insts.Jam_codecEncode s out1
+
+/-- [jam_codec::{jam_codec::Header}::encode_unsigned]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 734:4-744:5
+    Visibility: public -/
+def Header.encode_unsigned
+  (self : Header) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_hash self.parent out
+  let out2 ← encode_hash self.prior_state_root out1
+  let out3 ← encode_hash self.extrinsic_hash out2
+  let i ← lift (UScalar.cast .U64 self.slot)
+  let out4 ← encode_fixed 4#usize i out3
+  let out5 ← encode_epoch_mark self.epoch_mark out4
+  let out6 ← encode_winners_mark self.winners_mark out5
+  let i1 ← lift (UScalar.cast .U64 self.author_index)
+  let out7 ← encode_fixed 2#usize i1 out6
+  let s ← lift (Array.to_slice self.vrf_sig)
+  let out8 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out7 s
+  let s1 := alloc.vec.Vec.deref self.offenders_mark
+  encode_var_seq ArrayU832.Insts.Jam_codecEncode s1 out8
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Header}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 749:4-752:5
+    Visibility: public -/
+def Header.Insts.Jam_codecEncode.encode
+  (self : Header) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← Header.encode_unsigned self out
+  let s ← lift (Array.to_slice self.seal_sig)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out1 s
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Header}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 747:0-753:1 -/
+@[reducible]
+def Header.Insts.Jam_codecEncode : Encode Header := {
+  encode := Header.Insts.Jam_codecEncode.encode
+}
+
 end jam_codec
