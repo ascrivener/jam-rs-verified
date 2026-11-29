@@ -199,7 +199,7 @@ structure program.Program where
   jump_table : Slice Std.U32
 
 /-- [jam_pvm::exec::Status]
-    Source: 'crates/jam-pvm/src/exec.rs', lines 9:0-22:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 24:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive exec.Status where
@@ -384,21 +384,63 @@ inductive instr.Instr where
   instr.Reg →
   instr.Instr
 
-/-- [jam_pvm::exec_mem::MemOp]
-    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 51:0-54:1 -/
-@[discriminant isize]
-inductive exec_mem.MemOp where
-| Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
-| Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
-
-/-- [jam_pvm::memory::MemCheck]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
+/-- [jam_pvm::gas::RobState]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 395:0-406:1
     Visibility: public -/
 @[discriminant isize]
-inductive memory.MemCheck where
-| Ok : memory.MemCheck
-| Panic : memory.MemCheck
-| Fault : Std.U64 → memory.MemCheck
+inductive gas.RobState where
+| Dec : gas.RobState
+| Wait : gas.RobState
+| Exe : gas.RobState
+| Fin : gas.RobState
+| Empty : gas.RobState
+
+/-- [jam_pvm::gas::Units]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 333:0-344:1
+    Visibility: public -/
+structure gas.Units where
+  alu : Std.U64
+  load : Std.U64
+  store : Std.U64
+  mul : Std.U64
+  div : Std.U64
+
+/-- [jam_pvm::gas::RobEntry]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 417:0-428:1
+    Visibility: public -/
+structure gas.RobEntry where
+  state : gas.RobState
+  cycles : Std.U64
+  deps : alloc.vec.Vec Std.Usize
+  regs : Std.U16
+  units : gas.Units
+
+/-- [jam_pvm::gas::SimState]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 431:0-444:1
+    Visibility: public -/
+structure gas.SimState where
+  pc : Option Std.Usize
+  cycle : Std.U64
+  decode_slots : Std.U64
+  start_slots : Std.U64
+  units : gas.Units
+  rob : alloc.vec.Vec gas.RobEntry
+
+/-- [jam_pvm::gas::Step]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 817:0-822:1
+    Visibility: public -/
+@[discriminant isize]
+inductive gas.Step where
+| Continue : gas.SimState → gas.Step
+| Done : gas.SimState → gas.Step
+
+/-- [jam_pvm::gas::InstrCost]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 561:0-568:1
+    Visibility: public -/
+structure gas.InstrCost where
+  cycles : Std.U64
+  decode_slots : Std.U64
+  units : gas.Units
 
 /-- [jam_pvm::gas::CostExpr]
     Source: 'crates/jam-pvm/src/gas.rs', lines 6:0-18:1
@@ -423,62 +465,20 @@ structure gas.CostRow where
   mul : gas.CostExpr
   div : gas.CostExpr
 
-/-- [jam_pvm::gas::Units]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 333:0-344:1
-    Visibility: public -/
-structure gas.Units where
-  alu : Std.U64
-  load : Std.U64
-  store : Std.U64
-  mul : Std.U64
-  div : Std.U64
-
-/-- [jam_pvm::gas::RobState]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 395:0-406:1
+/-- [jam_pvm::memory::MemCheck]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 89:0-93:1
     Visibility: public -/
 @[discriminant isize]
-inductive gas.RobState where
-| Dec : gas.RobState
-| Wait : gas.RobState
-| Exe : gas.RobState
-| Fin : gas.RobState
-| Empty : gas.RobState
+inductive memory.MemCheck where
+| Ok : memory.MemCheck
+| Panic : memory.MemCheck
+| Fault : Std.U64 → memory.MemCheck
 
-/-- [jam_pvm::gas::RobEntry]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 417:0-428:1
-    Visibility: public -/
-structure gas.RobEntry where
-  state : gas.RobState
-  cycles : Std.U64
-  deps : alloc.vec.Vec Std.Usize
-  regs : Std.U16
-  units : gas.Units
-
-/-- [jam_pvm::gas::SimState]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 431:0-444:1
-    Visibility: public -/
-structure gas.SimState where
-  pc : Option Std.Usize
-  cycle : Std.U64
-  decode_slots : Std.U64
-  start_slots : Std.U64
-  units : gas.Units
-  rob : alloc.vec.Vec gas.RobEntry
-
-/-- [jam_pvm::gas::InstrCost]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 561:0-568:1
-    Visibility: public -/
-structure gas.InstrCost where
-  cycles : Std.U64
-  decode_slots : Std.U64
-  units : gas.Units
-
-/-- [jam_pvm::gas::Step]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 817:0-822:1
-    Visibility: public -/
+/-- [jam_pvm::exec_mem::MemOp]
+    Source: 'crates/jam-pvm/src/exec_mem.rs', lines 51:0-54:1 -/
 @[discriminant isize]
-inductive gas.Step where
-| Continue : gas.SimState → gas.Step
-| Done : gas.SimState → gas.Step
+inductive exec_mem.MemOp where
+| Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
+| Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
 
 end jam_pvm

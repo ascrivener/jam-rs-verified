@@ -9,7 +9,7 @@
 use crate::instr::{ThreeRegOp, TwoRegImmOp, TwoRegOp};
 
 /// $\mathcal{Z}_8$: the signed reading of a register.
-fn s64(a: u64) -> i64 {
+pub(crate) fn s64(a: u64) -> i64 {
     a as i64
 }
 

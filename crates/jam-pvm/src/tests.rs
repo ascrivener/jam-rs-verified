@@ -889,3 +889,380 @@ mod control {
         assert!(is(djump(p, 3, 4), Status::Panic, 3)); // j_1 = 3 ∉ ϖ only
     }
 }
+
+mod exec_reg {
+    use crate::exec::{exec_reg, Status};
+    use crate::instr::*;
+    use crate::program::{Program, Regs};
+
+    // As in `control`: 0 fallthrough, 1 move_reg (+1 operand), 3 trap, 4 fallthrough; ϖ = {0, 1, 4}.
+    const CODE: [u8; 5] = [1, 100, 0x12, 0, 1];
+    const MASK: [bool; 5] = [true, true, false, true, true];
+    const JT: [u32; 2] = [4, 3];
+
+    fn p() -> Program<'static> {
+        Program {
+            code: &CODE,
+            mask: &MASK,
+            jump_table: &JT,
+        }
+    }
+
+    fn regs() -> Regs {
+        let mut r = [0u64; 13];
+        for (k, v) in r.iter_mut().enumerate() {
+            *v = 10 * k as u64;
+        }
+        r
+    }
+
+    fn with(k: usize, v: u64) -> Regs {
+        let mut r = regs();
+        r[k] = v;
+        r
+    }
+
+    fn check(r: (Status, usize, Regs), s: Status, pc: usize, regs: Regs) {
+        assert!(r.0 == s, "status");
+        assert_eq!(r.1, pc);
+        assert_eq!(r.2, regs);
+    }
+
+    #[test]
+    fn no_args_and_imm() {
+        check(
+            exec_reg(p(), 1, Instr::NoArgs(NoArgsOp::Trap), regs()),
+            Status::Panic,
+            3,
+            regs(),
+        );
+        check(
+            exec_reg(p(), 1, Instr::NoArgs(NoArgsOp::Unlikely), regs()),
+            Status::Cont,
+            3,
+            regs(),
+        );
+        // fallthrough: next ∈ ϖ continues there, next ∉ ϖ panics at i.
+        check(
+            exec_reg(p(), 0, Instr::NoArgs(NoArgsOp::Fallthrough), regs()),
+            Status::Cont,
+            1,
+            regs(),
+        );
+        check(
+            exec_reg(p(), 1, Instr::NoArgs(NoArgsOp::Fallthrough), regs()),
+            Status::Panic,
+            1,
+            regs(),
+        );
+        check(
+            exec_reg(p(), 1, Instr::OneImm(OneImmOp::Ecalli, 7), regs()),
+            Status::Host(7),
+            3,
+            regs(),
+        );
+        let ins = Instr::RegExtImm(RegExtImmOp::LoadImm64, Reg::R5, u64::MAX);
+        check(
+            exec_reg(p(), 1, ins, regs()),
+            Status::Cont,
+            3,
+            with(5, u64::MAX),
+        );
+        let ins = Instr::RegImm(RegImmOp::LoadImm, Reg::R12, 9);
+        check(exec_reg(p(), 1, ins, regs()), Status::Cont, 3, with(12, 9));
+    }
+
+    #[test]
+    fn jumps() {
+        check(
+            exec_reg(p(), 3, Instr::OneOffset(OneOffsetOp::Jump, 4), regs()),
+            Status::Cont,
+            4,
+            regs(),
+        );
+        check(
+            exec_reg(p(), 3, Instr::OneOffset(OneOffsetOp::Jump, 3), regs()),
+            Status::Panic,
+            3,
+            regs(),
+        );
+        // jump_ind: (φ_A + ν_X) mod 2^32, here wrapping: (2^64 - 1) + 3 ≡ 2, so j_0 = 4.
+        let ins = Instr::RegImm(RegImmOp::JumpInd, Reg::R1, 3);
+        check(
+            exec_reg(p(), 3, ins, with(1, u64::MAX)),
+            Status::Cont,
+            4,
+            with(1, u64::MAX),
+        );
+        // load_imm_jump sets φ_A whatever the jump does.
+        let ins = Instr::RegImmOffset(RegImmOffsetOp::LoadImmJump, Reg::R2, 5, 3);
+        check(exec_reg(p(), 0, ins, regs()), Status::Panic, 0, with(2, 5));
+        // load_imm_jump_ind with A = B: the address reads φ_B before φ_A is set.
+        let ins = Instr::TwoRegTwoImm(TwoRegTwoImmOp::LoadImmJumpInd, Reg::R3, Reg::R3, 99, 0);
+        check(
+            exec_reg(p(), 3, ins, with(3, 2)),
+            Status::Cont,
+            4,
+            with(3, 99),
+        );
+        let ins = Instr::TwoRegTwoImm(TwoRegTwoImmOp::LoadImmJumpInd, Reg::R3, Reg::R3, 99, 2);
+        check(
+            exec_reg(p(), 3, ins, with(3, 2)),
+            Status::Panic,
+            3,
+            with(3, 99),
+        ); // j_1 = 3 ∉ ϖ
+    }
+
+    #[test]
+    fn branches() {
+        // From 0 the next index, 1, is in ϖ.
+        let b = |op, a: u64, x: u64| {
+            exec_reg(p(), 0, Instr::RegImmOffset(op, Reg::R1, x, 4), with(1, a))
+        };
+        check(
+            b(RegImmOffsetOp::BranchEqImm, 5, 5),
+            Status::Cont,
+            4,
+            with(1, 5),
+        );
+        check(
+            b(RegImmOffsetOp::BranchEqImm, 5, 6),
+            Status::Cont,
+            1,
+            with(1, 5),
+        );
+        // Signed: 2^64 - 1 reads as -1 < 0; unsigned it is the largest.
+        check(
+            b(RegImmOffsetOp::BranchLtSImm, u64::MAX, 0),
+            Status::Cont,
+            4,
+            with(1, u64::MAX),
+        );
+        check(
+            b(RegImmOffsetOp::BranchLtUImm, u64::MAX, 0),
+            Status::Cont,
+            1,
+            with(1, u64::MAX),
+        );
+        let ins = Instr::TwoRegOffset(TwoRegOffsetOp::BranchGeS, Reg::R1, Reg::R2, 4);
+        check(
+            exec_reg(p(), 0, ins, with(1, u64::MAX)),
+            Status::Cont,
+            1,
+            with(1, u64::MAX),
+        );
+        let ins = Instr::TwoRegOffset(TwoRegOffsetOp::BranchGeU, Reg::R1, Reg::R2, 4);
+        check(
+            exec_reg(p(), 0, ins, with(1, u64::MAX)),
+            Status::Cont,
+            4,
+            with(1, u64::MAX),
+        );
+        // From 1 the next index, 3, is not in ϖ: panic even when not taken.
+        let ins = Instr::TwoRegOffset(TwoRegOffsetOp::BranchNe, Reg::R1, Reg::R1, 4);
+        check(exec_reg(p(), 1, ins, regs()), Status::Panic, 1, regs());
+    }
+
+    #[test]
+    fn alu_rows() {
+        let ins = Instr::ThreeReg(ThreeRegOp::Add64, Reg::R1, Reg::R2, Reg::R0);
+        check(exec_reg(p(), 1, ins, regs()), Status::Cont, 3, with(0, 30));
+        let ins = Instr::TwoReg(TwoRegOp::CountSetBits64, Reg::R0, Reg::R4);
+        check(exec_reg(p(), 1, ins, regs()), Status::Cont, 3, with(0, 2)); // popcount(40)
+        let ins = Instr::TwoRegImm(TwoRegImmOp::AddImm64, Reg::R0, Reg::R1, 5);
+        check(exec_reg(p(), 1, ins, regs()), Status::Cont, 3, with(0, 15));
+    }
+
+    /// The memory rows are `exec_mem`'s; `exec_reg` returns (☇, ı, φ) there, a value Ψ₁ never uses.
+    #[test]
+    fn memory_rows_off_precondition() {
+        let rows = [
+            Instr::TwoImm(TwoImmOp::StoreImmU8, 0, 0),
+            Instr::RegImm(RegImmOp::LoadU8, Reg::R0, 0),
+            Instr::RegImm(RegImmOp::StoreU64, Reg::R0, 0),
+            Instr::RegTwoImm(RegTwoImmOp::StoreImmIndU32, Reg::R0, 0, 0),
+            Instr::TwoRegImm(TwoRegImmOp::LoadIndI16, Reg::R0, Reg::R1, 0),
+            Instr::TwoRegImm(TwoRegImmOp::StoreIndU16, Reg::R0, Reg::R1, 0),
+        ];
+        for ins in rows {
+            check(exec_reg(p(), 1, ins, regs()), Status::Panic, 1, regs());
+        }
+    }
+}
+
+mod step {
+    use crate::control::block_start_of;
+    use crate::exec::{step, Status};
+    use crate::gas::block_cost;
+    use crate::memory::{Access, Memory};
+    use crate::program::{Program, Regs};
+
+    // 0 fallthrough (T), 1 move_reg φ2 ← φ1, 3 trap (T), 4 fallthrough (T).
+    const CODE: [u8; 5] = [1, 100, 0x12, 0, 1];
+    const MASK: [bool; 5] = [true, true, false, true, true];
+
+    fn p() -> Program<'static> {
+        Program {
+            code: &CODE,
+            mask: &MASK,
+            jump_table: &[],
+        }
+    }
+
+    fn regs() -> Regs {
+        let mut r = [0u64; 13];
+        r[1] = 7;
+        r
+    }
+
+    #[test]
+    fn charged_runs_without_charging() {
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.1, out.2, out.3), (3, 50, true)); // not a terminator: still charged
+        assert_eq!(r[2], 7);
+    }
+
+    #[test]
+    fn terminator_clears_charged_on_cont_only() {
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 0, 50, true, &mut r, &mut m); // fallthrough to 1 ∈ ϖ
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.1, out.3), (1, false));
+        let out = step(p(), 3, 50, true, &mut r, &mut m); // trap: ☇ keeps the flag
+        assert!(out.0 == Status::Panic);
+        assert_eq!((out.1, out.3), (4, true));
+    }
+
+    #[test]
+    fn charging_and_out_of_gas() {
+        let cost = block_cost(&p(), block_start_of(p(), 1));
+        assert!(cost >= 1);
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, cost, false, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.2, out.3), (0, true));
+        assert_eq!(r[2], 7);
+        // One short: ∞ at ı, nothing executed, flag stays clear.
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, cost - 1, false, &mut r, &mut m);
+        assert!(out.0 == Status::Oog);
+        assert_eq!((out.1, out.2, out.3), (1, cost - 1, false));
+        assert_eq!(r, regs());
+    }
+
+    #[test]
+    fn memory_row_goes_through_exec_mem() {
+        // store_imm_u8 [2^17] ← 42 (an address at or above 2^16, so an inaccessible page faults).
+        let code = [30u8, 0x03, 0x00, 0x00, 0x02, 0x2a];
+        let mask = [true, false, false, false, false, false];
+        let p = Program {
+            code: &code,
+            mask: &mask,
+            jump_table: &[],
+        };
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p, 0, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Fault(1 << 17)); // page 32 inaccessible
+        assert_eq!(out.1, 0);
+        m.set_page(32, Access::Write);
+        let out = step(p, 0, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!(out.1, 6);
+        assert_eq!(m.read(1 << 17), 42);
+    }
+}
+
+mod psi {
+    use crate::blob::encode_nat;
+    use crate::exec::{psi, Status};
+    use crate::memory::{Access, Memory};
+
+    /// A blob with an empty jump table (z = 1), code `code` and instruction starts `starts`.
+    fn blob(code: &[u8], starts: &[usize]) -> Vec<u8> {
+        let mut p = Vec::new();
+        encode_nat(0, &mut p);
+        p.push(1);
+        encode_nat(code.len() as u64, &mut p);
+        p.extend_from_slice(code);
+        let mut packed = vec![0u8; code.len().div_ceil(8)];
+        for &k in starts {
+            packed[k / 8] |= 1 << (k % 8);
+        }
+        p.extend_from_slice(&packed);
+        p
+    }
+
+    // load_imm φ1 ← 2^32 − 2^16 (sign-extended); jump_ind φ1: ∎.
+    const HALT: [u8; 8] = [51, 1, 0, 0, 0xFF, 0xFF, 50, 1];
+
+    fn run(
+        p: &[u8],
+        i: usize,
+        gas: u64,
+        mem: &mut Memory,
+    ) -> ((Status, usize, u64, bool), [u64; 13]) {
+        let mut regs = [0u64; 13];
+        let out = psi(p, i, gas, false, &mut regs, mem);
+        (out, regs)
+    }
+
+    #[test]
+    fn halts() {
+        let ((s, pc, g, ch), regs) = run(&blob(&HALT, &[0, 6]), 0, 1000, &mut Memory::empty());
+        assert!(s == Status::Halt);
+        assert_eq!((pc, ch), (0, false));
+        assert!(g < 1000);
+        assert_eq!(regs[1], 0xFFFF_FFFF_FFFF_0000);
+    }
+
+    #[test]
+    fn invalid_blob_and_index_panic() {
+        let mut m = Memory::empty();
+        let p = blob(&HALT, &[0, 6]);
+        // A truncated blob, and a valid blob entered at a non-instruction index: ☇ at 0, gas kept.
+        let ((s, pc, g, _), _) = run(&p[..p.len() - 1], 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!((pc, g), (0, 1000));
+        let ((s, pc, g, _), _) = run(&p, 2, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!((pc, g), (0, 1000));
+        // Falling off the end of the code: ☇.
+        let ((s, _, _, _), _) = run(&blob(&[1], &[0]), 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+    }
+
+    #[test]
+    fn out_of_gas_and_host_keep_the_index() {
+        let mut m = Memory::empty();
+        let ((s, pc, g, ch), _) = run(&blob(&HALT, &[0, 6]), 0, 0, &mut m);
+        assert!(s == Status::Oog);
+        assert_eq!((pc, g, ch), (0, 0, false));
+        // unlikely; ecalli 3 alone does not end in a terminator, so 𝔳_blob fails: ☇ at 0.
+        let ((s, pc, _, _), _) = run(&blob(&[2, 10, 3], &[0, 1]), 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!(pc, 0);
+        // With a trap after it: ħ at the ecalli's own index (not the next one), still charged.
+        let ((s, pc, _, ch), _) = run(&blob(&[2, 10, 3, 0], &[0, 1, 3]), 0, 1000, &mut m);
+        assert!(s == Status::Host(3));
+        assert_eq!((pc, ch), (1, true));
+    }
+
+    #[test]
+    fn page_fault_keeps_state() {
+        // load_imm φ2 ← 5; store_u8 [2^17] ← φ2; trap.
+        let code = [51, 2, 5, 59, 2, 0x00, 0x00, 0x02, 0];
+        let p = blob(&code, &[0, 3, 8]);
+        let mut m = Memory::empty();
+        let ((s, pc, _, _), regs) = run(&p, 0, 1000, &mut m);
+        assert!(s == Status::Fault(1 << 17));
+        assert_eq!(pc, 3);
+        assert_eq!(regs[2], 5);
+        m.set_page(32, Access::Write);
+        let ((s, _, _, _), _) = run(&p, 0, 1000, &mut m);
+        assert!(s == Status::Panic); // the trap
+        assert_eq!(m.read(1 << 17), 5);
+    }
+}
