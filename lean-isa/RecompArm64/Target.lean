@@ -129,7 +129,7 @@ def AsmAt (s : ArmState) (a : BitVec 64) (xs : List ArmInst) : Prop :=
 def TemplateOKOn (B : Backend) (Rows : PVM.Instr → Prop) : Prop :=
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
     L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
-    ExitOutsideCode L → LayoutDisjoint L →
+    ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → i < 2 ^ 32 →
     (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length) →
     ∀ s gas φ μ, target.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
@@ -235,7 +235,7 @@ theorem templateOKOn_of_asm {E : Type} (lnsymOf : E → ArmInst) (encode : E →
     (B : Backend) (Rows : PVM.Instr → Prop) (emitAsm : Ctx → List E)
     (hemit : ∀ c, Rows c.ins → B.emitInstr c = ((emitAsm c).map encode).flatMap leBytes)
     (h : TemplateOKAsmOn B Rows (fun c => (emitAsm c).map lnsymOf)) : TemplateOKOn B Rows := by
-  intro L P i c hrows hctx hcode hstubs hx hdis hcont s gas φ μ hc hst hat
+  intro L P i c hrows hctx hcode hstubs hx hdis _hsb _hi hcont s gas φ μ hc hst hat
   rw [hemit c hrows] at hcode hc hcont
   refine h L P i c hrows hctx (fun k hk => exitClear hcode hx k ?_) hstubs hx hdis
     (fun ht => by rw [hcont ht, length_flatMap_leBytes, List.length_map]; simp) s gas φ μ
