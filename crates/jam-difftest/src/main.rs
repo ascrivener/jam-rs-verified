@@ -15,6 +15,7 @@
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
 mod codec;
+mod collections;
 mod pvm;
 mod shuffle;
 mod trie;
@@ -58,5 +59,6 @@ fn main() -> io::Result<()> {
     shuffle::cases(&mut w, &mut rng, n)?;
     pvm::cases(&mut w, &mut rng, n)?;
     trie::cases(&mut w, &mut rng, n)?;
+    collections::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
