@@ -1174,3 +1174,95 @@ mod step {
         assert_eq!(m.read(1 << 17), 42);
     }
 }
+
+mod psi {
+    use crate::blob::encode_nat;
+    use crate::exec::{psi, Status};
+    use crate::memory::{Access, Memory};
+
+    /// A blob with an empty jump table (z = 1), code `code` and instruction starts `starts`.
+    fn blob(code: &[u8], starts: &[usize]) -> Vec<u8> {
+        let mut p = Vec::new();
+        encode_nat(0, &mut p);
+        p.push(1);
+        encode_nat(code.len() as u64, &mut p);
+        p.extend_from_slice(code);
+        let mut packed = vec![0u8; code.len().div_ceil(8)];
+        for &k in starts {
+            packed[k / 8] |= 1 << (k % 8);
+        }
+        p.extend_from_slice(&packed);
+        p
+    }
+
+    // load_imm φ1 ← 2^32 − 2^16 (sign-extended); jump_ind φ1: ∎.
+    const HALT: [u8; 8] = [51, 1, 0, 0, 0xFF, 0xFF, 50, 1];
+
+    fn run(
+        p: &[u8],
+        i: usize,
+        gas: u64,
+        mem: &mut Memory,
+    ) -> ((Status, usize, u64, bool), [u64; 13]) {
+        let mut regs = [0u64; 13];
+        let out = psi(p, i, gas, false, &mut regs, mem);
+        (out, regs)
+    }
+
+    #[test]
+    fn halts() {
+        let ((s, pc, g, ch), regs) = run(&blob(&HALT, &[0, 6]), 0, 1000, &mut Memory::empty());
+        assert!(s == Status::Halt);
+        assert_eq!((pc, ch), (0, false));
+        assert!(g < 1000);
+        assert_eq!(regs[1], 0xFFFF_FFFF_FFFF_0000);
+    }
+
+    #[test]
+    fn invalid_blob_and_index_panic() {
+        let mut m = Memory::empty();
+        let p = blob(&HALT, &[0, 6]);
+        // A truncated blob, and a valid blob entered at a non-instruction index: ☇ at 0, gas kept.
+        let ((s, pc, g, _), _) = run(&p[..p.len() - 1], 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!((pc, g), (0, 1000));
+        let ((s, pc, g, _), _) = run(&p, 2, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!((pc, g), (0, 1000));
+        // Falling off the end of the code: ☇.
+        let ((s, _, _, _), _) = run(&blob(&[1], &[0]), 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+    }
+
+    #[test]
+    fn out_of_gas_and_host_keep_the_index() {
+        let mut m = Memory::empty();
+        let ((s, pc, g, ch), _) = run(&blob(&HALT, &[0, 6]), 0, 0, &mut m);
+        assert!(s == Status::Oog);
+        assert_eq!((pc, g, ch), (0, 0, false));
+        // unlikely; ecalli 3 alone does not end in a terminator, so 𝔳_blob fails: ☇ at 0.
+        let ((s, pc, _, _), _) = run(&blob(&[2, 10, 3], &[0, 1]), 0, 1000, &mut m);
+        assert!(s == Status::Panic);
+        assert_eq!(pc, 0);
+        // With a trap after it: ħ at the ecalli's own index (not the next one), still charged.
+        let ((s, pc, _, ch), _) = run(&blob(&[2, 10, 3, 0], &[0, 1, 3]), 0, 1000, &mut m);
+        assert!(s == Status::Host(3));
+        assert_eq!((pc, ch), (1, true));
+    }
+
+    #[test]
+    fn page_fault_keeps_state() {
+        // load_imm φ2 ← 5; store_u8 [2^17] ← φ2; trap.
+        let code = [51, 2, 5, 59, 2, 0x00, 0x00, 0x02, 0];
+        let p = blob(&code, &[0, 3, 8]);
+        let mut m = Memory::empty();
+        let ((s, pc, _, _), regs) = run(&p, 0, 1000, &mut m);
+        assert!(s == Status::Fault(1 << 17));
+        assert_eq!(pc, 3);
+        assert_eq!(regs[2], 5);
+        m.set_page(32, Access::Write);
+        let ((s, _, _, _), _) = run(&p, 0, 1000, &mut m);
+        assert!(s == Status::Panic); // the trap
+        assert_eq!(m.read(1 << 17), 5);
+    }
+}
