@@ -42,7 +42,7 @@ thread_local! {
 
 struct OracleRing;
 impl BsRing for OracleRing {
-    fn ring_root(keys: &[[u8; 32]]) -> Vec<u8> {
+    fn ring_root(&self, keys: &[[u8; 32]]) -> Vec<u8> {
         ORACLE.with(|o| {
             o.borrow()
                 .roots
@@ -52,7 +52,7 @@ impl BsRing for OracleRing {
                 .unwrap_or_default()
         })
     }
-    fn ring_verify(root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool {
+    fn ring_verify(&self, root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool {
         msg.is_empty()
             && ORACLE.with(|o| {
                 o.borrow()
@@ -61,7 +61,7 @@ impl BsRing for OracleRing {
                     .any(|(r, c, p)| r == root && c == ctx && p == proof)
             })
     }
-    fn ring_output(proof: &[u8]) -> [u8; 32] {
+    fn ring_output(&self, proof: &[u8]) -> [u8; 32] {
         ORACLE.with(|o| {
             o.borrow()
                 .out
@@ -328,8 +328,12 @@ fn safrole_vectors() {
         for (path, j) in names.iter().zip(&vectors) {
             let pre = state(j.get("pre_state"));
             let i = input(j.get("input"), j.get("pre_state"));
-            let got =
-                safrole::<jam_hash::Blake2b, NoVrf, OracleRing>(&p, state(j.get("pre_state")), &i);
+            let got = safrole::<jam_hash::Blake2b, NoVrf, OracleRing>(
+                &OracleRing,
+                &p,
+                state(j.get("pre_state")),
+                &i,
+            );
             match (j.get("output").variant(), got) {
                 (("ok", ok), Ok((s2, out))) => {
                     let mut post = state(j.get("post_state"));
