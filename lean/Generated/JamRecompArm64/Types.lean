@@ -397,6 +397,24 @@ structure compile.Layout where
   entry_c : alloc.vec.Vec Std.U64
   size : Std.U64
 
+/-- [jam_recomp_arm64::templates::mem::AccKind]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 29:0-36:1
+    Visibility: public -/
+@[discriminant isize]
+inductive templates.mem.AccKind where
+| Load : jam_pvm.instr.Reg → Bool → templates.mem.AccKind
+| StoreReg : jam_pvm.instr.Reg → templates.mem.AccKind
+| StoreImm : Std.U64 → templates.mem.AccKind
+
+/-- [jam_recomp_arm64::templates::mem::Acc]
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 41:0-46:1
+    Visibility: public -/
+structure templates.mem.Acc where
+  base : Option jam_pvm.instr.Reg
+  off : Std.U64
+  n : Std.Usize
+  kind : templates.mem.AccKind
+
 /-- [jam_recomp_arm64::module::EmitCtx]
     Source: 'crates/jam-recomp-arm64/src/module.rs', lines 22:0-39:1
     Visibility: public -/

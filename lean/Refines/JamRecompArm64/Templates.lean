@@ -1,6 +1,7 @@
 import Generated.JamRecompArm64.Funs
 import Refines.JamPvm.ExecMem
 import Refines.JamRecompArm64.Encode
+import Refines.JamRecompArm64.TemplatesMem
 
 /-!
 # The template interface the compiler's proof relies on
@@ -40,28 +41,6 @@ theorem alu_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usiz
   intro v hv; simp [hv]
 end alu_placeholder
 
-section mem_placeholder
-theorem mem_len_ok (ins : jam_pvm.instr.Instr) (near : Bool) :
-    ∃ n, templates.mem.len ins near = ok n ∧ n.val ≤ maxLen :=
-  ⟨1#usize, rfl, by simp [maxLen]⟩
-theorem mem_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usize)
-    (hn : templates.mem.len ins cx.near = ok n) :
-    templates.mem.emit ins cx ⦃ xs => xs.val.length = n.val ⦄ := by
-  simp only [templates.mem.len] at hn
-  obtain rfl := Result.ok_injective hn
-  unfold templates.mem.emit
-  apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
-  intro v hv; simp [hv]
-theorem mem_slow_len_ok : ∃ n, templates.mem.slow_len = ok n ∧ n.val ≤ maxLen :=
-  ⟨1#usize, rfl, by simp [maxLen]⟩
-theorem mem_slow_emit_len (near : Bool) (n : Usize) (hn : templates.mem.slow_len = ok n) :
-    templates.mem.emit_slow near ⦃ xs => xs.val.length = n.val ⦄ := by
-  simp only [templates.mem.slow_len] at hn
-  obtain rfl := Result.ok_injective hn
-  unfold templates.mem.emit_slow
-  apply spec_mono (alloc.vec.Vec.push_spec _ _ (by simp; scalar_tac))
-  intro v hv; simp [hv]
-end mem_placeholder
 
 section control_placeholder
 theorem control_len_ok (ins : jam_pvm.instr.Instr) (near : Bool) :
@@ -117,6 +96,40 @@ theorem stubs_emit_len (near : Bool) (n : Usize) (hn : templates.misc.stubs_len 
   step as ⟨v4, h4⟩
   simp_all
 end charge_stubs_placeholder
+
+section mem
+/-! Memory (template group 2b, `templates/mem.rs`; proofs in `TemplatesMem.lean`). Placed after
+the stub section because the slow path reads the stub offsets. -/
+theorem mem_len_ok (ins : jam_pvm.instr.Instr) (near : Bool) :
+    ∃ n, templates.mem.len ins near = ok n ∧ n.val ≤ maxLen := by
+  obtain ⟨n, hn, -⟩ := Mem.len_eq ins near
+  exact ⟨n, hn, by have := (Mem.len_le ins near n hn).2; simp only [maxLen]; omega⟩
+theorem mem_emit_len (ins : jam_pvm.instr.Instr) (cx : module.EmitCtx) (n : Usize)
+    (hn : templates.mem.len ins cx.near = ok n) :
+    templates.mem.emit ins cx ⦃ xs => xs.val.length = n.val ⦄ := Mem.emit_len ins cx n hn
+theorem mem_len_mono (ins : jam_pvm.instr.Instr) (a b : Usize)
+    (ha : templates.mem.len ins true = ok a) (hb : templates.mem.len ins false = ok b) :
+    a.val ≤ b.val := Mem.len_mono ins a b ha hb
+theorem mem_len_pos (ins : jam_pvm.instr.Instr) (near : Bool) (n : Usize)
+    (hn : templates.mem.len ins near = ok n) : 1 ≤ n.val := (Mem.len_le ins near n hn).1
+theorem mem_slow_len_ok : ∃ n, templates.mem.slow_len = ok n ∧ n.val ≤ maxLen :=
+  ⟨59#usize, Mem.slow_len_eq, by simp [maxLen]⟩
+/-- The dispatcher's stub offsets are computed (from the stub group's facts). -/
+theorem stub_offsets_computed : ∃ s, templates.stub_offsets = ok s := by
+  obtain ⟨s, hs⟩ := stub_offsets_ok
+  obtain ⟨a, ha, hab⟩ := stubs_len_ok
+  have : templates.stub_offsets ⦃ _ => True ⦄ := by
+    unfold templates.stub_offsets; rw [hs, ha]; simp only [bind_ok]
+    step*
+    simp only [maxLen] at hab; scalar_tac
+  obtain ⟨r, hr, -⟩ := Mem.spec_eq_ok' this
+  exact ⟨r, hr⟩
+theorem mem_slow_emit_len (near : Bool) (n : Usize) (hn : templates.mem.slow_len = ok n) :
+    templates.mem.emit_slow near ⦃ xs => xs.val.length = n.val ⦄ := by
+  rw [Mem.slow_len_eq] at hn; obtain rfl := Result.ok_injective hn
+  obtain ⟨s, hs⟩ := stub_offsets_computed
+  exact spec_mono (Mem.emit_slow_spec near s hs) (fun r hr => by simp [hr])
+end mem
 
 -- `encode_ok` (the encoder is total) is proved in `Refines.JamRecompArm64.Encode`.
 
