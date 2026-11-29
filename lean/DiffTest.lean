@@ -2,6 +2,7 @@ import DiffTest.JamCodec
 import DiffTest.JamShuffle
 import DiffTest.JamPvm
 import DiffTest.JamPvmMemory
+import DiffTest.JamPvmBlob
 import DiffTest.JamTrie
 import DiffTest.JamCollections
 
@@ -24,6 +25,7 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamShuffle.tags, DiffTest.JamShuffle.runCase),
    (DiffTest.JamPvm.tags, DiffTest.JamPvm.runCase),
    (DiffTest.JamPvmMemory.tags, DiffTest.JamPvmMemory.runCase),
+   (DiffTest.JamPvmBlob.tags, DiffTest.JamPvmBlob.runCase),
    (DiffTest.JamTrie.tags, DiffTest.JamTrie.runCase),
    (DiffTest.JamCollections.tags, DiffTest.JamCollections.runCase)]
 
