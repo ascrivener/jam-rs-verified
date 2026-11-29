@@ -163,4 +163,202 @@ def bit (k : Array Std.U8 31#usize) (i : Std.Usize) : Result Bool := do
     ok (i5 = 1#u8)
   else ok false
 
+/-- [jam_trie::select]: loop 0:
+    Source: 'crates/jam-trie/src/lib.rs', lines 120:4-128:5
+    Visibility: public -/
+@[rust_loop]
+def select_loop
+  (d : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  (idx : Slice Std.Usize) (depth : Std.Usize) (b : Bool)
+  (out : alloc.vec.Vec Std.Usize) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  let i1 := Slice.len idx
+  if i < i1
+  then
+    let j ← Slice.index_usize idx i
+    let (k, _) ← Slice.index_usize d j
+    let x ← bit k depth
+    let out1 ← if x = b
+                 then alloc.vec.Vec.push out j
+                 else ok out
+    let i2 ← i + 1#usize
+    select_loop d idx depth b out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_trie::select]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 117:0-130:1
+    Visibility: public -/
+@[reducible]
+def select
+  (d : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  (idx : Slice Std.Usize) (depth : Std.Usize) (b : Bool) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  select_loop d idx depth b (alloc.vec.Vec.new Std.Usize) 0#usize
+
+/-- [jam_trie::merkle]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 94:0-112:1
+    Visibility: public -/
+def merkle
+  {H : Type _} (HasherInst : Hasher H) (fuel : Std.Usize) (depth : Std.Usize)
+  (d : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  (idx : Slice Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let b ← core.slice.Slice.is_empty idx
+  if b
+  then ok (Array.repeat 32#usize 0#u8)
+  else
+    let i := Slice.len idx
+    if i = 1#usize
+    then
+      let i1 ← Slice.index_usize idx 0#usize
+      let (a, v) ← Slice.index_usize d i1
+      let s := alloc.vec.Vec.deref v
+      let n ← leaf HasherInst a s
+      let s1 ← lift (Array.to_slice n)
+      HasherInst.hash256 s1
+    else
+      if fuel = 0#usize
+      then ok (Array.repeat 32#usize 0#u8)
+      else
+        let l ← select d idx depth false
+        let r ← select d idx depth true
+        let i1 ← fuel - 1#usize
+        let i2 ← depth + 1#usize
+        let s := alloc.vec.Vec.deref l
+        let ml ← merkle HasherInst i1 i2 d s
+        let s1 := alloc.vec.Vec.deref r
+        let mr ← merkle HasherInst i1 i2 d s1
+        let n ← branch ml mr
+        let s2 ← lift (Array.to_slice n)
+        HasherInst.hash256 s2
+partial_fixpoint
+
+/-- [jam_trie::root]: loop 0:
+    Source: 'crates/jam-trie/src/lib.rs', lines 140:4-143:5
+    Visibility: public -/
+@[rust_loop]
+def root_loop
+  (d : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  (idx : alloc.vec.Vec Std.Usize) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  let i1 := Slice.len d
+  if i < i1
+  then
+    let idx1 ← alloc.vec.Vec.push idx i
+    let i2 ← i + 1#usize
+    root_loop d idx1 i2
+  else ok idx
+partial_fixpoint
+
+/-- [jam_trie::root]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 137:0-145:1
+    Visibility: public -/
+def root
+  {H : Type _} (HasherInst : Hasher H)
+  (d : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8))) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let idx ← root_loop d (alloc.vec.Vec.new Std.Usize) 0#usize
+  let s := alloc.vec.Vec.deref idx
+  merkle HasherInst 248#usize 0#usize d s
+
+/-- [jam_trie::key_lt]: loop 0:
+    Source: 'crates/jam-trie/src/lib.rs', lines 150:4-157:1 -/
+@[rust_loop]
+def key_lt_loop
+  (a : Array Std.U8 31#usize) (b : Array Std.U8 31#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  if i < 31#usize
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    if i1 != i2
+    then ok (i1 < i2)
+    else let i3 ← i + 1#usize
+         key_lt_loop a b i3
+  else ok false
+partial_fixpoint
+
+/-- [jam_trie::key_lt]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 148:0-157:1 -/
+@[reducible]
+def key_lt
+  (a : Array Std.U8 31#usize) (b : Array Std.U8 31#usize) : Result Bool := do
+  key_lt_loop a b 0#usize
+
+/-- [jam_trie::keys_strictly_ascending]: loop 0:
+    Source: 'crates/jam-trie/src/lib.rs', lines 162:4-169:1 -/
+@[rust_loop]
+def keys_strictly_ascending_loop
+  (v : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len v
+  if i < i1
+  then
+    let i2 ← i - 1#usize
+    let (a, _) ← Slice.index_usize v i2
+    let (a1, _) ← Slice.index_usize v i
+    let b ← key_lt a a1
+    if b
+    then let i3 ← i + 1#usize
+         keys_strictly_ascending_loop v i3
+    else ok false
+  else ok true
+partial_fixpoint
+
+/-- [jam_trie::keys_strictly_ascending]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 160:0-169:1 -/
+@[reducible]
+def keys_strictly_ascending
+  (v : Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8))) :
+  Result Bool
+  := do
+  keys_strictly_ascending_loop v 1#usize
+
+/-- [jam_trie::{jam_trie::SortedEntries}::empty]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 178:4-180:5
+    Visibility: public -/
+def SortedEntries.empty : Result SortedEntries := do
+  ok (alloc.vec.Vec.new ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+
+/-- [jam_trie::{jam_trie::SortedEntries}::from_sorted]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 183:4-189:5
+    Visibility: public -/
+def SortedEntries.from_sorted
+  (v : alloc.vec.Vec ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8))) :
+  Result (Option SortedEntries)
+  := do
+  let s := alloc.vec.Vec.deref v
+  let b ← keys_strictly_ascending s
+  if b
+  then ok (some v)
+  else ok none
+
+/-- [jam_trie::{jam_trie::SortedEntries}::as_slice]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 192:4-194:5
+    Visibility: public -/
+def SortedEntries.as_slice
+  (self : SortedEntries) :
+  Result (Slice ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  := do
+  ok (alloc.vec.Vec.deref self)
+
+/-- [jam_trie::root_sorted]:
+    Source: 'crates/jam-trie/src/lib.rs', lines 200:0-202:1
+    Visibility: public -/
+def root_sorted
+  {H : Type _} (HasherInst : Hasher H) (d : SortedEntries) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let s := alloc.vec.Vec.deref d
+  root HasherInst s
+
 end jam_trie

@@ -1,0 +1,59 @@
+name: Mutation testing
+
+# cargo-mutants mutates each crate's Rust and runs the workspace's tests (unit tests, the davxy
+# vector tests); a mutant that no test catches ("missed") is a finding: either a test is missing or
+# the code is dead. Not run on PRs (it takes long); run nightly and on demand.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+jobs:
+  crates:
+    name: list the crates under test
+    runs-on: ubuntu-latest
+    outputs:
+      crates: ${{ steps.list.outputs.crates }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        # Every crate under crates/ except the two test harnesses (they hold no code under proof).
+        run: |
+          crates=$(ls crates | grep -vx -e jam-vectors -e jam-difftest | jq -R . | jq -sc .)
+          echo "crates=$crates" >> "$GITHUB_OUTPUT"; echo "$crates"
+
+  mutants:
+    name: cargo mutants (${{ matrix.crate }})
+    needs: crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: ${{ fromJSON(needs.crates.outputs.crates) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the davxy codec vectors (pinned as in jam-lean)
+        run: scripts/fetch-vectors.sh
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants
+      - name: Run cargo mutants
+        # A non-zero exit means some mutants were missed or timed out; the report is the result,
+        # so the job continues to upload it.
+        run: cargo mutants --package ${{ matrix.crate }} --test-workspace=true --no-shuffle -vV || true
+      - name: Summary of surviving mutants
+        run: |
+          echo "## ${{ matrix.crate }}" >> "$GITHUB_STEP_SUMMARY"
+          for f in caught missed timeout unviable; do
+            n=$(wc -l < "mutants.out/$f.txt" 2>/dev/null || echo 0)
+            echo "- $f: $n" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo '### Missed' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat mutants.out/missed.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutants-${{ matrix.crate }}
+          path: mutants.out

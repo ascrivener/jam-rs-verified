@@ -31,4 +31,46 @@ theorem bit_of_ge (k : List UInt8) (i : Nat) (h : k.length ≤ i / 8) :
     JAM.Trie.bit k i = false := by
   simp [JAM.Trie.bit, List.getD_eq_getElem?_getD, h]
 
+/-- $\zerohash$: 32 zero octets. -/
+theorem zeroHash_eq : JAM.zeroHash = List.replicate 32 0 := rfl
+
+/-- The hash of a node is Blake2b-256 of its octets. -/
+theorem hashNode_eq (n : List UInt8) :
+    JAM.Trie.hashNode n = (JAM.Blake2b.hash256 ⟨n.toArray⟩).toList := rfl
+
+/-- $M$ of no entries is $\zerohash$. -/
+theorem merkle_nil (fuel depth : Nat) : JAM.Trie.merkle fuel depth [] = JAM.zeroHash := by
+  cases fuel <;> rfl
+
+/-- $M$ of one entry is the hash of its leaf. -/
+theorem merkle_single (fuel depth : Nat) (k v : List UInt8) :
+    JAM.Trie.merkle fuel depth [(k, v)] = JAM.Trie.hashNode (JAM.Trie.leaf k v) := by
+  cases fuel <;> rfl
+
+/-- Out of fuel on two or more entries, $M$ gives $\zerohash$. -/
+theorem merkle_zero (depth : Nat) (d : List (List UInt8 × List UInt8)) (h : 2 ≤ d.length) :
+    JAM.Trie.merkle 0 depth d = JAM.zeroHash := by
+  match d, h with
+  | _ :: _ :: _, _ => rfl
+
+/-- On two or more entries, $M$ splits them by bit `depth` and hashes the branch node over the
+    two halves. -/
+theorem merkle_succ (fuel depth : Nat) (d : List (List UInt8 × List UInt8)) (h : 2 ≤ d.length) :
+    JAM.Trie.merkle (fuel + 1) depth d =
+      JAM.Trie.hashNode (JAM.Trie.branch
+        (JAM.Trie.merkle fuel (depth + 1) (d.filter fun e => !JAM.Trie.bit e.1 depth))
+        (JAM.Trie.merkle fuel (depth + 1) (d.filter fun e => JAM.Trie.bit e.1 depth))) := by
+  match d, h with
+  | _ :: _ :: _, _ => rfl
+
+/-- $M(d)$ is `merkle` with fuel 248 from depth 0 over the dictionary's entries in key order. -/
+theorem root_eq (d : JAM.OctetDict) : JAM.Trie.root d = JAM.Trie.merkle 248 0 d.toList := rfl
+
+/-! ## Key order (Std's lexicographic `compare` on octet lists, not jam-lean) -/
+
+theorem compare_nil_nil : compare ([] : List UInt8) [] = .eq := List.compareLex_nil_nil
+
+theorem compare_cons_cons (x y : UInt8) (xs ys : List UInt8) :
+    compare (x :: xs) (y :: ys) = (compare x y).then (compare xs ys) := List.compareLex_cons_cons
+
 end Spec.Trie
