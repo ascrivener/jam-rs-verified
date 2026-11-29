@@ -7,3 +7,5 @@ pub mod general;
 mod tests;
 #[cfg(test)]
 mod acc_tests;
+#[cfg(test)]
+mod priv_tests;
