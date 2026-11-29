@@ -79,6 +79,7 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-hash",
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",
@@ -89,6 +90,13 @@ name = "jam-ed25519"
 version = "0.0.0"
 dependencies = [
  "jam-crypto-field",
+]
+
+[[package]]
+name = "jam-hash"
+version = "0.0.0"
+dependencies = [
+ "blake2",
 ]
 
 [[package]]
