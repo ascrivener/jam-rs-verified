@@ -100,6 +100,8 @@ def aluBody : PVM.Instr → List ArmInst
     [shiftV 0b001010#6 (regMap d) scratch0 scratch1]
   | .twoReg .signExtend16 d a => [movz scratch1 0 48#16, shiftV 0b001000#6 scratch0 (regMap a) scratch1] ++
     [shiftV 0b001010#6 (regMap d) scratch0 scratch1]
+  | .regImm .loadImm a x => movConst (regMap a) x.toBitVec
+  | .regExtImm .loadImm64 a x => movConst (regMap a) x.toBitVec
   | _ => []
 
 /-- The ALU template: the body, then continue at `contAddr`. -/
@@ -1070,11 +1072,83 @@ theorem imm_template_args (op : PVM.TwoRegImmOp) (hop : op ∈ twoRegImmCovered)
       rw [hb', hx, ha']
       rfl
 
+/-! ## `load_imm` and `load_imm_64` -/
+
+/-- A register write extends a straight run; every other register is kept. -/
+theorem Straight.write {s s' : ArmState} {a : BitVec 64} {m : Nat} {xs : List ArmInst}
+    (h : Straight s a m s') (hasm : AsmAt s a xs) (hm : m < xs.length)
+    (herr : read_err s = StateError.None) (hpc : read_pc s' = a + BitVec.ofNat 64 (4 * m))
+    {r : BitVec 5} {v : BitVec 64} (hx : RegWrite s' (exec_inst xs[m] s') r v) :
+    Straight s a (m + 1) (stepi s') ∧ read_pc (stepi s') = a + BitVec.ofNat 64 (4 * (m + 1)) ∧
+      read_gpr 64 r (stepi s') = v ∧ ∀ q, q ≠ r → read_gpr 64 q (stepi s') = read_gpr 64 q s' := by
+  have hs := h.next hasm hm herr hpc
+  rw [← hs] at hx
+  refine ⟨h.snoc hpc hx.1, by rw [hx.2.1, hpc, pc4], ?_, fun q hq => ?_⟩
+  · rw [hx.2.2, if_pos rfl]
+  · rw [hx.2.2, if_neg hq]
+
+/-- `MOVZ/MOVK×3` into a PVM register `X_a` sets it to `x` and keeps every other register. -/
+theorem body_movConst (a : PVM.RegIdx) (u : UInt64) (φ : PVM.Regs) :
+    BodyOK (movConst (regMap a) u.toBitVec) φ (φ.set a u) := by
+  intro s a0 hasm hpc herr hregs
+  have hd : regMap a ≠ 31#5 := regMap_ne_31 a
+  have hl : (movConst (regMap a) u.toBitVec).length = 4 := rfl
+  have h0 : read_pc s = a0 + BitVec.ofNat 64 (4 * 0) := by simp [hpc]
+  obtain ⟨S1, P1, G1, K1⟩ := (Straight.zero hpc).write hasm (by rw [hl]; omega) herr h0
+    (by simpa [movConst] using regWrite_movz s (regMap a) hd 0 (u.toBitVec.extractLsb' 0 16))
+  obtain ⟨S2, P2, G2, K2⟩ := S1.write hasm (by rw [hl]; omega) herr P1
+    (by simpa [movConst] using regWrite_movk (stepi s) (regMap a) hd 1 (u.toBitVec.extractLsb' 16 16))
+  obtain ⟨S3, P3, G3, K3⟩ := S2.write hasm (by rw [hl]; omega) herr P2
+    (by simpa [movConst] using
+      regWrite_movk (stepi (stepi s)) (regMap a) hd 2 (u.toBitVec.extractLsb' 32 16))
+  obtain ⟨S4, P4, G4, K4⟩ := S3.write hasm (by rw [hl]; omega) herr P3
+    (by simpa [movConst] using
+      regWrite_movk (stepi (stepi (stepi s))) (regMap a) hd 3 (u.toBitVec.extractLsb' 48 16))
+  rw [hl, S4.1]
+  refine ⟨S4, P4, fun k => ?_, fun r hr => ?_⟩
+  · show read_gpr 64 (regMap k) _ = _
+    rw [Spec.Pvm.regs_get_set]
+    by_cases hk : k = a
+    · subst hk; rw [G4, G3, G2, G1, partInstall4]; simp
+    · have hne : regMap k ≠ regMap a := fun e => hk (regMap_injective e)
+      rw [if_neg hk, K4 _ hne, K3 _ hne, K2 _ hne, K1 _ hne]; exact hregs k
+  · have hne : r ≠ regMap a := regMap_ne_of_ge (by omega) |> fun h e => h e.symm
+    rw [K4 _ hne, K3 _ hne, K2 _ hne, K1 _ hne]
+
+/-- The template theorem for `load_imm` and `load_imm_64`: `φ_A := ν_X`. -/
+theorem loadImm_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c : Ctx}
+    (a : PVM.RegIdx) (x : UInt64)
+    (hins : c.ins = .regImm .loadImm a x ∨ c.ins = .regExtImm .loadImm64 a x)
+    (hctx : CtxFor L (B.panicStub L) P i c) {s : ArmState} {gas : UInt64} {φ : PVM.Regs}
+    {μ : PVM.Memory} (hasm : AsmAt s (L.entryL i) (emitAlu c))
+    (hat : AtPvm target L s i gas true φ μ)
+    (hexit : ∀ k, k < (emitAlu c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hcont : c.term = false →
+      c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
+  have hemit : emitAlu c = movConst (regMap a) x.toBitVec := by
+    rcases hins with h | h <;> simp only [emitAlu, h, aluBody]
+  have hbody : BodyOK (movConst (regMap a) x.toBitVec) φ (φ.set a (UInt64.ofNat x.toNat)) := by
+    simpa using body_movConst a x φ
+  rw [hemit] at hasm hexit hcont
+  rcases hins with h | h
+  · have hdec : P.decode i = some (.regImm .loadImm a x) := h ▸ hctx.2.2.1
+    have hterm : c.term = false := by
+      rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_loadImm P i a x hdec
+    exact alu_template hctx hterm (by simp [movConst])
+      (Spec.Pvm.freeStep_loadImm P i φ μ a x hdec) hbody hasm hat hexit (hcont hterm)
+  · have hdec : P.decode i = some (.regExtImm .loadImm64 a x) := h ▸ hctx.2.2.1
+    have hterm : c.term = false := by
+      rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_loadImm64 P i a x hdec
+    exact alu_template hctx hterm (by simp [movConst])
+      (Spec.Pvm.freeStep_loadImm64 P i φ μ a x hdec) hbody hasm hat hexit (hcont hterm)
+
 /-- The rows covered so far. -/
 def AluRows (ins : PVM.Instr) : Prop :=
   (∃ op a b d, op ∈ threeRegCovered ∧ ins = .threeReg op a b d) ∨
   (∃ op d a, op ∈ twoRegCovered ∧ ins = .twoReg op d a) ∨
-  (∃ op a b x, op ∈ twoRegImmCovered ∧ ins = .twoRegImm op a b x)
+  (∃ op a b x, op ∈ twoRegImmCovered ∧ ins = .twoRegImm op a b x) ∨
+  (∃ a x, ins = .regImm .loadImm a x ∨ ins = .regExtImm .loadImm64 a x)
 
 /-- **The ALU group's template theorem** (rows so far). For every backend, every context the
     compiler can produce for a covered ALU row, and every state representing (ı, ϱ, ⊤, φ, μ)
@@ -1091,7 +1165,10 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
     (hcont : c.term = false →
       c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitAlu c).length)) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
-  rcases hrows with ⟨op, a, b, d, hop, hins⟩ | ⟨op, d, a, hop, hins⟩ | ⟨op, a, b, x, hop, hins⟩
+  rcases hrows with ⟨op, a, b, d, hop, hins⟩ | ⟨op, d, a, hop, hins⟩ | ⟨op, a, b, x, hop, hins⟩ |
+    ⟨a, x, hins⟩
+  rotate_right
+  · exact loadImm_template a x hins hctx hasm hat hexit hcont
   rotate_right
   · obtain ⟨op', k, hm, hne, hbody⟩ := imm_template_args op hop
     exact twoRegImm_template op

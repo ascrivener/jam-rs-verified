@@ -98,7 +98,7 @@ theorem body_threeReg (op : jam_pvm.instr.ThreeRegOp) (a b d : jam_pvm.instr.Reg
     (h : AluRows (Bridge.Pvm.Instr.toLean (.ThreeReg op a b d))) :
     ∃ v, templates.alu.body (.ThreeReg op a b d) = ok v ∧
       v.val.map lnsymOpt = (aluBody (Bridge.Pvm.Instr.toLean (.ThreeReg op a b d))).map some := by
-  obtain ⟨op', a', b', d', hop, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ := h <;>
+  obtain ⟨op', a', b', d', hop, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, he | he⟩ := h <;>
     simp only [Bridge.Pvm.Instr.toLean, PVM.Instr.threeReg.injEq, reduceCtorEq] at he
   obtain ⟨rfl, -, -, -⟩ := he
   cases op <;> simp [Bridge.Pvm.ThreeRegOp.toLean, threeRegCovered] at hop <;>
@@ -111,7 +111,7 @@ theorem body_twoReg (op : jam_pvm.instr.TwoRegOp) (d a : jam_pvm.instr.Reg)
     (h : AluRows (Bridge.Pvm.Instr.toLean (.TwoReg op d a))) :
     ∃ v, templates.alu.body (.TwoReg op d a) = ok v ∧
       v.val.map lnsymOpt = (aluBody (Bridge.Pvm.Instr.toLean (.TwoReg op d a))).map some := by
-  obtain ⟨_, _, _, _, _, he⟩ | ⟨op', d', a', hop, he⟩ | ⟨_, _, _, _, _, he⟩ := h <;>
+  obtain ⟨_, _, _, _, _, he⟩ | ⟨op', d', a', hop, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, he | he⟩ := h <;>
     simp only [Bridge.Pvm.Instr.toLean, PVM.Instr.twoReg.injEq, reduceCtorEq] at he
   obtain ⟨rfl, -, -⟩ := he
   cases op <;> simp [Bridge.Pvm.TwoRegOp.toLean, twoRegCovered] at hop <;>
@@ -126,7 +126,7 @@ theorem body_twoRegImm (op : jam_pvm.instr.TwoRegImmOp) (a b : jam_pvm.instr.Reg
     (h : AluRows (Bridge.Pvm.Instr.toLean (.TwoRegImm op a b x))) :
     ∃ v, templates.alu.body (.TwoRegImm op a b x) = ok v ∧
       v.val.map lnsymOpt = (aluBody (Bridge.Pvm.Instr.toLean (.TwoRegImm op a b x))).map some := by
-  obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨op', a', b', x', hop, he⟩ := h <;>
+  obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨op', a', b', x', hop, he⟩ | ⟨_, _, he | he⟩ := h <;>
     simp only [Bridge.Pvm.Instr.toLean, PVM.Instr.twoRegImm.injEq, reduceCtorEq] at he
   obtain ⟨rfl, -, -, -⟩ := he
   obtain ⟨h0, h1, h2, h3, e0, e1, e2, e3, hl, hm⟩ :=
@@ -144,6 +144,35 @@ theorem body_twoRegImm (op : jam_pvm.instr.TwoRegImmOp) (a b : jam_pvm.instr.Reg
     lnsym_simp
     simp [e0, e1, e2, e3]
 
+theorem body_movConst (a : jam_pvm.instr.Reg) (x : Std.U64) :
+    ∃ v, templates.alu.mov_const (alloc.vec.Vec.new encode.Inst) (gprOf a) x = ok v ∧
+      v.val.map lnsymOpt = (movConst (regMap (Bridge.Pvm.reg a)) (UInt64.ofNat x.val).toBitVec).map some := by
+  obtain ⟨h0, h1, h2, h3, e0, e1, e2, e3, hl, hm⟩ :=
+    mov_const_eq (alloc.vec.Vec.new encode.Inst) (by decide) (gprOf a) x
+  refine ⟨_, hm, ?_⟩
+  simp only [movConst, toBitVec_ofNat_val]
+  lnsym_simp
+  simp [e0, e1, e2, e3]
+
+theorem body_regImm (op : jam_pvm.instr.RegImmOp) (a : jam_pvm.instr.Reg) (x : Std.U64)
+    (h : AluRows (Bridge.Pvm.Instr.toLean (.RegImm op a x))) :
+    ∃ v, templates.alu.body (.RegImm op a x) = ok v ∧
+      v.val.map lnsymOpt = (aluBody (Bridge.Pvm.Instr.toLean (.RegImm op a x))).map some := by
+  obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, he | he⟩ := h <;>
+    simp only [Bridge.Pvm.Instr.toLean, PVM.Instr.regImm.injEq, reduceCtorEq] at he
+  cases op <;> simp [Bridge.Pvm.RegImmOp.toLean] at he
+  simp only [templates.alu.body, gpr_eq, bind_ok, Bridge.Pvm.Instr.toLean,
+    Bridge.Pvm.RegImmOp.toLean, aluBody]
+  exact body_movConst a x
+
+theorem body_regExtImm (op : jam_pvm.instr.RegExtImmOp) (a : jam_pvm.instr.Reg) (x : Std.U64) :
+    ∃ v, templates.alu.body (.RegExtImm op a x) = ok v ∧
+      v.val.map lnsymOpt = (aluBody (Bridge.Pvm.Instr.toLean (.RegExtImm op a x))).map some := by
+  cases op
+  simp only [templates.alu.body, gpr_eq, bind_ok, Bridge.Pvm.Instr.toLean,
+    Bridge.Pvm.RegExtImmOp.toLean, aluBody]
+  exact body_movConst a x
+
 /-- **The Rust body is the Lean template**: for a covered row, `templates.alu.body` returns
     instructions that are all well formed and decode (via `lnsymOf`) to `aluBody`. -/
 theorem body_lnsym (r : jam_pvm.instr.Instr) (h : AluRows (Bridge.Pvm.Instr.toLean r)) :
@@ -153,9 +182,11 @@ theorem body_lnsym (r : jam_pvm.instr.Instr) (h : AluRows (Bridge.Pvm.Instr.toLe
   | ThreeReg op a b d => exact body_threeReg op a b d h
   | TwoReg op d a => exact body_twoReg op d a h
   | TwoRegImm op a b x => exact body_twoRegImm op a b x h
+  | RegImm op a x => exact body_regImm op a x h
+  | RegExtImm op a x => exact body_regExtImm op a x
   | _ =>
     exfalso
-    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ := h <;>
+    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, he | he⟩ := h <;>
       simp [Bridge.Pvm.Instr.toLean] at he
 
 /-! ## Every covered row has a Rust preimage -/
@@ -173,7 +204,7 @@ theorem imm_ofLean (x : UInt64) : UInt64.ofNat (⟨x.toBitVec⟩ : Std.U64).val 
 
 theorem aluRows_preimage (ins : PVM.Instr) (h : AluRows ins) :
     ∃ r, Bridge.Pvm.Instr.toLean r = ins := by
-  obtain ⟨op, a, b, d, -, rfl⟩ | ⟨op, d, a, -, rfl⟩ | ⟨op, a, b, x, -, rfl⟩ := h
+  obtain ⟨op, a, b, d, -, rfl⟩ | ⟨op, d, a, -, rfl⟩ | ⟨op, a, b, x, -, rfl⟩ | ⟨a, x, rfl | rfl⟩ := h
   · exact ⟨.ThreeReg (Bridge.Pvm.ThreeRegOp.ofLean op) (Bridge.Pvm.regOfLean a)
       (Bridge.Pvm.regOfLean b) (Bridge.Pvm.regOfLean d), by
         simp [Bridge.Pvm.Instr.toLean, threeRegOp_toLean_ofLean, reg_regOfLean]⟩
@@ -183,6 +214,10 @@ theorem aluRows_preimage (ins : PVM.Instr) (h : AluRows ins) :
   · exact ⟨.TwoRegImm (Bridge.Pvm.TwoRegImmOp.ofLean op) (Bridge.Pvm.regOfLean a)
       (Bridge.Pvm.regOfLean b) ⟨x.toBitVec⟩, by
         simp only [Bridge.Pvm.Instr.toLean, twoRegImmOp_toLean_ofLean, reg_regOfLean, imm_ofLean]⟩
+  · exact ⟨.RegImm .LoadImm (Bridge.Pvm.regOfLean a) ⟨x.toBitVec⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, Bridge.Pvm.RegImmOp.toLean, reg_regOfLean, imm_ofLean]⟩
+  · exact ⟨.RegExtImm .LoadImm64 (Bridge.Pvm.regOfLean a) ⟨x.toBitVec⟩, by
+      simp only [Bridge.Pvm.Instr.toLean, Bridge.Pvm.RegExtImmOp.toLean, reg_regOfLean, imm_ofLean]⟩
 
 theorem rustInstr_toLean (r : jam_pvm.instr.Instr) :
     rustInstr (Bridge.Pvm.Instr.toLean r) = some r := by
@@ -198,14 +233,20 @@ theorem emit_eq_body (r : jam_pvm.instr.Instr) (cx : module.EmitCtx)
   | ThreeReg op a b d => simp [jam_pvm.exec_mem.is_mem_instr, templates.alu.emit]; rfl
   | TwoReg op d a => simp [jam_pvm.exec_mem.is_mem_instr, templates.alu.emit]; rfl
   | TwoRegImm op a b x =>
-    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨op', a', b', x', hop, he⟩ := h <;>
+    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨op', a', b', x', hop, he⟩ | ⟨_, _, he | he⟩ := h <;>
       simp only [Bridge.Pvm.Instr.toLean, PVM.Instr.twoRegImm.injEq, reduceCtorEq] at he
     obtain ⟨rfl, -, -, -⟩ := he
     cases op <;> simp [Bridge.Pvm.TwoRegImmOp.toLean, twoRegImmCovered] at hop <;>
       (simp [jam_pvm.exec_mem.is_mem_instr, templates.alu.emit]; rfl)
+  | RegImm op a x =>
+    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, he | he⟩ := h <;>
+      simp only [Bridge.Pvm.Instr.toLean, PVM.Instr.regImm.injEq, reduceCtorEq] at he
+    cases op <;> simp [Bridge.Pvm.RegImmOp.toLean] at he
+    simp [jam_pvm.exec_mem.is_mem_instr, templates.alu.emit]; rfl
+  | RegExtImm op a x => simp [jam_pvm.exec_mem.is_mem_instr, templates.alu.emit]; rfl
   | _ =>
     exfalso
-    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ := h <;>
+    obtain ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, he | he⟩ := h <;>
       simp [Bridge.Pvm.Instr.toLean] at he
 
 /-! ## The well-formed instruction list and the bytes -/
