@@ -733,3 +733,159 @@ mod terminator {
         }
     }
 }
+
+mod control {
+    use crate::control::*;
+    use crate::exec::Status;
+    use crate::instr::format_of;
+    use crate::program::Program;
+
+    // 0: fallthrough (T), 1: move_reg (one operand octet at 2), 3: trap (T), 4: fallthrough (T).
+    const CODE: [u8; 5] = [1, 100, 0x12, 0, 1];
+    const MASK: [bool; 5] = [true, true, false, true, true];
+
+    fn prog(jt: &[u32]) -> Program<'_> {
+        Program {
+            code: &CODE,
+            mask: &MASK,
+            jump_table: jt,
+        }
+    }
+
+    fn is(r: (Status, usize), s: Status, pc: usize) -> bool {
+        r.0 == s && r.1 == pc
+    }
+
+    #[test]
+    fn fixture() {
+        assert!(format_of(100).is_some());
+        assert!(format_of(255).is_none());
+        let p = prog(&[]);
+        assert_eq!([0, 1, 3, 4].map(|i| next(p, i)), [1, 3, 4, 5]);
+    }
+
+    #[test]
+    fn instr_start_each_check() {
+        let p = prog(&[]);
+        assert!(is_instr_start(p, 1));
+        assert!(!is_instr_start(p, 5)); // n ≥ |c| only
+        assert!(!is_instr_start(p, 2)); // k_n = 0 only
+        let code = [1u8, 255];
+        let q = Program {
+            code: &code,
+            mask: &[true, true],
+            jump_table: &[],
+        };
+        assert!(!is_instr_start(q, 1)); // c_n ∉ U only
+        let q = Program {
+            code: &CODE,
+            mask: &[true],
+            jump_table: &[],
+        };
+        assert!(!is_instr_start(q, 1)); // n beyond k only (reads as 0)
+    }
+
+    #[test]
+    fn follows_terminator_each_check() {
+        let p = prog(&[]);
+        assert!(follows_terminator(p, 1));
+        assert!(follows_terminator(p, 4));
+        assert!(!follows_terminator(p, 0)); // no m ≤ n - 1
+        assert!(!follows_terminator(p, 3)); // c_1 ∉ T, k_2 = 0, next(0) ≠ 3
+                                            // m < |c| only: the terminator sits past the end of c.
+        let q = Program {
+            code: &[1],
+            mask: &[true, true],
+            jump_table: &[],
+        };
+        assert!(follows_terminator(q, 1));
+        assert!(!follows_terminator(q, 2));
+        // k_m only.
+        let q = Program {
+            code: &[1, 1],
+            mask: &[false, true],
+            jump_table: &[],
+        };
+        assert!(!follows_terminator(q, 1));
+        // next(m) = n only: a 2-octet terminator (jump, one offset octet).
+        let q = Program {
+            code: &[40, 0, 1],
+            mask: &[true, false, true],
+            jump_table: &[],
+        };
+        assert!(!follows_terminator(q, 1));
+        assert!(follows_terminator(q, 2));
+        // The window is 25 wide: a terminator with the maximal skip, 24, still counts.
+        let mut code = vec![0u8; 27];
+        code[0] = 40;
+        code[25] = 100;
+        let mut mask = vec![false; 27];
+        mask[0] = true;
+        mask[25] = true;
+        mask[26] = true;
+        let q = Program {
+            code: &code,
+            mask: &mask,
+            jump_table: &[],
+        };
+        assert_eq!(next(q, 0), 25);
+        assert!(follows_terminator(q, 25));
+        assert!(!follows_terminator(q, 26));
+    }
+
+    #[test]
+    fn block_starts() {
+        let p = prog(&[]);
+        let bs: Vec<usize> = (0..8).filter(|&n| is_block_start(p, n)).collect();
+        assert_eq!(bs, [0, 1, 4]);
+        // n = 0 needs an instruction start too.
+        assert!(!is_block_start(
+            Program {
+                code: &[255],
+                mask: &[true],
+                jump_table: &[]
+            },
+            0
+        ));
+        assert!(is_block_start_int(p, 4));
+        assert!(!is_block_start_int(p, -4)); // negative only
+        assert!(!is_block_start_int(p, usize::MAX as i128 + 1)); // beyond usize only
+        assert!(!is_block_start_int(p, 3)); // not in ϖ only
+        assert_eq!(
+            [0, 1, 2, 3, 4, 5, 100].map(|i| block_start_of(p, i)),
+            [0, 1, 1, 1, 4, 4, 4]
+        );
+    }
+
+    #[test]
+    fn sjump_each_path() {
+        let p = prog(&[]);
+        assert!(is(sjump(p, 3, 4), Status::Cont, 4));
+        assert!(is(sjump(p, 3, 3), Status::Panic, 3));
+        assert!(is(sjump(p, 3, -1), Status::Panic, 3));
+    }
+
+    #[test]
+    fn branch_each_path() {
+        let p = prog(&[]);
+        // From 0, next is 1 ∈ ϖ.
+        assert!(is(branch(p, 0, 4, true), Status::Cont, 4));
+        assert!(is(branch(p, 0, 4, false), Status::Cont, 1));
+        assert!(is(branch(p, 0, 3, false), Status::Panic, 0)); // b ∉ ϖ only
+                                                               // From 1, next is 3 ∉ ϖ.
+        assert!(is(branch(p, 1, 4, true), Status::Panic, 1)); // next ∉ ϖ only
+        assert!(is(branch(p, 1, 4, false), Status::Panic, 1));
+    }
+
+    #[test]
+    fn djump_each_path() {
+        let p = prog(&[4, 3, 1]);
+        assert!(is(djump(p, 3, 2), Status::Cont, 4));
+        assert!(is(djump(p, 3, 6), Status::Cont, 1));
+        assert!(is(djump(p, 3, (1 << 32) - (1 << 16)), Status::Halt, 3)); // halt address only
+        assert!(is(djump(p, 3, 0), Status::Panic, 3)); // a = 0 only
+        assert!(is(djump(p, 3, 5), Status::Panic, 3)); // a odd only
+        assert!(is(djump(p, 3, 8), Status::Panic, 3)); // a > 2|j| only
+        assert!(is(djump(p, 3, 4), Status::Panic, 3)); // j_1 = 3 ∉ ϖ only
+    }
+}

@@ -4,10 +4,14 @@
 //! `read_le code i off n out`, `imm_at code i off n out`. `code` is hex (`-` for empty), `mask` a
 //! string of `0`/`1` (`-` for empty), booleans `0`/`1`. `offset_at code i off n out` and
 //! `decode code mask i out`, where a decoded instruction is `-` for none, else its opcode then its
-//! operands in order, comma-separated. `alu op a b d out` for the functions of `jam_pvm::alu`.
+//! operands in order, comma-separated. `alu op a b d out` for the functions of `jam_pvm::alu`. `ctl code mask jt i b c a out` for
+//! `jam_pvm::control`, `jt` comma-separated (`-` for empty), `out` the comma-separated results.
 
 use super::{hex, Lcg};
 use jam_pvm::alu;
+use jam_pvm::control;
+use jam_pvm::exec::Status;
+use jam_pvm::program::Program;
 use jam_pvm::decode;
 use jam_pvm::instr::{self, Instr};
 use std::io::{self, Write};
@@ -36,6 +40,46 @@ fn index(rng: &mut Lcg, len: usize) -> usize {
         1 => rng.next() as usize,
         _ => (rng.next() % (len as u64 + 30)) as usize,
     }
+}
+
+/// A program for the control-flow cases: mostly valid opcodes, often terminators, a dense mask and
+/// a jump table pointing near the program.
+fn control_program(rng: &mut Lcg) -> (Vec<u8>, Vec<bool>, Vec<u32>) {
+    const OPS: [u8; 12] = [0, 1, 40, 50, 80, 90, 100, 170, 180, 190, 255, 3];
+    let len = 1 + (rng.next() % 40) as usize;
+    let code: Vec<u8> = (0..len)
+        .map(|_| {
+            if rng.next() % 2 == 0 {
+                OPS[(rng.next() % 12) as usize]
+            } else {
+                rng.next() as u8
+            }
+        })
+        .collect();
+    let density = 5 + rng.next() % 4;
+    let mlen = if rng.next() % 8 == 0 { (rng.next() % 48) as usize } else { len };
+    let mask: Vec<bool> = (0..mlen).map(|_| rng.next() % 8 < density).collect();
+    let jt: Vec<u32> = (0..rng.next() % 6)
+        .map(|_| {
+            if rng.next() % 8 == 0 {
+                u32::MAX
+            } else {
+                (rng.next() % (len as u64 + 3)) as u32
+            }
+        })
+        .collect();
+    (code, mask, jt)
+}
+
+/// A jump result as `<status letter>:<pc>`.
+fn jump((s, pc): (Status, usize)) -> String {
+    let l = match s {
+        Status::Cont => "C",
+        Status::Halt => "H",
+        Status::Panic => "P",
+        _ => "?",
+    };
+    format!("{l}:{pc}")
 }
 
 fn render(r: Option<Instr>) -> String {
@@ -213,5 +257,46 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             writeln!(w, "decode {c} {k} 0 {}", render(decode::decode(&code, &mask, 0)))?;
         }
     }
+    // Control flow: `ctl code mask jt i b c a out` on small programs dense in terminators.
+    for _ in 0..(n / 4).max(50) {
+        let (code, mask, jt) = control_program(rng);
+        let p = Program { code: &code, mask: &mask, jump_table: &jt };
+        let (c, k) = (hex(&code), bits(&mask));
+        let j = if jt.is_empty() {
+            "-".to_string()
+        } else {
+            jt.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
+        };
+        for _ in 0..4 {
+            let i = (rng.next() % (code.len() as u64 + 4)) as usize;
+            let b: i128 = match rng.next() % 8 {
+                0 => -((rng.next() % 4) as i128) - 1,
+                1 => usize::MAX as i128 + 1 + (rng.next() % 2) as i128,
+                _ => (rng.next() % (code.len() as u64 + 4)) as i128,
+            };
+            let cnd = rng.next() % 2 == 0;
+            let a: u64 = match rng.next() % 8 {
+                0 => (1 << 32) - (1 << 16),
+                1 => 0,
+                2 => rng.next() % (2 * jt.len() as u64 + 6),
+                3 => rng.next(),
+                _ => 2 * (rng.next() % (jt.len() as u64 + 2)),
+            };
+            let out = [
+                (control::is_instr_start(p, i) as u8).to_string(),
+                (control::follows_terminator(p, i) as u8).to_string(),
+                (control::is_block_start(p, i) as u8).to_string(),
+                (control::is_block_start_int(p, b) as u8).to_string(),
+                control::block_start_of(p, i).to_string(),
+                control::next(p, i).to_string(),
+                jump(control::sjump(p, i, b)),
+                jump(control::branch(p, i, b, cnd)),
+                jump(control::djump(p, i, a)),
+            ]
+            .join(",");
+            writeln!(w, "ctl {c} {k} {j} {i} {b} {} {a} {out}", cnd as u8)?;
+        }
+    }
+
     Ok(())
 }
