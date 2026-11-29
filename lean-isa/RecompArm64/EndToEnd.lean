@@ -1,4 +1,5 @@
 import RecompArm64.Target
+import RecompArm64.Templates.AluRust
 import Refines.JamRecompArm64.CompileSpec
 import Recomp.Core.Core
 import Recomp.Core.Backend
@@ -55,5 +56,18 @@ theorem arm64_compile_correct (hsub : CodeSub target)
   intro m hm b hb
   obtain ⟨hob, hcall⟩ := obligations_of_backend arm64Backend _ hsub (hm b hb) hT hCh hS
   exact call_simulation _ hcall (core_simulation_holds _ hob)
+
+/-- The ALU group discharged (`alu_templateOK`, 2a). The memory, control and misc template
+    obligations (`hmem`, `hctl`, `hmisc` over their row predicates, with `cover`), `ChargeTemplateOK`,
+    `StubsOK` and `CodeSub` stay hypotheses until those groups land; each is pending. -/
+theorem arm64_compile_correct_of_groups {Rm Rc Rx : PVM.Instr → Prop} (hsub : CodeSub target)
+    (hmem : TemplateOKOn arm64Backend Rm) (hctl : TemplateOKOn arm64Backend Rc)
+    (hmisc : TemplateOKOn arm64Backend Rx) (cover : ∀ ins, AluRows ins ∨ Rm ins ∨ Rc ins ∨ Rx ins)
+    (hCh : ChargeTemplateOK target arm64Backend) (hS : StubsOK target arm64Backend)
+    (blob : Slice U8) (h64 : 2 ^ 32 < Usize.max) :
+    compile.compile blob ⦃ m => ∀ b, BasesOK (moduleOf m) b →
+      CallSimulation target (place (moduleOf m) b) (Bridge.Pvm.byteArray blob) ⦄ :=
+  arm64_compile_correct hsub
+    (templateOK_of_groups alu_templateOK hmem hctl hmisc cover) hCh hS blob h64
 
 end Recomp.Arm64
