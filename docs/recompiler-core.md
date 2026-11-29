@@ -722,3 +722,22 @@ piece 4); `TemplateOK`/`ChargeTemplateOK`/`StubsOK` are pieces 2–3.
 **Decisions (all approved by @parent; A1 by Adam):** the interface PRs #74, #76 and #80; the template
 obligations `len_mono`/`len_pos`/`charge_len_*`/`stub_offsets_in_range`; the entry stub at stub
 offset 0.
+
+**Status (2026-11-29):** merged in #84 (e81933f), together with C1' (`InCode (entryC i)`) and
+`CodeHas` alignment (offset and length multiples of 4). Templates.lean: alu (2a, #81) and control
+(2c, #87) sections are real; mem (2b) and misc (2d) still hold placeholders, which they replace.
+`CodeSub` for ARM64 is 2d's (#88).
+
+**Next (approved by @parent with corrections): the end-to-end ARM64 theorem**, on branch
+`claude/recomp-arm64-e2e`, file `lean-isa/RecompArm64/EndToEnd.lean`:
+- `arm64_compile_correct (hT : TemplateOK target arm64Backend) (hCh : ChargeTemplateOK …)
+  (hS : StubsOK …) (blob) (h64) : compile.compile blob ⦃ m => ∀ b, BasesOK (moduleOf m) b →
+  CallSimulation target (place (moduleOf m) b) (byteArray blob) ⦄`, from `compile_spec`,
+  `obligations_of_backend` (with `CodeSub` from #88), `call_simulation`, `core_simulation_holds`.
+  The result is related to Ψ's up to `Equiv32` (D1).
+- `arm64_compile_correct'`: `hT` assembled from the groups' `TemplateOKOn` plus a coverage lemma
+  from `templates::group`; `hCh`/`hS` from misc. README cites only this hypothesis-free form; until
+  every group lands, the row says "conditional on" the named pending obligations.
+- README trusted base: the trampoline sets the bases X20–X23 and X24 = exitAddr (ctx word 18 is
+  written by the host loop, proved Rust, piece 4). Does not prove: Ψ_H host loop, Rust `place`,
+  LNSym fidelity (cross-checked by sail-arm and hardware co-sim), Ψ_M/accumulation integration.
