@@ -1,0 +1,262 @@
+# Piece 4: the recompiler runtime (statement draft, for @parent's review)
+
+Status: **statement only, nothing proved.** Branch `claude/recomp-runtime`. It builds on
+docs/recompiler-core.md §3.5 (`NativeCall`, `psiH_native_correct`) and §8 (what H6 covers), and
+makes them concrete for the Rust runtime.
+
+## 1. Crate and module layout
+
+Aeneas cannot translate `unsafe`, `mmap` or inline asm. So the runtime is split along the trust
+boundary, in the same way `psi_h` is split from its `Host` handler: the proved loop is generic over
+a trait, and the trusted code implements that trait.
+
+| Crate | Extracted by Aeneas | Contents |
+|---|---|---|
+| `crates/jam-recomp-rt` (new) | yes, same style as `jam-pvm`: no `unsafe`, `while` loops only | `place.rs`: `Bases`, `Placed`, `place(&Module, Bases) -> Option<Placed>`, the checked constructor. `native.rs`: the `Native` trait (the machine as the loop sees it) and the `NativeHost` trait (host handlers over native memory). `host_loop.rs`: `psi_h_native`, `psi_h_native_star`. `psi_m.rs`: `psi_m_native` (Y, then Ψ_H, then R), part 2b. |
+| `crates/jam-recomp-native` (new) | **no: trusted** | `NativeMachine`, which implements `Native` on aarch64-linux: `mmap` of the 4 GiB region, page table, context block, djump table and code; code install with W^X and the icache sequence; `trampoline.S`. Built and run only on AArch64; its tests are a difftest of `psi_h_native` against `jam_pvm::psi_h` and the vectors, on hardware or QEMU. |
+
+New dependency, for @parent: `jam-recomp-native` needs `libc` (for `mmap`, `mprotect` and
+`__clear_cache`). The only alternative is raw syscalls in asm, which would put more code in the
+trusted base. Recommendation: `libc`, used only in the trusted crate.
+
+Lean files:
+- `lean/Bridge/JamRecompRt.lean` holds `placedOf` and `basesOf`.
+- `lean/Refines/JamRecompRt/{Place,HostLoop,PsiM}.lean` hold `place_spec` and `psi_h_native_spec`.
+  These are **target-generic**: they are stated over any `T : Target`, and they take
+  `CallSimulation T L p` as a hypothesis, so `lean/` stays ISA-free (decision D6).
+- `lean-isa/RecompArm64/Runtime.lean` holds the ARM64 corollaries, which discharge
+  `CallSimulation` with `arm64_compile_correct'`.
+
+## 2. `place` (part 1)
+
+The Rust code:
+
+```rust
+pub struct Bases { code: u64, mem: u64, perm: u64, ctx: u64, djump: u64, exit: u64 }
+
+pub struct Placed {            // absolute addresses; the Lean `place` computes the same values
+    entry_l: Vec<u64>, entry_c: Vec<u64>, djump: Vec<u64>, panic: u64, call: u64,
+}
+
+pub fn place(m: &Module, b: Bases) -> Option<Placed>
+```
+
+`place` checks `LayoutDisjoint` and `ExitOutsideCode` with checked u64 arithmetic, then relocates
+with `wrapping_add`, which matches `BitVec` addition.
+
+The bridges are logic-free:
+- `basesOf : rt.Bases → Refines.JamRecompArm64.Bases`, field by field (`.bv`);
+- `placedOf : rt.Placed → PlacedL`, lists of `BitVec 64`.
+
+Both get `_injective` lemmas.
+
+```lean
+/-- `place` is the checked constructor: it accepts exactly the bases `BasesOK` accepts, and what
+    it computes is the Lean `place`. -/
+theorem place_spec (m : module.Module) (b : rt.Bases) (h64 : 2 ^ 32 < Usize.max) :
+    rt.place.place m b ⦃ r => match r with
+      | none => ¬ BasesOK (moduleOf m) (basesOf b)
+      | some pl =>
+        BasesOK (moduleOf m) (basesOf b) ∧
+        let L := place (moduleOf m) (basesOf b)
+        (placedOf pl).djump = L.djumpTable ∧
+        (∀ i, i < (placedOf pl).entryL.length → (placedOf pl).entryL[i]! = L.entryL i) ∧
+        (∀ i, i < (placedOf pl).entryC.length → (placedOf pl).entryC[i]! = L.entryC i) ∧
+        (placedOf pl).entryL.length = (moduleOf m).entryL.length ∧
+        (placedOf pl).entryC.length = (moduleOf m).entryC.length ∧
+        (placedOf pl).panic = L.entryL (moduleOf m).entryL.length ∧
+        (placedOf pl).call = L.callAddr ⦄
+
+/-- H3 is satisfiable: concrete bases that every module of size < 2^30 fits. -/
+theorem place_ok_example : ∀ m, (moduleOf m).code.length < 2 ^ 30 → … → BasesOK (moduleOf m) b₀
+```
+
+**What the native code sees is what Lean's `place` says.** The other values the machine needs are
+computed by proved Rust:
+- the djump table bytes (`pl.djump`);
+- the entry address in ctx word 18, which the host loop computes from `pl`;
+- the page-table bytes (`permByte`), written through `Native`.
+
+Only the act of storing these values is trusted (§4).
+
+## 3. The host loop (part 2)
+
+### 3.1 The `Native` trait
+
+The trait is the machine as the loop sees it. Each method is opaque to Aeneas, as `Host::call` is
+today.
+
+```rust
+pub trait Native {
+    fn read_word(&self, k: u64) -> u64;            // ctx word k < 20
+    fn write_word(&mut self, k: u64, v: u64);
+    fn read_byte(&self, a: u32) -> u8;             // PVM region
+    fn write_byte(&mut self, a: u32, v: u8);
+    fn read_perm(&self, page: u32) -> u8;          // page table
+    fn write_perm(&mut self, page: u32, v: u8);
+    fn call(&mut self);                            // the trampoline: one native call
+}
+```
+
+### 3.2 `NativeRefines`: the trusted contract on the trait instance
+
+`NativeRefines` relates an instance to the ISA model through an abstraction
+`σ : N → T.isa.State`. This is H6, the existing `NativeCall`, extended to the accessors. It has
+three groups of clauses.
+
+**Accessor clauses.** These say the accessors are plain memory at the agreed addresses:
+- `read_word n k = readWord (σ n) (L.ctxWord k)`;
+- `read_byte n a = readByte (σ n) (memBase + a)`;
+- `read_perm n k = readByte (σ n) (permBase + k)`;
+- each write changes exactly the bytes it names, as `readByte` sees them, and keeps `CodeAt`.
+
+All of these return `ok`.
+
+**`Installed L (σ n)`.** It holds for the machine the loop is given, and every accessor keeps it:
+- `CodeAt (σ n) L.codeBase L.code`;
+- the djump table words are at `djumpBase`.
+
+**The call clause**, which is `NativeCall` with the trampoline made explicit:
+
+```lean
+/-- `Entered L s s'`: the trampoline's effect. Same memory and program map as `s`; pc at the
+    entry stub; X20–X23 hold the bases, X24 holds exitAddr; `Cfg`. -/
+def Entered (L : Layout) (s s' : T.isa.State) : Prop :=
+  (∀ a, T.isa.readByte s' a = T.isa.readByte s a) ∧ (∀ a bs, T.isa.CodeAt s a bs ↔ T.isa.CodeAt s' a bs) ∧
+  T.isa.pc s' = L.callAddr ∧ T.isa.gpr s' T.memBaseReg = L.memBase ∧
+  T.isa.gpr s' T.permBaseReg = L.permBase ∧ T.isa.gpr s' T.djumpBaseReg = L.djumpBase ∧
+  T.isa.gpr s' T.ctxBaseReg = L.ctxBase ∧ T.isa.gpr s' T.exitReg = L.exitAddr ∧ T.Cfg s'
+
+-- call clause of NativeRefines inst σ L:
+∀ n, Installed L (σ n) → ∃ s', Entered L (σ n) s' ∧
+  ((∃ k, T.isa.pc (T.isa.run k s') = L.exitAddr) →
+    inst.call n ⦃ n' => ∃ k, (∀ j < k, T.isa.pc (T.isa.run j s') ≠ L.exitAddr) ∧
+                             σ n' = T.isa.run k s' ⦄)
+```
+
+From `Installed`, `Entered`, the words the loop wrote and `MemRel`, the proof derives `Called` for
+`s'`. That is the step `psiH_native_correct` leaves to the host loop. `CallSimulation` then gives
+the exit.
+
+### 3.3 Host handlers over native memory
+
+```rust
+pub trait NativeHost<N: Native> {
+    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, m: &mut N) -> (HostStatus, u64);
+}
+```
+
+`HostStatus` and `Regs` are `jam_pvm`'s.
+
+`HostRefinesNative` is the native-memory form of `HostRefines`. It quantifies over the ghost μ the
+region represents, so it needs no congruence:
+
+```lean
+def HostRefinesNative (hi : rt.NativeHost H N) (inst) (σ) (L) (f : PVM.HostFn H) : Prop :=
+  ∀ x h g regs n μ, NativeRefines inst σ L → Installed L (σ n) → MemRel T L (σ n) μ →
+    hi.call x h g regs n ⦃ r => let y := f h.val (UInt64.ofNat g.val) (regsOf regs) μ x
+      hostStatusOf r.status = y.status ∧ r.gas.val = y.gas.toNat ∧ r.ctx = y.ctx ∧
+      regsOf r.regs = y.regs ∧ MemRel T L (σ r.n) y.mem ∧ Installed L (σ r.n) ∧
+      (∀ k < 20, T.isa.readWord (σ r.n) (L.ctxWord k) = T.isa.readWord (σ n) (L.ctxWord k)) ⦄
+```
+
+Witnesses: `NullHost`, `PanicHost` and `CountingHost` re-implemented for `NativeHost`, with
+`null_host_refines_native` and the other two.
+
+### 3.4 `psi_h_native`
+
+`psi_h_native(blob, m, pl, n, i, gas, ch, regs, host)` works as follows:
+1. Parse the blob once, as `psi_h_star` does.
+2. Write ctx words 2, 3, 4, 5–17 and 18 (the entry `pl.entry(ch, i)`) and call `n.call()`.
+3. Read words 0–17 and decode the status. On a host exit, call the handler with (φ, `n`) and
+   re-enter at `next(prog, ı)` with ϱ̃ kept. Otherwise return.
+
+It has no fuel, and terminates by `host_measure_lt`, as `psi_h` does.
+
+### 3.5 The theorem
+
+```lean
+/-- **psi_h_native_spec** (target-generic). For a compiled module placed by `place` at bases it
+    accepts, any `Native` instance satisfying the trusted contract (H6), any handler refining a
+    jam-lean handler `f` that never adds gas (H7), and any machine whose region represents μ:
+    `psi_h_native` returns jam-lean's Ψ*_H, with the final region representing Ψ*_H's memory. -/
+theorem psi_h_native_spec (T : Target) (hwf : T.WellFormed)
+    (inst : rt.Native N) (σ : N → T.isa.State)
+    (hi : rt.NativeHost H N) (f : PVM.HostFn H) (hf : f.GasNonIncreasing)
+    (blob : Slice U8) (m : module.Module) (b : rt.Bases) (pl : rt.Placed)
+    (hpl : rt.place.place m b = ok (some pl))
+    (hsim : CallSimulation T (place (moduleOf m) (basesOf b)) (byteArray blob))   -- from arm64_compile_correct'
+    (hnat : NativeRefines inst σ (place (moduleOf m) (basesOf b)))                -- H6
+    (hhost : HostRefinesNative hi inst σ (place (moduleOf m) (basesOf b)) f)      -- H7
+    (n : N) (μ : PVM.Memory)
+    (hins : Installed (place (moduleOf m) (basesOf b)) (σ n))
+    (hμ : MemRel T (place (moduleOf m) (basesOf b)) (σ n) μ)
+    (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (x : H) (h64 : 2 ^ 32 < Usize.max) :
+    rt.host_loop.psi_h_native_star inst hi blob m pl n i gas ch regs x ⦃ r =>
+      let q := PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ f x
+      statusOf r.status = q.status ∧ r.pc.val = q.pc ∧ r.gas.val = q.gas.toNat ∧
+      r.charged = q.charged ∧ regsOf r.regs = q.regs ∧ r.ctx = q.ctx ∧
+      MemRel T (place (moduleOf m) (basesOf b)) (σ r.n) q.mem ⦄
+```
+
+**The memory conclusion is `MemRel` to Ψ*_H's exact μ.** This is stronger than `Equiv32`. Any μ'
+read back from the region is `Equiv32` to it (`RelDeterminate`).
+
+The ARM64 corollary, in lean-isa:
+
+```lean
+theorem psi_h_native_arm64 … (hm : compile.compile blob = ok m) … :=
+  psi_h_native_spec target target_wellFormed … (arm64_compile_correct' blob h64 |>.of_ok hm (basesOK_of_place hpl)) …
+```
+
+It is satisfiable: `modelNative`, in lean-isa, is the witness for H6. Its N is the LNSym state,
+`σ := id`, `call` runs the model to the first exit (classical choice), and the accessors are LNSym
+reads and writes. Two corollaries apply the theorem to it: `psi_h_native_model_null` and
+`psi_h_native_model_counting`.
+
+**Not proved:**
+- that `NativeMachine` satisfies H6 (that is the trusted base);
+- anything about real host functions Ω_*;
+- Ψ_M. That is part 2b: `psi_m_native_spec`, built from `standard_init_spec` writing through `Native`, then R
+  through `invocationResult_congr32`. Its statement follows after this one is approved.
+
+## 4. The trusted trampoline (part 3)
+
+`trampoline.S` is about 25 instructions, in the trusted crate:
+
+```
+// extern "C" fn jam_trampoline(bases: *const [u64; 6], entry_stub: u64)
+// bases = [mem, perm, djump, ctx]
+stp x19..x28, x29, x30 to the stack            // AAPCS64 callee-saved
+ldp x20, x21, [x0]; ldp x22, x23, [x0, #16]    // B, T, djump table, context block
+adr x24, 1f                                    // exitAddr = the label below
+br  x1                                         // to the entry stub (L.callAddr)
+1:  ldp … restore x19..x30; ret
+```
+
+Its precise contract is the call clause of `NativeRefines` (§3.2). Read concretely:
+- the trampoline reaches `callAddr` with `Entered`: memory as the loop left it, the four bases in
+  X20–X23, `exitAddr` (label 1) in X24, and `Cfg`;
+- the CPU, together with the OS, then behaves as `T.isa.run` until the first arrival at
+  `exitAddr`;
+- control is back in Rust with memory as the model leaves it.
+
+`NativeRefines` also takes on the other items of §8 (H6, items 1–4):
+- the accessors are plain memory;
+- the install wrote `L.code` with the icache sequence;
+- the 4 GiB region is zero-filled at creation (Ψ_M uses this; `Installed` does not).
+
+**`exitAddr`.** It is the trampoline's label `1`, so it is outside the code. The trusted crate
+exports it (`jam_exit_addr()`), and the runtime passes it in `Bases.exit`, so `Layout` is
+unchanged. `place` still checks `ExitOutsideCode`.
+
+## 5. Open questions for @parent
+
+1. **The `libc` dependency** in the trusted crate. (Recommendation: yes.)
+2. **`NativeHost` versus generalising `jam_pvm::psi_h::Host` over a memory trait.**
+   Generalising would let one handler implementation serve both the interpreter and the native
+   loop, but it touches another child's file. (Recommendation: a separate trait now, and unify
+   later if the Ω_* work wants it.)
+3. **`Installed` and the accessor clauses folded into H6.** They make H6 larger than the
+   docs' `NativeCall`, but every clause is part of §8 items 1 and 3. (Recommendation: accept, and
+   list them under H6 in README.)
