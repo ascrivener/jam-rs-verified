@@ -1,6 +1,24 @@
-# jam-pvm: PVM operand helpers and decoding (GP v0.8.1 Appendix A)
+# jam-pvm: the PVM (GP v0.8.1 Appendix A)
 
-| Rust (`crates/jam-pvm`) | jam-lean | Theorem (`lean/Refines/JamPvm.lean`) |
+**Modules.** One Rust module per area; each has its own Lean files, so areas don't share files.
+
+| Rust (`crates/jam-pvm/src/`) | Lean (`lean/{Spec,Bridge,Refines}/JamPvm/`) | Contents | Owner |
+|---|---|---|---|
+| `operands.rs` | `Operands.lean` | $\mathcal{X}_n$, $\zeta$, the bitmask, skip, LE immediates | PVM lead |
+| `instr.rs` | `Bridge/…/Instr.lean` (+ tables in `Spec/…/Decode.lean`) | `Instr`, opcode enums, `Reg`, opcode tables | PVM lead |
+| `decode.rs` | `Decode.lean` | `decode`, `offset_at` | PVM lead |
+| `alu.rs` | `Alu.lean` | register arithmetic (§A.5.9, .10, .13) | PVM lead |
+| `program.rs` | `Program.lean` | the `Program` struct ($\mathbf{c}$, $\mathbf{k}$, $\mathbf{j}$) | PVM lead (shared interface) |
+| `control.rs` | `Control.lean` | $\varpi$, `sjump`, `branch`, `djump` | PVM lead |
+| `exec.rs` | `Exec.lean` | one instruction's regular execution; later $\Psi_1$, $\Psi$ | PVM lead |
+| `memory.rs` | `Memory.lean` | $\mu$, loads and stores | memory/blob child |
+| `gas.rs` | `Gas.lean` | instruction and block costs | gas child |
+| `blob.rs` | `Blob.lean` | deblob, program setup | memory/blob child |
+
+Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`).
+
+
+| Rust (`crates/jam-pvm`) | jam-lean | Theorem (`lean/Refines/JamPvm/`) |
 |---|---|---|
 | `jam_pvm::sext` | `PVM.Num.sext` ($\mathcal{X}_n$) | `Refines.JamPvm.sext_spec` |
 | `jam_pvm::zeta` | `PVM.Program.zeta` ($\zeta$) | `Refines.JamPvm.zeta_spec` |
@@ -33,6 +51,6 @@ offsets equal as integers.
 
 **ALU.** Each `Refines.JamPvmAlu.<op>_spec` has no hypotheses: for all `a b d : U64`, the function
 returns `ok r` with `r.val = Exec.threeRegAlu op a.val b.val d.val`, exactly (not just mod $2^{64}$).
-The Spec lemmas (`lean/Spec/JamPvmAlu.lean`) read jam-lean's helpers as standard operations:
+The Spec lemmas (`lean/Spec/JamPvm/Alu.lean`) read jam-lean's helpers as standard operations:
 $\mathcal{Z}_8$ as `Int.bmod`, $\mathcal{Z}_8^{-1}$ as `Int.emod`, rtz as `Int.tdiv`, smod as `Int.tmod`, floor shifts as
 arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operations.

@@ -101,32 +101,32 @@ def aluApply (op : String) (a b d : U64) : Option (Result U64) :=
 def runCase (ws : List String) : Option Bool :=
   match ws with
   | ["sext", n, x, out] => do
-    let r := jam_pvm.sext (← usize n) ⟨BitVec.ofNat _ (← x.toNat?)⟩
+    let r := jam_pvm.operands.sext (← usize n) ⟨BitVec.ofNat _ (← x.toNat?)⟩
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["zeta", c, i, off, out] => do
-    let r := jam_pvm.zeta (← codeOf c) (← usize i) (← usize off)
+    let r := jam_pvm.operands.zeta (← codeOf c) (← usize i) (← usize off)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["mask_ext", k, i, off, out] => do
-    let r := jam_pvm.mask_ext (← maskOf k) (← usize i) (← usize off)
+    let r := jam_pvm.operands.mask_ext (← maskOf k) (← usize i) (← usize off)
     pure (okVal r == some (out == "1"))
   | ["skip", k, i, out] => do
-    let r := jam_pvm.skip (← maskOf k) (← usize i)
+    let r := jam_pvm.operands.skip (← maskOf k) (← usize i)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["read_le", c, i, off, n, out] => do
-    let r := jam_pvm.read_le (← codeOf c) (← usize i) (← usize off) (← usize n)
+    let r := jam_pvm.operands.read_le (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["imm_at", c, i, off, n, out] => do
-    let r := jam_pvm.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    let r := jam_pvm.operands.imm_at (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["offset_at", c, i, off, n, out] => do
-    let r := jam_pvm.instr.offset_at (← codeOf c) (← usize i) (← usize off) (← usize n)
+    let r := jam_pvm.decode.offset_at (← codeOf c) (← usize i) (← usize off) (← usize n)
     pure ((okVal r).map (·.val) == out.toInt?)
   | ["alu", op, a, b, d, out] => do
     let u (t : String) : Option U64 := do pure ⟨BitVec.ofNat _ (← t.toNat?)⟩
     let r ← aluApply op (← u a) (← u b) (← u d)
     pure ((okVal r).map (·.val) == out.toNat?)
   | ["decode", c, k, i, out] => do
-    let r := jam_pvm.instr.decode (← codeOf c) (← maskOf k) (← usize i)
+    let r := jam_pvm.decode.decode (← codeOf c) (← maskOf k) (← usize i)
     pure ((okVal r).map renderInstr == some out)
   | _ => none
 
