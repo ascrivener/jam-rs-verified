@@ -14,14 +14,16 @@ use crate::module::{EmitCtx, StubOffsets};
 use jam_pvm::exec_mem::is_mem_instr;
 use jam_pvm::instr::Instr;
 
-/// The template group of `ins`: 0 ALU, 1 memory, 2 control, 3 the rest.
+/// The template group of `ins`: 0 ALU, 1 memory, 2 control (including `trap`, `fallthrough`,
+/// `unlikely` and `ecalli`), 3 the rest.
 pub fn group(ins: &Instr) -> u8 {
     if is_mem_instr(ins) {
         return 1;
     }
     match ins {
-        Instr::NoArgs(_) | Instr::OneImm(_, _) => 3,
-        Instr::OneOffset(_, _)
+        Instr::NoArgs(_)
+        | Instr::OneImm(_, _)
+        | Instr::OneOffset(_, _)
         | Instr::RegImmOffset(_, _, _, _)
         | Instr::TwoRegOffset(_, _, _, _)
         | Instr::TwoRegTwoImm(_, _, _, _, _) => 2,
@@ -55,23 +57,31 @@ pub fn charge_len(near: bool) -> usize {
     misc::charge_len(near)
 }
 
-/// The charge sequence at `cx.at` for index `cx.i` and block cost `cost`; it falls through to
-/// the no-charge entry, which follows it.
+/// The charge sequence at `cx.at` for index `cx.i` and block cost `cost`; it ends in a branch to
+/// the no-charge entry `cx.cont`.
 pub fn emit_charge(cost: u64, cx: &EmitCtx) -> Vec<Inst> {
     misc::emit_charge(cost, cx)
 }
 
-/// Instruction count of the stubs.
+/// Instruction count of the stubs: the stub group's, then the memory slow path.
 pub fn stubs_len() -> usize {
-    misc::stubs_len()
+    misc::stubs_len() + mem::slow_len()
 }
 
-/// The stub offsets (fixed by the stub group).
+/// The stub offsets: the stub group's, with the memory slow path right after its stubs.
 pub fn stub_offsets() -> StubOffsets {
-    misc::stub_offsets()
+    let s = misc::stub_offsets();
+    StubOffsets { panic: s.panic, exit: s.exit, mem_slow: 4 * (misc::stubs_len() as u64), call: s.call }
 }
 
-/// The stubs, placed at offset 0.
+/// The stubs, placed at offset 0: the stub group's, then the memory slow path (group 2b).
 pub fn emit_stubs(near: bool) -> Vec<Inst> {
-    misc::emit_stubs(near)
+    let mut v = misc::emit_stubs(near);
+    let w = mem::emit_slow(near);
+    let mut k: usize = 0;
+    while k < w.len() {
+        v.push(w[k]);
+        k += 1;
+    }
+    v
 }

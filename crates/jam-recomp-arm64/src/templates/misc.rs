@@ -34,9 +34,10 @@ pub fn stubs_len() -> usize {
     4
 }
 
-/// The stub offsets (placeholder).
+/// The stub offsets (placeholder). `mem_slow` is ignored: the dispatcher places the memory slow path
+/// right after these stubs.
 pub fn stub_offsets() -> StubOffsets {
-    StubOffsets { panic: 0, exit: 4, mem_slow: 8, call: 12 }
+    StubOffsets { panic: 0, exit: 4, mem_slow: 0, call: 12 }
 }
 
 /// The stubs (placeholder).

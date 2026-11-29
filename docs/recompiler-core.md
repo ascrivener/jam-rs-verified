@@ -76,7 +76,7 @@ structure Isa where
 structure Target where
   isa : Isa
   regMap : Fin 13 → isa.Reg                   -- φ_k lives in regMap k
-  gasReg memBaseReg permBaseReg djumpBaseReg ctxBaseReg : isa.Reg
+  gasReg memBaseReg permBaseReg djumpBaseReg ctxBaseReg exitReg : isa.Reg
   Cfg : isa.State → Prop                      -- LNSym: no error recorded; Sail: U-mode, bare, …
 ```
 
@@ -105,6 +105,9 @@ structure Layout where
   (`permByte`).
 - **The context block** is `ctxWords` = 20 words at `ctxBase`: kind, payload, ı, ϱ, ϱ̃, φ_0…φ_12.
 - **The djump table.** Entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub.
+- **Order in the code:** the stubs (including the memory slow path at `stubs.mem_slow`), then
+  every valid index's template in index order, then every valid index's charge sequence, which
+  ends in a branch to the template.
 - **Writable addresses** are the PVM region and the context block. The code, the page table and
   the djump table are read-only to the module: Ψ never changes page modes.
 
@@ -114,10 +117,10 @@ structure Layout where
 |---|---|---|
 | `RegsRel s φ` | `gpr s (regMap k) = (φ.get k).toBitVec` for all 13 k | projection; injective because `regMap` is |
 | `MemRel s μ` | `readByte s (B + a) = μ.read a` for every a < 2^32; `readByte s (T + k) = permByte (μ.pages.get? k)` for every k < 2^20 | projection; determines μ up to `Equiv32` |
-| `Fixed s` | the code is installed, the djump table is in memory, the base registers (B, T, djump table, context block) hold their bases, and `Cfg s` holds | not about PVM state |
+| `Fixed s` | the code is installed, the djump table is in memory, the base registers (B, T, djump table, context block) hold their bases, `exitReg` holds `exitAddr`, and `Cfg s` holds | not about PVM state |
 | `AtPvm s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = entry ϱ̃ i`, `gpr gasReg = ϱ`, `RegsRel`, `MemRel` | ϱ̃ is read from which entry the pc is at |
 | `AtExit s r` | `Fixed`, `pc = exitAddr`, and the context block holds (`statusWords r.status`, r.pc, r.gas, r.charged, r.regs); `MemRel s r.mem` | `statusWords` is injective by construction |
-| `Called s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = callAddr`, and the context block holds (ı : u64, ϱ, ϱ̃, φ); `MemRel` | what the host loop writes before a call |
+| `Called s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = callAddr`, and the context block holds (ı : u64, ϱ, ϱ̃, φ) and, in word 18, the entry address `entry ϱ̃ ı`; `MemRel` | what the host loop writes before a call (word 18 from the module's entry tables with the panic stub beyond them, as `place` does) |
 | `Segment s n` | the first n steps never reach `exitAddr`, and every byte outside the writable area is unchanged at every step ≤ n | — |
 
 **Determinacy (the analogue of bridge injectivity), owed by the core child:**
@@ -196,8 +199,9 @@ needs no special resume point: it is the general `entryL` of that index.
 ### 2.6 Control flow
 
 **Static jumps and branches** are resolved at compile time through `staticResolve`: jam-lean's
-`sjump` for `jump` and `load_imm_jump`, and `branch … true` for the conditional branches. The
-latter is (▸, b) exactly when b ∈ ϖ and ı + 1 + skip(ı) ∈ ϖ.
+`sjump` for `jump` and `load_imm_jump`, `branch … true` for the conditional branches, and `sjump`
+to ı + 1 + skip(ı) for `fallthrough`. `branch … true` is (▸, b) exactly when b ∈ ϖ and
+ı + 1 + skip(ı) ∈ ϖ.
 
 `CtxFor` is the interface between the compiler and the templates. It says the context's
 `target` is `entryC b` when the resolution is ▸, and the panic stub otherwise. With the panic stub
@@ -212,8 +216,20 @@ structure Ctx where
 def CtxFor L panicStub P i c :=
   c.i = i ∧ c.layout = L ∧ P.decode i = some c.ins ∧ c.term = isTerminator (P.zeta i) ∧
   c.contAddr = L.entry (!c.term) (P.next i) ∧
-  (∀ r, staticResolve P i c.ins = some r → c.target = if r.1 = .cont then L.entryC r.2 else panicStub)
+  (∀ r, staticResolve P i c.ins = some r →
+    c.target = (if r.1 = .cont then L.entryC r.2 else panicStub) ∧
+    (r.1 = .cont → c.target ≠ panicStub) ∧ L.InCode c.target) ∧
+  L.InCode (L.entryL i) ∧ (c.term = true → L.InCode c.contAddr) ∧
+  DjumpTableFor L panicStub P
+def Layout.InCode L a := (a - L.codeBase).toNat < L.code.length ∧ (a - L.codeBase).toNat % 4 = 0
 ```
+
+The last three lines were added on 2026-11-29 for the control templates (2c) and approved by
+@parent. A target that continues is never the panic stub. The no-charge entry, a terminator's
+continuation and every resolved target are 4-aligned code addresses, which is what PC-relative
+branches need. The djump table (`DjumpTableFor`, the same clause as `LayoutSpec`'s) is the one for
+`P`, so `jump_ind` templates can bound-check against |𝐣|. The Rust `EmitCtx` gains
+`djump_len = |𝐣|`; the table's base is a fixed register at run time.
 
 **The dynamic jump table** is data in native memory, described by `LayoutSpec`: entry k is
 `entryC 𝐣_k` if `P.isBlockStart 𝐣_k`, else the panic stub. Its contents are inside the theorem,
@@ -223,7 +239,10 @@ not trusted: Jitterbug's missed bugs were in exactly this table.
 can compile to more native code than that. The backend chooses long forms by distance, from an
 upper bound on template sizes, so the compiler lays code out in two passes over fixed sizes. The
 core only sees "the bytes implement a jump to `target`". This is the compiler and encoder
-children's design choice.
+children's design choice. The far form (2026-11-29, C-e/f, approved by @parent) is position-independent
+and has no distance limit: `ADR X16, #0 ; MOVZ/MOVK X17, (t − here) ; ADD X16, X16, X17 ; BR X16`.
+It replaces an ADRP-based form, which had a ±4 GiB limit and needed 4 KiB alignment. No core
+statement changes.
 
 ### 2.7 Exits
 
@@ -300,12 +319,40 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   separated `exitAddr` from the template's addresses. The core discharges them from
   `LayoutSpec`, so no top-level statement changes. In the same change, `Target` gained
   `ctxBaseReg`, and `Fixed` says it holds `ctxBase`, so the exit stubs can find the context block.
+- **Two more, approved by @parent (2026-11-29):**
+  - **`LayoutDisjoint L`**, given to all three obligations. Stores and exit stubs need it to show
+    that the page table, the djump table and the context block are untouched.
+  - **The continuation of a non-terminator is the next byte**, given to `TemplateOK`:
+    `c.term = false → c.contAddr = L.entryL i + |B.emitInstr c|`. Such a template then needs no
+    closing jump.
+  - Both are conjuncts of `LayoutSpec`, which the compiler proves, and the core passes them on.
+- **Two more, approved by @parent (2026-11-29, from 2b and 2c):**
+  - **`L.InCode (B.stubBase L)`**, given to all three obligations: the stubs start at a 4-aligned
+    code address. Together with `CodeHas` of the stubs, this puts every stub entry (panic, exit,
+    memory slow path) at a 4-aligned code address, which `BL`'s ±128 MiB range needs in the near
+    case.
+  - **`i < 2^32`**, given to `TemplateOK` and `ChargeTemplateOK`: `EmitCtx.i` is a `u32`, and fault
+    and host exits report ı exactly. The compiler gets it from deblob's |𝐜| ≤ 2^25.
+  - Both are conjuncts of `LayoutSpec`.
+- **Three more, approved by @parent and Adam (2026-11-29, from 2d):**
+  - **`Target.exitReg`** (X24 on ARM64). `Fixed` says it holds `exitAddr`, so the exit stub can return
+    with `BR exitReg`. `WellFormed` says it is distinct from the PVM registers, ϱ and the bases. The
+    trampoline sets it (`NativeCall`, item 1).
+  - **`Called` gains `readWord (ctxWord 18) = L.entry ϱ̃ ı`**: the host loop writes the entry address
+    into context word 18 (from the entry tables, the panic stub beyond them, as `place` computes it),
+    so the entry stub needs no table lookup. Word 19 stays unused.
+  - **`ChargeTemplateOK` gains `L.InCode (L.entryL i)`**, which the core discharges from `CtxFor`.
+  - The compiler can promise the second because templates are laid out contiguously:
+    `[stubs][L_0 L_1 …][C_0 C_1 …]`, with each charge sequence `C_i` ending in a branch to its
+    template. For a valid blob, a non-terminator's next index is always a valid start: 𝔳_blob's
+    walk visits every opcode-mask position and requires a terminator last.
 - `LayoutSpec L B p` is the compiler's obligation:
-  - the stubs are placed;
+  - the stubs are placed, at a 4-aligned code address;
   - every index where deblob fails has both entries at the panic stub;
   - every valid i has `B.emitInstr c` (with `CtxFor`) at `entryL i`, and
     `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`, with that cost < 2^64
-    (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result);
+    (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result),
+    and i < 2^32;
   - the djump table is as in §2.6;
   - the entries of valid indices are distinct;
   - `ExitOutsideCode`: `exitAddr` is outside the code, and the code does not wrap around 2^64.
@@ -563,7 +610,8 @@ the Lean ISA model to the running node. `runNative s` equals the LNSym model run
 first arrival at `exitAddr`. Assuming this assumes all of the following at once:
 1. **The Rust-to-native ABI handoff.**
    - Rust's `extern "C"` call reaches `callAddr` with the context block as the host loop wrote it,
-     and with the base registers set up as `Fixed` requires.
+     and with the base registers set up as `Fixed` requires. The trampoline also sets `exitReg`
+     (X24 on ARM64) to `exitAddr`.
    - Control returns to Rust at the first arrival at `exitAddr`, and Rust reads the context block
      and the region with the agreed layout.
    - The entry and exit stubs themselves are emitted code and are *proved*; only the call
