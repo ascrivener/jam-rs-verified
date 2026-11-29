@@ -1,4 +1,5 @@
 import Bridge.JamPvm.Program
+import PVM.Invocation
 
 /-! # Owned programs: the Rust `ProgramBuf` ↔ jam-lean's `PVM.Program`
 
@@ -36,5 +37,29 @@ theorem programBufOf_injective : Function.Injective programBufOf := by
   cases a; cases b
   simp only [program.ProgramBuf.mk.injEq]
   exact ⟨alloc.vec.Vec.ext _ _ hcv, alloc.vec.Vec.ext _ _ hmv, alloc.vec.Vec.ext _ _ hjv⟩
+
+/-- A standard JAM blob's parts as jam-lean's `JamBlob`, field by field. -/
+def jamBlobOf (jb : blob.JamBlob) : PVM.JamBlob where
+  ro := byteArray (alloc.vec.Vec.deref jb.ro)
+  rw := byteArray (alloc.vec.Vec.deref jb.rw)
+  heapPages := jb.heap_pages.val
+  stackSize := jb.stack_size.val
+  code := byteArray (alloc.vec.Vec.deref jb.code)
+
+theorem jamBlobOf_injective : Function.Injective jamBlobOf := by
+  intro a b h
+  have vec_eq : ∀ x y : alloc.vec.Vec U8,
+      byteArray (alloc.vec.Vec.deref x) = byteArray (alloc.vec.Vec.deref y) → x = y := by
+    intro x y hxy
+    have := congrArg Slice.val (byteArray_injective hxy)
+    exact alloc.vec.Vec.ext _ _ (by simpa [alloc.vec.Vec.deref] using this)
+  have h1 := vec_eq _ _ (congrArg PVM.JamBlob.ro h)
+  have h2 := vec_eq _ _ (congrArg PVM.JamBlob.rw h)
+  have h3 : a.heap_pages = b.heap_pages := UScalar.eq_of_val_eq (congrArg PVM.JamBlob.heapPages h)
+  have h4 : a.stack_size = b.stack_size := UScalar.eq_of_val_eq (congrArg PVM.JamBlob.stackSize h)
+  have h5 := vec_eq _ _ (congrArg PVM.JamBlob.code h)
+  cases a; cases b
+  simp only [blob.JamBlob.mk.injEq]
+  exact ⟨h1, h2, h3, h4, h5⟩
 
 end Bridge.Pvm
