@@ -1103,7 +1103,11 @@ mod step {
     const MASK: [bool; 5] = [true, true, false, true, true];
 
     fn p() -> Program<'static> {
-        Program { code: &CODE, mask: &MASK, jump_table: &[] }
+        Program {
+            code: &CODE,
+            mask: &MASK,
+            jump_table: &[],
+        }
     }
 
     fn regs() -> Regs {
@@ -1154,7 +1158,11 @@ mod step {
         // store_imm_u8 [2^17] ← 42 (an address at or above 2^16, so an inaccessible page faults).
         let code = [30u8, 0x03, 0x00, 0x00, 0x02, 0x2a];
         let mask = [true, false, false, false, false, false];
-        let p = Program { code: &code, mask: &mask, jump_table: &[] };
+        let p = Program {
+            code: &code,
+            mask: &mask,
+            jump_table: &[],
+        };
         let (mut r, mut m) = (regs(), Memory::empty());
         let out = step(p, 0, 50, true, &mut r, &mut m);
         assert!(out.0 == Status::Fault(1 << 17)); // page 32 inaccessible
