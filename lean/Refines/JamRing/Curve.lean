@@ -1,4 +1,5 @@
 import Refines.JamRing.Field
+import Bridge.Sha512
 
 /-! # The ring curve (`crates/jam-ring/src/curve.rs`) against jam-lean's `Ring.Curve`
 
@@ -405,7 +406,7 @@ theorem smul_w_spec {P : curve.Ext} {p : Ext} (hp : CExt P p) (k : Std.Array U64
   rw [Curve.smulW_eq]
   step with ext_zero_spec as ⟨e, he⟩
   step with alloc.vec.Vec.push_spec (alloc.vec.Vec.new curve.Ext) e (by simp; scalar_tac) as ⟨tbl, htbl⟩
-  step with alloc.vec.Vec.push_spec tbl P (by simp [alloc.vec.Vec.length, htbl]; scalar_tac) as ⟨tbl1, htbl1⟩
+  step with alloc.vec.Vec.push_spec tbl P (by simp [htbl]; scalar_tac) as ⟨tbl1, htbl1⟩
   have h0 : VRel CExt tbl1.val ((Curve.tblStep p)^[0] #[Ext.zero, p]) := by
     rw [htbl1, htbl]
     have := vrel_push (vrel_push (vrel_nil CExt) he) hp
@@ -438,5 +439,168 @@ theorem in_subgroup_spec {P : curve.Aff} {p : Aff} (hp : CAff P p) :
   step with smul_w_spec he curve.N_INT as ⟨e1, he1⟩
   rw [N_val] at he1
   exact is_zero_e_spec he1
+
+/-! ## Key decoding -/
+
+theorem beU8_reverse (l : List U8) : beU8 l.reverse = leU8 l := by
+  induction l with
+  | nil => rfl
+  | cons b l ih => rw [List.reverse_cons, beU8_append, ih]; simp [beU8, leU8]; ring
+
+theorem ofLE_abytes (bs : Std.Array U8 32#usize) : JamCrypto.Field.ofLE (abytes bs) = leU8 bs.val := by
+  rw [ofLE_eq, abytes, ← List.map_reverse, Spec.Bls12381.ofBE_eq, List.foldl_map]
+  rw [← beU8_reverse, beU8]
+  apply List.foldl_ext
+  intro acc b _
+  rw [UInt8.toNat_ofNat_of_lt' (show b.val < 256 by scalar_tac)]; ring
+
+theorem limbs4 (v : Std.Array U64 4#usize) : ∃ a b c d : U64, v.val = [a, b, c, d] := by
+  have hl : v.val.length = 4 := by simp
+  match h : v.val, hl with
+  | [a, b, c, d], _ => exact ⟨a, b, c, d, rfl⟩
+
+theorem limbs4_val (a b c d : U64) :
+    limbsVal [a, b, c, d] = a.val + 2 ^ 64 * b.val + 2 ^ 128 * c.val + 2 ^ 192 * d.val := by
+  simp [limbsVal]; ring
+
+theorem low192 (a b c : U64) : a.val + 2 ^ 64 * b.val + 2 ^ 128 * c.val < 2 ^ 192 := by
+  have : a.val < 2 ^ 64 := by scalar_tac
+  have : b.val < 2 ^ 64 := by scalar_tac
+  have : c.val < 2 ^ 64 := by scalar_tac
+  nlinarith
+
+theorem top_bit (a b c d : U64) : limbsVal [a, b, c, d] / 2 ^ 255 = d.val / 2 ^ 63 := by
+  rw [limbs4_val, show (2 : Nat) ^ 255 = 2 ^ 192 * 2 ^ 63 by norm_num, ← Nat.div_div_eq_div_mul]
+  have := low192 a b c
+  rw [show a.val + 2 ^ 64 * b.val + 2 ^ 128 * c.val + 2 ^ 192 * d.val =
+    (a.val + 2 ^ 64 * b.val + 2 ^ 128 * c.val) + 2 ^ 192 * d.val by ring,
+    Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt this, Nat.zero_add]
+
+theorem low_bits (a b c d : U64) (d' : U64) (hd : d'.val = d.val % 2 ^ 63) :
+    limbsVal [a, b, c, d'] = limbsVal [a, b, c, d] % 2 ^ 255 := by
+  rw [limbs4_val, limbs4_val, hd]
+  have := low192 a b c
+  have h : (2 : Nat) ^ 255 = 2 ^ 192 * 2 ^ 63 := by norm_num
+  rw [h]
+  have hd : d.val % 2 ^ 63 < 2 ^ 63 := Nat.mod_lt _ (by positivity)
+  conv_rhs => rw [← Nat.mod_add_div d.val (2 ^ 63)]
+  rw [show a.val + 2 ^ 64 * b.val + 2 ^ 128 * c.val + 2 ^ 192 * (d.val % 2 ^ 63 + 2 ^ 63 * (d.val / 2 ^ 63)) =
+      (a.val + 2 ^ 64 * b.val + 2 ^ 128 * c.val + 2 ^ 192 * (d.val % 2 ^ 63)) + (2 ^ 192 * 2 ^ 63) * (d.val / 2 ^ 63) by ring,
+    Nat.add_mul_mod_self_left]
+  symm
+  apply Nat.mod_eq_of_lt
+  nlinarith
+
+/-- A Rust optional ring-curve point and a jam-lean one agree. -/
+def OptCAff (o : Option curve.Aff) (v : Option Aff) : Prop :=
+  match o, v with
+  | none, none => True
+  | some A, some a => CAff A a
+  | _, _ => False
+
+theorem spec_some {A : curve.Aff} {a : Aff} (h : CAff A a) :
+    (ok (some A) : Result (Option curve.Aff)) ⦃ o => OptCAff o (some a) ⦄ := by
+  simp only [WP.spec_ok, OptCAff]; exact h
+
+/-- Key decoding without the subgroup check: jam-lean's `Curve.decodeUnchecked`. -/
+theorem decode_unchecked_spec (bs : Std.Array U8 32#usize) :
+    curve.decode_unchecked bs ⦃ o => OptCAff o (JamCrypto.Ring.Curve.decodeUnchecked (abytes bs)) ⦄ := by
+  unfold curve.decode_unchecked
+  rw [Curve.decodeUnchecked_eq, ofLE_abytes]
+  have hlen : ((abytes bs).length != 32) = false := by simp [abytes]
+  simp only [hlen, Bool.false_eq_true, ↓reduceIte]
+  step as ⟨sl, hsl⟩
+  step with limbs_from_le_spec 4#usize sl 0#usize (by simp [hsl]) as ⟨v, hv⟩
+  have hV : limbsVal v.val = leU8 bs.val := by
+    rw [hv, hsl, Array.val_to_slice]; simp [List.take_of_length_le]
+  obtain ⟨a, b, c, d, hvl⟩ := limbs4 v
+  step as ⟨i, hi⟩
+  have hid : i = d := by rw [hi]; simp [hvl]
+  step as ⟨i1, hi1⟩
+  step as ⟨i2, hi2⟩
+  step as ⟨i3, hi3⟩
+  step as ⟨v1, hv1⟩
+  have hi2v : i2.val = 2 ^ 63 := by rw [hi2]; simp [U64.size, U64.numBits]
+  have hv1l : v1.val = [a, b, c, i3] := by rw [hv1, Std.Array.set_val_eq, hvl]; rfl
+  have hY : limbsVal v1.val = leU8 bs.val % 2 ^ 255 := by
+    rw [hv1l, low_bits a b c d i3 (by rw [hi3, hi2v, hid]), ← hvl, hV]
+  have hneg : (i1 = 1#u64) ↔ leU8 bs.val ≥ 2 ^ 255 := by
+    have h1 : i1.val = d.val / 2 ^ 63 := by rw [hi1, hid, Nat.shiftRight_eq_div_pow]
+    have hd : d.val < 2 ^ 64 := by scalar_tac
+    have ht := top_bit a b c d
+    rw [← hvl, hV] at ht
+    constructor
+    · intro h; have : i1.val = 1 := by rw [h]; rfl
+      have : leU8 bs.val / 2 ^ 255 = 1 := by rw [ht, ← h1, this]
+      omega
+    · intro h; apply UScalar.eq_of_val_eq
+      have : leU8 bs.val / 2 ^ 255 ≥ 1 := (Nat.le_div_iff_mul_le (by positivity)).mpr (by omega)
+      have : d.val / 2 ^ 63 ≤ 1 := by omega
+      show i1.val = 1; omega
+  clear hi hv hvl hv1 hv1l hi1 hi3
+  generalize leU8 bs.val = V at hY hneg
+  step with fr_modulus_spec as ⟨md, hmd⟩
+  step as ⟨b0, hb0⟩
+  rw [hY, hmd] at hb0
+  by_cases hc : V % 2 ^ 255 < JamCrypto.Fr.R
+  · have : b0 = true := by rw [hb0]; exact decide_eq_true hc
+    simp only [this, ↓reduceIte, show ¬ (V % 2 ^ 255 ≥ JamCrypto.Fr.R) by omega]
+    step with fr_from_int_spec v1 (by rw [hY, ← Rq]; exact hc) as ⟨y, hy⟩
+    rw [hY] at hy
+    step with rsq hy as ⟨y2, hy2⟩
+    step with a_spec as ⟨fa, hfa⟩
+    step with d_spec as ⟨fd, hfd⟩
+    step with rmul hfd hy2 as ⟨f2, hf2⟩
+    step with rsub hfa hf2 as ⟨den, hden⟩
+    step with fr_is_zero_spec hden as ⟨z, hz⟩
+    by_cases h0 : JamCrypto.Fr.sub JamCrypto.Ring.Curve.A (JamCrypto.Fr.mul JamCrypto.Ring.Curve.D
+        (JamCrypto.Fr.sq (V % 2 ^ 255))) = 0
+    · have : z = true := by rw [hz]; exact decide_eq_true h0
+      simp only [this, ↓reduceIte, h0, beq_self_eq_true, WP.spec_ok, OptCAff]
+    · have : z = false := by rw [hz]; exact decide_eq_false h0
+      have h0' : (JamCrypto.Fr.sub JamCrypto.Ring.Curve.A (JamCrypto.Fr.mul JamCrypto.Ring.Curve.D
+        (JamCrypto.Fr.sq (V % 2 ^ 255))) == 0) = false := beq_false_of_ne h0
+      simp only [this, Bool.false_eq_true, ↓reduceIte, h0']
+      step with fr_one_spec as ⟨o1, ho1⟩
+      step with rsub ho1 hy2 as ⟨f4, hf4⟩
+      step with rinv hden as ⟨f5, hf5⟩
+      step with rmul hf4 hf5 as ⟨x2, hx2⟩
+      step with sqrt_spec hx2 as ⟨o, ho⟩
+      generalize JamCrypto.Fr.sqrt? _ = SQ at ho ⊢
+      cases o with
+      | none =>
+        cases SQ with
+        | none => simp only [WP.spec_ok, OptCAff]
+        | some _ => simp [OptFr] at ho
+      | some x =>
+        cases SQ with
+        | none => simp [OptFr] at ho
+        | some X =>
+          simp only [OptFr] at ho
+          simp only []
+          step with rneg ho as ⟨nx, hnx⟩
+          step with fr_to_int_spec hnx as ⟨a1, ha1⟩
+          step with fr_to_int_spec ho as ⟨a2, ha2⟩
+          step as ⟨b2, hb2⟩
+          rw [ha1, ha2] at hb2
+          by_cases hs : X ≤ JamCrypto.Fr.neg X
+          · have : b2 = false := by rw [hb2]; simp; omega
+            simp only [this, Bool.false_eq_true, not_false_eq_true, ↓reduceIte, Std.bind_ok, hs]
+
+            by_cases hn : i1 = 1#u64
+            · have hV : V ≥ 2 ^ 255 := hneg.mp hn
+              simp only [hn, ↓reduceIte, hV]; exact spec_some ⟨hnx, hy⟩
+            · have hV : ¬ V ≥ 2 ^ 255 := fun h => hn (hneg.mpr h)
+              simp only [hn, ↓reduceIte, hV]; exact spec_some ⟨ho, hy⟩
+          · have : b2 = true := by rw [hb2]; simp; omega
+            simp only [this, not_true_eq_false, ↓reduceIte, Std.bind_ok, hs]
+
+            by_cases hn : i1 = 1#u64
+            · have hV : V ≥ 2 ^ 255 := hneg.mp hn
+              simp only [hn, ↓reduceIte, hV]; exact spec_some ⟨ho, hy⟩
+            · have hV : ¬ V ≥ 2 ^ 255 := fun h => hn (hneg.mpr h)
+              simp only [hn, ↓reduceIte, hV]; exact spec_some ⟨hnx, hy⟩
+  · have : b0 = false := by rw [hb0]; exact decide_eq_false hc
+    simp only [this, Bool.false_eq_true, ↓reduceIte, show V % 2 ^ 255 ≥ JamCrypto.Fr.R by omega, WP.spec_ok, OptCAff]
 
 end Refines.JamRing
