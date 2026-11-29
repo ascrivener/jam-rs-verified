@@ -1,6 +1,6 @@
 import Spec.JamPvm.Alu
 import Spec.JamPvm.Exec
-import PVM.Logic.Free
+import Spec.Recomp.Step
 
 /-! # The ALU rows as `BitVec 64` operations (docs/recompiler-core.md §6.2 item 3)
 
@@ -32,30 +32,26 @@ theorem regs_get_set (ω : Regs) (d k : RegIdx) (v : UInt64) :
 
 `Program.freeStep` (Ψ₁ without the gas stage) on a three-register, two-register or
 two-register-immediate ALU row: ▸ to ı + 1 + skip(ı), one register written, memory unchanged.
-These are the non-memory corollaries of the general `freeStep` characterisation. -/
+Corollaries of the core's `Spec.Recomp.freeStep_nonmem`. -/
 
 theorem freeStep_threeReg (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (op : ThreeRegOp)
     (a b d : RegIdx) (h : P.decode i = some (.threeReg op a b d)) :
     P.freeStep i ω μ = (.cont, P.next i,
       ω.set d (UInt64.ofNat (threeRegAlu op (ω.get a).toNat (ω.get b).toNat (ω.get d).toNat)), μ) := by
-  simp only [Program.freeStep, h, Option.getD_some, exec_threeReg, memoryException_nil, Program.finalState]
-  simp
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h rfl, exec_threeReg]
 
 theorem freeStep_twoReg (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (op : TwoRegOp)
     (d a : RegIdx) (h : P.decode i = some (.twoReg op d a)) :
     P.freeStep i ω μ = (.cont, P.next i,
       ω.set d (UInt64.ofNat (twoRegAlu op (ω.get a).toNat)), μ) := by
-  simp only [Program.freeStep, h, Option.getD_some, exec_twoReg, memoryException_nil, Program.finalState]
-  simp
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h rfl, exec_twoReg]
 
 theorem freeStep_twoRegImm (P : Program) (i : Nat) (ω : Regs) (μ : Memory) (op : TwoRegImmOp)
     (a b : RegIdx) (x : UInt64) (v : Nat)
     (hv : twoRegImmAlu op (ω.get a).toNat (ω.get b).toNat x.toNat = some v)
     (h : P.decode i = some (.twoRegImm op a b x)) :
     P.freeStep i ω μ = (.cont, P.next i, ω.set a (UInt64.ofNat v), μ) := by
-  simp only [Program.freeStep, h, Option.getD_some, exec_twoRegImm P i ω μ op a b x v hv,
-    memoryException_nil, Program.finalState]
-  simp
+  rw [Spec.Recomp.freeStep_nonmem P i ω μ h (by cases op <;> first | rfl | simp [twoRegImmAlu] at hv), exec_twoRegImm P i ω μ op a b x v hv]
 
 /-! ## ALU rows do not end a block -/
 
@@ -282,6 +278,151 @@ theorem row_sharR64_bv :
   rw [Nat.mod_eq_of_lt (by simpa using this)]
   norm_cast
 
+/-- `UInt64.ofNat (u64 z)` is `BitVec.ofInt 64 z`. -/
+theorem ofNat_u64_bv (z : Int) : (UInt64.ofNat (u64 z)).toBitVec = BitVec.ofInt 64 z := by
+  rw [u64_eq, toBitVec_ofNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofInt]
+  have h1 := Int.emod_lt_of_pos z (show (0 : Int) < (2 ^ 64 : Nat) by decide)
+  have h2 := Int.emod_nonneg z (show ((2 ^ 64 : Nat) : Int) ≠ 0 by decide)
+  rw [Nat.mod_eq_of_lt (by push_cast at h1 h2 ⊢; omega)]
+  norm_cast
+
+theorem row_divU64_bv :
+    (UInt64.ofNat (threeRegAlu .divU64 x.toNat y.toNat z.toNat)).toBitVec =
+      if y.toBitVec = 0#64 then BitVec.allOnes 64 else x.toBitVec / y.toBitVec := by
+  rw [row_divU64]
+  by_cases h : y.toBitVec = 0#64
+  · have : y.toNat = 0 := by simpa using congrArg BitVec.toNat h
+    rw [if_pos this, if_pos h]; decide
+  · have : y.toNat ≠ 0 := fun e => h (BitVec.eq_of_toNat_eq (by simpa using e))
+    rw [if_neg this, if_neg h, toBitVec_ofNat]
+    apply BitVec.eq_of_toNat_eq
+    have hx : x.toNat < 18446744073709551616 := x.toNat_lt_size
+    rw [BitVec.toNat_udiv, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hx)]
+    rfl
+
+theorem row_remU64_bv :
+    (UInt64.ofNat (threeRegAlu .remU64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec % y.toBitVec := by
+  rw [row_remU64]
+  by_cases h : y.toNat = 0
+  · have : y.toBitVec = 0#64 := BitVec.eq_of_toNat_eq (by simpa using h)
+    rw [if_pos h, this, BitVec.umod_zero]; simp
+  · rw [if_neg h, toBitVec_ofNat]
+    apply BitVec.eq_of_toNat_eq
+    have hx : x.toNat < 18446744073709551616 := x.toNat_lt_size
+    rw [BitVec.toNat_umod, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hx)]
+    rfl
+
+theorem row_divS64_bv :
+    (UInt64.ofNat (threeRegAlu .divS64 x.toNat y.toNat z.toNat)).toBitVec =
+      if y.toBitVec = 0#64 then BitVec.allOnes 64 else x.toBitVec.sdiv y.toBitVec := by
+  rw [row_divS64]
+  by_cases h : y.toBitVec = 0#64
+  · have : y.toNat = 0 := by simpa using congrArg BitVec.toNat h
+    rw [if_pos this, if_pos h]; decide
+  · have : y.toNat ≠ 0 := fun e => h (BitVec.eq_of_toNat_eq (by simpa using e))
+    rw [if_neg this, if_neg h]
+    apply BitVec.eq_of_toInt_eq
+    rw [BitVec.toInt_sdiv, toInt_eq_s64 x, toInt_eq_s64 y]
+    split
+    · rename_i hm
+      rw [hm.1, hm.2, UInt64.ofNat_toNat, toInt_eq_s64 x, hm.1]; decide
+    · rw [ofNat_u64_bv, BitVec.toInt_ofInt, divRtz_eq]
+
+theorem smod_eq_tmod (a b : Int) : smod a b = a.tmod b := by
+  by_cases hb : b = 0
+  · subst hb; simp [smod]
+  · exact smod_eq a b hb
+
+theorem row_remS64_bv :
+    (UInt64.ofNat (threeRegAlu .remS64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec.srem y.toBitVec := by
+  rw [row_remS64]
+  apply BitVec.eq_of_toInt_eq
+  rw [BitVec.toInt_srem, toInt_eq_s64 x, toInt_eq_s64 y]
+  split
+  · rename_i hm
+    rw [hm.1, hm.2]; decide
+  · rw [ofNat_u64_bv, BitVec.toInt_ofInt, smod_eq_tmod, ← toInt_eq_s64 x, ← toInt_eq_s64 y,
+      ← BitVec.toInt_srem]
+    exact BitVec.toInt_bmod_cancel _
+
 end three
+
+/-! ## 32-bit rows: the result is sign-extended from bit 31 -/
+
+/-- `sext 4 v` (GP's 𝒳₄) is `signExtend 64` of the low 32 bits. -/
+theorem sext4_bv (v : Nat) :
+    (UInt64.ofNat (sext 4 v)).toBitVec = BitVec.signExtend 64 (BitVec.ofNat 32 v) := by
+  rw [toBitVec_ofNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat]
+  simp only [sext]
+  have h := Nat.mod_lt v (show 0 < 2 ^ 32 by decide)
+  by_cases hm : 2 ^ 31 ≤ v % 2 ^ 32
+  · simp only [hm, decide_true, ite_true]
+    have : v % 2 ^ 32 / 2 ^ 31 = 1 := by omega
+    norm_num [this]; try omega
+  · simp only [hm, decide_false, Bool.false_eq_true, ite_false]
+    have : v % 2 ^ 32 / 2 ^ 31 = 0 := by omega
+    norm_num [this]; try omega
+
+section three32
+variable (x y z : UInt64)
+
+theorem row_add32_bv :
+    (UInt64.ofNat (threeRegAlu .add32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 32 + y.toBitVec.setWidth 32) := by
+  rw [row_add32, sext4_bv]; congr 1
+  apply BitVec.eq_of_toNat_eq; simp
+
+theorem row_sub32_bv :
+    (UInt64.ofNat (threeRegAlu .sub32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 32 - y.toBitVec.setWidth 32) := by
+  rw [row_sub32, sext4_bv]; congr 1
+  apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
+
+theorem row_mul32_bv :
+    (UInt64.ofNat (threeRegAlu .mul32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 32 * y.toBitVec.setWidth 32) := by
+  rw [row_mul32, sext4_bv]; congr 1
+  apply BitVec.eq_of_toNat_eq; simp [Nat.mul_mod]
+
+theorem row_shloL32_bv :
+    (UInt64.ofNat (threeRegAlu .shloL32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 32 <<< (y.toNat % 32)) := by
+  rw [row_shloL32, sext4_bv]; congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mul_mod]
+
+theorem row_shloR32_bv :
+    (UInt64.ofNat (threeRegAlu .shloR32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 (x.toBitVec.setWidth 32 >>> (y.toNat % 32)) := by
+  rw [row_shloR32, sext4_bv]; congr 1
+  apply BitVec.eq_of_toNat_eq
+  have : x.toNat % 4294967296 / 2 ^ (y.toNat % 32) < 4294967296 :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (Nat.mod_lt _ (by decide))
+  simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt this]
+
+theorem row_rotL32_bv :
+    (UInt64.ofNat (threeRegAlu .rotL32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 ((x.toBitVec.setWidth 32).rotateLeft (y.toNat % 32)) := by
+  rw [row_rotL32, sext4_bv, rotl32_eq]; congr 1
+  apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat, BitVec.toNat_mod_cancel]
+  congr 2
+
+theorem row_rotR32_bv :
+    (UInt64.ofNat (threeRegAlu .rotR32 x.toNat y.toNat z.toNat)).toBitVec =
+      BitVec.signExtend 64 ((x.toBitVec.setWidth 32).rotateRight (y.toNat % 32)) := by
+  rw [row_rotR32, sext4_bv, rotr32_eq]; congr 1
+  apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ofNat, BitVec.toNat_mod_cancel]
+  congr 2
+
+end three32
 
 end Spec.Pvm

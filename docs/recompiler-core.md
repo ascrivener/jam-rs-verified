@@ -76,7 +76,7 @@ structure Isa where
 structure Target where
   isa : Isa
   regMap : Fin 13 → isa.Reg                   -- φ_k lives in regMap k
-  gasReg memBaseReg permBaseReg djumpBaseReg : isa.Reg
+  gasReg memBaseReg permBaseReg djumpBaseReg ctxBaseReg : isa.Reg
   Cfg : isa.State → Prop                      -- LNSym: no error recorded; Sail: U-mode, bare, …
 ```
 
@@ -114,7 +114,7 @@ structure Layout where
 |---|---|---|
 | `RegsRel s φ` | `gpr s (regMap k) = (φ.get k).toBitVec` for all 13 k | projection; injective because `regMap` is |
 | `MemRel s μ` | `readByte s (B + a) = μ.read a` for every a < 2^32; `readByte s (T + k) = permByte (μ.pages.get? k)` for every k < 2^20 | projection; determines μ up to `Equiv32` |
-| `Fixed s` | the code is installed, the djump table is in memory, the base registers hold their bases, and `Cfg s` holds | not about PVM state |
+| `Fixed s` | the code is installed, the djump table is in memory, the base registers (B, T, djump table, context block) hold their bases, and `Cfg s` holds | not about PVM state |
 | `AtPvm s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = entry ϱ̃ i`, `gpr gasReg = ϱ`, `RegsRel`, `MemRel` | ϱ̃ is read from which entry the pc is at |
 | `AtExit s r` | `Fixed`, `pc = exitAddr`, and the context block holds (`statusWords r.status`, r.pc, r.gas, r.charged, r.regs); `MemRel s r.mem` | `statusWords` is injective by construction |
 | `Called s i ϱ ϱ̃ φ μ` | `Fixed`, `pc = callAddr`, and the context block holds (ı : u64, ϱ, ϱ̃, φ); `MemRel` | what the host loop writes before a call |
@@ -292,6 +292,14 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - the panic stub, entered as an entry, exits ☇ with nothing else changed;
   - the entry stub meets `CallOK`, i.e. from `Called` it reaches `AtPvm`. An ı ≥ |𝐜| goes to the
     panic stub through the layout.
+- **Layout facts given to the per-target obligations** (added 2026-11-29, approved by @parent).
+  `TemplateOK`, `ChargeTemplateOK` and both halves of `StubsOK` also receive:
+  - `CodeHas` for their own bytes and for the stubs;
+  - `ExitOutsideCode L`.
+  Without these, no template could prove `Segment`'s "no earlier arrival at `exitAddr`": nothing
+  separated `exitAddr` from the template's addresses. The core discharges them from
+  `LayoutSpec`, so no top-level statement changes. In the same change, `Target` gained
+  `ctxBaseReg`, and `Fixed` says it holds `ctxBase`, so the exit stubs can find the context block.
 - `LayoutSpec L B p` is the compiler's obligation:
   - the stubs are placed;
   - every index where deblob fails has both entries at the panic stub;
@@ -299,7 +307,8 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
     `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`, with that cost < 2^64
     (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result);
   - the djump table is as in §2.6;
-  - the entries of valid indices are distinct.
+  - the entries of valid indices are distinct;
+  - `ExitOutsideCode`: `exitAddr` is outside the code, and the code does not wrap around 2^64.
 
 ### 3.4 End to end, for one target
 
@@ -565,12 +574,16 @@ first arrival at `exitAddr`. Assuming this assumes all of the following at once:
    - No other thread or process writes the PVM region, the page table, the djump table, the
      context block or the code during the call.
    - The platform register x18 is unused by our code.
-3. **Code installation and the instruction cache.**
-   - The loader placed `L.code` at `codeBase`, mapped it read-execute and never writable (W^X),
-     and wrote the djump table and page table.
-   - It reserved and zero-filled the 4 GiB region at the chosen bases.
-   - It performed `DC CVAU`, `DSB ISH`, `IC IVAU`, `DSB ISH`, `ISB` after writing the code, so the
-     CPU fetches exactly `L.code`.
+3. **Code installation and the instruction cache** (OS-level steps only).
+   - **Not trusted:** every value written. The relocated djump table, the entry addresses and the
+     page-table bytes are computed by the runtime's `place` and the memory setup. These are Rust,
+     proved via Aeneas equal to the Lean `place` (piece 4; decided by @parent, 2026-11-29).
+   - **Trusted:** that those computed bytes land where the model says. The OS mapped the code at
+     `codeBase` read-execute and never writable (W^X), and the bytes of `L.code` are what the
+     program map (`s.program` on LNSym) holds. The computed djump table and page table are at their
+     bases, and the 4 GiB region is reserved and zero-filled.
+   - **Trusted:** the instruction cache. `DC CVAU`, `DSB ISH`, `IC IVAU`, `DSB ISH`, `ISB` ran after
+     the code was written, so the CPU fetches exactly `L.code`.
    - Together these make `Fixed` true of the real machine at the call. They also make LNSym's
      separate program map faithful, given that `Segment` proves the module never writes the code.
 4. **The CPU behaves as LNSym.**
@@ -597,12 +610,32 @@ not with this docs PR.
 | D6 (**decided: (a)**, @parent) | **Moving the interface into the main build** needs LNSym as a `lean/` dependency, which is a new dependency. Pieces 2–5 then depend on it | (a) a separate `lean-isa/` package for LNSym-dependent proofs, with the core in `lean/`; (b) everything in `lean/` | **(a)**: the core stays ISA-free, and its build stays fast |
 | D7 (**decided: (a)**, @parent) | **Template layout** | (a) fixed-size templates with the branch form chosen by a distance bound (two passes); (b) relaxation to a fixed point | **(a)**: simpler to prove; the compiler and encoder children decide the details |
 
-## 9. Unconfirmed
+## 9. Confirmed since review, and still open
 
-- What `Cfg` must contain for LNSym beyond "no error": whether LNSym's alignment checks or PSTATE
-  fields matter for the instructions we emit. To check with the LNSym extension child.
-- That LNSym's `stepi` leaves the error field unset for every emitted instruction under `Cfg`
-  (needed by every template).
-- The exact `HostRefinesNative` form. It depends on the page-table memory child's accessors.
-- Whether a 20-word context block is enough: the stubs may also need to save callee-saved
-  registers, which can go on the native stack instead. Piece 2d decides.
+**`Cfg` for LNSym** (answered by the LNSym extension child, against `ascrivener/LNSym` at `ff95be4`):
+- **The error field is the only configuration.** `Cfg s := read_err s = .None`. Add
+  `Aligned (read_gpr 64 31#5 s) 4` (16-byte SP alignment) only if a template or stub uses SP as a
+  base register.
+- `stepi` is a no-op once an error is set. Every emitted instruction keeps the error unset exactly
+  when its encoding avoids its class's `Unimplemented`/`Illegal` branches. That is a syntactic side
+  condition on the encoder, proved once per encoding class. The only state-dependent check is SP
+  alignment.
+- **No PSTATE configuration is modelled.** There is no EL, endianness, SCTLR, MMU or alignment
+  fault. NZCV is data, not configuration. Memory is a flat map with no faults, so PVM checks must be
+  explicit, as designed.
+- **Fetch reads `s.program`**, LNSym's separate program map, so `CodeAt` is "`s.program` holds the
+  emitted words". The loader's assumption that the memory image equals `s.program` belongs to
+  `NativeCall` (H6, item 3 in §8).
+- **Register 31** is XZR or SP depending on the instruction, so `regMap` and the scratch registers
+  avoid it.
+
+**Done since review:**
+- §6.2 items 6 and 7 are proved: `Spec.Recomp.invocationResult_congr32` and
+  `Spec.Recomp.psi_agree32`.
+- The core obligations are shown satisfiable by a toy PVM-level target:
+  `RecompilerCore.Toy.toy_obligations`, applied in `toy_simulation` and `toy_psi`.
+
+**Still open:**
+- The exact `HostRefinesNative` form, which depends on the page-table memory child's accessors.
+- Whether a 20-word context block is enough. The stubs may also need to save callee-saved
+  registers; with SP-based saves, `Cfg` gains the alignment conjunct. Piece 2d decides.

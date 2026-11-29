@@ -1,4 +1,6 @@
 import Spec.JamPvm.Memory
+import Spec.JamPvm.ExecMem
+import Spec.Recomp.Step
 
 /-!
 # The memory-access exception for one access, page by page (recompiler, group 2b)
@@ -96,5 +98,181 @@ theorem memoryException_twoPage (μ : Memory) (w : Bool) (A n : Nat) (hn0 : 0 < 
       have hnone := find?_range_eq_none (fun k => !accessible μ w ((a + k) % 2 ^ 32)) (n := n)
         (fun j hj => by rw [hacc j hj]; split <;> simp only [h1', h2', Bool.not_true])
       rw [hnone]; simp
+
+/-! ## One access, and the gas-free step of a memory row -/
+
+/-- jam-lean's ε^μ (GP eq. (A.9)) for one access of `n` octets at raw index `A`, read
+    (`w = false`) or written (`w = true`): `none` (▸), `some none` (☇), `some (some p)` (F at p). -/
+def accessExc (μ : Memory) (w : Bool) (A n : Nat) : Option (Option Nat) :=
+  memoryException μ (if w then [] else Exec.indices A n) (if w then Exec.indices A n else [])
+
+/-- ε^μ of an access depends on the raw index only mod 2^32. -/
+theorem accessExc_mod (μ : Memory) (w : Bool) (A n : Nat) :
+    accessExc μ w A n = accessExc μ w (A % 2 ^ 32) n := by
+  unfold accessExc
+  rw [memoryException_range, memoryException_range]
+  have : ∀ k, (A + k) % 2 ^ 32 = (A % 2 ^ 32 + k) % 2 ^ 32 := fun k => by omega
+  simp only [this]
+
+/-- `accessExc` by the two pages (`memoryException_twoPage`). -/
+theorem accessExc_twoPage (μ : Memory) (w : Bool) (A n : Nat) (hn0 : 0 < n) (hn : n ≤ 4096) :
+    accessExc μ w A n =
+      if accessible μ w (A % 2 ^ 32) = false then exceptionAt (A % 2 ^ 32)
+      else if accessible μ w ((A % 2 ^ 32 + n - 1) % 2 ^ 32) = false then
+        exceptionAt (4096 * ((A % 2 ^ 32 + n - 1) % 2 ^ 32 / 4096))
+      else none :=
+  memoryException_twoPage μ w A n hn0 hn
+
+/-- **The gas-free step of a load row** (`P.exec` is `loadMut … k A n f`). -/
+theorem freeStep_load {P : Program} {i : Nat} {ω : Regs} {μ : Memory} {ins : Instr}
+    {k : RegIdx} {A n : Nat} {f : Nat → Nat} (hd : P.decode i = some ins)
+    (he : P.exec i ins ω μ = Spec.Pvm.loadMut P i ω μ k A n f) :
+    P.freeStep i ω μ = match accessExc μ false A n with
+      | none => (.cont, P.next i, ω.set k (UInt64.ofNat (f (Num.decodeLE (μ.readN A n)))), μ)
+      | some none => (.panic, i, ω, μ)
+      | some (some p) => (.fault (UInt64.ofNat p), i, ω, μ) := by
+  rw [freeStep_eq, hd, Option.getD_some, he]
+  unfold accessExc
+  simp only [Bool.false_eq_true, if_false]
+  rcases h : memoryException μ (Spec.Pvm.loadMut P i ω μ k A n f).reads
+    (Spec.Pvm.loadMut P i ω μ k A n f).writes with _ | _ | p <;>
+    simp only [Spec.Pvm.loadMut] at h <;> simp only [h, Spec.Pvm.finalState_none,
+      Spec.Pvm.finalState_panic, Spec.Pvm.finalState_fault, Spec.Pvm.loadMut]
+
+/-- **The gas-free step of a store row** (`P.exec` is `storeMut … A n v`). -/
+theorem freeStep_store {P : Program} {i : Nat} {ω : Regs} {μ : Memory} {ins : Instr}
+    {A n v : Nat} (hd : P.decode i = some ins)
+    (he : P.exec i ins ω μ = Spec.Pvm.storeMut P i ω μ A n v) :
+    P.freeStep i ω μ = match accessExc μ true A n with
+      | none => (.cont, P.next i, ω, μ.writeN A (Num.encodeLE n v))
+      | some none => (.panic, i, ω, μ)
+      | some (some p) => (.fault (UInt64.ofNat p), i, ω, μ) := by
+  rw [freeStep_eq, hd, Option.getD_some, he]
+  unfold accessExc
+  simp only [if_true]
+  rcases h : memoryException μ (Spec.Pvm.storeMut P i ω μ A n v).reads
+    (Spec.Pvm.storeMut P i ω μ A n v).writes with _ | _ | p <;>
+    simp only [Spec.Pvm.storeMut] at h <;> simp only [h, Spec.Pvm.finalState_none,
+      Spec.Pvm.finalState_panic, Spec.Pvm.finalState_fault, Spec.Pvm.storeMut]
+
+/-! ## The 30 memory rows as one access each -/
+
+/-- What a memory row does with the octets it touches: load into `dst` (sign-extended when
+    `signed`), or store register `src`, or store the immediate `v`. -/
+inductive AccKind where
+  | load (dst : RegIdx) (signed : Bool)
+  | storeReg (src : RegIdx)
+  | storeImm (v : UInt64)
+
+/-- One access: raw index `φ_base + off` (`off` alone when there is no base), `n` octets. -/
+structure Acc where
+  base : Option RegIdx
+  off : UInt64
+  n : Nat
+  kind : AccKind
+
+/-- The raw index of the access in registers `ω`. -/
+def Acc.addr (acc : Acc) (ω : Regs) : Nat :=
+  (match acc.base with | some b => (ω.get b).toNat | none => 0) + acc.off.toNat
+
+/-- Whether the access writes. -/
+def Acc.w (acc : Acc) : Bool :=
+  match acc.kind with | .load _ _ => false | _ => true
+
+/-- The access of each of jam-lean's 30 memory rows (§A.5.4, §A.5.6, §A.5.7, §A.5.10). -/
+def accOf : Instr → Option Acc
+  | .twoImm op x y => some ⟨none, x, op.width, .storeImm y⟩
+  | .regImm op a x => match op with
+    | .loadU8 => some ⟨none, x, 1, .load a false⟩
+    | .loadI8 => some ⟨none, x, 1, .load a true⟩
+    | .loadU16 => some ⟨none, x, 2, .load a false⟩
+    | .loadI16 => some ⟨none, x, 2, .load a true⟩
+    | .loadU32 => some ⟨none, x, 4, .load a false⟩
+    | .loadI32 => some ⟨none, x, 4, .load a true⟩
+    | .loadU64 => some ⟨none, x, 8, .load a false⟩
+    | .storeU8 => some ⟨none, x, 1, .storeReg a⟩
+    | .storeU16 => some ⟨none, x, 2, .storeReg a⟩
+    | .storeU32 => some ⟨none, x, 4, .storeReg a⟩
+    | .storeU64 => some ⟨none, x, 8, .storeReg a⟩
+    | _ => none
+  | .regTwoImm op a x y => some ⟨some a, x, op.width, .storeImm y⟩
+  | .twoRegImm op a b x => match op with
+    | .storeIndU8 => some ⟨some b, x, 1, .storeReg a⟩
+    | .storeIndU16 => some ⟨some b, x, 2, .storeReg a⟩
+    | .storeIndU32 => some ⟨some b, x, 4, .storeReg a⟩
+    | .storeIndU64 => some ⟨some b, x, 8, .storeReg a⟩
+    | .loadIndU8 => some ⟨some b, x, 1, .load a false⟩
+    | .loadIndI8 => some ⟨some b, x, 1, .load a true⟩
+    | .loadIndU16 => some ⟨some b, x, 2, .load a false⟩
+    | .loadIndI16 => some ⟨some b, x, 2, .load a true⟩
+    | .loadIndU32 => some ⟨some b, x, 4, .load a false⟩
+    | .loadIndI32 => some ⟨some b, x, 4, .load a true⟩
+    | .loadIndU64 => some ⟨some b, x, 8, .load a false⟩
+    | _ => none
+  | _ => none
+
+/-- `accOf` describes exactly jam-lean's memory rows. -/
+theorem accOf_isSome (ins : Instr) : (accOf ins).isSome = Spec.Pvm.isMemRow ins := by
+  cases ins <;> (try rfl) <;>
+    first
+    | (rename_i op _ _; cases op <;> rfl)
+    | (rename_i op _ _ _; cases op <;> rfl)
+
+theorem twoImm_width (op : TwoImmOp) :
+    op.width = 1 ∨ op.width = 2 ∨ op.width = 4 ∨ op.width = 8 := by cases op <;> decide
+
+theorem regTwoImm_width (op : RegTwoImmOp) :
+    op.width = 1 ∨ op.width = 2 ∨ op.width = 4 ∨ op.width = 8 := by cases op <;> decide
+
+/-- Every access is of 1, 2, 4 or 8 octets. -/
+theorem accOf_n {ins : Instr} {acc : Acc} (h : accOf ins = some acc) :
+    acc.n = 1 ∨ acc.n = 2 ∨ acc.n = 4 ∨ acc.n = 8 := by
+  unfold accOf at h
+  split at h <;> (try split at h) <;> simp only [Option.some.injEq, reduceCtorEq] at h <;>
+    subst h <;>
+    first
+    | (left; rfl) | (right; left; rfl) | (right; right; left; rfl) | (right; right; right; rfl)
+    | exact twoImm_width _ | exact regTwoImm_width _
+
+/-- **Each memory row is its access**: `P.exec` is `loadMut` or `storeMut` at `acc.addr ω`. -/
+theorem exec_of_accOf (P : Program) (i : Nat) (ω : Regs) (μ : Memory) {ins : Instr} {acc : Acc}
+    (h : accOf ins = some acc) :
+    P.exec i ins ω μ = match acc.kind with
+      | .load d sg => Spec.Pvm.loadMut P i ω μ d (acc.addr ω) acc.n
+          (if sg then Num.sext acc.n else id)
+      | .storeReg a => Spec.Pvm.storeMut P i ω μ (acc.addr ω) acc.n (ω.get a).toNat
+      | .storeImm v => Spec.Pvm.storeMut P i ω μ (acc.addr ω) acc.n v.toNat := by
+  unfold accOf at h
+  split at h <;> (try split at h) <;> simp only [Option.some.injEq, reduceCtorEq] at h <;>
+    subst h <;>
+    simp only [Acc.addr, Nat.zero_add, Bool.false_eq_true, if_false, if_true,
+      Spec.Pvm.exec_twoImm, Spec.Pvm.exec_regTwoImm,
+      Spec.Pvm.exec_loadU8, Spec.Pvm.exec_loadI8, Spec.Pvm.exec_loadU16, Spec.Pvm.exec_loadI16,
+      Spec.Pvm.exec_loadU32, Spec.Pvm.exec_loadI32, Spec.Pvm.exec_loadU64,
+      Spec.Pvm.exec_storeU8, Spec.Pvm.exec_storeU16, Spec.Pvm.exec_storeU32, Spec.Pvm.exec_storeU64,
+      Spec.Pvm.exec_storeIndU8, Spec.Pvm.exec_storeIndU16, Spec.Pvm.exec_storeIndU32,
+      Spec.Pvm.exec_storeIndU64, Spec.Pvm.exec_loadIndU8, Spec.Pvm.exec_loadIndI8,
+      Spec.Pvm.exec_loadIndU16, Spec.Pvm.exec_loadIndI16, Spec.Pvm.exec_loadIndU32,
+      Spec.Pvm.exec_loadIndI32, Spec.Pvm.exec_loadIndU64]
+
+/-- The registers and memory after the access completes. -/
+def Acc.post (acc : Acc) (ω : Regs) (μ : Memory) : Regs × Memory :=
+  match acc.kind with
+  | .load d sg => (ω.set d (UInt64.ofNat ((if sg then Num.sext acc.n else id)
+      (Num.decodeLE (μ.readN (acc.addr ω) acc.n)))), μ)
+  | .storeReg a => (ω, μ.writeN (acc.addr ω) (Num.encodeLE acc.n (ω.get a).toNat))
+  | .storeImm v => (ω, μ.writeN (acc.addr ω) (Num.encodeLE acc.n v.toNat))
+
+/-- **The gas-free step of any memory row**, by ε^μ of its access. -/
+theorem freeStep_of_accOf {P : Program} {i : Nat} {ω : Regs} {μ : Memory} {ins : Instr}
+    {acc : Acc} (hd : P.decode i = some ins) (h : accOf ins = some acc) :
+    P.freeStep i ω μ = match accessExc μ acc.w (acc.addr ω) acc.n with
+      | none => (.cont, P.next i, (acc.post ω μ).1, (acc.post ω μ).2)
+      | some none => (.panic, i, ω, μ)
+      | some (some p) => (.fault (UInt64.ofNat p), i, ω, μ) := by
+  have he := exec_of_accOf P i ω μ h
+  unfold Acc.post Acc.w
+  split at he <;> rename_i hk <;> simp only [hk] <;>
+    first | rw [freeStep_load hd he] | rw [freeStep_store hd he]
 
 end Spec.Recomp
