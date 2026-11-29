@@ -14,6 +14,10 @@ LNSym is Adam's fork (`ascrivener/LNSym`, branch `pvm-recompiler`), pinned by co
 require lnsym from git
   "https://github.com/ascrivener/LNSym" @ "8145a38cef88855d4392ccdc038eef3808d62418"
 
+-- The main package: `Spec` (jam-lean characterisations, incl. `Spec/Recomp/*`) and, once the core
+-- child lands it, the core interface in `Recomp/Core`.
+require «jam-rs-verified» from "../lean"
+
 -- The frozen core interface. TEMPORARY: the reviewed spike, until the core child moves it into
 -- `lean/Recomp/Core/` (decision D6); this `require` then points at that.
 require «recompiler-core» from "../lean/Spike/RecompilerCore"
