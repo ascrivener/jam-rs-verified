@@ -359,7 +359,10 @@ def psiH_native_correct T hostLoop HostRefinesNative C : Prop :=
   accessors. `HostRefinesNative` (the native-memory analogue of `Bridge.Pvm.HostRefines`) is
   stated over those accessors. Its exact form belongs to the runtime child together with the
   page-table memory child (§6, piece 4).
-- **Ψ_M** follows as today's `psi_m_spec` does: Y, then Ψ_H, then R. The runtime child builds the
+- **No congruence assumption.** Neither Ψ nor the handler needs to respect `Equiv32`, because the
+  proof carries jam-lean's exact memory through `MemRel` (§6.2, after item 7).
+- **Ψ_M** follows as today's `psi_m_spec` does: Y, then Ψ_H, then R. R needs
+  `invocationResult_congr32` (§6.2 item 6). The runtime child builds the
   initial region and page table from `standardInit`'s output.
 
 ### 3.6 What these statements do not prove
@@ -467,6 +470,38 @@ them), and `memory.rs`'s sorted-map representation (native memory is flat).
    `accessible_of_page`.
 5. **`Equiv32` facts**: `Equiv32` is an equivalence; `Memory.Equiv → Equiv32`; and `MemRel`
    determines μ up to `Equiv32`. These are bridge-level, not jam-lean.
+6. **`invocationResult_congr32`** (needed for Ψ_M). If μ ≈₃₂ ν (and the other fields are equal),
+   R gives the same (u, output, x). **Provable from jam-lean's definitions:**
+   - `rangeReadable` asks `readable` only when a + n ≤ 2^32, so only about pages below 2^20;
+   - `readN` goes through `read`, which `Equiv32` fixes.
+7. **`psi_congr32`** (optional; see below). If μ ≈₃₂ ν, then Ψ from μ and from ν gives the same
+   ε, ı, ϱ, ϱ̃ and φ, and final memories that are ≈₃₂. **Provable from jam-lean's definitions** by
+   induction on `runMeasure`, using `psi_eq` and `step_eq`:
+   - `Program.exec` touches μ only through `Memory.read`, `readN`, `write` and `writeN` (it never
+     calls `setPages`);
+   - `write` preserves ≈₃₂: pages are unchanged and reads agree pointwise;
+   - `memoryException` asks `readable`/`writable` only at `i mod 2^32`, i.e. pages below 2^20.
+
+**Do Ψ_H and Ψ_M need Ψ and the host functions to respect `Equiv32`?** Ψ_H does not. Ψ_M needs
+only R (item 6). The reason is that `MemRel` is a *relation*, not an abstraction function, so the
+host-loop proof always carries jam-lean's exact memory:
+- **The induction invariant** of the host-loop proof is "the native state is `MemRel`-related to
+  the exact μₖ of jam-lean's Ψ*_H".
+- **A native call.** `CallSimulation` relates the exit state to Ψ's exact result memory, not to a
+  memory equivalent to it.
+- **A handler call.** `HostRefinesNative f` is stated relationally: if the native region
+  represents μ, the native handler leaves it representing `(f h g φ μ x).mem`. It is applied to
+  jam-lean's exact μ, so no congruence of f is used.
+- **Where ≈₃₂ appears.** Only where the Rust reads a final memory *value* out of the native region.
+  There, determinacy (`MemRel` determines μ up to ≈₃₂) gives `Equiv32 r.mem q.mem`.
+- **Ψ_M.** R is computed by Rust reading the native region, so it needs item 6: R depends on μ only
+  up to ≈₃₂.
+
+A congruence of the host functions themselves (f respects ≈₃₂) is therefore **not** needed. It
+would be a new hypothesis on the handler parameter, not provable for an arbitrary `HostFn`, and
+this formulation avoids it. Item 7 is not on the main path. It is listed because it is cheap, and
+a later Ψ_M or accumulate composition that passes a memory *value* between invocations would
+need it.
 
 ---
 
@@ -505,6 +540,10 @@ Each piece owns its files; no two pieces edit the same file. Interfaces are the 
 ## 8. Decisions needed
 
 For @parent. Items D1, D2, D3 and D5 change what is claimed or assumed, so they go to Adam.
+
+**Status (2026-11-29).** @parent accepted D4, D6 (a separate `lean-isa/` package depending on the
+LNSym fork `ascrivener/LNSym`) and D7. D1, D2, D3 and D5 are with Adam, and @parent recommends
+accepting them. On D1, the Equiv32 congruence lemmas that composition needs are §6.2 items 6 and 7.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
