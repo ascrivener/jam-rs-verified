@@ -367,4 +367,67 @@ theorem insert_capped_raw (out : alloc.vec.Vec jam_codec.Ticket) (t : jam_codec.
   refine ⟨?_, by rw [hr]; simp⟩
   rw [hr, ins_eq_take_drop, ← hp, List.map_take, List.map_append, List.map_take, List.map_cons, List.map_drop]
 
+/-- One insertion step keeps "the first `cap` of the sorted suffix". -/
+theorem step_sorted (T : JAM.Ticket) (rest : List JAM.Ticket) (cap : Nat) (out : List JAM.Ticket)
+    (h : out = (rest.mergeSort tle).take cap) :
+    (ins T out).take cap = ((T :: rest).mergeSort tle).take cap := by
+  rw [h, take_ins_take, mergeSort_cons_ins]
+
+theorem accumulate_loop0_spec (base : Slice jam_codec.Ticket) (cap : Usize)
+    (out : alloc.vec.Vec jam_codec.Ticket) (i : Usize) (hi : i.val ≤ base.val.length)
+    (hout : out.val.map ticket = (((base.val.drop i.val).map ticket).mergeSort tle).take cap.val)
+    (hlen : out.val.length ≤ cap.val) :
+    accumulate_loop0 base cap out i ⦃ r =>
+      r.val.map ticket = ((base.val.map ticket).mergeSort tle).take cap.val ∧ r.val.length ≤ cap.val ⦄ := by
+  unfold accumulate_loop0
+  split
+  · rename_i hpos
+    step as ⟨i1, hi1⟩
+    step as ⟨t, ht⟩
+    step with insert_capped_spec out t cap hlen as ⟨o, ho, hol⟩
+    apply accumulate_loop0_spec base cap o i1 (by scalar_tac) _ hol
+    rw [ho, step_sorted _ _ _ _ hout, ← List.map_cons, ht,
+      List.drop_eq_getElem_cons (l := base.val) (i := i1.val) (by scalar_tac),
+      show i1.val + 1 = i.val by scalar_tac]
+  · simp only [WP.spec_ok]
+    have : i.val = 0 := by scalar_tac
+    rw [this, List.drop_zero] at hout
+    exact ⟨hout, hlen⟩
+termination_by i.val
+decreasing_by scalar_decr_tac
+
+theorem accumulate_loop1_spec (new base : Slice jam_codec.Ticket) (cap : Usize)
+    (out : alloc.vec.Vec jam_codec.Ticket) (j : Usize) (hj : j.val ≤ new.val.length)
+    (hout : out.val.map ticket = ((((new.val.drop j.val) ++ base.val).map ticket).mergeSort tle).take cap.val)
+    (hlen : out.val.length ≤ cap.val) :
+    accumulate_loop1 new cap out j ⦃ r =>
+      r.val.map ticket = (((new.val ++ base.val).map ticket).mergeSort tle).take cap.val ⦄ := by
+  unfold accumulate_loop1
+  split
+  · rename_i hpos
+    step as ⟨j1, hj1⟩
+    step as ⟨t, ht⟩
+    step with insert_capped_spec out t cap hlen as ⟨o, ho, hol⟩
+    apply accumulate_loop1_spec new base cap o j1 (by scalar_tac) _ hol
+    rw [ho, step_sorted _ _ _ _ hout, ← List.map_cons, ht, ← List.cons_append,
+      List.drop_eq_getElem_cons (l := new.val) (i := j1.val) (by scalar_tac),
+      show j1.val + 1 = j.val by scalar_tac]
+  · simp only [WP.spec_ok]
+    have : j.val = 0 := by scalar_tac
+    rw [this, List.drop_zero] at hout
+    exact hout
+termination_by j.val
+decreasing_by scalar_decr_tac
+
+/-- $\gamma'_A$: the first `cap` of `new ++ base` sorted stably by identifier. -/
+@[step] theorem accumulate_spec (new base : Slice jam_codec.Ticket) (cap : Usize) :
+    accumulate new base cap ⦃ r =>
+      r.val.map ticket = (((new.val ++ base.val).map ticket).mergeSort tle).take cap.val ⦄ := by
+  unfold accumulate
+  step with accumulate_loop0_spec base cap (alloc.vec.Vec.new _) base.len (by simp)
+    (by simp) (by simp) as ⟨o, ho, hol⟩
+  step with accumulate_loop1_spec new base cap o new.len (by simp)
+    (by rw [ho]; simp) hol as ⟨r, hr⟩
+  exact hr
+
 end Refines.JamSafrole
