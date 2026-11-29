@@ -81,9 +81,9 @@ def resolveC (P : PVM.Program) (i : Nat) (ins : PVM.Instr) : Option (PVM.Status 
     2. a static target that continues is not the panic stub (the template decides "always
        panic" by comparing `target` with the panic stub);
     3. `fallthrough` is resolved like `jump` (its `target` field);
-    4. the djump table is the one for 𝐣;
-    5. long branches reach: the code is below 2^32 − 2^12 bytes (the encoder's `jump_long` is
-       ±4 GiB). -/
+    4. the djump table is the one for 𝐣.
+    Items 1 (for `entryL i`, `contAddr`, `target`), 2 and 4 move into `CtxFor` (approved C-a, C-b,
+    C-d); the stub addresses stay here, discharged from the concrete stub offsets. -/
 def ControlCtxOK (L : Layout) (panicStub exitStub : BitVec 64) (P : PVM.Program) (i : Nat)
     (c : Ctx) : Prop :=
   InCode L (L.entryL i) ∧ InCode L panicStub ∧ InCode L exitStub ∧
@@ -91,8 +91,7 @@ def ControlCtxOK (L : Layout) (panicStub exitStub : BitVec 64) (P : PVM.Program)
   (∀ r, resolveC P i c.ins = some r →
     InCode L c.target ∧ (r.1 = .cont → c.target ≠ panicStub) ∧
     c.target = if r.1 = .cont then L.entryC r.2 else panicStub) ∧
-  DjumpTableFor L panicStub P ∧
-  L.code.length + 2 ^ 12 ≤ 2 ^ 32
+  DjumpTableFor L panicStub P
 
 /-! ## Instructions (LNSym's decoded form) -/
 
@@ -122,37 +121,36 @@ def orrShift (shift : BitVec 2) (d m : BitVec 5) (k : BitVec 6) : ArmInst :=
 def ldrXReg (t n m : BitVec 5) : ArmInst :=
   .LDST (.Reg_reg_offset (Reg_reg_offset_cls.mk 3#2 0b111#3 0#1 0#2 1#2 1#1 m 0b011#3 0#1 0b10#2 n t))
 
-/-- `ADRP Xd, #(pages)`. -/
-def adrp (d : BitVec 5) (pages : BitVec 21) : ArmInst :=
-  .DPI (.PC_rel_addressing
-    { op := 1#1, immlo := pages.extractLsb' 0 2, immhi := pages.extractLsb' 2 19, Rd := d })
-
 /-- `BR Xn`. -/
 def brReg (n : BitVec 5) : ArmInst :=
   .BR (.Uncond_branch_reg { opc := 0b0000#4, op2 := 0b11111#5, op3 := 0#6, Rn := n, op4 := 0#5 })
 
+/-- `ADR Xd, #0`: `Xd := pc`. -/
+def adr0 (d : BitVec 5) : ArmInst :=
+  .DPI (.PC_rel_addressing { op := 0#1, immlo := 0#2, immhi := 0#19, Rd := d })
+
 /-- The `B.cond` field for a byte offset. -/
 def condField (δ : BitVec 64) : BitVec 19 := δ.extractLsb' 2 19
 
-/-- The encoder's `jump_long here t`: `ADRP X16, page(t) ; ADD X16, X16, #(t mod 4096) ; BR X16`. -/
-def jumpLong (here t : BitVec 64) : List ArmInst :=
-  [adrp (X 16) (((t >>> 12) - (here >>> 12)).extractLsb' 0 21),
-   addImm (X 16) (X 16) (t.extractLsb' 0 12), brReg (X 16)]
+/-- The far jump (approved C-e): `ADR X16, #0 ; movConst X17, (t − here) ; ADD X16, X16, X17 ;
+    BR X16`. Any distance; the bytes depend only on the offset. -/
+def jumpFar (here t : BitVec 64) : List ArmInst :=
+  [adr0 (X 16)] ++ movConst (X 17) (t - here) ++ [addReg (X 16) (X 16) (X 17), brReg (X 16)]
 
 /-- An unconditional jump from `here` to `t` (decision D7): `B` when the code is near (≤ 1 MiB),
-    else the long form. Fixed length per `near`. -/
+    else the far form. Fixed length per `near`. -/
 def jumpTo (near : Bool) (here t : BitVec 64) : List ArmInst :=
-  if near then [bImm (bField (t - here))] else jumpLong here t
+  if near then [bImm (bField (t - here))] else jumpFar here t
 
 /-- The negation of a condition code (flip bit 0). -/
 def negCond (cond : BitVec 4) : BitVec 4 := cond ^^^ 1#4
 
 /-- A two-way branch from `here`: to `t` if `cond`, else to `e`. Near: `B.cond t ; B e`. Far:
-    `B.!cond +16 ; jump_long t ; jump_long e`. -/
+    `B.!cond +32 ; jumpFar t ; jumpFar e`. -/
 def branch2 (near : Bool) (here : BitVec 64) (cond : BitVec 4) (t e : BitVec 64) : List ArmInst :=
   if near then [bCond cond (condField (t - here)), bImm (bField (e - (here + 4#64)))]
-  else [bCond (negCond cond) (BitVec.ofNat 19 4)] ++ jumpLong (here + 4#64) t ++
-    jumpLong (here + 16#64) e
+  else [bCond (negCond cond) (BitVec.ofNat 19 8)] ++ jumpFar (here + 4#64) t ++
+    jumpFar (here + 32#64) e
 
 /-! ## The templates -/
 

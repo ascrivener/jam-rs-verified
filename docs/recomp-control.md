@@ -1,6 +1,6 @@
 # Recompiler group 2c: control-flow templates
 
-Status: **statements for review; nothing proved**. Written 2026-11-29.
+Status: **statements approved by @parent (2026-11-29); C-a…C-g approved as recommended**; step lemmas proved, template proofs in progress. Written 2026-11-29.
 
 Inputs: [recompiler-core.md](recompiler-core.md) (§2.4, §2.6, §2.7, §8), [jam-pvm.md](jam-pvm.md),
 `lean/Recomp/Core/*` (with #74), 2a's `lean-isa/RecompArm64/{Target,Step,Insts}.lean`, the encoder's
@@ -31,8 +31,9 @@ that resolves to ☇ must panic on both arms, not only the taken one.
 
 ## 2. Templates (`emitControl`)
 
-Branch forms by decision D7, `near` ⇔ code ≤ 1 MiB. Near: `B`, `B.cond`. Far: the encoder's
-`jump_long` (`ADRP X16 ; ADD X16, X16, #lo12 ; BR X16`), and `B.!cond +16` over it. Every length
+Branch forms by decision D7, `near` ⇔ code ≤ 1 MiB. Near: `B`, `B.cond`. Far (approved C-e):
+`ADR X16, #0 ; movConst X17, (t − here) ; ADD X16, X16, X17 ; BR X16`, any distance, bytes
+independent of the code base; `B.!cond +32` over it. Every length
 depends only on the row and `near`.
 
 | Row | Code |
@@ -95,7 +96,7 @@ conclusion is the core's `InstrPost`, unchanged.
 **What it does not prove**: anything about the stubs themselves (2d); that the djump table in
 memory is the right one (the compiler's `LayoutSpec` and the loader); timing.
 
-## 5. Discrepancies and requests (for @parent)
+## 5. Discrepancies and requests (all approved 2026-11-29; applied by the compiler child's interface PR)
 
 The frozen `TemplateOK` does not give the control templates enough to be provable. Each item below
 is a fact about the compiler's layout, collected in `ControlCtxOK`.
