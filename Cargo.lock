@@ -52,11 +52,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-bandersnatch"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-codec"
 version = "0.0.0"
 
 [[package]]
 name = "jam-collections"
+version = "0.0.0"
+
+[[package]]
+name = "jam-crypto-field"
 version = "0.0.0"
 
 [[package]]
