@@ -1090,3 +1090,79 @@ mod exec_reg {
         }
     }
 }
+
+mod step {
+    use crate::control::block_start_of;
+    use crate::exec::{step, Status};
+    use crate::gas::block_cost;
+    use crate::memory::{Access, Memory};
+    use crate::program::{Program, Regs};
+
+    // 0 fallthrough (T), 1 move_reg φ2 ← φ1, 3 trap (T), 4 fallthrough (T).
+    const CODE: [u8; 5] = [1, 100, 0x12, 0, 1];
+    const MASK: [bool; 5] = [true, true, false, true, true];
+
+    fn p() -> Program<'static> {
+        Program { code: &CODE, mask: &MASK, jump_table: &[] }
+    }
+
+    fn regs() -> Regs {
+        let mut r = [0u64; 13];
+        r[1] = 7;
+        r
+    }
+
+    #[test]
+    fn charged_runs_without_charging() {
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.1, out.2, out.3), (3, 50, true)); // not a terminator: still charged
+        assert_eq!(r[2], 7);
+    }
+
+    #[test]
+    fn terminator_clears_charged_on_cont_only() {
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 0, 50, true, &mut r, &mut m); // fallthrough to 1 ∈ ϖ
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.1, out.3), (1, false));
+        let out = step(p(), 3, 50, true, &mut r, &mut m); // trap: ☇ keeps the flag
+        assert!(out.0 == Status::Panic);
+        assert_eq!((out.1, out.3), (4, true));
+    }
+
+    #[test]
+    fn charging_and_out_of_gas() {
+        let cost = block_cost(&p(), block_start_of(p(), 1));
+        assert!(cost >= 1);
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, cost, false, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!((out.2, out.3), (0, true));
+        assert_eq!(r[2], 7);
+        // One short: ∞ at ı, nothing executed, flag stays clear.
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p(), 1, cost - 1, false, &mut r, &mut m);
+        assert!(out.0 == Status::Oog);
+        assert_eq!((out.1, out.2, out.3), (1, cost - 1, false));
+        assert_eq!(r, regs());
+    }
+
+    #[test]
+    fn memory_row_goes_through_exec_mem() {
+        // store_imm_u8 [2^17] ← 42 (an address at or above 2^16, so an inaccessible page faults).
+        let code = [30u8, 0x03, 0x00, 0x00, 0x02, 0x2a];
+        let mask = [true, false, false, false, false, false];
+        let p = Program { code: &code, mask: &mask, jump_table: &[] };
+        let (mut r, mut m) = (regs(), Memory::empty());
+        let out = step(p, 0, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Fault(1 << 17)); // page 32 inaccessible
+        assert_eq!(out.1, 0);
+        m.set_page(32, Access::Write);
+        let out = step(p, 0, 50, true, &mut r, &mut m);
+        assert!(out.0 == Status::Cont);
+        assert_eq!(out.1, 6);
+        assert_eq!(m.read(1 << 17), 42);
+    }
+}
