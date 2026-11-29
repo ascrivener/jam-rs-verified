@@ -619,11 +619,13 @@ pub fn priv_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()>
         for _ in 0..below(rng, 3) {
             always.insert(below(rng, 4) as u32, rng.spread());
         }
+        // designate's keys are placed in a quarter of its cases, over three present pages
+        let keys_placed = f == "designate" && below(rng, 4) == 0;
         let mut pages = Vec::new();
         let mut page_strs = Vec::new();
         for pg in 0..3u32 {
             let perm = match below(rng, 6) {
-                0 => continue,
+                0 if !keys_placed => continue,
                 1 => Perm::Read,
                 _ => Perm::Write,
             };
@@ -720,12 +722,26 @@ pub fn priv_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()>
                 let z = match below(rng, 4) {
                     0 => below(rng, 10),
                     1 => rng.spread(),
-                    _ => 3 * (below(rng, cores as u64) + 2),
+                    _ => 3 * (below(rng, (cores.max(2) - 1) as u64) + 2),
                 };
                 regs[8] = z;
-                if below(rng, 5) != 0 && z <= 9 {
-                    let b: Vec<u8> = (0..336 * z).map(|_| (rng.next() >> 56) as u8).collect();
-                    regs[7] = put(&mut m, rng, &b);
+                if keys_placed && z <= 9 {
+                    // Pages start zeroed; each memory write costs a page rebuild in the generated
+                    // Lean, so each key gets 4 random octets at a random offset and is zero elsewhere.
+                    let len = 336 * z as u32;
+                    let at = match below(rng, 5) {
+                        0 => BASE + below(rng, 3 * 4096) as u32,
+                        _ => BASE + below(rng, (3 * 4096 - len) as u64) as u32,
+                    };
+                    for key in 0..z as u32 {
+                        let o = at.wrapping_add(336 * key + below(rng, 333) as u32);
+                        let seg: Vec<u8> = (0..4).map(|_| (rng.next() >> 56) as u8).collect();
+                        for (j, &b) in seg.iter().enumerate() {
+                            m.write(o.wrapping_add(j as u32), b);
+                        }
+                        blobs.push(format!("{o}@{}", hex(&seg)));
+                    }
+                    regs[7] = at as u64;
                 }
             }
         }
