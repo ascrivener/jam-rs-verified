@@ -67,6 +67,9 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::exec::run` | `PVM.psi` over a parsed program with 𝔳_blob | `Refines.JamPvm.run_spec` |
 | `jam_pvm::exec::step` | `PVM.Program.step` (Ψ₁, GP eqs. (A.7)–(A.10)) | `Refines.JamPvm.step_spec` |
 | (jam-lean only) | a Ψ₁ step ending in neither ▸, ∎ nor ☇ keeps φ, μ | `Spec.Pvm.step_exit_frame` |
+| `jam_pvm::exec::psi` from `Memory::empty()` | `PVM.psi … PVM.Memory.empty` (non-vacuity of `psi_spec`: only `h64` remains) | `Refines.JamPvm.psi_empty` |
+| `jam_pvm::exec::psi` from `standard_init`'s output | `PVM.standardInit` returns the bridged state, and `PVM.psi` from it (`psi_spec` with `MemInv` supplied by `standard_init_spec`: only `h64` remains) | `Refines.JamPvm.psi_standard_init` |
+| (jam-lean only) | every memory row reads or writes something, in every state (the converse of `exec_nonmem_frame`) | `Spec.Pvm.exec_mem_touches` |
 | `jam_pvm::exec::exec_reg` | `PVM.Program.exec` on every row with `isMemRow = false` (status via `statusOf`, pc, registers via `regsOf`, for every μ) | `Refines.JamPvm.exec_reg_spec` |
 | `jam_pvm::exec::reg_imm_branch_cond`, `two_reg_branch_cond` | `PVM.Exec.regImmBranchCond`, `twoRegBranchCond` | `Refines.JamPvm.reg_imm_branch_cond_spec`, `two_reg_branch_cond_spec` |
 | (jam-lean only) | non-memory rows leave μ unchanged, $\mathbf{r} = \mathbf{w} = []$ | `Spec.Pvm.exec_nonmem_frame`, `memoryException_nil` |
@@ -207,6 +210,12 @@ unreachable and covered only by the proofs:
   - no host call;
   - a blob that does not parse;
   - a blob that fails $\mathfrak{v}_{\text{blob}}$.
+- **Mutation testing** (session run, 2026-11-29). cargo-mutants' operators on `psi_h.rs` and `gas_charge.rs` were applied by hand and checked with `cargo test`, plus 17 extra hand mutants (24 in all). The 5 survivors were all test gaps that `psi_h_star_spec` already rules out, since it fixes the exit reason, index, gas and charged flag. Each now has a test that only it fails:
+  - a handler's ☇ or ∞ returns the gas from before the call (`handler_stop_returns_handler_gas`);
+  - re-entry at $\imath' + 1$ instead of `next` (`continue_reenters_after_the_immediate`);
+  - the unparsable and invalid-blob fallbacks returning the entry index and charged flag instead of Ψ's $(☇, 0, \cdot, \bot)$ (`fallback_resets_index_and_charged`).
+
+  `charge_gas` has no survivors. Its `>=` mutants (`<`, `>`, `==`), `-` mutants (`+`, `/`), the charged-flag mutants and `block_start_of(i)` → `i` all fail the gas oracle tests. Mutants that replace a whole function body are unviable, since `Status` and `HostStatus` have no `Default`.
 
 **Hypotheses.**
 

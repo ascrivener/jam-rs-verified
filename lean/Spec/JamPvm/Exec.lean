@@ -286,4 +286,16 @@ theorem step_measure_lt (p : ByteArray) (gas : UInt64) (ch : Bool) (hP : deblob 
 theorem deblob_lt {p : ByteArray} {P : Program} (h : deblob p i = some P) : i < P.code.size :=
   (PVM.deblob_some h).2
 
+/-- The converse of `exec_nonmem_frame`: on every memory row, for every state, the regular execution
+    reads or writes at least one index. So `isMemRow` is exactly the set of rows with a nonempty
+    $\mathbf{r}$ or $\mathbf{w}$, and `exec_reg_spec`'s hypothesis `hm` excludes no row that leaves memory alone. -/
+theorem exec_mem_touches (ins : Instr) (h : isMemRow ins = true) :
+    (P.exec i ins ω μ).reads ≠ [] ∨ (P.exec i ins ω μ).writes ≠ [] := by
+  cases ins with
+  | twoImm o x y => cases o <;> simp [Program.exec, Exec.indices, TwoImmOp.width]
+  | regImm o a x => cases o <;> simp_all [isMemRow, Program.exec, Exec.indices]
+  | regTwoImm o a x y => cases o <;> simp [Program.exec, Exec.indices, RegTwoImmOp.width]
+  | twoRegImm o a b x => cases o <;> simp_all [isMemRow, Program.exec, Exec.indices]
+  | _ => simp [isMemRow] at h
+
 end Spec.Pvm

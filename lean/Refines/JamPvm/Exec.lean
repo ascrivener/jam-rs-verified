@@ -18,7 +18,8 @@ open jam_pvm Bridge.Pvm Refines.JamPvmAlu
 
 theorem regsOf_get (regs : Std.Array U64 13#usize) (k : instr.Reg) :
     ((regsOf regs).get (reg k)).toNat = (regs.val[(reg k).val]'(by simp)).val := by
-  simp [regsOf, PVM.Regs.get]
+  rw [Spec.Pvm.regs_get_eq]
+  simp [regsOf]
 
 /-- $\varphi_k$. -/
 theorem regs_get_spec (regs : Std.Array U64 13#usize) (k : instr.Reg) :
@@ -497,5 +498,31 @@ theorem psi_spec (p : Slice U8) (i : Usize) (gas : U64) (charged : Bool)
       have : (programOf prog).vBlob = false := by rw [← hvb]; simpa using hvb1
       simp only [this, Bool.false_and, Bool.false_eq_true, ite_false, WP.spec_ok]
       refine ⟨hinv, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [statusOf]
+
+/-! ## Non-vacuity: Ψ from the empty memory -/
+
+/-- `psi_spec` applied to the empty memory (`Memory::empty()`, which establishes `MemInv` by
+    `empty_spec`): for every blob, index, gas, flag and registers, `psi` from the empty memory returns
+    jam-lean's Ψ from `PVM.Memory.empty`. The only remaining hypothesis is `h64`. -/
+theorem psi_empty (p : Slice U8) (i : Usize) (gas : U64) (charged : Bool)
+    (regs : Std.Array U64 13#usize) (h64 : 2 ^ 32 < Usize.max) :
+    (do let mem ← memory.Memory.empty; exec.psi p i gas charged regs mem) ⦃ r =>
+      MemInv r.2.2 ∧
+      statusOf r.1.1 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        PVM.Memory.empty).status ∧
+      r.1.2.1.val = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        PVM.Memory.empty).pc ∧
+      r.1.2.2.1.val = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        PVM.Memory.empty).gas.toNat ∧
+      r.1.2.2.2 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        PVM.Memory.empty).charged ∧
+      regsOf r.2.1 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        PVM.Memory.empty).regs ∧
+      memoryOf r.2.2 = (PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        PVM.Memory.empty).mem ⦄ := by
+  step with empty_spec as ⟨mem, hinv, hm⟩
+  have := psi_spec p i gas charged regs mem h64 hinv
+  rw [hm] at this
+  exact this
 
 end Refines.JamPvm

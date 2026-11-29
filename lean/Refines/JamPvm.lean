@@ -13,6 +13,7 @@ import Refines.JamPvm.GasSim
 import Refines.JamPvm.GasCharge
 import Refines.JamPvm.PsiBounds
 import Refines.JamPvm.ExecMem
+import Refines.JamPvm.InitPsi
 import Refines.JamPvm.PsiH
 import Refines.JamPvm.PsiM
 
