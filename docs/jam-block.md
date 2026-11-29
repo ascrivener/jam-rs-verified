@@ -21,9 +21,10 @@ hash hypothesis.
 **Hypotheses.**
 - `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`header_hash_blake2b`).
 - `hfit : (header h).encode.length ≤ usize::MAX`: a physical bound (memory capacity), not
-  discharged. jam-lean's v0.8.1 constants (`JAM/Constants.lean`, each citing its GP equation) set
-  no total header or block size limit, only per-component limits (tickets eq. 6.32, disputes eq. 10.2, preimages eqs. 12.35 and
-  12.38), and `importBlockWith` computes the hashes before any component is checked.
+  discharged. jam-lean v0.8.1's `JAM/Constants.lean` and `JAM/BlockImport.lean` show no
+  total-size limit, only per-component ones (tickets eq. 6.32, disputes eq. 10.2, preimages
+  eqs. 12.35 and 12.38). `importBlockWith` computes and checks the hashes (H_P, H_X) before any
+  component limit (`BlockImport.lean`, ahead of `disputesTransition`).
 
 **Spec layer.** `Spec.BlockEncode.header_hash_eq`: `JAM.Header.hash h` is Blake2b-256 of
 `h.encode`.
