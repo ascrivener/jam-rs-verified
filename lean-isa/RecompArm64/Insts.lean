@@ -136,6 +136,32 @@ theorem flag_regWrite {s s' : ArmState} {r : BitVec 5} {v : BitVec 64} (h : RegW
     rw [r_of_w_different (by simp), r_of_w_different (by simp)]
 
 
+
+theorem exec_negReg (s : ArmState) (d m : BitVec 5) (hd : d ≠ 31#5) (hm : m ≠ 31#5) :
+    RegWrite s (exec_inst (subReg d xzr m) s) d (0#64 - read_gpr 64 m s) := by
+  have : exec_inst (subReg d xzr m) s = regStep s d (0#64 - read_gpr 64 m s) := by
+    simp only [subReg, exec_inst, DPR.exec_add_sub_shifted_reg]
+    simp [read_gpr_zr, write_gpr_zr, hd, hm, xzr, decode_shift, shift_reg, fst_AddWithCarry_eq_sub_neg, regStep]
+  rw [this]; exact regWrite_regStep _ _ _
+
+theorem rotateRight_neg (x y : BitVec 64) :
+    x.rotateRight ((0#64 - y).toNat % 64) = x.rotateLeft (y.toNat % 64) := by
+  have hy := y.isLt
+  have e : (0#64 - y).toNat % 64 = (64 - y.toNat % 64) % 64 := by
+    simp; omega
+  rw [e]
+  generalize hn : y.toNat % 64 = n
+  have hn64 : n < 64 := by omega
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [BitVec.getLsbD_rotateRight, BitVec.getLsbD_rotateLeft, Nat.mod_mod, Nat.mod_eq_of_lt hn64]
+  by_cases h0 : n = 0
+  · subst h0; simp [hi]
+  · rw [Nat.mod_eq_of_lt (show 64 - n < 64 by omega)]
+    by_cases h1 : i < n
+    · rw [if_pos (by omega), if_pos h1]
+    · rw [if_neg (by omega), if_neg h1]
+      rw [show 64 - (64 - n) = n by omega]
+
 /-! ## Flags -/
 
 /-- `s'` is `s` with the flags set from `p` and the pc advanced by 4; registers, memory, code
