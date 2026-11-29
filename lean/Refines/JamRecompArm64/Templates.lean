@@ -1,5 +1,6 @@
 import Generated.JamRecompArm64.Funs
 import Refines.JamPvm.ExecMem
+import Refines.JamRecompArm64.Encode
 
 /-!
 # The template interface the compiler's proof relies on
@@ -117,10 +118,7 @@ theorem stubs_emit_len (near : Bool) (n : Usize) (hn : templates.misc.stubs_len 
   simp_all
 end charge_stubs_placeholder
 
-section encode_placeholder
-theorem encode_ok (x : encode.Inst) : ∃ w, encode.encode x = ok w := by
-  cases x; exact ⟨_, rfl⟩
-end encode_placeholder
+-- `encode_ok` (the encoder is total) is proved in `Refines.JamRecompArm64.Encode`.
 
 /-! ## Dispatcher (the compiler's) -/
 

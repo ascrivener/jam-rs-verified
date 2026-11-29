@@ -31,11 +31,637 @@ namespace jam_recomp_arm64
 @[global_simps, irreducible]
 def compile.NEAR_LIMIT : Result Std.U64 := 1#u64 <<< 20#i32
 
+/-- [jam_recomp_arm64::encode::br_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 716:0-721:1
+    Visibility: public -/
+def encode.br_bits (op : encode.BrOp) : Result Std.U32 := do
+  match op with
+  | encode.BrOp.Br => ok 0#u32
+  | encode.BrOp.Ret => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::div_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 708:0-714:1
+    Visibility: public -/
+def encode.div_bits (signed : Bool) : Result Std.U32 := do
+  if signed
+  then ok 3#u32
+  else ok 2#u32
+
+/-- [jam_recomp_arm64::encode::cond_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 686:0-705:1
+    Visibility: public -/
+def encode.cond_bits (c : encode.Cond) : Result Std.U32 := do
+  match c with
+  | encode.Cond.Eq => ok 0#u32
+  | encode.Cond.Ne => ok 1#u32
+  | encode.Cond.Hs => ok 2#u32
+  | encode.Cond.Lo => ok 3#u32
+  | encode.Cond.Mi => ok 4#u32
+  | encode.Cond.Pl => ok 5#u32
+  | encode.Cond.Vs => ok 6#u32
+  | encode.Cond.Vc => ok 7#u32
+  | encode.Cond.Hi => ok 8#u32
+  | encode.Cond.Ls => ok 9#u32
+  | encode.Cond.Ge => ok 10#u32
+  | encode.Cond.Lt => ok 11#u32
+  | encode.Cond.Gt => ok 12#u32
+  | encode.Cond.Le => ok 13#u32
+  | encode.Cond.Al => ok 14#u32
+  | encode.Cond.Nv => ok 15#u32
+
+/-- [jam_recomp_arm64::encode::extend_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 677:0-684:1
+    Visibility: public -/
+def encode.extend_bits (e : encode.Extend) : Result Std.U32 := do
+  match e with
+  | encode.Extend.Uxtw => ok 2#u32
+  | encode.Extend.Lsl => ok 3#u32
+  | encode.Extend.Sxtw => ok 6#u32
+  | encode.Extend.Sxtx => ok 7#u32
+
+/-- [jam_recomp_arm64::encode::ldst_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 669:0-675:1
+    Visibility: public -/
+def encode.ldst_bits (op : encode.LdStOp) : Result Std.U32 := do
+  match op with
+  | encode.LdStOp.Str => ok 0#u32
+  | encode.LdStOp.Ldr => ok 1#u32
+  | encode.LdStOp.Ldrs => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::size_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 660:0-667:1
+    Visibility: public -/
+def encode.size_bits (s : encode.Size) : Result Std.U32 := do
+  match s with
+  | encode.Size.B => ok 0#u32
+  | encode.Size.H => ok 1#u32
+  | encode.Size.W => ok 2#u32
+  | encode.Size.X => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::rev_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 652:0-658:1
+    Visibility: public -/
+def encode.rev_bits (opc : encode.RevOpc) : Result Std.U32 := do
+  match opc with
+  | encode.RevOpc.Rev16 => ok 1#u32
+  | encode.RevOpc.Rev32 => ok 2#u32
+  | encode.RevOpc.Rev64 => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::bf_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 644:0-649:1
+    Visibility: public -/
+def encode.bf_bits (op : encode.BfOp) : Result Std.U32 := do
+  match op with
+  | encode.BfOp.Sbfm => ok 0#u32
+  | encode.BfOp.Ubfm => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::hw_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 635:0-642:1
+    Visibility: public -/
+def encode.hw_bits (hw : encode.Hw) : Result Std.U32 := do
+  match hw with
+  | encode.Hw.H0 => ok 0#u32
+  | encode.Hw.H1 => ok 1#u32
+  | encode.Hw.H2 => ok 2#u32
+  | encode.Hw.H3 => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::mov_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 627:0-633:1
+    Visibility: public -/
+def encode.mov_bits (op : encode.MovOp) : Result Std.U32 := do
+  match op with
+  | encode.MovOp.Movn => ok 0#u32
+  | encode.MovOp.Movz => ok 2#u32
+  | encode.MovOp.Movk => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::csel_op2_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 618:0-625:1
+    Visibility: public -/
+def encode.csel_op2_bits (op : encode.CselOp) : Result Std.U32 := do
+  match op with
+  | encode.CselOp.Csel => ok 0#u32
+  | encode.CselOp.Csinc => ok 1#u32
+  | encode.CselOp.Csinv => ok 0#u32
+  | encode.CselOp.Csneg => ok 1#u32
+
+/-- [jam_recomp_arm64::encode::csel_op_bit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 608:0-615:1
+    Visibility: public -/
+def encode.csel_op_bit (op : encode.CselOp) : Result Std.U32 := do
+  match op with
+  | encode.CselOp.Csel => ok 0#u32
+  | encode.CselOp.Csinc => ok 0#u32
+  | encode.CselOp.Csinv => ok 1#u32
+  | encode.CselOp.Csneg => ok 1#u32
+
+/-- [jam_recomp_arm64::encode::shiftv_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 598:0-605:1
+    Visibility: public -/
+def encode.shiftv_bits (op : encode.ShiftVOp) : Result Std.U32 := do
+  match op with
+  | encode.ShiftVOp.Lslv => ok 8#u32
+  | encode.ShiftVOp.Lsrv => ok 9#u32
+  | encode.ShiftVOp.Asrv => ok 10#u32
+  | encode.ShiftVOp.Rorv => ok 11#u32
+
+/-- [jam_recomp_arm64::encode::logic_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 588:0-595:1
+    Visibility: public -/
+def encode.logic_bits (op : encode.LogicOp) : Result Std.U32 := do
+  match op with
+  | encode.LogicOp.And => ok 0#u32
+  | encode.LogicOp.Orr => ok 1#u32
+  | encode.LogicOp.Eor => ok 2#u32
+  | encode.LogicOp.Ands => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::shift_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 579:0-586:1
+    Visibility: public -/
+def encode.shift_bits (s : encode.Shift) : Result Std.U32 := do
+  match s with
+  | encode.Shift.Lsl => ok 0#u32
+  | encode.Shift.Lsr => ok 1#u32
+  | encode.Shift.Asr => ok 2#u32
+  | encode.Shift.Ror => ok 3#u32
+
+/-- [jam_recomp_arm64::encode::add_shift_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 571:0-577:1
+    Visibility: public -/
+def encode.add_shift_bits (s : encode.AddShift) : Result Std.U32 := do
+  match s with
+  | encode.AddShift.Lsl => ok 0#u32
+  | encode.AddShift.Lsr => ok 1#u32
+  | encode.AddShift.Asr => ok 2#u32
+
+/-- [jam_recomp_arm64::encode::sf_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 564:0-569:1
+    Visibility: public -/
+def encode.sf_bits (sf : encode.Sf) : Result Std.U32 := do
+  match sf with
+  | encode.Sf.W => ok 0#u32
+  | encode.Sf.X => ok 1#u32
+
+/-- [jam_recomp_arm64::encode::bit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 556:0-562:1
+    Visibility: public -/
+def encode.bit (b : Bool) : Result Std.U32 := do
+  if b
+  then ok 1#u32
+  else ok 0#u32
+
+/-- [jam_recomp_arm64::encode::reg_bits]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 519:0-554:1
+    Visibility: public -/
+def encode.reg_bits (r : encode.Gpr) : Result Std.U32 := do
+  match r with
+  | encode.Gpr.X0 => ok 0#u32
+  | encode.Gpr.X1 => ok 1#u32
+  | encode.Gpr.X2 => ok 2#u32
+  | encode.Gpr.X3 => ok 3#u32
+  | encode.Gpr.X4 => ok 4#u32
+  | encode.Gpr.X5 => ok 5#u32
+  | encode.Gpr.X6 => ok 6#u32
+  | encode.Gpr.X7 => ok 7#u32
+  | encode.Gpr.X8 => ok 8#u32
+  | encode.Gpr.X9 => ok 9#u32
+  | encode.Gpr.X10 => ok 10#u32
+  | encode.Gpr.X11 => ok 11#u32
+  | encode.Gpr.X12 => ok 12#u32
+  | encode.Gpr.X13 => ok 13#u32
+  | encode.Gpr.X14 => ok 14#u32
+  | encode.Gpr.X15 => ok 15#u32
+  | encode.Gpr.X16 => ok 16#u32
+  | encode.Gpr.X17 => ok 17#u32
+  | encode.Gpr.X18 => ok 18#u32
+  | encode.Gpr.X19 => ok 19#u32
+  | encode.Gpr.X20 => ok 20#u32
+  | encode.Gpr.X21 => ok 21#u32
+  | encode.Gpr.X22 => ok 22#u32
+  | encode.Gpr.X23 => ok 23#u32
+  | encode.Gpr.X24 => ok 24#u32
+  | encode.Gpr.X25 => ok 25#u32
+  | encode.Gpr.X26 => ok 26#u32
+  | encode.Gpr.X27 => ok 27#u32
+  | encode.Gpr.X28 => ok 28#u32
+  | encode.Gpr.X29 => ok 29#u32
+  | encode.Gpr.X30 => ok 30#u32
+  | encode.Gpr.R31 => ok 31#u32
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 345:4-347:5
+    Visibility: public -/
+def encode.Imm26.get (self : encode.Imm26) : Result Std.U32 := do
+  ok self
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 321:4-323:5
+    Visibility: public -/
+def encode.Imm19.get (self : encode.Imm19) : Result Std.U32 := do
+  ok self
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 297:4-299:5
+    Visibility: public -/
+def encode.Imm12.get (self : encode.Imm12) : Result Std.U32 := do
+  ok (UScalar.cast .U32 self)
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 273:4-275:5
+    Visibility: public -/
+def encode.Imm6.get (self : encode.Imm6) : Result Std.U32 := do
+  ok (UScalar.cast .U32 self)
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::get]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 249:4-251:5
+    Visibility: public -/
+def encode.Imm2.get (self : encode.Imm2) : Result Std.U32 := do
+  ok (UScalar.cast .U32 self)
+
 /-- [jam_recomp_arm64::encode::encode]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 14:0-18:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 725:0-1005:1
     Visibility: public -/
 def encode.encode (x : encode.Inst) : Result Std.U32 := do
-  ok 3573751839#u32
+  match x with
+  | encode.Inst.AddSubImm sf sub setflags lsl12 imm12 rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.bit sub
+    let i3 ← i2 <<< 30#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← encode.bit setflags
+    let i6 ← i5 <<< 29#i32
+    let i7 ← lift (i4 ||| i6)
+    let i8 ← 34#u32 <<< 23#i32
+    let i9 ← lift (i7 ||| i8)
+    let i10 ← encode.bit lsl12
+    let i11 ← i10 <<< 22#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.Imm12.get imm12
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.AddSubReg sf sub setflags shift rm imm6 rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.bit sub
+    let i3 ← i2 <<< 30#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← encode.bit setflags
+    let i6 ← i5 <<< 29#i32
+    let i7 ← lift (i4 ||| i6)
+    let i8 ← 11#u32 <<< 24#i32
+    let i9 ← lift (i7 ||| i8)
+    let i10 ← encode.add_shift_bits shift
+    let i11 ← i10 <<< 22#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rm
+    let i14 ← i13 <<< 16#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.Imm6.get imm6
+    let i17 ← i16 <<< 10#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rn
+    let i20 ← i19 <<< 5#i32
+    let i21 ← lift (i18 ||| i20)
+    let i22 ← encode.reg_bits rd
+    ok (i21 ||| i22)
+  | encode.Inst.LogicalReg sf op invert shift rm imm6 rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.logic_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 10#u32 <<< 24#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.shift_bits shift
+    let i8 ← i7 <<< 22#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.bit invert
+    let i11 ← i10 <<< 21#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rm
+    let i14 ← i13 <<< 16#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.Imm6.get imm6
+    let i17 ← i16 <<< 10#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rn
+    let i20 ← i19 <<< 5#i32
+    let i21 ← lift (i18 ||| i20)
+    let i22 ← encode.reg_bits rd
+    ok (i21 ||| i22)
+  | encode.Inst.LogicalImm sf op n immr imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.logic_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 36#u32 <<< 23#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.bit n
+    let i8 ← i7 <<< 22#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get immr
+    let i11 ← i10 <<< 16#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.Imm6.get imms
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.ShiftV sf op rm rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 214#u32 <<< 21#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.reg_bits rm
+    let i5 ← i4 <<< 16#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.shiftv_bits op
+    let i8 ← i7 <<< 10#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rn
+    let i11 ← i10 <<< 5#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rd
+    ok (i12 ||| i13)
+  | encode.Inst.Div sf signed rm rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 214#u32 <<< 21#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.reg_bits rm
+    let i5 ← i4 <<< 16#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.div_bits signed
+    let i8 ← i7 <<< 10#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rn
+    let i11 ← i10 <<< 5#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rd
+    ok (i12 ||| i13)
+  | encode.Inst.MulAdd sf sub rm ra rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 27#u32 <<< 24#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.reg_bits rm
+    let i5 ← i4 <<< 16#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.bit sub
+    let i8 ← i7 <<< 15#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits ra
+    let i11 ← i10 <<< 10#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.MulHigh signed rm rn rd =>
+    let i ← 1#u32 <<< 31#i32
+    let i1 ← 27#u32 <<< 24#i32
+    let i2 ← lift (i ||| i1)
+    let i3 ← encode.bit (¬ signed)
+    let i4 ← i3 <<< 23#i32
+    let i5 ← lift (i2 ||| i4)
+    let i6 ← 2#u32 <<< 21#i32
+    let i7 ← lift (i5 ||| i6)
+    let i8 ← encode.reg_bits rm
+    let i9 ← i8 <<< 16#i32
+    let i10 ← lift (i7 ||| i9)
+    let i11 ← 31#u32 <<< 10#i32
+    let i12 ← lift (i10 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.Rbit sf rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 1#u32 <<< 30#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 214#u32 <<< 21#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.reg_bits rn
+    let i7 ← i6 <<< 5#i32
+    let i8 ← lift (i5 ||| i7)
+    let i9 ← encode.reg_bits rd
+    ok (i8 ||| i9)
+  | encode.Inst.Clz sf rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 1#u32 <<< 30#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 214#u32 <<< 21#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← 4#u32 <<< 10#i32
+    let i7 ← lift (i5 ||| i6)
+    let i8 ← encode.reg_bits rn
+    let i9 ← i8 <<< 5#i32
+    let i10 ← lift (i7 ||| i9)
+    let i11 ← encode.reg_bits rd
+    ok (i10 ||| i11)
+  | encode.Inst.Rev sf opc rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 1#u32 <<< 30#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 214#u32 <<< 21#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.rev_bits opc
+    let i7 ← i6 <<< 10#i32
+    let i8 ← lift (i5 ||| i7)
+    let i9 ← encode.reg_bits rn
+    let i10 ← i9 <<< 5#i32
+    let i11 ← lift (i8 ||| i10)
+    let i12 ← encode.reg_bits rd
+    ok (i11 ||| i12)
+  | encode.Inst.CondSel sf op rm cond rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.csel_op_bit op
+    let i3 ← i2 <<< 30#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 212#u32 <<< 21#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.reg_bits rm
+    let i8 ← i7 <<< 16#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.cond_bits cond
+    let i11 ← i10 <<< 12#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.csel_op2_bits op
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.MovWide sf op hw imm16 rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.mov_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 37#u32 <<< 23#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.hw_bits hw
+    let i8 ← i7 <<< 21#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← lift (UScalar.cast .U32 imm16)
+    let i11 ← i10 <<< 5#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rd
+    ok (i12 ||| i13)
+  | encode.Inst.Bitfield sf op n immr imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.bf_bits op
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 38#u32 <<< 23#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.bit n
+    let i8 ← i7 <<< 22#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get immr
+    let i11 ← i10 <<< 16#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.Imm6.get imms
+    let i14 ← i13 <<< 10#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rn
+    let i17 ← i16 <<< 5#i32
+    let i18 ← lift (i15 ||| i17)
+    let i19 ← encode.reg_bits rd
+    ok (i18 ||| i19)
+  | encode.Inst.Extr sf n rm imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 39#u32 <<< 23#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.bit n
+    let i5 ← i4 <<< 22#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.reg_bits rm
+    let i8 ← i7 <<< 16#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get imms
+    let i11 ← i10 <<< 10#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.LdStImm size op imm12 rn rt =>
+    let i ← encode.size_bits size
+    let i1 ← i <<< 30#i32
+    let i2 ← 7#u32 <<< 27#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← 1#u32 <<< 24#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.ldst_bits op
+    let i7 ← i6 <<< 22#i32
+    let i8 ← lift (i5 ||| i7)
+    let i9 ← encode.Imm12.get imm12
+    let i10 ← i9 <<< 10#i32
+    let i11 ← lift (i8 ||| i10)
+    let i12 ← encode.reg_bits rn
+    let i13 ← i12 <<< 5#i32
+    let i14 ← lift (i11 ||| i13)
+    let i15 ← encode.reg_bits rt
+    ok (i14 ||| i15)
+  | encode.Inst.LdStReg size op rm ext scaled rn rt =>
+    let i ← encode.size_bits size
+    let i1 ← i <<< 30#i32
+    let i2 ← 7#u32 <<< 27#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.ldst_bits op
+    let i5 ← i4 <<< 22#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← 1#u32 <<< 21#i32
+    let i8 ← lift (i6 ||| i7)
+    let i9 ← encode.reg_bits rm
+    let i10 ← i9 <<< 16#i32
+    let i11 ← lift (i8 ||| i10)
+    let i12 ← encode.extend_bits ext
+    let i13 ← i12 <<< 13#i32
+    let i14 ← lift (i11 ||| i13)
+    let i15 ← encode.bit scaled
+    let i16 ← i15 <<< 12#i32
+    let i17 ← lift (i14 ||| i16)
+    let i18 ← 2#u32 <<< 10#i32
+    let i19 ← lift (i17 ||| i18)
+    let i20 ← encode.reg_bits rn
+    let i21 ← i20 <<< 5#i32
+    let i22 ← lift (i19 ||| i21)
+    let i23 ← encode.reg_bits rt
+    ok (i22 ||| i23)
+  | encode.Inst.B link imm26 =>
+    let i ← encode.bit link
+    let i1 ← i <<< 31#i32
+    let i2 ← 5#u32 <<< 26#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.Imm26.get imm26
+    ok (i3 ||| i4)
+  | encode.Inst.BCond cond imm19 =>
+    let i ← 84#u32 <<< 24#i32
+    let i1 ← encode.Imm19.get imm19
+    let i2 ← i1 <<< 5#i32
+    let i3 ← lift (i ||| i2)
+    let i4 ← encode.cond_bits cond
+    ok (i3 ||| i4)
+  | encode.Inst.Cbz sf nonzero imm19 rt =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 26#u32 <<< 25#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.bit nonzero
+    let i5 ← i4 <<< 24#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.Imm19.get imm19
+    let i8 ← i7 <<< 5#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rt
+    ok (i9 ||| i10)
+  | encode.Inst.BrReg op rn =>
+    let i ← 107#u32 <<< 25#i32
+    let i1 ← encode.br_bits op
+    let i2 ← i1 <<< 21#i32
+    let i3 ← lift (i ||| i2)
+    let i4 ← 31#u32 <<< 16#i32
+    let i5 ← lift (i3 ||| i4)
+    let i6 ← encode.reg_bits rn
+    let i7 ← i6 <<< 5#i32
+    ok (i5 ||| i7)
+  | encode.Inst.Nop => let i ← 872498#u32 <<< 12#i32
+                       ok (i ||| 31#u32)
+  | encode.Inst.Adr page immlo immhi rd =>
+    let i ← encode.bit page
+    let i1 ← i <<< 31#i32
+    let i2 ← encode.Imm2.get immlo
+    let i3 ← i2 <<< 29#i32
+    let i4 ← lift (i1 ||| i3)
+    let i5 ← 16#u32 <<< 24#i32
+    let i6 ← lift (i4 ||| i5)
+    let i7 ← encode.Imm19.get immhi
+    let i8 ← i7 <<< 5#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.reg_bits rd
+    ok (i9 ||| i10)
 
 /-- [jam_recomp_arm64::compile::push_insts]: loop 0:
     Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 38:4-45:5
@@ -720,26 +1346,699 @@ def compile.compile (blob : Slice Std.U8) : Result module.Module := do
         compile.emit_all prog far false
     else compile.stubs_only
 
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Gpr}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 19:9-19:14
+    Visibility: public -/
+def encode.Gpr.Insts.CoreCloneClone.clone
+  (self : encode.Gpr) : Result encode.Gpr := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Gpr}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 19:9-19:14 -/
+@[reducible]
+def encode.Gpr.Insts.CoreCloneClone : core.clone.Clone encode.Gpr := {
+  clone := encode.Gpr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Gpr}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 19:16-19:20 -/
+@[reducible]
+def encode.Gpr.Insts.CoreMarkerCopy : core.marker.Copy encode.Gpr := {
+  cloneInst := encode.Gpr.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Sf}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 57:9-57:14
+    Visibility: public -/
+def encode.Sf.Insts.CoreCloneClone.clone
+  (self : encode.Sf) : Result encode.Sf := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Sf}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 57:9-57:14 -/
+@[reducible]
+def encode.Sf.Insts.CoreCloneClone : core.clone.Clone encode.Sf := {
+  clone := encode.Sf.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Sf}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 57:16-57:20 -/
+@[reducible]
+def encode.Sf.Insts.CoreMarkerCopy : core.marker.Copy encode.Sf := {
+  cloneInst := encode.Sf.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::AddShift}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 65:9-65:14
+    Visibility: public -/
+def encode.AddShift.Insts.CoreCloneClone.clone
+  (self : encode.AddShift) : Result encode.AddShift := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::AddShift}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 65:9-65:14 -/
+@[reducible]
+def encode.AddShift.Insts.CoreCloneClone : core.clone.Clone encode.AddShift
+  := {
+  clone := encode.AddShift.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::AddShift}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 65:16-65:20 -/
+@[reducible]
+def encode.AddShift.Insts.CoreMarkerCopy : core.marker.Copy encode.AddShift
+  := {
+  cloneInst := encode.AddShift.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Shift}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 74:9-74:14
+    Visibility: public -/
+def encode.Shift.Insts.CoreCloneClone.clone
+  (self : encode.Shift) : Result encode.Shift := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Shift}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 74:9-74:14 -/
+@[reducible]
+def encode.Shift.Insts.CoreCloneClone : core.clone.Clone encode.Shift := {
+  clone := encode.Shift.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Shift}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 74:16-74:20 -/
+@[reducible]
+def encode.Shift.Insts.CoreMarkerCopy : core.marker.Copy encode.Shift := {
+  cloneInst := encode.Shift.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::LogicOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 84:9-84:14
+    Visibility: public -/
+def encode.LogicOp.Insts.CoreCloneClone.clone
+  (self : encode.LogicOp) : Result encode.LogicOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::LogicOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 84:9-84:14 -/
+@[reducible]
+def encode.LogicOp.Insts.CoreCloneClone : core.clone.Clone encode.LogicOp := {
+  clone := encode.LogicOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::LogicOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 84:16-84:20 -/
+@[reducible]
+def encode.LogicOp.Insts.CoreMarkerCopy : core.marker.Copy encode.LogicOp := {
+  cloneInst := encode.LogicOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::ShiftVOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 94:9-94:14
+    Visibility: public -/
+def encode.ShiftVOp.Insts.CoreCloneClone.clone
+  (self : encode.ShiftVOp) : Result encode.ShiftVOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::ShiftVOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 94:9-94:14 -/
+@[reducible]
+def encode.ShiftVOp.Insts.CoreCloneClone : core.clone.Clone encode.ShiftVOp
+  := {
+  clone := encode.ShiftVOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::ShiftVOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 94:16-94:20 -/
+@[reducible]
+def encode.ShiftVOp.Insts.CoreMarkerCopy : core.marker.Copy encode.ShiftVOp
+  := {
+  cloneInst := encode.ShiftVOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::CselOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 104:9-104:14
+    Visibility: public -/
+def encode.CselOp.Insts.CoreCloneClone.clone
+  (self : encode.CselOp) : Result encode.CselOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::CselOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 104:9-104:14 -/
+@[reducible]
+def encode.CselOp.Insts.CoreCloneClone : core.clone.Clone encode.CselOp := {
+  clone := encode.CselOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::CselOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 104:16-104:20 -/
+@[reducible]
+def encode.CselOp.Insts.CoreMarkerCopy : core.marker.Copy encode.CselOp := {
+  cloneInst := encode.CselOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::MovOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 114:9-114:14
+    Visibility: public -/
+def encode.MovOp.Insts.CoreCloneClone.clone
+  (self : encode.MovOp) : Result encode.MovOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::MovOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 114:9-114:14 -/
+@[reducible]
+def encode.MovOp.Insts.CoreCloneClone : core.clone.Clone encode.MovOp := {
+  clone := encode.MovOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::MovOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 114:16-114:20 -/
+@[reducible]
+def encode.MovOp.Insts.CoreMarkerCopy : core.marker.Copy encode.MovOp := {
+  cloneInst := encode.MovOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Hw}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 123:9-123:14
+    Visibility: public -/
+def encode.Hw.Insts.CoreCloneClone.clone
+  (self : encode.Hw) : Result encode.Hw := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Hw}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 123:9-123:14 -/
+@[reducible]
+def encode.Hw.Insts.CoreCloneClone : core.clone.Clone encode.Hw := {
+  clone := encode.Hw.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Hw}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 123:16-123:20 -/
+@[reducible]
+def encode.Hw.Insts.CoreMarkerCopy : core.marker.Copy encode.Hw := {
+  cloneInst := encode.Hw.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::BfOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 133:9-133:14
+    Visibility: public -/
+def encode.BfOp.Insts.CoreCloneClone.clone
+  (self : encode.BfOp) : Result encode.BfOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::BfOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 133:9-133:14 -/
+@[reducible]
+def encode.BfOp.Insts.CoreCloneClone : core.clone.Clone encode.BfOp := {
+  clone := encode.BfOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::BfOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 133:16-133:20 -/
+@[reducible]
+def encode.BfOp.Insts.CoreMarkerCopy : core.marker.Copy encode.BfOp := {
+  cloneInst := encode.BfOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::RevOpc}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 141:9-141:14
+    Visibility: public -/
+def encode.RevOpc.Insts.CoreCloneClone.clone
+  (self : encode.RevOpc) : Result encode.RevOpc := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::RevOpc}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 141:9-141:14 -/
+@[reducible]
+def encode.RevOpc.Insts.CoreCloneClone : core.clone.Clone encode.RevOpc := {
+  clone := encode.RevOpc.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::RevOpc}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 141:16-141:20 -/
+@[reducible]
+def encode.RevOpc.Insts.CoreMarkerCopy : core.marker.Copy encode.RevOpc := {
+  cloneInst := encode.RevOpc.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Size}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 150:9-150:14
+    Visibility: public -/
+def encode.Size.Insts.CoreCloneClone.clone
+  (self : encode.Size) : Result encode.Size := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Size}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 150:9-150:14 -/
+@[reducible]
+def encode.Size.Insts.CoreCloneClone : core.clone.Clone encode.Size := {
+  clone := encode.Size.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Size}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 150:16-150:20 -/
+@[reducible]
+def encode.Size.Insts.CoreMarkerCopy : core.marker.Copy encode.Size := {
+  cloneInst := encode.Size.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::LdStOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 161:9-161:14
+    Visibility: public -/
+def encode.LdStOp.Insts.CoreCloneClone.clone
+  (self : encode.LdStOp) : Result encode.LdStOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::LdStOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 161:9-161:14 -/
+@[reducible]
+def encode.LdStOp.Insts.CoreCloneClone : core.clone.Clone encode.LdStOp := {
+  clone := encode.LdStOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::LdStOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 161:16-161:20 -/
+@[reducible]
+def encode.LdStOp.Insts.CoreMarkerCopy : core.marker.Copy encode.LdStOp := {
+  cloneInst := encode.LdStOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Extend}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 170:9-170:14
+    Visibility: public -/
+def encode.Extend.Insts.CoreCloneClone.clone
+  (self : encode.Extend) : Result encode.Extend := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Extend}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 170:9-170:14 -/
+@[reducible]
+def encode.Extend.Insts.CoreCloneClone : core.clone.Clone encode.Extend := {
+  clone := encode.Extend.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Extend}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 170:16-170:20 -/
+@[reducible]
+def encode.Extend.Insts.CoreMarkerCopy : core.marker.Copy encode.Extend := {
+  cloneInst := encode.Extend.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Cond}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 180:9-180:14
+    Visibility: public -/
+def encode.Cond.Insts.CoreCloneClone.clone
+  (self : encode.Cond) : Result encode.Cond := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Cond}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 180:9-180:14 -/
+@[reducible]
+def encode.Cond.Insts.CoreCloneClone : core.clone.Clone encode.Cond := {
+  clone := encode.Cond.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Cond}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 180:16-180:20 -/
+@[reducible]
+def encode.Cond.Insts.CoreMarkerCopy : core.marker.Copy encode.Cond := {
+  cloneInst := encode.Cond.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::BrOp}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 202:9-202:14
+    Visibility: public -/
+def encode.BrOp.Insts.CoreCloneClone.clone
+  (self : encode.BrOp) : Result encode.BrOp := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::BrOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 202:9-202:14 -/
+@[reducible]
+def encode.BrOp.Insts.CoreCloneClone : core.clone.Clone encode.BrOp := {
+  clone := encode.BrOp.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::BrOp}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 202:16-202:20 -/
+@[reducible]
+def encode.BrOp.Insts.CoreMarkerCopy : core.marker.Copy encode.BrOp := {
+  cloneInst := encode.BrOp.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm2}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 210:9-210:14
+    Visibility: public -/
+def encode.Imm2.Insts.CoreCloneClone.clone
+  (self : encode.Imm2) : Result encode.Imm2 := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm2}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 210:9-210:14 -/
+@[reducible]
+def encode.Imm2.Insts.CoreCloneClone : core.clone.Clone encode.Imm2 := {
+  clone := encode.Imm2.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Imm2}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 210:16-210:20 -/
+@[reducible]
+def encode.Imm2.Insts.CoreMarkerCopy : core.marker.Copy encode.Imm2 := {
+  cloneInst := encode.Imm2.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm6}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 214:9-214:14
+    Visibility: public -/
+def encode.Imm6.Insts.CoreCloneClone.clone
+  (self : encode.Imm6) : Result encode.Imm6 := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm6}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 214:9-214:14 -/
+@[reducible]
+def encode.Imm6.Insts.CoreCloneClone : core.clone.Clone encode.Imm6 := {
+  clone := encode.Imm6.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Imm6}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 214:16-214:20 -/
+@[reducible]
+def encode.Imm6.Insts.CoreMarkerCopy : core.marker.Copy encode.Imm6 := {
+  cloneInst := encode.Imm6.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm12}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 218:9-218:14
+    Visibility: public -/
+def encode.Imm12.Insts.CoreCloneClone.clone
+  (self : encode.Imm12) : Result encode.Imm12 := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm12}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 218:9-218:14 -/
+@[reducible]
+def encode.Imm12.Insts.CoreCloneClone : core.clone.Clone encode.Imm12 := {
+  clone := encode.Imm12.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Imm12}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 218:16-218:20 -/
+@[reducible]
+def encode.Imm12.Insts.CoreMarkerCopy : core.marker.Copy encode.Imm12 := {
+  cloneInst := encode.Imm12.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm19}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 222:9-222:14
+    Visibility: public -/
+def encode.Imm19.Insts.CoreCloneClone.clone
+  (self : encode.Imm19) : Result encode.Imm19 := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm19}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 222:9-222:14 -/
+@[reducible]
+def encode.Imm19.Insts.CoreCloneClone : core.clone.Clone encode.Imm19 := {
+  clone := encode.Imm19.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Imm19}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 222:16-222:20 -/
+@[reducible]
+def encode.Imm19.Insts.CoreMarkerCopy : core.marker.Copy encode.Imm19 := {
+  cloneInst := encode.Imm19.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm26}::clone]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 226:9-226:14
+    Visibility: public -/
+def encode.Imm26.Insts.CoreCloneClone.clone
+  (self : encode.Imm26) : Result encode.Imm26 := do
+  ok self
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Imm26}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 226:9-226:14 -/
+@[reducible]
+def encode.Imm26.Insts.CoreCloneClone : core.clone.Clone encode.Imm26 := {
+  clone := encode.Imm26.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Imm26}]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 226:16-226:20 -/
+@[reducible]
+def encode.Imm26.Insts.CoreMarkerCopy : core.marker.Copy encode.Imm26 := {
+  cloneInst := encode.Imm26.Insts.CoreCloneClone
+}
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 232:4-232:35
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm2.ZERO : encode.Imm2 := 0#u8
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 236:4-239:5
+    Visibility: public -/
+def encode.Imm2.lit (v : Std.U8) : Result encode.Imm2 := do
+  massert (v < 4#u8)
+  ok v
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm2}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 242:4-248:5
+    Visibility: public -/
+def encode.Imm2.new (v : Std.U32) : Result (Option encode.Imm2) := do
+  if v < 4#u32
+  then let i ← lift (UScalar.cast .U8 v)
+       ok (some i)
+  else ok none
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 256:4-256:35
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm6.ZERO : encode.Imm6 := 0#u8
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 260:4-263:5
+    Visibility: public -/
+def encode.Imm6.lit (v : Std.U8) : Result encode.Imm6 := do
+  massert (v < 64#u8)
+  ok v
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm6}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 266:4-272:5
+    Visibility: public -/
+def encode.Imm6.new (v : Std.U32) : Result (Option encode.Imm6) := do
+  if v < 64#u32
+  then let i ← lift (UScalar.cast .U8 v)
+       ok (some i)
+  else ok none
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 280:4-280:37
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm12.ZERO : encode.Imm12 := 0#u16
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 284:4-287:5
+    Visibility: public -/
+def encode.Imm12.lit (v : Std.U16) : Result encode.Imm12 := do
+  massert (v < 4096#u16)
+  ok v
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm12}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 290:4-296:5
+    Visibility: public -/
+def encode.Imm12.new (v : Std.U32) : Result (Option encode.Imm12) := do
+  if v < 4096#u32
+  then let i ← lift (UScalar.cast .U16 v)
+       ok (some i)
+  else ok none
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:4-304:37
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm19.ZERO : encode.Imm19 := 0#u32
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 308:4-311:5
+    Visibility: public -/
+def encode.Imm19.lit (v : Std.U32) : Result encode.Imm19 := do
+  massert (v < 524288#u32)
+  ok v
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm19}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 314:4-320:5
+    Visibility: public -/
+def encode.Imm19.new (v : Std.U32) : Result (Option encode.Imm19) := do
+  if v < 524288#u32
+  then ok (some v)
+  else ok none
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::ZERO]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 328:4-328:37
+    Visibility: public -/
+@[global_simps, irreducible] def encode.Imm26.ZERO : encode.Imm26 := 0#u32
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::lit]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 332:4-335:5
+    Visibility: public -/
+def encode.Imm26.lit (v : Std.U32) : Result encode.Imm26 := do
+  massert (v < 67108864#u32)
+  ok v
+
+/-- [jam_recomp_arm64::encode::{jam_recomp_arm64::encode::Imm26}::new]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 338:4-344:5
+    Visibility: public -/
+def encode.Imm26.new (v : Std.U32) : Result (Option encode.Imm26) := do
+  if v < 67108864#u32
+  then ok (some v)
+  else ok none
+
 /-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Inst}::clone]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 7:9-7:14
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 352:9-352:14
     Visibility: public -/
 def encode.Inst.Insts.CoreCloneClone.clone
   (self : encode.Inst) : Result encode.Inst := do
   ok self
 
 /-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Inst}]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 7:9-7:14 -/
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 352:9-352:14 -/
 @[reducible]
 def encode.Inst.Insts.CoreCloneClone : core.clone.Clone encode.Inst := {
   clone := encode.Inst.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Inst}]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 7:16-7:20 -/
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 352:16-352:20 -/
 @[reducible]
 def encode.Inst.Insts.CoreMarkerCopy : core.marker.Copy encode.Inst := {
   cloneInst := encode.Inst.Insts.CoreCloneClone
 }
+
+/-- [jam_recomp_arm64::encode::encode_le]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1008:0-1016:1
+    Visibility: public -/
+def encode.encode_le (x : encode.Inst) : Result (Array Std.U8 4#usize) := do
+  let w ← encode.encode x
+  let i ← lift (w &&& 255#u32)
+  let i1 ← lift (UScalar.cast .U8 i)
+  let i2 ← w >>> 8#i32
+  let i3 ← lift (i2 &&& 255#u32)
+  let i4 ← lift (UScalar.cast .U8 i3)
+  let i5 ← w >>> 16#i32
+  let i6 ← lift (i5 &&& 255#u32)
+  let i7 ← lift (UScalar.cast .U8 i6)
+  let i8 ← w >>> 24#i32
+  let i9 ← lift (i8 &&& 255#u32)
+  let i10 ← lift (UScalar.cast .U8 i9)
+  ok (Array.make 4#usize [ i1, i4, i7, i10 ])
+
+/-- [jam_recomp_arm64::encode::imm26_offset]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1020:0-1027:1
+    Visibility: public -/
+def encode.imm26_offset
+  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm26) := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 3#u64)
+  if i = 0#u64
+  then
+    let i1 ← 1#u64 <<< 27#i32
+    let i2 ← lift (core.num.U64.wrapping_add d i1)
+    let i3 ← 1#u64 <<< 28#i32
+    if i2 < i3
+    then
+      let i4 ← d >>> 2#i32
+      let i5 ← lift (i4 &&& 67108863#u64)
+      let i6 ← lift (UScalar.cast .U32 i5)
+      ok (some i6)
+    else ok none
+  else ok none
+
+/-- [jam_recomp_arm64::encode::imm19_offset]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1031:0-1038:1
+    Visibility: public -/
+def encode.imm19_offset
+  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm19) := do
+  let d ← lift (core.num.U64.wrapping_sub «to» «from»)
+  let i ← lift (d &&& 3#u64)
+  if i = 0#u64
+  then
+    let i1 ← 1#u64 <<< 20#i32
+    let i2 ← lift (core.num.U64.wrapping_add d i1)
+    let i3 ← 1#u64 <<< 21#i32
+    if i2 < i3
+    then
+      let i4 ← d >>> 2#i32
+      let i5 ← lift (i4 &&& 524287#u64)
+      let i6 ← lift (UScalar.cast .U32 i5)
+      ok (some i6)
+    else ok none
+  else ok none
+
+/-- [jam_recomp_arm64::encode::b_short]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1041:0-1046:1
+    Visibility: public -/
+def encode.b_short
+  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Inst) := do
+  let o ← encode.imm26_offset «from» «to»
+  match o with
+  | none => ok none
+  | some imm26 => ok (some (encode.Inst.B false imm26))
+
+/-- [jam_recomp_arm64::encode::bcond_short]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1049:0-1054:1
+    Visibility: public -/
+def encode.bcond_short
+  (cond : encode.Cond) («from» : Std.U64) («to» : Std.U64) :
+  Result (Option encode.Inst)
+  := do
+  let o ← encode.imm19_offset «from» «to»
+  match o with
+  | none => ok none
+  | some imm19 => ok (some (encode.Inst.BCond cond imm19))
+
+/-- [jam_recomp_arm64::encode::cbz_short]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1057:0-1067:1
+    Visibility: public -/
+def encode.cbz_short
+  (sf : encode.Sf) (nonzero : Bool) (rt : encode.Gpr) («from» : Std.U64)
+  («to» : Std.U64) :
+  Result (Option encode.Inst)
+  := do
+  let o ← encode.imm19_offset «from» «to»
+  match o with
+  | none => ok none
+  | some imm19 => ok (some (encode.Inst.Cbz sf nonzero imm19 rt))
+
+/-- [jam_recomp_arm64::encode::jump_long]:
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1073:0-1103:1
+    Visibility: public -/
+def encode.jump_long
+  («from» : Std.U64) («to» : Std.U64) :
+  Result (Option (Array encode.Inst 3#usize))
+  := do
+  let i ← «to» >>> 12#i32
+  let i1 ← «from» >>> 12#i32
+  let pages ← lift (core.num.U64.wrapping_sub i i1)
+  let i2 ← 1#u64 <<< 20#i32
+  let i3 ← lift (core.num.U64.wrapping_add pages i2)
+  let i4 ← 1#u64 <<< 21#i32
+  if i3 < i4
+  then
+    let i5 ← lift (pages &&& 3#u64)
+    let i6 ← lift (UScalar.cast .U8 i5)
+    let i7 ← pages >>> 2#i32
+    let i8 ← lift (i7 &&& 524287#u64)
+    let i9 ← lift (UScalar.cast .U32 i8)
+    let i10 ← lift («to» &&& 4095#u64)
+    let i11 ← lift (UScalar.cast .U16 i10)
+    ok (some
+      (Array.make 3#usize [
+        encode.Inst.Adr true i6 i9 encode.Gpr.X16, encode.Inst.AddSubImm
+        encode.Sf.X false false false i11 encode.Gpr.X16 encode.Gpr.X16,
+        encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16
+        ]))
+  else ok none
 
 /-- [jam_recomp_arm64::module::{impl core::clone::Clone for jam_recomp_arm64::module::StubOffsets}::clone]:
     Source: 'crates/jam-recomp-arm64/src/module.rs', lines 8:9-8:14

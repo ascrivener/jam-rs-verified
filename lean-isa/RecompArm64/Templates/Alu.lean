@@ -107,9 +107,9 @@ def emitAlu (c : Ctx) : List ArmInst := aluBody c.ins
 
 /-! ## The generic ALU template theorem
 
-Every ALU row's template is a straight-line body that writes only `X0`–`X15`. `alu_template` is
-stated with a `gotoFrom` tail for an arbitrary continuation; under the layout's contiguity fact
-(`hcont`) the tail is empty, and `emitAlu` is the body alone.
+Every ALU row's template is a straight-line body that writes only `X0`–`X15`, and the layout puts
+the next instruction's template right after it (`TemplateOK`'s contiguity hypothesis), so
+`emitAlu` is the body alone: no branch.
 `alu_template` turns a body lemma (`BodyOK`) and jam-lean's step (`hfree`, discharged per row
 from the `Spec` layer) into the template obligation. -/
 
@@ -154,53 +154,30 @@ theorem alu_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c :
     {body : List ArmInst} {φ φ' : PVM.Regs} {μ : PVM.Memory} (hne : body ≠ [])
     (hfree : P.freeStep i φ μ = (.cont, P.next i, φ', μ)) (hbody : BodyOK body φ φ')
     {s : ArmState} {gas : UInt64}
-    (hasm : AsmAt s (L.entryL i)
-      (body ++ gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * body.length)) c.contAddr))
+    (hasm : AsmAt s (L.entryL i) body)
     (hat : AtPvm target L s i gas true φ μ)
-    (hexit : ∀ k, k < (body ++ gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * body.length))
-      c.contAddr).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    (hexit : ∀ k, k < body.length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hnext : c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * body.length)) :
     ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s) := by
   obtain ⟨hfix, hpc, hgas, hregs, hmem⟩ := hat
   obtain ⟨_, _, _, hzeta, hcont, _⟩ := hctx
   have hpc' : read_pc s = L.entryL i := hpc
   have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
-  -- the body
-  obtain ⟨S1, p1, r1, k1⟩ := hbody s _ hasm.append_left hpc' herr hregs
-  generalize hs1 : target.isa.run body.length s = s1 at S1 p1 r1 k1
-  generalize hhere : L.entryL i + BitVec.ofNat 64 (4 * body.length) = here at hasm hexit p1
-  -- the continuation
-  have hasm2 : AsmAt s1 here (gotoFrom here c.contAddr) :=
-    AsmAt.of_frame S1.frame (hhere ▸ hasm.append_right)
-  obtain ⟨S2, p2, k2⟩ := goto_ok s1 here c.contAddr p1 (S1.frame.2.2.trans herr) hasm2
-  generalize hm2 : (gotoFrom here c.contAddr).length = m2 at S2 p2 k2
-  have S := S1.append (hhere ▸ S2)
-  have hrun : target.isa.run (body.length + m2) s = target.isa.run m2 s1 := by
-    rw [run_add, hs1]
-  have hlen : (body ++ gotoFrom here c.contAddr).length = body.length + m2 := by simp [hm2]
-  refine ⟨body.length + m2, ?_, ⟨fun k hk => ?_, fun k hk a ha => ?_⟩, ?_⟩
-  · have : 0 < body.length := List.length_pos_iff.mpr hne
-    omega
+  obtain ⟨S, p1, r1, k1⟩ := hbody s _ hasm hpc' herr hregs
+  refine ⟨body.length, List.length_pos_iff.mpr hne, ⟨fun k hk => ?_, fun k hk a ha => ?_⟩, ?_⟩
   · show read_pc _ ≠ _
     rw [(S.2 k (Nat.le_of_lt hk)).2 hk]
-    exact hexit k (hlen ▸ hk)
+    exact hexit k hk
   · exact readByte_frame (S.2 k hk).1 a
   · -- jam-lean's side: ▸ to `next i`, registers φ', memory μ
     have hT : PVM.isTerminator (P.zeta i) = false := hzeta ▸ hterm
     simp only [InstrPost, hfree, hT, Bool.not_false]
-    rw [hrun]
-    have hF : Frame s (target.isa.run m2 s1) := S1.frame.trans S2.frame
-    have hkeep : ∀ r : BitVec 5, 16 < r.toNat →
-        read_gpr 64 r (target.isa.run m2 s1) = read_gpr 64 r s := fun r hr =>
-      (k2 r (fun e => by subst e; simp at hr)).trans (k1 r (by omega))
-    refine ⟨fixed_frame hF (fun r h1 _ => hkeep r (by omega)) hfix, ?_, ?_, ?_, memRel_frame hF hmem⟩
+    have hF : Frame s (target.isa.run body.length s) := S.frame
+    refine ⟨fixed_frame hF (fun r h1 _ => k1 r (by omega)) hfix, ?_, ?_, r1, memRel_frame hF hmem⟩
     · show read_pc _ = _
-      rw [p2, hcont, hterm]; rfl
+      rw [p1, ← hnext, hcont, hterm]; rfl
     · show read_gpr 64 gasReg _ = _
-      rw [hkeep gasReg (by decide)]; exact hgas
-    · intro k
-      show read_gpr 64 (regMap k) _ = _
-      rw [k2 _ (regMap_ne_of_ge (by decide) |>.symm |> fun h e => h e.symm)]
-      exact r1 k
+      rw [k1 gasReg (by decide)]; exact hgas
 
 /-! ## Rows -/
 
@@ -898,15 +875,10 @@ theorem threeReg_template (op : PVM.ThreeRegOp)
   have hdec : P.decode i = some (.threeReg op a b d) := hins ▸ hctx.2.2.1
   have hterm : c.term = false := by
     rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_threeReg P i _ a b d hdec
-  have hemit : emitAlu c = aluBody (.threeReg op a b d) ++
-      gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * (aluBody (.threeReg op a b d)).length))
-        c.contAddr := by
-    have hc := hcont hterm
-    simp only [emitAlu, hins] at hc ⊢
-    rw [hc]; simp [gotoFrom]
-  rw [hemit] at hasm hexit
+  have hemit : emitAlu c = aluBody (.threeReg op a b d) := by simp only [emitAlu, hins]
+  rw [hemit] at hasm hexit hcont
   exact alu_template hctx hterm (hne a b d) (Spec.Pvm.freeStep_threeReg P i φ μ op a b d hdec)
-    (hbody a b d φ) hasm hat hexit
+    (hbody a b d φ) hasm hat hexit (hcont hterm)
 
 /-- The template theorem for every two-register row whose body meets `BodyOK`. -/
 theorem twoReg_template (op : PVM.TwoRegOp)
@@ -925,15 +897,10 @@ theorem twoReg_template (op : PVM.TwoRegOp)
   have hdec : P.decode i = some (.twoReg op d a) := hins ▸ hctx.2.2.1
   have hterm : c.term = false := by
     rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_twoReg P i _ d a hdec
-  have hemit : emitAlu c = aluBody (.twoReg op d a) ++
-      gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * (aluBody (.twoReg op d a)).length))
-        c.contAddr := by
-    have hc := hcont hterm
-    simp only [emitAlu, hins] at hc ⊢
-    rw [hc]; simp [gotoFrom]
-  rw [hemit] at hasm hexit
+  have hemit : emitAlu c = aluBody (.twoReg op d a) := by simp only [emitAlu, hins]
+  rw [hemit] at hasm hexit hcont
   exact alu_template hctx hterm (hne d a) (Spec.Pvm.freeStep_twoReg P i φ μ op d a hdec)
-    (hbody d a φ) hasm hat hexit
+    (hbody d a φ) hasm hat hexit (hcont hterm)
 
 
 section rows2
@@ -1041,16 +1008,11 @@ theorem twoRegImm_template (op : PVM.TwoRegImmOp) (G : UInt64 → UInt64 → UIn
   have hdec : P.decode i = some (.twoRegImm op a b x) := hins ▸ hctx.2.2.1
   have hterm : c.term = false := by
     rw [hctx.2.2.2.1]; exact Spec.Pvm.isTerminator_of_decode_twoRegImm P i _ a b x hdec
-  have hemit : emitAlu c = aluBody (.twoRegImm op a b x) ++
-      gotoFrom (L.entryL i + BitVec.ofNat 64 (4 * (aluBody (.twoRegImm op a b x)).length))
-        c.contAddr := by
-    have hc := hcont hterm
-    simp only [emitAlu, hins] at hc ⊢
-    rw [hc]; simp [gotoFrom]
-  rw [hemit] at hasm hexit
+  have hemit : emitAlu c = aluBody (.twoRegImm op a b x) := by simp only [emitAlu, hins]
+  rw [hemit] at hasm hexit hcont
   exact alu_template hctx hterm (hne a b x)
     (Spec.Pvm.freeStep_twoRegImm P i φ μ op a b x _ (hG (φ.get a) (φ.get b) x) hdec)
-    (hbody a b x φ) hasm hat hexit
+    (hbody a b x φ) hasm hat hexit (hcont hterm)
 
 /-- The two-register-immediate rows covered so far: every row whose three-register form is
     covered. -/
