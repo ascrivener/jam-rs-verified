@@ -12,7 +12,7 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["trie_branch", "trie_leaf", "trie_bit"]
+  ["trie_branch", "trie_leaf", "trie_bit", "trie_root", "trie_from_sorted"]
 
 /-- An Aeneas `u8` array of length `n` holding `bs`; `none` on a length mismatch. -/
 def arrOf (n : Usize) (bs : List Nat) : Option (Array U8 n) :=
@@ -24,6 +24,13 @@ def okArr {n : Usize} (r : Result (Array U8 n)) : Option (List Nat) :=
   match r.match with
   | .ok v => some (v.val.map (·.val))
   | _ => none
+
+/-- Trie entries from `key:value,…` in hex (`-` for none), as an Aeneas slice. -/
+def entriesOf (es : String) : Option (Slice (Array U8 31#usize × alloc.vec.Vec U8)) := do
+  let es ← if es == "-" then some [] else (es.splitOn ",").mapM fun e => do
+    let [k, v] := e.splitOn ":" | none
+    pure ((← arrOf 31#usize (← parseHex k)), (← vecOf (← parseHex v)))
+  if h : es.length ≤ Usize.max then some (Slice.from es h) else none
 
 /-- The hash parameter of `jam_trie` on the Lean side: jam-lean's own $\mathcal{H}$
     (`JAM.Blake2b.hash256`), so the hashing cases also check the Rust `blake2` crate against it. -/
@@ -47,6 +54,14 @@ def runCase (ws : List String) : Option Bool :=
     let res := jam_trie.bit (← arrOf _ (← parseHex k)) ⟨BitVec.ofNat _ (← i.toNat?)⟩
     match res.match with
     | .ok x => pure (x == (b == "1"))
+    | _ => pure false
+  | ["trie_root", es, out] => do
+    let res := jam_trie.root blake2bInst (← entriesOf es)
+    pure (okArr res == some (← parseHex out))
+  | ["trie_from_sorted", es, b] => do
+    let d ← entriesOf es
+    match (jam_trie.SortedEntries.from_sorted (alloc.vec.Vec.from d.val d.length_ineq)).match with
+    | .ok o => pure (o.isSome == (b == "1"))
     | _ => pure false
   | _ => none
 

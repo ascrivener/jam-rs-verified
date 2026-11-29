@@ -80,6 +80,9 @@ dependencies = [
 [[package]]
 name = "jam-trie"
 version = "0.0.0"
+dependencies = [
+ "blake2",
+]
 
 [[package]]
 name = "jam-vectors"
