@@ -722,9 +722,9 @@ mod init_tests {
 
     #[test]
     fn reject_huge_metadata_length() {
-        // E(|m|) of 2^63: only the metadata check rejects it before `pos + |m|` could overflow.
+        // E(|m|) of 2^64 - 1: only the metadata check rejects it before `pos + |m|` overflows.
         let mut b = Vec::new();
-        encode_nat(1 << 63, &mut b);
+        encode_nat(u64::MAX, &mut b);
         b.extend_from_slice(&[0; 20]);
         assert!(parse_std(&b).is_none());
     }
