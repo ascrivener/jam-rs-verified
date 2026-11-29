@@ -69,4 +69,12 @@ theorem availAssignments_injective_of_sorted {ρ σ : List (Option jam_codec.Ava
           rw [availAssignment_injective_of_sorted (hρ _ (by simp) a rfl) (hσ _ (by simp) b rfl) h1]
       rw [hxy, ih (fun o ho => hρ o (by simp [ho])) (fun o ho => hσ o (by simp [ho])) h2]
 
+/-- The invariant on a Rust $\rho$ that `assurances_spec` assumes: every report carries the order
+    invariants (`ReportSorted`, established by the `HashSet`/`HashDict` constructors) and its
+    encoding fits in a `usize` (`hfit`, to be discharged at block-import assembly from the reports
+    transition's `workReportTooBig` check). -/
+def RhoInv (ρ : List (Option jam_codec.AvailAssignment)) : Prop :=
+  ∀ o ∈ ρ, ∀ a, o = some a →
+    ReportSorted a.guarantee.report ∧ (workReport a.guarantee.report).encode.length ≤ Usize.max
+
 end Bridge
