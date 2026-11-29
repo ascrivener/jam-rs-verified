@@ -603,4 +603,51 @@ theorem decode_unchecked_spec (bs : Std.Array U8 32#usize) :
   · have : b0 = false := by rw [hb0]; exact decide_eq_false hc
     simp only [this, Bool.false_eq_true, ↓reduceIte, show V % 2 ^ 255 ≥ JamCrypto.Fr.R by omega, WP.spec_ok, OptCAff]
 
+/-- **Key decoding** (on the curve, in the subgroup): jam-lean's `Curve.decode`. -/
+theorem decode_spec (bs : Std.Array U8 32#usize) :
+    curve.decode bs ⦃ o => OptCAff o (JamCrypto.Ring.Curve.decode (abytes bs)) ⦄ := by
+  unfold curve.decode
+  rw [Curve.decode_eq]
+  step with decode_unchecked_spec bs as ⟨o, ho⟩
+  generalize JamCrypto.Ring.Curve.decodeUnchecked (abytes bs) = D at ho ⊢
+  cases o with
+  | none =>
+    cases D with
+    | none => simp only [WP.spec_ok, OptCAff]
+    | some _ => simp [OptCAff] at ho
+  | some P =>
+    cases D with
+    | none => simp [OptCAff] at ho
+    | some p =>
+      simp only [OptCAff] at ho
+      simp only []
+      step with on_curve_spec ho as ⟨b, hb⟩
+      by_cases h1 : JamCrypto.Ring.Curve.onCurve p = true
+      · simp only [hb, h1, ↓reduceIte, Bool.true_and]
+        step with in_subgroup_spec ho as ⟨b1, hb1⟩
+        by_cases h2 : JamCrypto.Ring.Curve.inSubgroup p = true
+        · simp only [hb1, h2, ↓reduceIte]; exact spec_some ho
+        · simp only [hb1, h2, Bool.false_eq_true, ↓reduceIte, WP.spec_ok, OptCAff]
+      · simp only [hb, h1, Bool.false_eq_true, ↓reduceIte, Bool.false_and, WP.spec_ok, OptCAff]
+
+theorem const_aff (a b : Std.Array U64 4#usize) (x y : Nat) (ha : limbsVal a.val = x) (hb : limbsVal b.val = y)
+    (hx : x < JamCrypto.Fr.R) (hy : y < JamCrypto.Fr.R) :
+    (do let f ← fr.from_int a; let f1 ← fr.from_int b; ok ({ x := f, y := f1 } : curve.Aff)) ⦃ c => CAff c ⟨x, y⟩ ⦄ := by
+  step with fr_from_int_spec a (by rw [ha, ← Rq]; exact hx) as ⟨f, hf⟩
+  step with fr_from_int_spec b (by rw [hb, ← Rq]; exact hy) as ⟨f1, hf1⟩
+  rw [ha] at hf; rw [hb] at hf1
+  exact ⟨hf, hf1⟩
+
+theorem blinding_base_spec : curve.blinding_base ⦃ c => CAff c JamCrypto.Ring.Curve.blindingBase081 ⦄ := by
+  unfold curve.blinding_base; rw [Curve.blindingBase081_eq]
+  apply const_aff <;> first | (simp [limbsVal, Std.Array.make]) | (rw [R_val]; norm_num)
+
+theorem padding_spec : curve.padding ⦃ c => CAff c JamCrypto.Ring.Curve.padding081 ⦄ := by
+  unfold curve.padding; rw [Curve.padding081_eq]
+  apply const_aff <;> first | (simp [limbsVal, Std.Array.make]) | (rw [R_val]; norm_num)
+
+theorem accumulator_base_spec : curve.accumulator_base ⦃ c => CAff c JamCrypto.Ring.Curve.accumulatorBase081 ⦄ := by
+  unfold curve.accumulator_base; rw [Curve.accumulatorBase081_eq]
+  apply const_aff <;> first | (simp [limbsVal, Std.Array.make]) | (rw [R_val]; norm_num)
+
 end Refines.JamRing
