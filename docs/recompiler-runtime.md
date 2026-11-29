@@ -469,39 +469,43 @@ instead of 14 asm instructions, but it costs about a week and makes `exitAddr` a
 - 7.3B is a weakening change to `Called`, with 2d's entry-stub proof redone (about 1–2 days).
 - **Recommendation: adopt 7.1, 7.2(a) and 7.3(B).**
 
-## 8. Status and handoff (2026-11-29, evening)
+## 8. Status and handoff (2026-11-29, late evening)
 
-**Decided (Adam):** 7.1 (Rust-owned buffers) and 7.2(a) (`ExecBuf` over libc, in the trusted crate
-only). **7.3(B) was adopted, then DROPPED**: keep 7.3(A), the original trampoline of about 25
-instructions that loads X20–X24 itself. The binary spike proves it at the machine-code level anyway.
-So `Called`, `Fixed`, `ctxWords = 20` and the entry stub stay unchanged. H6 becomes the single
-`NativeCall′` clause over Rust values, with the trampoline's register setup (X20–X23 = bases,
-X24 = exitAddr) part of it. 3(C) is an optional later follow-up. §6 (the `Mem` trait) was approved and is
-merged in #97.
+**Merged on main:**
+- #97: the `Mem` trait, `Host<M: Mem>`, `MemOK`/`HostRefinesWith`.
+- #104: `place_spec`.
+- #108: `arm64_compile_correct'`, with h64 as its only hypothesis.
+- #120: `NativeMem`, `native_memOK`, `new_spec`.
+- #122: the host loop `psi_h_native_spec` and `psi_h_native_arm64`; the trusted `NativeCall'` (H6); the witness `Model.modelCall_ok` and the corollary `psi_h_native_model_counting`; `compile_code4`.
 
-**Landed and open:**
-- #97, merged: the `jam_pvm::mem::Mem` trait, `Host<M: Mem>`, `Bridge.Pvm.MemOK`/`memRel`/
-  `HostRefinesWith`/`hostRefines_iff_with`, `Refines.JamPvm.memory_memOK`, `mem_read_n_spec`,
-  `mem_write_n_spec`, `counting_host_refines_with`, `null_`/`panic_host_refines_with`.
-- #104, open: `crates/jam-recomp-rt` with `place`; `Refines.JamRecompRt.place_spec`, `bases_ok_spec`,
-  `basesProp_iff`, `relocate_spec`, `place_ok_example`; `Bridge.RecompRt.basesOf`/`placedOf`.
-- #108, open: `Recomp.Arm64.arm64_compile_correct'` (h64 only) and `control_stub_facts`, in
-  lean-isa/RecompArm64/EndToEndFinal.lean.
+**Decisions:**
+- 7.1 and 7.2(a) are adopted. 7.3(B) was dropped: the trampoline is about 25 instructions and loads X20–X24 itself.
+- `NativeCall'` got two fixes:
+  - the conjunct `pc (run k s) = exitAddr`;
+  - it applies only to buffers of the runtime's shape. Without that it was unsatisfiable; the witness caught it.
+- The index conclusion is `% 2^64`. A Spec lemma (Ψ's ı ≤ max(i, |c|)) restoring equality is a follow-up, before the audit.
 
-**Next, in order:**
-1. ~~Step 1 (`Called`/entry-stub change)~~: dropped with 7.3(B).
-2. Buffers in jam-recomp-rt (region `vec![0;2^32]`, page table, djump table, ctx `[u64;20]`), a
-   `Mem` instance on them, and its `MemOK` theorem.
-3. `psi_h_native` and `psi_h_native_spec` over the buffers. The call is the trusted
-   `NativeCall′`, an opaque function with its hypothesis.
-4. The trusted crate `crates/jam-recomp-native`: `ExecBuf`, the call cast and `trampoline.S` (the
-   ~25-instruction trampoline of §4: save x19–x30, load X20–X23 from a bases array,
-   `adr x24, 1f`, `br` to the entry stub, `1:` restore, `ret`), with
-   exact line counts in the README trusted base. Then send the file paths and `NativeCall′` to the
-   binary-spike child, session_01FAPLsZrN7AnWLzLK9r1vFc.
-5. Ψ_M: `psi_m_native_spec`.
+**In progress, branch `claude/recomp-rt-psim` (stacks on main now that #122 is in):**
+- Done (commit a046e32): Q1. jam-pvm `standard_init_into<M: Mem>`, `standard_init_into_spec` (generic), and `standard_init_spec` kept as the page-memory instance. Also `mem::set_pages` and `mem_set_pages_spec`.
+- Next: Ψ_M. Statement approved by @parent, with conditions.
+  - Rust: a `Runtime: Call` trait with `install(code) -> Bases`, and `psi_m_native` doing Y into `NativeMem`, compile, install, place (still checked), `psi_h_native` from ϱ̃ = ⊥, then R via `range_readable`/`read_n` generic over Mem.
+  - It implements the accumulation child's `Invoke<NativeMem>` (#125, branch `claude/accumulate-invoke`, stacked on #116):
+    - `trait Invoke<M: Mem> { fn invoke<H: Host<M>>(&mut self, b, i: usize, gas, a, host) -> (u64, InvOutput) }`;
+    - Lean `Refines.JamAccumulate.InvokeRefines inv R` (psi_m_spec's post with `HostRefinesWith` at R; host component `r.2.2`).
+    - Target: `InvokeRefines Recomp.inst nativeRel`.
+  - The trusted clause `NativeRuntime'` is state-indexed. It is an invariant P on the runtime state, preserved by `call` and `install`. After `install(code)`, the state satisfies `NativeCall'` for `place (moduleOf m) (basesOf b)` with `(moduleOf m).code = code`.
+  - BasesOK is in the clause, minimal: the regions are disjoint, aligned and in range; README wording "the OS maps the runtime's regions disjointly". Rust still runs place's check.
+  - Witness: `modelRuntime`, using place_ok_example's bases.
+  - The memory precondition is `nativeRel mem PVM.Memory.empty`.
+- Then: the trusted crate (`ExecBuf` over libc, the call cast, `trampoline.S` of about 25 instructions); exact line counts in the README; send the paths and `NativeCall'` to the binary-spike child, session_01FAPLsZrN7AnWLzLK9r1vFc.
 
-**Build notes:** `export PATH=$HOME/.elan/bin:$PATH`; `scripts/extract.sh` (the tools are in
-tools/bin); `cd lean && lake build && lake env lean AxiomCheck.lean`; `cd lean-isa && lake build`.
-Proof tip: for long `&&` check chains, compute each check into a `let` and combine with `&`, so
-the Aeneas output is straight-line and `step*` plus `simp` closes it.
+**Build notes:**
+- `export PATH=$HOME/.elan/bin:$PATH`
+- `scripts/extract.sh`
+- `cd lean && lake build && lake env lean AxiomCheck.lean`
+- `cd lean-isa && lake build && lake env lean AxiomCheck.lean`
+
+**Proof tips:**
+- Never `simp` a term containing `List.ofFn (n := 2^32)`: it unrolls. Use generic lemmas over `n`.
+- Use `Aeneas.Std.uncurry` to reduce `let (a, b) := …` matches.
+- `step … as ⟨res, …⟩` then `obtain ⟨…⟩ := res` for tuple results.
