@@ -260,4 +260,119 @@ theorem charge_at_spec (prog : jam_pvm.program.Program) (lay : compile.Layout)
     have hvi : (programOf prog).vInst j.val = false := by simpa [hb] using hbf
     simp [hvi]
 
+
+/-! ## The emit loops -/
+
+theorem usize_ofNat_val (i : Usize) : (⟨BitVec.ofNat _ i.val⟩ : Usize) = i := by
+  cases i; simp [UScalar.val]
+
+/-- The template emitted at `j`. -/
+noncomputable def TB (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool)
+    (stubs : module.StubOffsets) (j : Nat) : alloc.vec.Vec encode.Inst :=
+  okOr (compile.template_at prog lay ⟨BitVec.ofNat _ j⟩ near stubs) emptyVec
+
+/-- The charge sequence emitted at `j`. -/
+noncomputable def CB (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool)
+    (stubs : module.StubOffsets) (j : Nat) : alloc.vec.Vec encode.Inst :=
+  okOr (compile.charge_at prog lay ⟨BitVec.ofNat _ j⟩ near stubs) emptyVec
+
+theorem emit_all_loop0_spec (s : Slice U8) (s1 : Slice Bool) (s2 : Slice U32)
+    (lay : compile.Layout) (EL EC : List Nat) (hl : lay.entry_l.val.map (·.val) = EL)
+    (hc : lay.entry_c.val.map (·.val) = EC) (hlen : EL.length = EC.length)
+    (hEL : EL.length = s.length) (near : Bool) (stubs : module.StubOffsets)
+    (code : alloc.vec.Vec U8) (i : Usize)
+    (hU : Usize.max = 2 ^ 64 - 1) (hn : s.length ≤ 2 ^ 25) (hi : i.val ≤ s.length)
+    (hcode : code.length + 4 * maxLen * (s.length - i.val) ≤ 2 ^ 50) :
+    compile.emit_all_loop0 s s1 s2 lay near stubs code i ⦃ r =>
+      r.val.map (·.bv) = code.val.map (·.bv) ++
+        ((List.range s.length).drop i.val).flatMap
+          (fun j => bytesOf (TB ⟨s, s1, s2⟩ lay near stubs j)) ⦄ := by
+  unfold compile.emit_all_loop0
+  dsimp only
+  split
+  · have hlt : i.val < s.length := by scalar_tac
+    obtain ⟨xs, hxs, hxl, -⟩ := spec_eq_ok (template_at_spec ⟨s, s1, s2⟩ lay EL EC hl hc hlen hEL i
+      near stubs hlt (by rw [hU]; simp only at *; omega))
+    rw [hxs]; simp only [bind_ok]
+    have hsl := stepL_le ⟨s, s1, s2⟩ near i.val
+    have hxb : xs.val.length ≤ maxLen := by omega
+    have hcode' : code.val.length + 4 * maxLen ≤ 2 ^ 50 := by
+      have : 1 ≤ s.length - i.val := by omega
+      have : 4 * maxLen * 1 ≤ 4 * maxLen * (s.length - i.val) := Nat.mul_le_mul_left _ this
+      simp only [alloc.vec.Vec.length] at hcode; omega
+    step with push_insts_spec code xs (by rw [hU]; simp only [alloc.vec.Vec.length]; omega)
+      as ⟨c1, hc1⟩
+    step as ⟨i2, hi2⟩
+    step with emit_all_loop0_spec s s1 s2 lay EL EC hl hc hlen hEL near stubs c1 i2 hU hn
+      (by scalar_tac)
+      (by have := congrArg List.length hc1; simp [bytesOf_eq, listBytes_length] at this
+          simp only [alloc.vec.Vec.length] at *; rw [this]
+          have : s.length - i.val = (s.length - i2.val) + 1 := by scalar_tac
+          rw [this] at hcode; simp only [maxLen] at *; rw [Nat.mul_succ] at hcode; omega)
+      as ⟨r, hr⟩
+    rw [hr, hc1, List.append_assoc, hi2]
+    congr 1
+    conv_rhs => rw [List.drop_eq_getElem_cons (by simpa using hlt)]
+    rw [List.flatMap_cons, List.getElem_range]
+    congr 1
+    simp [TB, usize_ofNat_val, hxs, okOr_ok]
+  · have : s.length ≤ i.val := by scalar_tac
+    simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by simpa using this)]
+    simp
+termination_by s.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+
+theorem chSize_le (near : Bool) : chSize near ≤ 4 * maxLen := by
+  obtain ⟨c, hc, hcb⟩ := charge_len_ok' near
+  simp [chSize, hc, okOr_ok]; omega
+
+theorem emit_all_loop1_spec (s : Slice U8) (s1 : Slice Bool) (s2 : Slice U32)
+    (lay : compile.Layout) (EL EC : List Nat) (hl : lay.entry_l.val.map (·.val) = EL)
+    (hc : lay.entry_c.val.map (·.val) = EC) (hlen : EL.length = EC.length)
+    (hEL : EL.length = s.length) (near : Bool) (stubs : module.StubOffsets)
+    (code : alloc.vec.Vec U8) (j : Usize)
+    (hU : Usize.max = 2 ^ 64 - 1) (hn : s.length ≤ 2 ^ 25) (hj : j.val ≤ s.length)
+    (hcode : code.length + 4 * maxLen * (s.length - j.val) ≤ 2 ^ 50) :
+    compile.emit_all_loop1 s s1 s2 lay near stubs code j ⦃ r =>
+      r.val.map (·.bv) = code.val.map (·.bv) ++
+        ((List.range s.length).drop j.val).flatMap
+          (fun k => bytesOf (CB ⟨s, s1, s2⟩ lay near stubs k)) ⦄ := by
+  unfold compile.emit_all_loop1
+  dsimp only
+  split
+  · have hlt : j.val < s.length := by scalar_tac
+    obtain ⟨xs, hxs, hxl, -⟩ := spec_eq_ok (charge_at_spec ⟨s, s1, s2⟩ lay EL EC hl hc hlen hEL j
+      near stubs hlt (by rw [hU]; simp only at *; omega))
+    rw [hxs]; simp only [bind_ok]
+    have hsl := chSize_le near
+    have hxb : xs.val.length ≤ maxLen := by split at hxl <;> omega
+    have hcode' : code.val.length + 4 * maxLen ≤ 2 ^ 50 := by
+      have : 1 ≤ s.length - j.val := by omega
+      have : 4 * maxLen * 1 ≤ 4 * maxLen * (s.length - j.val) := Nat.mul_le_mul_left _ this
+      simp only [alloc.vec.Vec.length] at hcode; omega
+    step with push_insts_spec code xs (by rw [hU]; simp only [alloc.vec.Vec.length]; omega)
+      as ⟨c1, hc1⟩
+    step as ⟨j2, hj2⟩
+    step with emit_all_loop1_spec s s1 s2 lay EL EC hl hc hlen hEL near stubs c1 j2 hU hn
+      (by scalar_tac)
+      (by have := congrArg List.length hc1; simp [bytesOf_eq, listBytes_length] at this
+          simp only [alloc.vec.Vec.length] at *; rw [this]
+          have : s.length - j.val = (s.length - j2.val) + 1 := by scalar_tac
+          rw [this] at hcode; simp only [maxLen] at *; rw [Nat.mul_succ] at hcode; omega)
+      as ⟨r, hr⟩
+    rw [hr, hc1, List.append_assoc, hj2]
+    congr 1
+    conv_rhs => rw [List.drop_eq_getElem_cons (by simpa using hlt)]
+    rw [List.flatMap_cons, List.getElem_range]
+    congr 1
+    simp [CB, usize_ofNat_val, hxs, okOr_ok]
+  · have : s.length ≤ j.val := by scalar_tac
+    simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by simpa using this)]
+    simp
+termination_by s.length - j.val
+decreasing_by all_goals scalar_decr_tac
+
 end Refines.JamRecompArm64.Lay
