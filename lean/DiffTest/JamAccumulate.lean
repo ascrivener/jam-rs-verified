@@ -14,7 +14,7 @@ namespace DiffTest.JamAccumulate
 open DiffTest jam_accumulate DiffTest.JamPvmMemory
 
 /-- The case tags this module checks. -/
-def tags : List String := ["acc_host", "acc_bounds", "acc_count", "acc_ctx"]
+def tags : List String := ["acc_host", "acc_bounds", "acc_count", "acc_ctx", "acc_priv"]
 
 def statusStr : jam_pvm.psi_h.HostStatus → String
   | .Cont => "cont"
@@ -92,6 +92,37 @@ def ctxDigest (c : ctx.AccCtx) : String :=
   let ym := joinNat ((c.y.modified : alloc.vec.Vec U32).val.map (fun (x : U32) => x.val))
   s!"m={xm}|y={y}|a={accs}|Y={ya}|M={ym}"
 
+def vecOf {α : Type} (l : List α) : Option (alloc.vec.Vec α) :=
+  if h : l.length ≤ Usize.max then some (alloc.vec.Vec.from l h) else none
+
+/-- `acc_priv`'s blobs: `;`-separated `<addr>@<hex>`, written octet by octet. -/
+def writeBlobs (m : jam_pvm.memory.Memory) (s : String) : Option jam_pvm.memory.Memory := do
+  let bs := if s == "-" then [] else s.splitOn ";"
+  bs.foldlM (fun m b => do
+    let [ai, hx] := b.splitOn "@" | none
+    let a ← ai.toNat?
+    let os ← parseHex hx
+    (os.zipIdx).foldlM (fun m (o, j) => do
+      okv (jam_pvm.memory.Memory.write m (← u32of ((a + j) % 2 ^ 32)) ⟨BitVec.ofNat 8 o⟩)) m) m
+
+/-- `<manager>:<delegator>:<registrar>:<assigners>:<always>`. -/
+def privOf (s : String) : Option (U32 × U32 × U32 × List U32 × jam_collections.SortedMap U32 U64) := do
+  let [mg, dl, rg, asg, al] := s.splitOn ":" | none
+  let asg' ← (items asg).mapM JamAccount.u32Of
+  let z ← (items al).foldlM (fun d e => do
+    let [k, v] := e.splitOn "." | none
+    JamAccount.okv (jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey d
+      (← JamAccount.u32Of k) (← JamAccount.u64Of v)))
+    (alloc.vec.Vec.new _)
+  pure (← JamAccount.u32Of mg, ← JamAccount.u32Of dl, ← JamAccount.u32Of rg, asg', z)
+
+def privStr (s : ctx.PartialState) : String :=
+  let z : alloc.vec.Vec (jam_collections.Entry U32 U64) := s.always_acc
+  let zs := if z.val.isEmpty then "-" else ",".intercalate (z.val.map fun e => s!"{e.key.val}.{e.value.val}")
+  s!"{s.manager.val}:{s.delegator.val}:{s.registrar.val}:{joinNat ((s.assigners : alloc.vec.Vec U32).val.map (·.val))}:{zs}"
+
+def zeroHash : Std.Array U8 32#usize := Std.Array.repeat 32#usize 0#u8
+
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (ws : List String) : Option Bool :=
   match ws with
@@ -139,6 +170,33 @@ def runCase (ws : List String) : Option Bool :=
     let hx ← readN m' (← u32of (← win.toNat?)) 16#usize
     pure (statusStr s == st && toString g'.val == gas' && JamPvmExecMem.regsStr r' == regs' && hx == h &&
       ctxDigest c' == dg)
+  | ["acc_priv", f, pages, blobs, regs, gas, cs, qs, xid, pv, st, gas', regs', dg] => do
+    let m ← writeBlobs (← build pages "-") blobs
+    let r ← JamPvmExecMem.regsOf regs
+    let g ← u64of (← gas.toNat?)
+    let p ← JamWork.paramsOf (((List.replicate 29 "0").set 3 cs).set 17 qs)
+    let C ← cs.toNat?
+    let Q ← qs.toNat?
+    let (mg, dl, rg, asg, z) ← privOf pv
+    let queue ← vecOf ((List.replicate C (← vecOf (List.replicate Q zeroHash))))
+    let x0 := emptyImpl (← JamAccount.u32Of xid) (alloc.vec.Vec.new _)
+    let av ← vecOf asg
+    let s0 := x0.state
+    let ps : ctx.PartialState := { s0 with auth_queue := queue, manager := mg, assigners := av, delegator := dl, registrar := rg, always_acc := z }
+    let x : ctx.Implications := { x0 with state := ps }
+    let c : ctx.AccCtx := { x := x, y := { x with id := 0#u32 } }
+    let inst := jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+    let ((s, g'), r', _, c') ← match f with
+      | "bless" => okv (host.accumulate.host_bless inst g r m p c)
+      | "assign" => okv (host.accumulate.host_assign inst g r m p c)
+      | "designate" => okv (host.accumulate.host_designate inst g r m p c)
+      | _ => none
+    let sx := c'.x.state
+    let stg := (sx.staging : alloc.vec.Vec (Std.Array U8 336#usize)).val.flatMap (fun k => k.val.map (·.val))
+    let q := (sx.auth_queue : alloc.vec.Vec (alloc.vec.Vec (Std.Array U8 32#usize))).val.flatMap
+      (fun hs => hs.val.flatMap (fun h => h.val.map (·.val)))
+    pure (statusStr s == st && toString g'.val == gas' && JamPvmExecMem.regsStr r' == regs' &&
+      s!"{privStr sx}|{JamAccount.hexStr stg}|{JamAccount.hexStr q}" == dg)
   | _ => none
 
 end DiffTest.JamAccumulate
