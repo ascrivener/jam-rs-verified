@@ -349,4 +349,99 @@ theorem charge_ok (L : Layout) (i cost : Nat) (hcost : cost < 2 ^ 64) (hi : i < 
         exact hx _ (by omega)
     · rw [run_add, run_add]; exact hexit
 
+/-! ## The far jump at assembly level -/
+
+/-- `ADR X16, #0`. -/
+def adr16 : ArmInst :=
+  .DPI (.PC_rel_addressing { op := 0#1, immlo := 0#2, immhi := 0#19, Rd := X 16 })
+
+theorem exec_adr16 (s : ArmState) :
+    RegWrite s (exec_inst adr16 s) (X 16) (read_pc s) := by
+  have : exec_inst adr16 s = write_pc (read_pc s + 4#64) (write_gpr 64 (X 16) (read_pc s) s) := by
+    simp [adr16, exec_inst, DPI.exec_pc_rel_addressing, write_gpr_zr, X]
+  rw [this]
+  refine ⟨frame_pc_gpr _ _ _, ?_, fun q => ?_⟩
+  · rw [read_pc_write_pc]
+  · rw [read_gpr_write_pc, read_gpr_write_gpr]
+
+/-- The far jump by offset `d`: `ADR X16, #0 ; X17 := d ; ADD X16, X16, X17 ; BR X16`. -/
+def farAsm (d : BitVec 64) : List ArmInst :=
+  [adr16, movz (X 17) 0 (d.extractLsb' 0 16), movk (X 17) 1 (d.extractLsb' 16 16),
+   movk (X 17) 2 (d.extractLsb' 32 16), movk (X 17) 3 (d.extractLsb' 48 16),
+   addReg (X 16) (X 16) (X 17), brReg (X 16)]
+
+/-- **The far jump**: seven steps to `t`, from anywhere. -/
+theorem jumpOK_far (s0 : ArmState) (a t : BitVec 64) (hasm : AsmAt s0 a (farAsm (t - a))) :
+    JumpOK s0 a t 7 := by
+  refine ⟨by decide, fun s hpc herr hfe => ?_⟩
+  have ha := asm_fetch hasm hfe
+  set d := t - a
+  have h16 : (X 16 : BitVec 5) ≠ 31#5 := by decide
+  have h17 : (X 17 : BitVec 5) ≠ 31#5 := by decide
+  -- 1: ADR
+  have r1 := exec_adr16 s
+  rw [← step_asm ha hpc herr] at r1
+  change RegWrite s (target.isa.run 1 s) _ _ at r1
+  have pc1 : read_pc (target.isa.run 1 s) = a + BitVec.ofNat 64 (4 * 1) := by rw [r1.2.1, hpc]
+  have f1 := r1.1
+  -- 2..5: X17 := d
+  have r2 := regWrite_movz (target.isa.run 1 s) (X 17) h17 0 (d.extractLsb' 0 16)
+  rw [← step_asm (asm_fetch (asm_drop ha 1) f1.1) pc1 (f1.2.2.trans herr), ← run_succ'] at r2
+  have pc2 : read_pc (target.isa.run 2 s) = a + BitVec.ofNat 64 (4 * 2) := by rw [r2.2.1, pc1, pc4]
+  have f2 := f1.trans r2.1
+  have r3 := regWrite_movk (target.isa.run 2 s) (X 17) h17 1 (d.extractLsb' 16 16)
+  rw [← step_asm (asm_fetch (asm_drop ha 2) f2.1) pc2 (f2.2.2.trans herr), ← run_succ'] at r3
+  have pc3 : read_pc (target.isa.run 3 s) = a + BitVec.ofNat 64 (4 * 3) := by rw [r3.2.1, pc2, pc4]
+  have f3 := f2.trans r3.1
+  have r4 := regWrite_movk (target.isa.run 3 s) (X 17) h17 2 (d.extractLsb' 32 16)
+  rw [← step_asm (asm_fetch (asm_drop ha 3) f3.1) pc3 (f3.2.2.trans herr), ← run_succ'] at r4
+  have pc4' : read_pc (target.isa.run 4 s) = a + BitVec.ofNat 64 (4 * 4) := by rw [r4.2.1, pc3, pc4]
+  have f4 := f3.trans r4.1
+  have r5 := regWrite_movk (target.isa.run 4 s) (X 17) h17 3 (d.extractLsb' 48 16)
+  rw [← step_asm (asm_fetch (asm_drop ha 4) f4.1) pc4' (f4.2.2.trans herr), ← run_succ'] at r5
+  have pc5 : read_pc (target.isa.run 5 s) = a + BitVec.ofNat 64 (4 * 5) := by rw [r5.2.1, pc4', pc4]
+  have f5 := f4.trans r5.1
+  have x17 : read_gpr 64 (X 17) (target.isa.run 5 s) = d := by
+    rw [r5.2.2, if_pos rfl, r4.2.2, if_pos rfl, r3.2.2, if_pos rfl, r2.2.2, if_pos rfl]
+    exact partInstall4 d
+  have x16 : read_gpr 64 (X 16) (target.isa.run 5 s) = a := by
+    rw [r5.2.2, if_neg (by decide), r4.2.2, if_neg (by decide), r3.2.2, if_neg (by decide),
+      r2.2.2, if_neg (by decide), r1.2.2, if_pos rfl, hpc]
+  -- 6: ADD X16, X16, X17
+  have r6 := regWrite_regStep (target.isa.run 5 s) (X 16)
+    (read_gpr 64 (X 16) (target.isa.run 5 s) + read_gpr 64 (X 17) (target.isa.run 5 s))
+  rw [← exec_addReg (target.isa.run 5 s) (X 16) (X 16) (X 17) h16 h16 h17,
+    ← step_asm (asm_fetch (asm_drop ha 5) f5.1) pc5 (f5.2.2.trans herr), ← run_succ'] at r6
+  have pc6 : read_pc (target.isa.run 6 s) = a + BitVec.ofNat 64 (4 * 6) := by rw [r6.2.1, pc5, pc4]
+  have f6 := f5.trans r6.1
+  have x16' : read_gpr 64 (X 16) (target.isa.run 6 s) = t := by
+    rw [r6.2.2, if_pos rfl, x16, x17, BitVec.add_comm, BitVec.sub_add_cancel]
+  -- 7: BR X16
+  have e7 : target.isa.run 7 s = write_pc t (target.isa.run 6 s) := by
+    rw [run_succ', step_asm (asm_fetch (asm_drop ha 6) f6.1) pc6 (f6.2.2.trans herr), exec_brReg,
+      x16']
+  have f7 : Frame (target.isa.run 6 s) (target.isa.run 7 s) := by rw [e7]; exact Frame.write_pc _ _
+  refine ⟨fun k hk => ?_, fun k hk => ?_, by rw [e7, read_pc_write_pc], fun q h16' h17' => ?_⟩
+  · rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · rw [run_zero, hpc]; simp
+    · exact pc1
+    · exact pc2
+    · exact pc3
+    · exact pc4'
+    · exact pc5
+    · exact pc6
+  · rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact Frame.refl s
+    · exact f1
+    · exact f2
+    · exact f3
+    · exact f4
+    · exact f5
+    · exact f6
+    · exact f6.trans f7
+  · rw [e7, read_gpr_write_pc, r6.2.2, if_neg h16', r5.2.2, if_neg h17', r4.2.2, if_neg h17',
+      r3.2.2, if_neg h17', r2.2.2, if_neg h17', r1.2.2, if_neg h16']
+
 end Recomp.Arm64.Misc
