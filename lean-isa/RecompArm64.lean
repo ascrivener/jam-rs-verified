@@ -28,3 +28,4 @@ import RecompArm64.Templates.ControlOK
 import RecompArm64.Templates.ControlRust
 import RecompArm64.EndToEnd
 import RecompArm64.Templates.MiscEndToEnd
+import RecompArm64.EndToEndFinal
