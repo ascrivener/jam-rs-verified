@@ -44,6 +44,20 @@ theorem nodePrefix_eq : Merkle.nodePrefix = [110, 111, 100, 101] := by
   simp [List.utf8Encode, String.utf8EncodeChar]
   rw [Spec.toList_eq_data]; simp [List.toByteArray, List.toByteArray.loop]
 
+/-- $P$ adds at most one peak. -/
+theorem place_length_le (r : MMR) (l : List UInt8) (n : Nat) :
+    (MMR.place H r l n).length ≤ r.length + 1 := by
+  induction r, l, n using MMR.place.induct H with
+  | case1 r l n hn hnone => rw [place_none H r l n hn hnone]; simp
+  | case2 r l n hn p hp ih =>
+    rw [place_some H r l p n hn hp]; simpa using ih
+  | case3 r l n hn => rw [place_end H r l n hn]; simp
+
+/-- $\mathcal{A}$ adds at most one peak: a belt that has taken $k$ appends from empty has at most $k$
+    peaks. -/
+theorem append_length_le (r : MMR) (l : List UInt8) : (MMR.append H r l).length ≤ r.length + 1 :=
+  place_length_le H r l 0
+
 /-- One step of the super-peak fold: $\mathcal{H}_K(\mathtt{\$peak} \frown a \frown x)$. -/
 def peakStep (a x : List UInt8) : List UInt8 :=
   (Keccak.keccak256 ⟨(MMR.peakPrefix ++ a ++ x).toArray⟩).toList

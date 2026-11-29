@@ -124,6 +124,18 @@ theorem mmr_append_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst
   rw [Spec.History.append_eq]
   exact mmr_append_loop_spec inst hK r l 0#usize hr
 
+/-- `mmr_append` adds at most one peak, so a belt that has taken $k$ appends from empty has at most $k$
+    peaks, and `hr` holds at block import for any chain of fewer than `usize::MAX` blocks. -/
+theorem mmr_append_length {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+    (r : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (l : Std.Array U8 32#usize)
+    (hr : r.length < Usize.max) :
+    mmr_append inst r l ⦃ r' => r'.length ≤ r.length + 1 ⦄ := by
+  apply WP.spec_mono (mmr_append_spec inst hK r l hr)
+  intro r' h
+  have := Spec.History.append_length_le JAM.Keccak.keccak256 (mmr r.val) (hashList l)
+  rw [← h] at this
+  simpa [mmr] using this
+
 theorem peak_loop_spec (m : alloc.vec.Vec U8) (k : Usize) (hm : m.length + (4 - k.val) ≤ Usize.max) :
     peak_hash_loop0 m k ⦃ m' => m'.val = m.val ++ PEAK.val.drop k.val ⦄ := by
   unfold peak_hash_loop0
