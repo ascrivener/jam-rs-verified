@@ -465,3 +465,98 @@ pub fn host_designate<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, params: &Par
         }
     }
 }
+
+/// The 32 octets of `b` from 0 as an array (`b` has at least 32).
+fn hash32(b: &[u8]) -> [u8; 32] {
+    let mut h = [0u8; 32];
+    let mut j = 0;
+    while j < 32 {
+        h[j] = b[j];
+        j += 1;
+    }
+    h
+}
+
+/// $\Omega_U$, `upgrade` = 21: service $d = \varphi_7$ ($x_s$ for $2^{64} - 1$) gets the code hash at
+/// $\varphi_8$ and the gas limits $\varphi_9$, $\varphi_{10}$. WHO if $d$ is not a service; HUH unless
+/// $x_s \in \{d, E(\mathbf{d}, d)\}$; otherwise $d$ joins $x_\mathbf{w}$. $g = 1028$.
+///
+/// Refines `JAM.AccHost.upgrade`.
+pub fn host_upgrade<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
+    let (o, g, mg) = (regs[8], regs[9], regs[10]);
+    match charge(gas, Some(1028)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => match read_mem(m, o, 32) {
+            None => (HostStatus::Panic, left),
+            Some(h) => {
+                let d = tgt(regs[7], c.x.id);
+                regs[7] = if d > u32::MAX as u64 { WHO } else { upgrade_checked(&mut c.x, d as u32, hash32(&h), g, mg) };
+                (HostStatus::Cont, left)
+            }
+        },
+    }
+}
+
+/// `upgrade`'s checks and update on $x$ for a service id $d$.
+fn upgrade_checked(x: &mut Implications, d: u32, h: [u8; 32], g: u64, mg: u64) -> u64 {
+    if !x.state.accounts.contains(&d) {
+        return WHO;
+    }
+    if !may_modify(x, d) {
+        return HUH;
+    }
+    match x.state.accounts.get_mut(&d) {
+        Some(a) => {
+            a.code_hash = h;
+            a.min_acc_gas = g;
+            a.min_memo_gas = mg;
+        }
+        None => return WHO,
+    }
+    x.modified.insert(d);
+    OK
+}
+
+/// $\Omega_V$, `supervisor` = 29: service $d = \varphi_7$'s supervisor becomes $u = \varphi_8$ (each
+/// $x_s$ for $2^{64} - 1$), recorded with $u$'s creation slot. WHO unless both are services; HUH
+/// unless $x_s = E(\mathbf{d}, d)$; otherwise $d$ joins $x_\mathbf{w}$. $g = 1000$.
+///
+/// Refines `JAM.AccHost.supervisor`.
+pub fn host_supervisor(gas: u64, regs: &mut Regs, c: &mut AccCtx) -> (HostStatus, u64) {
+    match charge(gas, Some(1000)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => {
+            let d = tgt(regs[7], c.x.id);
+            let u = tgt(regs[8], c.x.id);
+            regs[7] = if d > u32::MAX as u64 || u > u32::MAX as u64 {
+                WHO
+            } else {
+                supervisor_checked(&mut c.x, d as u32, u as u32)
+            };
+            (HostStatus::Cont, left)
+        }
+    }
+}
+
+/// `supervisor`'s checks and update on $x$ for service ids $d$, $u$.
+fn supervisor_checked(x: &mut Implications, d: u32, u: u32) -> u64 {
+    if !x.state.accounts.contains(&d) {
+        return WHO;
+    }
+    let uc = match x.state.accounts.get(&u) {
+        None => return WHO,
+        Some(ua) => ua.created,
+    };
+    if x.id != effective_supervisor(&x.state.accounts, d) {
+        return HUH;
+    }
+    match x.state.accounts.get_mut(&d) {
+        Some(a) => {
+            a.supervisor = u;
+            a.supervisor_created = uc;
+        }
+        None => return WHO,
+    }
+    x.modified.insert(d);
+    OK
+}
