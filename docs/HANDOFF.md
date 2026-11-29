@@ -48,6 +48,7 @@ Work only on what `JAM.importBlockWith` (jam-lean `JAM/BlockImport.lean`) reache
   - the Bandersnatch VRF, for the seal and the entropy source;
   - the Bandersnatch Ring VRF and its ring root, for tickets and the epoch-change ring root;
   - Blake2b;
+  - SHA-512, used inside Ed25519 and the Bandersnatch Thin/Ring VRF (hash-to-curve, challenges). It is taken through a `Sha512` trait while building and proved before any announcement (jam-lean `JAM/Sha512.lean`);
   - Keccak, for history and accumulation outputs.
 - **Not needed:**
   - BLS signatures (Beefy only, §18). The BLS12-381 curve and pairing ARE needed, because the Ring VRF verifies through them (jam-lean `JamCrypto/RingVerify.lean`);
