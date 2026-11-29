@@ -4268,12 +4268,12 @@ def gas.live (x : gas.SimState) : Result Std.Usize := do
   gas.live_loop x 0#usize 0#usize
 
 /-- [jam_pvm::gas::MEMORY_COST]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 484:0-484:32
+    Source: 'crates/jam-pvm/src/gas.rs', lines 486:0-486:32
     Visibility: public -/
 @[global_simps, irreducible] def gas.MEMORY_COST : Std.U64 := 25#u64
 
 /-- [jam_pvm::gas::zeta_int]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 489:0-497:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 491:0-499:1
     Visibility: public -/
 def gas.zeta_int (code : Slice Std.U8) (t : Std.I128) : Result Std.U8 := do
   if t < 0#i128
@@ -4288,14 +4288,14 @@ def gas.zeta_int (code : Slice Std.U8) (t : Std.I128) : Result Std.U8 := do
     else ok 0#u8
 
 /-- [jam_pvm::gas::cheap]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 500:0-502:1 -/
+    Source: 'crates/jam-pvm/src/gas.rs', lines 502:0-504:1 -/
 def gas.cheap (n : Std.U8) : Result Bool := do
   if n = 2#u8
   then ok true
   else ok (n = 0#u8)
 
 /-- [jam_pvm::gas::branch_cost]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 508:0-515:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 510:0-517:1
     Visibility: public -/
 def gas.branch_cost
   (prog : program.Program) (i : Std.Usize) (target : Std.I128) :
@@ -4315,14 +4315,14 @@ def gas.branch_cost
     else ok 20#u64
 
 /-- [jam_pvm::gas::reg_eq]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 518:0-520:1 -/
+    Source: 'crates/jam-pvm/src/gas.rs', lines 520:0-522:1 -/
 def gas.reg_eq (a : instr.Reg) (b : instr.Reg) : Result Bool := do
   let i ← gas.reg_bit a
   let i1 ← gas.reg_bit b
   ok (i = i1)
 
 /-- [jam_pvm::gas::eval_cost]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 525:0-554:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 527:0-556:1
     Visibility: public -/
 def gas.eval_cost
   (prog : program.Program) (i : Std.Usize) (ins : instr.Instr)
@@ -4356,28 +4356,28 @@ def gas.eval_cost
     | some t => gas.branch_cost prog i t
 
 /-- [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}::clone]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 558:9-558:14
+    Source: 'crates/jam-pvm/src/gas.rs', lines 560:9-560:14
     Visibility: public -/
 def gas.InstrCost.Insts.CoreCloneClone.clone
   (self : gas.InstrCost) : Result gas.InstrCost := do
   ok self
 
 /-- Trait implementation: [jam_pvm::gas::{impl core::clone::Clone for jam_pvm::gas::InstrCost}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 558:9-558:14 -/
+    Source: 'crates/jam-pvm/src/gas.rs', lines 560:9-560:14 -/
 @[reducible]
 def gas.InstrCost.Insts.CoreCloneClone : core.clone.Clone gas.InstrCost := {
   clone := gas.InstrCost.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_pvm::gas::{impl core::marker::Copy for jam_pvm::gas::InstrCost}]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 558:16-558:20 -/
+    Source: 'crates/jam-pvm/src/gas.rs', lines 560:16-560:20 -/
 @[reducible]
 def gas.InstrCost.Insts.CoreMarkerCopy : core.marker.Copy gas.InstrCost := {
   cloneInst := gas.InstrCost.Insts.CoreCloneClone
 }
 
 /-- [jam_pvm::gas::instr_cost]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 572:0-593:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 574:0-595:1
     Visibility: public -/
 def gas.instr_cost
   (prog : program.Program) (i : Std.Usize) :
@@ -4405,6 +4405,554 @@ def gas.instr_cost
           decode_slots := i3,
           units := { alu := i4, load := i5, store := i6, mul := i7, div := i8 }
         }))
+
+/-- [jam_pvm::gas::dep_done]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 605:0-611:1
+    Visibility: public -/
+def gas.dep_done
+  (rob : alloc.vec.Vec gas.RobEntry) (k : Std.Usize) : Result Bool := do
+  let i := alloc.vec.Vec.len rob
+  if k < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        rob k
+    ok (re.cycles = 0#u64)
+  else ok true
+
+/-- [jam_pvm::gas::deps_done]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 616:4-623:1 -/
+@[rust_loop]
+def gas.deps_done_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (deps : alloc.vec.Vec Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := alloc.vec.Vec.len deps
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        deps i
+    let b ← gas.dep_done rob i2
+    if b
+    then let i3 ← i + 1#usize
+         gas.deps_done_loop rob deps i3
+    else ok false
+  else ok true
+partial_fixpoint
+
+/-- [jam_pvm::gas::deps_done]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 614:0-623:1 -/
+@[reducible]
+def gas.deps_done
+  (rob : alloc.vec.Vec gas.RobEntry) (deps : alloc.vec.Vec Std.Usize) :
+  Result Bool
+  := do
+  gas.deps_done_loop rob deps 0#usize
+
+/-- [jam_pvm::gas::is_wait]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 626:0-631:1 -/
+def gas.is_wait (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok true
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok false
+
+/-- [jam_pvm::gas::ready_to_start]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 639:4-646:1
+    Visibility: public -/
+@[rust_loop]
+def gas.ready_to_start_loop
+  (x : gas.SimState) (j : Std.Usize) : Result (Option Std.Usize) := do
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let b ← gas.is_wait re.state
+    if b
+    then
+      let b1 ← gas.units_le re.units x.units
+      if b1
+      then
+        let b2 ← gas.deps_done x.rob re.deps
+        if b2
+        then ok (some j)
+        else let j1 ← j + 1#usize
+             gas.ready_to_start_loop x j1
+      else let j1 ← j + 1#usize
+           gas.ready_to_start_loop x j1
+    else let j1 ← j + 1#usize
+         gas.ready_to_start_loop x j1
+  else ok none
+partial_fixpoint
+
+/-- [jam_pvm::gas::ready_to_start]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 637:0-646:1
+    Visibility: public -/
+@[reducible]
+def gas.ready_to_start (x : gas.SimState) : Result (Option Std.Usize) := do
+  gas.ready_to_start_loop x 0#usize
+
+/-- [jam_pvm::gas::start_step]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 651:0-656:1
+    Visibility: public -/
+def gas.start_step
+  (x : gas.SimState) (n : Std.Usize) : Result gas.SimState := do
+  let i ← gas.sat_sub x.start_slots 1#u64
+  let re ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+      x.rob n
+  let u ← gas.units_sub x.units re.units
+  let (re1, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      gas.RobEntry) x.rob n
+  let v := index_mut_back { re1 with state := gas.RobState.Exe }
+  ok { x with start_slots := i, units := u, rob := v }
+
+/-- [jam_pvm::gas::is_dec]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 660:0-665:1 -/
+def gas.is_dec (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok true
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok false
+
+/-- [jam_pvm::gas::is_exe]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 668:0-673:1 -/
+def gas.is_exe (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok true
+  | gas.RobState.Fin => ok false
+  | gas.RobState.Empty => ok false
+
+/-- [jam_pvm::gas::is_done]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 676:0-682:1 -/
+def gas.is_done (s : gas.RobState) : Result Bool := do
+  match s with
+  | gas.RobState.Dec => ok false
+  | gas.RobState.Wait => ok false
+  | gas.RobState.Exe => ok false
+  | gas.RobState.Fin => ok true
+  | gas.RobState.Empty => ok true
+
+/-- [jam_pvm::gas::MOVE_REG]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 685:0-685:25 -/
+@[global_simps, irreducible] def gas.MOVE_REG : Std.U8 := 100#u8
+
+/-- [jam_pvm::gas::ALL_REGS]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 720:0-720:29 -/
+@[global_simps, irreducible] def gas.ALL_REGS : Std.U16 := 8191#u16
+
+/-- [jam_pvm::gas::rename_regs]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 703:4-707:5 -/
+@[rust_loop]
+def gas.rename_regs_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (s : Std.U16) (d : Std.U16)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  let i := alloc.vec.Vec.len rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        rob j
+    let i1 ← lift (re.regs &&& s)
+    let i2 ←
+      if i1 != 0#u16
+      then ok (re.regs ||| d)
+      else do
+           let i3 ← lift (gas.ALL_REGS ^^^ d)
+           ok (re.regs &&& i3)
+    let (re1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob j
+    let j1 ← j + 1#usize
+    let rob1 := index_mut_back { re1 with regs := i2 }
+    gas.rename_regs_loop rob1 s d j1
+  else ok rob
+partial_fixpoint
+
+/-- [jam_pvm::gas::rename_regs]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 701:0-708:1 -/
+@[reducible]
+def gas.rename_regs
+  (rob : alloc.vec.Vec gas.RobEntry) (s : Std.U16) (d : Std.U16) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  gas.rename_regs_loop rob s d 0#usize
+
+/-- [jam_pvm::gas::decode_move]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 690:0-697:1
+    Visibility: public -/
+def gas.decode_move
+  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
+  (ins : instr.Instr) :
+  Result gas.SimState
+  := do
+  let s ← gas.src ins
+  let d ← gas.dst ins
+  let i1 ← control.next prog i
+  let i2 ← gas.sat_sub x.decode_slots 1#u64
+  let v ← gas.rename_regs x.rob s d
+  ok { x with pc := (some i1), decode_slots := i2, rob := v }
+
+/-- [jam_pvm::gas::clear_regs]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 713:4-716:5 -/
+@[rust_loop]
+def gas.clear_regs_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (d : Std.U16) (j : Std.Usize) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  let i := alloc.vec.Vec.len rob
+  if j < i
+  then
+    let i1 ← lift (gas.ALL_REGS ^^^ d)
+    let (re, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob j
+    let i2 ← lift (re.regs &&& i1)
+    let j1 ← j + 1#usize
+    let rob1 := index_mut_back { re with regs := i2 }
+    gas.clear_regs_loop rob1 d j1
+  else ok rob
+partial_fixpoint
+
+/-- [jam_pvm::gas::clear_regs]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 711:0-717:1 -/
+@[reducible]
+def gas.clear_regs
+  (rob : alloc.vec.Vec gas.RobEntry) (d : Std.U16) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  gas.clear_regs_loop rob d 0#usize
+
+/-- [jam_pvm::gas::deps_of]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 726:4-731:5 -/
+@[rust_loop]
+def gas.deps_of_loop
+  (x : gas.SimState) (s : Std.U16) (deps : alloc.vec.Vec Std.Usize)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let i1 ← lift (s &&& re.regs)
+    let deps1 ← if i1 != 0#u16
+                  then alloc.vec.Vec.push deps j
+                  else ok deps
+    let j1 ← j + 1#usize
+    gas.deps_of_loop x s deps1 j1
+  else ok deps
+partial_fixpoint
+
+/-- [jam_pvm::gas::deps_of]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 723:0-733:1 -/
+@[reducible]
+def gas.deps_of
+  (x : gas.SimState) (s : Std.U16) : Result (alloc.vec.Vec Std.Usize) := do
+  gas.deps_of_loop x s (alloc.vec.Vec.new Std.Usize) 0#usize
+
+/-- [jam_pvm::gas::decode_instr]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 738:0-752:1
+    Visibility: public -/
+def gas.decode_instr
+  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
+  (ins : instr.Instr) (cost : gas.InstrCost) :
+  Result gas.SimState
+  := do
+  let d ← gas.dst ins
+  let i1 ← gas.src ins
+  let deps ← gas.deps_of x i1
+  let v ← gas.clear_regs x.rob d
+  let i2 ← operands.zeta prog.code i 0#usize
+  let b ← terminator.is_terminator i2
+  if b
+  then
+    let i3 ← gas.sat_sub x.decode_slots cost.decode_slots
+    let v1 ←
+      alloc.vec.Vec.push v
+        ({
+           state := gas.RobState.Dec,
+           cycles := cost.cycles,
+           deps,
+           regs := d,
+           units := cost.units
+         } : gas.RobEntry)
+    ok { x with pc := none, decode_slots := i3, rob := v1 }
+  else
+    let i3 ← control.next prog i
+    let i4 ← gas.sat_sub x.decode_slots cost.decode_slots
+    let v1 ←
+      alloc.vec.Vec.push v
+        ({
+           state := gas.RobState.Dec,
+           cycles := cost.cycles,
+           deps,
+           regs := d,
+           units := cost.units
+         } : gas.RobEntry)
+    ok { x with pc := (some i3), decode_slots := i4, rob := v1 }
+
+/-- [jam_pvm::gas::decode_step]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 758:0-764:1
+    Visibility: public -/
+def gas.decode_step
+  (prog : program.Program) (x : gas.SimState) (i : Std.Usize)
+  (ins : instr.Instr) (cost : gas.InstrCost) :
+  Result gas.SimState
+  := do
+  let i1 := Slice.len prog.code
+  if i < i1
+  then
+    let i2 ← Slice.index_usize prog.code i
+    if i2 = gas.MOVE_REG
+    then gas.decode_move prog x i ins
+    else gas.decode_instr prog x i ins cost
+  else gas.decode_instr prog x i ins cost
+
+/-- [jam_pvm::gas::freed_units]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 770:4-775:5 -/
+@[rust_loop]
+def gas.freed_units_loop
+  (x : gas.SimState) (u : gas.Units) (j : Std.Usize) : Result gas.Units := do
+  let i := alloc.vec.Vec.len x.rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        x.rob j
+    let b ← gas.is_exe re.state
+    let u1 ←
+      if b
+      then if re.cycles = 1#u64
+           then gas.units_add u re.units
+           else ok u
+      else ok u
+    let j1 ← j + 1#usize
+    gas.freed_units_loop x u1 j1
+  else ok u
+partial_fixpoint
+
+/-- [jam_pvm::gas::freed_units]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 767:0-777:1 -/
+def gas.freed_units (x : gas.SimState) : Result gas.Units := do
+  let u ← gas.units_zero
+  gas.freed_units_loop x u 0#usize
+
+/-- [jam_pvm::gas::cycle_entries]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 798:4-813:5 -/
+@[rust_loop]
+def gas.cycle_entries_loop
+  (rob : alloc.vec.Vec gas.RobEntry) (ok1 : Bool) (j : Std.Usize) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  let i := alloc.vec.Vec.len rob
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice gas.RobEntry)
+        rob j
+    let ok2 ← if ok1
+                then gas.is_done re.state
+                else ok false
+    let st ←
+      if ok2
+      then ok gas.RobState.Empty
+      else
+        do
+        let b ← gas.is_dec re.state
+        if b
+        then ok gas.RobState.Wait
+        else
+          let b1 ← gas.is_exe re.state
+          if b1
+          then if re.cycles = 0#u64
+               then ok gas.RobState.Fin
+               else ok re.state
+          else ok re.state
+    let (re1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob j
+    let b ← gas.is_exe re.state
+    let (rob1, c) ←
+      if b
+      then
+        if re.cycles > 0#u64
+        then
+          do
+          let c1 ← re.cycles - 1#u64
+          let rob2 := index_mut_back { re1 with state := st }
+          ok (rob2, c1)
+        else
+          let rob2 := index_mut_back { re1 with state := st }
+          ok (rob2, re.cycles)
+      else
+        let rob2 := index_mut_back { re1 with state := st }
+        ok (rob2, re.cycles)
+    let (re2, index_mut_back1) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        gas.RobEntry) rob1 j
+    let j1 ← j + 1#usize
+    let rob2 := index_mut_back1 { re2 with cycles := c }
+    gas.cycle_entries_loop rob2 ok2 j1
+  else ok rob
+partial_fixpoint
+
+/-- [jam_pvm::gas::cycle_entries]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 794:0-814:1 -/
+@[reducible]
+def gas.cycle_entries
+  (rob : alloc.vec.Vec gas.RobEntry) :
+  Result (alloc.vec.Vec gas.RobEntry)
+  := do
+  gas.cycle_entries_loop rob true 0#usize
+
+/-- [jam_pvm::gas::cycle_step]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 782:0-790:1
+    Visibility: public -/
+def gas.cycle_step (x : gas.SimState) : Result gas.SimState := do
+  let freed ← gas.freed_units x
+  let v ← gas.cycle_entries x.rob
+  let i ← x.cycle + 1#u64
+  let u ← gas.units_add x.units freed
+  ok
+    {
+      x
+        with
+        cycle := i,
+        decode_slots := 4#u64,
+        start_slots := 5#u64,
+        units := u,
+        rob := v
+    }
+
+/-- [jam_pvm::gas::after_decode]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 847:0-858:1 -/
+def gas.after_decode (x : gas.SimState) (l : Std.Usize) : Result gas.Step := do
+  let o ← gas.ready_to_start x
+  match o with
+  | none =>
+    let b := core.option.Option.is_none x.pc
+    if b
+    then
+      if l = 0#usize
+      then ok (gas.Step.Done x)
+      else let ss ← gas.cycle_step x
+           ok (gas.Step.Continue ss)
+    else let ss ← gas.cycle_step x
+         ok (gas.Step.Continue ss)
+  | some n =>
+    if x.start_slots > 0#u64
+    then let ss ← gas.start_step x n
+         ok (gas.Step.Continue ss)
+    else
+      let b := core.option.Option.is_none x.pc
+      if b
+      then
+        if l = 0#usize
+        then ok (gas.Step.Done x)
+        else let ss ← gas.cycle_step x
+             ok (gas.Step.Continue ss)
+      else let ss ← gas.cycle_step x
+           ok (gas.Step.Continue ss)
+
+/-- [jam_pvm::gas::transition]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 828:0-843:1
+    Visibility: public -/
+def gas.transition
+  (prog : program.Program) (x : gas.SimState) : Result (Option gas.Step) := do
+  let l ← gas.live x
+  match x.pc with
+  | none => let s ← gas.after_decode x l
+            ok (some s)
+  | some i =>
+    let o ← gas.instr_cost prog i
+    match o with
+    | none => ok none
+    | some p =>
+      let (i1, ic) := p
+      if ic.decode_slots <= x.decode_slots
+      then
+        if l < 32#usize
+        then
+          let ss ← gas.decode_step prog x i i1 ic
+          ok (some (gas.Step.Continue ss))
+        else let s ← gas.after_decode x l
+             ok (some s)
+      else let s ← gas.after_decode x l
+           ok (some s)
+
+/-- [jam_pvm::gas::run]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 864:0-873:1
+    Visibility: public -/
+def gas.run
+  (prog : program.Program) (fuel : Std.U64) (x : gas.SimState) :
+  Result (Option gas.SimState)
+  := do
+  if fuel = 0#u64
+  then ok none
+  else
+    let o ← gas.transition prog x
+    match o with
+    | none => ok none
+    | some s =>
+      match s with
+      | gas.Step.Continue y => let i ← fuel - 1#u64
+                               gas.run prog i y
+      | gas.Step.Done y => ok (some y)
+partial_fixpoint
+
+/-- [jam_pvm::gas::sim_fuel]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 878:0-880:1
+    Visibility: public -/
+def gas.sim_fuel
+  (prog : program.Program) (i : Std.Usize) : Result Std.U64 := do
+  let i1 := Slice.len prog.code
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let i3 ← lift (UScalar.cast .U64 i)
+  let i4 ← gas.sat_sub i2 i3
+  let i5 ← i4 + 2#u64
+  256#u64 * i5
+
+/-- [jam_pvm::gas::block_cost_opt]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 886:0-894:1
+    Visibility: public -/
+def gas.block_cost_opt
+  (prog : program.Program) (i : Std.Usize) : Result (Option Std.U64) := do
+  let i1 ← gas.sim_fuel prog i
+  let ss ← gas.sim_init i
+  let o ← gas.run prog i1 ss
+  match o with
+  | none => ok none
+  | some x =>
+    let c ← gas.sat_sub x.cycle 3#u64
+    if c < 1#u64
+    then ok (some 1#u64)
+    else ok (some c)
+
+/-- [jam_pvm::gas::block_cost]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 899:0-904:1
+    Visibility: public -/
+def gas.block_cost
+  (prog : program.Program) (i : Std.Usize) : Result Std.U64 := do
+  let o ← gas.block_cost_opt prog i
+  match o with
+  | none => ok 1#u64
+  | some c => ok c
 
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 10:9-10:14

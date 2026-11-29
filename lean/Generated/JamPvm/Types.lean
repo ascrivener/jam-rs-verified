@@ -411,12 +411,20 @@ structure gas.SimState where
   rob : alloc.vec.Vec gas.RobEntry
 
 /-- [jam_pvm::gas::InstrCost]
-    Source: 'crates/jam-pvm/src/gas.rs', lines 559:0-566:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 561:0-568:1
     Visibility: public -/
 structure gas.InstrCost where
   cycles : Std.U64
   decode_slots : Std.U64
   units : gas.Units
+
+/-- [jam_pvm::gas::Step]
+    Source: 'crates/jam-pvm/src/gas.rs', lines 817:0-822:1
+    Visibility: public -/
+@[discriminant isize]
+inductive gas.Step where
+| Continue : gas.SimState → gas.Step
+| Done : gas.SimState → gas.Step
 
 /-- [jam_pvm::memory::SortedMap]
     Source: 'crates/jam-pvm/src/memory.rs', lines 15:0-17:1
