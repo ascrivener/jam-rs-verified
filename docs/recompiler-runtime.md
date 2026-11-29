@@ -427,69 +427,15 @@ line count.
 | Option | Trampoline | Change to proved code | Cost |
 |---|---|---|---|
 | (A) today's draft | about 25 instructions: save x19–x30, load X20–X23 from a bases array, `adr x24`, `br`, restore, `ret` | none | — |
-| **(B) the entry stub loads the bases** | **14 instructions**: 6 `stp` (x19–x30), `blr x1` (x0 = ctx, so x30 = exitAddr), 6 `ldp`, `ret` | The entry stub (2d, proved) starts with `mov x23, x0; mov x24, x30; ldp x20, x21, [x23, #8*19]; ldr x22, [x23, #8*21]`. The ctx block grows from 20 to 23 words, with the bases in words 19–21. `Called` loses `Fixed`'s register conjuncts, which the entry stub now establishes | 2d re-proves `call_ok`. `Called` and `Fixed` change in `Relation.lean`, and `stubsOK` follows. About 1–2 days. The interface change is weakening only (less assumed at the call) |
-| (C) no asm trampoline | Rust calls `callAddr` directly as `extern "C" fn(*mut u64)`; 1 line of transmute | The entry stub also stores x19–x30 into the ctx block (12 more words), and the exit stub restores them and `ret`s. The AAPCS64 callee-saved contract is then **proved**: a new conjunct of `AtExit`, x19–x29 restored | About 1 week. 2d's stubs and proofs grow. `exitAddr` becomes the caller's return address, known only at run time, so H6 must assert it lies outside every region (`BasesOK`) |
-
-**Recommendation: (B).** It removes all data handling from the trampoline, which keeps only the
-ABI save and restore around one `blr`. Its proof cost is small. (C) leaves 1 line of trusted Rust
-instead of 14 asm instructions, but it costs about a week and makes `exitAddr` a run-time value.
-(C) can come later, as a follow-up to (B).
-
-### 7.4 What remains trusted, with (7.1) + (7.2a) + (7.3B)
-
-- **Code (exact counts once written; estimates):**
-  - `trampoline.S`: 14 instructions;
-  - `ExecBuf`: about 30 lines of Rust (new, addr, drop);
-  - the call itself: about 5 lines (cast `ExecBuf::addr() + call` to the trampoline's
-    `extern "C" fn(ctx: *mut u64, entry: u64)` and call it);
-  - `as_ptr() as u64` for the four data buffers: about 5 lines.
-
-  **Total: about 40 lines of Rust and 14 asm instructions.** Not one check is in the trusted crate:
-  `place`, every bound and every computed value stay in the extracted crate.
-- **H6, reduced to one clause** (plus the unchanged OS/CPU items 2 and 4 of §8 of
-  recompiler-core.md):
-
-  ```lean
-  -- NativeCall', over the Rust values only (no opaque N, no σ):
-  ∀ bufs code entry, BasesOK m (basesOf bufs code) →
-    let s₀ := an ISA state whose bytes at memBase/permBase/ctxBase/djumpBase are bufs' contents,
-              whose program map holds `code` at codeBase, with pc = callAddr, x0 = ctxBase,
-              x30 = exitAddr, Cfg
-    (∃ k, pc (run k s₀) = exitAddr) →
-    rt.call bufs code entry ⦃ bufs' => ∃ k, first arrival at exitAddr ∧
-                                 bufs'.contents = the bytes of run k s₀ at those addresses ⦄
-  ```
-
-  "The bytes at the buffers' addresses" is the only link between the Rust values and the model.
-
-### 7.5 What it costs overall
-
-- 7.1 replaces the opaque `Native` trait with the buffers. It *simplifies* the proof of
-  `psi_h_native_spec` (no σ bookkeeping), and adds the native memory's `Mem` proof (small).
-- 7.3B is a weakening change to `Called`, with 2d's entry-stub proof redone (about 1–2 days).
-- **Recommendation: adopt 7.1, 7.2(a) and 7.3(B).**
-
-## 8. Status and handoff (2026-11-29, evening)
-
-**Decided (Adam):** 7.1 (Rust-owned buffers), 7.2(a) (`ExecBuf` over libc, in the trusted crate
-only) and 7.3(B) (the entry stub loads the bases; a 14-instruction trampoline). H6 becomes the single
-`NativeCall′` clause. 3(C) is an optional later follow-up. §6 (the `Mem` trait) was approved and is
-merged in #97.
-
-**Landed and open:**
-- #97, merged: the `jam_pvm::mem::Mem` trait, `Host<M: Mem>`, `Bridge.Pvm.MemOK`/`memRel`/
-  `HostRefinesWith`/`hostRefines_iff_with`, `Refines.JamPvm.memory_memOK`, `mem_read_n_spec`,
-  `mem_write_n_spec`, `counting_host_refines_with`, `null_`/`panic_host_refines_with`.
-- #104, open: `crates/jam-recomp-rt` with `place`; `Refines.JamRecompRt.place_spec`, `bases_ok_spec`,
-  `basesProp_iff`, `relocate_spec`, `place_ok_example`; `Bridge.RecompRt.basesOf`/`placedOf`.
-- #108, open: `Recomp.Arm64.arm64_compile_correct'` (h64 only) and `control_stub_facts`, in
-  lean-isa/RecompArm64/EndToEndFinal.lean.
-
-**Next, in order:**
-1. `Called` loses `Fixed`'s register conjuncts, and `ctxWords` goes from 20 to 23 (bases in words
-   19–21). The entry stub becomes `mov x23,x0; mov x24,x30; ldp x20,x21,[x23,#152];
-   ldr x22,[x23,#168]` followed by today's body. Re-prove `call_ok` and `stubsOK` (2d's files, whose
-   owner is archived; @parent approved me editing them). `CTX_WORDS` in place.rs follows.
+| **(B) the entry stub loads the bases** | **14 instructions**: 6 `stp` (x19–x30), `blr x1` (x0 = ctx, so x30 = exitAddr), 6 `ldp`, `ret` | The entry stub (2d, proved) starts with `mov x23, x0; mov x24, x30; ldp x20, x21, [x23, #8*19]; ldr x22, [x23, #8*21]`. The ctx block grows from 20 to 23 words, with the bases in words 19–21. `Called` loses `Fixed`'s register conjuncts. It gains: ctx words 19–21 = mem, perm and djump
+   bases; `gpr T.argReg = ctxBase`; `gpr T.retReg = exitAddr`. These are two new `Target` fields
+   (X0, X30 on ARM64; the toy target supplies them too). `ctxWords` goes from 20 to 23.
+   **The prologue goes at the end of the stub blob**, so the panic (64), exit (76) and mem_slow
+   (156) offsets do not move. The dispatcher (templates/mod.rs) appends
+   `mov x23,x0; mov x24,x30; ldr x20,[x23,#152]; ldr x21,[x23,#160]; ldr x22,[x23,#168]; b 0`,
+   and `stub_offsets.call = 4·(misc+slow length)`. misc.rs is unchanged. `call_ok` is reused as it
+   is, since after the prologue the old Fixed-including precondition holds. Re-prove only `stubsOK`'s
+   call part and the stub length and offset lemmas. `CTX_WORDS` in place.rs follows.
 2. Buffers in jam-recomp-rt (region `vec![0;2^32]`, page table, djump table, ctx `[u64;23]`), a
    `Mem` instance on them, and its `MemOK` theorem.
 3. `psi_h_native` and `psi_h_native_spec` over the buffers. The call is the trusted
