@@ -702,6 +702,58 @@ mod init_tests {
         assert!(standard_init(&[5, 0], &[]).is_none());
     }
 
+    #[test]
+    fn parse_jam_blob_base_past_end() {
+        // Only the `base > |b|` check catches this (`b.len() - base` would underflow).
+        let b = std_blob(&[], &[], &[], 0, 0, &[]);
+        assert!(parse_jam_blob(&b, b.len() + 1).is_none());
+        assert!(parse_jam_blob(&b, 1).is_some());
+    }
+
+    #[test]
+    fn parse_std_longer_sections() {
+        let o: Vec<u8> = (0..30).collect();
+        let w: Vec<u8> = (0..10).collect();
+        let jb = parse_std(&std_blob(&[1, 2, 3], &o, &w, 1, 2, &[5; 7])).unwrap();
+        assert_eq!(jb.ro, o);
+        assert_eq!(jb.rw, w);
+        assert_eq!(jb.code, vec![5; 7]);
+    }
+
+    #[test]
+    fn reject_huge_metadata_length() {
+        // E(|m|) of 2^63: only the metadata check rejects it before `pos + |m|` could overflow.
+        let mut b = Vec::new();
+        encode_nat(1 << 63, &mut b);
+        b.extend_from_slice(&[0; 20]);
+        assert!(parse_std(&b).is_none());
+    }
+
+    #[test]
+    fn init_rw_after_one_zone_of_ro() {
+        // |o| = Z_Z: the read-write section starts at 2 Z_Z + Z(|o|) = 3 Z_Z.
+        let b = std_blob(&[], &vec![7u8; 65536], &[0xcc], 0, 0, &[]);
+        let (_, _, m) = standard_init(&b, &[]).unwrap();
+        let z = ZONE_SIZE as u32;
+        assert_eq!(m.read(3 * z), 0xcc);
+        assert!(m.writable(3 * z) && !m.readable(3 * z - 1) && m.readable(2 * z - 1));
+        // Empty o: the read-write section starts at 2 Z_Z.
+        let b = std_blob(&[], &[], &[0xdd], 0, 0, &[]);
+        let (_, _, m) = standard_init(&b, &[]).unwrap();
+        assert_eq!(m.read(2 * z), 0xdd);
+    }
+
+    #[test]
+    fn init_fit_check_extremes() {
+        // Large o, then the largest s with nothing else, then a long w with the most heap pages:
+        // each is accepted (the fit check holds; no intermediate sum overflows or underflows).
+        assert!(standard_init(&std_blob(&[], &vec![1u8; 400000], &[], 0, 0, &[]), &[]).is_some());
+        assert!(standard_init(&std_blob(&[], &[], &[], 0, (1 << 24) - 1, &[]), &[]).is_some());
+        let (_, _, m) = standard_init(&std_blob(&[], &[], &vec![2u8; 4096], 65535, 0, &[]), &[]).unwrap();
+        assert!(m.writable(2 * ZONE_SIZE as u32 + 4096 * 65536 - 1));
+        assert!(!m.readable(2 * ZONE_SIZE as u32 + 4096 * 65536));
+    }
+
     /// The fit check $5\mathsf{Z}_Z + Z(|\mathbf{o}|) + Z(|\mathbf{w}| + z\mathsf{Z}_P) + Z(s) + \mathsf{Z}_I \le 2^{32}$ cannot fail: the
     /// field widths give $|\mathbf{o}|, |\mathbf{w}|, s < 2^{24}$ and $z < 2^{16}$, so the sum is at most
     /// $5 \cdot 2^{16} + 2^{24} + (2^{24} + 2^{28}) + 2^{24} + 2^{24} < 2^{32}$. So it has no negative test; this checks the
