@@ -444,6 +444,262 @@ theorem offL_skip {i j : Nat} (hij : i < j)
       simp [stepL, hk j h (by omega)]
     · rfl
 
+theorem Compiled.inCode_off (h : Compiled p prog lay near m b) {x : Nat}
+    (hx : x < offC prog (TTof prog near) (chSize near) prog.code.length) (h4 : x % 4 = 0) :
+    (place (moduleOf m) b).InCode (abs b x) := by
+  have hZ := h.codeLen_lt
+  unfold Layout.InCode
+  show (abs b x - b.codeBase).toNat < _ ∧ (abs b x - b.codeBase).toNat % 4 = 0
+  rw [abs_sub b x (by omega), h.codeLen]; exact ⟨hx, h4⟩
+
+theorem Compiled.offL_in (h : Compiled p prog lay near m b) {k : Nat} (hk : k < prog.code.length)
+    (hv : (programOf prog).vInst k = true) :
+    offL prog near tStart k < offC prog (TTof prog near) (chSize near) prog.code.length := by
+  have := offL_lt (near := near) h.hlay.hU h.hlay.hn hk hk hv
+  have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
+  unfold TTof at *; omega
+
+theorem Compiled.offC_in (_h : Compiled p prog lay near m b) {k : Nat} (hk : k < prog.code.length)
+    (hv : (programOf prog).vInst k = true) :
+    offC prog (TTof prog near) (chSize near) k <
+      offC prog (TTof prog near) (chSize near) prog.code.length := by
+  have := offC_lt (near := near) (TTof prog near) hk hv; omega
+
+theorem Compiled.panic_in (_h : Compiled p prog lay near m b) :
+    panicOff < offC prog (TTof prog near) (chSize near) prog.code.length := by
+  have hplt := stubsR_facts.2.2.1
+  have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
+  have hts := tStart_le_offL (prog := prog) (near := near) prog.code.length
+  have hpo : panicOff = stubsR.panic.val := rfl
+  unfold TTof at *; omega
+
+theorem TT_dvd : TTof prog near % 4 = 0 := offL_dvd _
+
+theorem Compiled.inCode_entry (h : Compiled p prog lay near m b) (ch : Bool) (k : Nat) :
+    (place (moduleOf m) b).InCode ((place (moduleOf m) b).entry ch k) := by
+  have hp4 : panicOff % 4 = 0 := stubsR_facts.2.1
+  rw [h.entry, entryVal_eq]
+  cases ch
+  · simp only [Bool.false_eq_true, ite_false, ECof_getD]
+    split
+    · rename_i hk; exact h.inCode_off (h.offC_in hk.1 hk.2) (offC_dvd _ TT_dvd _)
+    · exact h.inCode_off h.panic_in hp4
+  · simp only [ite_true, ELof_getD]
+    split
+    · rename_i hk; exact h.inCode_off (h.offL_in hk.1 hk.2) (offL_dvd _)
+    · exact h.inCode_off h.panic_in hp4
+
+theorem Compiled.panicStub_abs (h : Compiled p prog lay near m b) :
+    arm64Backend.panicStub (place (moduleOf m) b) = abs b panicOff := by
+  rw [panicStub_eq b (moduleOf m) h.mpanic, h.mpanic]
+
+theorem emitInstr_eq {c : Ctx} {r : jam_pvm.instr.Instr} (hri : rustInstr c.ins = some r) :
+    arm64Backend.emitInstr c = bytesOf (okOr (templates.emit r (ctxOf c)) emptyVec) := by
+  simp [arm64Backend, hri]
+
+theorem rustInstr_of_rins {i : Nat} {r : jam_pvm.instr.Instr} (h : rins prog i = some r) :
+    rustInstr (Instr.toLean r) = some r := by
+  have hd := decode_of_rins h
+  unfold rins at h; rw [hd] at h; simpa using h
+
+theorem getD_lt_eq {l : List Nat} {k : Nat} (hk : k < l.length) (d e : Nat) :
+    l.getD k d = l.getD k e := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
+
+theorem abs_add (b : Bases) (x y : Nat) : abs b (x + y) = abs b x + BitVec.ofNat 64 y := by
+  simp [abs, BitVec.ofNat_add, BitVec.add_assoc]
+
+/-- The per-valid-index conjunct of `LayoutSpec`. -/
+theorem Compiled.valid_index (h : Compiled p prog lay near m b) {i : Nat}
+    (hvi : (programOf prog).vInst i = true) (hin : i < prog.code.length) :
+    (∃ c, CtxFor (place (moduleOf m) b) (arm64Backend.panicStub (place (moduleOf m) b))
+        (programOf prog) i c ∧
+      (place (moduleOf m) b).CodeHas ((place (moduleOf m) b).entryL i) (arm64Backend.emitInstr c) ∧
+      (c.term = false → c.contAddr =
+        (place (moduleOf m) b).entryL i + BitVec.ofNat 64 (arm64Backend.emitInstr c).length)) ∧
+    (place (moduleOf m) b).CodeHas ((place (moduleOf m) b).entryC i)
+      (arm64Backend.emitCharge (place (moduleOf m) b) i
+        ((programOf prog).blockCost ((programOf prog).blockStartOf i))) ∧
+    (programOf prog).blockCost ((programOf prog).blockStartOf i) < 2 ^ 64 ∧ i < 2 ^ 32 := by
+  have hU := h.hlay.hU
+  have hn := h.hlay.hn
+  have hZ := h.codeLen_lt
+  have hEL := h.hlay.hEL
+  have hlen := h.hlay.hlen
+  have hpd := h.panicStub_abs
+  have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
+  have hplt := stubsR_facts.2.2.1
+  have hpo : panicOff = stubsR.panic.val := rfl
+  have hts := tStart_le_offL (prog := prog) (near := near) i
+  have hcl : prog.code.length + 25 ≤ Usize.max := by rw [hU]; omega
+  have hcl2 : 256 * (prog.code.length + 2) ≤ Usize.max := by rw [hU]; omega
+  have hiu : (⟨BitVec.ofNat _ i⟩ : Usize).val = i := by
+    simp [UScalar.val]; apply Nat.mod_eq_of_lt
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> omega
+  have hSb : (bytesOf (okOr (templates.emit_stubs near) emptyVec)).length = tStart := by
+    rw [bytesOf_length, emit_stubs_len]
+  have hcode := h.codeEq
+  have hEi : (place (moduleOf m) b).entryL i = abs b (offL prog near tStart i) := by
+    rw [h.entryL, ELof_getD, ite_eq_left ⟨hin, hvi⟩]
+  have hCi : (place (moduleOf m) b).entryC i =
+      abs b (offC prog (TTof prog near) (chSize near) i) := by
+    rw [h.entryC, ECof_getD, ite_eq_left ⟨hin, hvi⟩]
+  have hLi := h.offL_in hin hvi
+  have hCi' := h.offC_in hin hvi
+  -- the template
+  obtain ⟨xs, hxs, hxl, hxe⟩ := spec_eq_ok (template_at_spec prog lay _ _ h.hlay.hl h.hlay.hc hlen
+    hEL ⟨BitVec.ofNat _ i⟩ near stubsR (by rw [hiu]; exact hin) hcl)
+  rw [hiu] at hxl
+  obtain ⟨r, cx, hr, hcx, hem⟩ := hxe (by rw [hiu]; exact hvi)
+  rw [hiu] at hr
+  obtain ⟨cx', hcx', hpost⟩ := spec_eq_ok (instr_ctx_spec prog lay _ _ h.hlay.hl h.hlay.hc hlen hEL
+    ⟨BitVec.ofNat _ i⟩ r near stubsR (by rw [hiu]; exact hin) hcl)
+  rw [hcx] at hcx'; obtain rfl := Result.ok_injective hcx'
+  rw [hiu] at hpost
+  obtain ⟨hat, hterm, hcont, htgt, hi32, hnear, hstubs, hdj⟩ := hpost
+  have hTB : TB prog lay near stubsR i = xs := by unfold TB; rw [hxs, okOr_ok]
+  have hri := rustInstr_of_rins hr
+  obtain ⟨c, hc⟩ : ∃ c : Ctx, c = ⟨i, Instr.toLean r, PVM.isTerminator ((programOf prog).zeta i),
+      (place (moduleOf m) b).entry (!PVM.isTerminator ((programOf prog).zeta i))
+        ((programOf prog).next i),
+      abs b (targetVal (programOf prog) (ELof prog near) (ECof prog near) i (Instr.toLean r) panicOff),
+      place (moduleOf m) b⟩ := ⟨_, rfl⟩
+  have hctx : ctxOf c = cx := by
+    have e1 : (ctxOf c).at = cx.at := UScalar.eq_of_val_eq (by
+      rw [hc]
+      show (off (place (moduleOf m) b) ((place (moduleOf m) b).entryL i)).val = _
+      rw [hat, hEi, off_abs _ b rfl (by omega), getD_lt_eq (by rw [hEL]; exact hin) 0 panicOff,
+        ELof_getD, ite_eq_left ⟨hin, hvi⟩])
+    have e2 : (ctxOf c).cont = cx.cont := UScalar.eq_of_val_eq (by
+      rw [hc]
+      show (off (place (moduleOf m) b) ((place (moduleOf m) b).entry _ _)).val = _
+      have := h.entryVal_lt (!PVM.isTerminator ((programOf prog).zeta i)) ((programOf prog).next i)
+      rw [hcont, h.entry, off_abs _ b rfl (by omega), hterm]; rfl)
+    have e3 : (ctxOf c).target = cx.target := UScalar.eq_of_val_eq (by
+      rw [hc]
+      show (off (place (moduleOf m) b) (abs b _)).val = _
+      have := h.targetVal_lt i (Instr.toLean r)
+      rw [htgt, off_abs _ b rfl (by omega)]; rfl)
+    have e4 : (ctxOf c).i = cx.i := UScalar.eq_of_val_eq (by
+      rw [hc]
+      show (⟨BitVec.ofNat 32 i⟩ : U32).val = _
+      rw [hi32]; simp [UScalar.val])
+    have e8 : (ctxOf c).djump_len = cx.djump_len := UScalar.eq_of_val_eq (by
+      rw [hc]
+      show (⟨BitVec.ofNat 64 (place (moduleOf m) b).djumpTable.length⟩ : U64).val = _
+      rw [hdj, h.djLen]; simp [UScalar.val])
+    subst hc
+    rcases cx with ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩
+    simp only at e1 e2 e3 e4 e8 hterm hnear hstubs
+    unfold ctxOf at e1 e2 e3 e4 e8 ⊢
+    simp only at e1 e2 e3 e4 e8
+    rw [e1, e2, e3, e4, e8, ← hterm, h.near, hnear, stubsConst_eq, hstubs]
+  have hEmit : arm64Backend.emitInstr c = bytesOf (TB prog lay near stubsR i) := by
+    rw [emitInstr_eq (by rw [hc]; exact hri), hctx, hem, okOr_ok, hTB]
+  -- the charge sequence
+  obtain ⟨ys, hys, -, hye⟩ := spec_eq_ok (charge_at_spec prog lay _ _ h.hlay.hl h.hlay.hc hlen hEL
+    ⟨BitVec.ofNat _ i⟩ near stubsR (by rw [hiu]; exact hin) hcl2)
+  obtain ⟨cy, cost, hcost, hcy, hemc⟩ := hye (by rw [hiu]; exact hvi)
+  rw [hiu] at hcost
+  obtain ⟨cy', hcy', hpc⟩ := spec_eq_ok (charge_ctx_spec prog lay _ _ h.hlay.hl h.hlay.hc hlen
+    ⟨BitVec.ofNat _ i⟩ near stubsR (by rw [hiu, hEL]; exact hin))
+  rw [hcy] at hcy'; obtain rfl := Result.ok_injective hcy'
+  rw [hiu] at hpc
+  obtain ⟨cat, ccont, ctgt, ci32, cterm, cnear, cstubs, cdj⟩ := hpc
+  have hCB : CB prog lay near stubsR i = ys := by unfold CB; rw [hys, okOr_ok]
+  have hcost64 : costOf prog i < 2 ^ 64 := by rw [← hcost]; exact cost.bv.isLt
+  have hcc : chargeCtxOf (place (moduleOf m) b) i = cy := by
+    have e1 : (chargeCtxOf (place (moduleOf m) b) i).at = cy.at := UScalar.eq_of_val_eq (by
+      show (off (place (moduleOf m) b) ((place (moduleOf m) b).entryC i)).val = _
+      rw [cat, hCi, off_abs _ b rfl (by omega),
+        getD_lt_eq (by rw [← hlen, hEL]; exact hin) 0 panicOff, ECof_getD, ite_eq_left ⟨hin, hvi⟩])
+    have e2 : (chargeCtxOf (place (moduleOf m) b) i).cont = cy.cont := UScalar.eq_of_val_eq (by
+      show (off (place (moduleOf m) b) ((place (moduleOf m) b).entryL i)).val = _
+      rw [ccont, hEi, off_abs _ b rfl (by omega), getD_lt_eq (by rw [hEL]; exact hin) 0 panicOff,
+        ELof_getD, ite_eq_left ⟨hin, hvi⟩])
+    have e3 : (chargeCtxOf (place (moduleOf m) b) i).target = cy.target := UScalar.eq_of_val_eq (by
+      rw [ctgt]; rfl)
+    have e4 : (chargeCtxOf (place (moduleOf m) b) i).i = cy.i := UScalar.eq_of_val_eq (by
+      show (⟨BitVec.ofNat 32 i⟩ : U32).val = _
+      rw [ci32]; simp [UScalar.val])
+    have e8 : (chargeCtxOf (place (moduleOf m) b) i).djump_len = cy.djump_len :=
+      UScalar.eq_of_val_eq (by
+        show (⟨BitVec.ofNat 64 (place (moduleOf m) b).djumpTable.length⟩ : U64).val = _
+        rw [cdj, h.djLen]; simp [UScalar.val])
+    rcases cy with ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩
+    simp only at e1 e2 e3 e4 e8 cterm cnear cstubs
+    unfold chargeCtxOf at e1 e2 e3 e4 e8 ⊢
+    simp only at e1 e2 e3 e4 e8
+    rw [e1, e2, e3, e4, e8, cterm, h.near, cnear, stubsConst_eq, cstubs]
+  have hcostEq : (⟨BitVec.ofNat 64 (costOf prog i)⟩ : U64) = cost :=
+    UScalar.eq_of_val_eq (by rw [hcost]; simp [UScalar.val]; omega)
+  have hCharge : arm64Backend.emitCharge (place (moduleOf m) b) i (costOf prog i) =
+      bytesOf (CB prog lay near stubsR i) := by
+    show bytesOf (okOr (templates.emit_charge _ _) emptyVec) = _
+    rw [hcostEq, hcc, hemc, okOr_ok, hCB]
+  refine ⟨⟨c, ?_, ?_, ?_⟩, ?_, hcost64, by omega⟩
+  · -- CtxFor
+    subst hc
+    refine ⟨rfl, rfl, decode_of_rins hr, rfl, rfl, ?_, ?_, ?_, h.djumpFor⟩
+    · intro q hq
+      have hT : abs b (targetVal (programOf prog) (ELof prog near) (ECof prog near) i
+          (Instr.toLean r) panicOff) =
+          if q.1 = .cont then (place (moduleOf m) b).entry false q.2 else abs b panicOff := by
+        unfold targetVal; rw [hq]; simp only
+        split
+        · rw [h.entry]
+        · rfl
+      simp only
+      rw [hT, hpd]
+      refine ⟨?_, ?_, ?_⟩
+      · split
+        · rfl
+        · rfl
+      · intro hcq
+        rw [ite_eq_left hcq]
+        have hbs := staticResolve_cont hq hcq
+        have hv2 := Spec.Recomp.vInst_of_isBlockStart h.vblob hbs
+        have hl2 : q.2 < prog.code.length := by
+          have := Spec.Recomp.lt_of_vInst hv2; simpa using this
+        rw [h.entry, entryVal_eq]
+        simp only [Bool.false_eq_true, ite_false, ECof_getD, ite_eq_left (And.intro hl2 hv2)]
+        intro he
+        have hc2 := h.offC_in hl2 hv2
+        have := abs_inj b (by omega) (by omega) he
+        have := TT_le_offC (prog := prog) (near := near) q.2
+        have h5 : tStart ≤ TTof prog near := tStart_le_offL _
+        omega
+      · split
+        · exact h.inCode_entry false q.2
+        · exact h.inCode_off h.panic_in stubsR_facts.2.1
+    · rw [hEi]; exact h.inCode_off hLi (offL_dvd _)
+    · intro _; exact h.inCode_entry _ _
+  · -- the template's bytes
+    rw [hEmit]
+    obtain ⟨hle, htk⟩ := h.hlay.tmpl_at _ hSb hin
+    refine ⟨offL prog near tStart i, by rw [hEi]; rfl, ?_, ?_⟩
+    · rw [hcode]; exact hle
+    · rw [hcode]; exact htk
+  · -- the continuation of a non-terminator
+    intro ht
+    rw [hEmit]
+    have hc1 : c.contAddr = (place (moduleOf m) b).entry true ((programOf prog).next i) := by
+      rw [hc]; simp only; rw [hc] at ht; simp only at ht; rw [ht]; rfl
+    rw [hc] at ht; simp only at ht
+    obtain ⟨hnv, hskip⟩ := Spec.Recomp.next_valid_of_nonterm h.vblob hvi ht
+    have hnl : (programOf prog).next i < prog.code.length := by
+      have := Spec.Recomp.lt_of_vInst hnv; simpa using this
+    have hlt : i < (programOf prog).next i := by rw [Spec.Pvm.next_eq]; omega
+    rw [hc1, h.entry, entryVal_eq, ite_eq_left rfl, ELof_getD, ite_eq_left ⟨hnl, hnv⟩,
+      offL_skip hlt hskip, hEi, abs_add, bytesOf_length, hTB, hxl]
+  · -- the charge sequence's bytes
+    show (place (moduleOf m) b).CodeHas _ (arm64Backend.emitCharge _ i (costOf prog i))
+    rw [hCharge]
+    obtain ⟨hle, htk⟩ := h.hlay.chg_at _ hSb hin
+    refine ⟨offC prog (TTof prog near) (chSize near) i, by rw [hCi]; rfl, ?_, ?_⟩
+    · rw [hcode]; exact hle
+    · rw [hcode]; exact htk
+
 theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
     LayoutSpec (place (moduleOf m) b) arm64Backend p := by
   obtain ⟨hcall, hp4, hplt, h4, hts4, htsb⟩ := stubsR_facts
@@ -477,7 +733,9 @@ theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
     · rw [h.entryL, ELof_getD, hpd, h.mpanic]; simp [hv]
     · rw [h.entryC, ECof_getD, hpd, h.mpanic]; simp [hv]
   · -- valid indices
-    sorry
+    intro i P hi
+    obtain ⟨rfl, hvi, hin⟩ := h.valid hi
+    exact h.valid_index hvi hin
   · -- the djump table
     intro P hP _
     rw [h.parse] at hP; obtain rfl := Option.some.inj hP
