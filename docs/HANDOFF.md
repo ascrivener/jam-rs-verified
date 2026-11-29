@@ -49,7 +49,8 @@ Work only on what `JAM.importBlockWith` (jam-lean `JAM/BlockImport.lean`) reache
   - the Bandersnatch Ring VRF and its ring root, for tickets and the epoch-change ring root;
   - Blake2b;
   - SHA-512, used inside Ed25519 and the Bandersnatch Thin/Ring VRF (hash-to-curve, challenges). It is taken through a `Sha512` trait while building and proved before any announcement (jam-lean `JAM/Sha512.lean`);
-  - Keccak, for history and accumulation outputs.
+  - Keccak, for history and accumulation outputs;
+  - SHAKE128, inside the Ring VRF transcript (taken as a trait while building; the hash child proves it after Keccak).
 - **Not needed:**
   - BLS signatures (Beefy only, §18). The BLS12-381 curve and pairing ARE needed, because the Ring VRF verifies through them (jam-lean `JamCrypto/RingVerify.lean`);
   - erasure coding (off-chain; import checks only the shard count, and the done crate is kept);
@@ -87,6 +88,18 @@ runtime's trusted part: the native memory/exec crate and the entry trampoline, w
 model. It proves their rustc-compiled ARM64 against the trusted contract via LNSym, and measures
 the cost per function and LNSym's coverage of rustc output. Before that, the core child studies how
 far the trusted part can shrink (Adam: "minimize further first").
+
+## Assignments as of 2026-11-29 21:10
+
+- Recompiler runtime: core child (host loop in draft #122; then the trusted crate and Ψ_M).
+- Binary-proof spike: three functions proved; Phase 2 targets the runtime's trusted crate.
+- Crypto: Bandersnatch Thin VRF (#115), BLS12-381 tower, G1/G2, pairing, msm and encodings proved; ring root then ring verify.
+- Ed25519, assurances, reports: proved (#101, #111, #118).
+- Accumulation: accounts, work types and the general host functions proved; accumulate host families in progress; the conservation theorem for BalanceBound follows Ψ_A.
+- Smaller transitions: authorization, statistics, history, disputes, preimages proved; Safrole transition in progress.
+- Hashes and block: Blake2b/Keccak/SHA-512 proved; block encoders (jam-block); then state serialisation; SHAKE128.
+- Unassigned: importBlockWith assembly (jam-block), audits (recompiler first).
+- Open question for Adam: binary entry point takes raw bytes (needs proved decoders) or a decoded block.
 
 ## Open items noted
 
