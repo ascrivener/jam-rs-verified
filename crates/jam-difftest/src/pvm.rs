@@ -41,32 +41,32 @@ fn render(r: Option<Instr>) -> String {
     let f: Vec<String> = match ins {
         Instr::NoArgs(o) => vec![(o as u8).to_string()],
         Instr::OneImm(o, x) => vec![(o as u8).to_string(), x.to_string()],
-        Instr::RegExtImm(o, a, x) => vec![(o as u8).to_string(), a.to_string(), x.to_string()],
+        Instr::RegExtImm(o, a, x) => vec![(o as u8).to_string(), a.index().to_string(), x.to_string()],
         Instr::TwoImm(o, x, y) => vec![(o as u8).to_string(), x.to_string(), y.to_string()],
         Instr::OneOffset(o, x) => vec![(o as u8).to_string(), x.to_string()],
-        Instr::RegImm(o, a, x) => vec![(o as u8).to_string(), a.to_string(), x.to_string()],
+        Instr::RegImm(o, a, x) => vec![(o as u8).to_string(), a.index().to_string(), x.to_string()],
         Instr::RegTwoImm(o, a, x, y) => {
-            vec![(o as u8).to_string(), a.to_string(), x.to_string(), y.to_string()]
+            vec![(o as u8).to_string(), a.index().to_string(), x.to_string(), y.to_string()]
         }
         Instr::RegImmOffset(o, a, x, y) => {
-            vec![(o as u8).to_string(), a.to_string(), x.to_string(), y.to_string()]
+            vec![(o as u8).to_string(), a.index().to_string(), x.to_string(), y.to_string()]
         }
-        Instr::TwoReg(o, d, a) => vec![(o as u8).to_string(), d.to_string(), a.to_string()],
+        Instr::TwoReg(o, d, a) => vec![(o as u8).to_string(), d.index().to_string(), a.index().to_string()],
         Instr::TwoRegImm(o, a, b, x) => {
-            vec![(o as u8).to_string(), a.to_string(), b.to_string(), x.to_string()]
+            vec![(o as u8).to_string(), a.index().to_string(), b.index().to_string(), x.to_string()]
         }
         Instr::TwoRegOffset(o, a, b, x) => {
-            vec![(o as u8).to_string(), a.to_string(), b.to_string(), x.to_string()]
+            vec![(o as u8).to_string(), a.index().to_string(), b.index().to_string(), x.to_string()]
         }
         Instr::TwoRegTwoImm(o, a, b, x, y) => vec![
             (o as u8).to_string(),
-            a.to_string(),
-            b.to_string(),
+            a.index().to_string(),
+            b.index().to_string(),
             x.to_string(),
             y.to_string(),
         ],
         Instr::ThreeReg(o, a, b, d) => {
-            vec![(o as u8).to_string(), a.to_string(), b.to_string(), d.to_string()]
+            vec![(o as u8).to_string(), a.index().to_string(), b.index().to_string(), d.index().to_string()]
         }
     };
     f.join(",")
