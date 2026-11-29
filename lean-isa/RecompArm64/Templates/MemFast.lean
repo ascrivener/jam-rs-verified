@@ -648,4 +648,122 @@ theorem call_block (near : Bool) {s : ArmState} {here t : BitVec 64} (hpc : read
     · rw [hs, read_gpr_write_pc, read_gpr_write_gpr]; simp [linkReg, hm]
     · rw [hs, read_gpr_write_pc, read_gpr_write_gpr, if_neg (by simpa [linkReg] using h30)]
 
+/-! ## Block 6: after a successful slow load, the value into φ_d -/
+
+theorem sext_shifts (v : BitVec 64) (w : Nat) (hw0 : 0 < w) (hw : w < 64) :
+    (v <<< (64 - w)).sshiftRight (64 - w) = BitVec.signExtend 64 (v.setWidth w) := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [BitVec.getLsbD_sshiftRight, BitVec.getLsbD_signExtend]
+  by_cases h : i < w
+  · simp [hi, h, BitVec.getLsbD_shiftLeft, show 64 - w + i < 64 by omega, show ¬ 64 ≤ i by omega,
+      show 64 - w + i - (64 - w) = i by omega]
+  · simp [hi, h, BitVec.getLsbD_shiftLeft, BitVec.msb_eq_getLsbD_last, show ¬ 64 ≤ i by omega,
+      show ¬ 64 - w + i < 64 by omega, BitVec.getMsbD, show 64 - 1 - (64 - w) = w - 1 by omega,
+      show w - 1 < 64 by omega, show 64 - w ≤ 63 by omega, show w - 1 < w by omega]
+
+theorem regsRel_regStep {s : ArmState} {φ : PVM.Regs} (h : RegsRel target s φ)
+    (d : PVM.RegIdx) (u : UInt64) :
+    RegsRel target (regStep s (regMap d) u.toBitVec) (φ.set d u) := by
+  intro k
+  show read_gpr 64 (regMap k) _ = _
+  rw [regStep_gpr, Spec.Pvm.regs_get_set]
+  by_cases hk : k = d
+  · subst hk; simp
+  · rw [if_neg (fun e => hk (regMap_injective e)), if_neg hk]; exact h k
+
+theorem regStep_high (s : ArmState) (d : PVM.RegIdx) (v : BitVec 64) (r : BitVec 5)
+    (hr : 13 ≤ r.toNat) : read_gpr 64 r (regStep s (regMap d) v) = read_gpr 64 r s := by
+  rw [regStep_gpr, if_neg (fun e => regMap_ne_of_ge (k := d) hr e.symm)]
+
+/-- After a successful slow load (X15 = the loaded value), φ_d gets it, sign-extended for
+    signed loads. Nothing for stores. -/
+theorem fix_block {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {s : ArmState}
+    {here : BitVec 64} (hpc : read_pc s = here) (herr : read_err s = StateError.None)
+    (hasm : AsmAt s here (fixCode acc)) {φ : PVM.Regs} {μ : PVM.Memory} (hregs : RegsRel target s φ)
+    (h15 : ∀ d sg, acc.kind = .load d sg →
+      read_gpr 64 (X 15) s = BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN (acc.addr φ) acc.n))) :
+    let m := (fixCode acc).length
+    Straight s here m (target.isa.run m s) ∧
+      read_pc (target.isa.run m s) = here + BitVec.ofNat 64 (4 * m) ∧
+      (∀ r : BitVec 5, 13 ≤ r.toNat → read_gpr 64 r (target.isa.run m s) = read_gpr 64 r s) ∧
+      RegsRel target (target.isa.run m s) (acc.post φ μ).1 := by
+  intro m
+  unfold Acc.post
+  rcases hk : acc.kind with ⟨d, sg⟩ | src | v
+  · have hv := h15 d sg hk
+    have hlt := Spec.Pvm.decodeLE_readN_lt μ (acc.addr φ) acc.n
+    cases sg
+    · -- MOV Xd, X15
+      have hc : fixCode acc = [lsrImm (regMap d) (X 15) 0#6] := by simp [fixCode, hk]
+      have hm : m = 1 := by simp [m, hc]
+      rw [hc] at hasm
+      have hs : stepi s = regStep s (regMap d) (read_gpr 64 (X 15) s >>> (0#6 : BitVec 6).toNat) := by
+        rw [step_asm hasm hpc herr]; exact exec_lsrImm s _ _ _ (regMap_ne_31 d) (by decide)
+      have hval : read_gpr 64 (X 15) s >>> (0#6 : BitVec 6).toNat =
+          (UInt64.ofNat (id (PVM.Num.decodeLE (μ.readN (acc.addr φ) acc.n)))).toBitVec := by
+        rw [hv, Spec.Pvm.toBitVec_ofNat]; simp
+      rw [hval] at hs
+      have hrun : target.isa.run m s = stepi s := by rw [hm]; rfl
+      rw [hrun, hs]
+      refine ⟨?_, ?_, fun r hr => regStep_high _ _ _ _ hr, ?_⟩
+      · have := (Straight.zero hpc).snoc (by simp [hpc]) (hs ▸ regStep_frame _ _ _)
+        rw [hm]; rw [hs] at this; exact this
+      · rw [regStep_pc, hpc, hm]
+      · simpa using regsRel_regStep hregs d _
+    · -- LSL then ASR by 64 − 8n
+      have hs3 := accOf_signed hacc hk
+      have hc : fixCode acc = [lslImm (regMap d) (X 15) (BitVec.ofNat 6 (64 - 8 * acc.n)),
+          asrImm (regMap d) (regMap d) (BitVec.ofNat 6 (64 - 8 * acc.n))] := by simp [fixCode, hk]
+      have hm : m = 2 := by simp [m, hc]
+      rw [hc] at hasm
+      have hk6 : (BitVec.ofNat 6 (64 - 8 * acc.n)).toNat = 64 - 8 * acc.n := by
+        rcases hs3 with h | h | h <;> rw [h] <;> decide
+      have hs1 : stepi s = regStep s (regMap d) (read_gpr 64 (X 15) s <<< (64 - 8 * acc.n)) := by
+        rw [step_asm hasm hpc herr]
+        have := exec_lslImm s (regMap d) (X 15) (BitVec.ofNat 6 (64 - 8 * acc.n)) (regMap_ne_31 d)
+          (by decide)
+        rw [hk6] at this; exact this
+      have hF1 : Frame s (stepi s) := hs1 ▸ regStep_frame _ _ _
+      have hpc1 : read_pc (stepi s) = here + 4#64 := by rw [hs1, regStep_pc, hpc]
+      have hs2 : stepi (stepi s) = regStep (stepi s) (regMap d)
+          ((read_gpr 64 (regMap d) (stepi s)).sshiftRight (64 - 8 * acc.n)) := by
+        rw [step_asm (AsmAt.of_frame hF1 hasm.tail) hpc1 (hF1.2.2.trans herr)]
+        have := exec_asrImm (stepi s) (regMap d) (regMap d) (BitVec.ofNat 6 (64 - 8 * acc.n))
+          (regMap_ne_31 d) (regMap_ne_31 d)
+        rw [hk6] at this; exact this
+      have hval : (read_gpr 64 (regMap d) (stepi s)).sshiftRight (64 - 8 * acc.n) =
+          (UInt64.ofNat ((if true = true then PVM.Num.sext acc.n else id)
+            (PVM.Num.decodeLE (μ.readN (acc.addr φ) acc.n)))).toBitVec := by
+        rw [hs1, regStep_gpr, if_pos rfl, sext_shifts _ _ (by omega) (by omega), hv, if_pos rfl,
+          sext_bv acc.n hs3]
+        congr 1
+        apply BitVec.eq_of_toNat_eq
+        simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+        rw [Nat.mul_comm] at hlt
+        rcases hs3 with h | h | h <;> rw [h] at hlt ⊢ <;> norm_num at hlt ⊢ <;> omega
+      rw [hval] at hs2
+      have hrun : target.isa.run m s = stepi (stepi s) := by rw [hm]; rfl
+      rw [hrun, hs2]
+      refine ⟨?_, ?_, fun r hr => ?_, ?_⟩
+      · have S1 := (Straight.zero hpc).snoc (by simp [hpc]) hF1
+        have S2 := S1.snoc (by rw [hpc1]; try simp) (hs2 ▸ regStep_frame _ _ _)
+        rw [hm]; rw [hs2] at S2; exact S2
+      · rw [regStep_pc, hpc1, hm, BitVec.add_assoc]; congr 1
+      · rw [regStep_high _ _ _ _ hr, hs1, regStep_high _ _ _ _ hr]
+      · intro k
+        show read_gpr 64 (regMap k) _ = _
+        rw [regStep_gpr, hs1, regStep_gpr, Spec.Pvm.regs_get_set]
+        by_cases hkd : k = d
+        · subst hkd; simp
+        · rw [if_neg (fun e => hkd (regMap_injective e)), if_neg (fun e => hkd (regMap_injective e)),
+            if_neg hkd]; exact hregs k
+  · have hc : fixCode acc = [] := by simp [fixCode, hk]
+    have hm : m = 0 := by simp [m, hc]
+    rw [hm, show target.isa.run 0 s = s from rfl]
+    exact ⟨Straight.zero hpc, by simp [hpc], fun _ _ => rfl, by simpa using hregs⟩
+  · have hc : fixCode acc = [] := by simp [fixCode, hk]
+    have hm : m = 0 := by simp [m, hc]
+    rw [hm, show target.isa.run 0 s = s from rfl]
+    exact ⟨Straight.zero hpc, by simp [hpc], fun _ _ => rfl, by simpa using hregs⟩
+
 end Recomp.Arm64.Mem
