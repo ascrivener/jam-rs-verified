@@ -24,7 +24,7 @@ use jam_pvm::control::{block_start_of, branch, is_block_start, next, sjump};
 use jam_pvm::decode::decode;
 use jam_pvm::exec::Status;
 use jam_pvm::gas::block_cost;
-use jam_pvm::instr::{Instr, RegImmOffsetOp};
+use jam_pvm::instr::{Instr, NoArgsOp, RegImmOffsetOp};
 use jam_pvm::program::Program;
 use jam_pvm::terminator::is_terminator;
 
@@ -122,8 +122,8 @@ pub fn entry(lay: &Layout, ch: bool, j: usize, panic: u64) -> u64 {
 }
 
 /// The static target of the instruction at `i`, resolved as jam-lean's `sjump` (jump,
-/// load_imm_jump) or `branch` with the condition taken (the conditional branches): the charging
-/// entry of the target if they continue, else the panic stub. Zero for other instructions.
+/// load_imm_jump, fallthrough) or `branch` with the condition taken (the conditional branches): the
+/// charging entry of the target if they continue, else the panic stub. Zero for other instructions.
 pub fn static_target(prog: Program, lay: &Layout, i: usize, ins: &Instr, panic: u64) -> u64 {
     match resolve(prog, i, ins) {
         None => 0,
@@ -135,7 +135,7 @@ pub fn static_target(prog: Program, lay: &Layout, i: usize, ins: &Instr, panic: 
 }
 
 /// jam-lean's resolution of a static jump or branch at `i` (`sjump`, or `branch` with the
-/// condition taken); `None` for other instructions.
+/// condition taken; `fallthrough` is `sjump` to the next index); `None` for other instructions.
 pub fn resolve(prog: Program, i: usize, ins: &Instr) -> Option<(Status, usize)> {
     match ins {
         Instr::OneOffset(_, x) => Some(sjump(prog, i, *x)),
@@ -144,6 +144,7 @@ pub fn resolve(prog: Program, i: usize, ins: &Instr) -> Option<(Status, usize)> 
             _ => Some(branch(prog, i, *y, true)),
         },
         Instr::TwoRegOffset(_, _, _, x) => Some(branch(prog, i, *x, true)),
+        Instr::NoArgs(NoArgsOp::Fallthrough) => Some(sjump(prog, i, next(prog, i) as i128)),
         _ => None,
     }
 }
@@ -169,6 +170,7 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
                         term,
                         near,
                         stubs,
+                        djump_len: prog.jump_table.len() as u64,
                     };
                     let ts = templates::emit(&ins, &cx);
                     push_insts(&mut code, &ts);
@@ -193,6 +195,7 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
                         term: false,
                         near,
                         stubs,
+                        djump_len: prog.jump_table.len() as u64,
                     };
                     let cost = block_cost(&prog, block_start_of(prog, j));
                     let cs = templates::emit_charge(cost, &cx_c);

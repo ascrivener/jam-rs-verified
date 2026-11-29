@@ -14,14 +14,16 @@ use crate::module::{EmitCtx, StubOffsets};
 use jam_pvm::exec_mem::is_mem_instr;
 use jam_pvm::instr::Instr;
 
-/// The template group of `ins`: 0 ALU, 1 memory, 2 control, 3 the rest.
+/// The template group of `ins`: 0 ALU, 1 memory, 2 control (including `trap`, `fallthrough`,
+/// `unlikely` and `ecalli`), 3 the rest.
 pub fn group(ins: &Instr) -> u8 {
     if is_mem_instr(ins) {
         return 1;
     }
     match ins {
-        Instr::NoArgs(_) | Instr::OneImm(_, _) => 3,
-        Instr::OneOffset(_, _)
+        Instr::NoArgs(_)
+        | Instr::OneImm(_, _)
+        | Instr::OneOffset(_, _)
         | Instr::RegImmOffset(_, _, _, _)
         | Instr::TwoRegOffset(_, _, _, _)
         | Instr::TwoRegTwoImm(_, _, _, _, _) => 2,
@@ -55,8 +57,8 @@ pub fn charge_len(near: bool) -> usize {
     misc::charge_len(near)
 }
 
-/// The charge sequence at `cx.at` for index `cx.i` and block cost `cost`; it falls through to
-/// the no-charge entry, which follows it.
+/// The charge sequence at `cx.at` for index `cx.i` and block cost `cost`; it ends in a branch to
+/// the no-charge entry `cx.cont`.
 pub fn emit_charge(cost: u64, cx: &EmitCtx) -> Vec<Inst> {
     misc::emit_charge(cost, cx)
 }
