@@ -35,7 +35,7 @@ So that step 2 stays tractable, new Rust follows the cheap rules in `docs/binary
 - **Not started:**
   - the state-transition functions (Safrole, disputes, reports, assurances, preimages, statistics,
     authorisation, history, accumulation);
-  - the accumulate and refine host calls;
+  - the accumulate host calls (refine and is-authorized run off-chain in guaranteeing, so they are not part of block import);
   - header and block validation;
   - assembling `importBlockWith c`.
 
