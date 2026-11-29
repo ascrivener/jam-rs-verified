@@ -1,0 +1,158 @@
+//! The conditions on one work report and its anchor (jam-lean `checkReportShape`,
+//! `checkReportLoad`, `checkAnchor`).
+
+use crate::{RecentBlock, ReportsError};
+use jam_codec::{RefineContext, WorkDigest, WorkReport, WorkResult};
+use jam_work::Params;
+
+/// $\mathsf{W}_B$ (jam-lean `Constants.Cmaxbundlesize`).
+pub const MAX_BUNDLE_SIZE: u128 = 13904950;
+/// $\mathsf{W}_G \cdot \lceil \mathsf{W}_P / \mathsf{W}_E \rceil$ (jam-lean `Constants.Csegmentfootprint`).
+pub const SEGMENT_FOOTPRINT: u128 = 4488;
+
+/// $L(d_l)$: the length of a successful output, 0 for an error.
+pub fn result_size(r: &WorkResult) -> u128 {
+    match r {
+        WorkResult::Ok(o) => o.len() as u128,
+        WorkResult::Err(_) => 0,
+    }
+}
+
+/// $\sum L(d_l)$ over the digests.
+fn results_size(ds: &[WorkDigest]) -> u128 {
+    let mut s: u128 = 0;
+    let mut j = 0;
+    while j < ds.len() {
+        s += result_size(&ds[j].result);
+        j += 1;
+    }
+    s
+}
+
+/// The six sums over the digests that `checkReportLoad` bounds: $\sum u$, $\sum i$, $\sum e$, $\sum x$,
+/// $\sum (z + i \cdot \mathsf{W}_F)$, and $\sum g$ (the gas limits, for `checkGuarantees`).
+pub struct Sums {
+    pub gas_used: u128,
+    pub imports: u128,
+    pub exports: u128,
+    pub xts: u128,
+    pub input: u128,
+    pub gas_limit: u128,
+}
+
+pub fn sums(ds: &[WorkDigest]) -> Sums {
+    let mut s = Sums { gas_used: 0, imports: 0, exports: 0, xts: 0, input: 0, gas_limit: 0 };
+    let mut j = 0;
+    while j < ds.len() {
+        let d = &ds[j];
+        s.gas_used += d.gas_used as u128;
+        s.imports += d.import_count as u128;
+        s.exports += d.export_count as u128;
+        s.xts += d.extrinsic_count as u128;
+        s.input += d.extrinsic_size as u128 + d.import_count as u128 * SEGMENT_FOOTPRINT;
+        s.gas_limit += d.gas_limit as u128;
+        j += 1;
+    }
+    s
+}
+
+/// The conditions on a work report alone (jam-lean `checkReportShape`).
+pub fn check_report_shape(params: &Params, r: &WorkReport) -> Result<(), ReportsError> {
+    let n = r.digests.len() as u128;
+    if !(1 <= n && n <= params.max_package_items as u128) {
+        return Err(ReportsError::MissingWorkResults);
+    }
+    let deps = r.segment_root_lookup.as_slice().len() as u128 + r.context.prerequisites.as_slice().len() as u128;
+    if deps > params.max_report_deps as u128 {
+        return Err(ReportsError::TooManyDependencies);
+    }
+    if r.auth_trace.len() as u128 + results_size(&r.digests) > params.max_report_var_size as u128 {
+        return Err(ReportsError::WorkReportTooBig);
+    }
+    Ok(())
+}
+
+/// The work-package limits on a work report (jam-lean `checkReportLoad`), in the paper's order.
+pub fn check_report_load(params: &Params, r: &WorkReport) -> Result<(), ReportsError> {
+    let s = sums(&r.digests);
+    if s.gas_used > params.package_ref_gas as u128 {
+        return Err(ReportsError::RefineLoadTooHigh);
+    }
+    if s.imports > params.max_package_imports as u128 {
+        return Err(ReportsError::RefineLoadTooHigh);
+    }
+    if r.spec.segment_count as u128 != s.exports {
+        return Err(ReportsError::BadExportsCount);
+    }
+    if s.exports > params.max_package_exports as u128 {
+        return Err(ReportsError::RefineLoadTooHigh);
+    }
+    if s.xts > params.max_package_xts as u128 {
+        return Err(ReportsError::RefineLoadTooHigh);
+    }
+    if s.input > params.max_input_size as u128 {
+        return Err(ReportsError::RefineLoadTooHigh);
+    }
+    if r.spec.bundle_length as u128 > MAX_BUNDLE_SIZE {
+        return Err(ReportsError::BundleTooBig);
+    }
+    if r.auth_gas_used as u128 > params.package_auth_gas as u128 {
+        return Err(ReportsError::AuthGasTooHigh);
+    }
+    Ok(())
+}
+
+fn hash_eq(a: &[u8; 32], b: &[u8; 32]) -> bool {
+    let mut i = 0;
+    while i < 32 {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// The anchor condition (jam-lean `checkAnchor`): some recent block has the anchor's header hash;
+/// among those, one with its state root, one with its accumulation root, one with all three and its
+/// slot; the first that fails names the error.
+pub fn check_anchor(recent: &[RecentBlock], x: &RefineContext) -> Result<(), ReportsError> {
+    let mut found = false;
+    let mut state = false;
+    let mut acc = false;
+    let mut all = false;
+    let mut j = 0;
+    while j < recent.len() {
+        let (f, s, a, l) = anchor_flags(&recent[j], x);
+        found = found || f;
+        state = state || s;
+        acc = acc || a;
+        all = all || l;
+        j += 1;
+    }
+    if !found {
+        return Err(ReportsError::AnchorNotRecent);
+    }
+    if !state {
+        return Err(ReportsError::BadStateRoot);
+    }
+    if !acc {
+        return Err(ReportsError::BadBeefyMmrRoot);
+    }
+    if !all {
+        return Err(ReportsError::BadAnchorSlot);
+    }
+    Ok(())
+}
+
+/// For one recent block: its header hash is the anchor's, and (if so) its state root, its
+/// accumulation root, and all three with its slot match.
+fn anchor_flags(y: &RecentBlock, x: &RefineContext) -> (bool, bool, bool, bool) {
+    if !hash_eq(&y.header_hash, &x.anchor_hash) {
+        return (false, false, false, false);
+    }
+    let s = hash_eq(&y.state_root, &x.anchor_state_root);
+    let a = hash_eq(&y.acc_root, &x.anchor_acc_out_log);
+    let slot = y.slot == x.anchor_slot;
+    (true, s, a, s && a && slot)
+}
