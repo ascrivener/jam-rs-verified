@@ -7,4 +7,5 @@
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains.
 
+pub mod ctx;
 pub mod host;
