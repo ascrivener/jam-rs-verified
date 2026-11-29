@@ -82,6 +82,16 @@ case analysis; and `lean/Spec/Sha512.lean` (`hash_length`).
   cases), checked against jam-lean's `Thin.verify`, `Thin.vrfOutput` and `Thin.hashToCurve`,
   natively compiled (CI job `oracle`, about 15 seconds of checking).
 
+## Known hot spot: inversion in 𝔽_q and 𝔽_r of BLS12-381
+
+jam-lean's `Fq.inv` and BLS12-381 `Fr.inv` are the extended Euclidean algorithm with a fixed fuel
+(`Field.invMod`), not Fermat. The Rust (`jam_crypto_field::mont::inv_euclid`) runs that algorithm
+step for step, with a bit-serial long division, so that it is proved equal to jam-lean's definition
+with no primality certificate and no new hypothesis (`Refines.JamCryptoField.inv_euclid_spec`).
+It is slow: jam-lean's Miller loop takes an 𝔽_{q²} inverse per step, so a pairing (ring VRF
+verification) costs on the order of a second, times up to a full tickets extrinsic per block. It is
+to be replaced by a faster inverse proved equal to `inv_euclid`.
+
 ## What it does not prove
 
 - Nothing about SHA-512 (a parameter).

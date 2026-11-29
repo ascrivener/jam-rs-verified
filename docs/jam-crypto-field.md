@@ -47,6 +47,22 @@ by computation for 𝔽_r and 𝔽_q (`fr_modOk`, `fq_modOk`), so the 𝔽_r the
 Tonelli–Shanks' nested loops as a recursive function) and `lean/Spec/Bandersnatch.lean` (the
 constants $q$, $r$ and `Bandersnatch.sqrt`).
 
+**𝔽_q against jam-lean's `JamCrypto.Fq`** (`Fq.lean`): `FqRepr a x` with $P$ = `JamCrypto.Fq.P`;
+`fq_add_spec`, `fq_sub_spec`, `fq_neg_spec`, `fq_mul_spec`, `fq_sq_spec` (= `Fq.add`, `Fq.sub`,
+`Fq.neg`, `Fq.mul`, `Fq.sq`), `fq_eq_spec`, `fq_is_zero_spec`, `fq_from_int_spec`, `fq_to_int_spec`,
+`fq_zero_spec`, `fq_one_spec`, no hypotheses.
+
+**The extended Euclidean inverse** (`Divide.lean`, `Euclid.lean`). jam-lean's BLS12-381 `Fq.inv` and
+`Fr.inv` are `Field.invMod`, the extended Euclidean algorithm with fuel $2 \lfloor \log_2 p \rfloor + 4$.
+`mont::inv_euclid` runs it step for step: the remainders as plain integers with a proved
+shift-and-subtract long division (`divmod_n_spec`: $\lfloor a/b \rfloor$ and $a \bmod b$), and the
+Bezout coefficients mod $p$ as elements, which is exact since the recurrence is linear.
+`inv_euclid_spec` proves it returns `Field.invMod x p` for any `ModOk` modulus, with no primality
+assumption; `fq_inv_euclid_spec` (= `JamCrypto.Fq.inv`) and `fr_inv_euclid_spec` (= BLS12-381
+`Fr.inv`) instantiate it. The Spec lemma `Spec.Bls12381.invMod_eq` restates `Field.invMod` as an
+iterate of one step. The Fermat `inv` stays, proved against `Modular.invMod`. `inv_euclid` is slow
+(a bit-serial division per Euclidean step); see the hot spot in `docs/jam-bandersnatch.md`.
+
 ## The SHA-512 parameter
 
 `jam_crypto_field::Sha512` is the hash parameter of the Bandersnatch VRFs and Ed25519. Its
