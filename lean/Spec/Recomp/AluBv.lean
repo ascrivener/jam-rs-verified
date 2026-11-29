@@ -265,6 +265,23 @@ theorem row_min_bv :
   · rw [min_eq_left (le_of_lt h), u64_s64 _ x.toNat_lt_size]; simp [h]
   · rw [min_eq_right (by omega), u64_s64 _ y.toNat_lt_size]; simp [h]
 
+theorem row_sharR64_bv :
+    (UInt64.ofNat (threeRegAlu .sharR64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec.sshiftRight (y.toNat % 64) := by
+  rw [row_sharR64, u64_eq, floorShift_eq, ← toInt_eq_s64, ← BitVec.toInt_sshiftRight,
+    toBitVec_ofNat]
+  generalize x.toBitVec.sshiftRight (y.toNat % 64) = v
+  have h := congrArg BitVec.toNat (BitVec.ofInt_toInt (x := v))
+  rw [BitVec.toNat_ofInt] at h
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, ← h]
+  have : ((v.toInt % (2 ^ 64 : Nat)).toNat) < 2 ^ 64 := by
+    have := Int.emod_lt_of_pos v.toInt (show (0 : Int) < (2 ^ 64 : Nat) by decide)
+    have := Int.emod_nonneg v.toInt (show ((2 ^ 64 : Nat) : Int) ≠ 0 by decide)
+    omega
+  rw [Nat.mod_eq_of_lt (by simpa using this)]
+  norm_cast
+
 end three
 
 end Spec.Pvm
