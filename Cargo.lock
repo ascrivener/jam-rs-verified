@@ -143,6 +143,7 @@ dependencies = [
 name = "jam-ring"
 version = "0.0.0"
 dependencies = [
+ "jam-bandersnatch",
  "jam-bls12381",
  "jam-crypto-field",
 ]
