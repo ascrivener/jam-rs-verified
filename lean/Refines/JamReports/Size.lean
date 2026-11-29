@@ -278,4 +278,15 @@ theorem guarantees_rhoInv {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : Ha
     refine ⟨(hall x hx).1, le_trans (encode_length_of_shape params x.report (hall x hx).1 ?_) hK⟩
     exact hshape (guarantee x) (List.mem_map_of_mem hx)
 
+theorem usize_max_ge : 2 ^ 32 - 1 ≤ Usize.max := by
+  rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp [U32.max, U64.max, U32.numBits, U64.numBits]
+
+/-- `reportBound` fits in a `usize` for the full chain parameters, on 32- and 64-bit. -/
+theorem reportBound_full : reportBound JAM.Params.full ≤ Usize.max :=
+  le_trans (by decide) usize_max_ge
+
+/-- `reportBound` fits in a `usize` for the tiny chain parameters, on 32- and 64-bit. -/
+theorem reportBound_tiny : reportBound JAM.Params.tiny ≤ Usize.max :=
+  le_trans (by decide) usize_max_ge
+
 end Refines.JamReports
