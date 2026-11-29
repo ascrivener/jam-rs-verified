@@ -21,6 +21,7 @@
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
 mod authorization;
+mod account;
 mod bandersnatch;
 mod codec;
 mod collections;
@@ -131,5 +132,6 @@ fn main() -> io::Result<()> {
     crypto_field::cases(&mut w, &mut rng, n)?;
     bandersnatch::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
+    account::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
