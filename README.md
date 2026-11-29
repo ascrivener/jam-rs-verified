@@ -15,7 +15,7 @@ CI. One line per crate:
 |---|---|---|---|
 | `crates/jam-codec` | Appendix C | ℰ_l `encode_fixed_spec`; ℰ `encode_nat_spec`; ℰ(↕b) `encode_var_spec`; seq/varSeq `encode_seq_spec`, `encode_var_seq_spec`; ℰ⁻¹ `decode_nat_spec`; `workResult_encode_refines`, `workDigest_encode_refines`, `refineContext_encode_refines`, `workItem_encode_refines`, `availabilitySpec_encode_refines`, `workReport_encode_refines` (all `Refines.JamCodec.*`) | [docs/jam-codec.md](docs/jam-codec.md) |
 | `crates/jam-shuffle` | Appendix F | ℱ `shuffle_spec`; 𝒬_l `seq_from_hash_spec`; ℱ(s, h) `shuffle_hash_spec` (all `Refines.JamShuffle.*`) | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
-| `crates/jam-pvm` | Appendix A | `sext_spec`, `zeta_spec`, `mask_ext_spec`, `skip_spec`, `read_le_spec`, `imm_at_spec`, `format_of_spec`, `offset_at_spec`, `decode_spec` (all `Refines.JamPvm.*`) | [docs/jam-pvm.md](docs/jam-pvm.md) |
+| `crates/jam-pvm` | Appendix A | `sext_spec`, `zeta_spec`, `mask_ext_spec`, `skip_spec`, `read_le_spec`, `imm_at_spec`, `format_of_spec`, `offset_at_spec`, `decode_spec`, `reg_idx_spec`, `instr_toLean_injective` (all `Refines.JamPvm.*`) | [docs/jam-pvm.md](docs/jam-pvm.md) |
 
 Each crate's page gives every theorem with the jam-lean function it equals, its hypotheses and its
 tests.

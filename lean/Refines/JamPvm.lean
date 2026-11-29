@@ -341,11 +341,26 @@ theorem zetaLE_lt (P : PVM.Program) (s n : Nat) : P.zetaLE s n < 2 ^ (8 * n) := 
     omega
 
 /-- $\min(12, x)$: `reg_idx x` is `min 12 x`. -/
-theorem reg_idx_spec (x : U8) : instr.reg_idx x ⦃ r => r.val = min 12 x.val ⦄ := by
-  unfold instr.reg_idx
-  split
-  · simp only [WP.spec_ok]; scalar_tac
-  · simp only [WP.spec_ok]; scalar_tac
+theorem reg_idx_spec (x : U8) : instr.reg_idx x ⦃ r => reg r = PVM.regIdx x.val ⦄ := by
+  have key : ∀ n : Fin 256, okIs (instr.reg_idx ⟨BitVec.ofNat 8 n⟩)
+      (fun r => decide ((reg r).val = min 12 n.val)) = true := by
+    decide +kernel
+  have := okIs_spec (key ⟨x.val, x.hBounds⟩)
+  rw [u8_ofNat_val] at this
+  apply WP.spec_mono this
+  intro r hr
+  apply Fin.ext; rw [Spec.Pvm.regIdx_val]; simpa using hr
+
+/-- `Reg::index` is the register's index in $\mathbb{N}_{13}$ (so it is `< 13`). -/
+theorem reg_index_spec (r : instr.Reg) : instr.Reg.index r ⦃ k => k.val = (reg r).val ⦄ := by
+  cases r <;> simp [instr.Reg.index, reg]
+
+/-- The register of operand octet `x`, read back as an index: $\min(12, x)$. -/
+theorem reg_idx_index (x : U8) :
+    (do let r ← instr.reg_idx x; instr.Reg.index r : Result Usize) ⦃ k => k.val = min 12 x.val ⦄ := by
+  step with reg_idx_spec as ⟨r, hr⟩
+  step with reg_index_spec as ⟨k, hk⟩
+  rw [hk, hr, Spec.Pvm.regIdx_val]
 
 theorem sub_sat_spec (a b : Usize) : instr.sub_sat a b ⦃ r => r.val = a.val - b.val ⦄ := by
   unfold instr.sub_sat
@@ -412,13 +427,6 @@ attribute [local step] reg_idx_spec sub_sat_spec min4_spec no_args_op_of_spec on
   reg_two_imm_op_of_spec reg_imm_offset_op_of_spec two_reg_op_of_spec two_reg_imm_op_of_spec
   two_reg_offset_op_of_spec two_reg_two_imm_op_of_spec three_reg_op_of_spec
 
-theorem regIdx_min (x : Nat) : PVM.regIdx (min 12 x) = PVM.regIdx x := by
-  apply Fin.ext; simp only [Spec.Pvm.regIdx_val]; omega
-
-theorem reg_eq (r x : U8) (hr : r.val = min 12 x.val) (n : Nat) (hx : x.val = n) :
-    reg r = PVM.regIdx n := by
-  apply Fin.ext; simp only [reg, Spec.Pvm.regIdx_val, hr, hx]; omega
-
 /-- Decoding (GP §A.5): `decode code mask i` is `P.decode i`, read through `Instr.toLean`. -/
 theorem decode_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
     (hc : P.code = byteArray code) (hk : P.mask = mask.val.toArray) (i : Usize) :
@@ -433,10 +441,8 @@ theorem decode_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
   step with reg_idx_spec as ⟨hi, hhi⟩
   step with format_of_spec as ⟨o, ho⟩
   simp only [Nat.add_zero] at hop
-  have hlo' : reg lo = PVM.regIdx (P.zeta (i.val + 1) % 16) :=
-    reg_eq lo i1 hlo _ (by rw [hi1, hb1])
-  have hhi' : reg hi = PVM.regIdx (P.zeta (i.val + 1) / 16) :=
-    reg_eq hi i2 hhi _ (by rw [hi2, hb1])
+  have hlo' : reg lo = PVM.regIdx (P.zeta (i.val + 1) % 16) := by rw [hlo, hi1, hb1]
+  have hhi' : reg hi = PVM.regIdx (P.zeta (i.val + 1) / 16) := by rw [hhi, hi2, hb1]
   rw [hop] at ho
   rcases o with _ | af
   · simp only [WP.spec_ok]; rw [Spec.Pvm.decode_none P _ ho.symm]; rfl
@@ -463,6 +469,15 @@ theorem decode_spec (P : PVM.Program) (code : Slice U8) (mask : Slice Bool)
       · rw [← ho1]
         step*
         clear hz himm hrd hoff
-        simp_all [Instr.toLean, Nat.add_assoc, reg, regIdx_min]
+        simp_all [Instr.toLean, Nat.add_assoc]
+
+/-! ## The bridges used above are lossless (restated here so the axiom check covers them) -/
+
+theorem reg_injective : Function.Injective Bridge.Pvm.reg := Bridge.Pvm.reg_injective
+theorem instr_toLean_injective : Function.Injective Bridge.Pvm.Instr.toLean :=
+  Bridge.Pvm.Instr.toLean_injective
+theorem argFormat_toLean_injective : Function.Injective Bridge.Pvm.ArgFormat.toLean :=
+  Bridge.Pvm.ArgFormat.toLean_injective
+theorem byteArray_injective : Function.Injective Bridge.Pvm.byteArray := Bridge.Pvm.byteArray_injective
 
 end Refines.JamPvm

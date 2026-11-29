@@ -776,8 +776,63 @@ pub fn three_reg_op_of(op: u8) -> Option<ThreeRegOp> {
     }
 }
 
-/// A register index $\mathbb{N}_{13}$, always `≤ 12`.
-pub type RegIdx = u8;
+/// A register index $\mathbb{N}_{13}$. An enumeration, so that a value outside $\mathbb{N}_{13}$ is
+/// unrepresentable.
+///
+/// Mirrors `PVM.RegIdx` (`Fin 13`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Reg {
+    /// Register 0.
+    R0,
+    /// Register 1.
+    R1,
+    /// Register 2.
+    R2,
+    /// Register 3.
+    R3,
+    /// Register 4.
+    R4,
+    /// Register 5.
+    R5,
+    /// Register 6.
+    R6,
+    /// Register 7.
+    R7,
+    /// Register 8.
+    R8,
+    /// Register 9.
+    R9,
+    /// Register 10.
+    R10,
+    /// Register 11.
+    R11,
+    /// Register 12.
+    R12,
+}
+
+impl Reg {
+    /// The register's index in $\mathbb{N}_{13}$.
+    pub fn index(self) -> usize {
+        match self {
+            Reg::R0 => 0,
+            Reg::R1 => 1,
+            Reg::R2 => 2,
+            Reg::R3 => 3,
+            Reg::R4 => 4,
+            Reg::R5 => 5,
+            Reg::R6 => 6,
+            Reg::R7 => 7,
+            Reg::R8 => 8,
+            Reg::R9 => 9,
+            Reg::R10 => 10,
+            Reg::R11 => 11,
+            Reg::R12 => 12,
+        }
+    }
+}
+
+/// A register operand field.
+pub type RegIdx = Reg;
 
 /// A decoded instruction: one variant per argument format of GP §A.5, carrying the opcode and the
 /// decoded operands. Immediates are stored sign-extended ($\mathcal{X}$) as 64-bit values; offsets
@@ -818,10 +873,20 @@ pub enum Instr {
 ///
 /// Refines `PVM.regIdx`.
 pub fn reg_idx(x: u8) -> RegIdx {
-    if x < 12 {
-        x
-    } else {
-        12
+    match x {
+        0 => Reg::R0,
+        1 => Reg::R1,
+        2 => Reg::R2,
+        3 => Reg::R3,
+        4 => Reg::R4,
+        5 => Reg::R5,
+        6 => Reg::R6,
+        7 => Reg::R7,
+        8 => Reg::R8,
+        9 => Reg::R9,
+        10 => Reg::R10,
+        11 => Reg::R11,
+        _ => Reg::R12,
     }
 }
 
