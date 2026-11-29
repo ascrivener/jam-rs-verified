@@ -61,17 +61,25 @@ pub fn emit_charge(cost: u64, cx: &EmitCtx) -> Vec<Inst> {
     misc::emit_charge(cost, cx)
 }
 
-/// Instruction count of the stubs.
+/// Instruction count of the stubs: the stub group's, then the memory slow path.
 pub fn stubs_len() -> usize {
-    misc::stubs_len()
+    misc::stubs_len() + mem::slow_len()
 }
 
-/// The stub offsets (fixed by the stub group).
+/// The stub offsets: the stub group's, with the memory slow path right after its stubs.
 pub fn stub_offsets() -> StubOffsets {
-    misc::stub_offsets()
+    let s = misc::stub_offsets();
+    StubOffsets { panic: s.panic, exit: s.exit, mem_slow: 4 * (misc::stubs_len() as u64), call: s.call }
 }
 
-/// The stubs, placed at offset 0.
+/// The stubs, placed at offset 0: the stub group's, then the memory slow path (group 2b).
 pub fn emit_stubs(near: bool) -> Vec<Inst> {
-    misc::emit_stubs(near)
+    let mut v = misc::emit_stubs(near);
+    let w = mem::emit_slow(near);
+    let mut k: usize = 0;
+    while k < w.len() {
+        v.push(w[k]);
+        k += 1;
+    }
+    v
 }

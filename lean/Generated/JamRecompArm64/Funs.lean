@@ -84,7 +84,7 @@ def compile.push_insts
   compile.push_insts_loop code xs 0#usize
 
 /-- [jam_recomp_arm64::templates::misc::emit_stubs]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 43:0-50:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 44:0-51:1
     Visibility: public -/
 def templates.misc.emit_stubs
   (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
@@ -93,24 +93,64 @@ def templates.misc.emit_stubs
   let v2 ← alloc.vec.Vec.push v1 encode.Inst.Nop
   alloc.vec.Vec.push v2 encode.Inst.Nop
 
+/-- [jam_recomp_arm64::templates::mem::emit_slow]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 26:0-30:1
+    Visibility: public -/
+def templates.mem.emit_slow
+  (_near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::emit_stubs]: loop 0:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 80:4-83:5
+    Visibility: public -/
+@[rust_loop]
+def templates.emit_stubs_loop
+  (v : alloc.vec.Vec encode.Inst) (w : alloc.vec.Vec encode.Inst)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let i := alloc.vec.Vec.len w
+  if k < i
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice encode.Inst) w
+        k
+    let v1 ← alloc.vec.Vec.push v i1
+    let k1 ← k + 1#usize
+    templates.emit_stubs_loop v1 w k1
+  else ok v
+partial_fixpoint
+
 /-- [jam_recomp_arm64::templates::emit_stubs]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 75:0-77:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 76:0-85:1
     Visibility: public -/
 def templates.emit_stubs
   (near : Bool) : Result (alloc.vec.Vec encode.Inst) := do
-  templates.misc.emit_stubs near
+  let v ← templates.misc.emit_stubs near
+  let w ← templates.mem.emit_slow near
+  templates.emit_stubs_loop v w 0#usize
 
 /-- [jam_recomp_arm64::templates::misc::stub_offsets]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 38:0-40:1
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 39:0-41:1
     Visibility: public -/
 def templates.misc.stub_offsets : Result module.StubOffsets := do
-  ok { panic := 0#u64, exit := 4#u64, mem_slow := 8#u64, call := 12#u64 }
+  ok { panic := 0#u64, exit := 4#u64, mem_slow := 0#u64, call := 12#u64 }
+
+/-- [jam_recomp_arm64::templates::misc::stubs_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 33:0-35:1
+    Visibility: public -/
+def templates.misc.stubs_len : Result Std.Usize := do
+  ok 4#usize
 
 /-- [jam_recomp_arm64::templates::stub_offsets]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 70:0-72:1
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 70:0-73:1
     Visibility: public -/
 def templates.stub_offsets : Result module.StubOffsets := do
-  templates.misc.stub_offsets
+  let s ← templates.misc.stub_offsets
+  let i ← templates.misc.stubs_len
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← 4#u64 * i1
+  ok { s with mem_slow := i2 }
 
 /-- [jam_recomp_arm64::compile::stubs_only]:
     Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 50:0-55:1
@@ -128,17 +168,19 @@ def compile.stubs_only : Result module.Module := do
       stubs := so
     }
 
-/-- [jam_recomp_arm64::templates::misc::stubs_len]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 33:0-35:1
+/-- [jam_recomp_arm64::templates::mem::slow_len]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mem.rs', lines 21:0-23:1
     Visibility: public -/
-def templates.misc.stubs_len : Result Std.Usize := do
-  ok 4#usize
+def templates.mem.slow_len : Result Std.Usize := do
+  ok 1#usize
 
 /-- [jam_recomp_arm64::templates::stubs_len]:
     Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 65:0-67:1
     Visibility: public -/
 def templates.stubs_len : Result Std.Usize := do
-  templates.misc.stubs_len
+  let i ← templates.misc.stubs_len
+  let i1 ← templates.mem.slow_len
+  i + i1
 
 /-- [jam_recomp_arm64::templates::misc::charge_len]:
     Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 21:0-23:1
