@@ -143,6 +143,8 @@ pub fn decode_nat(bs: &[u8], pos: usize) -> Option<(u64, usize)> {
     let x = nat_value(bs, pos, b, l);
     let mut enc = Vec::new();
     encode_nat(x, &mut enc);
+    // Either check alone rejects exactly the non-canonical inputs (docs/jam-codec.md, Mutation
+    // testing); both are kept, as written in the paper's terms: re-encode and compare.
     if enc.len() != n + 1 || !eq_at(&enc, bs, pos) {
         return None;
     }
@@ -686,5 +688,106 @@ mod tests {
                 assert_eq!(fixed(l, y), r);
             }
         }
+    }
+
+    // Tests added for surviving mutants (`cargo mutants`); each targets one check.
+
+    /// Truncation at a nonzero offset: the bound is `bs.len() - pos - 1`, so `pos` must count.
+    #[test]
+    fn decode_rejects_truncated_at_offset() {
+        assert_eq!(decode_nat(&[7, 0x80], 1), None); // one octet missing after pos 1
+        assert_eq!(decode_nat(&[7, 7, 0xc1, 0], 2), None); // needs 2 more octets, has 1
+        assert_eq!(decode_nat(&[7, 0x80, 0x80], 1), Some((0x80, 3))); // complete: accepted
+    }
+
+    fn h(last: u8, first: u8) -> Hash {
+        let mut x = [0u8; 32];
+        x[0] = first;
+        x[31] = last;
+        x
+    }
+
+    fn pair(k: Hash, v: Hash) -> HashPair {
+        HashPair { key: k, value: v }
+    }
+
+    #[test]
+    fn hash_dict_accepts_ascending_keys() {
+        let (a, b, c) = (h(0, 0), h(1, 0), h(0, 1));
+        assert!(HashDict::from_sorted(vec![]).is_some());
+        assert!(HashDict::from_sorted(vec![pair(a, c)]).is_some());
+        assert!(HashDict::from_sorted(vec![pair(a, c), pair(b, a)]).is_some());
+        assert!(HashDict::from_sorted(vec![pair(a, c), pair(b, a), pair(c, b)]).is_some());
+    }
+
+    #[test]
+    fn hash_dict_rejects_equal_keys() {
+        let (a, b) = (h(0, 0), h(1, 0));
+        assert!(HashDict::from_sorted(vec![pair(a, a), pair(a, b)]).is_none());
+    }
+
+    #[test]
+    fn hash_dict_rejects_descending_keys() {
+        let (a, b) = (h(0, 0), h(1, 0));
+        assert!(HashDict::from_sorted(vec![pair(b, a), pair(a, a)]).is_none());
+    }
+
+    #[test]
+    fn hash_dict_rejects_late_descent() {
+        // Only the last adjacent pair is out of order: the loop must reach the end.
+        let (a, b, c) = (h(0, 0), h(1, 0), h(0, 1));
+        assert!(HashDict::from_sorted(vec![pair(a, a), pair(c, a), pair(b, a)]).is_none());
+    }
+
+    #[test]
+    fn hash_dict_order_is_by_key_not_value() {
+        let (a, b) = (h(0, 0), h(1, 0));
+        assert!(HashDict::from_sorted(vec![pair(a, b), pair(b, a)]).is_some());
+        assert!(HashDict::from_sorted(vec![pair(b, a), pair(a, b)]).is_none());
+    }
+
+    #[test]
+    fn hash_encodes_as_itself() {
+        let x = h(7, 9);
+        let mut v = vec![1];
+        x.encode(&mut v);
+        let mut want = vec![1];
+        want.extend_from_slice(&x);
+        assert_eq!(v, want);
+    }
+
+    #[test]
+    fn hash_pair_encodes_key_then_value() {
+        let (k, x) = (h(1, 2), h(3, 4));
+        let mut v = Vec::new();
+        pair(k, x).encode(&mut v);
+        let mut want = k.to_vec();
+        want.extend_from_slice(&x);
+        assert_eq!(v, want);
+    }
+
+    #[test]
+    fn import_spec_package_sets_top_bit() {
+        let r = h(5, 6);
+        let mut v = Vec::new();
+        ImportSpec { root: SegmentRoot::Package(r), index: 0x0102 }.encode(&mut v);
+        let mut want = r.to_vec();
+        want.extend_from_slice(&[0x02, 0x81]); // E_2(0x0102 + 2^15)
+        assert_eq!(v, want);
+        let mut w = Vec::new();
+        ImportSpec { root: SegmentRoot::Root(r), index: 0x0102 }.encode(&mut w);
+        assert_eq!(&w[32..], &[0x02, 0x01]);
+    }
+
+    #[test]
+    fn as_slice_returns_the_elements() {
+        let (a, b) = (h(0, 0), h(1, 0));
+        let s = HashSet::from_sorted(vec![a, b]).unwrap();
+        assert_eq!(s.as_slice(), &[a, b]);
+        assert!(HashSet::empty().as_slice().is_empty());
+        let d = HashDict::from_sorted(vec![pair(a, b), pair(b, a)]).unwrap();
+        let got: Vec<(Hash, Hash)> = d.as_slice().iter().map(|p| (p.key, p.value)).collect();
+        assert_eq!(got, vec![(a, b), (b, a)]);
+        assert!(HashDict::empty().as_slice().is_empty());
     }
 }
