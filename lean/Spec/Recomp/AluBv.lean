@@ -221,6 +221,50 @@ theorem row_setLtU_bv :
   · simp [h, BitVec.ult]
   · simp [h, BitVec.ult]
 
+theorem toInt_eq_s64 (x : UInt64) : x.toBitVec.toInt = s64 x.toNat := by
+  rw [s64_eq _ x.toNat_lt_size, BitVec.toInt_eq_toNat_bmod]; rfl
+
+theorem row_setLtS_bv :
+    (UInt64.ofNat (threeRegAlu .setLtS x.toNat y.toNat z.toNat)).toBitVec =
+      if x.toBitVec.slt y.toBitVec then 1 else 0 := by
+  rw [row_setLtS]
+  simp only [BitVec.slt, toInt_eq_s64]
+  by_cases h : s64 x.toNat < s64 y.toNat <;> simp [h]
+
+theorem row_maxU_bv :
+    (UInt64.ofNat (threeRegAlu .maxU x.toNat y.toNat z.toNat)).toBitVec =
+      if x.toBitVec.ult y.toBitVec then y.toBitVec else x.toBitVec := by
+  rw [row_maxU]
+  by_cases h : x.toNat < y.toNat
+  · rw [Nat.max_eq_right (Nat.le_of_lt h)]; simp [BitVec.ult, h]
+  · rw [Nat.max_eq_left (by omega)]; simp [BitVec.ult, h]
+
+theorem row_minU_bv :
+    (UInt64.ofNat (threeRegAlu .minU x.toNat y.toNat z.toNat)).toBitVec =
+      if x.toBitVec.ult y.toBitVec then x.toBitVec else y.toBitVec := by
+  rw [row_minU]
+  by_cases h : x.toNat < y.toNat
+  · rw [Nat.min_eq_left (Nat.le_of_lt h)]; simp [BitVec.ult, h]
+  · rw [Nat.min_eq_right (by omega)]; simp [BitVec.ult, h]
+
+theorem row_max_bv :
+    (UInt64.ofNat (threeRegAlu .max x.toNat y.toNat z.toNat)).toBitVec =
+      if x.toBitVec.slt y.toBitVec then y.toBitVec else x.toBitVec := by
+  rw [row_max]
+  simp only [BitVec.slt, toInt_eq_s64]
+  by_cases h : s64 x.toNat < s64 y.toNat
+  · rw [max_eq_right (le_of_lt h), u64_s64 _ y.toNat_lt_size]; simp [h]
+  · rw [max_eq_left (by omega), u64_s64 _ x.toNat_lt_size]; simp [h]
+
+theorem row_min_bv :
+    (UInt64.ofNat (threeRegAlu .min x.toNat y.toNat z.toNat)).toBitVec =
+      if x.toBitVec.slt y.toBitVec then x.toBitVec else y.toBitVec := by
+  rw [row_min]
+  simp only [BitVec.slt, toInt_eq_s64]
+  by_cases h : s64 x.toNat < s64 y.toNat
+  · rw [min_eq_left (le_of_lt h), u64_s64 _ x.toNat_lt_size]; simp [h]
+  · rw [min_eq_right (by omega), u64_s64 _ y.toNat_lt_size]; simp [h]
+
 end three
 
 end Spec.Pvm
