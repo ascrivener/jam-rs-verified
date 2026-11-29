@@ -324,7 +324,8 @@ counts, which the nightly workflow `difftest-full.yml` runs (about an hour).
 swap it wrote about 22), and draws its choices from the generator's high bits: with fewer draws per
 case, the LCG's low bits fell into a short cycle and every case came out as formats 2 and 3 with
 status `cont`. `psim` gives one case in eight at most 31 gas, so ∞ is reached at the CI count.
-TIMINGLINE
+Local timings of the generated Lean at the CI counts: `psi` 31 s, `psim` 125 s, `pvm_std` 59 s,
+`pvm_mem` 121 s; `pvm_xmem` about 220 s (437 s at 2000 cases).
 
 **Blob** (`blob.rs`; Lean `{Spec,Bridge,Refines}/JamPvm/Blob.lean`).
 - `parse_spec` is an exact equality with jam-lean's `Blob.parse?`. Every bound and check of the encoding is inside it: $\mathsf{Z}_J$, $\mathsf{Z}_C$, $z \le 4$, the lengths, exactly $\lceil |\mathbf{c}|/8 \rceil$ mask octets, and zero padding bits.
