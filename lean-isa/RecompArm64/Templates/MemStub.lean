@@ -292,4 +292,138 @@ theorem exc_block {L : Layout} (panicF : BitVec 19) (exitF : BitVec 26) {here pa
       rw [S8.1]; exact segm
     · rw [Isa.run_add, S8.1]; simp only [hlow, if_false, excExit]; exact hatm
 
+/-! ## The load loop (words 25–30 of the stub) -/
+
+/-- The load loop and its `RET`. -/
+def loadLoop : List ArmInst :=
+  [subImmW (X 16) (X 16) 1#12, addRegW (X 17) (X 13) (X 16),
+   ldstReg 0#2 1#2 (X 17) memBaseReg (X 17), orrLsl (X 15) (X 17) (X 15) 8#6,
+   cbnzW (X 16) (off19 29 25), retReg linkReg]
+
+theorem off19_back : BitVec.signExtend 64 (off19 29 25 ++ 0b00#2) = BitVec.ofInt 64 (-16) := by decide
+
+theorem or_shift_add (b v : Nat) (hb : b < 256) (hv : v < 2 ^ 56) :
+    BitVec.ofNat 64 b ||| BitVec.ofNat 64 v <<< 8 = BitVec.ofNat 64 (b + 256 * v) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_or, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (by omega : b < 2 ^ 64), Nat.mod_eq_of_lt (by omega : v < 2 ^ 64),
+    Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega : v * 2 ^ 8 < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : b + 256 * v < 2 ^ 64), Nat.or_comm, ← Nat.shiftLeft_eq,
+    ← Nat.shiftLeft_add_eq_or_of_lt (by omega : b < 2 ^ 8), Nat.shiftLeft_eq]
+  omega
+
+theorem decodeLE_readN_lt' (μ : PVM.Memory) (a k : Nat) :
+    PVM.Num.decodeLE (μ.readN a k) < 2 ^ (8 * k) := Spec.Pvm.decodeLE_readN_lt μ a k
+
+/-- **The load loop**, from X16 = r (1 ≤ r ≤ n ≤ 8) with the top `n − r` octets loaded:
+    after `5r` steps it is at the `RET` with all `n` octets of μ at a (mod 2^32) in X15. -/
+theorem load_loop {L : Layout} {μ : PVM.Memory} {Lp : BitVec 64} {n a : Nat} (hn : n ≤ 8)
+    (ha : a < 2 ^ 32) (hex : ∀ k, k < 5 → Lp + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) :
+    ∀ r, 1 ≤ r → r ≤ n → ∀ s : ArmState, read_pc s = Lp → read_err s = StateError.None →
+      AsmAt s Lp loadLoop → Fixed target L s → MemRel target L s μ →
+      read_gpr 64 (X 16) s = BitVec.ofNat 64 r → read_gpr 64 (X 13) s = BitVec.ofNat 64 a →
+      read_gpr 64 (X 15) s = BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN (a + r) (n - r))) →
+      Segment target L s (5 * r) ∧ Frame s (target.isa.run (5 * r) s) ∧
+        KeepS s (target.isa.run (5 * r) s) ∧
+        read_pc (target.isa.run (5 * r) s) = Lp + BitVec.ofNat 64 (4 * 5) ∧
+        read_gpr 64 (X 13) (target.isa.run (5 * r) s) = BitVec.ofNat 64 a ∧
+        read_gpr 64 (X 15) (target.isa.run (5 * r) s) =
+          BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN a n)) := by
+  intro r
+  induction r with
+  | zero => intro h; omega
+  | succ r ih =>
+    intro _ hrn s hpc herr hasm hfix hmem h16 h13 h15
+    have hl : loadLoop.length = 6 := rfl
+    -- X16 := r
+    have hw1 := regWrite_regStep s (X 16) ((read_gpr 32 (X 16) s - (1#12 : BitVec 12).setWidth 32).setWidth 64)
+    rw [← exec_subImmW _ _ _ _ (by decide)] at hw1
+    obtain ⟨T1, G1, O1⟩ := (STrack.start hpc).scratch hasm (by rw [hl]; omega) herr (r := X 16)
+      (by decide) (by simpa [loadLoop] using hw1)
+    have v16 : read_gpr 64 (X 16) (stepi s) = BitVec.ofNat 64 r := by
+      rw [G1, read_gpr32, h16]; apply BitVec.eq_of_toNat_eq; simp <;> omega
+    -- X17 := (a + r) mod 2^32
+    have hw2 := regWrite_regStep (stepi s) (X 17)
+      ((read_gpr 32 (X 13) (stepi s) + read_gpr 32 (X 16) (stepi s)).setWidth 64)
+    rw [← exec_addRegW _ _ _ _ (by decide) (by decide) (by decide)] at hw2
+    obtain ⟨T2, G2, O2⟩ := T1.scratch hasm (by rw [hl]; omega) herr (r := X 17) (by decide)
+      (by simpa [loadLoop] using hw2)
+    have v17 : read_gpr 64 (X 17) (stepi (stepi s)) = BitVec.ofNat 64 ((a + r) % 2 ^ 32) := by
+      rw [G2, read_gpr32, read_gpr32, v16, O1 _ (by decide), h13]
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add] <;> omega
+    -- X17 := μ[a + r]
+    have hw3 := regWrite_gpr_pc (stepi (stepi s)) (X 17)
+      ((read_mem_bytes 1 (read_gpr 64 memBaseReg (stepi (stepi s)) +
+        read_gpr 64 (X 17) (stepi (stepi s))) (stepi (stepi s))).setWidth 64)
+    rw [read_pc_write_gpr] at hw3
+    obtain ⟨T3, G3, O3⟩ := T2.scratch hasm (by rw [hl]; omega) herr (r := X 17) (by decide)
+      (by show RegWrite _ (exec_inst (ldstReg 0#2 1#2 (X 17) memBaseReg (X 17)) _) _ _
+          rw [exec_ldrbReg _ _ _ _ (by decide) (by decide) (by decide)]; exact hw3)
+    have hB : read_gpr 64 memBaseReg (stepi (stepi s)) = L.memBase := by
+      rw [O2 _ (by decide), O1 _ (by decide)]; exact hfix.2.2.1
+    have hbyte : read_gpr 64 (X 17) (stepi (stepi (stepi s))) =
+        BitVec.ofNat 64 (μ.read (a + r)).toNat := by
+      rw [G3, hB, v17, read_mem_bytes_one]
+      have := hmem.1 ((a + r) % 2 ^ 32) (Nat.mod_lt _ (by decide))
+      simp only [target, isa] at this
+      rw [T2.frame.2.1, this, Spec.Pvm.read_mod]
+      apply BitVec.eq_of_toNat_eq; simp
+    -- X15 := byte | X15 << 8
+    have hw4 := exec_orrLsl (stepi (stepi (stepi s))) (X 15) (X 17) (X 15) 8#6 (by decide) (by decide)
+      (by decide)
+    obtain ⟨T4, G4, O4⟩ := T3.scratch hasm (by rw [hl]; omega) herr (r := X 15) (by decide)
+      (by simpa [loadLoop] using (hw4 ▸ regWrite_regStep _ _ _))
+    have hlt := decodeLE_readN_lt' μ (a + (r + 1)) (n - (r + 1))
+    have v15 : read_gpr 64 (X 15) (stepi (stepi (stepi (stepi s)))) =
+        BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN (a + r) (n - r))) := by
+      rw [G4, hbyte, O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h15]
+      simp only [show (8#6 : BitVec 6).toNat = 8 from rfl]
+      rw [or_shift_add _ _ (μ.read (a + r)).toNat_lt
+        (lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by omega)))]
+      rw [show n - r = (n - (r + 1)) + 1 by omega, Spec.Pvm.readN_succ, Spec.Pvm.decodeLE_cons,
+        show a + r + 1 = a + (r + 1) by omega]
+    set s4 := stepi (stepi (stepi (stepi s)))
+    have herr4 : read_err s4 = StateError.None := T4.frame.2.2.trans herr
+    have hx5 := exec_cbnzW s4 (X 16) (off19 29 25) (by decide)
+    have w16 : read_gpr 32 (X 16) s4 = BitVec.ofNat 32 r := by
+      rw [read_gpr32, O4 _ (by decide), O3 _ (by decide), O2 _ (by decide), v16]
+      apply BitVec.eq_of_toNat_eq; simp <;> omega
+    rw [w16, off19_back, T4.pc] at hx5
+    by_cases hr0 : r = 0
+    · -- the last octet: fall through to the RET
+      subst hr0
+      rw [if_pos (by decide)] at hx5
+      obtain ⟨T5, G5⟩ := T4.fall hasm (by rw [hl]; omega) herr (by simpa [loadLoop, T4.pc] using hx5)
+      refine ⟨seg_straight T5.straight fun k hk => hex k hk, T5.frame, T5.keep, T5.pc, ?_, ?_⟩
+      · rw [T5.run, G5, O4 _ (by decide), O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h13]
+      · rw [T5.run, G5, v15]; simp
+    · -- back to the loop head
+      have hne : ¬ BitVec.ofNat 32 r = 0#32 := by
+        intro h; have := congrArg BitVec.toNat h; simp at this; omega
+      simp only [hne, if_false] at hx5
+      have hx5' : exec_inst loadLoop[4] s4 = write_pc Lp s4 := by
+        show exec_inst (cbnzW (X 16) (off19 29 25)) s4 = _
+        rw [hx5]
+        have h0 : BitVec.ofNat 64 (4 * (0 + 1 + 1 + 1 + 1)) + BitVec.ofInt 64 (-16) = 0 := by decide
+        rw [BitVec.add_assoc, h0]; simp
+      obtain ⟨S5, P5, G5, K5⟩ := T4.jump hasm (by rw [hl]; omega) herr hx5'
+      set s5 := stepi s4
+      have hF5 : Frame s s5 := S5.frame
+      have fix5 : Fixed target L s5 := fixed_frame hF5 (fun q h1 _ => K5 q (.inr (by omega))) hfix
+      have mem5 : MemRel target L s5 μ := memRel_frame hF5 hmem
+      have h16' : read_gpr 64 (X 16) s5 = BitVec.ofNat 64 r := by
+        rw [G5, O4 _ (by decide), O3 _ (by decide), O2 _ (by decide), v16]
+      have h13' : read_gpr 64 (X 13) s5 = BitVec.ofNat 64 a := by
+        rw [G5, O4 _ (by decide), O3 _ (by decide), O2 _ (by decide), O1 _ (by decide), h13]
+      have h15' : read_gpr 64 (X 15) s5 =
+          BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN (a + r) (n - r))) := by rw [G5, v15]
+      obtain ⟨segr, Fr, Kr, Pr, Ar, Vr⟩ := ih (by omega) (by omega) s5 P5 (hF5.2.2.trans herr)
+        (AsmAt.of_frame hF5 hasm) fix5 mem5 h16' h13' h15'
+      have hrun : target.isa.run (5 * (r + 1)) s = target.isa.run (5 * r) s5 := by
+        rw [show 5 * (r + 1) = 5 + 5 * r by ring, Isa.run_add, S5.1]
+      rw [hrun]
+      refine ⟨?_, hF5.trans Fr, fun q hq => (Kr q hq).trans (K5 q hq), Pr, Ar, Vr⟩
+      rw [show 5 * (r + 1) = 5 + 5 * r by ring]
+      exact (seg_straight S5 fun k hk => hex k hk).trans (S5.1 ▸ segr)
+
 end Recomp.Arm64.Mem
