@@ -53,6 +53,8 @@ one field of the instruction word.
 | `Refines.JamRecompArm64.encode_ok` | `encode x` never fails, for every `x` (no `WF` needed: every shift amount is a constant) |
 | `encode_le_spec` | `encode_le x` is the bytes `[w[7:0], w[15:8], w[23:16], w[31:24]]` |
 | `Imm2_new_spec` … `Imm26_new_spec` | `ImmN::new v = Some i` exactly when `v < 2^N`, and then `i` holds `v` |
+| `Imm2_lit_spec` … `Imm26_lit_spec`, `Imm*_zero_val` | literals: `ImmN::lit v` returns `v` when `v < 2^N` (a `const fn`, so an out-of-range literal in a `const` is a compile error), and `ImmN::ZERO` is 0 |
+| `toWf`, `toWf_val` | a list of emitted instructions, each with its `WF` proof, as a `List WfInst` whose values are the original list |
 | `imm26_offset_spec`, `imm19_offset_spec` | `Some` exactly when `to − from` (mod 2^64) is a multiple of 4 in range. The field is then well formed and satisfies `from + signExtend 64 (imm : 00) = to`, which is LNSym's branch target |
 | `jump_long_spec` | `Some` exactly when the page distance fits 21 signed bits. It is then the three instructions above, with well-formed fields, and `(from >>> 12 <<< 12) + signExtend 64 (immhi : immlo : 0¹²) + lo12 = to` |
 | `b_short_spec`, `bcond_short_spec`, `cbz_short_spec` | each short form is its variant with the offset helper's field |

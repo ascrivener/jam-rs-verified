@@ -242,7 +242,7 @@ def encode.Imm6 := Std.U8
 def encode.Imm2 := Std.U8
 
 /-- [jam_recomp_arm64::encode::Inst]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:0-467:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 354:0-517:1
     Visibility: public -/
 @[discriminant isize]
 inductive encode.Inst where

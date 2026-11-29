@@ -333,6 +333,33 @@ theorem Imm19_new_lt {v : Std.U32} {i : encode.Imm19} (h : encode.Imm19.new v = 
 theorem Imm26_new_lt {v : Std.U32} {i : encode.Imm26} (h : encode.Imm26.new v = ok (some i)) :
     i.val < 2^26 := by
   obtain ⟨r, hr, hi⟩ := Imm26_new_spec v; rw [h] at hr; have e := Result.ok_injective hr; subst e; exact ((hi i).1 rfl).2 ▸ ((hi i).1 rfl).1
+
+/-! Literal fields: `ImmN::lit v` returns `v` when it fits, and `ImmN::ZERO` is 0. -/
+theorem Imm2_lit_spec (v : encode.Imm2) (h : v.val < 2^2) : encode.Imm2.lit v = ok v := by
+  unfold encode.Imm2.lit
+  simp only [massert, show v < 4#u8 from by scalar_tac, reduceIte, bind_ok]
+theorem Imm2_zero_val : (encode.Imm2.ZERO).val = 0 := by
+  unfold encode.Imm2.ZERO; rfl
+theorem Imm6_lit_spec (v : encode.Imm6) (h : v.val < 2^6) : encode.Imm6.lit v = ok v := by
+  unfold encode.Imm6.lit
+  simp only [massert, show v < 64#u8 from by scalar_tac, reduceIte, bind_ok]
+theorem Imm6_zero_val : (encode.Imm6.ZERO).val = 0 := by
+  unfold encode.Imm6.ZERO; rfl
+theorem Imm12_lit_spec (v : encode.Imm12) (h : v.val < 2^12) : encode.Imm12.lit v = ok v := by
+  unfold encode.Imm12.lit
+  simp only [massert, show v < 4096#u16 from by scalar_tac, reduceIte, bind_ok]
+theorem Imm12_zero_val : (encode.Imm12.ZERO).val = 0 := by
+  unfold encode.Imm12.ZERO; rfl
+theorem Imm19_lit_spec (v : encode.Imm19) (h : v.val < 2^19) : encode.Imm19.lit v = ok v := by
+  unfold encode.Imm19.lit
+  simp only [massert, show v < 524288#u32 from by scalar_tac, reduceIte, bind_ok]
+theorem Imm19_zero_val : (encode.Imm19.ZERO).val = 0 := by
+  unfold encode.Imm19.ZERO; rfl
+theorem Imm26_lit_spec (v : encode.Imm26) (h : v.val < 2^26) : encode.Imm26.lit v = ok v := by
+  unfold encode.Imm26.lit
+  simp only [massert, show v < 67108864#u32 from by scalar_tac, reduceIte, bind_ok]
+theorem Imm26_zero_val : (encode.Imm26.ZERO).val = 0 := by
+  unfold encode.Imm26.ZERO; rfl
 end new
 
 /-! ## The branch-offset helpers
@@ -593,5 +620,15 @@ theorem cbz_short_spec (sf : encode.Sf) (nz : Bool) (rt : encode.Gpr) (f t : Std
   cases r <;> rfl
 
 end offsets
+
+/-! ## Lists of emitted instructions -/
+
+/-- Pair each emitted instruction with its well-formedness proof. -/
+def toWf (xs : List encode.Inst) (h : ∀ x ∈ xs, x.WF) : List WfInst :=
+  xs.attach.map fun x => ⟨x.1, h x.1 x.2⟩
+
+@[simp] theorem toWf_val (xs : List encode.Inst) (h : ∀ x ∈ xs, x.WF) :
+    (toWf xs h).map Subtype.val = xs := by
+  simp [toWf]
 
 end Refines.JamRecompArm64.Encode
