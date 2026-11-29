@@ -115,6 +115,112 @@ theorem row_add64_bv :
     (UInt64.ofNat (threeRegAlu .add64 x.toNat y.toNat z.toNat)).toBitVec = x.toBitVec + y.toBitVec := by
   rw [row_add64]; apply BitVec.eq_of_toNat_eq; simp
 
+/-- A register value read back through `UInt64.ofNat` of a `BitVec`'s value. -/
+theorem ofNat_toNat_bv (v : BitVec 64) : (UInt64.ofNat v.toNat).toBitVec = v := by
+  apply BitVec.eq_of_toNat_eq; simp
+
+theorem bv_of_toNat (x : UInt64) : BitVec.ofNat 64 x.toNat = x.toBitVec := by
+  apply BitVec.eq_of_toNat_eq; simp
+
+theorem toBitVec_ofNat (n : Nat) : (UInt64.ofNat n).toBitVec = BitVec.ofNat 64 n := by
+  apply BitVec.eq_of_toNat_eq; simp
+
+theorem row_sub64_bv :
+    (UInt64.ofNat (threeRegAlu .sub64 x.toNat y.toNat z.toNat)).toBitVec = x.toBitVec - y.toBitVec := by
+  rw [row_sub64, toBitVec_ofNat]; apply BitVec.eq_of_toNat_eq
+  have hy : y.toNat < 18446744073709551616 := y.toNat_lt_size
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, UInt64.toNat_toBitVec]
+  omega
+
+theorem row_mul64_bv :
+    (UInt64.ofNat (threeRegAlu .mul64 x.toNat y.toNat z.toNat)).toBitVec = x.toBitVec * y.toBitVec := by
+  rw [row_mul64]; apply BitVec.eq_of_toNat_eq; simp
+
+theorem row_and_bv :
+    (UInt64.ofNat (threeRegAlu .and x.toNat y.toNat z.toNat)).toBitVec = x.toBitVec &&& y.toBitVec := by
+  rw [row_and, bitwise_and _ _ x.toNat_lt_size y.toNat_lt_size]
+  rw [ofNat_toNat_bv, bv_of_toNat, bv_of_toNat]
+
+theorem row_or_bv :
+    (UInt64.ofNat (threeRegAlu .or x.toNat y.toNat z.toNat)).toBitVec = x.toBitVec ||| y.toBitVec := by
+  rw [row_or, bitwise_or _ _ x.toNat_lt_size y.toNat_lt_size]
+  rw [ofNat_toNat_bv, bv_of_toNat, bv_of_toNat]
+
+theorem row_xor_bv :
+    (UInt64.ofNat (threeRegAlu .xor x.toNat y.toNat z.toNat)).toBitVec = x.toBitVec ^^^ y.toBitVec := by
+  rw [row_xor, bitwise_xor _ _ x.toNat_lt_size y.toNat_lt_size]
+  rw [ofNat_toNat_bv, bv_of_toNat, bv_of_toNat]
+
+theorem row_andInv_bv :
+    (UInt64.ofNat (threeRegAlu .andInv x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec &&& ~~~y.toBitVec := by
+  rw [row_andInv, bitwise_andInv _ _ x.toNat_lt_size y.toNat_lt_size]
+  rw [ofNat_toNat_bv, bv_of_toNat, bv_of_toNat]
+
+theorem row_orInv_bv :
+    (UInt64.ofNat (threeRegAlu .orInv x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec ||| ~~~y.toBitVec := by
+  rw [row_orInv, bitwise_orInv _ _ x.toNat_lt_size y.toNat_lt_size]
+  rw [ofNat_toNat_bv, bv_of_toNat, bv_of_toNat]
+
+theorem row_xnor_bv :
+    (UInt64.ofNat (threeRegAlu .xnor x.toNat y.toNat z.toNat)).toBitVec =
+      ~~~(x.toBitVec ^^^ y.toBitVec) := by
+  rw [row_xnor, bitwise_xnor _ _ x.toNat_lt_size y.toNat_lt_size]
+  rw [ofNat_toNat_bv, bv_of_toNat, bv_of_toNat]
+
+theorem row_shloL64_bv :
+    (UInt64.ofNat (threeRegAlu .shloL64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec <<< (y.toNat % 64) := by
+  rw [row_shloL64]; apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+
+theorem row_shloR64_bv :
+    (UInt64.ofNat (threeRegAlu .shloR64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec >>> (y.toNat % 64) := by
+  rw [row_shloR64]; apply BitVec.eq_of_toNat_eq
+  have : x.toNat / 2 ^ (y.toNat % 64) < 18446744073709551616 :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) x.toNat_lt_size
+  simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt this]
+
+theorem row_rotL64_bv :
+    (UInt64.ofNat (threeRegAlu .rotL64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec.rotateLeft (y.toNat % 64) := by
+  rw [row_rotL64, rotl_eq _ _ x.toNat_lt_size, ofNat_toNat_bv, bv_of_toNat]
+
+theorem row_rotR64_bv :
+    (UInt64.ofNat (threeRegAlu .rotR64 x.toNat y.toNat z.toNat)).toBitVec =
+      x.toBitVec.rotateRight (y.toNat % 64) := by
+  rw [row_rotR64, rotr_eq _ _ x.toNat_lt_size, ofNat_toNat_bv, bv_of_toNat]
+
+theorem row_cmovIz_bv :
+    (UInt64.ofNat (threeRegAlu .cmovIz x.toNat y.toNat z.toNat)).toBitVec =
+      if y.toBitVec = 0 then x.toBitVec else z.toBitVec := by
+  rw [row_cmovIz]
+  by_cases h : y.toBitVec = 0
+  · have : y.toNat = 0 := by simpa using congrArg BitVec.toNat h
+    rw [if_pos h]; simp [this]
+  · have : y.toNat ≠ 0 := fun e => h (BitVec.eq_of_toNat_eq (by simpa using e))
+    rw [if_neg h]; simp [this]
+
+theorem row_cmovNz_bv :
+    (UInt64.ofNat (threeRegAlu .cmovNz x.toNat y.toNat z.toNat)).toBitVec =
+      if y.toBitVec = 0 then z.toBitVec else x.toBitVec := by
+  rw [row_cmovNz]
+  by_cases h : y.toBitVec = 0
+  · have : y.toNat = 0 := by simpa using congrArg BitVec.toNat h
+    rw [if_pos h]; simp [this]
+  · have : y.toNat ≠ 0 := fun e => h (BitVec.eq_of_toNat_eq (by simpa using e))
+    rw [if_neg h]; simp [this]
+
+theorem row_setLtU_bv :
+    (UInt64.ofNat (threeRegAlu .setLtU x.toNat y.toNat z.toNat)).toBitVec =
+      if x.toBitVec.ult y.toBitVec then 1 else 0 := by
+  rw [row_setLtU]
+  by_cases h : x.toNat < y.toNat
+  · simp [h, BitVec.ult]
+  · simp [h, BitVec.ult]
+
 end three
 
 end Spec.Pvm
