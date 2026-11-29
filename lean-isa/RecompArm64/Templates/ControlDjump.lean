@@ -62,7 +62,7 @@ theorem dj_even (a : Nat) (ha : a < 2 ^ 32) :
     BitVec.toNat_ofNat]
   omega
 
-theorem dj_k (a len : Nat) (ha : a < 2 ^ 32) (hl : len < 2 ^ 61) :
+theorem dj_k (a len : Nat) (ha : a < 2 ^ 32) (hl : len ≤ 2 ^ 61) :
     ((BitVec.ofNat 64 a >>> 1) - (1#12).setWidth 64).ult (BitVec.ofNat 64 len) =
       decide (1 ≤ a / 2 ∧ a / 2 - 1 < len) := by
   have h := dj_half a ha
@@ -94,6 +94,10 @@ theorem keptNe {r : BitVec 5} (hk : Kept r) (n : Nat) (h1 : 13 ≤ n) (h2 : n �
 
 theorem jumpTo_len (near : Bool) (x y : BitVec 64) :
     (jumpTo near x y).length = (jumpTo near 0 0).length := by
+  cases near <;> simp [jumpTo, jumpFar, movConst]
+
+theorem jumpTo_length_ite (near : Bool) (x y : BitVec 64) :
+    (jumpTo near x y).length = if near then 1 else 7 := by
   cases near <;> simp [jumpTo, jumpFar, movConst]
 
 theorem jumpTo_len_cases (near : Bool) :
@@ -283,5 +287,262 @@ theorem piece_load {s : ArmState} {b K : BitVec 64} {xs : List ArmInst}
   · rw [e3, read_gpr_write_pc, g2, if_neg h16, g1, if_neg h14]
   · rw [e3, read_pc_write_pc, g2, if_pos rfl, g1, if_neg (by decide), g1, if_pos rfl,
       shift_lsl, h14, read_mem_bytes_frame S1.frame]
+
+/-! ## The tail -/
+
+/-- jam-lean's `djump i a`, as the machine must represent it after the tail. -/
+def DjPost (L : Layout) (s' : ArmState) (P : PVM.Program) (i a : Nat) (gas : UInt64)
+    (φ : PVM.Regs) (μ : PVM.Memory) : Prop :=
+  ((P.djump i a).1 = .cont → AtPvm target L s' (P.djump i a).2 gas false φ μ) ∧
+  ((P.djump i a).1 = .halt → AtExit target L s' ⟨.halt, 0, gas, false, φ, μ⟩) ∧
+  ((P.djump i a).1 = .panic → AtExit target L s' ⟨.panic, 0, gas, false, φ, μ⟩)
+
+theorem djPost_panic {L : Layout} {s' : ArmState} {P : PVM.Program} {i a : Nat} {gas : UInt64}
+    {φ : PVM.Regs} {μ : PVM.Memory} (hd : P.djump i a = (.panic, i))
+    (h : AtExit target L s' ⟨.panic, 0, gas, false, φ, μ⟩) : DjPost L s' P i a gas φ μ := by
+  refine ⟨fun hc => ?_, fun hc => ?_, fun _ => h⟩ <;> rw [hd] at hc <;> cases hc
+
+/-- The jump to the panic stub at the end of the tail, from its label. -/
+theorem tail_panic {L : Layout} {near : Bool} {p e d : BitVec 64} {s s' : ArmState} {len : Nat}
+    {gas : UInt64} {φ : PVM.Regs} {μ : PVM.Memory}
+    (hasm : AsmAt s d (djTail near p e d len)) (hF : Frame s s')
+    (hpc : read_pc s' = d + BitVec.ofNat 64 (4 * (20 + (jumpTo near 0 0).length)))
+    (herr : read_err s = StateError.None) (hi : Inv L s' gas φ μ)
+    (hnear : near = true →
+      NearOK L.codeBase (d + BitVec.ofNat 64 (4 * (20 + (jumpTo near 0 0).length))) p)
+    (hx : ∀ k, k < (djTail near p e d len).length → d + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hP : PanicOK L p) :
+    ∃ n, 0 < n ∧ Segment target L s' n ∧
+      AtExit target L (target.isa.run n s') ⟨.panic, 0, gas, false, φ, μ⟩ := by
+  have h20 := hasm.drop 20
+  simp only [djTail, movConst, List.cons_append, List.nil_append,
+    List.drop_succ_cons, List.drop_zero, jumpTo_length_ite] at h20 hx
+  simp only [jumpTo_length_ite] at hpc hnear
+  have h2 := (AsmAt.of_frame hF h20).append_right
+  rw [jumpTo_length_ite, show d + BitVec.ofNat 64 (4 * 20) +
+    BitVec.ofNat 64 (4 * (if near = true then 1 else 7)) =
+    d + BitVec.ofNat 64 (4 * (20 + if near = true then 1 else 7)) by addr_eq] at h2
+  obtain ⟨hn, hseg, hp, hF2, hg⟩ := reach_jump (xs := []) (by simpa using h2) hpc (hF.2.2.trans herr)
+    hnear (fun k hk => by
+      rw [jumpTo_length_ite] at hk
+      have := hx (20 + (if near = true then 1 else 7) + k) (by
+        simp only [List.length_append, List.length_cons, List.length_nil, jumpTo_length_ite]
+        omega)
+      rwa [show d + BitVec.ofNat 64 (4 * (20 + (if near = true then 1 else 7) + k)) =
+        d + BitVec.ofNat 64 (4 * (20 + if near = true then 1 else 7)) + BitVec.ofNat 64 (4 * k) by
+        addr_eq] at this)
+  exact panic_of hP hn hseg hp (inv_frame hi hF2 (fun r hk => hg r (keep16 hk) (keep17 hk)))
+
+theorem djumpLen_lt {L : Layout} (hdis : LayoutDisjoint L) : L.djumpTable.length ≤ 2 ^ 61 := by
+  have := hdis.2.2.2.1; have := L.djumpBase.isLt; omega
+
+/-- **The djump tail.** From its start `d`, with the address `a < 2^32` in X13 and the
+    invariant for (ϱ, φ, μ), it reaches jam-lean's `djump i a`: ∎ through the exit stub, ☇
+    through the panic stub, or the charging entry of the target. -/
+theorem djTail_ok {L : Layout} {near : Bool} {p e d : BitVec 64} {s : ArmState} {gas : UInt64}
+    {φ : PVM.Regs} {μ : PVM.Memory} {P : PVM.Program} {i a : Nat}
+    (hasm : AsmAt s d (djTail near p e d L.djumpTable.length))
+    (hpc : read_pc s = d) (hi : Inv L s gas φ μ) (ha : a < 2 ^ 32)
+    (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 a)
+    (htab : DjumpTableFor L p P) (hdis : LayoutDisjoint L)
+    (hnear : near = true → NearOK L.codeBase (d + 80#64) e ∧
+      NearOK L.codeBase (d + BitVec.ofNat 64 (4 * (20 + (jumpTo near 0 0).length))) p)
+    (hx : ∀ k, k < (djTail near p e d L.djumpTable.length).length →
+      d + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr)
+    (hP : PanicOK L p) (hE : ExitOK L e) :
+    ∃ n, 0 < n ∧ Segment target L s n ∧ DjPost L (target.isa.run n s) P i a gas φ μ := by
+  have herr : read_err s = StateError.None := hi.1.2.2.2.2.2.2
+  have herr' : ∀ {s'}, Frame s s' → read_err s' = StateError.None := fun hF => hF.2.2.trans herr
+  set len := L.djumpTable.length
+  have hlen61 : len ≤ 2 ^ 61 := djumpLen_lt hdis
+  have hJ := jumpTo_len_cases near
+  have hxlen : ∀ k, k < 20 → k < (djTail near p e d len).length := by
+    intro k hk; simp only [djTail, movConst, List.length_append, List.length_cons,
+      List.length_nil]; omega
+  have hx' : ∀ k, k < 20 → d + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr := fun k hk => hx k (hxlen k hk)
+  -- indices 0–2
+  have hA0 := hasm
+  simp only [djTail, List.cons_append] at hA0
+  obtain ⟨SA, kA, pA⟩ := piece_halt_check hA0 hpc herr h13
+  set sA := target.isa.run 3 s
+  have hiA : Inv L sA gas φ μ := inv_frame hi SA.frame (fun r hk => kA r (keptNe hk 14 (by omega) (by omega)))
+  have segA := seg_of_straight SA (fun k hk => hx' k (by omega))
+  by_cases hh : a = 2 ^ 32 - 2 ^ 16
+  · -- ∎: through the exit stub
+    have hd : P.djump i a = (.halt, i) := by rw [Spec.Pvm.djump_eq, if_pos hh]
+    have hpA : read_pc sA = d + 68#64 := by
+      rw [pA, if_pos (by subst hh; decide)]
+    have h17 := hasm.drop 17
+    simp only [djTail, movConst, List.cons_append, List.nil_append, List.append_assoc,
+      List.drop_succ_cons, List.drop_zero] at h17
+    rw [show d + BitVec.ofNat 64 (4 * 17) = d + 68#64 by addr_eq] at h17
+    have hB := AsmAt.of_frame SA.frame h17
+    obtain ⟨S1, p1, g1⟩ := regWrite_run hB hpA (herr' SA.frame) (exec_movz0 _ (X 13) (by decide) 1#16)
+    have hB2 := AsmAt.of_frame S1.frame hB.tail
+    have F1 := SA.frame.trans S1.frame
+    obtain ⟨S2, p2, g2⟩ := regWrite_run hB2 p1 (herr' F1) (exec_movz0 _ (X 14) (by decide) 0#16)
+    have hB3 := AsmAt.of_frame S2.frame hB2.tail
+    have F2 := F1.trans S2.frame
+    obtain ⟨S3, p3, g3⟩ := regWrite_run hB3 p2 (herr' F2) (exec_movz0 _ (X 15) (by decide) 0#16)
+    have hB4 := AsmAt.of_frame S3.frame hB3.tail
+    have F3 := F2.trans S3.frame
+    rw [show d + 68#64 + 4#64 + 4#64 + 4#64 = d + 80#64 by addr_eq] at hB4
+    have e3 : target.isa.run 3 sA = target.isa.run 1 (target.isa.run 1 (target.isa.run 1 sA)) := rfl
+    have SH : Straight sA (d + 68#64) 3 (target.isa.run 3 sA) := by
+      rw [e3]; exact Straight.append (Straight.append S1 (Straight.cast S2 (by addr_eq)))
+        (Straight.cast S3 (by addr_eq))
+    rw [← e3] at hB4 p3 g3 F3
+    have hR := reach_jump hB4 (by rw [p3]; addr_eq) (herr' F3) (fun hn => (hnear hn).1)
+      (fun k hk => by
+        rw [jumpTo_length_ite] at hk
+        have := hx (20 + k) (by
+          simp only [djTail, movConst, List.length_append, List.length_cons, List.length_nil,
+            jumpTo_length_ite]; omega)
+        rwa [show d + BitVec.ofNat 64 (4 * (20 + k)) = d + 80#64 + BitVec.ofNat 64 (4 * k) by
+          addr_eq] at this)
+    have hxH : ∀ k, k < 3 → d + 68#64 + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr := fun k hk => by
+      have := hx' (17 + k) (by omega)
+      rwa [show d + BitVec.ofNat 64 (4 * (17 + k)) = d + 68#64 + BitVec.ofNat 64 (4 * k) by
+        addr_eq] at this
+    obtain ⟨hn, hseg, hp, hF, hg⟩ := reach_prefix SH hxH hR
+    have hk3 : ∀ r, Kept r → read_gpr 64 r (target.isa.run 3 sA) = read_gpr 64 r sA := by
+      intro r hk
+      rw [g3, if_neg (keptNe hk 15 (by omega) (by omega)), g2,
+        if_neg (keptNe hk 14 (by omega) (by omega)), g1, if_neg (keptNe hk 13 (by omega) (by omega))]
+    have hiE : Inv L (target.isa.run (3 + _) sA) gas φ μ :=
+      inv_frame hiA (by rw [run_add]; exact SH.frame.trans hR.2.2.2.1)
+        (fun r hk => (hg r (keep16 hk) (keep17 hk)).trans (hk3 r hk))
+    have v13 : read_gpr 64 (X 13) (target.isa.run 3 sA) = 1#64 := by
+      rw [g3, if_neg (by decide), g2, if_neg (by decide), g1, if_pos rfl]; decide
+    have v14 : read_gpr 64 (X 14) (target.isa.run 3 sA) = 0#64 := by
+      rw [g3, if_neg (by decide), g2, if_pos rfl]; decide
+    have v15 : read_gpr 64 (X 15) (target.isa.run 3 sA) = 0#64 := by
+      rw [g3, if_pos rfl]; decide
+    obtain ⟨n', hn', hseg', hat⟩ := exit_of (r := ⟨.halt, 0, gas, false, φ, μ⟩) hE hn hseg hp hiE
+      (by rw [hg _ (by decide) (by decide), v13]; rfl)
+      (by rw [hg _ (by decide) (by decide), v14]; rfl)
+      (by rw [hg _ (by decide) (by decide), v15]) rfl
+    refine ⟨3 + n', by omega, seg_append segA hseg', ?_⟩
+    rw [run_add]
+    refine ⟨fun hc => ?_, fun _ => hat, fun hc => ?_⟩ <;> rw [hd] at hc <;> cases hc
+  · set A := BitVec.ofNat 64 a
+    have hJ' : (jumpTo near 0 0).length ≤ 7 := by rcases hJ with h | h <;> omega
+    set pa := 20 + (jumpTo near 0 0).length
+    have hpA : read_pc sA = d + 12#64 := by
+      rw [pA, if_neg]
+      intro hA
+      apply hh
+      have := congrArg BitVec.toNat hA
+      simp [A] at this; omega
+    have h13A : read_gpr 64 (X 13) sA = A := (kA _ (by decide)).trans h13
+    have h3 := hasm.drop 3
+    simp only [djTail, movConst, List.cons_append, List.nil_append, List.append_assoc,
+      List.drop_succ_cons, List.drop_zero] at h3
+    rw [show d + BitVec.ofNat 64 (4 * 3) = d + 12#64 by addr_eq] at h3
+    obtain ⟨SB, kB, vB, pB⟩ := piece_odd (by omega) (AsmAt.of_frame SA.frame h3) hpA
+      (herr' SA.frame) h13A
+    set sB := target.isa.run 4 sA
+    have FB := SA.frame.trans SB.frame
+    have hiB : Inv L sB gas φ μ := inv_frame hiA SB.frame
+      (fun r hk => kB r (keptNe hk 14 (by omega) (by omega)) (keptNe hk 15 (by omega) (by omega)))
+    have segB := seg_of_straight SB (fun k hk => by
+      have := hx' (3 + k) (by omega)
+      rwa [show d + BitVec.ofNat 64 (4 * (3 + k)) = d + 12#64 + BitVec.ofNat 64 (4 * k) by
+        addr_eq] at this)
+    have hpanicNear : near = true → NearOK L.codeBase (d + BitVec.ofNat 64 (4 * pa)) p :=
+      fun hn => (hnear hn).2
+    by_cases hodd : a % 2 = 0
+    · have hev : A = A >>> 1 + A >>> 1 := by
+        have := dj_even a ha
+        rw [decide_eq_true hodd] at this
+        simpa using this
+      have hpB : read_pc sB = d + 28#64 := by rw [pB, if_pos hev]; addr_eq
+      have h14B : read_gpr 64 (X 14) sB = A >>> 1 := vB
+      have h7 := hasm.drop 7
+      simp only [djTail, List.cons_append, List.nil_append, List.append_assoc,
+        List.drop_succ_cons, List.drop_zero] at h7
+      rw [show d + BitVec.ofNat 64 (4 * 7) = d + 28#64 by addr_eq] at h7
+      obtain ⟨SR, kR, vR, pR⟩ := piece_range (by omega) (AsmAt.of_frame FB h7) hpB (herr' FB) h14B
+      set sR := target.isa.run 7 sB
+      have FR := FB.trans SR.frame
+      have hiR : Inv L sR gas φ μ := inv_frame hiB SR.frame
+        (fun r hk => kR r (keptNe hk 14 (by omega) (by omega)) (keptNe hk 15 (by omega) (by omega)))
+      have segR := seg_of_straight SR (fun k hk => by
+        have := hx' (7 + k) (by omega)
+        rwa [show d + BitVec.ofNat 64 (4 * (7 + k)) = d + 28#64 + BitVec.ofNat 64 (4 * k) by
+          addr_eq] at this)
+      have hk := dj_k a len ha hlen61
+      by_cases hin : 1 ≤ a / 2 ∧ a / 2 - 1 < len
+      · -- in range: the table entry
+        have hpR : read_pc sR = d + 56#64 := by
+          rw [pR, hk, decide_eq_true hin, if_pos rfl]; addr_eq
+        have h14 := hasm.drop 14
+        simp only [djTail, movConst, List.cons_append, List.nil_append, List.append_assoc,
+          List.drop_succ_cons, List.drop_zero] at h14
+        rw [show d + BitVec.ofNat 64 (4 * 14) = d + 56#64 by addr_eq] at h14
+        obtain ⟨SL, kL, pL⟩ := piece_load (AsmAt.of_frame FR h14) hpR (herr' FR) vR
+        set sL := target.isa.run 3 sR
+        have FL := FR.trans SL.frame
+        have hiL : Inv L sL gas φ μ := inv_frame hiR SL.frame
+          (fun r hk => kL r (keptNe hk 14 (by omega) (by omega)) (keptNe hk 16 (by omega) (by omega)))
+        have segL := seg_of_straight SL (fun k hk => by
+          have := hx' (14 + k) (by omega)
+          rwa [show d + BitVec.ofNat 64 (4 * (14 + k)) = d + 56#64 + BitVec.ofNat 64 (4 * k) by
+            addr_eq] at this)
+        have hkl : a / 2 - 1 < L.djumpTable.length := hin.2
+        have hentry : read_pc sL = L.djumpTable[a / 2 - 1] := by
+          have hdb : read_gpr 64 djumpBaseReg sR = L.djumpBase := hiR.1.2.2.2.2.1
+          rw [pL, dj_k8 a ha hin.1, hdb, ← readWord_eq, readWord_frame FR]
+          exact hi.1.2.1 _ hkl
+        have hdj : P.djump i a = if P.isBlockStart (P.jumpTable.getD (a / 2 - 1) 0) then
+            (.cont, P.jumpTable.getD (a / 2 - 1) 0) else (.panic, i) := by
+          rw [Spec.Pvm.djump_eq, if_neg hh, if_neg (by
+            have := htab.1; omega)]
+        rw [htab.2 _ hkl] at hentry
+        have seg3 := seg_append (seg_append segA segB) segR
+        have seg4 := seg_append seg3 segL
+        have erun : target.isa.run (3 + 4 + 7 + 3) s = sL := by
+          show _ = target.isa.run 3 (target.isa.run 7 (target.isa.run 4 (target.isa.run 3 s)))
+          rw [run_add, run_add, run_add]
+        by_cases hbs : P.isBlockStart (P.jumpTable.getD (a / 2 - 1) 0)
+        · rw [if_pos hbs] at hentry hdj
+          refine ⟨3 + 4 + 7 + 3, by omega, seg4, ?_⟩
+          rw [erun]
+          refine ⟨fun _ => ?_, fun hc => ?_, fun hc => ?_⟩
+          · rw [hdj]; exact atPvm_of hiL hentry
+          all_goals (rw [hdj] at hc; cases hc)
+        · rw [if_neg hbs] at hentry hdj
+          obtain ⟨n', hn', hseg', hat⟩ := panic_of hP (by omega) seg4 (by rw [erun]; exact hentry)
+            (by rw [erun]; exact hiL)
+          exact ⟨n', hn', hseg', djPost_panic hdj hat⟩
+      · -- out of range: a = 0 or a > 2|𝐣|
+        have hpR : read_pc sR = d + BitVec.ofNat 64 (4 * pa) := by
+          rw [pR, hk, decide_eq_false hin, if_neg (by decide)]; addr_eq
+        have hdj : P.djump i a = (.panic, i) := by
+          rw [Spec.Pvm.djump_eq, if_neg hh, if_pos (by have := htab.1; omega)]
+        obtain ⟨n', hn', hseg', hat⟩ := tail_panic hasm FR hpR herr hiR hpanicNear hx hP
+        refine ⟨3 + 4 + 7 + n', by omega, ?_, djPost_panic hdj ?_⟩
+        · exact seg_append (seg_append (seg_append segA segB) segR) hseg'
+        · have e : target.isa.run (3 + 4 + 7 + n') s = target.isa.run n' sR := by
+            show _ = target.isa.run n' (target.isa.run 7 (target.isa.run 4 (target.isa.run 3 s)))
+            rw [run_add, run_add, run_add]
+          rw [e]; exact hat
+    · -- odd
+      have hne : ¬ A = A >>> 1 + A >>> 1 := by
+        intro e
+        have := dj_even a ha
+        rw [show (A == A >>> 1 + A >>> 1) = true by simpa using e, decide_eq_false hodd] at this
+        cases this
+      have hpB : read_pc sB = d + BitVec.ofNat 64 (4 * pa) := by
+        rw [pB, if_neg hne]; addr_eq
+      have hdj : P.djump i a = (.panic, i) := by
+        rw [Spec.Pvm.djump_eq, if_neg hh, if_pos (by omega)]
+      obtain ⟨n', hn', hseg', hat⟩ := tail_panic hasm FB hpB herr hiB hpanicNear hx hP
+      refine ⟨3 + 4 + n', by omega, ?_, djPost_panic hdj ?_⟩
+      · exact seg_append (seg_append segA segB) hseg'
+      · have e : target.isa.run (3 + 4 + n') s = target.isa.run n' sB := by
+          show _ = target.isa.run n' (target.isa.run 4 (target.isa.run 3 s))
+          rw [run_add, run_add]
+        rw [e]; exact hat
 
 end Recomp.Arm64.Control
