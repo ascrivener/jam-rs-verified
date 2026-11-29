@@ -236,7 +236,7 @@ fn dot(a: &[Fr], b: &[Fr]) -> Fr {
 /// part): the constraint weights $\alpha$ (7), $\zeta$, the opening weights $\nu$ (8), and the
 /// 16-octet random weight as an integer.
 pub fn ring_challenges<K: Shake128>(
-    srs: &Srs,
+    sr: &Srs,
     label_: &[u8],
     cx: &g1::Aff,
     cy: &g1::Aff,
@@ -245,9 +245,9 @@ pub fn ring_challenges<K: Shake128>(
     p: &RingProof,
 ) -> (Vec<Fr>, Fr, Vec<Fr>, [u64; 4]) {
     let mut vk: Vec<u8> = Vec::new();
-    push_all(&mut vk, &g1::encode_uncompressed(&srs.g1[0]));
-    push_all(&mut vk, &srs.g2[0]);
-    push_all(&mut vk, &srs.g2[1]);
+    push_all(&mut vk, &g1::encode_uncompressed(&sr.g1[0]));
+    push_all(&mut vk, &sr.g2[0]);
+    push_all(&mut vk, &sr.g2[1]);
     push_all(&mut vk, &g1::encode_uncompressed(cx));
     push_all(&mut vk, &g1::encode_uncompressed(cy));
     push_all(&mut vk, &g1::encode_uncompressed(csel));
@@ -282,15 +282,7 @@ pub fn ring_challenges<K: Shake128>(
     label(&mut t, &L_KZG_ZETA_OMEGA);
     label(&mut t, &g1::encode_uncompressed(&p.p_zeta_omega));
     let rbs = challenge::<K>(&mut t, &L_RNG, 16);
-    let mut lo: u64 = 0;
-    let mut hi: u64 = 0;
-    let mut i = 0;
-    while i < 8 {
-        lo |= (rbs[i] as u64) << (8 * i);
-        hi |= (rbs[8 + i] as u64) << (8 * i);
-        i += 1;
-    }
-    (alphas, zeta, nus, [lo, hi, 0, 0])
+    (alphas, zeta, nus, [crate::srs::u64_le(&rbs, 0), crate::srs::u64_le(&rbs, 8), 0, 0])
 }
 
 /// The domain evaluated at $\zeta$ (3 zero-knowledge rows): $\omega$, the "not last" factor, the

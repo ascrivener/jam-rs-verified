@@ -237,4 +237,62 @@ theorem decode_ring_proof_spec (bs : Slice U8) :
     rw [ite_eq_right_of_eq_false _ _ (eq_false h2)]
     exact ret_ok trivial
 
+/-! ## Octet encodings -/
+
+theorem map_leDigits (l : List U8) :
+    l.map (fun b => UInt8.ofNat b.val) = Spec.Bls12381.leDigits l.length (leU8 l) := by
+  induction l with
+  | nil => rfl
+  | cons b l ih =>
+    have hb : b.val < 256 := by scalar_tac
+    simp only [List.map_cons, List.length_cons, Spec.Bls12381.leDigits, leU8, ih]
+    congr 2
+    · omega
+    · omega
+
+/-- The 32 little-endian octets of an element (jam-lean `frLE`). -/
+theorem fr_to_le_frLE {a : fr.Fr} {x : Nat} (ha : FrRepr a x) :
+    fr.to_le a ⦃ o => abytes o = JamCrypto.Ring.frLE x ⦄ := by
+  apply WP.spec_mono (fr_to_le_spec ha)
+  intro o ho
+  rw [frLE_eq, Spec.Bls12381.toLE_eq, abytes, map_leDigits, ho]
+  simp
+
+theorem byteArr_toList (l : List U8) : (byteArr l).toList = l.map (fun b => UInt8.ofNat b.val) := by
+  rw [Spec.toList_eq_data]; simp [byteArr]
+
+theorem push_frs_loop_spec (v : alloc.vec.Vec U8) (xs : Slice fr.Fr) (A : Array Nat)
+    (hA : FrVec xs.val A) (i : Usize) (hi : i.val ≤ xs.length)
+    (hlen : v.length + 32 * (xs.length - i.val) ≤ Usize.max) :
+    verify.push_frs_loop v xs i ⦃ r => bytes r = bytes v ++ ((A.toList.drop i.val).map JamCrypto.Ring.frLE).flatten ∧
+      r.length = v.length + 32 * (xs.length - i.val) ⦄ := by
+  unfold verify.push_frs_loop
+  simp only
+  split
+  · rename_i hlt
+    have hil : i.val < xs.val.length := by scalar_tac
+    step as ⟨f, hf⟩
+    have hfr : FrRepr f A[i.val]! := by rw [hf]; exact hA.2 i.val hil
+    step with fr_to_le_frLE hfr as ⟨a, ha⟩
+    step as ⟨s, hs⟩
+    step with vpush_all_spec v s (by simp [hs]; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨i2, hi2⟩
+    step with push_frs_loop_spec v1 xs A hA i2 (by scalar_tac) (by simp [hv1, hs]; scalar_tac) as ⟨r, hr1, hr2⟩
+    have hAl : i.val < A.toList.length := by rw [Array.length_toList, ← hA.1]; exact hil
+    refine ⟨?_, ?_⟩
+    · rw [hr1, hi2, List.drop_eq_getElem_cons hAl]
+      simp only [List.map_cons, List.flatten_cons, ← List.append_assoc]
+      have e : A.toList[i.val] = A[i.val]! := by
+        rw [Array.getElem_toList]; simp [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by simpa using hAl)]
+      rw [e, ← ha]
+      simp [bytes, abytes, hv1, hs]
+    · rw [hr2, hi2]; simp [hv1, hs]; scalar_tac
+  · have : i.val = xs.length := by scalar_tac
+    simp only [WP.spec_ok]
+    refine ⟨?_, by simp [this]⟩
+    rw [List.drop_of_length_le (by rw [Array.length_toList, ← hA.1]; scalar_tac)]
+    simp
+termination_by xs.length - i.val
+decreasing_by scalar_decr_tac
+
 end Refines.JamRing

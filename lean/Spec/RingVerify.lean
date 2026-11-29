@@ -97,6 +97,9 @@ theorem shake128_length (m : List UInt8) (n : Nat) : (shake128 m n).length = n :
 
 /-! ## The transcript on its octets -/
 
+theorem frLE_eq (x : Nat) : frLE x = Field.toLE 32 x := rfl
+
+
 theorem write_rev (t : Transcript) (bs : List UInt8) : (t.write bs).rev = bs.reverse ++ t.rev := rfl
 
 theorem write_length (t : Transcript) (bs : List UInt8) :
