@@ -461,7 +461,7 @@ def templates.emit
   | _ => templates.misc.emit ins cx
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 145:4-179:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 145:4-181:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop0
@@ -506,7 +506,7 @@ def compile.emit_all_loop0
                 cont := i4,
                 target := 0#u64,
                 i := i5,
-                term,
+                term := false,
                 near,
                 stubs
               }
@@ -536,7 +536,7 @@ def compile.emit_all_loop0
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 1:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 182:4-190:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 184:4-192:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop1
@@ -566,7 +566,7 @@ def compile.emit_all_loop1
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-192:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-194:1
     Visibility: public -/
 def compile.emit_all
   (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool) :
@@ -591,7 +591,7 @@ def compile.emit_all
     }
 
 /-- [jam_recomp_arm64::compile::compile]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 196:0-213:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 198:0-215:1
     Visibility: public -/
 def compile.compile (blob : Slice Std.U8) : Result module.Module := do
   let o ← jam_pvm.blob.parse blob

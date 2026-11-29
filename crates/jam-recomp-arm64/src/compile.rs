@@ -148,12 +148,14 @@ pub fn emit_all(prog: Program, lay: Layout, near: bool) -> Module {
                 Some(ins) => {
                     let term = is_terminator(prog.code[i]);
                     let nx = next(prog, i);
+                    // The charge sequence depends only on (index, cost, offsets): `term` is not
+                    // part of the backend's `emitCharge` interface, so it is fixed to `false` here.
                     let cx_c = EmitCtx {
                         at: lay.entry_c[i],
                         cont: lay.entry_l[i],
                         target: 0,
                         i: i as u32,
-                        term,
+                        term: false,
                         near,
                         stubs,
                     };
