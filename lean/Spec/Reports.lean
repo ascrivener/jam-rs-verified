@@ -337,6 +337,33 @@ theorem checkGuarantee_ok_length (params : Params) (crypto : Crypto) (i : Report
   split at h; · cases h
   rw [mapM_except_length _ _ _ h]; omega
 
+/-- A guarantee step that succeeds has passed `checkReportShape`. -/
+theorem guaranteeStep_ok_shape (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep rep' : OctetSet) (g : Guarantee)
+    (h : guaranteeStep params crypto i δ ρ rep g = .ok rep') : checkReportShape params g.report = .ok () := by
+  rw [guaranteeStep_eq] at h
+  split at h; · cases h
+  split at h
+  · cases h
+  · rename_i hs; exact hs
+
+/-- A first pass that succeeds has passed `checkReportShape` on every report. -/
+theorem firstPass_ok_shape (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep rep' : OctetSet) (xs : List Guarantee)
+    (h : firstPass params crypto i δ ρ rep xs = .ok rep') :
+    ∀ g ∈ xs, checkReportShape params g.report = .ok () := by
+  induction xs generalizing rep with
+  | nil => simp
+  | cons g gs ih =>
+    simp only [firstPass] at h
+    split at h
+    · cases h
+    · rename_i r hr
+      intro g' hg'
+      rcases List.mem_cons.mp hg' with rfl | hg'
+      · exact guaranteeStep_ok_shape _ _ _ _ _ _ _ _ hr
+      · exact ih r h g' hg'
+
 /-- One report's conditions in the second pass of `guarantees`. -/
 def reportStep (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
     (recentReported : List (List UInt8 × List UInt8)) (r : WorkReport) : Except ReportsError Unit := do
@@ -521,5 +548,16 @@ theorem guarantees_eq (params : Params) (crypto : Crypto) (i : ReportsInput) (δ
       (r.spec.packageHash.toList, r.spec.segmentRoot.toList)) compare).size = (xs.map (·.report)).length <;>
     simp only [hs, ↓reduceIte, not_true_eq_false, not_false_eq_true] <;> try rfl
   all_goals rcases secondPass params i δ _ _ _ with e | u <;> rfl
+
+/-- A guarantees transition that succeeds has passed `checkReportShape` on every report. -/
+theorem guarantees_ok_shape (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (xs : List Guarantee) (o : ReportsOutput)
+    (h : guarantees params crypto i δ ρ xs = .ok o) : ∀ g ∈ xs, checkReportShape params g.report = .ok () := by
+  rw [guarantees_eq] at h
+  split at h; · cases h
+  split at h
+  · cases h
+  · rename_i rep hrep
+    exact firstPass_ok_shape _ _ _ _ _ _ _ _ hrep
 
 end Spec.Reports
