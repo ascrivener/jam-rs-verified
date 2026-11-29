@@ -315,7 +315,7 @@ theorem modelCall_ok {C : Type} (hd : LayoutDisjoint L) (hc : L.code.length % 4 
     rw [gpr_stateOf]; simp
   unfold modelCall
   simp only [dif_pos hreach, WP.spec_ok]
-  exact ⟨rfl, Nat.find hreach, fun j hj => Nat.find_min hreach hj, Nat.find_spec hreach,
+  exact ⟨trivial, Nat.find hreach, fun j hj => Nat.find_min hreach hj, Nat.find_spec hreach,
     readBack_bufs h64 _⟩
 
 /-! ## The model runtime -/
@@ -352,7 +352,12 @@ def modelRuntime (h64 : 2 ^ 32 < Usize.max) : psi_m.Runtime (List (BitVec 8)) wh
         (modelCall (layOf c (dj.val.map (·.bv)) ca.bv) h64).call c mem ctx dj ca }
   install := fun _ code => .ok ((⟨cb₀⟩, ⟨ex₀⟩), code.val.map (·.bv))
 
-open Refines.JamRecompArm64 in
+theorem modelRuntime_call (h64 : 2 ^ 32 < Usize.max) (c : List (BitVec 8))
+    (mem : native_mem.NativeMem) (ctx : host_loop.Ctx) (dj : Slice U64) (ca : U64) :
+    (modelRuntime h64).host_loopCallInst.call c mem ctx dj ca =
+      (modelCall (layOf c (dj.val.map (·.bv)) ca.bv) h64).call c mem ctx dj ca := rfl
+
+open Refines.JamRecompArm64 Bridge.Recomp in
 /-- The model's data bases are accepted for every module meeting `ModOK`. -/
 theorem model_basesOK (M : ModuleL) (hM : ModOK M) :
     BasesOK M (bAt cb₀ ex₀ 0 4294967296#64 8589934592#64 db₀) := by
@@ -370,7 +375,46 @@ theorem model_basesOK (M : ModuleL) (hM : ModOK M) :
   simp only [BasesProp, e1, e2, e3, e4, e5, e6]
   omega
 
-open Refines.JamRecompArm64 in
+/-- Two layouts agree on everything but the entry tables, which neither `Fixed`, `BufsAt` nor
+    `LayoutDisjoint` reads. -/
+structure Agree (L L' : Layout) : Prop where
+  code : L.code = L'.code
+  codeBase : L.codeBase = L'.codeBase
+  memBase : L.memBase = L'.memBase
+  permBase : L.permBase = L'.permBase
+  ctxBase : L.ctxBase = L'.ctxBase
+  djumpBase : L.djumpBase = L'.djumpBase
+  djumpTable : L.djumpTable = L'.djumpTable
+  exitAddr : L.exitAddr = L'.exitAddr
+  callAddr : L.callAddr = L'.callAddr
+
+theorem Agree.fixed {L L' : Layout} (h : Agree L L') {s : ArmState} (hF : Fixed target L s) :
+    Fixed target L' s := by
+  obtain ⟨c, cb, mb, pb, xb, db, dt, ea, ca⟩ := h
+  rcases L with ⟨_, _, _, _, _, _, _, _, _, _, _⟩
+  rcases L' with ⟨_, _, _, _, _, _, _, _, _, _, _⟩
+  dsimp only at c cb mb pb xb db dt ea ca
+  subst c cb mb pb xb db dt ea ca
+  exact hF
+
+theorem Agree.bufsAt {L L' : Layout} (h : Agree L L') {s : ArmState} {mem : native_mem.NativeMem}
+    {ctx : host_loop.Ctx} (hB : BufsAt target L s mem ctx) : BufsAt target L' s mem ctx := by
+  obtain ⟨c, cb, mb, pb, xb, db, dt, ea, ca⟩ := h
+  rcases L with ⟨_, _, _, _, _, _, _, _, _, _, _⟩
+  rcases L' with ⟨_, _, _, _, _, _, _, _, _, _, _⟩
+  dsimp only at c cb mb pb xb db dt ea ca
+  subst c cb mb pb xb db dt ea ca
+  exact hB
+
+theorem Agree.disj {L L' : Layout} (h : Agree L L') (hd : LayoutDisjoint L') : LayoutDisjoint L := by
+  obtain ⟨c, cb, mb, pb, xb, db, dt, ea, ca⟩ := h
+  rcases L with ⟨_, _, _, _, _, _, _, _, _, _, _⟩
+  rcases L' with ⟨_, _, _, _, _, _, _, _, _, _, _⟩
+  dsimp only at c cb mb pb xb db dt ea ca
+  subst c cb mb pb xb db dt ea ca
+  exact hd
+
+open Refines.JamRecompArm64 Bridge.Recomp in
 /-- **`NativeCallAt` is satisfiable**: the model runtime's call, from the state holding `M`'s code,
     meets `NativeCallAt` for `M` at (`cb₀`, `ex₀`), for every module meeting `ModOK`. -/
 theorem model_nativeCallAt (M : ModuleL) (hM : ModOK M) (h64 : 2 ^ 32 < Usize.max) :
@@ -379,13 +423,19 @@ theorem model_nativeCallAt (M : ModuleL) (hM : ModOK M) (h64 : 2 ^ 32 < Usize.ma
   subst hP
   have hb := model_basesOK M hM
   refine ⟨0, 4294967296#64, 8589934592#64, db₀, hb, ?_⟩
-  have hL : LayoutDisjoint (layOf M.code (dj.val.map (·.bv)) ca.bv) := by
-    rw [hdj]; exact hb.1
-  obtain ⟨s, hF, hpc, hB, himp⟩ := modelCall_ok (layOf M.code (dj.val.map (·.bv)) ca.bv) hL hM.1 h64
-    M.code mem ctx dj ca hl hp
-  rw [hdj, hca] at hF hpc hB himp
-  refine ⟨s, hF, hpc, hB, fun hreach => ?_⟩
-  exact WP.spec_mono (himp hreach) fun r ⟨h1, k, h2, h3, h4⟩ => ⟨h1, k, h2, h3, h4⟩
+  have hA : Agree (layOf M.code (dj.val.map (·.bv)) ca.bv)
+      (place M (bAt cb₀ ex₀ 0 4294967296#64 8589934592#64 db₀)) :=
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, by rw [hdj]; rfl, rfl, by rw [hca]; rfl⟩
+  obtain ⟨s, hF, hpc, hB, himp⟩ := modelCall_ok (L := layOf M.code (dj.val.map (·.bv)) ca.bv)
+    (hA.disj hb.1) hM.1 h64 M.code mem ctx dj ca hl hp
+  have hF' := hA.fixed hF
+  have hB' := hA.bufsAt hB
+  have hpc' := hpc.trans hA.callAddr
+  refine ⟨s, hF', hpc', hB', fun hreach => ?_⟩
+  rw [modelRuntime_call]
+  refine WP.spec_mono (himp hreach) ?_
+  rintro r ⟨h1, k, h2, h3, h4⟩
+  exact ⟨h1, k, h2, h3, hA.bufsAt h4⟩
 
 open Refines.JamRecompArm64 Bridge.Recomp in
 /-- **`NativeRuntime′` is satisfiable**: the model runtime meets it, given only h64. -/
