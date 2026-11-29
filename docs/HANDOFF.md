@@ -39,6 +39,25 @@ So that step 2 stays tractable, new Rust follows the cheap rules in `docs/binary
   - header and block validation;
   - assembling `importBlockWith c`.
 
+## Scope: only what block import needs (Adam, 2026-11-29)
+
+Work only on what `JAM.importBlockWith` (jam-lean `JAM/BlockImport.lean`) reaches.
+
+- **Crypto it needs** (jam-lean `JAM/Crypto.lean`):
+  - Ed25519, for disputes, assurances and guarantees;
+  - the Bandersnatch VRF, for the seal and the entropy source;
+  - the Bandersnatch Ring VRF and its ring root, for tickets and the epoch-change ring root;
+  - Blake2b;
+  - Keccak, for history and accumulation outputs.
+- **Not needed:**
+  - BLS (Beefy only, §18);
+  - erasure coding (off-chain; import checks only the shard count, and the done crate is kept);
+  - refine and is-authorized (off-chain, in guaranteeing);
+  - work-package, segment and audit handling;
+  - Beefy.
+
+Before starting a component, check that importBlockWith reaches it.
+
 ## Next slots (Adam, 2026-11-29)
 
 As the recompiler children finish, their slots go to these, in this order:
