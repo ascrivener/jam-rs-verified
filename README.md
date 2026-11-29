@@ -49,4 +49,8 @@ Aeneas generated from them on the same inputs (one module per crate on each side
 Aeneas and its standard-library models empirically, on the tested inputs only; it is evidence, not
 proof.
 
+**Mutation testing.** `.github/workflows/mutants.yml` runs `cargo mutants` on each crate nightly
+and on demand (Actions → Mutation testing). Each crate's surviving mutants are in the run summary and
+the `mutants-<crate>` artifact; a survivor is a finding (a missing test, or dead code).
+
 Licensed under the [Apache License 2.0](LICENSE).
