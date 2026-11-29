@@ -9,7 +9,7 @@ import Mathlib.Tactic
 `Refines/JamPvm/Init.lean` uses jam-lean's `JamBlob.parse?`, `skipMetadata?`, `validJamBlob?`,
 `initialRegs`, `initialMemory` and `Memory.setPages` only through these lemmas. They restate the
 definitions on octet lists, check by check. One lemma is an observation about the paper:
-`standardInit_fit_never_fails` shows that the fit check of eq. (A.42) never rejects a blob that
+`standardInit_fit_never_fails` shows that the fit check of $Y$ (GP v0.8.1 §A.7) never rejects a blob that
 decodes. -/
 
 namespace Spec.Pvm
@@ -116,7 +116,7 @@ theorem roundZone_eq (x : Nat) : roundZone x = 65536 * ((x + 65535) / 65536) := 
 theorem roundPage_eq (x : Nat) : roundPage x = 4096 * ((x + 4095) / 4096) := by
   unfold roundPage pageSize; norm_num
 
-/-- **Observation on GP v0.8.1 eq. (A.42).** $Y$'s fit check
+/-- **Observation on GP v0.8.1 §A.7.** $Y$'s fit check
     $5\mathsf{Z}_Z + Z(|\mathbf{o}|) + Z(|\mathbf{w}| + z\mathsf{Z}_P) + Z(s) + \mathsf{Z}_I \le 2^{32}$ holds for every blob that
     decodes: the field widths bound the sum by about $2^{28} + 2^{26}$. So `validJamBlob?` rejects only
     over-long arguments and blobs that do not decode. -/

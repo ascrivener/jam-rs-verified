@@ -72,6 +72,10 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `blob::v_inst`, `v_blob` | `PVM.Program.vInst`, `vBlob` ($\mathfrak{v}_{\text{inst}}$, $\mathfrak{v}_{\text{blob}}$; total) | `Refines.JamPvmBlob.v_inst_spec`, `v_blob_spec` |
 | `blob::deblob` | `PVM.deblob` | `Refines.JamPvmBlob.deblob_spec` |
 | blob bridge | `programBufOf` injective; equal to `programOf` of the borrowed program | `Bridge.Pvm.programBufOf_injective`, `Refines.JamPvmBlob.programBufOf_eq` |
+| `blob::parse_std` | `PVM.JamBlob.parseStd?` (the standard program blob of eq. `jamblobformat`, metadata skipped) | `Refines.JamPvmInit.parse_std_spec` |
+| `blob::standard_init` | `PVM.standardInit` ($Y$, §A.7: PVM blob, registers, RAM; the RAM satisfies `MemInv`) | `Refines.JamPvmInit.standard_init_spec` |
+| JAM blob bridge | `jamBlobOf` injective | `Bridge.Pvm.jamBlobOf_injective` |
+| observation on $Y$ | the fit check of $Y$ (GP v0.8.1 §A.7, jam-lean's `validJamBlob?`) never rejects a blob that decodes | `Spec.Pvm.standardInit_fit_never_fails` |
 
 The PVM theorems (GP Appendix A) say the function returns without panicking and computes
 jam-lean's value, for every input (`read_le`, `imm_at`, `offset_at`: operands of at most 8
@@ -168,3 +172,9 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
 - **Duplicated code.** `encode_fixed`, `encode_nat`, `leading_ones`, `decode_le`, `eq_at`, `nat_value` and `decode_nat` are copies of jam-codec's. They are textually identical apart from comments; the generated Lean matches jam-codec's apart from namespace and line wrapping. Their proofs are `Refines.JamCodec`'s, copied unchanged into `Refines/JamPvm/Blob.lean` (namespace `Refines.JamPvmBlob`; original `Refines.JamCodec.decode_nat_spec`). They go away with cross-crate extraction.
 - **Mutation testing.** `cargo mutants` on `blob.rs` leaves 4 survivors. All are equivalent: the `decode_nat` mutants (`eq_at` → `true`, its `<` → `==`/`>`, `||` → `&&`), documented in `docs/jam-codec.md`. The copies carry jam-codec's tests (`codec_copy_tests`).
 - **Hypotheses.** Only `hc`/`hk`, which name the program whose $\mathbf{c}$ and $\mathbf{k}$ the slices hold, as for the other program-data theorems. `parse_spec` and `deblob_spec` have none.
+
+**Standard initialisation $Y$** (`blob.rs`; Lean `Spec/JamPvm/Init.lean`, `Refines/JamPvm/Init.lean`).
+- `parse_std_spec` is an exact equality with jam-lean's `JamBlob.parseStd?`, read through `jamBlobOf` (field by field, injective). It has no hypotheses.
+- `standard_init_spec` is an exact equality with `PVM.standardInit`, read through `byteArray`, `regsOf` and `memoryOf`. The Rust builds the RAM as jam-lean does: four `set_pages` ranges, then three `write_bytes`, each by the proved `Memory::set_page`/`Memory::write`. The theorem also gives `MemInv` for the result, so the memory theorems apply to it. Its one hypothesis is the memory theorems' platform fact `h64` (64-bit target; not discharged in Lean).
+- **Observation.** The fit check $5\mathsf{Z}_Z + Z(|\mathbf{o}|) + Z(|\mathbf{w}| + z\mathsf{Z}_P) + Z(s) + \mathsf{Z}_I \le 2^{32}$ of $Y$ (GP v0.8.1 §A.7; jam-lean's `validJamBlob?`) cannot fail for a blob that decodes: the header widths give $|\mathbf{o}|, |\mathbf{w}|, s < 2^{24}$ and $z < 2^{16}$ (`Spec.Pvm.standardInit_fit_never_fails`). The Rust keeps the check to mirror jam-lean, so its mutants are equivalent, and it has no negative test (`init_fit_check_unreachable` documents why).
+- **Performance.** All writes and page settings go in ascending address order, so each `SortedMap::insert` takes the push-at-end path (a binary search plus a push): $O(n \log n)$ for $n$ octets.
