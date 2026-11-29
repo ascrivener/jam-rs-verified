@@ -97,13 +97,15 @@ theorem memRel_frame {L : Layout} {s s' : ArmState} {μ : PVM.Memory} (h : Frame
 
 /-- `Fixed` survives a frame that keeps the three base registers. -/
 theorem fixed_frame {L : Layout} {s s' : ArmState} (h : Frame s s')
-    (hb : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 22 → read_gpr 64 r s' = read_gpr 64 r s)
+    (hb : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 23 → read_gpr 64 r s' = read_gpr 64 r s)
     (hf : Fixed target L s) : Fixed target L s' := by
-  obtain ⟨hc, hd, h1, h2, h3, hcfg⟩ := hf
-  refine ⟨CodeAt.of_frame h hc, fun k hk => (readWord_frame h _).trans (hd k hk), ?_, ?_, ?_, ?_⟩
+  obtain ⟨hc, hd, h1, h2, h3, h4, hcfg⟩ := hf
+  refine ⟨CodeAt.of_frame h hc, fun k hk => (readWord_frame h _).trans (hd k hk), ?_, ?_, ?_, ?_,
+    ?_⟩
   · exact (hb memBaseReg (by decide) (by decide)).trans h1
   · exact (hb permBaseReg (by decide) (by decide)).trans h2
   · exact (hb djumpBaseReg (by decide) (by decide)).trans h3
+  · exact (hb ctxBaseReg (by decide) (by decide)).trans h4
   · show read_err s' = _; exact h.2.2.trans hcfg
 
 theorem alu_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c : Ctx}
@@ -120,7 +122,7 @@ theorem alu_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c :
   obtain ⟨hfix, hpc, hgas, hregs, hmem⟩ := hat
   obtain ⟨_, _, _, hzeta, hcont, _⟩ := hctx
   have hpc' : read_pc s = L.entryL i := hpc
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
   -- the body
   obtain ⟨S1, p1, r1, k1⟩ := hbody s _ hasm.append_left hpc' herr hregs
   generalize hs1 : target.isa.run body.length s = s1 at S1 p1 r1 k1
@@ -785,5 +787,10 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
   · exact go (fun _ _ _ => by simp [aluBody]) body_shloL32
   · exact go (fun _ _ _ => by simp [aluBody]) body_shloR32
   · exact go (fun _ _ _ => by simp [aluBody]) body_rotR32
+
+/-- **The ALU group's assembly-level obligation** for the rows covered so far, for every
+    backend. With the encoder theorem, `templateOKOn_of_asm` turns it into `TemplateOKOn`. -/
+theorem alu_templateOKAsm (B : Backend) : TemplateOKAsmOn B AluRows emitAlu :=
+  fun _ _ _ _ hrows hctx hexit _ _ _ _ _ _ hasm _ hat => alu_rows_template hrows hctx hasm hat hexit
 
 end Recomp.Arm64

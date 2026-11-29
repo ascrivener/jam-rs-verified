@@ -1,5 +1,5 @@
 import Arm.Exec
-import RecompilerCore
+import Recomp.Core.Obligations
 
 /-!
 # The ARM64 target over LNSym (docs/recompiler-core.md §2.1)
@@ -17,7 +17,7 @@ The `Isa` and `Target` instances that every ARM64 template group (2a–2d) prove
 | X20 | B, the PVM region base (`memBaseReg`) |
 | X21 | T, the page-table base (`permBaseReg`) |
 | X22 | the djump table base (`djumpBaseReg`) |
-| X23 | the context block base (see the note on `ctxBaseReg`) |
+| X23 | the context block base (`ctxBaseReg`) |
 | X30 | link register for `BL` to shared stubs |
 | X18, X29, SP (31) | never used |
 
@@ -43,8 +43,6 @@ def gasReg : BitVec 5 := X 19
 def memBaseReg : BitVec 5 := X 20
 def permBaseReg : BitVec 5 := X 21
 def djumpBaseReg : BitVec 5 := X 22
-/-- Not a `Target` field: the frozen interface has no context-base register (see the open
-    question in the PR / message to @parent). Used only by exit stubs (groups 2b–2d). -/
 def ctxBaseReg : BitVec 5 := X 23
 def scratch0 : BitVec 5 := X 13
 def scratch1 : BitVec 5 := X 14
@@ -85,6 +83,7 @@ abbrev target : Target where
   memBaseReg := memBaseReg
   permBaseReg := permBaseReg
   djumpBaseReg := djumpBaseReg
+  ctxBaseReg := ctxBaseReg
   Cfg s := read_err s = StateError.None
 
 /-! ## Well-formedness (H4) -/
@@ -106,11 +105,11 @@ theorem regMap_ne_of_ge {k : Fin 13} {r : BitVec 5} (h : 13 ≤ r.toNat) : regMa
   intro e; have := regMap_lt k; rw [e] at this; omega
 
 theorem wellFormed : target.WellFormed := by
-  refine ⟨regMap_injective, fun k => ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨regMap_injective, fun k => ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
     | exact regMap_ne_of_ge (by decide)
     | exact fun h => absurd (congrArg BitVec.toNat h)
-        (by simp [target, isa, gasReg, memBaseReg, permBaseReg, djumpBaseReg, X])
+        (by simp [target, isa, gasReg, memBaseReg, permBaseReg, djumpBaseReg, ctxBaseReg, X])
 
 /-! ## Template obligations at assembly level
 
@@ -129,14 +128,20 @@ def AsmAt (s : ArmState) (a : BitVec 64) (xs : List ArmInst) : Prop :=
     one `TemplateOKOn` per group. -/
 def TemplateOKOn (B : Backend) (Rows : PVM.Instr → Prop) : Prop :=
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
+    L.CodeHas (L.entryL i) (B.emitInstr c) → L.CodeHas (B.stubBase L) (B.stubs L) →
+    ExitOutsideCode L →
     ∀ s gas φ μ, target.isa.CodeAt s (L.entryL i) (B.emitInstr c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s)
 
 /-- **TemplateOKAsm**: the same obligation, with the code given as decoded instructions.
-    `emit c` is the template's instruction list for context `c` (stubs as in `B`). -/
+    `emit c` is the template's instruction list for context `c` (stubs as in `B`). The layout
+    facts enter only as what a straight-line template needs: none of its own addresses is the
+    return address (`templateOKOn_of_asm` derives this from `CodeHas` and `ExitOutsideCode`). -/
 def TemplateOKAsmOn (B : Backend) (Rows : PVM.Instr → Prop) (emit : Ctx → List ArmInst) : Prop :=
   ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
+    (∀ k, k < (emit c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
+    L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L →
     ∀ s gas φ μ, AsmAt s (L.entryL i) (emit c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s)
@@ -145,16 +150,93 @@ def TemplateOKAsmOn (B : Backend) (Rows : PVM.Instr → Prop) (emit : Ctx → Li
 def leBytes (w : BitVec 32) : List (BitVec 8) :=
   [w.extractLsb' 0 8, w.extractLsb' 8 8, w.extractLsb' 16 8, w.extractLsb' 24 8]
 
-/-- **The generic lemma** (statement). `E` is the encoder's instruction type, `lnsymOf` its
+theorem leBytes_word (w : BitVec 32) :
+    w.extractLsb' 24 8 ++ w.extractLsb' 16 8 ++ w.extractLsb' 8 8 ++ w.extractLsb' 0 8 = w := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  have : i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ (16 ≤ i ∧ i < 24) ∨ 24 ≤ i := by omega
+  rcases this with h | h | h | h
+  · simp [h]
+  · simp [show ¬ i < 8 by omega, show i < 16 by omega, show i - 8 < 8 by omega,
+      show 8 + (i - 8) = i by omega]
+  · simp [show ¬ i < 8 by omega, show ¬ i - 8 < 8 by omega, show i - 8 - 8 < 8 by omega,
+      show 16 + (i - 8 - 8) = i by omega]
+  · simp [show ¬ i < 8 by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 8 - 8 < 8 by omega,
+      show i - 8 - 8 - 8 < 8 by omega, show 24 + (i - 8 - 8 - 8) = i by omega]
+
+theorem length_flatMap_leBytes (ws : List (BitVec 32)) :
+    (ws.flatMap leBytes).length = 4 * ws.length := by
+  induction ws with
+  | nil => rfl
+  | cons w ws ih => simp [List.flatMap_cons, leBytes, ih]; omega
+
+theorem getD_flatMap_leBytes (ws : List (BitVec 32)) (k j : Nat) (hk : k < ws.length)
+    (hj : j < 4) :
+    (ws.flatMap leBytes).getD (4 * k + j) 0 = (leBytes ws[k]).getD j 0 := by
+  induction ws generalizing k with
+  | nil => simp at hk
+  | cons w ws ih =>
+    cases k with
+    | zero =>
+      simp only [List.flatMap_cons, List.getElem_cons_zero, Nat.mul_zero, Nat.zero_add,
+        List.getD_eq_getElem?_getD]
+      rw [List.getElem?_append_left (by simp [leBytes]; omega)]
+    | succ k =>
+      simp only [List.flatMap_cons, List.getElem_cons_succ]
+      have ih' := ih k (by simp at hk; omega)
+      simp only [List.getD_eq_getElem?_getD] at ih' ⊢
+      rw [List.getElem?_append_right (by simp [leBytes]; omega)]
+      have : 4 * (k + 1) + j - (leBytes w).length = 4 * k + j := by simp [leBytes]; omega
+      rw [this]; exact ih'
+
+theorem leWord_flatMap (ws : List (BitVec 32)) (k : Nat) (hk : k < ws.length) :
+    leWord (ws.flatMap leBytes) k = ws[k] := by
+  unfold leWord
+  rw [getD_flatMap_leBytes ws k 3 hk (by decide), getD_flatMap_leBytes ws k 2 hk (by decide),
+    getD_flatMap_leBytes ws k 1 hk (by decide),
+    show 4 * k = 4 * k + 0 from rfl, getD_flatMap_leBytes ws k 0 hk (by decide)]
+  exact leBytes_word ws[k]
+
+/-- Installed bytes that are the encodings of `xs` decode back to `lnsymOf xs`. -/
+theorem asmAt_of_codeAt {E : Type} (lnsymOf : E → ArmInst) (encode : E → BitVec 32)
+    (henc : ∀ x, decode_raw_inst (encode x) = some (lnsymOf x)) {s : ArmState} {a : BitVec 64}
+    {xs : List E} (hc : CodeAt s a ((xs.map encode).flatMap leBytes)) :
+    AsmAt s a (xs.map lnsymOf) := by
+  intro k hk
+  have hk' : k < (xs.map encode).length := by simpa using hk
+  have hkx : k < xs.length := by simpa using hk
+  refine ⟨encode xs[k], ?_, by simpa using henc xs[k]⟩
+  have := hc.2 k (by rw [length_flatMap_leBytes]; omega)
+  rw [this, leWord_flatMap _ k hk']
+  simp
+
+/-- A template whose bytes sit inside the code, with the return address outside it, never
+    places an instruction at the return address. -/
+theorem exitClear {L : Layout} {a : BitVec 64} {bs : List (BitVec 8)} (hc : L.CodeHas a bs)
+    (hx : ExitOutsideCode L) (k : Nat) (hk : 4 * k < bs.length) :
+    a + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr := by
+  obtain ⟨off, rfl, hoff, -⟩ := hc
+  obtain ⟨hw, hout⟩ := hx
+  intro e
+  apply hout
+  rw [← e, BitVec.add_assoc, BitVec.add_sub_cancel_left]
+  all_goals simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  all_goals omega
+
+/-- **The generic lemma.** `E` is the encoder's instruction type (`WfInst`), `lnsymOf` its
     logic-free bridge to LNSym's `ArmInst`, `encode` the Aeneas translation of the Rust encoder.
     If LNSym decodes every encoding back (`henc`, the encoder theorem) and the backend's bytes
     for `Rows` are the encodings of `emitAsm c`, then the assembly-level obligation gives the
     byte-level one. -/
-def templateOKOn_of_asm : Prop :=
-  ∀ {E : Type} (lnsymOf : E → ArmInst) (encode : E → BitVec 32),
-    (∀ x, decode_raw_inst (encode x) = some (lnsymOf x)) →
-    ∀ (B : Backend) (Rows : PVM.Instr → Prop) (emitAsm : Ctx → List E),
-      (∀ c, Rows c.ins → B.emitInstr c = (emitAsm c).flatMap (fun x => leBytes (encode x))) →
-      TemplateOKAsmOn B Rows (fun c => (emitAsm c).map lnsymOf) → TemplateOKOn B Rows
+theorem templateOKOn_of_asm {E : Type} (lnsymOf : E → ArmInst) (encode : E → BitVec 32)
+    (henc : ∀ x, decode_raw_inst (encode x) = some (lnsymOf x))
+    (B : Backend) (Rows : PVM.Instr → Prop) (emitAsm : Ctx → List E)
+    (hemit : ∀ c, Rows c.ins → B.emitInstr c = ((emitAsm c).map encode).flatMap leBytes)
+    (h : TemplateOKAsmOn B Rows (fun c => (emitAsm c).map lnsymOf)) : TemplateOKOn B Rows := by
+  intro L P i c hrows hctx hcode hstubs hx s gas φ μ hc hst hat
+  rw [hemit c hrows] at hcode hc
+  refine h L P i c hrows hctx (fun k hk => exitClear hcode hx k ?_) hstubs hx s gas φ μ
+    (asmAt_of_codeAt lnsymOf encode henc hc) hst hat
+  rw [length_flatMap_leBytes]; simp only [List.length_map] at hk ⊢; omega
 
 end Recomp.Arm64
