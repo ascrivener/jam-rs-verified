@@ -303,7 +303,12 @@ fn insert_capped(out: Vec<Ticket>, t: &Ticket, cap: usize) -> Vec<Ticket> {
     } else {
         out
     };
-    o.insert(p, *t);
+    // Aeneas models `insert` only strictly inside the vector; at the end it is a push.
+    if p == o.len() {
+        o.push(*t);
+    } else {
+        o.insert(p, *t);
+    }
     o
 }
 

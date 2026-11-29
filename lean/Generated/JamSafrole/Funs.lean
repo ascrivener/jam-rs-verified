@@ -469,7 +469,7 @@ def take_tickets
   take_tickets_loop ts n (alloc.vec.Vec.new jam_codec.Ticket) 0#usize
 
 /-- [jam_safrole::insert_capped]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 296:0-308:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 296:0-313:1 -/
 def insert_capped
   (out : alloc.vec.Vec jam_codec.Ticket) (t : jam_codec.Ticket)
   (cap : Std.Usize) :
@@ -489,10 +489,13 @@ def insert_capped
         let i1 ← cap - 1#usize
         take_tickets s1 i1
       else ok out
-    alloc.vec.Vec.insert o p t
+    let i1 := alloc.vec.Vec.len o
+    if p = i1
+    then alloc.vec.Vec.push o t
+    else alloc.vec.Vec.insert o p t
 
 /-- [jam_safrole::accumulate]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 315:4-318:5
+    Source: 'crates/jam-safrole/src/lib.rs', lines 320:4-323:5
     Visibility: public -/
 @[rust_loop]
 def accumulate_loop0
@@ -510,7 +513,7 @@ def accumulate_loop0
 partial_fixpoint
 
 /-- [jam_safrole::accumulate]: loop 1:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 320:4-323:5
+    Source: 'crates/jam-safrole/src/lib.rs', lines 325:4-328:5
     Visibility: public -/
 @[rust_loop]
 def accumulate_loop1
@@ -528,7 +531,7 @@ def accumulate_loop1
 partial_fixpoint
 
 /-- [jam_safrole::accumulate]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 312:0-325:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 317:0-330:1
     Visibility: public -/
 def accumulate
   (new : Slice jam_codec.Ticket) (base : Slice jam_codec.Ticket)
@@ -541,7 +544,7 @@ def accumulate
   accumulate_loop1 new cap out j
 
 /-- [jam_safrole::outside_in]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 331:4-338:5
+    Source: 'crates/jam-safrole/src/lib.rs', lines 336:4-343:5
     Visibility: public -/
 @[rust_loop]
 def outside_in_loop
@@ -574,7 +577,7 @@ def outside_in_loop
 partial_fixpoint
 
 /-- [jam_safrole::outside_in]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 328:0-340:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 333:0-345:1
     Visibility: public -/
 @[reducible]
 def outside_in
@@ -582,7 +585,7 @@ def outside_in
   outside_in_loop s (alloc.vec.Vec.new jam_codec.Ticket) 0#usize
 
 /-- [jam_safrole::fallback_keys]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 346:4-361:5
+    Source: 'crates/jam-safrole/src/lib.rs', lines 351:4-366:5
     Visibility: public -/
 @[rust_loop]
 def fallback_keys_loop
@@ -649,7 +652,7 @@ def fallback_keys_loop
 partial_fixpoint
 
 /-- [jam_safrole::fallback_keys]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 343:0-363:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 348:0-368:1
     Visibility: public -/
 @[reducible]
 def fallback_keys
@@ -662,7 +665,7 @@ def fallback_keys
     (Array Std.U8 32#usize)) 0#u32
 
 /-- [jam_safrole::max_attempts]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 367:0-373:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 372:0-378:1
     Visibility: public -/
 def max_attempts
   (epoch_len : Std.U32) (pending_len : Std.Usize) : Result Std.U64 := do
@@ -680,7 +683,7 @@ def max_attempts
       i4 + 1#u64
 
 /-- [jam_safrole::bad_attempt]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 378:4-385:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 383:4-390:1 -/
 @[rust_loop]
 def bad_attempt_loop
   (ts : Slice jam_codec.TicketProof) (n : Std.U64) (i : Std.Usize) :
@@ -699,14 +702,14 @@ def bad_attempt_loop
 partial_fixpoint
 
 /-- [jam_safrole::bad_attempt]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 376:0-385:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 381:0-390:1 -/
 @[reducible]
 def bad_attempt
   (ts : Slice jam_codec.TicketProof) (n : Std.U64) : Result Bool := do
   bad_attempt_loop ts n 0#usize
 
 /-- [jam_safrole::bad_proof]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 390:4-402:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 395:4-407:1 -/
 @[rust_loop]
 def bad_proof_loop
   {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
@@ -730,7 +733,7 @@ def bad_proof_loop
 partial_fixpoint
 
 /-- [jam_safrole::bad_proof]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 388:0-402:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 393:0-407:1 -/
 @[reducible]
 def bad_proof
   {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
@@ -740,7 +743,7 @@ def bad_proof
   bad_proof_loop BsRingInst ts root eta2 0#usize
 
 /-- [jam_safrole::new_tickets]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 408:4-414:5 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 413:4-419:5 -/
 @[rust_loop]
 def new_tickets_loop
   {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
@@ -762,7 +765,7 @@ def new_tickets_loop
 partial_fixpoint
 
 /-- [jam_safrole::new_tickets]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 405:0-416:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 410:0-421:1 -/
 @[reducible]
 def new_tickets
   {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof) :
@@ -771,7 +774,7 @@ def new_tickets
   new_tickets_loop BsRingInst ts (alloc.vec.Vec.new jam_codec.Ticket) 0#usize
 
 /-- [jam_safrole::epoch_keys]: loop 0:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 422:4-428:5 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 427:4-433:5 -/
 @[rust_loop]
 def epoch_keys_loop
   (k : Slice (Array Std.U8 336#usize))
@@ -793,7 +796,7 @@ def epoch_keys_loop
 partial_fixpoint
 
 /-- [jam_safrole::epoch_keys]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 419:0-430:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 424:0-435:1 -/
 @[reducible]
 def epoch_keys
   (k : Slice (Array Std.U8 336#usize)) :
@@ -802,7 +805,7 @@ def epoch_keys
   epoch_keys_loop k (alloc.vec.Vec.new jam_codec.EpochKeys) 0#usize
 
 /-- [jam_safrole::hash2]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 433:0-435:1 -/
+    Source: 'crates/jam-safrole/src/lib.rs', lines 438:0-440:1 -/
 def hash2
   {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
@@ -815,7 +818,7 @@ def hash2
   jam_shuffleHasherInst.hash256 s2
 
 /-- [jam_safrole::safrole]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 438:0-544:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 443:0-549:1
     Visibility: public -/
 def safrole
   {H : Type _} {V : Type _} {R : Type _} (jam_shuffleHasherInst :
@@ -1052,7 +1055,7 @@ def safrole
           else ok (core.result.Result.Err SafroleError.BadTicketOrder)
 
 /-- [jam_safrole::seal_valid]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 550:0-588:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 555:0-593:1
     Visibility: public -/
 def seal_valid
   {V : Type _} (BsVrfInst : BsVrf V) (params : Params) (seal_keys : SealKeys)
