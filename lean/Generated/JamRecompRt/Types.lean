@@ -2,6 +2,7 @@
 -- [jam_recomp_rt]: type definitions
 module
 public import Aeneas
+public import Generated.JamPvm.Types
 public import Generated.JamRecompArm64.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -21,16 +22,25 @@ set_option maxRecDepth 2048
 
 namespace jam_recomp_rt
 
-/-- [jam_recomp_rt::place::Bases]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 22:0-29:1
+/-- [jam_recomp_rt::host_loop::Ctx]
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 18:0-20:1
     Visibility: public -/
-structure place.Bases where
-  code : Std.U64
-  mem : Std.U64
-  perm : Std.U64
-  ctx : Std.U64
-  djump : Std.U64
-  exit : Std.U64
+structure host_loop.Ctx where
+  w : Array Std.U64 20#usize
+
+/-- [jam_recomp_rt::native_mem::NativeMem]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 21:0-26:1
+    Visibility: public -/
+structure native_mem.NativeMem where
+  region : alloc.vec.Vec Std.U8
+  perms : alloc.vec.Vec Std.U8
+
+/-- Trait declaration: [jam_recomp_rt::host_loop::Call]
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 24:0-26:1
+    Visibility: public -/
+structure host_loop.Call (Self : Type _) where
+  call : Self → native_mem.NativeMem → host_loop.Ctx → Result (Self ×
+    native_mem.NativeMem × host_loop.Ctx)
 
 /-- [jam_recomp_rt::place::Placed]
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 32:0-43:1
@@ -41,5 +51,16 @@ structure place.Placed where
   djump : alloc.vec.Vec Std.U64
   panic : Std.U64
   call : Std.U64
+
+/-- [jam_recomp_rt::place::Bases]
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 22:0-29:1
+    Visibility: public -/
+structure place.Bases where
+  code : Std.U64
+  mem : Std.U64
+  perm : Std.U64
+  ctx : Std.U64
+  djump : Std.U64
+  exit : Std.U64
 
 end jam_recomp_rt

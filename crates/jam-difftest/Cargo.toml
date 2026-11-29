@@ -12,6 +12,7 @@ jam-account = { path = "../jam-account" }
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
+jam-hash = { path = "../jam-hash" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-statistics = { path = "../jam-statistics" }
 jam-pvm = { path = "../jam-pvm" }

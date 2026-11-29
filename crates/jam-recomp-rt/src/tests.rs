@@ -44,3 +44,71 @@ fn place_rejects() {
     b.ctx = b.code + 1; // context block inside the code
     assert!(place(&m, b).is_none());
 }
+
+/// The native memory through the `Mem` trait: reads after writes, page modes.
+#[test]
+fn native_mem_ops() {
+    use crate::native_mem::NativeMem;
+    use jam_pvm::mem::{read_n, write_n, Mem};
+    use jam_pvm::memory::Perm;
+    let mut m = NativeMem::new();
+    assert!(!m.readable(0x1000) && !m.writable(0x1000));
+    m.set_page(0x1234, Perm::Read);
+    assert!(m.readable(0x1000) && !m.writable(0x1fff) && !m.readable(0x2000));
+    m.set_page(0x1234, Perm::Write);
+    assert!(m.writable(0x1000));
+    m.set_page(0x1234, Perm::None);
+    assert!(!m.readable(0x1000));
+    write_n(&mut m, 0xFFFF_FFFE, &[7, 8, 9]);
+    let mut out = Vec::new();
+    read_n(&m, 0xFFFF_FFFE, 3, &mut out);
+    assert_eq!(out, vec![7, 8, 9]);
+    assert_eq!(m.read(0), 9);
+}
+
+/// The loop with a stand-in for the native call: it reports ħ 7 at ı = 0 once, then ■ at ı = 9,
+/// charging 5 gas each time. Checks the block is written, the handler runs over the native
+/// memory, and the loop re-enters at next(ı).
+#[test]
+fn host_loop_dispatch() {
+    use crate::host_loop::{psi_h_native, Call, Ctx};
+    use crate::native_mem::NativeMem;
+    use crate::place::Placed;
+    use jam_pvm::exec::Status;
+    use jam_pvm::psi_h::CountingHost;
+    struct Fake {
+        calls: u64,
+        entries: Vec<u64>,
+    }
+    impl Call for Fake {
+        fn call(&mut self, _mem: &mut NativeMem, ctx: &mut Ctx) {
+            self.entries.push(ctx.w[18]);
+            ctx.w[3] -= 5;
+            if self.calls == 0 {
+                ctx.w[0] = 5;
+                ctx.w[1] = 7;
+            } else {
+                ctx.w[0] = 1;
+                ctx.w[1] = 0;
+                ctx.w[2] = 9;
+            }
+            self.calls += 1;
+        }
+    }
+    // [ecalli 7; trap]: E(|j|) = 0, z = 0, E(|c|) = 3, c, k = 0b101.
+    let blob = [0u8, 0, 3, 10, 7, 0, 0b101];
+    let pl = Placed { entry_l: vec![100, 104, 108], entry_c: vec![200, 204, 208], djump: vec![], panic: 64, call: 0 };
+    let mut c = Fake { calls: 0, entries: Vec::new() };
+    let mut ctx = Ctx { w: [0; 20] };
+    let mut mem = NativeMem::new();
+    let mut regs = [0u64; 13];
+    let mut host = CountingHost { calls: 0 };
+    let (s, pc, g, _) = psi_h_native(&blob, &pl, &mut c, &mut ctx, &mut mem, 0, 100, false, &mut regs, &mut host);
+    assert!(s == Status::Halt);
+    assert_eq!((pc, g), (9, 80)); // 100 − 5 − 10 (handler) − 5
+    // charging entry of 0, then (ϱ̃ = ⊥ kept, as the stand-in leaves word 4 at 0) the charging
+    // entry of next(0) = 2
+    assert_eq!(c.entries, vec![200, 208]);
+    assert_eq!(regs[7], 7);
+    assert_eq!(host.calls, 1);
+}
