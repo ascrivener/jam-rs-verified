@@ -43,6 +43,20 @@ jobs:
               --exclude-dir=Generated . ; then
             echo "forbidden in our Lean sources (CLAUDE.md, Axioms)" >&2; exit 1
           fi
+      - name: Cross-crate external files only import workspace extractions
+        run: |
+          # scripts/extract.sh writes Generated/*/{Types,Funs}External.lean as imports of the workspace
+          # dependencies' Generated Lean. A declaration there (an axiom or opaque from a missed import,
+          # or anything else) would be an unproved assumption, so only comments, `module` and
+          # `public import Generated.…` lines are allowed.
+          shopt -s nullglob
+          files=(Generated/*/TypesExternal.lean Generated/*/FunsExternal.lean)
+          for f in "${files[@]}"; do
+            if grep -nwE 'axiom|opaque' "$f" \
+                || grep -nvE '^(--.*|module|public import Generated\.[A-Za-z]+\.(Types|Funs)|\s*)$' "$f"; then
+              echo "$f: only imports of workspace extractions are allowed" >&2; exit 1
+            fi
+          done
       - name: Install elan
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \

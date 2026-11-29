@@ -15,6 +15,7 @@ open Aeneas Aeneas.Std Result
 namespace Refines.JamPvmInit
 
 open jam_pvm jam_pvm.blob Bridge Bridge.Pvm Refines.JamPvmBlob
+open Refines.JamCodec (decode_le_spec decode_nat_spec)
 
 /-! ## Decoding -/
 
