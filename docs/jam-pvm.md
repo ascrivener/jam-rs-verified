@@ -265,7 +265,7 @@ result, so no test or proof can tell them apart from the original:
 | `operands.rs` `zeta`, `mask_ext`: `i < len` → `i <= len` | at `i = len` the second conjunct `off < len - i = 0` is false, so the result is unchanged |
 | `operands.rs` `skip`: `j < 24` → `j <= 24` | the extra iteration at `j = 24` returns 24, as the loop's exit does |
 | `control.rs` `follows_terminator`: `d < 25` → `d <= 25` | at `d = 25`, `next(m) ≤ m + 25 = n − 1 < n`, so the extra iteration can never return true. `follows_terminator_loop_spec` still rejects it, because its invariant is `d ≤ 25` |
-| `control.rs` `is_block_start_int`: `b > usize::MAX` → `b >= usize::MAX` | `is_block_start(usize::MAX)` is false: that index is at or past `|c|` (`isBlockStart_of_ge` under `hc`) |
+| `control.rs` `is_block_start_int`: `b > usize::MAX` → `b >= usize::MAX` | `is_block_start(usize::MAX)` is false anyway: `is_instr_start` needs `usize::MAX < |c|`, which no slice satisfies |
 
 The other 28 survivors in these files are rejected by proofs. Each now also has a test, in
 `tests::ci_mutant_kills`:
