@@ -5,7 +5,7 @@ open Lake DSL
 (`docs/recompiler-core.md`).
 
 Standalone: not part of `lean/`'s build or AxiomCheck. Every theorem here is written as a
-`def … : Prop`, never proved and never `sorry`'d: these are statements for review, not results.
+`def … : Prop` and is never proved: these are statements for review, not results.
 jam-lean is fetched at the commit `lean/` pins; nothing else is required. -/
 
 require «jam-lean» from git
