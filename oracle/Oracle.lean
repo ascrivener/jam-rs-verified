@@ -1,4 +1,5 @@
 import JamCrypto.ThinVrf
+import JamCrypto.RingRoot
 
 /-! # The crypto oracle
 
@@ -8,6 +9,11 @@ strings as `-`) and checks the Rust's result against jam-lean's reference functi
 * `bs_h2c <data> <point>`: `encode (Thin.hashToCurve data .vectors)` (`-` if none).
 * `bs_verify <key> <ctx> <msg> <sig> <0|1>`: `Thin.verify key ctx msg sig .vectors`.
 * `bs_output <sig> <out>`: `Thin.vrfOutput sig`.
+* `ring_root <srs> <ring_size> <keys> <root>`: `Ring.root s ring_size keys (Consts.v081 .vectors)` for
+  `s` = `Ring.Srs.parse srs` (keys: 32 octets each, concatenated); `<root>` is `-` if the SRS does
+  not parse or the root is empty.
+* `ring_decode <key> <xy>`: `Ring.Curve.decode key`, coordinates as 32 little-endian octets each.
+* `ring_interp <evals> <coeffs>`: `Ring.interpolate`, elements as 32 little-endian octets each.
 
 Lines with other tags are skipped (and counted). Exit code 1 if any case disagrees or does not
 parse. -/
@@ -43,6 +49,27 @@ def check (ws : List String) : Option (Option Bool) :=
     pure ((if r then "1" else "0") == b)
   | ["bs_output", s, o] => some do
     pure (some (Thin.vrfOutput (← parseHex s)) == parseHex o)
+  | ["ring_root", s, n, k, r] => some do
+    let sb ← parseHex s
+    let rs ← n.toNat?
+    let kb ← parseHex k
+    if kb.length % 32 != 0 then none
+    let keys := (List.range (kb.length / 32)).map fun i => (kb.drop (32 * i)).take 32
+    match Ring.Srs.parse ⟨sb.toArray⟩ with
+    | .error _ => pure (r == "-")
+    | .ok srs =>
+      let out := Ring.root srs rs keys (Ring.Consts.v081 .vectors)
+      pure (if out.isEmpty then r == "-" else some out == parseHex r)
+  | ["ring_decode", k, xy] => some do
+    match Ring.Curve.decode (← parseHex k) with
+    | none => pure (xy == "-")
+    | some p => pure (some (Field.toLE 32 p.x ++ Field.toLE 32 p.y) == parseHex xy)
+  | ["ring_interp", e, c] => some do
+    let eb ← parseHex e
+    if eb.length % 32 != 0 then none
+    let ev := ((List.range (eb.length / 32)).map fun i => Field.ofLE ((eb.drop (32 * i)).take 32)).toArray
+    let out := (Ring.interpolate ev).toList.map (Field.toLE 32 ·)
+    pure (some out.flatten == parseHex c)
   | _ => none
 
 end Oracle

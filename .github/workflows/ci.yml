@@ -13,6 +13,9 @@ env:
   # The Bandersnatch Thin VRF cases also run in that job: the interpreted generated Lean takes about a
   # minute per full verification (docs/jam-bandersnatch.md, "Testing").
   BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
+  # The ring root (`crates/jam-ring`): slow in the interpreted generated Lean, so it runs with the
+  # Bandersnatch tags, and its full cases only nightly (DIFFTEST_SCALE=full) and in the oracle.
+  RING_TAGS: ring_decode,ring_interp,ring_root
 
 jobs:
   rust:
@@ -54,7 +57,7 @@ jobs:
       - name: Check the Rust's crypto cases against jam-lean (oracle scale)
         env:
           DIFFTEST_SCALE: oracle
-          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }}
+          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/crypto-cases.txt"
           oracle/.lake/build/bin/oracle "$RUNNER_TEMP/crypto-cases.txt"
@@ -118,7 +121,7 @@ jobs:
         run: lake env lean AxiomCheck.lean
       - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
         env:
-          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
+          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
@@ -146,7 +149,7 @@ jobs:
         run: lake build DiffTestLib
       - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
-          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
+          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c

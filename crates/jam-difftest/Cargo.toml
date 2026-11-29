@@ -15,6 +15,7 @@ jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-pvm = { path = "../jam-pvm" }
+jam-ring = { path = "../jam-ring" }
 jam-trie = { path = "../jam-trie" }
 
 # A test harness: not extracted to Lean by scripts/extract.sh.
