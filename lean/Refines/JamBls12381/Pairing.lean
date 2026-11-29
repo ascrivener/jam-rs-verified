@@ -208,4 +208,159 @@ theorem bls_x_val : limbsVal pairing.BLS_X.val = JamCrypto.Pairing.blsX := by
   step with fq12_mul_spec hc18 hf2 as ⟨c19, hc19⟩
   exact fq12_mul_spec ht3 hc19
 
+/-! ## The Miller loop -/
+
+/-- A Rust line-coefficient pair represents jam-lean's, componentwise. -/
+def LRepr (L : fq12.Fq12 × fq12.Fq12) (l : JamCrypto.Pairing.Fq12 × JamCrypto.Pairing.Fq12) : Prop :=
+  Fq12Repr L.1 l.1 ∧ Fq12Repr L.2 l.2
+
+/-- The Rust G2 point represents jam-lean's: the coordinates, and the same identity flag. -/
+def G2Repr (Q : pairing.G2) (q : JamCrypto.Pairing.G2) : Prop :=
+  Fq2Repr Q.x q.x ∧ Fq2Repr Q.y q.y ∧ Q.inf = q.inf
+
+@[step] theorem w_spec : pairing.w ⦃ c => Fq12Repr c JamCrypto.Pairing.w ⦄ := by
+  unfold pairing.w
+  step with fq6_zero_spec as ⟨z, hz⟩
+  step with fq6_one_spec as ⟨o, ho⟩
+  rw [w_eq]; exact ⟨hz, ho⟩
+
+theorem coeffs_spec {Lam XT YT : fq2.Fq2} {lam xt yt : JamCrypto.Pairing.Fq2} {WI WI3 : fq12.Fq12}
+    (hl : Fq2Repr Lam lam) (hx : Fq2Repr XT xt) (hy : Fq2Repr YT yt)
+    (hw : Fq12Repr WI JamCrypto.Pairing.wInv) (hw3 : Fq12Repr WI3 JamCrypto.Pairing.wInv3) :
+    pairing.coeffs Lam XT YT WI WI3 ⦃ r => LRepr r (lineCoeffs lam xt yt) ⦄ := by
+  unfold pairing.coeffs
+  step with fq2_neg_spec hl as ⟨a, ha⟩
+  step with fq12_of_fq2_spec ha as ⟨b, hb⟩
+  step with fq12_mul_spec hb hw as ⟨c, hc⟩
+  step with fq2_mul_spec hl hx as ⟨d, hd⟩
+  step with fq2_sub_spec hd hy as ⟨e, he⟩
+  step with fq12_of_fq2_spec he as ⟨f, hf⟩
+  step with fq12_mul_spec hf hw3 as ⟨g, hg⟩
+  exact ⟨hc, hg⟩
+
+theorem log2_bls_x_spec : jam_crypto_field.limbs.log2_n pairing.BLS_X ⦃ n =>
+    n.val = JamCrypto.Pairing.blsX.log2 ⦄ := by
+  have := log2_n_spec pairing.BLS_X (by scalar_tac)
+  rw [bls_x_val] at this; exact this
+
+theorem log2_bls_x : JamCrypto.Pairing.blsX.log2 = 63 := by
+  have h0 : JamCrypto.Pairing.blsX ≠ 0 := by rw [blsX_eq]; decide
+  apply le_antisymm
+  · have := (Nat.log2_lt h0 (k := 64)).mpr (by rw [blsX_eq]; norm_num); omega
+  · exact (Nat.le_log2 h0).mpr (by rw [blsX_eq]; norm_num)
+
+theorem lines_loop_spec {QX QY : fq2.Fq2} {q : JamCrypto.Pairing.G2} (hqx : Fq2Repr QX q.x)
+    (hqy : Fq2Repr QY q.y) {WI WI3 : fq12.Fq12} (hw : Fq12Repr WI JamCrypto.Pairing.wInv)
+    (hw3 : Fq12Repr WI3 JamCrypto.Pairing.wInv3) {T : jam_crypto_field.fq.Fq} (ht : FqRepr T 3)
+    (out : alloc.vec.Vec (fq12.Fq12 × fq12.Fq12)) (TX TY : fq2.Fq2) (n i : Usize)
+    (hn : n.val = JamCrypto.Pairing.blsX.log2) (hi : i.val ≤ n.val)
+    (hs : List.Forall₂ LRepr out.val
+        ((List.range' 0 i.val).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y)).1.toList ∧
+      Fq2Repr TX ((List.range' 0 i.val).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y)).2.1 ∧
+      Fq2Repr TY ((List.range' 0 i.val).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y)).2.2)
+    (hlen : out.length ≤ 2 * i.val) :
+    pairing.lines_loop QX QY WI WI3 T out TX TY n i ⦃ r =>
+      List.Forall₂ LRepr r.val (JamCrypto.Pairing.lines q).toList ⦄ := by
+  unfold pairing.lines_loop
+  have h63 := log2_bls_x
+  split
+  · have hin : i.val < n.val := by scalar_tac
+    obtain ⟨hout, htx, hty⟩ := hs
+    have hstep : (List.range' 0 (i.val + 1)).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y) =
+        linesStep q JamCrypto.Pairing.blsX
+          ((List.range' 0 i.val).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y)) i.val := by
+      rw [List.range'_1_concat, List.foldl_append]; simp
+    generalize (List.range' 0 i.val).foldl (linesStep q JamCrypto.Pairing.blsX) (#[], q.x, q.y) = S at hout htx hty hstep
+    obtain ⟨sout, stx, sty⟩ := S
+    simp only at hout htx hty
+    step with fq2_sq_spec htx as ⟨f, hf⟩
+    step with fq2_scale_spec hf ht as ⟨f1, hf1⟩
+    step with fq2_add_spec hty hty as ⟨f2, hf2⟩
+    step with fq2_inv_spec hf2 as ⟨f3, hf3⟩
+    step with fq2_mul_spec hf1 hf3 as ⟨lam, hlam⟩
+    replace hlam : Fq2Repr lam (g2DblLam stx sty) := hlam
+    step with coeffs_spec hlam htx hty hw hw3 as ⟨pc, hpc⟩
+    have hol : out.length < Usize.max := by
+      have : n.val ≤ 63 := by rw [hn, h63]
+      have : (2 : Nat) ^ 32 - 1 ≤ Usize.max := by scalar_tac
+      omega
+    step with alloc.vec.Vec.push_spec out pc hol as ⟨out1, hout1⟩
+    step with fq2_sq_spec hlam as ⟨f4, hf4⟩
+    step with fq2_add_spec htx htx as ⟨f5, hf5⟩
+    step with fq2_sub_spec hf4 hf5 as ⟨x3, hx3⟩
+    replace hx3 : Fq2Repr x3 (g2DblX stx sty) := hx3
+    step with fq2_sub_spec htx hx3 as ⟨f6, hf6⟩
+    step with fq2_mul_spec hlam hf6 as ⟨f7, hf7⟩
+    step with fq2_sub_spec hf7 hty as ⟨y3, hy3⟩
+    replace hy3 : Fq2Repr y3 (g2DblY stx sty) := hy3
+    have hout1' : List.Forall₂ LRepr out1.val (linesDbl (sout, stx, sty)).1.toList := by
+      rw [hout1]; unfold linesDbl; simp only [Array.toList_push]
+      exact List.rel_append hout (List.Forall₂.cons hpc List.Forall₂.nil)
+    step as ⟨i1, hi1⟩
+    step as ⟨i2, hi2⟩
+    step with bit_n_spec pairing.BLS_X i2 (by scalar_tac) as ⟨b, hb⟩
+    have hbit : (JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i.val)) % 2 = b.val := by
+      rw [Nat.shiftRight_eq_div_pow, hb, bls_x_val, hi2, hi1, hn]
+    split
+    · rename_i h1
+      step with fq2_sub_spec hqy hy3 as ⟨f8, hf8⟩
+      step with fq2_sub_spec hqx hx3 as ⟨f9, hf9⟩
+      step with fq2_inv_spec hf9 as ⟨f10, hf10⟩
+      step with fq2_mul_spec hf8 hf10 as ⟨lam1, hlam1⟩
+      replace hlam1 : Fq2Repr lam1 (g2AddLam q (g2DblX stx sty) (g2DblY stx sty)) := hlam1
+      step with coeffs_spec hlam1 hx3 hy3 hw hw3 as ⟨pc1, hpc1⟩
+      have hol1 : out1.length < Usize.max := by
+        have : out1.length = out.length + 1 := by simp [hout1]
+        have : n.val ≤ 63 := by rw [hn, h63]
+        have : (2 : Nat) ^ 32 - 1 ≤ Usize.max := by scalar_tac
+        omega
+      step with alloc.vec.Vec.push_spec out1 pc1 hol1 as ⟨out3, hout3⟩
+      step with fq2_sq_spec hlam1 as ⟨f11, hf11⟩
+      step with fq2_sub_spec hf11 hx3 as ⟨f12, hf12⟩
+      step with fq2_sub_spec hf12 hqx as ⟨x31, hx31⟩
+      replace hx31 : Fq2Repr x31 (g2AddX q (g2DblX stx sty) (g2DblY stx sty)) := hx31
+      step with fq2_sub_spec hx3 hx31 as ⟨f13, hf13⟩
+      step with fq2_mul_spec hlam1 hf13 as ⟨f14, hf14⟩
+      step with fq2_sub_spec hf14 hy3 as ⟨y31, hy31⟩
+      replace hy31 : Fq2Repr y31 (g2AddY q (g2DblX stx sty) (g2DblY stx sty)) := hy31
+      step as ⟨i4, hi4⟩
+      have hc : ((JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i.val)) % 2 == 1) = true := by
+        rw [hbit, h1]; rfl
+      apply lines_loop_spec hqx hqy hw hw3 ht out3 x31 y31 n i4 hn (by scalar_tac)
+      · rw [hi4, hstep]; unfold linesStep; rw [hc, ite_eq_left_of_eq_true _ _ (eq_self true)]
+        refine ⟨?_, hx31, hy31⟩
+        rw [hout3]; unfold linesAdd; simp only [Array.toList_push]
+        exact List.rel_append hout1' (List.Forall₂.cons hpc1 List.Forall₂.nil)
+      · simp [hout3, hout1]; scalar_tac
+    · rename_i h1
+      step as ⟨i4, hi4⟩
+      have hb1 : b.val ≠ 1 := fun h => h1 (UScalar.eq_of_val_eq (by simpa using h))
+      have hc : ((JamCrypto.Pairing.blsX >>> (JamCrypto.Pairing.blsX.log2 - 1 - i.val)) % 2 == 1) = false := by
+        rw [hbit]; simpa using hb1
+      apply lines_loop_spec hqx hqy hw hw3 ht out1 x3 y3 n i4 hn (by scalar_tac)
+      · rw [hi4, hstep]; unfold linesStep; rw [hc, ite_eq_right_of_eq_false _ _ Bool.false_eq_true]
+        exact ⟨hout1', hx3, hy3⟩
+      · simp [hout1]; scalar_tac
+  · have : i.val = n.val := by scalar_tac
+    simp only [WP.spec_ok]
+    rw [lines_eq, ← hn, ← this]; exact hs.1
+termination_by n.val - i.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- The line coefficients of the Miller steps, as jam-lean's `Pairing.lines`. -/
+@[step] theorem lines_spec {Q : pairing.G2} {q : JamCrypto.Pairing.G2} (hq : G2Repr Q q) :
+    pairing.lines Q ⦃ r => List.Forall₂ LRepr r.val (JamCrypto.Pairing.lines q).toList ⦄ := by
+  unfold pairing.lines
+  step with w_spec as ⟨w, hw⟩
+  step with fq12_inv_spec hw as ⟨wi, hwi⟩
+  rw [← wInv_eq] at hwi
+  step with fq12_mul_spec hwi hwi as ⟨w2, hw2⟩
+  step with fq12_mul_spec hwi hw2 as ⟨wi3, hwi3⟩
+  rw [← wInv3_eq] at hwi3
+  step with fq_from_u64_spec 3#u64 as ⟨three, hthree⟩
+  step with log2_bls_x_spec as ⟨n, hn⟩
+  apply lines_loop_spec hq.1 hq.2.1 hwi hwi3 hthree _ Q.x Q.y n 0#usize hn (by simp)
+  · simp; exact ⟨hq.1, hq.2.1⟩
+  · simp
+
 end Refines.JamBls12381

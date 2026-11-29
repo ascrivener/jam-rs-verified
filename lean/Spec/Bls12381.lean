@@ -218,6 +218,70 @@ theorem finalExp_eq (f : Fq12) : finalExp f = (feT3 f).mul ((feF2 f).sq.mul (feF
 theorem pairingCheck_eq (pairs : List (G1.Aff × G2)) :
     pairingCheck pairs = (finalExp (pairs.foldl (fun acc pq => acc.mul (miller pq.1 pq.2)) Fq12.one) == Fq12.one) := rfl
 
+/-! ### The Miller loop -/
+
+theorem w_eq : w = ⟨Fq6.zero, Fq6.one⟩ := rfl
+theorem wInv_eq : wInv = w.inv := rfl
+theorem wInv3_eq : wInv3 = wInv.mul (wInv.mul wInv) := rfl
+
+/-- The coefficients of the line with slope `lam` through $(x_t, y_t)$, untwisted. -/
+def lineCoeffs (lam xt yt : Fq2) : Fq12 × Fq12 :=
+  ((Fq12.ofFq2 lam.neg).mul wInv, (Fq12.ofFq2 ((lam.mul xt).sub yt)).mul wInv3)
+
+/-- The doubling step of `lines`: slope, then the doubled point. -/
+def g2DblLam (tx ty : Fq2) : Fq2 := (tx.sq.scale 3).mul (ty.add ty).inv
+def g2DblX (tx ty : Fq2) : Fq2 := (g2DblLam tx ty).sq.sub (tx.add tx)
+def g2DblY (tx ty : Fq2) : Fq2 := ((g2DblLam tx ty).mul (tx.sub (g2DblX tx ty))).sub ty
+/-- The addition step of `lines` (adding $Q$). -/
+def g2AddLam (q : G2) (tx ty : Fq2) : Fq2 := (q.y.sub ty).mul (q.x.sub tx).inv
+def g2AddX (q : G2) (tx ty : Fq2) : Fq2 := ((g2AddLam q tx ty).sq.sub tx).sub q.x
+def g2AddY (q : G2) (tx ty : Fq2) : Fq2 := ((g2AddLam q tx ty).mul (tx.sub (g2AddX q tx ty))).sub ty
+
+abbrev LinesState := Array (Fq12 × Fq12) × Fq2 × Fq2
+
+def linesDbl (s : LinesState) : LinesState :=
+  (s.1.push (lineCoeffs (g2DblLam s.2.1 s.2.2) s.2.1 s.2.2), g2DblX s.2.1 s.2.2, g2DblY s.2.1 s.2.2)
+def linesAdd (q : G2) (s : LinesState) : LinesState :=
+  (s.1.push (lineCoeffs (g2AddLam q s.2.1 s.2.2) s.2.1 s.2.2), g2AddX q s.2.1 s.2.2, g2AddY q s.2.1 s.2.2)
+
+/-- One step of `lines`: a doubling, then an addition when bit $n - 1 - i$ of $X$ is set. -/
+def linesStep (q : G2) (X : Nat) (s : LinesState) (i : Nat) : LinesState :=
+  if (X >>> (X.log2 - 1 - i)) % 2 == 1 then linesAdd q (linesDbl s) else linesDbl s
+
+theorem lines_eq (q : G2) :
+    lines q = ((List.range' 0 blsX.log2).foldl (linesStep q blsX) (#[], q.x, q.y)).1 := by
+  unfold lines
+  simp only [Id.run]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', forIn_ite_idx]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
+  generalize blsX = X
+  rfl
+
+/-- The line at $P$: $B + A x_P$, plus $y_P$ in the constant coordinate. -/
+def evalLineAt (p : G1.Aff) (l : Fq12 × Fq12) : Fq12 :=
+  ⟨⟨(l.2.add (l.1.scale p.x)).d0.c0.add ⟨p.y, 0⟩, (l.2.add (l.1.scale p.x)).d0.c1,
+    (l.2.add (l.1.scale p.x)).d0.c2⟩, (l.2.add (l.1.scale p.x)).d1⟩
+
+/-- One step of `miller` on $(f, k)$: square and multiply by line $k$, and by line $k + 1$ when
+    bit $n - 1 - i$ of $X$ is set. -/
+def millerStep (p : G1.Aff) (ls : Array (Fq12 × Fq12)) (X : Nat) (s : Fq12 × Nat) (i : Nat) : Fq12 × Nat :=
+  if (X >>> (X.log2 - 1 - i)) % 2 == 1 then
+    ((s.1.sq.mul (evalLineAt p ls[s.2]!)).mul (evalLineAt p ls[s.2 + 1]!), s.2 + 1 + 1)
+  else (s.1.sq.mul (evalLineAt p ls[s.2]!), s.2 + 1)
+
+theorem miller_eq (p : G1.Aff) (q : G2) : miller p q =
+    if (p.inf || q.inf) = true then Fq12.one
+    else ((List.range' 0 blsX.log2).foldl (millerStep p (lines q) blsX) (Fq12.one, 0)).1.conj := by
+  unfold miller
+  simp only [Id.run]
+  split
+  · rfl
+  · rw [Std.Legacy.Range.forIn_eq_forIn_range', forIn_ite_idx]
+    simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
+    generalize lines q = ls
+    generalize blsX = X
+    rfl
+
 end Tower
 
 /-! ## G1 (`JamCrypto.G1`), without `let`s -/
