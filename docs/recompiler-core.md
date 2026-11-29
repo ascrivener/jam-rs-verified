@@ -688,59 +688,31 @@ not with this docs PR.
 - Whether a 20-word context block is enough. The stubs may also need to save callee-saved
   registers; with SP-based saves, `Cfg` gains the alignment conjunct. Piece 2d decides.
 
-## 10. Handoff: the compiler's proof (piece 5), 2026-11-29
+## 10. The compiler's proof (piece 5)
 
-**Branch** `claude/recomp-compile-spec-v2` (no PR yet; it has main merged in). It builds with no
-`sorry` except the 1 placeholder in `layoutSpec_valid` described below. `claude/recomp-compile-spec`
-is stale: rebasing it needed a force-push, which was denied, so the work moved to `-v2`.
+**Theorem.** `Refines.JamRecompArm64.Lay.compile_spec : CompileSpec`: for every blob, on a 64-bit
+target (`h64`), `compile` returns a module that, placed by `place` at any bases `BasesOK` accepts,
+satisfies `LayoutSpec` for `arm64Backend`. Its corollary `compile_total` says `compile` never fails.
 
-**Proved (in `lean/Spec/Recomp/Walk.lean`, `lean/Refines/JamRecompArm64/{Templates,Layout,Emit,Ctx,Compile,Assemble,Valid}.lean`):**
-- Spec lemmas (approved by @parent):
-  - `next_valid_of_nonterm`, `decode_some_of_vInst`;
-  - `sjump_cont`, `branch_cont`, `vInst_of_isBlockStart`, `lt_of_vInst`.
-- Dispatcher stub lemmas: `emit_stubs_spec` (misc stubs ++ slow path), `stubs_len_dispatch`, `stub_offsets_dispatch`.
-- Template interface lemmas, approved 2026-11-29, with placeholder proofs:
-  - `<g>_len_mono` and `<g>_len_pos` for each group;
-  - `charge_len_mono`, `charge_len_pos`, `stub_offsets_in_range`;
-  - the misc placeholder now puts the entry stub first (`call = 0`, `panic = 4`).
-- Layout pass: the model `offL`/`entL`/`offC`/`entC`, with `layout_loop0_spec`, `layout_loop1_spec` and `layout_spec`.
-- Emit pass:
-  - `push_insts_spec` (bytes = little-endian encodings);
-  - `resolve_spec` (Rust `resolve` = `staticResolve`);
-  - `entry_spec`, `static_target_spec`, `instr_ctx_spec`, `charge_ctx_spec`;
-  - `template_at_spec` and `charge_at_spec` (compile.rs now factors these per-index helpers out);
-  - the three emit loops and `emit_all_spec`;
-  - `stubs_only_spec`.
-- `LayoutSpec`:
-  - `layoutSpec_stubs_only` is complete;
-  - `layoutSpec_valid` (under the `Compiled` bundle) proves the stubs, stub-base alignment, entry-stub, invalid-index, djump-table and distinct-entries conjuncts;
-  - the code positions of every template and charge sequence (`LayOK.tmpl_at`, `LayOK.chg_at`) and the offset order and alignment lemmas are done.
+**Where (`lean/Refines/JamRecompArm64/`):**
+- `Layout.lean`: the model `offL`/`entL`/`offC`/`entC` and `layout_spec`.
+- `Emit.lean`, `Ctx.lean`: `push_insts_spec`, `resolve_spec` (= `staticResolve`), `instr_ctx_spec`,
+  `charge_ctx_spec`, `template_at_spec`, `charge_at_spec`, `emit_all_spec`.
+- `Compile.lean`, `Assemble.lean`: `stubs_only_spec`, `layoutSpec_stubs_only`.
+- `Valid.lean`: `layoutSpec_valid` under the `Compiled` bundle; the valid-index conjunct is
+  `Compiled.valid_index`.
+- `CompileSpec.lean`: near/far (`size_near_le`, from `len_mono` and `charge_len_mono`),
+  `emit_branch`, `compile_spec`, `compile_total`.
+- `lean/Spec/Recomp/Walk.lean`: the Spec lemmas `next_valid_of_nonterm`, `decode_some_of_vInst`,
+  `sjump_cont`, `branch_cont`, `vInst_of_isBlockStart`, `lt_of_vInst`.
 
-**Open, in order:**
-0. Merge #80 (B1/C1/A1) once CI is green, then tell 2a–2d (sessions …dTfDsCtbBMTn8KW3z,
-   …b1AiPHnF5Zgr59pbY, …aWEg8VA9aWAhMzNnT, …eMRTQZhGfGebAv2R8): each "Fixed preserved" lemma gains
-   the `exitReg` conjunct. Then merge main into this branch.
-1. **The per-valid-index conjunct of `layoutSpec_valid`** (the one `sorry`). Build the `Ctx` with:
-   - `contAddr := abs b (entryVal … (!term) (next i) panicOff)`;
-   - `target := abs b (targetVal …)`.
+**Depends on the template interface** (`Templates.lean`): `len_ok`, `emit_len`, `len_mono`,
+`len_pos`, `charge_len_*`, `stub_offsets_in_range`. These are proved for each template group's
+current emitter, and each group re-proves them when it replaces its file.
 
-   Then prove each of these (the helpers are in `Valid.lean`):
-   - `ctxOf c = cx` (the `instr_ctx` result), field by field with `off_abs`;
-   - `emitInstr c = bytesOf (TB … i)`;
-   - `CtxFor`: `staticResolve_cont` gives `≠ panicStub`, and InCode comes from the offset lemmas;
-   - `CodeHas` from `tmpl_at`;
-   - the non-terminator `contAddr`: `next_valid_of_nonterm` with `offL_skip`;
-   - the charge `CodeHas` from `chg_at`, with `chargeCtxOf L i = cx'` and the cost U64;
-   - `cost < 2^64` and `i < 2^32`.
-2. **`compile_spec`** (the statement `CompileSpec` in `Backend.lean`):
-   - Combine `parse_spec`, `v_blob_spec`, `layout_spec` and `emit_all_spec` into `Compiled` and `layoutSpec_valid`, or `stubs_only_spec` and `layoutSpec_stubs_only`.
-   - `2^32 < Usize.max` gives `Usize.max = 2^64 − 1` (`usize_max_eq`).
-   - **Near/far:** in the near branch, the code length equals `lay.size` ≤ 2^20. In the far branch, the far size is ≥ the near size > 2^20 by `len_mono`/`charge_len_mono` (prove `offL`/`offC` monotone in `near`). So `nearOf L = near` either way.
-3. `compile_total`; README rows (and the trusted-base paragraph: `place` is still pending, piece 4) naming the theorems; the preconditions table (no new hypotheses: `h64` only); a Claims section; open the PR.
+**Not covered here:** `place` is the Lean definition of the runtime's relocation (Rust proof:
+piece 4); `TemplateOK`/`ChargeTemplateOK`/`StubsOK` are pieces 2–3.
 
-**Next step:** item 0, then item 1.
-
-**Decisions (all approved by @parent; A1 by Adam):**
-- the interface PRs #74, #76 and #80;
-- template obligations `len_mono`/`len_pos`/`charge_len_*`/`stub_offsets_in_range`;
-- the entry stub at stub offset 0.
+**Decisions (all approved by @parent; A1 by Adam):** the interface PRs #74, #76 and #80; the template
+obligations `len_mono`/`len_pos`/`charge_len_*`/`stub_offsets_in_range`; the entry stub at stub
+offset 0.

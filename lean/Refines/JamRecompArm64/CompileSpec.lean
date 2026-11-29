@@ -138,4 +138,11 @@ theorem compile_spec : CompileSpec := by
       exact layoutSpec_stubs_only _ m b (fun P hP' => by
         rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1) hcode hl hc hd hs hb
 
+/-- **`compile_total`** (corollary of `compile_spec`): on a 64-bit target, `compile` returns a
+    module for every blob; it never panics or fails. -/
+theorem compile_total (blob : Slice U8) (h64 : 2 ^ 32 < Usize.max) :
+    ∃ m, compile.compile blob = ok m := by
+  obtain ⟨m, hm, -⟩ := spec_eq_ok (compile_spec blob h64)
+  exact ⟨m, hm⟩
+
 end Refines.JamRecompArm64.Lay
