@@ -78,7 +78,7 @@ theorem two_reg_branch_cond_spec (op : instr.TwoRegOffsetOp) (a b : U64) :
 theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     (regs : Std.Array U64 13#usize) (μ : PVM.Memory)
     (hc : prog.code.length + 25 ≤ Usize.max) (hi : i.val + 25 ≤ Usize.max)
-    (hm : Spec.Pvm.isMemRowTmp (Instr.toLean ins) = false) :
+    (hm : Spec.Pvm.isMemRow (Instr.toLean ins) = false) :
     exec.exec_reg prog i ins regs ⦃ r =>
       statusOf r.1 = ((programOf prog).exec i.val (Instr.toLean ins) (regsOf regs) μ).status ∧
       r.2.1.val = ((programOf prog).exec i.val (Instr.toLean ins) (regsOf regs) μ).pc ∧
@@ -104,7 +104,7 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     cases o; dsimp only
     step with regs_set_spec as ⟨r, hr⟩
     simp [Instr.toLean, RegExtImmOp.toLean, Spec.Pvm.exec_loadImm64, statusOf, hn, hr]
-  case TwoImm => simp [Instr.toLean, Spec.Pvm.isMemRowTmp] at hm
+  case TwoImm => simp [Instr.toLean, Spec.Pvm.isMemRow] at hm
   case OneOffset o x =>
     cases o; dsimp only
     step with sjump_spec as ⟨s, pc, hs, hpc⟩
@@ -112,7 +112,7 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     exact ⟨hs, hpc, by simp⟩
   case RegImm o a x =>
     cases o <;> dsimp only <;>
-      try (simp [Instr.toLean, RegImmOp.toLean, Spec.Pvm.isMemRowTmp] at hm; done)
+      try (simp [Instr.toLean, RegImmOp.toLean, Spec.Pvm.isMemRow] at hm; done)
     · step with regs_get_spec as ⟨v, hv⟩
       step with jump_addr_spec as ⟨t, ht⟩
       step with djump_spec as ⟨s, pc, hs, hpc⟩
@@ -121,7 +121,7 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
       exact ⟨hs, hpc, by simp⟩
     · step with regs_set_spec as ⟨r, hr⟩
       simp [Instr.toLean, RegImmOp.toLean, Spec.Pvm.exec_loadImm, statusOf, hn, hr]
-  case RegTwoImm => simp [Instr.toLean, Spec.Pvm.isMemRowTmp] at hm
+  case RegTwoImm => simp [Instr.toLean, Spec.Pvm.isMemRow] at hm
   case RegImmOffset o a x y =>
     cases o <;> dsimp only
     · step with sjump_spec as ⟨s, pc, hs, hpc⟩

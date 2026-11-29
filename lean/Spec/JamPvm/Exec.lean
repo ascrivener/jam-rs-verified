@@ -1,5 +1,6 @@
 import PVM.Machine
 import Spec.JamPvm.Control
+import Spec.JamPvm.ExecMem
 
 /-! # Characterisation of jam-lean's regular execution on the non-memory rows (GP v0.8.1 §A.5)
 
@@ -121,40 +122,27 @@ theorem twoRegBranchCond_eq (op : TwoRegOffsetOp) (a b : Nat) : twoRegBranchCond
     | .branchGeS => decide (s64 a ≥ s64 b) := by
   cases op <;> simp [twoRegBranchCond]
 
--- TEMPORARY copy of the exec_mem child's `Spec.Pvm.isMemRow` (#46); replaced when #46 merges.
-def isMemRowTmp : Instr → Bool
-  | .twoImm _ _ _ => true
-  | .regImm op _ _ => match op with
-    | .jumpInd | .loadImm => false
-    | _ => true
-  | .regTwoImm _ _ _ _ => true
-  | .twoRegImm op _ _ _ => match op with
-    | .storeIndU8 | .storeIndU16 | .storeIndU32 | .storeIndU64 | .loadIndU8 | .loadIndI8
-    | .loadIndU16 | .loadIndI16 | .loadIndU32 | .loadIndI32 | .loadIndU64 => true
-    | _ => false
-  | _ => false
-
 /-- E2: a non-memory row leaves memory unchanged and reads and writes nothing. -/
-theorem exec_nonmem_frame (ins : Instr) (hm : isMemRowTmp ins = false) :
+theorem exec_nonmem_frame (ins : Instr) (hm : isMemRow ins = false) :
     (P.exec i ins ω μ).mem = μ ∧ (P.exec i ins ω μ).reads = [] ∧ (P.exec i ins ω μ).writes = [] := by
   cases ins with
   | noArgs o => cases o <;> simp [Program.exec]
   | oneImm o x => cases o; simp [Program.exec]
   | regExtImm o a x => cases o; simp [Program.exec]
-  | twoImm => simp [isMemRowTmp] at hm
+  | twoImm => simp [isMemRow] at hm
   | oneOffset o x => cases o; simp [Program.exec]
-  | regImm o a x => cases o <;> simp_all [isMemRowTmp, Program.exec]
-  | regTwoImm => simp [isMemRowTmp] at hm
+  | regImm o a x => cases o <;> simp_all [isMemRow, Program.exec]
+  | regTwoImm => simp [isMemRow] at hm
   | regImmOffset o a x y => cases o <;> simp [Program.exec]
   | twoReg o d a => simp [Program.exec]
-  | twoRegImm o a b x => cases o <;> simp_all [isMemRowTmp, Program.exec]
+  | twoRegImm o a b x => cases o <;> simp_all [isMemRow, Program.exec]
   | twoRegOffset o a b x => simp [Program.exec]
   | twoRegTwoImm o a b x y => cases o; simp [Program.exec]
   | threeReg o a b d => simp [Program.exec]
 
 /-- On the ALU rows of §A.5.10, `twoRegImmAlu` is defined. -/
 theorem twoRegImmAlu_isSome (op : TwoRegImmOp) (a b : RegIdx) (x : UInt64) (u v w : Nat)
-    (hm : isMemRowTmp (.twoRegImm op a b x) = false) : (twoRegImmAlu op u v w).isSome := by
-  cases op <;> simp_all [isMemRowTmp, twoRegImmAlu]
+    (hm : isMemRow (.twoRegImm op a b x) = false) : (twoRegImmAlu op u v w).isSome := by
+  cases op <;> simp_all [isMemRow, twoRegImmAlu]
 
 end Spec.Pvm
