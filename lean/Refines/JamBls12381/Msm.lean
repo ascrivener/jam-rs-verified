@@ -403,12 +403,13 @@ termination_by nw.val - wi.val
 decreasing_by scalar_decr_tac
 
 /-- **Multi-scalar multiplication**: `g1::msm` returns jam-lean's `G1.msm pts ks` for points and
-    scalars related elementwise, with at most $2^{16}$ points. -/
+    scalars related elementwise, using at most $2^{16}$ of them (`min` of the two lengths: the
+    Rust and jam-lean both use only the first $\min(|pts|, |ks|)$ pairs). -/
 theorem msm_spec (points : Slice g1.Aff) (scalars : Slice (Std.Array U64 4#usize))
     (pts : Array JamCrypto.G1.Aff) (ks : Array Nat)
     (hpts : List.Forall₂ AffRepr points.val pts.toList)
     (hks : scalars.val.map (fun s => limbsVal s.val) = ks.toList)
-    (hlen : points.length ≤ 2 ^ 16) :
+    (hlen : min points.length scalars.length ≤ 2 ^ 16) :
     g1.msm points scalars ⦃ r => JacRepr r (JamCrypto.G1.msm pts ks) ⦄ := by
   have hpl : points.length = pts.size := by
     show points.val.length = _; rw [hpts.length_eq, Array.length_toList]

@@ -13,3 +13,4 @@ import Refines.JamBls12381
 import Refines.JamAuthorization
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
+import Refines.JamRing
