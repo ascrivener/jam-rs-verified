@@ -1000,6 +1000,91 @@ def decode.decode
         let r ← instr.reg_idx i4
         ok (some (instr.Instr.ThreeReg o2 lo hi r))
 
+/-- [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}::clone]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:9-8:14
+    Visibility: public -/
+def exec.Status.Insts.CoreCloneClone.clone
+  (self : exec.Status) : Result exec.Status := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::exec::{impl core::clone::Clone for jam_pvm::exec::Status}]
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:9-8:14 -/
+@[reducible]
+def exec.Status.Insts.CoreCloneClone : core.clone.Clone exec.Status := {
+  clone := exec.Status.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::exec::{impl core::marker::Copy for jam_pvm::exec::Status}]
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:16-8:20 -/
+@[reducible]
+def exec.Status.Insts.CoreMarkerCopy : core.marker.Copy exec.Status := {
+  cloneInst := exec.Status.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::exec::{impl core::marker::StructuralPartialEq for jam_pvm::exec::Status}]
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:22-8:31 -/
+@[reducible]
+def exec.Status.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq exec.Status := {
+}
+
+/-- [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}::eq]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:22-8:31
+    Visibility: public -/
+def exec.Status.Insts.CoreCmpPartialEqStatus.eq
+  (self : exec.Status) (other : exec.Status) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | exec.Status.Cont => ok true
+    | exec.Status.Halt => ok true
+    | exec.Status.Panic => ok true
+    | exec.Status.Oog => ok true
+    | exec.Status.Fault __self_0 =>
+      match other with
+      | exec.Status.Cont => ok true
+      | exec.Status.Halt => ok true
+      | exec.Status.Panic => ok true
+      | exec.Status.Oog => ok true
+      | exec.Status.Fault __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+      | exec.Status.Host _ => ok true
+    | exec.Status.Host __self_0 =>
+      match other with
+      | exec.Status.Cont => ok true
+      | exec.Status.Halt => ok true
+      | exec.Status.Panic => ok true
+      | exec.Status.Oog => ok true
+      | exec.Status.Fault _ => ok true
+      | exec.Status.Host __arg1_0 =>
+        lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
+  else ok false
+
+/-- Trait implementation: [jam_pvm::exec::{impl core::cmp::PartialEq<jam_pvm::exec::Status> for jam_pvm::exec::Status}]
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:22-8:31 -/
+@[reducible]
+def exec.Status.Insts.CoreCmpPartialEqStatus : core.cmp.PartialEq exec.Status
+  exec.Status := {
+  eq := exec.Status.Insts.CoreCmpPartialEqStatus.eq
+}
+
+/-- [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}::assert_fields_are_eq]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:33-8:35
+    Visibility: public -/
+def exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : exec.Status) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [jam_pvm::exec::{impl core::cmp::Eq for jam_pvm::exec::Status}]
+    Source: 'crates/jam-pvm/src/exec.rs', lines 8:33-8:35 -/
+@[reducible]
+def exec.Status.Insts.CoreCmpEq : core.cmp.Eq exec.Status := {
+  partialEqInst := exec.Status.Insts.CoreCmpPartialEqStatus
+  assert_fields_are_eq := exec.Status.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::ArgFormat}::clone]:
     Source: 'crates/jam-pvm/src/instr.rs', lines 10:9-10:14
     Visibility: public -/
@@ -2243,5 +2328,38 @@ def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
   partialEqInst := instr.Instr.Insts.CoreCmpPartialEqInstr
   assert_fields_are_eq := instr.Instr.Insts.CoreCmpEq.assert_fields_are_eq
 }
+
+/-- [jam_pvm::program::{impl core::clone::Clone for jam_pvm::program::Program<'a>}::clone]:
+    Source: 'crates/jam-pvm/src/program.rs', lines 9:9-9:14
+    Visibility: public -/
+def program.Program.Insts.CoreCloneClone.clone
+  (self : program.Program) : Result program.Program := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::program::{impl core::clone::Clone for jam_pvm::program::Program<'a>}]
+    Source: 'crates/jam-pvm/src/program.rs', lines 9:9-9:14 -/
+@[reducible]
+def program.Program.Insts.CoreCloneClone : core.clone.Clone program.Program
+  := {
+  clone := program.Program.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::program::{impl core::marker::Copy for jam_pvm::program::Program<'a>}]
+    Source: 'crates/jam-pvm/src/program.rs', lines 9:16-9:20 -/
+@[reducible]
+def program.Program.Insts.CoreMarkerCopy : core.marker.Copy program.Program
+  := {
+  cloneInst := program.Program.Insts.CoreCloneClone
+}
+
+/-- [jam_pvm::program::{jam_pvm::program::ProgramBuf}::as_program]:
+    Source: 'crates/jam-pvm/src/program.rs', lines 31:4-37:5
+    Visibility: public -/
+def program.ProgramBuf.as_program
+  (self : program.ProgramBuf) : Result program.Program := do
+  let s := alloc.vec.Vec.deref self.code
+  let s1 := alloc.vec.Vec.deref self.mask
+  let s2 := alloc.vec.Vec.deref self.jump_table
+  ok { code := s, mask := s1, jump_table := s2 }
 
 end jam_pvm
