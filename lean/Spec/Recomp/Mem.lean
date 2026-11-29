@@ -308,4 +308,29 @@ theorem isTerminator_of_memRow (P : Program) (i : Nat) {ins : Instr}
     | (simp [Spec.Pvm.isMemRow] at hm; done)
     | (simp only [ho] at hk; cases o <;> simp_all [Spec.Pvm.isMemRow])
 
+/-! ## Loaded values as bit-vectors -/
+
+/-- GP's 𝒳ₙ of an `n`-octet value (`n ∈ {1, 2, 4}`) is `signExtend 64` of its low `8n` bits. -/
+theorem sext_bv (n : Nat) (hn : n = 1 ∨ n = 2 ∨ n = 4) (v : Nat) :
+    (UInt64.ofNat (Num.sext n v)).toBitVec = BitVec.signExtend 64 (BitVec.ofNat (8 * n) v) := by
+  rw [Spec.Pvm.toBitVec_ofNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_signExtend, BitVec.msb_eq_decide, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat]
+  simp only [Num.sext]
+  have h := Nat.mod_lt v (Nat.two_pow_pos (8 * n))
+  rcases hn with rfl | rfl | rfl <;> norm_num at h ⊢ <;>
+    split <;> rename_i hm <;> (try simp only [decide_eq_true_eq, not_le] at hm) <;> omega
+
+/-- An unsigned loaded value as a bit-vector. -/
+theorem ofNat_bv_lt (v : Nat) (h : v < 2 ^ 64) : (UInt64.ofNat v).toBitVec = BitVec.ofNat 64 v :=
+  Spec.Pvm.toBitVec_ofNat v
+
+/-- Signed loads are of 1, 2 or 4 octets. -/
+theorem accOf_signed {ins : Instr} {acc : Acc} (h : accOf ins = some acc) {d : RegIdx}
+    (hk : acc.kind = .load d true) : acc.n = 1 ∨ acc.n = 2 ∨ acc.n = 4 := by
+  unfold accOf at h
+  split at h <;> (try split at h) <;> simp only [Option.some.injEq, reduceCtorEq] at h <;>
+    subst h <;> simp_all
+
 end Spec.Recomp

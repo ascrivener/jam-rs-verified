@@ -1,5 +1,6 @@
 import RecompArm64.Templates.Mem
 import RecompArm64.Templates.Alu
+import RecompArm64.Templates.MemBytes
 
 /-!
 # The memory template's proof (group 2b), part 1: tracking a straight run
@@ -457,5 +458,137 @@ theorem perm_block (acc : Acc) (δ : Nat) (hδ : δ < 2 ^ 18) {L : Layout} {μ :
       obtain ⟨S4, P4, G4, F4⟩ := T3.jump hasm (by simp [hc]) herr (by simpa [hc] using hx4)
       refine ⟨S4, fun q hq => (G4 q).trans (T3.keep q hq), S4.frame, by rw [G4, G3, k13], ?_⟩
       rw [P4, T3.pc, if_neg (by simpa using hb)]
+
+/-! ## Block 4: the native access, then `B end` -/
+
+theorem regsRel_write {s : ArmState} {φ : PVM.Regs} (h : RegsRel target s φ) (p : BitVec 64)
+    (d : PVM.RegIdx) (u : UInt64) :
+    RegsRel target (write_pc p (write_gpr 64 (regMap d) u.toBitVec s)) (φ.set d u) := by
+  intro k
+  show read_gpr 64 (regMap k) _ = _
+  rw [read_gpr_write_pc, read_gpr_write_gpr, Spec.Pvm.regs_get_set]
+  by_cases hk : k = d
+  · subst hk; simp
+  · rw [if_neg (fun e => hk (regMap_injective e)), if_neg hk]; exact h k
+
+theorem imm26_off (k : Nat) (h : k < 2 ^ 24) :
+    BitVec.signExtend 64 (BitVec.ofNat 26 k ++ 0b00#2) = BitVec.ofNat 64 (4 * k) := by
+  rw [BitVec.signExtend_eq_setWidth_of_msb_false]
+  · apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_append, Nat.shiftLeft_eq]; omega
+  · rw [BitVec.msb_eq_decide]; simp [BitVec.toNat_append, Nat.shiftLeft_eq]; omega
+
+/-- The address register plus the region base. -/
+theorem region_addr (L : Layout) (a : Nat) :
+    L.memBase + BitVec.ofNat 64 a = L.memBase + BitVec.ofNat 64 a := rfl
+
+theorem readN_mod (μ : PVM.Memory) (A n : Nat) : μ.readN (A % 2 ^ 32) n = μ.readN A n :=
+  Spec.Pvm.readN_congr μ (by omega) n
+
+theorem writeN_mod (μ : PVM.Memory) (A : Nat) (bs : List UInt8) :
+    μ.writeN (A % 2 ^ 32) bs = μ.writeN A bs := Spec.Pvm.writeN_congr bs μ (by omega)
+
+/-- What one step of the native access leaves. -/
+structure AccessDone (L : Layout) (s s1 : ArmState) (here : BitVec 64) (φ' : PVM.Regs)
+    (μ' : PVM.Memory) : Prop where
+  pc : read_pc s1 = here + 4#64
+  fetch : ∀ x, fetch_inst x s1 = fetch_inst x s
+  err : read_err s1 = read_err s
+  fixed : Fixed target L s1
+  high : ∀ r : BitVec 5, 13 ≤ r.toNat → read_gpr 64 r s1 = read_gpr 64 r s
+  regs : RegsRel target s1 φ'
+  mem : MemRel target L s1 μ'
+  conf : ∀ x, ¬ L.Writable x → read_mem x s1 = read_mem x s
+
+theorem read_mem_write_gpr_pc (s : ArmState) (p : BitVec 64) (d : BitVec 5) (v : BitVec 64)
+    (x : BitVec 64) : read_mem x (write_pc p (write_gpr 64 d v s)) = read_mem x s :=
+  (frame_pc_gpr (s := s) p d v).2.1 x
+
+theorem regsRel_frame {s s' : ArmState} {φ : PVM.Regs}
+    (hk : ∀ k : PVM.RegIdx, read_gpr 64 (regMap k) s' = read_gpr 64 (regMap k) s)
+    (h : RegsRel target s φ) : RegsRel target s' φ := fun k => (hk k).trans (h k)
+
+/-- A store step leaves what `AccessDone` says, with jam-lean's `writeN`. -/
+theorem store_done (L : Layout) (hd : LayoutDisjoint L) {n : Nat}
+    (hn : n = 1 ∨ n = 2 ∨ n = 4 ∨ n = 8) {a : Nat} (ha : a < 2 ^ 32) (han : a + n ≤ 2 ^ 32)
+    {s : ArmState} {here : BitVec 64} (hpc : read_pc s = here) (hfix : Fixed target L s)
+    {φ : PVM.Regs} {μ : PVM.Memory} (hregs : RegsRel target s φ) (hmem : MemRel target L s μ)
+    {t : BitVec 5} (u : UInt64) (ht : read_gpr 64 t s = u.toBitVec) :
+    AccessDone L s (write_pc (here + 4#64) (write_mem_bytes n (L.memBase + BitVec.ofNat 64 a)
+      ((read_gpr 64 t s).setWidth (n * 8)) s)) here φ (μ.writeN a (PVM.Num.encodeLE n u.toNat)) := by
+  have hg : ∀ q, read_gpr 64 q (write_pc (here + 4#64) (write_mem_bytes n (L.memBase +
+      BitVec.ofNat 64 a) ((read_gpr 64 t s).setWidth (n * 8)) s)) = read_gpr 64 q s := fun q => by
+    rw [read_gpr_write_pc]; simp only [read_gpr, r_of_write_mem_bytes]
+  refine ⟨by rw [read_pc_write_pc], fun x => ?_, ?_, fixed_store L hd n a han _ s _ hfix,
+    fun r _ => hg r, regsRel_frame (fun k => hg _) hregs, ?_, fun x hx => ?_⟩
+  · simp only [write_pc, fetch_inst_of_w, fetch_inst_of_write_mem_bytes]
+  · rw [read_err_write_pc]; simp only [read_err, r_of_write_mem_bytes]
+  · have h := memRel_store L hd n s μ a ((read_gpr 64 t s).setWidth (n * 8)) hmem han
+    have hv : ((read_gpr 64 t s).setWidth (n * 8)).toNat = u.toNat % 2 ^ (8 * n) := by
+      rw [ht, BitVec.toNat_setWidth, Nat.mul_comm]; rfl
+    rw [hv, Spec.Pvm.encodeLE_mod] at h
+    exact memRel_frame (Frame.write_pc _ _) h
+  · simp only [write_pc, read_mem_of_w]
+    exact read_mem_store_outside L n a han _ s x (fun h => hx (.inl h))
+
+/-- One step of the native access at B + a, `a = A mod 2^32` on one page. -/
+theorem access_step {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L : Layout}
+    (hd : LayoutDisjoint L) {s : ArmState} {here : BitVec 64} (hpc : read_pc s = here)
+    (hfix : Fixed target L s) {φ : PVM.Regs} {μ : PVM.Memory} (hregs : RegsRel target s φ)
+    (hmem : MemRel target L s μ) (h13 : read_gpr 64 (X 13) s = BitVec.ofNat 64 (acc.addr φ % 2 ^ 32))
+    (hpage : acc.addr φ % 2 ^ 32 % 4096 + acc.n ≤ 4096)
+    (h15 : ∀ v, acc.kind = .storeImm v → read_gpr 64 (X 15) s = v.toBitVec) :
+    AccessDone L s (exec_inst (accessInst acc) s) here (acc.post φ μ).1 (acc.post φ μ).2 := by
+  have hn := accOf_n hacc
+  generalize hA : acc.addr φ % 2 ^ 32 = a at h13 hpage
+  have ha : a < 2 ^ 32 := hA ▸ Nat.mod_lt _ (by decide)
+  have han : a + acc.n ≤ 2 ^ 32 := by omega
+  have hB : read_gpr 64 memBaseReg s + read_gpr 64 (X 13) s = L.memBase + BitVec.ofNat 64 a := by
+    rw [h13]; congr 1; exact hfix.2.2.1
+  have hreadN : μ.readN (acc.addr φ) acc.n = μ.readN a acc.n := by rw [← hA, readN_mod]
+  have hwriteN : ∀ bs, μ.writeN (acc.addr φ) bs = μ.writeN a bs := fun bs => by rw [← hA, writeN_mod]
+  have hload := memRel_load L s μ hmem acc.n a han
+  unfold Acc.post accessInst
+  rcases hk : acc.kind with ⟨d, sg⟩ | src | v
+  · cases sg
+    · -- unsigned load
+      simp only [Bool.false_eq_true, if_false]
+      rw [exec_load acc.n hn s _ _ _ (regMap_ne_31 d) (by decide) (by decide), hB, hpc, hreadN]
+      have hv : (read_mem_bytes acc.n (L.memBase + BitVec.ofNat 64 a) s).setWidth 64 =
+          (UInt64.ofNat (id (PVM.Num.decodeLE (μ.readN a acc.n)))).toBitVec := by
+        rw [Spec.Pvm.toBitVec_ofNat]; simp only [id]; rw [← hload]
+        apply BitVec.eq_of_toNat_eq; simp
+      rw [hv]
+      refine ⟨by rw [read_pc_write_pc], fun x => ?_, ?_, ?_, fun r hr => ?_, regsRel_write hregs _ d _,
+        memRel_frame (frame_pc_gpr _ _ _) hmem, fun x _ => read_mem_write_gpr_pc _ _ _ _ x⟩
+      · exact (frame_pc_gpr _ _ _).1 x
+      · exact (frame_pc_gpr _ _ _).2.2
+      · exact fixed_frame (frame_pc_gpr _ _ _) (fun r h1 _ => by
+          rw [read_gpr_write_pc, read_gpr_write_gpr, if_neg (fun e => regMap_ne_of_ge (k := d) (by omega) e.symm)]) hfix
+      · rw [read_gpr_write_pc, read_gpr_write_gpr, if_neg (fun e => regMap_ne_of_ge (k := d) (by omega) e.symm)]
+    · -- signed load
+      have hs := accOf_signed hacc hk
+      simp only [if_true]
+      rw [exec_loadS acc.n hs s _ _ _ (regMap_ne_31 d) (by decide) (by decide), hB, hpc, hreadN]
+      have hv : (read_mem_bytes acc.n (L.memBase + BitVec.ofNat 64 a) s).signExtend 64 =
+          (UInt64.ofNat (PVM.Num.sext acc.n (PVM.Num.decodeLE (μ.readN a acc.n)))).toBitVec := by
+        rw [sext_bv acc.n hs, ← hload]
+        generalize read_mem_bytes acc.n (L.memBase + BitVec.ofNat 64 a) s = x
+        rcases hs with h | h | h <;> revert x <;> rw [h] <;> intro x <;> simp
+      rw [hv]
+      refine ⟨by rw [read_pc_write_pc], fun x => ?_, ?_, ?_, fun r hr => ?_, regsRel_write hregs _ d _,
+        memRel_frame (frame_pc_gpr _ _ _) hmem, fun x _ => read_mem_write_gpr_pc _ _ _ _ x⟩
+      · exact (frame_pc_gpr _ _ _).1 x
+      · exact (frame_pc_gpr _ _ _).2.2
+      · exact fixed_frame (frame_pc_gpr _ _ _) (fun r h1 _ => by
+          rw [read_gpr_write_pc, read_gpr_write_gpr, if_neg (fun e => regMap_ne_of_ge (k := d) (by omega) e.symm)]) hfix
+      · rw [read_gpr_write_pc, read_gpr_write_gpr, if_neg (fun e => regMap_ne_of_ge (k := d) (by omega) e.symm)]
+  · -- register store
+    dsimp only
+    rw [exec_store acc.n hn s _ _ _ (regMap_ne_31 src) (by decide) (by decide), hB, hpc, hwriteN]
+    exact store_done L hd hn ha han hpc hfix hregs hmem _ (hregs src)
+  · -- immediate store
+    dsimp only
+    rw [exec_store acc.n hn s _ _ _ (by decide) (by decide) (by decide), hB, hpc, hwriteN]
+    exact store_done L hd hn ha han hpc hfix hregs hmem _ (h15 v hk)
 
 end Recomp.Arm64.Mem
