@@ -63,8 +63,10 @@ restates `Srs.parse` with a copy of it, and `parse_alt` proves the two equal by 
   parses (6145 G1, 2 G2 points) and each rejection (too short, truncated G1, truncated G2, a point
   off the curve), domain sizes, interpolation inverts evaluation, the constants are on the curve and
   in the subgroup, a $y \ge r$ key is rejected, the empty root for a short SRS.
-- Differential test (`ring_root`): the generated Lean against the Rust on the first vector (SRS cut to
-  512 points); `DIFFTEST_SCALE=full` all ring-size-255 cases.
+- Differential test: the generated Lean against the Rust on key decoding (`ring_decode`: the Draft 35
+  keys, each with one octet changed, a $y \ge r$ key) and interpolation (`ring_interp`), about 10 s a
+  case. A whole root (`ring_root`) takes over half an hour interpreted, so it runs only nightly
+  (`DIFFTEST_SCALE=full`, the first vector, SRS cut to 512 points).
 - Oracle (`oracle/`): jam-lean's compiled `Ring.Srs.parse` and `Ring.root` on 29 cases, including the
   ring-size-1791 (domain 2048) vectors with a 2048-point SRS, reordered and changed keys, no keys, and
   a broken SRS.

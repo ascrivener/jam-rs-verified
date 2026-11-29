@@ -17,9 +17,10 @@
 //! of about 100 kB), 2048 for ring size 1791 (GP v0.8.1's domain, about 400 kB). Cases: the Draft
 //! 35 ring vectors, the same keys reordered, with one key changed (it then does not decode and
 //! stands for the padding point), no keys, and an SRS with a changed G1 point (it does not parse).
-//! The generated Lean runs interpreted, slowly, so by default only the first vector runs;
-//! `DIFFTEST_SCALE=full` runs the ring-size-255 cases, and `DIFFTEST_SCALE=oracle` (the compiled
-//! oracle) also the ring-size-1791 ones.
+//! The generated Lean runs interpreted, very slowly for a whole root (over half an hour for one
+//! domain-512 root, three 512-point MSMs), so by default no `ring_root` case runs there;
+//! `DIFFTEST_SCALE=full` (the nightly) runs the first vector, and `DIFFTEST_SCALE=oracle` (the
+//! compiled oracle, seconds) runs them all, including the ring-size-1791 ones.
 
 use std::io::{self, Write};
 
@@ -96,8 +97,11 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     decode_case(w, &big)?;
     interp_case(w, rng, 8)?;
     interp_case(w, rng, 4)?;
+    if !full {
+        return Ok(());
+    }
     for (idx, (rs, keys)) in vs.iter().enumerate() {
-        if !full && idx > 0 {
+        if !oracle && idx > 0 {
             break;
         }
         let srs_bytes = match *rs {
@@ -106,7 +110,7 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
             _ => continue,
         };
         case(w, srs_bytes, *rs, keys)?;
-        if full {
+        if oracle {
             let mut rev = keys.clone();
             rev.reverse();
             case(w, srs_bytes, *rs, &rev)?;
@@ -116,7 +120,7 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
             case(w, srs_bytes, *rs, &bad)?;
         }
     }
-    if full {
+    if oracle {
         case(w, &s, 255, &[])?;
         let mut broken = s.clone();
         broken[8 + 95] ^= 1;
