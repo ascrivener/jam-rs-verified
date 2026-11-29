@@ -11,10 +11,11 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
   at a pinned nightly.
   - `Generated/<Crate>/`: Aeneas output. Committed, never hand-edited. `scripts/extract.sh`
     post-processes it automatically and deterministically: calls into a workspace dependency import
-    the dependency's Generated Lean (`*External.lean`), and the dependency types Aeneas re-declares
-    are deleted by `scripts/strip-dep-types.py`. Each deleted copy must be textually identical,
-    modulo the namespace prefix, to the dependency's declaration, or extraction fails. The crate
-    then imports the dependency's Types.
+    the dependency's Generated Lean (`*External.lean`), and the dependency types, traits and trait
+    impls Aeneas re-declares are deleted by `scripts/strip-dep-types.py`. Each deleted copy must be
+    textually identical, modulo the namespace prefix, to the dependency's declaration, or extraction
+    fails. The crate then imports the dependency's Types, and references to a deleted impl are
+    qualified with the dependency's namespace.
   - `Spec/<Crate>.lean`: characterisation lemmas about jam-lean's functions (e.g. `fixed_succ`).
   - `Bridge/`: lemmas relating Aeneas types to jam-lean's (U8 ↔ UInt8, Vec ↔ List, U64 ↔ Nat).
   - `Refines/<Crate>.lean`: theorems that each Rust function's translation equals jam-lean's
