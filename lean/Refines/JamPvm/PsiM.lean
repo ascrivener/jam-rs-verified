@@ -108,7 +108,7 @@ abbrev psiMOf {H : Type} (f : PVM.HostFn H) (b : Slice U8) (i : Usize) (gas : U6
     (x : H) : Nat × PVM.InvOutput × H :=
   PVM.psiM (byteArray b) i.val (UInt64.ofNat gas.val) (byteArray a) f x
 
-/-- P3: $\Psi_M$ (GP v0.8.1 §A.8). For a Rust handler `inst` that refines a jam-lean handler `f` (`hhost`)
+/-- $\Psi_M$ (GP v0.8.1 §A.8). For a Rust handler `inst` that refines a jam-lean handler `f` (`hhost`)
     which never returns more gas than it was given (`hf`), `psi_m` returns without panicking, so it
     terminates, and its gas used, output and final handler state are jam-lean's `psiM`. The only
     other hypothesis is `h64`. -/

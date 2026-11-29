@@ -51,6 +51,8 @@ pub fn psi_m<H: Host>(b: &[u8], i: usize, gas: u64, a: &[u8], host: &mut H) -> (
         None => return (0, InvOutput::Panic),
     };
     let (s, _pc, g, _ch) = psi_h(&p, i, gas, &mut regs, &mut mem, host);
+    // u = ϱ − ϱ′. The `else` branch is dead when the handler never adds gas (`hf`), but keeps the
+    // result equal to jam-lean's truncating `Nat` subtraction for any handler.
     let u = if gas >= g { gas - g } else { 0 };
     match s {
         Status::Oog => (u, InvOutput::Oog),

@@ -4,7 +4,8 @@
 
 use crate::blob::{parse, v_blob};
 use crate::control::next;
-use crate::exec::{psi, run, Status};
+use crate::exec::{psi, run, set, Status};
+use crate::instr::Reg;
 use crate::memory::Memory;
 use crate::program::{Program, Regs};
 
@@ -117,6 +118,25 @@ impl Host for PanicHost {
     }
 }
 
+/// A handler that changes everything a handler may change: it charges 10 gas (saturating at 0),
+/// sets $\varphi_7 := h$, writes octet 1 at address 0, counts its calls in its context, and continues.
+/// The witness that the theorem's handler hypotheses admit a handler touching gas, registers, memory
+/// and context (`Refines.JamPvm.counting_host_refines`, which needs `h64` because the write does).
+pub struct CountingHost {
+    /// Number of host calls so far (wrapping).
+    pub calls: u64,
+}
+
+impl Host for CountingHost {
+    fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut Memory) -> (HostStatus, u64) {
+        let g = if gas >= 10 { gas - 10 } else { 0 };
+        *regs = set(*regs, Reg::R7, h);
+        mem.write(0, 1);
+        self.calls = self.calls.wrapping_add(1);
+        (HostStatus::Cont, g)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,6 +208,25 @@ mod tests {
         let (s, pc, _, _) = psi_h(&BLOB, 0, 1000, &mut regs, &mut mem, &mut OutOfGas);
         assert!(matches!(s, Status::Oog));
         assert_eq!(pc, 0);
+    }
+
+    /// `CountingHost` charges 10 gas (0 below 10), sets φ7 := h, writes octet 1 at 0 and counts.
+    #[test]
+    fn counting_host_changes_gas_regs_mem_and_context() {
+        let mut regs = [0u64; 13];
+        let mut mem = Memory::empty();
+        let mut host = CountingHost { calls: u64::MAX };
+        assert!(matches!(host.call(9, 25, &mut regs, &mut mem), (HostStatus::Cont, 15)));
+        assert_eq!((regs[7], mem.read(0), host.calls), (9, 1, 0));
+        assert!(matches!(host.call(3, 10, &mut regs, &mut mem), (HostStatus::Cont, 0)));
+        assert!(matches!(host.call(3, 9, &mut regs, &mut mem), (HostStatus::Cont, 0)));
+        assert_eq!((regs[7], host.calls), (3, 2));
+        let mut regs = [0u64; 13];
+        let mut mem = Memory::empty();
+        let mut host = CountingHost { calls: 0 };
+        let (s, pc, g, _) = psi_h(&BLOB, 0, 1000, &mut regs, &mut mem, &mut host);
+        assert!(matches!(s, Status::Panic));
+        assert_eq!((pc, g, regs[7], host.calls, mem.read(0)), (0, 1000 - cost() - 10, 5, 1, 1));
     }
 
     /// No host call: Ψ_H is Ψ (out of gas before the block).
