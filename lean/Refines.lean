@@ -4,6 +4,8 @@ import Refines.JamPvm
 import Refines.JamRecompArm64
 import Refines.JamTrie
 import Refines.JamCollections
+import Refines.JamCryptoField
+import Bridge.Sha512
 import Refines.JamAuthorization
 import Refines.JamStatistics
 import Refines.JamRecompArm64

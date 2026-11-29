@@ -23,6 +23,7 @@
 mod authorization;
 mod codec;
 mod collections;
+mod crypto_field;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -127,6 +128,7 @@ fn main() -> io::Result<()> {
     trie::cases(&mut w, &mut rng, n)?;
     collections::cases(&mut w, &mut rng, n)?;
     pvm_memory::cases(&mut w, &mut rng, n)?;
+    crypto_field::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
     statistics::cases(&mut w, &mut rng, n)?;
     w.flush()

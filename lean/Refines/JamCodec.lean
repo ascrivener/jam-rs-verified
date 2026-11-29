@@ -983,4 +983,245 @@ theorem hashDict_as_slice_spec (d : HashDict)
   simp only [WP.spec_ok, alloc.vec.Vec.deref, Bridge.hashDict]
   simpa using (Spec.toList_ofList_of_sorted_keys _ hkeys).symm
 
+/-! ## Guarantees, assurances and availability assignments -/
+
+/-- Appending a 64-octet signature: $\mathcal{E}(s) = s$. -/
+theorem encode_signature_spec (sg : Std.Array U8 64#usize) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + 64 ≤ Usize.max) :
+    encode_signature sg out ⦃ out' => bytes out' = bytes out ++ JAM.Codec.blob (ablob sg) ⦄ := by
+  unfold encode_signature
+  step*
+  simp [out'_post, s1_post, Spec.Codec.blob_eq, Array.to_slice]
+
+theorem blob_ablob64_length (h : Std.Array U8 64#usize) : (JAM.Codec.blob (ablob h)).length = 64 := by
+  simp [Spec.Codec.blob_eq]
+
+/-- The value of octet `k` of $\mathcal{E}$(bits), from bit `i` on with accumulator `a`. -/
+def bitsAcc (bs : List Bool) (k : Nat) (i n a : Nat) : Nat :=
+  (List.range' i n).foldl (fun acc j => acc + (if bs.getD (8 * k + j) false then 2 ^ j else 0)) a
+
+theorem bitsAcc_lt (bs : List Bool) (k i n a : Nat) (ha : a < 2 ^ i) :
+    bitsAcc bs k i n a < 2 ^ (i + n) := by
+  induction n generalizing i a with
+  | zero => simpa [bitsAcc] using ha
+  | succ n ih =>
+    simp only [bitsAcc, List.range'_succ, List.foldl_cons] at ih ⊢
+    have : a + (if bs.getD (8 * k + i) false then 2 ^ i else 0) < 2 ^ (i + 1) := by
+      split <;> rw [pow_succ] <;> omega
+    have := ih (i + 1) _ this
+    rwa [show i + 1 + n = i + (n + 1) by omega] at this
+
+theorem bits_octet_loop_spec (bs : Slice Bool) (K : Nat) (base rem : Usize) (acc w : U8) (i : Usize)
+    (hb : base.val = 8 * K) (hbl : base.val ≤ bs.length) (hr : rem.val = bs.length - base.val)
+    (hi : i.val ≤ 8) (ha : acc.val < 2 ^ i.val) (hw : i.val < 8 → w.val = 2 ^ i.val) :
+    bits_octet_loop bs base rem acc w i ⦃ r => r.val = bitsAcc bs.val K i.val (8 - i.val) acc.val ⦄ := by
+  unfold bits_octet_loop
+  split
+  · have hi8 : i.val < 8 := by scalar_tac
+    have hw' := hw hi8
+    have hacc1 : (if i < rem then do
+          let i1 ← base + i
+          let b ← Slice.index_usize bs i1
+          if b then acc + w else ok acc
+        else ok acc) ⦃ a1 =>
+        a1.val = acc.val + (if bs.val.getD (8 * K + i.val) false then 2 ^ i.val else 0) ⦄ := by
+      split
+      · rename_i hlt
+        step as ⟨j, hj⟩
+        have hjv : j.val = 8 * K + i.val := by rw [hj, hb]
+        have hlt' : j.val < bs.val.length := by scalar_tac
+        step as ⟨b, hb2⟩
+        have hg : bs.val.getD (8 * K + i.val) false = b := by
+          rw [← hjv, List.getD_eq_getElem _ _ hlt', hb2]
+        rw [hg]
+        split
+        · rename_i hbt
+          have hsum : acc.val + w.val < 256 := by
+            rw [hw']; have : 2 ^ i.val + 2 ^ i.val ≤ 256 := by
+              have : 2 ^ i.val ≤ 2 ^ 7 := Nat.pow_le_pow_right (by norm_num) (by omega)
+              omega
+            omega
+          step as ⟨a1, ha1⟩
+          simp [hbt, ha1, hw']
+        · rename_i hbt
+          simp [hbt]
+      · rename_i hge
+        have hge' : bs.val.length ≤ 8 * K + i.val := by scalar_tac
+        have hg : bs.val.getD (8 * K + i.val) false = false := List.getD_eq_default _ _ hge'
+        simp only [WP.spec_ok]; rw [hg]; simp
+    apply Aeneas.Std.WP.spec_bind hacc1
+    intro a1 ha1
+    have hw1 : (if i < 7#usize then w * 2#u8 else ok w) ⦃ w1 =>
+        i.val + 1 < 8 → w1.val = 2 ^ (i.val + 1) ⦄ := by
+      split
+      · rename_i h7
+        have : w.val * 2 < 256 := by
+          rw [hw']; have : 2 ^ i.val ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by scalar_tac)
+          omega
+        step as ⟨w1, hw1⟩
+        rw [hw1, hw', pow_succ]
+      · rename_i h7
+        simp only [WP.spec_ok]; intro h; exfalso; scalar_tac
+    apply Aeneas.Std.WP.spec_bind hw1
+    intro w1 hw1v
+    step as ⟨i3, hi3⟩
+    have ha1lt : a1.val < 2 ^ (i.val + 1) := by
+      rw [ha1, pow_succ]; split <;> omega
+    step with bits_octet_loop_spec bs K base rem a1 w1 i3 hb hbl hr (by scalar_tac)
+      (by rw [hi3]; exact ha1lt) (by rw [hi3]; exact hw1v) as ⟨r, hr2⟩
+    rw [hr2, hi3, ha1]
+    have hn : 8 - i.val = (8 - (i.val + 1)) + 1 := by omega
+    rw [hn]
+    simp only [bitsAcc, List.range'_succ, List.foldl_cons]
+  · have : 8 - i.val = 0 := by scalar_tac
+    simp [this, bitsAcc]
+termination_by 8 - i.val
+decreasing_by scalar_decr_tac
+
+/-- The value of octet `k` of $\mathcal{E}$(bits) (jam-lean `Codec.bits`). -/
+def octetVal (bs : List Bool) (k : Nat) : Nat :=
+  (List.range 8).foldl (fun acc i => acc + (if bs.getD (8 * k + i) false then 2 ^ i else 0)) 0
+
+theorem octetVal_lt (bs : List Bool) (k : Nat) : octetVal bs k < 256 := by
+  have := bitsAcc_lt bs k 0 8 0 (by norm_num)
+  simpa [bitsAcc, octetVal, List.range_eq_range'] using this
+
+theorem bits_octet_spec (bs : Slice Bool) (k : Usize) (hk : 8 * k.val ≤ bs.length) :
+    bits_octet bs k ⦃ r => r.val = octetVal bs.val k.val ⦄ := by
+  unfold bits_octet
+  step as ⟨base, hbase⟩
+  step as ⟨rem, hrem⟩
+  step with bits_octet_loop_spec bs k.val base rem 0#u8 1#u8 0#usize hbase (by scalar_tac)
+    (by rw [hrem]; simp) (by simp) (by simp) (by simp) as ⟨r, hr⟩
+  rw [hr]; simp [bitsAcc, octetVal, List.range_eq_range']
+
+theorem encode_bits_loop_spec (bs : Slice Bool) (out : alloc.vec.Vec U8) (n k : Usize)
+    (hn : n.val = (bs.length + 7) / 8) (hk : k.val ≤ n.val)
+    (hlen : out.val.length + (n.val - k.val) ≤ Usize.max) :
+    encode_bits_loop bs out n k ⦃ out' => bytes out' = bytes out ++
+      (List.range' k.val (n.val - k.val)).map fun j => UInt8.ofNat (octetVal bs.val j) ⦄ := by
+  unfold encode_bits_loop
+  split
+  · have hkn : k.val < n.val := by scalar_tac
+    step with bits_octet_spec bs k (by scalar_tac) as ⟨o, ho⟩
+    step as ⟨out1, hout1⟩
+    step as ⟨k1, hk1⟩
+    step with encode_bits_loop_spec bs out1 n k1 hn (by scalar_tac)
+      (by rw [hout1]; simp; scalar_tac) as ⟨out2, hout2⟩
+    rw [hout2, show n.val - k.val = (n.val - k1.val) + 1 by scalar_tac, List.range'_succ]
+    simp [bytes_def, hout1, ho, hk1]
+  · have : n.val - k.val = 0 := by scalar_tac
+    simp [this]
+termination_by n.val - k.val
+decreasing_by scalar_decr_tac
+
+/-- $\mathcal{E}$ of a bit sequence: `encode_bits` appends jam-lean's `Codec.bits`. -/
+theorem encode_bits_spec (bs : Slice Bool) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.bits bs.val).length ≤ Usize.max) :
+    encode_bits bs out ⦃ out' => bytes out' = bytes out ++ JAM.Codec.bits bs.val ⦄ := by
+  rw [Spec.Codec.bits_eq] at hlen ⊢
+  simp only [List.length_map, List.length_range] at hlen
+  unfold encode_bits
+  step as ⟨i1, hi1⟩
+  step as ⟨i3, hi3⟩
+  simp only [Slice.len_val] at hi1 hi3
+  have hi4 : (if i3 = 0#usize then ok 0#usize else ok 1#usize) ⦃ i4 =>
+      i4.val = if bs.length % 8 = 0 then 0 else 1 ⦄ := by
+    split
+    · rename_i h; have : i3.val = 0 := by rw [h]; rfl
+      have h0 : bs.length % 8 = 0 := by omega
+      simp only [WP.spec_ok, h0, ↓reduceIte]; rfl
+    · rename_i h; have : i3.val ≠ 0 := fun e => h (UScalar.eq_of_val_eq (by simpa using e))
+      have h0 : bs.length % 8 ≠ 0 := by omega
+      simp only [WP.spec_ok, h0, ↓reduceIte]; rfl
+  apply Aeneas.Std.WP.spec_bind hi4
+  intro i4 hi4v
+  have hnv : i1.val + i4.val = (bs.length + 7) / 8 := by
+    rw [hi1, hi4v]; split <;> omega
+  step as ⟨n, hn⟩
+  step with encode_bits_loop_spec bs out n 0#usize (by rw [hn, hnv]) (by simp)
+    (by simp; rw [hn, hnv]; simpa using hlen) as ⟨out', h⟩
+  rw [h, hn, hnv]
+  simp [octetVal, List.range_eq_range']
+
+/-- The `Credential` instance of `Encode`: $\mathcal{E}_2(v) \frown s$. -/
+theorem credential_encode_refines :
+    EncodeRefines Credential.Insts.Jam_codecEncode
+      (fun c => JAM.Codec.fixed 2 (credential c).1 ++ JAM.Codec.blob (credential c).2) := by
+  intro c out hlen
+  simp only [Credential.Insts.Jam_codecEncode, Credential.Insts.Jam_codecEncode.encode, credential,
+    List.length_append, Spec.Codec.length_fixed, blob_ablob64_length] at hlen ⊢
+  step as ⟨i, hi⟩
+  have hiv : i.val = c.validator.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out1, h1⟩
+  have l1 := bytes_length_of h1; rw [Spec.Codec.length_fixed] at l1
+  step with encode_signature_spec as ⟨out2, h2⟩
+  rw [h2, h1, hiv, List.append_assoc]
+
+/-- The `Guarantee` instance of `Encode` refines jam-lean's `Guarantee.encode`, for a report with
+    the order invariants (`Bridge.ReportSorted`, established by the `HashSet`/`HashDict`
+    constructors). -/
+theorem guarantee_encode_refines (g : Guarantee) (hs : ReportSorted g.report)
+    (out : alloc.vec.Vec U8) (hlen : out.val.length + (guarantee g).encode.length ≤ Usize.max) :
+    Guarantee.Insts.Jam_codecEncode.encode g out ⦃ out' => bytes out' = bytes out ++ (guarantee g).encode ⦄ := by
+  unfold Guarantee.Insts.Jam_codecEncode.encode
+  have hcred : JAM.encodeCredential (g.credential.val.map credential) =
+      JAM.Codec.varSeq (fun c => JAM.Codec.fixed 2 (credential c).1 ++ JAM.Codec.blob (credential c).2)
+        g.credential.val := by
+    rw [Spec.Codec.encodeCredential_eq, Spec.Codec.varSeq_map_comp]
+  simp only [guarantee, Spec.Codec.guarantee_eq, hcred, List.length_append,
+    Spec.Codec.length_fixed] at hlen ⊢
+  have h1 := workReport_encode_refines g.report hs.1 hs.2 out (by omega)
+  step with h1 as ⟨out1, h1p⟩
+  have l1 := bytes_length_of h1p
+  step as ⟨i, hi⟩
+  have hiv : i.val = g.slot.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  have l2 := bytes_length_of h2; rw [Spec.Codec.length_fixed] at l2
+  have hd : (alloc.vec.Vec.deref g.credential).val = g.credential.val := by simp [alloc.vec.Vec.deref]
+  have h3 := encode_var_seq_spec_fit _ _ credential_encode_refines (alloc.vec.Vec.deref g.credential)
+    out2 (by rw [hd]; omega)
+  step with h3 as ⟨out3, h3p⟩
+  rw [h3p, h2, h1p, hiv, hd]
+  simp only [List.append_assoc]
+
+/-- The `Assurance` instance of `Encode`: $f \frown \mathcal{E}_2(v) \frown s$, the element encoding of
+    jam-lean's `encodeAssurances`. -/
+theorem assurance_encode_refines :
+    EncodeRefines Assurance.Insts.Jam_codecEncode
+      (fun a => JAM.Codec.bits (assurance a).bitfield ++ JAM.Codec.fixed 2 (assurance a).assurer ++
+        JAM.Codec.blob (assurance a).signature) := by
+  intro a out hlen
+  simp only [Assurance.Insts.Jam_codecEncode, Assurance.Insts.Jam_codecEncode.encode, assurance,
+    List.length_append, Spec.Codec.length_fixed, blob_ablob64_length] at hlen ⊢
+  have hd : (alloc.vec.Vec.deref a.bitfield).val = a.bitfield.val := by simp [alloc.vec.Vec.deref]
+  have h1 := encode_bits_spec (alloc.vec.Vec.deref a.bitfield) out (by rw [hd]; omega)
+  step with h1 as ⟨out1, h1p⟩
+  have l1 := bytes_length_of h1p
+  step as ⟨i, hi⟩
+  have hiv : i.val = a.assurer.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  have l2 := bytes_length_of h2; rw [Spec.Codec.length_fixed] at l2
+  step with encode_signature_spec as ⟨out3, h3⟩
+  rw [h3, h2, h1p, hiv, hd]
+  simp only [List.append_assoc]
+
+/-- The `AvailAssignment` instance of `Encode`: $\mathcal{E}(g) \frown \mathcal{E}_4(t)$, an entry of
+    $\rho$'s serialization in jam-lean (`JAM/State.lean`). -/
+theorem availAssignment_encode_refines (a : AvailAssignment) (hs : ReportSorted a.guarantee.report)
+    (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + ((availAssignment a).guarantee.encode ++
+      JAM.Codec.fixed 4 (availAssignment a).time).length ≤ Usize.max) :
+    AvailAssignment.Insts.Jam_codecEncode.encode a out ⦃ out' => bytes out' = bytes out ++
+      ((availAssignment a).guarantee.encode ++ JAM.Codec.fixed 4 (availAssignment a).time) ⦄ := by
+  unfold AvailAssignment.Insts.Jam_codecEncode.encode
+  simp only [availAssignment, List.length_append, Spec.Codec.length_fixed] at hlen ⊢
+  have h1 := guarantee_encode_refines a.guarantee hs out (by omega)
+  step with h1 as ⟨out1, h1p⟩
+  have l1 := bytes_length_of h1p
+  step as ⟨i, hi⟩
+  have hiv : i.val = a.time.val := by rw [hi]; exact cast_u64_val _ (by decide)
+  step with encode_fixed_spec as ⟨out2, h2⟩
+  rw [h2, h1p, hiv, List.append_assoc]
+
 end Refines.JamCodec
