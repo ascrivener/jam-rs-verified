@@ -341,7 +341,9 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - **`Called` gains `readWord (ctxWord 18) = L.entry ϱ̃ ı`**: the host loop writes the entry address
     into context word 18 (from the entry tables, the panic stub beyond them, as `place` computes it),
     so the entry stub needs no table lookup. Word 19 stays unused.
-  - **`ChargeTemplateOK` gains `L.InCode (L.entryL i)`**, which the core discharges from `CtxFor`.
+  - **`ChargeTemplateOK` gains `L.InCode (L.entryL i)`**, which the core discharges from `CtxFor`,
+    and **`L.InCode (L.entryC i)`** (C1', requested by 2d), which `LayoutSpec` states for every
+    valid i: charge sequences sit at 4-aligned code offsets.
   - The compiler can promise the second because templates are laid out contiguously:
     `[stubs][L_0 L_1 …][C_0 C_1 …]`, with each charge sequence `C_i` ending in a branch to its
     template. For a valid blob, a non-terminator's next index is always a valid start: 𝔳_blob's
@@ -350,7 +352,8 @@ def core_obligations_of_backend (B : Backend) (p) : Prop :=
   - the stubs are placed, at a 4-aligned code address;
   - every index where deblob fails has both entries at the panic stub;
   - every valid i has `B.emitInstr c` (with `CtxFor`) at `entryL i`, and
-    `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i`, with that cost < 2^64
+    `B.emitCharge L i (P.blockCost (P.blockStartOf i))` at `entryC i` (a 4-aligned code
+    address), with that cost < 2^64
     (which `ChargeTemplateOK` needs; the compiler gets it from `block_cost_spec`'s `U64` result),
     and i < 2^32;
   - the djump table is as in §2.6;

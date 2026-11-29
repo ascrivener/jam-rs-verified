@@ -520,6 +520,7 @@ theorem Compiled.valid_index (h : Compiled p prog lay near m b) {i : Nat}
     (place (moduleOf m) b).CodeHas ((place (moduleOf m) b).entryC i)
       (arm64Backend.emitCharge (place (moduleOf m) b) i
         ((programOf prog).blockCost ((programOf prog).blockStartOf i))) ∧
+    (place (moduleOf m) b).InCode ((place (moduleOf m) b).entryC i) ∧
     (programOf prog).blockCost ((programOf prog).blockStartOf i) < 2 ^ 64 ∧ i < 2 ^ 32 := by
   have hU := h.hlay.hU
   have hn := h.hlay.hn
@@ -637,7 +638,8 @@ theorem Compiled.valid_index (h : Compiled p prog lay near m b) {i : Nat}
       bytesOf (CB prog lay near stubsR i) := by
     show bytesOf (okOr (templates.emit_charge _ _) emptyVec) = _
     rw [hcostEq, hcc, hemc, okOr_ok, hCB]
-  refine ⟨⟨c, ?_, ?_, ?_⟩, ?_, hcost64, by omega⟩
+  refine ⟨⟨c, ?_, ?_, ?_⟩, ?_, by rw [hCi]; exact h.inCode_off hCi' (offC_dvd _ TT_dvd _), hcost64,
+    by omega⟩
   · -- CtxFor
     subst hc
     refine ⟨rfl, rfl, decode_of_rins hr, rfl, rfl, ?_, ?_, ?_, h.djumpFor⟩

@@ -166,7 +166,7 @@ def ChargeTemplateOK (B : Backend) : Prop :=
   ∀ (L : Layout) (i cost : Nat), cost < 2 ^ 64 →
     L.CodeHas (L.entryC i) (B.emitCharge L i cost) → L.CodeHas (B.stubBase L) (B.stubs L) →
     ExitOutsideCode L → LayoutDisjoint L → L.InCode (B.stubBase L) → i < 2 ^ 32 →
-    L.InCode (L.entryL i) →
+    L.InCode (L.entryL i) → L.InCode (L.entryC i) →
     ∀ s gas φ μ, T.isa.CodeAt s (L.entryC i) (B.emitCharge L i cost) → StubsAt T L B s →
       AtPvm T L s i gas false φ μ →
       ∃ n, 0 < n ∧ Segment T L s n ∧
@@ -193,7 +193,7 @@ def StubsOK (B : Backend) : Prop :=
 * the stubs are at `stubBase`, a 4-aligned code address, and the entry stub is `callAddr`;
 * an index where deblob fails has both entries at the panic stub;
 * a valid index `i` has the backend's template for its context at `entryL i`, and the charge
-  sequence for ϱ^Δ(𝔏(i)) at `entryC i`, with ϱ^Δ(𝔏(i)) < 2^64 (from `block_cost_spec`'s `U64`)
+  sequence for ϱ^Δ(𝔏(i)) at `entryC i` (a 4-aligned code address), with ϱ^Δ(𝔏(i)) < 2^64 (from `block_cost_spec`'s `U64`)
   and i < 2^32 (|𝐜| ≤ 2^25 for a blob that parses);
 * the djump table has |𝐣| entries; entry k is `entryC 𝐣_k` if 𝐣_k ∈ ϖ, else the panic stub;
 * entries of distinct valid indices, and the two entries of one index, are distinct
@@ -209,7 +209,7 @@ def LayoutSpec (B : Backend) (p : ByteArray) : Prop :=
     (∃ c, CtxFor L (B.panicStub L) P i c ∧ L.CodeHas (L.entryL i) (B.emitInstr c) ∧
       (c.term = false → c.contAddr = L.entryL i + BitVec.ofNat 64 (B.emitInstr c).length)) ∧
     L.CodeHas (L.entryC i) (B.emitCharge L i (P.blockCost (P.blockStartOf i))) ∧
-    P.blockCost (P.blockStartOf i) < 2 ^ 64 ∧ i < 2 ^ 32) ∧
+    L.InCode (L.entryC i) ∧ P.blockCost (P.blockStartOf i) < 2 ^ 64 ∧ i < 2 ^ 32) ∧
   (∀ P, Blob.parse? p = some P → P.vBlob = true →
     L.djumpTable.length = P.jumpTable.size ∧
     ∀ k (h : k < L.djumpTable.length),
