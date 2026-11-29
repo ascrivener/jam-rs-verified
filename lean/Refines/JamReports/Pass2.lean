@@ -253,11 +253,6 @@ theorem code_hashes_ok_loop_spec (delta : jam_collections.SortedMap U32 jam_acco
 termination_by ds.length - j.val
 decreasing_by scalar_decr_tac
 
-/-- What the transition assumes of the input's collections: their order invariants (established by
-    jam-collections' checked constructors and the decoder). -/
-def InputInv (i : ReportsInput) : Prop :=
-  SetInv octets32 i.offenders ∧ SetInv octets32 i.known ∧ ∀ y ∈ i.recent.val, MapInv octets32 y.reported
-
 @[simp] theorem cast_u64_u32' (x : U32) : (UScalar.cast .U64 x).val = x.val := cast_u64_u32 x
 
 theorem second_pass_loop_spec {A : Type} (ainst : LookupAnchor A) (g : JAM.RefineContext → Bool)
