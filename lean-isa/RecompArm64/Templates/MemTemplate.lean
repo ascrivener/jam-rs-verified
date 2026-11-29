@@ -202,7 +202,65 @@ theorem slow_tail {ins : PVM.Instr} {acc : Acc} (hacc : accOf ins = some acc) {L
   unfold MemPost
   rw [accessExc_mod]
   rcases he : accessExc μ acc.w (acc.addr φ % 2 ^ 32) acc.n with _ | e <;> rw [he] at hres
-  · sorry
+  · obtain ⟨p4, fix4, fetch4, regs4, high4, memres⟩ := hres
+    set s4 := target.isa.run m s3 with hs4
+    set ret := callAt base acc + BitVec.ofNat 64 (4 * mC) with hret
+    have hretE : ret = h0 + BitVec.ofNat 64 (4 * (2 + (argCode acc).length + mC)) := by
+      rw [hret, hcallAt, add4]
+    have hasmF : AsmAt s4 ret (fixCode acc) := by
+      have := AsmAt.sub hasm (pre := [movz (X 14) 0 (chunk (BitVec.ofNat 64 i) 0),
+        movk (X 14) 1 (chunk (BitVec.ofNat 64 i) 1)] ++ argCode acc ++
+          callCode near (callAt base acc) (E acc.n acc.w)) (ys := fixCode acc) (post := [])
+        (by simp [slowCode, List.append_assoc])
+      have h' := AsmAt.of_fetch (fun x => (fetch4 x).trans (hF3.1 x)) this
+      simp only [List.length_append, List.length_cons, List.length_nil] at h'
+      rw [hretE]; convert h' using 2
+    have herr4 : read_err s4 = StateError.None := fix4.2.2.2.2.2.2
+    have h15f : ∀ d sg, acc.kind = .load d sg →
+        read_gpr 64 (X 15) s4 = BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN (acc.addr φ) acc.n)) := by
+      intro d sg hk
+      have hw : acc.w = false := by simp [Acc.w, hk]
+      rw [hw] at memres
+      simp only [Bool.false_eq_true, if_false] at memres
+      rw [memres.2, readN_mod]
+    obtain ⟨S5, P5, H5, R5⟩ := fix_block hacc p4 herr4 hasmF regs4 h15f
+    set mF := (fixCode acc).length with hmF
+    refine ⟨(2 + (argCode acc).length) + mC + m + mF, by omega, ?_, ?_⟩
+    · refine (segA.trans (hrunA ▸ seg3)).trans ?_
+      rw [Isa.run_add, hrunA]
+      refine seg_straight S5 fun k hk => ?_
+      rw [hretE, hh0, add4, add4]
+      exact hexit _ (by
+        have := callCode_length near (callAt base acc) (E acc.n acc.w)
+        unfold slowLen; omega)
+    · rw [Isa.run_add, Isa.run_add, hrunA]
+      have hF5 := S5.frame
+      refine ⟨fixed_frame hF5 (fun r h1 h2 => H5 r (by omega)) fix4, ?_, ?_, R5, ?_⟩
+      · show read_pc _ = L.entry true (P.next i)
+        rw [P5, hretE, hh0, add4, add4, Layout.entry, if_pos rfl, ← hend]
+        congr 2
+        have := callCode_length near (callAt base acc) (E acc.n acc.w)
+        unfold slowLen; omega
+      · show read_gpr 64 gasReg _ = _
+        rw [H5 _ (by decide), high4 _ (by decide) (by decide)]; exact hgas3
+      · have hpost := memres
+        unfold Acc.post
+        rcases hk : acc.kind with ⟨d, sg⟩ | src | v
+        · have hw : acc.w = false := by simp [Acc.w, hk]
+          rw [hw] at hpost; simp only [Bool.false_eq_true, if_false] at hpost
+          exact memRel_frame hF5 hpost.1
+        · have hw : acc.w = true := by simp [Acc.w, hk]
+          rw [hw] at hpost; simp only [if_true] at hpost
+          dsimp only
+          rw [← writeN_mod]
+          simp only [storeVal, hk] at hpost
+          exact memRel_frame hF5 hpost
+        · have hw : acc.w = true := by simp [Acc.w, hk]
+          rw [hw] at hpost; simp only [if_true] at hpost
+          dsimp only
+          rw [← writeN_mod]
+          simp only [storeVal, hk] at hpost
+          exact memRel_frame hF5 hpost
   · -- an exception: at the exit
     refine ⟨(2 + (argCode acc).length) + mC + m, by omega, segA.trans (hrunA ▸ seg3), ?_⟩
     rw [Isa.run_add, hrunA]; exact hres
