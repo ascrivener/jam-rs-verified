@@ -231,6 +231,11 @@ theorem take_ins_take (n : Nat) (a : Ticket) (l : List Ticket) :
 
 /-! ## The helpers -/
 
+theorem outsideIn_eq_filterMap {α : Type} (s : List α) : outsideIn s =
+    (List.range s.length).filterMap fun i => if i % 2 = 0 then s[i / 2]? else s[s.length - 1 - i / 2]? := rfl
+
+theorem length_outsideIn' {α : Type} (s : List α) : (outsideIn s).length = s.length := length_outsideIn s
+
 theorem offendersFilter_eq (o : List (List UInt8)) (k : List ValidatorKey) :
     offendersFilter o k = k.map fun v => if o.contains v.ed then ValidatorKey.null else v := rfl
 
