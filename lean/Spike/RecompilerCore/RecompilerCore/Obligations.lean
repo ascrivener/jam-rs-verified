@@ -126,10 +126,12 @@ def CtxFor (panicStub : BitVec 64) (P : Program) (i : Nat) (c : Ctx) : Prop :=
   L.InCode (L.entryL i) ∧ (c.term = true → L.InCode c.contAddr) ∧
   DjumpTableFor L panicStub P
 
-/-- `bs` occurs in the code at absolute address `a`. -/
+/-- `bs` occurs in the code at absolute address `a`, as whole 4-byte words at a 4-aligned code
+    offset (every target's instructions are 4-byte words; this is what lets an ISA whose `CodeAt`
+    is word-based prove `CodeSub`). -/
 def Layout.CodeHas (a : BitVec 64) (bs : List (BitVec 8)) : Prop :=
-  ∃ off, a = L.codeBase + BitVec.ofNat 64 off ∧ off + bs.length ≤ L.code.length ∧
-    (L.code.drop off).take bs.length = bs
+  ∃ off, a = L.codeBase + BitVec.ofNat 64 off ∧ off % 4 = 0 ∧ bs.length % 4 = 0 ∧
+    off + bs.length ≤ L.code.length ∧ (L.code.drop off).take bs.length = bs
 
 /-! ## The backend and its per-target obligations -/
 

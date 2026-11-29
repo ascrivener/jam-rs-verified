@@ -679,7 +679,8 @@ theorem Compiled.valid_index (h : Compiled p prog lay near m b) {i : Nat}
   · -- the template's bytes
     rw [hEmit]
     obtain ⟨hle, htk⟩ := h.hlay.tmpl_at _ hSb hin
-    refine ⟨offL prog near tStart i, by rw [hEi]; rfl, ?_, ?_⟩
+    refine ⟨offL prog near tStart i, by rw [hEi]; rfl, offL_dvd _, by rw [bytesOf_length]; omega,
+      ?_, ?_⟩
     · rw [hcode]; exact hle
     · rw [hcode]; exact htk
   · -- the continuation of a non-terminator
@@ -698,7 +699,8 @@ theorem Compiled.valid_index (h : Compiled p prog lay near m b) {i : Nat}
     show (place (moduleOf m) b).CodeHas _ (arm64Backend.emitCharge _ i (costOf prog i))
     rw [hCharge]
     obtain ⟨hle, htk⟩ := h.hlay.chg_at _ hSb hin
-    refine ⟨offC prog (TTof prog near) (chSize near) i, by rw [hCi]; rfl, ?_, ?_⟩
+    refine ⟨offC prog (TTof prog near) (chSize near) i, by rw [hCi]; rfl, offC_dvd _ TT_dvd _,
+      by rw [bytesOf_length]; omega, ?_, ?_⟩
     · rw [hcode]; exact hle
     · rw [hcode]; exact htk
 
@@ -717,7 +719,7 @@ theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
     have hst : arm64Backend.stubs (place (moduleOf m) b) =
         bytesOf (okOr (templates.emit_stubs near) emptyVec) := by
       show bytesOf (okOr (templates.emit_stubs (nearOf _)) emptyVec) = _; rw [h.near]
-    refine ⟨0, by simp [arm64Backend, place], ?_, ?_⟩
+    refine ⟨0, by simp [arm64Backend, place], rfl, by rw [hst, bytesOf_length]; omega, ?_, ?_⟩
     · rw [hst, h.codeEq]; simp
     · rw [hst, h.codeEq, List.drop_zero, List.append_assoc, List.take_left]
   · -- 4-aligned stub base

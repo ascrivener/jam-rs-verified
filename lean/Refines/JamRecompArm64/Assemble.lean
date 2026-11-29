@@ -109,7 +109,8 @@ theorem layoutSpec_stubs_only (p : ByteArray) (m : module.Module) (b : Bases)
       show bytesOf (okOr (templates.emit_stubs (nearOf _)) emptyVec) = _; rw [hnear]
     have hpc : (place (moduleOf m) b).code = bytesOf (okOr (templates.emit_stubs true) emptyVec) := by
       simp [place, moduleOf, hcode]
-    refine ⟨0, by simp [arm64Backend, place], ?_, ?_⟩ <;> rw [hst, hpc] <;> simp
+    refine ⟨0, by simp [arm64Backend, place], rfl, by rw [hst, bytesOf_length]; omega, ?_, ?_⟩ <;>
+      rw [hst, hpc] <;> simp
   · -- 4-aligned code address
     simp only [Layout.InCode, arm64Backend, place, BitVec.sub_self, BitVec.toNat_zero]
     refine ⟨?_, by simp⟩; rw [hlen]; omega
