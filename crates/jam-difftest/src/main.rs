@@ -135,5 +135,6 @@ fn main() -> io::Result<()> {
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
     accumulate::cases(&mut w, &mut rng, n)?;
+    accumulate::ctx_cases(&mut w, &mut rng, n)?;
     w.flush()
 }
