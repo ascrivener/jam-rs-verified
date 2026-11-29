@@ -14,6 +14,7 @@ pub mod blob;
 pub mod control;
 pub mod decode;
 pub mod exec;
+pub mod exec_mem;
 pub mod gas;
 pub mod instr;
 pub mod memory;
