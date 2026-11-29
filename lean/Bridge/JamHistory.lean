@@ -10,9 +10,8 @@ Each bridge reads a Rust value field by field, computing nothing. A block's repo
 `jam_collections::SortedMap`, read through `Bridge.sortedMap` (jam-lean's `ofList` of its entries),
 which is injective under the map's strictly-ascending invariant `MapInv`; the map's API keeps it.
 
-`KeccakRefines` is the hypothesis on the Keccak parameter: it never panics and returns jam-lean's
-`JAM.Keccak.keccak256`. It has the same shape as `Bridge.HashRefines`; `keccakModel` (jam-lean's own
-Keccak) satisfies it. (It moves to `jam-hash`'s `Bridge.KeccakRefines` when that crate lands.) -/
+The Keccak parameter's hypothesis is jam-hash's `Bridge.KeccakRefines` (`lean/Bridge/Hash.lean`),
+with its model witness `Bridge.keccakRefines_model`. -/
 
 open Aeneas Aeneas.Std Result
 
@@ -59,25 +58,5 @@ theorem historyInput_injective : Function.Injective historyInput := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   rw [hashList_injective h1, hashList_injective h2, hashList_injective h3, scalar_val_injective h4,
     alloc.vec.Vec.ext a5 b5 (List.map_injective_iff.mpr reported_injective h5)]
-
-/-- The hypothesis on a Rust Keccak parameter: on every input it returns, without panicking, the 32
-    octets of `JAM.Keccak.keccak256`. -/
-def KeccakRefines (f : Slice U8 → Result (Std.Array U8 32#usize)) : Prop :=
-  ∀ m : Slice U8, ∃ b, f m = ok b ∧ byteArr b.val = JAM.Keccak.keccak256 (byteArr m.val)
-
-theorem keccak256_size (m : ByteArray) : (JAM.Keccak.keccak256 m).size = 32 := by
-  simp [JAM.Keccak.keccak256, JAM.Keccak.sponge256, ByteArray.size]
-
-theorem length_u8s_keccak256 (m : ByteArray) : (u8s (JAM.Keccak.keccak256 m)).length = 32 := by
-  rw [u8s, List.length_map, Array.length_toList, ByteArray.size_data, keccak256_size]
-
-/-- A model Keccak parameter: jam-lean's $\mathcal{H}_K$ itself, as an Aeneas function. -/
-def keccakModel (m : Slice U8) : Result (Std.Array U8 32#usize) :=
-  ok (Std.Array.make 32#usize (u8s (JAM.Keccak.keccak256 (byteArr m.val)))
-    (length_u8s_keccak256 _))
-
-/-- `KeccakRefines` is satisfiable: the model satisfies it. -/
-theorem keccakRefines_model : KeccakRefines keccakModel := fun m =>
-  ⟨_, rfl, by simp [Std.Array.make, byteArr_u8s]⟩
 
 end Bridge.History

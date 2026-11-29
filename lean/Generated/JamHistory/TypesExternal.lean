@@ -3,3 +3,4 @@
 module
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
+public import Generated.JamHash.Types

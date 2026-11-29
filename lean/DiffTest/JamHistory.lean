@@ -25,7 +25,7 @@ def toArr (l : List Nat) : Option (Std.Array U8 32#usize) :=
   if h : l.length = (32#usize).val then some (Std.Array.make 32#usize l h) else none
 
 /-- The toy hash as a `Keccak256` instance. -/
-def toy : Keccak256 Unit where
+def toy : jam_hash.Keccak256 Unit where
   keccak256 m := match toArr (toyNat (m.val.map (·.val))) with
     | some a => .ok a
     | none => .fail .panic
@@ -35,7 +35,7 @@ def hashOf (s : String) : Option (Std.Array U8 32#usize) := do toArr (← parseH
 def hexOf (l : List Nat) : String :=
   String.join (l.map fun b =>
     let d := fun (n : Nat) => if n < 10 then Char.ofNat (48 + n) else Char.ofNat (87 + n)
-    String.mk [d (b / 16), d (b % 16)])
+    String.ofList [d (b / 16), d (b % 16)])
 
 def toVec {α : Type} (l : List α) : Option (alloc.vec.Vec α) :=
   if h : l.length ≤ Usize.max then some (alloc.vec.Vec.from l h) else none

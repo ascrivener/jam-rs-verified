@@ -6,7 +6,7 @@ import Refines.JamCollections
 /-! # The Rust recent history refines jam-lean's (GP v0.8.1 §7, Appendix E)
 
 The proofs use jam-lean only through the characterisation lemmas of `Spec/JamHistory.lean`. The
-Keccak parameter is any `Keccak256` instance satisfying `Bridge.History.KeccakRefines`. -/
+Keccak parameter is any `Keccak256` instance satisfying `Bridge.KeccakRefines`. -/
 
 open Aeneas Aeneas.Std Result
 
@@ -17,7 +17,7 @@ open jam_history Bridge Bridge.History
 theorem hashList_eq_byteArr (b : Std.Array U8 32#usize) : hashList b = (byteArr b.val).toList := by
   simp [hashList, byteArr]
 
-theorem keccak_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256) (m : Slice U8) :
+theorem keccak_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256) (m : Slice U8) :
     inst.keccak256 m ⦃ b => hashList b = (JAM.Keccak.keccak256 (byteArr m.val)).toList ⦄ := by
   obtain ⟨b, hb, hbv⟩ := hK m
   simp [hb, hashList_eq_byteArr, hbv]
@@ -68,7 +68,7 @@ theorem byteArr_hash (a b : Std.Array U8 32#usize) :
     (⟨(hashList a ++ hashList b).toArray⟩ : ByteArray) = byteArr (a.val ++ b.val) := by
   apply ByteArray.ext; simp [byteArr, hashList]
 
-theorem mmr_append_loop_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem mmr_append_loop_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (r : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (carry : Std.Array U8 32#usize) (n : Usize)
     (hr : r.length < Usize.max) :
     mmr_append_loop inst r carry n ⦃ r' =>
@@ -116,7 +116,7 @@ decreasing_by all_goals scalar_tac
 /-- $\mathcal{A}(\mathbf{r}, l, \mathcal{H}_K)$ (GP eq. `mmrappend`): the Rust `mmr_append r l` is jam-lean's
     `MMR.append`, for every Keccak parameter refining $\mathcal{H}_K$, when the belt can grow by one
     peak (`hr`, a capacity bound: a belt of $n$ peaks holds $2^n - 1$ items). -/
-theorem mmr_append_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem mmr_append_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (r : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (l : Std.Array U8 32#usize)
     (hr : r.length < Usize.max) :
     mmr_append inst r l ⦃ r' => mmr r'.val = JAM.MMR.append JAM.Keccak.keccak256 (mmr r.val) (hashList l) ⦄ := by
@@ -126,7 +126,7 @@ theorem mmr_append_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst
 
 /-- `mmr_append` adds at most one peak, so a belt that has taken $k$ appends from empty has at most $k$
     peaks, and `hr` holds at block import for any chain of fewer than `usize::MAX` blocks. -/
-theorem mmr_append_length {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem mmr_append_length {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (r : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (l : Std.Array U8 32#usize)
     (hr : r.length < Usize.max) :
     mmr_append inst r l ⦃ r' => r'.length ≤ r.length + 1 ⦄ := by
@@ -169,7 +169,7 @@ theorem peak_prefix : PEAK.val.map (fun b => UInt8.ofNat b.val) = JAM.MMR.peakPr
   rw [Spec.History.peakPrefix_eq]; unfold PEAK; rfl
 
 /-- $\mathcal{H}_K(\mathtt{\$peak} \frown a \frown b)$. -/
-theorem peak_hash_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem peak_hash_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (a b : Std.Array U8 32#usize) :
     peak_hash inst a b ⦃ r => hashList r = Spec.History.peakStep (hashList a) (hashList b) ⦄ := by
   unfold peak_hash
@@ -192,7 +192,7 @@ def spRes (seen : Bool) (acc : List UInt8) (L : List (List UInt8)) : List UInt8 
 theorem hashList_zero : hashList (Array.repeat 32#usize 0#u8) = JAM.zeroHash := by
   simp [hashList, JAM.zeroHash, Array.repeat, List.map_replicate]
 
-theorem super_peak_loop_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem super_peak_loop_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (b : Slice (Option (Std.Array U8 32#usize))) (seen : Bool) (acc : Std.Array U8 32#usize) (i : Usize)
     (hacc : seen = false → hashList acc = JAM.zeroHash) :
     super_peak_loop inst b seen acc i ⦃ r =>
@@ -234,7 +234,7 @@ decreasing_by all_goals scalar_tac
 
 /-- $\mathcal{M}_R(\mathbf{b})$ (GP Appendix E): the Rust `super_peak b` is jam-lean's `MMR.superPeak`, for
     every Keccak parameter refining $\mathcal{H}_K$. -/
-theorem super_peak_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem super_peak_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (b : Slice (Option (Std.Array U8 32#usize))) :
     super_peak inst b ⦃ r => hashList r = JAM.MMR.superPeak (mmr b.val) ⦄ := by
   unfold super_peak
@@ -310,7 +310,7 @@ def ItemsSmall (v : Slice (alloc.vec.Vec U8)) : Prop := ∀ x ∈ v.val, x.lengt
 
 theorem bytes_length (w : alloc.vec.Vec U8) : (bytes w).length = w.length := by simp [bytes]
 
-theorem merkle_node_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem merkle_node_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (fuel : Usize) (v : Slice (alloc.vec.Vec U8)) (lo hi : Usize) (hhi : hi.val ≤ v.length)
     (hv : ItemsSmall v) :
     merkle_node inst fuel v lo hi ⦃ o =>
@@ -416,7 +416,7 @@ theorem byteArr_bytes (w : alloc.vec.Vec U8) : byteArr w.val = ⟨(bytes w).toAr
 /-- $\mathcal{M}_B(\mathbf{v}, \mathcal{H}_K)$ (GP eq. `simplemerkleroot`): the Rust `merkle_root v` is
     jam-lean's `Merkle.root`, for every Keccak parameter refining $\mathcal{H}_K$, when every item is
     at most $2^{30}$ octets (`ItemsSmall`; the accumulation outputs are 36). -/
-theorem merkle_root_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem merkle_root_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (v : Slice (alloc.vec.Vec U8)) (hv : ItemsSmall v) :
     merkle_root inst v ⦃ r => hashList r = JAM.Merkle.root JAM.Keccak.keccak256 (items v) ⦄ := by
   have hbig := usize_big
@@ -540,7 +540,7 @@ decreasing_by all_goals scalar_tac
 
 /-- The accumulation-output root (GP v0.8.1 eq. `accoutbeltdef`): the Rust `acc_out_root theta` is
     jam-lean's `accOutRoot`, for every Keccak parameter refining $\mathcal{H}_K$. No other hypotheses. -/
-theorem acc_out_root_spec {K : Type} (inst : Keccak256 K) (hK : KeccakRefines inst.keccak256)
+theorem acc_out_root_spec {K : Type} (inst : jam_hash.Keccak256 K) (hK : KeccakRefines inst.keccak256)
     (theta : Slice AccOutput) :
     acc_out_root inst theta ⦃ r => hashList r = JAM.accOutRoot (theta.val.map accOutput) ⦄ := by
   unfold acc_out_root
@@ -721,7 +721,7 @@ open Bridge.JamCollections in
     refining $\mathcal{H}_K$, when the belt can grow by one peak (`hbelt`). Every output entry's reported
     map carries the map invariant when the input entries' do (the new entry's is built by
     `reported_map`). -/
-theorem recent_history_of_spec {K : Type} (params : JAM.Params) (inst : Keccak256 K)
+theorem recent_history_of_spec {K : Type} (params : JAM.Params) (inst : jam_hash.Keccak256 K)
     (hK : KeccakRefines inst.keccak256) (recentLen : Usize) (dagger : alloc.vec.Vec jam_codec.RecentBlock)
     (belt : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (i : HistoryInput)
     (hH : params.recentHistoryLen = recentLen.val) (hbelt : belt.length < Usize.max) :
@@ -753,10 +753,10 @@ theorem recent_history_of_spec {K : Type} (params : JAM.Params) (inst : Keccak25
 
 /-! ## The hypotheses are satisfiable
 
-With jam-lean's own Keccak as the parameter (`Bridge.History.keccakModel`), each theorem applies. -/
+With jam-lean's own Keccak as the parameter (`Bridge.keccakModel`), each theorem applies. -/
 
 /-- jam-lean's Keccak as a `Keccak256` instance. -/
-def keccakInst : Keccak256 Unit := ⟨keccakModel⟩
+def keccakInst : jam_hash.Keccak256 Unit := ⟨keccakModel⟩
 
 theorem mmr_append_model (r : alloc.vec.Vec (Option (Std.Array U8 32#usize))) (l : Std.Array U8 32#usize)
     (hr : r.length < Usize.max) :

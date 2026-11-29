@@ -3,7 +3,7 @@
 //! of Rust that Aeneas translates. Each function is proved equal to its jam-lean definition
 //! (`JAM/History.lean`, `JAM/Merkle.lean`) in `lean/Refines/JamHistory.lean`.
 //!
-//! Keccak-256 is a parameter (the `Keccak256` trait (to come from `jam-hash`)); the theorems hold for every instance equal to
+//! Keccak-256 is a parameter (jam-hash's `Keccak256` trait); the theorems hold for every instance equal to
 //! jam-lean's `JAM.Keccak.keccak256`.
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains.
@@ -13,11 +13,7 @@
 use jam_codec::{Hash, RecentBlock};
 use jam_collections::SortedMap;
 
-/// Keccak-256 $\mathcal{H}_K$ (GP §3.8), taken as a parameter.
-pub trait Keccak256 {
-    /// $\mathcal{H}_K(m)$: the 32-octet Keccak-256 hash of `m`.
-    fn keccak256(m: &[u8]) -> [u8; 32];
-}
+pub use jam_hash::Keccak256;
 
 /// A Merkle mountain range or belt $[\![\mathbb{H}?]\!]$: peak $i$, when present, is the root of $2^i$ items.
 pub type Mmr = Vec<Option<Hash>>;

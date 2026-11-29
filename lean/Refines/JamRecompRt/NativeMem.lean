@@ -1,0 +1,150 @@
+import Refines.JamPvm.Mem
+import Refines.JamPvm.HostWitness
+import Recomp.Core.Relation
+import Spec.Recomp.NativeMem
+import Generated.JamRecompRt.Funs
+import Refines.JamRecompArm64.Ctx
+
+/-! # The native memory meets the `Mem` contract (piece 4, part 2)
+
+`nativeRel m μ`: the Rust buffers of `NativeMem` represent jam-lean memory μ. The region holds
+μ's octet at every address below 2^32, and the page table holds `permByte` of μ's mode for every
+page below 2^20, the same encoding `RecompilerCore.MemRel` reads. It is a relation, not a bridge
+function. `native_memOK` proves `MemOK` for the `Mem` instance; `new_spec` proves the empty
+memory represents `PVM.Memory.empty`. So every handler proved with `HostRefinesWith` for all
+`MemOK` instances (e.g. `counting_host_refines_with`) runs on the native memory. -/
+
+namespace Refines.JamRecompRt
+
+open Aeneas Aeneas.Std Result WP jam_recomp_rt Bridge.Pvm RecompilerCore
+
+/-- The native buffers represent μ. -/
+def nativeRel (m : native_mem.NativeMem) (μ : PVM.Memory) : Prop :=
+  m.region.length = 2 ^ 32 ∧ m.perms.length = 2 ^ 20 ∧
+  (∀ a, a < 2 ^ 32 → m.region.val[a]?.map byte = some (μ.read a)) ∧
+  (∀ k, k < 2 ^ 20 → m.perms.val[k]?.map (·.bv) = some (permByte μ.pages[k]?))
+
+theorem perm_byte_spec (p : jam_pvm.memory.Perm) :
+    native_mem.perm_byte p ⦃ r => r.bv = permByte (permOf p) ⦄ := by
+  unfold native_mem.perm_byte
+  cases p <;> simp [permOf, permByte] <;> rfl
+
+theorem byte_of_rel {l : List U8} {μ : PVM.Memory} {a : Nat} (h : a < l.length)
+    (hr : l[a]?.map byte = some (μ.read a)) :
+    byte l[a] = μ.read a := by
+  rw [List.getElem?_eq_getElem h] at hr; simpa using hr
+
+theorem perm_of_rel {l : List U8} {μ : PVM.Memory} {k : Nat} (hk : k < l.length)
+    (hr : l[k]?.map (·.bv) = some (permByte μ.pages[k]?)) :
+    l[k].bv = permByte μ.pages[k]? := by
+  rw [List.getElem?_eq_getElem hk] at hr; simpa using hr
+
+theorem page_lt (a : U32) : a.val / 4096 < 2 ^ 20 := by have : a.val < 2 ^ 32 := by scalar_tac
+                                                        omega
+
+theorem div_val (a : U32) (i : U32) (h : i.val = a.val / 4096) (j : Usize)
+    (hj : j = UScalar.cast .Usize i) : j.val = a.val / 4096 := by
+  rw [hj, Refines.JamPvm.cast_usize, h]
+
+theorem u8_eq_zero_iff (x : U8) : x = 0#u8 ↔ x.bv = 0 := by
+  constructor
+  · rintro rfl; rfl
+  · intro h; cases x; simp_all; rfl
+
+theorem u8_eq_two_iff (x : U8) : x = 2#u8 ↔ x.bv = 2 := by
+  constructor
+  · rintro rfl; rfl
+  · intro h; cases x; simp_all; rfl
+
+theorem native_memOK : MemOK native_mem.NativeMem.Insts.Jam_pvmMemMem nativeRel := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · rintro m μ a ⟨hl, -, hr, -⟩
+    simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.read]
+    step*
+    have ha : a.val < 2 ^ 32 := by scalar_tac
+    have hi : i.val = a.val := by rw [i_post, Refines.JamPvm.cast_usize]
+    have hlen : a.val < m.region.val.length := by
+      have : m.region.val.length = 2 ^ 32 := hl
+      omega
+    rw [v_post]; simp only [hi]
+    exact byte_of_rel hlen (hr _ ha)
+  · rintro m μ a ⟨-, hp, -, hr⟩
+    simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.readable]
+    step*
+    have hj := div_val a i i_post i1 i1_post
+    have hk := page_lt a
+    have h := perm_of_rel (by rw [← hj] at hk; simp [hp]; omega) (hr _ (by rw [hj]; exact hk))
+    rw [i2_post]; simp only [hj] at h ⊢
+    rw [Spec.Pvm.readable_eq]
+    revert h; cases μ.pages[a.val / 4096]? with
+    | none => intro h; simp [permByte] at h; simp [u8_eq_zero_iff, h]
+    | some x => cases x <;> (intro h; simp [permByte] at h; simp [u8_eq_zero_iff, h])
+  · rintro m μ a ⟨-, hp, -, hr⟩
+    simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.writable]
+    step*
+    have hj := div_val a i i_post i1 i1_post
+    have hk := page_lt a
+    have h := perm_of_rel (by rw [← hj] at hk; simp [hp]; omega) (hr _ (by rw [hj]; exact hk))
+    rw [i2_post]; simp only [hj] at h ⊢
+    rw [Spec.Pvm.writable_eq]
+    revert h; cases μ.pages[a.val / 4096]? with
+    | none => intro h; simp [permByte] at h; simp [u8_eq_two_iff, h]
+    | some x => cases x <;> (intro h; simp [permByte] at h; simp [u8_eq_two_iff, h])
+  · rintro m μ a v ⟨hl, hp, hr, hpr⟩
+    simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.write]
+    step*
+    have ha : a.val < 2 ^ 32 := by scalar_tac
+    have hi : i.val = a.val := by rw [i_post, Refines.JamPvm.cast_usize]
+    refine ⟨by rw [index_mut_back_post]; simp [hl], hp, fun b hb => ?_,
+      fun k hk => by simpa [Spec.Recomp.write_pages] using hpr k hk⟩
+    rw [index_mut_back_post, alloc.vec.Vec.set_val_eq, hi, List.getElem?_set, Spec.Recomp.write_read,
+      Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+    have hlen : b < m.region.val.length := by
+      have : m.region.val.length = 2 ^ 32 := hl
+      omega
+    by_cases hab : a.val = b
+    · subst hab; simp [hlen]
+    · simp [hab, hr b hb]
+  · rintro m μ a p ⟨hl, hp, hr, hpr⟩
+    simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.set_page]
+    step with perm_byte_spec p as ⟨pb, hpb⟩
+    step*
+    have hj := div_val a i1 i1_post i2 i2_post
+    refine ⟨hl, by rw [index_mut_back_post]; simp [hp], fun b hb => ?_, fun k hk => ?_⟩
+    · rw [Spec.Recomp.setPages_one_read]; exact hr b hb
+    · rw [index_mut_back_post, alloc.vec.Vec.set_val_eq, hj, List.getElem?_set,
+        Spec.Recomp.setPages_one_pages]
+      have hlen : k < m.perms.val.length := by
+        have : m.perms.val.length = 2 ^ 20 := hp
+        omega
+      by_cases hka : a.val / 4096 = k
+      · subst hka; simp [hlen, hpb]
+      · simp [hka, Ne.symm hka, hpr k hk]
+
+/-- The fresh native memory represents jam-lean's empty memory (on a 64-bit target, where the
+    2^32-octet region fits in `usize`). -/
+theorem new_spec (h64 : 2 ^ 32 < Usize.max) :
+    native_mem.NativeMem.new ⦃ m => nativeRel m PVM.Memory.empty ⦄ := by
+  have hU := Refines.JamRecompArm64.Lay.usize_max_eq h64
+  have hN : System.Platform.numBits = 64 := by
+    rcases System.Platform.numBits_eq with h | h
+    · exfalso; have := Usize.max_def; rw [hU] at this; simp [Usize.numBits, h] at this
+    · exact h
+  have hS : Usize.size = 2 ^ 64 := by simp [Usize.size, Usize.numBits, hN]
+  unfold native_mem.NativeMem.new native_mem.REGION_LEN native_mem.PAGES
+  step*
+  have hi : i.val = 2 ^ 32 := by rw [i_post, hS]; rfl
+  have hi1 : i1.val = 2 ^ 20 := by rw [i1_post, hS]; rfl
+  refine ⟨by rw [v_post1, hi], by rw [v1_post1, hi1], fun a ha => ?_, fun k hk => ?_⟩
+  · rw [v_post, hi, List.getElem?_replicate, if_pos ha, Spec.Recomp.empty_read]; rfl
+  · rw [v1_post, hi1, List.getElem?_replicate, if_pos hk, Spec.Recomp.empty_pages]; rfl
+
+/-- A handler proved once over every `MemOK` memory runs on the native memory unchanged: here
+    `CountingHost` (which changes gas, registers, memory and its context) refines its jam-lean
+    handler on `NativeMem`, through `nativeRel`. -/
+theorem counting_host_native :
+    HostRefinesWith (jam_pvm.psi_h.CountingHost.Insts.Jam_pvmPsi_hHost
+      native_mem.NativeMem.Insts.Jam_pvmMemMem) nativeRel Refines.JamPvm.countingHostFn :=
+  Refines.JamPvm.counting_host_refines_with _ _ native_memOK
+
+end Refines.JamRecompRt

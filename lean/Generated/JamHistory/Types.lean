@@ -4,6 +4,7 @@ module
 public import Aeneas
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
+public import Generated.JamHash.Types
 public import Generated.JamHistory.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -23,28 +24,22 @@ set_option maxRecDepth 2048
 
 namespace jam_history
 
-/-- Trait declaration: [jam_history::Keccak256]
-    Source: 'crates/jam-history/src/lib.rs', lines 17:0-20:1
-    Visibility: public -/
-structure Keccak256 (Self : Type _) where
-  keccak256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
-
 /-- [jam_history::AccOutput]
-    Source: 'crates/jam-history/src/lib.rs', lines 186:0-189:1
+    Source: 'crates/jam-history/src/lib.rs', lines 182:0-185:1
     Visibility: public -/
 structure AccOutput where
   service : Std.U32
   hash : Array Std.U8 32#usize
 
 /-- [jam_history::Reported]
-    Source: 'crates/jam-history/src/lib.rs', lines 231:0-234:1
+    Source: 'crates/jam-history/src/lib.rs', lines 227:0-230:1
     Visibility: public -/
 structure Reported where
   package : Array Std.U8 32#usize
   segment_root : Array Std.U8 32#usize
 
 /-- [jam_history::HistoryInput]
-    Source: 'crates/jam-history/src/lib.rs', lines 237:0-248:1
+    Source: 'crates/jam-history/src/lib.rs', lines 233:0-244:1
     Visibility: public -/
 structure HistoryInput where
   header_hash : Array Std.U8 32#usize

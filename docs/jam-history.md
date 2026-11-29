@@ -16,8 +16,8 @@ Each function returns `ok` and equals its jam-lean counterpart under the bridges
 
 **Keccak is a parameter.** The Rust takes Keccak-256 through the trait `Keccak256`. This trait will be
 `jam-hash`'s once that crate lands; until then a local trait of the same shape is used. The
-theorems hold for every instance satisfying `Bridge.History.KeccakRefines`: it returns
-`JAM.Keccak.keccak256` of its input, without panicking. `Bridge.History.keccakRefines_model` (jam-lean's
+theorems hold for every instance satisfying `Bridge.KeccakRefines`: it returns
+`JAM.Keccak.keccak256` of its input, without panicking. `Bridge.keccakRefines_model` (jam-lean's
 own Keccak) satisfies it, and each `*_model` corollary applies the theorem to that model. No Keccak
 implementation is verified here.
 
