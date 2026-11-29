@@ -61,6 +61,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-accumulate"
+version = "0.0.0"
+dependencies = [
+ "jam-account",
+ "jam-codec",
+ "jam-collections",
+ "jam-hash",
+ "jam-pvm",
+ "jam-work",
+]
+
+[[package]]
 name = "jam-assurances"
 version = "0.0.0"
 dependencies = [
@@ -97,6 +109,7 @@ version = "0.0.0"
 dependencies = [
  "blake2",
  "jam-account",
+ "jam-accumulate",
  "jam-assurances",
  "jam-authorization",
  "jam-codec",
