@@ -7921,6 +7921,119 @@ def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
   assert_fields_are_eq := instr.Instr.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
+/-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::set_page]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 39:4-41:5
+    Visibility: public -/
+def memory.Memory.Insts.Jam_pvmMemMem.set_page
+  (self : memory.Memory) (a : Std.U32) (perm : memory.Perm) :
+  Result memory.Memory
+  := do
+  memory.Memory.set_page self a perm
+
+/-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::writable]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 36:4-38:5
+    Visibility: public -/
+def memory.Memory.Insts.Jam_pvmMemMem.writable
+  (self : memory.Memory) (a : Std.U32) : Result Bool := do
+  memory.Memory.writable self a
+
+/-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::readable]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 33:4-35:5
+    Visibility: public -/
+def memory.Memory.Insts.Jam_pvmMemMem.readable
+  (self : memory.Memory) (a : Std.U32) : Result Bool := do
+  memory.Memory.readable self a
+
+/-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::write]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 30:4-32:5
+    Visibility: public -/
+def memory.Memory.Insts.Jam_pvmMemMem.write
+  (self : memory.Memory) (a : Std.U32) (v : Std.U8) :
+  Result memory.Memory
+  := do
+  memory.Memory.write self a v
+
+/-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::read]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 27:4-29:5
+    Visibility: public -/
+def memory.Memory.Insts.Jam_pvmMemMem.read
+  (self : memory.Memory) (a : Std.U32) : Result Std.U8 := do
+  memory.Memory.read self a
+
+/-- Trait implementation: [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}]
+    Source: 'crates/jam-pvm/src/mem.rs', lines 26:0-42:1 -/
+@[reducible]
+def memory.Memory.Insts.Jam_pvmMemMem : mem.Mem memory.Memory := {
+  read := memory.Memory.Insts.Jam_pvmMemMem.read
+  write := memory.Memory.Insts.Jam_pvmMemMem.write
+  readable := memory.Memory.Insts.Jam_pvmMemMem.readable
+  writable := memory.Memory.Insts.Jam_pvmMemMem.writable
+  set_page := memory.Memory.Insts.Jam_pvmMemMem.set_page
+}
+
+/-- [jam_pvm::mem::read_n]: loop 0:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 49:4-52:5
+    Visibility: public -/
+@[rust_loop]
+def mem.read_n_loop
+  {M : Type _} (MemInst : mem.Mem M) (m : M) (a : Std.U32) (n : Std.Usize)
+  (out : alloc.vec.Vec Std.U8) (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < n
+  then
+    let i ← lift (UScalar.cast .U32 k)
+    let i1 ← lift (core.num.U32.wrapping_add a i)
+    let i2 ← MemInst.read m i1
+    let out1 ← alloc.vec.Vec.push out i2
+    let k1 ← k + 1#usize
+    mem.read_n_loop MemInst m a n out1 k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_pvm::mem::read_n]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 47:0-53:1
+    Visibility: public -/
+@[reducible]
+def mem.read_n
+  {M : Type _} (MemInst : mem.Mem M) (m : M) (a : Std.U32) (n : Std.Usize)
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  mem.read_n_loop MemInst m a n out 0#usize
+
+/-- [jam_pvm::mem::write_n]: loop 0:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 60:4-63:5
+    Visibility: public -/
+@[rust_loop]
+def mem.write_n_loop
+  {M : Type _} (MemInst : mem.Mem M) (m : M) (a : Std.U32) (bs : Slice Std.U8)
+  (k : Std.Usize) :
+  Result M
+  := do
+  let i := Slice.len bs
+  if k < i
+  then
+    let i1 ← lift (UScalar.cast .U32 k)
+    let i2 ← lift (core.num.U32.wrapping_add a i1)
+    let i3 ← Slice.index_usize bs k
+    let m1 ← MemInst.write m i2 i3
+    let k1 ← k + 1#usize
+    mem.write_n_loop MemInst m1 a bs k1
+  else ok m
+partial_fixpoint
+
+/-- [jam_pvm::mem::write_n]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 58:0-64:1
+    Visibility: public -/
+@[reducible]
+def mem.write_n
+  {M : Type _} (MemInst : mem.Mem M) (m : M) (a : Std.U32) (bs : Slice Std.U8)
+  :
+  Result M
+  := do
+  mem.write_n_loop MemInst m a bs 0#usize
+
 /-- [jam_pvm::memory::{impl core::clone::Clone for jam_pvm::memory::MemCheck}::clone]:
     Source: 'crates/jam-pvm/src/memory.rs', lines 27:9-27:14
     Visibility: public -/
@@ -8108,10 +8221,10 @@ def program.Program.Insts.CoreMarkerCopy : core.marker.Copy program.Program
 }
 
 /-- [jam_pvm::psi_h::psi_h_run]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 65:0-86:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 68:0-89:1 -/
 def psi_h.psi_h_run
-  {H : Type _} (HostInst : psi_h.Host H) (prog : program.Program)
-  (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
+  (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
   (regs : Array Std.U64 13#usize) (mem : memory.Memory) (host : H) :
   Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
     13#usize) × memory.Memory × H)
@@ -8124,11 +8237,12 @@ def psi_h.psi_h_run
   | exec.Status.Oog => ok ((exec.Status.Oog, pc, g, ch), regs1, mem1, host)
   | exec.Status.Fault _ => ok ((s, pc, g, ch), regs1, mem1, host)
   | exec.Status.Host h =>
-    let ((hs, g2), host1, regs2, mem2) ← HostInst.call host h g regs1 mem1
+    let ((hs, g2), host1, regs2, mem2) ←
+      HostHMemoryInst.call host h g regs1 mem1
     match hs with
     | psi_h.HostStatus.Cont =>
       let i1 ← control.next prog pc
-      psi_h.psi_h_run HostInst prog i1 g2 ch regs2 mem2 host1
+      psi_h.psi_h_run HostHMemoryInst prog i1 g2 ch regs2 mem2 host1
     | psi_h.HostStatus.Panic =>
       ok ((exec.Status.Panic, pc, g2, ch), regs2, mem2, host1)
     | psi_h.HostStatus.Oog =>
@@ -8136,12 +8250,12 @@ def psi_h.psi_h_run
 partial_fixpoint
 
 /-- [jam_pvm::psi_h::psi_h_star]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 44:0-62:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 47:0-65:1
     Visibility: public -/
 def psi_h.psi_h_star
-  {H : Type _} (HostInst : psi_h.Host H) (p : Slice Std.U8) (i : Std.Usize)
-  (gas : Std.U64) (charged : Bool) (regs : Array Std.U64 13#usize)
-  (mem : memory.Memory) (host : H) :
+  {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
+  (p : Slice Std.U8) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) (host : H) :
   Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
     13#usize) × memory.Memory × H)
   := do
@@ -8154,82 +8268,87 @@ def psi_h.psi_h_star
     let prog ← program.ProgramBuf.as_program b
     let b1 ← blob.v_blob prog.code prog.mask
     if b1
-    then psi_h.psi_h_run HostInst prog i gas charged regs mem host
+    then psi_h.psi_h_run HostHMemoryInst prog i gas charged regs mem host
     else
       let (t, regs1, mem1) ← exec.psi p i gas charged regs mem
       ok (t, regs1, mem1, host)
 
 /-- [jam_pvm::psi_h::psi_h]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 91:0-100:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 94:0-103:1
     Visibility: public -/
 def psi_h.psi_h
-  {H : Type _} (HostInst : psi_h.Host H) (p : Slice Std.U8) (i : Std.Usize)
-  (gas : Std.U64) (regs : Array Std.U64 13#usize) (mem : memory.Memory)
-  (host : H) :
+  {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
+  (p : Slice Std.U8) (i : Std.Usize) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) (host : H) :
   Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
     13#usize) × memory.Memory × H)
   := do
-  psi_h.psi_h_star HostInst p i gas false regs mem host
+  psi_h.psi_h_star HostHMemoryInst p i gas false regs mem host
 
-/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::NullHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 107:4-109:5
+/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::NullHost}::call]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 110:4-112:5
     Visibility: public -/
 def psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
-  (self : psi_h.NullHost) (_h : Std.U64) (gas : Std.U64)
-  (_regs : Array Std.U64 13#usize) (_mem : memory.Memory) :
+  {M : Type _} (memMemInst : mem.Mem M) (self : psi_h.NullHost) (_h : Std.U64)
+  (gas : Std.U64) (_regs : Array Std.U64 13#usize) (_mem : M) :
   Result ((psi_h.HostStatus × Std.U64) × psi_h.NullHost × (Array Std.U64
-    13#usize) × memory.Memory)
+    13#usize) × M)
   := do
   ok ((psi_h.HostStatus.Cont, gas), self, _regs, _mem)
 
-/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::NullHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 106:0-110:1 -/
+/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::NullHost}]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 109:0-113:1 -/
 @[reducible]
-def psi_h.NullHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.NullHost := {
-  call := psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
+def psi_h.NullHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 : mem.Mem
+  M) : psi_h.Host psi_h.NullHost M := {
+  memMemInst := memMemInst1
+  call := psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call memMemInst1
 }
 
-/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::PanicHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 116:4-118:5
+/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::PanicHost}::call]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 119:4-121:5
     Visibility: public -/
 def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
-  (self : psi_h.PanicHost) (_h : Std.U64) (gas : Std.U64)
-  (_regs : Array Std.U64 13#usize) (_mem : memory.Memory) :
+  {M : Type _} (memMemInst : mem.Mem M) (self : psi_h.PanicHost) (_h : Std.U64)
+  (gas : Std.U64) (_regs : Array Std.U64 13#usize) (_mem : M) :
   Result ((psi_h.HostStatus × Std.U64) × psi_h.PanicHost × (Array Std.U64
-    13#usize) × memory.Memory)
+    13#usize) × M)
   := do
   ok ((psi_h.HostStatus.Panic, gas), self, _regs, _mem)
 
-/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::PanicHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 115:0-119:1 -/
+/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::PanicHost}]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 118:0-122:1 -/
 @[reducible]
-def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.PanicHost := {
-  call := psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
+def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 : mem.Mem
+  M) : psi_h.Host psi_h.PanicHost M := {
+  memMemInst := memMemInst1
+  call := psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call memMemInst1
 }
 
-/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::CountingHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 131:4-137:5
+/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::CountingHost}::call]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 134:4-140:5
     Visibility: public -/
 def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call
-  (self : psi_h.CountingHost) (h : Std.U64) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  {M : Type _} (memMemInst : mem.Mem M) (self : psi_h.CountingHost)
+  (h : Std.U64) (gas : Std.U64) (regs : Array Std.U64 13#usize) (mem : M) :
   Result ((psi_h.HostStatus × Std.U64) × psi_h.CountingHost × (Array Std.U64
-    13#usize) × memory.Memory)
+    13#usize) × M)
   := do
   let g ← if gas >= 10#u64
             then gas - 10#u64
             else ok 0#u64
   let regs1 ← exec.set regs instr.Reg.R7 h
-  let mem1 ← memory.Memory.write mem 0#u32 1#u8
+  let mem1 ← memMemInst.write mem 0#u32 1#u8
   let i ← lift (core.num.U64.wrapping_add self.calls 1#u64)
   ok ((psi_h.HostStatus.Cont, g), { calls := i }, regs1, mem1)
 
-/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::CountingHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 130:0-138:1 -/
+/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::CountingHost}]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 133:0-141:1 -/
 @[reducible]
-def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.CountingHost
-  := {
-  call := psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call
+def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 :
+  mem.Mem M) : psi_h.Host psi_h.CountingHost M := {
+  memMemInst := memMemInst1
+  call := psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call memMemInst1
 }
 
 /-- [jam_pvm::psi_m::range_readable]: loop 0:
@@ -8279,8 +8398,9 @@ def psi_m.range_readable
     Source: 'crates/jam-pvm/src/psi_m.rs', lines 48:0-71:1
     Visibility: public -/
 def psi_m.psi_m
-  {H : Type _} (psi_hHostInst : psi_h.Host H) (b : Slice Std.U8)
-  (i : Std.Usize) (gas : Std.U64) (a : Slice Std.U8) (host : H) :
+  {H : Type _} (psi_hHostHMemoryInst : psi_h.Host H memory.Memory)
+  (b : Slice Std.U8) (i : Std.Usize) (gas : Std.U64) (a : Slice Std.U8)
+  (host : H) :
   Result ((Std.U64 × psi_m.InvOutput) × H)
   := do
   let o ← blob.standard_init b a
@@ -8290,7 +8410,7 @@ def psi_m.psi_m
     let (p, regs, mem) := t
     let s := alloc.vec.Vec.deref p
     let ((s1, _, g, _), regs1, mem1, host1) ←
-      psi_h.psi_h psi_hHostInst s i gas regs mem host
+      psi_h.psi_h psi_hHostHMemoryInst s i gas regs mem host
     let u ← if gas >= g
               then gas - g
               else ok 0#u64

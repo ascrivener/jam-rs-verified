@@ -1470,7 +1470,7 @@ mod psi_m {
 
     /// A handler that writes the output length into φ8 and charges 10 gas.
     struct SetLen;
-    impl Host for SetLen {
+    impl Host<Memory> for SetLen {
         fn call(
             &mut self,
             _h: u64,
