@@ -161,6 +161,63 @@ theorem fq12_pow_eq (x : Fq12) (e : Nat) :
   simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
   rfl
 
+/-- One round of `Fq2.pow`. -/
+def fq2PowStep (x : Fq2) (e n : Nat) (acc : Fq2) (i : Nat) : Fq2 :=
+  if (e >>> (n - 1 - i)) % 2 == 1 then acc.sq.mul x else acc.sq
+
+theorem fq2_pow_eq (x : Fq2) (e : Nat) :
+    x.pow e = (List.range' 0 (e.log2 + 1)).foldl (fq2PowStep x e (e.log2 + 1)) Fq2.one := by
+  unfold Fq2.pow
+  simp only [Id.run]
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', forIn_ite_idx]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
+  rfl
+
+/-! ### The final exponentiation -/
+
+theorem blsX_eq : blsX = 0xd201000000010000 := rfl
+
+/-- $\gamma^k$ by repeated multiplication from 1, as `frobGammas` builds it. -/
+def gpow (g : Fq2) : Nat → Fq2
+  | 0 => Fq2.one
+  | k + 1 => (gpow g k).mul g
+
+theorem frobGamma_eq : frobGamma = Fq2.pow ⟨1, 1⟩ ((Fq.P - 1) / 6) := rfl
+
+theorem frobGammas_eq : frobGammas =
+    #[gpow frobGamma 0, gpow frobGamma 1, gpow frobGamma 2, gpow frobGamma 3, gpow frobGamma 4,
+      gpow frobGamma 5] := by
+  unfold frobGammas
+  simp only [Id.run]
+  generalize frobGamma = g
+  rw [Std.Legacy.Range.forIn_eq_forIn_range']
+  simp [List.range', Std.Legacy.Range.size, gpow, Array.back!]
+  rfl
+
+theorem frob_eq (f : Fq12) : frob f =
+    ⟨⟨f.d0.c0.conj.mul (gpow frobGamma 0), f.d0.c1.conj.mul (gpow frobGamma 2),
+      f.d0.c2.conj.mul (gpow frobGamma 4)⟩,
+     ⟨f.d1.c0.conj.mul (gpow frobGamma 1), f.d1.c1.conj.mul (gpow frobGamma 3),
+      f.d1.c2.conj.mul (gpow frobGamma 5)⟩⟩ := by
+  unfold frob
+  rw [frobGammas_eq]
+  rfl
+
+theorem powX_eq (f : Fq12) : powX f = (f.pow blsX).conj := rfl
+
+/-- The steps of `finalExp`. -/
+def feF1 (f : Fq12) : Fq12 := f.conj.mul f.inv
+def feF2 (f : Fq12) : Fq12 := (frob (frob (feF1 f))).mul (feF1 f)
+def feT0 (f : Fq12) : Fq12 := (powX (feF2 f)).mul (feF2 f).conj
+def feT1 (f : Fq12) : Fq12 := (powX (feT0 f)).mul (feT0 f).conj
+def feT2 (f : Fq12) : Fq12 := (powX (feT1 f)).mul (frob (feT1 f))
+def feT3 (f : Fq12) : Fq12 := ((powX (powX (feT2 f))).mul (frob (frob (feT2 f)))).mul (feT2 f).conj
+
+theorem finalExp_eq (f : Fq12) : finalExp f = (feT3 f).mul ((feF2 f).sq.mul (feF2 f)) := rfl
+
+theorem pairingCheck_eq (pairs : List (G1.Aff × G2)) :
+    pairingCheck pairs = (finalExp (pairs.foldl (fun acc pq => acc.mul (miller pq.1 pq.2)) Fq12.one) == Fq12.one) := rfl
+
 end Tower
 
 /-! ## G1 (`JamCrypto.G1`), without `let`s -/
