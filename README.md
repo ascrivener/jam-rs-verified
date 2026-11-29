@@ -100,8 +100,8 @@ in Lean, so the following are trusted:
 - **The Rust-to-native call boundary.**
 
 These are exactly what the stated hypothesis `NativeCall` covers. The values the runtime writes
-(relocated entries, the djump table, the page table) are computed by Rust that is proved, not
-trusted.
+(relocated entries, the djump table, the page table) are not trusted: they are computed by runtime
+Rust whose proof is still to come (piece 4).
 
 **Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
 functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
