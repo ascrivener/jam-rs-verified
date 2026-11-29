@@ -40,6 +40,12 @@ def reportsInput (i : jam_reports.ReportsInput) (g : JAM.RefineContext → Bool)
   known := sortedSet octets32 i.known
   lookupAnchorKnown := g
 
+/-- The hypothesis on a Rust `LookupAnchor` instance (its `known`, translated by Aeneas as `f`): on
+    every refinement context it returns, without panicking, jam-lean's `lookupAnchorKnown` (`g`) of the
+    bridged context. -/
+def AnchorRefines (f : jam_codec.RefineContext → Result Bool) (g : JAM.RefineContext → Bool) : Prop :=
+  ∀ x, f x ⦃ b => b = g (refineContext x) ⦄
+
 /-- A Rust `ReportsError` as jam-lean's. -/
 def reportsError : jam_reports.ReportsError → JAM.ReportsError
   | .BadCoreIndex => .badCoreIndex

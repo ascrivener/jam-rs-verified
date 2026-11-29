@@ -253,4 +253,135 @@ theorem code_hashes_ok_loop_spec (delta : jam_collections.SortedMap U32 jam_acco
 termination_by ds.length - j.val
 decreasing_by scalar_decr_tac
 
+/-- What the transition assumes of the input's collections: their order invariants (established by
+    jam-collections' checked constructors and the decoder). -/
+def InputInv (i : ReportsInput) : Prop :=
+  SetInv octets32 i.offenders ∧ SetInv octets32 i.known ∧ ∀ y ∈ i.recent.val, MapInv octets32 y.reported
+
+@[simp] theorem cast_u64_u32' (x : U32) : (UScalar.cast .U64 x).val = x.val := cast_u64_u32 x
+
+theorem second_pass_loop_spec {A : Type} (ainst : LookupAnchor A) (g : JAM.RefineContext → Bool)
+    (hA : AnchorRefines ainst.known g) (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
+    (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
+    (p : jam_collections.SortedMap (Std.Array U8 32#usize) (Std.Array U8 32#usize))
+    (hp : MapInv octets32 p) (xs : Slice jam_codec.Guarantee) (hall : ∀ x ∈ xs.val, GuaranteeOk x)
+    (j : Usize) (hj : j.val ≤ xs.length) :
+    second_pass_loop ainst params i delta p xs j ⦃ res =>
+      unitResult res = Spec.Reports.secondPass (paramsOf params) (reportsInput i g) (accountsOf delta)
+        (hmap p) (recentPairs i.recent.val) ((xs.val.drop j.val).map (·.report) |>.map workReport) ⦄ := by
+  unfold second_pass_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨x, hx⟩
+    have hxok : GuaranteeOk x := hall x (by rw [hx]; exact List.getElem_mem _)
+    rw [List.drop_eq_getElem_cons (l := xs.val) (i := j.val) (by scalar_tac), List.map_cons, List.map_cons,
+      ← hx, Spec.Reports.secondPass, Spec.Reports.reportStep_eq]
+    step with check_anchor_spec (alloc.vec.Vec.deref i.recent) x.report.context as ⟨ra, hra⟩
+    have hrec : (reportsInput i g).recent = (alloc.vec.Vec.deref i.recent).val.map recentBlock := by
+      simp [reportsInput]
+    have hctx : (workReport x.report).context = refineContext x.report.context := rfl
+    rw [hrec, hctx, ← hra]
+    rcases ra with u | e
+    · simp only [unitResult]
+      have hr' : ∀ y ∈ (alloc.vec.Vec.deref i.recent).val, MapInv octets32 y.reported := by
+        simpa using hi.2.2
+      step as ⟨i2, hi2⟩
+      step as ⟨i3, hi3⟩
+      have hl1 := u32_lt x.report.context.lookup_anchor_slot
+      have hl2 := u32_lt params.max_lookup_anchor_age
+      step as ⟨i4, hi4⟩
+      step as ⟨i5, hi5⟩
+      have e1 : (refineContext x.report.context).lookupAnchorSlot = x.report.context.lookup_anchor_slot.val := rfl
+      have e2 : (paramsOf params).maxLookupAnchorAge = params.max_lookup_anchor_age.val := rfl
+      have e3 : (reportsInput i g).slot = i.slot.val := rfl
+      split
+      · rename_i hlt2
+        simp only [UScalar.lt_equiv, hi4, hi2, hi3, hi5, cast_u64_u32'] at hlt2
+        have : ¬ (refineContext x.report.context).lookupAnchorSlot + (paramsOf params).maxLookupAnchorAge ≥
+            (reportsInput i g).slot := by rw [e1, e2, e3]; omega
+        simp only [this, not_false_eq_true, ↓reduceIte]; simp [unitResult, reportsError]
+      rename_i hge
+      simp only [UScalar.lt_equiv, hi4, hi2, hi3, hi5, cast_u64_u32', not_lt] at hge
+      have : (refineContext x.report.context).lookupAnchorSlot + (paramsOf params).maxLookupAnchorAge ≥
+          (reportsInput i g).slot := by rw [e1, e2, e3]; omega
+      simp only [this, not_true_eq_false, ↓reduceIte]
+      step with hA x.report.context as ⟨b, hb⟩
+      have hk : (reportsInput i g).lookupAnchorKnown (refineContext x.report.context) =
+          g (refineContext x.report.context) := rfl
+      rw [hk, ← hb]
+      by_cases hb1 : b = true
+      · simp only [hb1, not_true_eq_false, ↓reduceIte]
+        step with sortedSet_contains_spec _ octets32 octets32_keyRefines i.known x.report.spec.package_hash
+          hi.2.1 as ⟨b1, hb1'⟩
+        have hkn : (reportsInput i g).known.contains (workReport x.report).spec.packageHash.toList =
+            (sortedSet octets32 i.known).contains (octets32 x.report.spec.package_hash) := by
+          simp [reportsInput, workReport, availabilitySpec, octets32]
+        rw [hkn, ← hb1']
+        by_cases hb2 : b1 = true
+        · simp only [hb2, ↓reduceIte]; simp [unitResult, reportsError]
+        simp only [Bool.not_eq_true] at hb2
+        simp only [hb2, Bool.false_eq_true, ↓reduceIte]
+        unfold jam_codec.HashDict.as_slice
+        try simp only [bind_tc_ok]
+        unfold lookups_ok
+        step with lookups_ok_loop_spec p hp (alloc.vec.Vec.deref i.recent) hr'
+          (alloc.vec.Vec.deref x.report.segment_root_lookup) 0#usize (by simp) as ⟨b2, hb2'⟩
+        have hseg : (workReport x.report).segmentRootLookup.toList =
+            (alloc.vec.Vec.deref x.report.segment_root_lookup).val.map hashPair := by
+          simp only [workReport, hashDict, deref_val]
+          exact Spec.toList_ofList_of_sorted_keys _ hxok.1.2
+        rw [hseg]
+        have h0 : (0#usize : Usize).val = 0 := rfl
+        simp only [h0, List.drop_zero, deref_val] at hb2' ⊢
+        rw [← hb2']
+        by_cases hb3 : b2 = true
+        · simp only [hb3, not_true_eq_false, ↓reduceIte]
+          unfold jam_codec.HashSet.as_slice
+          try simp only [bind_tc_ok]
+          unfold prerequisites_ok
+          step with prerequisites_ok_loop_spec p hp (alloc.vec.Vec.deref i.recent) hr'
+            (alloc.vec.Vec.deref x.report.context.prerequisites) 0#usize (by simp) as ⟨b3, hb3'⟩
+          have hpre : (refineContext x.report.context).prerequisites.toList =
+              (alloc.vec.Vec.deref x.report.context.prerequisites).val.map hashList := by
+            simp only [refineContext, hashSet, deref_val]
+            exact Spec.toList_ofList_of_sorted _ hxok.1.1
+          rw [hpre]
+          simp only [h0, List.drop_zero, deref_val] at hb3' ⊢
+          rw [← hb3']
+          by_cases hb4 : b3 = true
+          · simp only [hb4, not_true_eq_false, ↓reduceIte]
+            unfold code_hashes_ok
+            step with code_hashes_ok_loop_spec delta hd (alloc.vec.Vec.deref x.report.digests) 0#usize
+              (by simp) as ⟨b4, hb4'⟩
+            have hdig : (workReport x.report).digests = (alloc.vec.Vec.deref x.report.digests).val.map
+                workDigest := by simp [workReport]
+            rw [hdig]
+            simp only [h0, List.drop_zero, deref_val] at hb4' ⊢
+            rw [← hb4']
+            by_cases hb5 : b4 = true
+            · simp only [hb5, not_true_eq_false, ↓reduceIte]
+              step as ⟨j1, hj1⟩
+              step with second_pass_loop_spec ainst g hA params i hi delta hd p hp xs hall j1
+                (by scalar_tac) as ⟨res, hres⟩
+              rw [hj1] at hres
+              rw [← hres]; rfl
+            · simp only [Bool.not_eq_true] at hb5
+              simp only [hb5, Bool.false_eq_true, not_false_eq_true, ↓reduceIte]
+              simp [unitResult, reportsError]
+          · simp only [Bool.not_eq_true] at hb4
+            simp only [hb4, Bool.false_eq_true, not_false_eq_true, ↓reduceIte]
+            simp [unitResult, reportsError]
+        · simp only [Bool.not_eq_true] at hb3
+          simp only [hb3, Bool.false_eq_true, not_false_eq_true, ↓reduceIte]
+          simp [unitResult, reportsError]
+      · simp only [Bool.not_eq_true] at hb1
+        simp only [hb1, Bool.false_eq_true, not_false_eq_true, ↓reduceIte]
+        simp [unitResult, reportsError]
+    · simp [unitResult]
+  · simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by scalar_tac)]; rfl
+termination_by xs.length - j.val
+decreasing_by scalar_decr_tac
+
 end Refines.JamReports

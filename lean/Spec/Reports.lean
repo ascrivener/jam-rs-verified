@@ -334,6 +334,38 @@ def reportStep (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDi
   unless r.digests.all (fun d => (δ.get? d.service).map (·.codeHash) == some d.codeHash.toList) do
     throw .badCodeHash
 
+/-- `reportStep`, as a chain of conditions. -/
+theorem reportStep_eq (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
+    (rr : List (List UInt8 × List UInt8)) (r : WorkReport) : reportStep params i δ p rr r =
+    match checkAnchor i.recent r.context with
+    | .error e => .error e
+    | .ok () =>
+      if ¬ r.context.lookupAnchorSlot + params.maxLookupAnchorAge ≥ i.slot then .error .lookupAnchorNotRecent
+      else if ¬ i.lookupAnchorKnown r.context = true then .error .lookupAnchorNotRecent
+      else if i.known.contains r.spec.packageHash.toList = true then .error .duplicatePackage
+      else if ¬ r.segmentRootLookup.toList.all (fun e => p.get? e.1 == some e.2 || rr.contains e) = true then
+        .error .segmentRootLookupInvalid
+      else if ¬ r.context.prerequisites.toList.all (fun q => p.contains q || rr.any (·.1 == q)) = true then
+        .error .dependencyMissing
+      else if ¬ r.digests.all (fun d => (δ.get? d.service).map (·.codeHash) == some d.codeHash.toList) = true
+        then .error .badCodeHash
+      else .ok () := by
+  unfold reportStep
+  rcases checkAnchor i.recent r.context with e | u
+  · rfl
+  by_cases h1 : r.context.lookupAnchorSlot + params.maxLookupAnchorAge ≥ i.slot <;> simp only [h1,
+    not_true_eq_false, not_false_eq_true, ↓reduceIte] <;> try rfl
+  by_cases h2 : i.lookupAnchorKnown r.context = true <;> simp only [h2, not_true_eq_false,
+    not_false_eq_true, ↓reduceIte, Bool.false_eq_true] <;> try rfl
+  by_cases h3 : i.known.contains r.spec.packageHash.toList = true <;> simp only [h3, ↓reduceIte,
+    Bool.false_eq_true] <;> try rfl
+  by_cases h4 : r.segmentRootLookup.toList.all (fun e => p.get? e.1 == some e.2 || rr.contains e) = true <;>
+    simp only [h4, not_true_eq_false, not_false_eq_true, ↓reduceIte, Bool.false_eq_true] <;> try rfl
+  by_cases h5 : r.context.prerequisites.toList.all (fun q => p.contains q || rr.any (·.1 == q)) = true <;>
+    simp only [h5, not_true_eq_false, not_false_eq_true, ↓reduceIte, Bool.false_eq_true] <;> try rfl
+  by_cases h6 : r.digests.all (fun d => (δ.get? d.service).map (·.codeHash) == some d.codeHash.toList) = true <;>
+    simp only [h6, not_true_eq_false, not_false_eq_true, ↓reduceIte, Bool.false_eq_true] <;> rfl
+
 /-- The second pass of `guarantees`. -/
 def secondPass (params : Params) (i : ReportsInput) (δ : Accounts) (p : OctetDict)
     (recentReported : List (List UInt8 × List UInt8)) : List WorkReport → Except ReportsError Unit
