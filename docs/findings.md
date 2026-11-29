@@ -1,9 +1,31 @@
-# Findings
+# Findings: jam-lean's model against the Gray Paper v0.8.1
 
-Discrepancies and notable observations, newest last. Each says what was found, where, and what
-was done.
+Places where the jam-rs-verified work found jam-lean's model and the Gray Paper v0.8.1 text to
+disagree or leave a gap, beyond what jam-lean's own `docs/upstream-candidates.md` already records.
+jam-lean's file belongs to the jam-lean project. Items here are relayed to Adam by @parent; nothing
+here is filed upstream from this repository.
 
-## Hashes (jam-hash)
+Sources: GP v0.8.1 LaTeX (`gavofyork/graypaper` tag `v0.8.1`, commit `b7044ad`), jam-lean at the
+pinned commit `224d892`. No other JAM implementation was consulted.
+
+## Accumulation (block-import item 2; found 2026-11-29)
+
+An adversarial line-by-line cross-check of all 21 accumulate host functions, $\Psi_A$ and §12 found
+no new disagreement in behaviour. The substantive differences are already jam-lean notes, and the
+model matches them: A1, A19, A20, A40–A47, A61 and README note 16. The new items are minor:
+
+| # | Where (paper; model) | What | Effect here |
+|---|---|---|---|
+| F1 | accumulation.tex:181, 386–388; `JAM.accumulate`, `accSeq` | $\Delta_+$'s gas is typed $\mathbb{N}_G$, but the block's $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ can reach $2^{64}$ or more: the manager can bless two services with $2^{63}$ each. jam-lean keeps it unbounded (`Int`). A sibling of A61, which covers only $\Delta_1$'s per-service $g$. | The Rust's block-gas bookkeeping uses `u128` (D3, approved 2026-11-29). |
+| F2 | accumulation.tex:188–189; `accSeq` | $i = \max(\mathbb{N}_{\lvert\mathbf{r}\rvert+1})$ subject to a gas bound is undefined when $\sum t_g + \sum f > g$. jam-lean takes $i = 0$ (`getLast?.getD 0`). It looks unreachable (gas used ≤ gas given), but is undocumented. | The Rust follows jam-lean. |
+| F3 | pvm_invocations.tex:403–405, 676–683, 703–710, 778–784; `JAM.writeValue` | `fetch`, `lookup`, `read` and `info` compute $f$ and $l$ from $\lvert\mathbf{v}\rvert$ before branching on $\mathbf{v} = \varnothing$, and $\lvert\varnothing\rvert$ is not defined. jam-lean takes 0, so NONE never panics on an unwritable output buffer. This is the natural reading, but undocumented. | The Rust follows jam-lean. |
+| F4 | accumulation.tex:236–252; `accPar` | The order in which $\Delta_*$ iterates the set $\mathbf{s}$ decides the order of the transfer inputs, so what `fetch` cases 14 and 15 return. jam-lean iterates in ascending order. That is README note 16, but upstream-candidates records only $\theta'$'s order (A46). | The Rust follows jam-lean. |
+| F5 | accounts.tex:19–22; pvm_invocations.tex:189–192, 1004–1005, 1047; `psiA`, `transferCredit`, `eject` | Balances are typed $\mathbb{N}_B = \mathbb{N}_{2^{64}}$, but nothing addresses overflow at $\Psi_A$'s incoming-transfer credit, `transfer`'s immediate credit ($o = 0$) or `eject`'s credit. jam-lean's `Nat`s grow without bound (covered in general by A44), and `info` would then truncate with $\mathcal{E}_8$. | The Rust holds `u64` balances under the hypothesis `BalanceBound` (D2, Adam 2026-11-29): total balance below $2^{64}$. It is to be discharged by a conservation theorem about jam-lean's accumulation. |
+| F6 | `ServiceAccount.minBalance`; `psiARun` | jam-lean uses the compile-time constants `Constants.Cbasedeposit`, `Citemdeposit`, `Cbytedeposit` and `Cmaxservicecodesize`, while `Params` carries the same parameters and `fetch` case 0 reports the `Params` values. No effect today, since `Params.full` and `Params.tiny` agree on them. | The Rust follows jam-lean (constants). |
+
+## Hashes (block-import item 5; found 2026-11-29)
+
+No disagreement between jam-lean and the paper, and none between the Rust and jam-lean. Notes:
 
 - **H1 (2026-11-29, note, no discrepancy).** jam-lean's Blake2b keeps the byte counter as a `Nat`
   and XORs `t / 2^64` into `v[13]`. The Rust passes a `u64` counter and leaves `v[13]` alone; the

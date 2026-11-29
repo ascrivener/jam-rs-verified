@@ -52,6 +52,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-account"
+version = "0.0.0"
+dependencies = [
+ "blake2",
+ "jam-codec",
+ "jam-collections",
+ "jam-shuffle",
+]
+
+[[package]]
 name = "jam-authorization"
 version = "0.0.0"
 dependencies = [
@@ -75,6 +85,7 @@ name = "jam-difftest"
 version = "0.0.0"
 dependencies = [
  "blake2",
+ "jam-account",
  "jam-authorization",
  "jam-codec",
  "jam-collections",
