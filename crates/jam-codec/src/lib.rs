@@ -637,6 +637,15 @@ impl Encode for AvailAssignment {
 }
 
 
+/// A pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$ (GP eq. `xtpreimages`): the requesting
+/// service and the data.
+pub struct Preimage {
+    /// $s$, the service.
+    pub requester: u32,
+    /// $\mathbf{d}$, the data.
+    pub blob: Vec<u8>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
