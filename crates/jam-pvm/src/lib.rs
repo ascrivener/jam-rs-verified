@@ -21,6 +21,7 @@ pub mod instr;
 pub mod memory;
 pub mod operands;
 pub mod program;
+pub mod psi_h;
 pub mod terminator;
 
 #[cfg(test)]
