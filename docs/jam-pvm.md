@@ -16,6 +16,7 @@
 | `exec_mem.rs` | `ExecMem.lean` | the 30 memory instructions with $\varepsilon^\mu$ | exec-mem child |
 | `gas.rs` | `Gas.lean`, `GasSim.lean` | instruction and block costs | gas child |
 | `gas_charge.rs` | `GasCharge.lean` | the gas stage of $\Psi_1$ | gas child |
+| `psi_h.rs` | `{Spec,Bridge,Refines}/…/PsiH.lean` | the host-call invocation $\Psi_H$ | gas child |
 | `blob.rs` | `Blob.lean` | deblob, program setup | memory/blob child |
 
 Theorem names keep their namespaces (`Refines.JamPvm.*`, `Refines.JamPvmAlu.*`, `Refines.JamPvmExecMem.*`).
@@ -153,11 +154,29 @@ unreachable and covered only by the proofs:
 | `block_cost_opt`: `c < 1` → `c <= 1` | equivalent: both give 1 for c ≤ 1 |
 | `block_cost_opt`: `c < 1` → `c == 1` | differs only when the simulation ends by cycle 3, which no block found does (the least seen is 4); covered by `block_cost_opt_spec` |
 
+**Host calls $\Psi_H$** (`psi_h.rs`; GP v0.8.1 §A.6, jam-lean's `PVM.psiHStar`, `PVM.psiH`).
+
+- **What it proves.** `Refines.JamPvm.psi_h_star_spec` and `psi_h_spec` concern `psi_h_star` and `psi_h`. They parse the blob once and loop over the lead's `exec::run` on the parsed program (falling back to `exec::psi` when the blob does not parse or fails $\mathfrak{v}_{\text{blob}}$), call the handler on $\hbar \times h$, and re-enter at $\imath' + 1 + \text{skip}(\imath')$ on $\blacktriangleright$. They return without panicking, and their exit reason, index, gas, charged flag, registers, memory and handler state are jam-lean's.
+- **For which handlers.** Every Rust handler (`psi_h::Host`, its state being jam-lean's context $X$) that refines a jam-lean handler `f`, stated as `Bridge.Pvm.HostRefines`, where `f` never adds gas (`f.GasNonIncreasing`).
+- **What it does not prove.** It proves nothing about real host calls: the handler is a parameter, and the host functions $\Omega_\ast$ of refine and accumulate are not modelled here.
+- **No fuel.** The Rust loop has no fuel. It terminates because `f` never adds gas: jam-lean's `psi_host_measure` and `runMeasure_mono_gas` give a measure that decreases at each continuing host call. A handler implementation that increased gas could loop forever. The handlers this project will use are themselves to be proved.
+- **Parse once.** The blob is parsed and $\mathfrak{v}_{\text{blob}}$ checked once, up front. The loop then runs the parsed program with the lead's `exec::run` (`run_spec`), so a host call costs no re-parse. A blob that fails either check makes $\Psi$ panic with no host call (`Spec.Pvm.PsiH.psi_host_parse`), and `psi_h_star` returns `exec::psi`'s result.
+- **Re-entry.** Re-entering uses `control::next` on the parsed program. It equals jam-lean's `blobNext` because the blob is constant (`blobNext_of_parse`). The index bound comes from `Spec.Pvm.PsiH.psi_host_pc_lt`: a host call exits at an index inside $\mathbf{c}$, since the `ecalli` decoded there. The bound $|\mathbf{c}| \le 2^{25}$ comes from deblob (`parse_code_le`), and `h64` supplies the rest.
+- **Bridge.** `Bridge.Pvm.hostStatusOf` maps each constructor to jam-lean's, with `hostStatusOf_injective`.
+- **Witnesses.** `NullHost` (always continues) and `PanicHost` refine `nullHostFn` and `panicHostFn` (`null_host_refines`, `panic_host_refines`). The corollaries `psi_h_null` and `psi_h_panic` apply the theorem to them.
+- **Tests.** Cargo tests cover each of the following on its own:
+  - continuing after a call (with the handler's register write and gas charge visible);
+  - a handler's ☇;
+  - a handler's $\infty$;
+  - no host call;
+  - a blob that does not parse;
+  - a blob that fails $\mathfrak{v}_{\text{blob}}$.
+
 **Hypotheses.**
 
 | Hypothesis | Carried by | Discharged by |
 |---|---|---|
-| `P.code = Bridge.Pvm.byteArray code`, `P.mask = mask.val.toArray` (`hc`, `hk`) | every `Refines.JamPvm` theorem over program data | not hypotheses to discharge: they name the jam-lean `Program` whose $\mathbf{c}$ and $\mathbf{k}$ the Rust slices hold (`byteArray` is injective, `Refines.JamPvm.byteArray_injective`). The proved deblob, later, will produce `P` from a blob |
+| `P.code = Bridge.Pvm.byteArray code`, `P.mask = mask.val.toArray` (`hc`, `hk`) | every `Refines.JamPvm` theorem over program data | not hypotheses to discharge: they name the jam-lean `Program` whose $\mathbf{c}$ and $\mathbf{k}$ the Rust slices hold (`byteArray` is injective, `Refines.JamPvm.byteArray_injective`). In `psi_spec`, `P` is deblob's output (`Refines.JamPvmBlob.parse_spec`), so `psi_spec` has no such hypothesis |
 | `n ≤ 8`, `off + n ≤ usize::MAX` | `Refines.JamPvm.read_le_spec`, `imm_at_spec`, `offset_at_spec` | inside `Refines.JamPvm.decode_spec`, whose calls use `n ≤ 8` and offsets `≤ 11`; `decode_spec` itself has only `hc`, `hk` |
 | `hc : prog.code.length + 25 ≤ usize::MAX` | `Refines.JamPvm.follows_terminator_spec`, `is_block_start_spec`, `is_block_start_int_spec`, `block_start_of_spec`, `sjump_spec`, `branch_spec`, `djump_spec`, `exec_reg_spec`, `step_spec` | **discharged inside `Refines.JamPvm.psi_spec`**: `psi_bounds` derives it from deblob's $|\mathbf{c}| \le \mathsf{Z}_C$ and `h64 : 2^32 < usize::MAX`. Needed so `m + 1 + skip(m)` cannot overflow for `m < |c|` |
 | `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvm.next_spec`, `branch_spec`, `exec_reg_spec`, `step_spec` | **discharged inside `Refines.JamPvm.psi_spec`**: Ψ steps only where 𝔳_inst holds, so `i < |c|`, then `psi_bounds` |
@@ -165,8 +184,8 @@ unreachable and covered only by the proofs:
 
 **Control flow.** The `control` theorems state that the function returns `ok` and equals jam-lean's
 function, under `hc` (and `hi`), for every program. `sjump_spec`, `branch_spec` and `djump_spec`
-state the pair componentwise: `statusOf r.1 = (P.f …).1 ∧ r.2.val = (P.f …).2`. They do not prove
-anything about Ψ₁ or Ψ (the step and run loop), which come later.
+state the pair componentwise: `statusOf r.1 = (P.f …).1 ∧ r.2.val = (P.f …).2`. On their own they say
+nothing about Ψ₁ or Ψ; those are `step_spec` and `psi_spec`, below, which use them.
 
 **Execution.** `exec_reg_spec` (hypotheses `hc`, `hi`, and `hm`: the instruction is not one of
 the 30 memory rows) states that `exec_reg` returns `ok` with jam-lean's status, next index and
@@ -197,9 +216,11 @@ Termination is by well-founded recursion on jam-lean's measure `runMeasure`, via
 involved.
 
 **What `psi_spec` does not prove:**
-- Ψ_H, the host-call loop: a host call is returned as ħ with its index, as Ψ specifies.
+- Ψ_H, the host-call loop: a host call is returned as ħ with its index, as Ψ specifies (Ψ_H is `psi_h_spec`, below).
 - Ψ_M, the marshalling of arguments and results into memory.
 - Any host-call semantics.
+- Inputs outside the bridges' image. "Every index, gas, registers and memory" means every Rust value: the index is a `usize`, the gas a `u64`, and memory addresses and page indices are `u32`, read through `regsOf` and `memoryOf`. jam-lean's `Nat` indices beyond `usize`, and memories with addresses outside $\mathbb{N}_{2^{32}}$, are not covered.
+- Allocation failure and running time. The Aeneas model of `Vec` never fails to allocate, so a real allocation failure is outside the theorem. Nothing bounds the time: memory writes insert into a sorted vector, $O(n)$ per insert.
 
 Gas follows jam-lean's model of ϱ^Δ (`block_cost`). A 64-bit target is assumed (`h64`).
 
@@ -259,7 +280,7 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
 | `exec_mem::is_mem_instr` | `Spec.Pvm.isMemRow` (jam-lean's memory rows) | `Refines.JamPvmExecMem.exec_mem_rows` |
 
 - **What `exec_mem_spec` proves.** For every memory instruction, program, index, registers and memory satisfying `MemInv`, the Rust returns without panicking. Its status, next index, registers and memory, read through `statusOf`, `regsOf` and `memoryOf`, equal jam-lean's: ☇ or a page fault with $\imath$, $\varphi$ and $\mu$ unchanged when an index read or written is inaccessible; otherwise the load or store and $\imath + 1 + \text{skip}(\imath)$. The resulting memory satisfies `MemInv`.
-- **What it does not prove.** It says nothing about the gas stage or the other instructions. It also says nothing about what `exec_mem` does on an instruction that is not a memory row (it returns ☇ and changes nothing, which is tested but not proved). Gluing it into $\Psi_1$ is the PVM lead's.
+- **What it does not prove.** It says nothing about the gas stage or the other instructions. It also says nothing about what `exec_mem` does on an instruction that is not a memory row (it returns ☇ and changes nothing, which is tested but not proved). It is glued into $\Psi_1$ by the lead's `step_spec`, whose dispatch discharges `hm`.
 - **Spec.** `Spec/JamPvm/ExecMem.lean` restates each row as a load (`loadMut`) or a store (`storeMut`) at jam-lean's raw index (possibly $\ge 2^{64}$), with two proved normalisations: $\mathcal{E}_n(v \bmod 2^{8n}) = \mathcal{E}_n(v)$ (`encodeLE_mod`), and §A.5.10's signed loads $\mathcal{Z}^{-1}_8(\mathcal{Z}_n(\cdot))$ written as $\mathcal{X}_n(\cdot)$ (`u64_signed_eq_sext`). The Rust takes the raw index mod $2^{64}$ (`wrapping_add`), which is all `memory_exception_spec` needs, and casts it to `u32` for the octets (`readN_congr`, `writeN_congr`).
 - **Tests.** Each rejection path has its own test in `exec_mem.rs`: load panic below $2^{16}$, load fault, load straddling into an inaccessible page, store to a read-only page (only the write check rejects it), store panic, store straddle, and a non-memory instruction. Further tests cover each row's result, sign extension, stores writing only the low octets, wrapping mod $2^{64}$ and mod $2^{32}$, and the next index through skip. Differential block: `pvm_exec_mem.rs` / `DiffTest/JamPvmExecMem.lean`.
 - **Mutation testing.** `cargo mutants` on `exec_mem.rs`: 46 mutants, 43 caught, 3 unviable, none surviving.
@@ -267,6 +288,25 @@ arithmetic shifts, the bit-by-bit operations and rotations as `BitVec` operation
 | Hypothesis | Carried by | Discharged by |
 |---|---|---|
 | `hm : is_mem_instr ins = ok true` | `Refines.JamPvmExecMem.exec_mem_spec` | the caller's dispatch: `exec_mem_rows` says it holds exactly on jam-lean's memory rows |
-| `hinv : MemInv mem` | `Refines.JamPvmExecMem.exec_mem_spec` | type invariant; established by `empty_spec` (and the standard init), preserved here: `exec_mem_spec` returns `MemInv` of the new memory |
+| `hinv : MemInv mem` | `Refines.JamPvmExecMem.exec_mem_spec` | type invariant; established by `empty_spec` and by the standard initialisation (`Refines.JamPvmInit.standard_init_spec`, which returns `MemInv` of its RAM), preserved here: `exec_mem_spec` returns `MemInv` of the new memory |
 | `hi : i + 25 ≤ usize::MAX` | `Refines.JamPvm.next_spec`, `branch_spec`, `exec_reg_spec`, `step_spec` | **discharged inside `Refines.JamPvm.psi_spec`**: Ψ steps only where 𝔳_inst holds, so `i < |c|`, then `psi_bounds` |
 | `h64 : 2^32 < Usize.max` | `Refines.JamPvmExecMem.exec_mem_spec` | **64-bit target; not discharged in Lean**, as for the memory theorems |
+
+**Equivalent mutants.** These `cargo mutants` survivors from the CI run of 2026-11-29 cannot change any
+result, so no test or proof can tell them apart from the original:
+
+| Mutant | Why equivalent |
+|---|---|
+| `alu.rs` `max`, `max_u`, `min`, `min_u`: `<` → `<=` | when the two operands are equal, both branches return the same value |
+| `decode.rs` `min4`: `x < 4` → `x <= 4` | at `x = 4` both branches return 4 |
+| `operands.rs` `zeta`, `mask_ext`: `i < len` → `i <= len` | at `i = len` the second conjunct `off < len - i = 0` is false, so the result is unchanged |
+| `operands.rs` `skip`: `j < 24` → `j <= 24` | the extra iteration at `j = 24` returns 24, as the loop's exit does |
+| `control.rs` `follows_terminator`: `d < 25` → `d <= 25` | at `d = 25`, `next(m) ≤ m + 25 = n − 1 < n`, so the extra iteration can never return true. `follows_terminator_loop_spec` still rejects it, because its invariant is `d ≤ 25` |
+| `control.rs` `is_block_start_int`: `b > usize::MAX` → `b >= usize::MAX` | `is_block_start(usize::MAX)` is false anyway: `is_instr_start` needs `usize::MAX < |c|`, which no slice satisfies |
+
+The other 28 survivors in these files are rejected by proofs. Each now also has a test, in
+`tests::ci_mutant_kills`:
+- `-> 0` and `-> 1` for the 12 wrappers of §A.5.10, each rejected by its `Refines.JamPvmAlu.<op>_spec`;
+- `control.rs` `is_instr_start` `<=` (`is_instr_start_spec`);
+- `control.rs` `is_block_start_int` `b <= 0` and `b == 0` (`is_block_start_int_spec`);
+- `control.rs` `block_start_of` `n >= 0` (`block_start_of_spec`).

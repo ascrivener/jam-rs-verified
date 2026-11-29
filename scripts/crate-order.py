@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
 """The workspace crates to extract, in dependency order, for scripts/extract.sh.
 
-Reads `cargo metadata --no-deps` on stdin. Prints one line per crate under crates/ (except the test
-harnesses), each after the workspace crates it depends on:
+Reads `cargo metadata --no-deps` on stdin. Prints one line per library crate under crates/, except
+test harnesses (`[package.metadata.jam] harness = true`), each after the workspace crates it depends on:
 
     crates/<name>:<LeanModule>:<aeneas_namespace>:<LeanModule of each workspace dependency, comma-separated>
 """
 import json
 import sys
 
-SKIP = {"jam-vectors", "jam-difftest"}
-
 
 def module(name: str) -> str:
     return "".join(w.capitalize() for w in name.split("-"))
 
 
+def extracted(p: dict) -> bool:
+    is_lib = any("lib" in t["kind"] for t in p["targets"])
+    harness = ((p.get("metadata") or {}).get("jam") or {}).get("harness", False)
+    return is_lib and not harness and "/crates/" in p["manifest_path"]
+
+
 meta = json.load(sys.stdin)
-pkgs = {p["name"]: p for p in meta["packages"] if p["name"] not in SKIP}
+pkgs = {p["name"]: p for p in meta["packages"] if extracted(p)}
 deps = {n: sorted(d["name"] for d in p["dependencies"] if d["name"] in pkgs) for n, p in pkgs.items()}
 
 order, state = [], {}

@@ -1266,3 +1266,109 @@ mod psi {
         assert_eq!(m.read(1 << 17), 5);
     }
 }
+
+/// Tests for the survivors of the CI mutation run of 2026-11-29 that a proof kills but no test did.
+mod ci_mutant_kills {
+    use crate::alu::*;
+    use crate::control::*;
+    use crate::program::Program;
+
+    fn x4(v: u32) -> u64 {
+        v as i32 as i64 as u64
+    }
+
+    fn check(a: u64, b: u64, x: u64) {
+        let (s, t) = ((x % 32) as u32, (b % 32) as u32);
+        assert_eq!(mul_imm_32(a, b, x), x4((b as u32).wrapping_mul(x as u32)));
+        assert_eq!(shlo_l_imm_32(a, b, x), x4((b as u32) << s));
+        assert_eq!(shlo_r_imm_32(a, b, x), x4((b as u32) >> s));
+        assert_eq!(
+            shar_r_imm_32(a, b, x),
+            ((b as u32 as i32) >> s) as i64 as u64
+        );
+        assert_eq!(shlo_l_imm_alt_32(a, b, x), x4((x as u32) << t));
+        assert_eq!(shlo_r_imm_alt_32(a, b, x), x4((x as u32) >> t));
+        assert_eq!(
+            shar_r_imm_alt_32(a, b, x),
+            ((x as u32 as i32) >> t) as i64 as u64
+        );
+        assert_eq!(mul_imm_64(a, b, x), b.wrapping_mul(x));
+        assert_eq!(shar_r_imm_64(a, b, x), ((b as i64) >> (x % 64)) as u64);
+        assert_eq!(shar_r_imm_alt_64(a, b, x), ((x as i64) >> (b % 64)) as u64);
+        assert_eq!(rot_r_32_imm(a, b, x), x4((b as u32).rotate_right(s)));
+        assert_eq!(rot_r_32_imm_alt(a, b, x), x4((x as u32).rotate_right(t)));
+    }
+
+    /// The 12 wrappers of §A.5.10 whose `-> 0` and `-> 1` mutants survived (each also breaks its
+    /// `Refines.JamPvmAlu.<op>_spec`).
+    #[test]
+    fn imm_wrappers_match_std() {
+        let edge = [
+            0u64,
+            1,
+            2,
+            31,
+            32,
+            33,
+            63,
+            64,
+            1 << 31,
+            1 << 32,
+            1 << 63,
+            u64::MAX,
+        ];
+        for &b in &edge {
+            for &x in &edge {
+                check(7, b, x);
+            }
+        }
+        let mut s: u64 = 99;
+        for _ in 0..20_000 {
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let b = s;
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            check(s, b, s >> (s % 64));
+        }
+    }
+
+    /// `n < |c|` alone: a mask longer than the code must not read past `c` (the `<=` mutant panics).
+    #[test]
+    fn instr_start_mask_longer_than_code() {
+        let q = Program {
+            code: &[0],
+            mask: &[true, true],
+            jump_table: &[],
+        };
+        assert!(is_instr_start(q, 0));
+        assert!(!is_instr_start(q, 1));
+    }
+
+    /// `b < 0` alone: index 0 is a block start (the `<=` and `==` mutants reject it).
+    #[test]
+    fn zero_is_a_block_start_target() {
+        let q = Program {
+            code: &[0],
+            mask: &[true],
+            jump_table: &[],
+        };
+        assert!(is_block_start_int(q, 0));
+        assert!(!is_block_start_int(q, -1));
+    }
+
+    /// 𝔏 stops at 0 even when 0 is not a block start (the `n >= 0` mutant underflows).
+    #[test]
+    fn block_start_of_without_block_at_zero() {
+        let q = Program {
+            code: &[255, 0],
+            mask: &[true, true],
+            jump_table: &[],
+        };
+        assert!(!is_block_start(q, 0));
+        assert_eq!(block_start_of(q, 0), 0);
+        assert_eq!(block_start_of(q, 1), 0);
+    }
+}

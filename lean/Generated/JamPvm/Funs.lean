@@ -7819,4 +7819,104 @@ def program.Program.Insts.CoreMarkerCopy : core.marker.Copy program.Program
   cloneInst := program.Program.Insts.CoreCloneClone
 }
 
+/-- [jam_pvm::psi_h::psi_h_run]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 64:0-85:1 -/
+def psi_h.psi_h_run
+  {H : Type _} (HostInst : psi_h.Host H) (prog : program.Program)
+  (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) (host : H) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory × H)
+  := do
+  let ((s, pc, g, ch), regs1, mem1) ← exec.run prog i gas charged regs mem
+  match s with
+  | exec.Status.Cont => ok ((exec.Status.Cont, pc, g, ch), regs1, mem1, host)
+  | exec.Status.Halt => ok ((exec.Status.Halt, pc, g, ch), regs1, mem1, host)
+  | exec.Status.Panic => ok ((exec.Status.Panic, pc, g, ch), regs1, mem1, host)
+  | exec.Status.Oog => ok ((exec.Status.Oog, pc, g, ch), regs1, mem1, host)
+  | exec.Status.Fault _ => ok ((s, pc, g, ch), regs1, mem1, host)
+  | exec.Status.Host h =>
+    let ((hs, g2), host1, regs2, mem2) ← HostInst.call host h g regs1 mem1
+    match hs with
+    | psi_h.HostStatus.Cont =>
+      let i1 ← control.next prog pc
+      psi_h.psi_h_run HostInst prog i1 g2 ch regs2 mem2 host1
+    | psi_h.HostStatus.Panic =>
+      ok ((exec.Status.Panic, pc, g2, ch), regs2, mem2, host1)
+    | psi_h.HostStatus.Oog =>
+      ok ((exec.Status.Oog, pc, g2, ch), regs2, mem2, host1)
+partial_fixpoint
+
+/-- [jam_pvm::psi_h::psi_h_star]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 43:0-61:1
+    Visibility: public -/
+def psi_h.psi_h_star
+  {H : Type _} (HostInst : psi_h.Host H) (p : Slice Std.U8) (i : Std.Usize)
+  (gas : Std.U64) (charged : Bool) (regs : Array Std.U64 13#usize)
+  (mem : memory.Memory) (host : H) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory × H)
+  := do
+  let o ← blob.parse p
+  match o with
+  | none =>
+    let (t, regs1, mem1) ← exec.psi p i gas charged regs mem
+    ok (t, regs1, mem1, host)
+  | some b =>
+    let prog ← program.ProgramBuf.as_program b
+    let b1 ← blob.v_blob prog.code prog.mask
+    if b1
+    then psi_h.psi_h_run HostInst prog i gas charged regs mem host
+    else
+      let (t, regs1, mem1) ← exec.psi p i gas charged regs mem
+      ok (t, regs1, mem1, host)
+
+/-- [jam_pvm::psi_h::psi_h]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 90:0-99:1
+    Visibility: public -/
+def psi_h.psi_h
+  {H : Type _} (HostInst : psi_h.Host H) (p : Slice Std.U8) (i : Std.Usize)
+  (gas : Std.U64) (regs : Array Std.U64 13#usize) (mem : memory.Memory)
+  (host : H) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory × H)
+  := do
+  psi_h.psi_h_star HostInst p i gas false regs mem host
+
+/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::NullHost}::call]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 106:4-108:5
+    Visibility: public -/
+def psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
+  (self : psi_h.NullHost) (_h : Std.U64) (gas : Std.U64)
+  (_regs : Array Std.U64 13#usize) (_mem : memory.Memory) :
+  Result ((psi_h.HostStatus × Std.U64) × psi_h.NullHost × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  ok ((psi_h.HostStatus.Cont, gas), self, _regs, _mem)
+
+/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::NullHost}]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 105:0-109:1 -/
+@[reducible]
+def psi_h.NullHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.NullHost := {
+  call := psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
+}
+
+/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::PanicHost}::call]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 115:4-117:5
+    Visibility: public -/
+def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
+  (self : psi_h.PanicHost) (_h : Std.U64) (gas : Std.U64)
+  (_regs : Array Std.U64 13#usize) (_mem : memory.Memory) :
+  Result ((psi_h.HostStatus × Std.U64) × psi_h.PanicHost × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  ok ((psi_h.HostStatus.Panic, gas), self, _regs, _mem)
+
+/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::PanicHost}]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 114:0-118:1 -/
+@[reducible]
+def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.PanicHost := {
+  call := psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
+}
+
 end jam_pvm

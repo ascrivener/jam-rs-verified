@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate lean/Generated from the Rust crates: Charon (Rust -> LLBC), then Aeneas (LLBC -> Lean).
 #
-#   scripts/extract.sh            regenerate every crate in CRATES
+#   scripts/extract.sh            regenerate every library crate under crates/ (see CRATES below)
 #   scripts/extract.sh --install  first download the pinned Aeneas release into tools/bin
 #                                 and install the pinned rustc nightly
 #
@@ -13,10 +13,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../tools/aeneas-pin
 source "$ROOT/tools/aeneas-pin"
 
-# The crates to extract: every workspace crate under crates/ except the test harnesses, in
+# The crates to extract, found automatically: every library crate under crates/ except test
+# harnesses, which say so in their Cargo.toml (`[package.metadata.jam] harness = true`), in
 # dependency order (a crate after the workspace crates it depends on), read from `cargo metadata`.
-# Each entry is "crate directory:Lean module directory under lean/Generated:Aeneas namespace:deps",
-# where deps lists the Lean module directories of the crate's workspace dependencies.
+# A crate `jam-foo-bar` goes to lean/Generated/JamFooBar under the Aeneas namespace `jam_foo_bar`.
+# Each entry is "crate directory:Lean module directory:Aeneas namespace:deps", where deps lists the
+# Lean module directories of the crate's workspace dependencies.
 mapfile -t CRATES < <(cd "$ROOT" && cargo metadata --format-version 1 --no-deps --offline \
   | python3 "$ROOT/scripts/crate-order.py")
 [[ ${#CRATES[@]} -gt 0 ]] || { echo "no crates found by cargo metadata" >&2; exit 1; }
