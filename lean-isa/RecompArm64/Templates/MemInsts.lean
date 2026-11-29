@@ -24,10 +24,24 @@ def addImm (d n : BitVec 5) (imm12 : BitVec 12) : ArmInst :=
 def cmpImm (n : BitVec 5) (imm12 : BitVec 12) (sh : BitVec 1) : ArmInst :=
   .DPI (.Add_sub_imm { sf := 1#1, op := 1#1, S := 1#1, sh := sh, imm12 := imm12, Rn := n, Rd := 31#5 })
 
-/-- `ORR Xd, XZR, Xm, LSR #sh` (64-bit): `Xd := Xm >>> sh`. -/
-def lsrImm (d m : BitVec 5) (sh : BitVec 6) : ArmInst :=
+/-- `ORR Xd, XZR, Xm, <shift> #k` (64-bit): `Xd := shift(Xm, k)`; `shift` 0 LSL, 1 LSR, 2 ASR. -/
+def orrShift (shift : BitVec 2) (d m : BitVec 5) (k : BitVec 6) : ArmInst :=
   .DPR (.Logical_shifted_reg
-    { sf := 1#1, opc := 1#2, shift := 1#2, N := 0#1, Rm := m, imm6 := sh, Rn := 31#5, Rd := d })
+    { sf := 1#1, opc := 1#2, shift := shift, N := 0#1, Rm := m, imm6 := k, Rn := 31#5, Rd := d })
+
+/-- `ORR Xd, XZR, Xm, LSR #sh` (64-bit): `Xd := Xm >>> sh`; `MOV Xd, Xm` for `sh = 0`. -/
+abbrev lsrImm (d m : BitVec 5) (sh : BitVec 6) : ArmInst := orrShift 1#2 d m sh
+
+/-- `ORR Xd, XZR, Xm, LSL #sh`. -/
+abbrev lslImm (d m : BitVec 5) (sh : BitVec 6) : ArmInst := orrShift 0#2 d m sh
+
+/-- `ORR Xd, XZR, Xm, ASR #sh`. -/
+abbrev asrImm (d m : BitVec 5) (sh : BitVec 6) : ArmInst := orrShift 2#2 d m sh
+
+/-- `ADR Xd, #(imm21)` : `Xd := pc + signExtend imm21`. -/
+def adr (d : BitVec 5) (imm21 : BitVec 21) : ArmInst :=
+  .DPI (.PC_rel_addressing
+    { op := 0#1, immlo := imm21.extractLsb' 0 2, immhi := imm21.extractLsb' 2 19, Rd := d })
 
 /-- Load or store, register offset (`[Xn, Xm]`, LSL #0), GPR. `size`/`opc` as in the Arm ARM. -/
 def ldstReg (size opc : BitVec 2) (t n m : BitVec 5) : ArmInst :=
@@ -79,9 +93,36 @@ theorem exec_cmpImm (s : ArmState) (n : BitVec 5) (imm12 : BitVec 12) (sh : BitV
 theorem exec_lsrImm (s : ArmState) (d m : BitVec 5) (sh : BitVec 6) (hd : d ≠ 31#5)
     (hm : m ≠ 31#5) :
     exec_inst (lsrImm d m sh) s = regStep s d (read_gpr 64 m s >>> sh.toNat) := by
-  simp only [lsrImm, exec_inst, DPR.exec_logical_shifted_reg]
+  simp only [lsrImm, orrShift, exec_inst, DPR.exec_logical_shifted_reg]
   simp [read_gpr_zr, write_gpr_zr, hd, hm, decode_shift, shift_reg, DPR.decode_op,
     DPR.exec_logical_shifted_reg_op, regStep]
+
+theorem exec_lslImm (s : ArmState) (d m : BitVec 5) (sh : BitVec 6) (hd : d ≠ 31#5)
+    (hm : m ≠ 31#5) :
+    exec_inst (lslImm d m sh) s = regStep s d (read_gpr 64 m s <<< sh.toNat) := by
+  simp only [lslImm, orrShift, exec_inst, DPR.exec_logical_shifted_reg]
+  simp [read_gpr_zr, write_gpr_zr, hd, hm, decode_shift, shift_reg, DPR.decode_op,
+    DPR.exec_logical_shifted_reg_op, regStep]
+
+theorem exec_asrImm (s : ArmState) (d m : BitVec 5) (sh : BitVec 6) (hd : d ≠ 31#5)
+    (hm : m ≠ 31#5) :
+    exec_inst (asrImm d m sh) s = regStep s d ((read_gpr 64 m s).sshiftRight sh.toNat) := by
+  simp only [asrImm, orrShift, exec_inst, DPR.exec_logical_shifted_reg]
+  simp [read_gpr_zr, write_gpr_zr, hd, hm, decode_shift, shift_reg, DPR.decode_op,
+    DPR.exec_logical_shifted_reg_op, regStep]
+
+theorem split21 (x : BitVec 21) : x.extractLsb' 2 19 ++ x.extractLsb' 0 2 = x := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  by_cases h : i < 2
+  · simp [h]
+  · simp [h, show i - 2 < 19 by omega, show 2 + (i - 2) = i by omega]
+
+theorem exec_adr (s : ArmState) (d : BitVec 5) (imm21 : BitVec 21) (hd : d ≠ 31#5) :
+    exec_inst (adr d imm21) s =
+      write_pc (read_pc s + 4#64) (write_gpr 64 d (read_pc s + imm21.signExtend 64) s) := by
+  simp only [adr, exec_inst, DPI.exec_pc_rel_addressing]
+  simp [write_gpr_zr, hd, split21]
 
 theorem exec_ldrbReg (s : ArmState) (t n m : BitVec 5) (ht : t ≠ 31#5) (hn : n ≠ 31#5)
     (hm : m ≠ 31#5) :

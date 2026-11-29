@@ -1,57 +1,47 @@
-import RecompArm64.Step
-import Spec.JamPvm.ExecMem
+import RecompArm64.Templates.MemInsts
+import Spec.Recomp.Mem
 
 /-!
-# Group 2b (memory): statements for review (no proofs)
+# ARM64 memory templates (group 2b): the template, the slow path's contract, the obligation
 
-* The native memory relation is the core's `MemRel` (merged) plus `LayoutDisjoint` (new as a
-  hypothesis of the per-target obligations).
-* `SlowPathOK`: the contract of the shared slow-path stub.
-* `MemTemplateOK`: the per-row obligation. It is `TemplateOK` (frozen, `Recomp/Core/Obligations`)
-  restricted to the rows `Rows`, at assembly level as in 2a's `TemplateOKAsmOn`, with two added
-  hypotheses: `LayoutDisjoint L`, and `SlowPathOK` for the stub the template calls.
+Approved statements (docs/recomp-mem.md §4). jam-lean is used only through `Spec`
+(`Spec/Recomp/Mem.lean`: `accOf`, `accessExc`, `freeStep_of_accOf`).
+
+* `SlowPathOK`: the contract of the shared slow-path stub. Its exception cases are stated with
+  `Spec.Recomp.accessExc`, which is jam-lean's ε^μ for the access itself; this is the approved
+  `firstBad`/`excResult` form (the two agree by `Spec.Pvm.memoryException_range`).
+* `emitMem`: the template of every memory row, from its access (`accOf`).
+* `MemTemplateOK`: frozen `TemplateOK` for the memory rows at assembly level (as 2a's
+  `TemplateOKAsmOn`), with `LayoutDisjoint L`, contiguity (`contAddr` is the next byte) and
+  `SlowPathOK` as hypotheses.
 -/
 
 namespace Recomp.Arm64.Mem
 
-open RecompilerCore
-
-/-! ## jam-lean's side, target-neutral (to go in `lean/Spec/Recomp/Mem.lean`) -/
-
-/-- The first offset `k < n` whose address `(a + k) mod 2^32` is not accessible for a read
-    (`w = false`) or a write (`w = true`). By `Spec.Pvm.memoryException_range`, ε^μ of an access
-    of `n` octets at raw index `A` is `none` when this is `none` for `a = A mod 2^32`, and
-    `exceptionAt ((a + k) mod 2^32)` when it is `some k`. -/
-def firstBad (μ : PVM.Memory) (w : Bool) (a n : Nat) : Option Nat :=
-  (List.range n).find? (fun k => !Spec.Pvm.accessible μ w ((a + k) % 2 ^ 32))
-
-/-- Ψ's exit for a memory exception at address `q < 2^32` during the step at `i`: ☇ with ı = 0,
-    ϱ̃ = ⊥ below 2^16; otherwise F at q's page base with ı = i, ϱ̃ = ⊤ (memory rows are not
-    terminators). φ and μ are those before the step (`Spec.Pvm.finalState_panic`/`_fault`). -/
-def excResult (i : Nat) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory) (q : Nat) : PVM.Result :=
-  if q < 2 ^ 16 then ⟨.panic, 0, gas, false, φ, μ⟩
-  else ⟨.fault (UInt64.ofNat (4096 * (q / 4096))), i, gas, true, φ, μ⟩
+open RecompilerCore Spec.Recomp
 
 /-! ## The slow path's contract -/
 
-/-- The access widths. -/
-def Width (n : Nat) : Prop := n = 1 ∨ n = 2 ∨ n = 4 ∨ n = 8
+/-- Ψ's exit for an exception `e` (`none` ☇, `some p` F at p) during the step at `i`: ☇ with
+    ı = 0, ϱ̃ = ⊥; F with ı = i, ϱ̃ = ⊤ (memory rows are not terminators). φ, μ, ϱ as before the
+    step (`Spec.Pvm.finalState_panic`/`_fault`). -/
+def excExit (i : Nat) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory) : Option Nat → PVM.Result
+  | none => ⟨.panic, 0, gas, false, φ, μ⟩
+  | some p => ⟨.fault (UInt64.ofNat p), i, gas, true, φ, μ⟩
 
 /-- **SlowPathOK** for the stub entries `entry n w` of layout `L`.
 
-Inputs (set by the template before `BL entry n w`): X13 = a = A mod 2^32 (zero-extended),
-X14 = ı, X15 = the value to store (stores only), X30 = the return address. The PVM registers,
-ϱ and the bases are as in `AtPvm`.
+Inputs (set by the template before calling `entry n w`): X13 = a < 2^32, X14 = ı, X15 = the value
+to store (stores only), X30 = the return address. φ, ϱ and the bases are as in `AtPvm`.
 
-Result, by jam-lean's ε^μ for the access of `n` octets at `a`:
-* every octet accessible: back at X30 with φ, ϱ and every register X19–X28 unchanged (so
-  `Fixed` still holds); a load returns `ℰ⁻¹(μ[a..a+n))` zero-extended in X15 with μ unchanged;
-  a store leaves the region representing `μ.writeN a (ℰ_n v)`;
-* otherwise: at the exit, representing `excResult` for the first inaccessible address.
-Only X13–X17, X30 and the flags may change. Every step stays in the code (no arrival at
-`exitAddr` before the exit) and writes only the region and the context block (`Segment`). -/
+Result, by jam-lean's ε^μ for the access of `n` octets at `a` (`accessExc`):
+* ▸: back at X30 with `Fixed`, φ and X19–X28 unchanged; a load returns `ℰ⁻¹(μ[a..a+n))` in X15
+  with μ unchanged; a store leaves the region representing `μ.writeN a (ℰ_n v)`;
+* ☇ or F: at the exit, representing `excExit`.
+Every step stays off `exitAddr` before the last and writes only the region and the context block
+(`Segment`). -/
 def SlowPathOK (L : Layout) (entry : Nat → Bool → BitVec 64) : Prop :=
-  ∀ n w, Width n →
+  ∀ n w, (n = 1 ∨ n = 2 ∨ n = 4 ∨ n = 8) →
   ∀ (s : ArmState) (a i : Nat) (gas : UInt64) (φ : PVM.Regs) (μ : PVM.Memory) (v ret : BitVec 64),
     a < 2 ^ 32 → i < 2 ^ 32 →
     read_pc s = entry n w →
@@ -60,7 +50,7 @@ def SlowPathOK (L : Layout) (entry : Nat → Bool → BitVec 64) : Prop :=
     read_gpr 64 (X 13) s = BitVec.ofNat 64 a → read_gpr 64 (X 14) s = BitVec.ofNat 64 i →
     (w = true → read_gpr 64 (X 15) s = v) → read_gpr 64 linkReg s = ret →
     ∃ m, 0 < m ∧ Segment target L s m ∧
-      match firstBad μ w a n with
+      match accessExc μ w a n with
       | none =>
         read_pc (target.isa.run m s) = ret ∧ Fixed target L (target.isa.run m s) ∧
         RegsRel target (target.isa.run m s) φ ∧
@@ -70,32 +60,125 @@ def SlowPathOK (L : Layout) (entry : Nat → Bool → BitVec 64) : Prop :=
           MemRel target L (target.isa.run m s) (μ.writeN a (PVM.Num.encodeLE n v.toNat))
         else
           MemRel target L (target.isa.run m s) μ ∧
-          read_gpr 64 (X 15) (target.isa.run m s) = BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN a n)))
-      | some k => AtExit target L (target.isa.run m s) (excResult i gas φ μ ((a + k) % 2 ^ 32))
+          read_gpr 64 (X 15) (target.isa.run m s) =
+            BitVec.ofNat 64 (PVM.Num.decodeLE (μ.readN a n)))
+      | some e => AtExit target L (target.isa.run m s) (excExit i gas φ μ e)
 
-/-! ## The per-row obligation -/
+/-! ## The template -/
 
-/-- **MemTemplateOK**: frozen `TemplateOK` for the rows `Rows`, at assembly level, given
-    `LayoutDisjoint L` and the slow path's contract. `hexit` is what `CodeHas` and
-    `ExitOutsideCode` give (as in 2a's `alu_template`). -/
-def MemTemplateOK (B : Backend) (slowEntry : Layout → Nat → Bool → BitVec 64)
-    (Rows : PVM.Instr → Prop) (emit : Ctx → List ArmInst) : Prop :=
-  ∀ (L : Layout) P i c, Rows c.ins → CtxFor L (B.panicStub L) P i c →
-    LayoutDisjoint L → SlowPathOK L (slowEntry L) →
-    (∀ k, k < (emit c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
-    ∀ s gas φ μ, AsmAt s (L.entryL i) (emit c) → StubsAt target L B s →
+/-- Bits `[16k, 16k + 16)` of a 64-bit value. -/
+def chunk (v : BitVec 64) (k : Nat) : BitVec 16 := v.extractLsb' (16 * k) 16
+
+/-- The `size` field of an `n`-octet access. -/
+def sizeField : Nat → BitVec 2
+  | 1 => 0#2 | 2 => 1#2 | 4 => 2#2 | _ => 3#2
+
+/-- The stub entry index of (n, w): entries are 8 bytes apart (`mem_slow + 8j`). -/
+def slowIndex (n : Nat) (w : Bool) : Nat :=
+  (match n with | 1 => 0 | 2 => 1 | 4 => 2 | _ => 3) + (if w then 4 else 0)
+
+/-- X13 := a = (φ_base + off) mod 2^32 (zero-extended). -/
+def addrCode (acc : Acc) : List ArmInst :=
+  match acc.base with
+  | some b => [movz (X 14) 0 (chunk acc.off.toBitVec 0), movk (X 14) 1 (chunk acc.off.toBitVec 1),
+      addRegW (X 13) (regMap b) (X 14)]
+  | none => [movz (X 13) 0 (chunk acc.off.toBitVec 0), movk (X 13) 1 (chunk acc.off.toBitVec 1)]
+
+/-- X15 := v for an immediate store. -/
+def valCode (acc : Acc) : List ArmInst :=
+  match acc.kind with
+  | .storeImm v => movConst (X 15) v.toBitVec
+  | _ => []
+
+/-- Instructions before the page check. -/
+def preLen (acc : Acc) : Nat := (valCode acc).length + (addrCode acc).length
+
+/-- The page check: one page and no 2^32 wrap; omitted for one octet. `δ` is the word offset
+    from the `B.HS` to the slow label. -/
+def checkCode (acc : Acc) (δ : Nat) : List ArmInst :=
+  if acc.n = 1 then []
+  else [addImm (X 14) (X 13) (BitVec.ofNat 12 (acc.n - 1)), logReg 2#2 0#1 (X 14) (X 14) (X 13),
+    cmpImm (X 14) 1#12 1#1, bCond 0b0010#4 (BitVec.ofNat 19 δ)]
+
+/-- The permission check (X14 := perm[a >> 12]); `δ` is the word offset from the branch. -/
+def permCode (acc : Acc) (δ : Nat) : List ArmInst :=
+  [lsrImm (X 14) (X 13) 12#6, ldstReg 0#2 1#2 (X 14) permBaseReg (X 14)] ++
+  (if acc.w then [cmpImm (X 14) 2#12 0#1, bCond 0b0001#4 (BitVec.ofNat 19 δ)]
+   else [cbzW (X 14) (BitVec.ofNat 19 δ)])
+
+/-- The native access at B + a. -/
+def accessInst (acc : Acc) : ArmInst :=
+  match acc.kind with
+  | .load d false => ldstReg (sizeField acc.n) 1#2 (regMap d) memBaseReg (X 13)
+  | .load d true => ldstReg (sizeField acc.n) 2#2 (regMap d) memBaseReg (X 13)
+  | .storeReg a => ldstReg (sizeField acc.n) 0#2 (regMap a) memBaseReg (X 13)
+  | .storeImm _ => ldstReg (sizeField acc.n) 0#2 (X 15) memBaseReg (X 13)
+
+/-- The call to the slow path from `here` to `t`: `BL` for near code, else `ADR X30` and a long
+    jump through X16. -/
+def callCode (near : Bool) (here t : BitVec 64) : List ArmInst :=
+  if near then [blImm (bField (t - here))]
+  else [adr linkReg (BitVec.ofNat 21 24)] ++ movConst (X 16) t ++ [retReg (X 16)]
+
+/-- Before the call: a register store's value into X15. -/
+def argCode (acc : Acc) : List ArmInst :=
+  match acc.kind with
+  | .storeReg a => [lsrImm (X 15) (regMap a) 0#6]
+  | _ => []
+
+/-- After the call: the loaded value into φ_d, sign-extended for signed loads. -/
+def fixCode (acc : Acc) : List ArmInst :=
+  match acc.kind with
+  | .load d false => [lsrImm (regMap d) (X 15) 0#6]
+  | .load d true => [lslImm (regMap d) (X 15) (BitVec.ofNat 6 (64 - 8 * acc.n)),
+      asrImm (regMap d) (regMap d) (BitVec.ofNat 6 (64 - 8 * acc.n))]
+  | _ => []
+
+/-- The fast part's length, up to and including `B end`. The slow label is at this index. -/
+def fastLen (acc : Acc) : Nat :=
+  preLen acc + (checkCode acc 0).length + (permCode acc 0).length + 2
+
+/-- The slow part's length. -/
+def slowLen (near : Bool) (acc : Acc) : Nat :=
+  2 + (argCode acc).length + (callCode near 0 0).length + (fixCode acc).length
+
+/-- **The memory template** for the row with access `acc` at index `i`, placed at `base`, calling
+    the slow-path entries `slowEntry`. Branch offsets are in words, from the branch. -/
+def memCode (near : Bool) (slowEntry : Nat → Bool → BitVec 64) (base : BitVec 64) (i : Nat)
+    (acc : Acc) : List ArmInst :=
+  let p := preLen acc
+  let c := (checkCode acc 0).length
+  let q := (permCode acc 0).length
+  let f := fastLen acc
+  let callAt := base + BitVec.ofNat 64 (4 * (f + 2 + (argCode acc).length))
+  valCode acc ++ addrCode acc ++
+  checkCode acc (f - (p + c - 1)) ++
+  permCode acc (f - (p + c + q - 1)) ++
+  [accessInst acc, bImm (BitVec.ofNat 26 (slowLen near acc + 1))] ++
+  [movz (X 14) 0 (chunk (BitVec.ofNat 64 i) 0), movk (X 14) 1 (chunk (BitVec.ofNat 64 i) 1)] ++
+  argCode acc ++ callCode near callAt (slowEntry acc.n acc.w) ++ fixCode acc
+
+/-- The template of a context: the memory template if the row is a memory row. `near` is decided
+    from the code size, as the backend does. -/
+def emitMem (slowEntry : Layout → Nat → Bool → BitVec 64) (c : Ctx) : List ArmInst :=
+  match accOf c.ins with
+  | some acc => memCode (decide (c.layout.code.length ≤ 2 ^ 20)) (slowEntry c.layout)
+      (c.layout.entryL c.i) c.i acc
+  | none => []
+
+/-! ## The obligation -/
+
+/-- **MemTemplateOK**: frozen `TemplateOK` for the memory rows, at assembly level, given
+    `LayoutDisjoint L`, that a non-terminator continues at the next byte, and the slow path's
+    contract. -/
+def MemTemplateOK (B : Backend) (slowEntry : Layout → Nat → Bool → BitVec 64) : Prop :=
+  ∀ (L : Layout) P i c, (accOf c.ins).isSome → CtxFor L (B.panicStub L) P i c →
+    (∀ k, k < (emitMem slowEntry c).length → L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
+    L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L → LayoutDisjoint L →
+    c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitMem slowEntry c).length) →
+    SlowPathOK L (slowEntry L) →
+    ∀ s gas φ μ, AsmAt s (L.entryL i) (emitMem slowEntry c) → StubsAt target L B s →
       AtPvm target L s i gas true φ μ →
       ∃ n, 0 < n ∧ Segment target L s n ∧ InstrPost target L P i gas φ μ (target.isa.run n s)
-
-/-- The two rows proposed first. -/
-def LoadIndU32Row (ins : PVM.Instr) : Prop := ∃ a b x, ins = .twoRegImm .loadIndU32 a b x
-def StoreU16Row (ins : PVM.Instr) : Prop := ∃ a x, ins = .regImm .storeU16 a x
-
-/- What `InstrPost` says for `load_ind_u32 a b x` (via `Spec.Pvm.exec_loadIndU32`,
-    `memoryException_range`, `finalState_*`), with A = φ_b + x and q = A mod 2^32:
-    * all of q, …, q+3 (mod 2^32) readable: at `entryL (next i)`, φ_a := ℰ⁻¹₄(μ[A..A+4)), μ same;
-    * else, with k the first unreadable offset: `AtExit (excResult i gas φ μ ((q + k) % 2^32))`.
-    (Documentation only: the theorem's conclusion is `InstrPost` itself.) -/
-
 
 end Recomp.Arm64.Mem
