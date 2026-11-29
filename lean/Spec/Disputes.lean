@@ -4,9 +4,9 @@ import JAM.Disputes
 
 The only facts about `JAM/Disputes.lean` that `lean/Refines/JamDisputes` uses:
 - `checkVerdict_eq`: one verdict's checks as a chain of conditions in jam-lean's order, with the
-  judgments' loop as `checkVotes`;
+  judgments' loop as `forM` of `checkVote`;
 - `disputesTransition_eq`: the transition as a chain of conditions, with the culprits' and faults'
-  loops as `checkCulprits` and `checkFaults`;
+  loops as `forM` of `checkCulprit` and `checkFault`;
 - the posterior's sets by membership (`mem_posterior_good`, …);
 - `offenceKeys_contains`, `clearNonPositive_eq`, `offendersMark_eq` and the context strings. -/
 

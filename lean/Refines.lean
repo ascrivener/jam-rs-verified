@@ -7,6 +7,7 @@ import Refines.JamCollections
 import Refines.JamCryptoField
 import Refines.JamEd25519
 import Refines.JamAssurances
+import Refines.JamDisputes
 import Bridge.Sha512
 import Refines.JamAuthorization
 import Refines.JamRecompArm64

@@ -13,6 +13,7 @@ namespace Refines.JamDisputes
 open jam_disputes Bridge Bridge.JamCollections Refines.JamCollections Refines.JamCodec Spec.Collections
 
 abbrev HSet := jam_collections.SortedSet (Std.Array U8 32#usize)
+abbrev H32 := Std.Array U8 32#usize
 
 theorem mem_sortedSet (s : HSet) (a : List UInt8) :
     a ∈ sortedSet octets32 s ↔ a ∈ s.val.map octets32 := by
@@ -632,5 +633,356 @@ theorem negative_loop_spec (v : Slice (Std.Array U8 32#usize × Outcome)) (h : S
     simp [this, Spec.Disputes.negative]
 termination_by v.length - i.val
 decreasing_by all_goals scalar_decr_tac
+
+/-- jam-lean's per-core step of $\rho^\ddagger$. -/
+def clearF (V : List (List UInt8 × JAM.Outcome)) : Option JAM.AvailAssignment → Option JAM.AvailAssignment
+  | none => none
+  | some a => if Spec.Disputes.negative V (JAM.Blake2b.hash256 ⟨a.guarantee.report.encode.toArray⟩).toList
+      then none else some a
+
+theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_shuffle.Hasher Hs)
+    (hH : HashRefines hinst.hash256) (v : Slice (Std.Array U8 32#usize × Outcome))
+    (rho0 : List (Option jam_codec.AvailAssignment)) (rho out : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+    (c : Usize) (hinv : RhoInv rho0) (hlen : rho.val.length = rho0.length)
+    (hdrop : rho.val.drop c.val = rho0.drop c.val) (hc : c.val ≤ rho0.length)
+    (hout : availAssignments out.val = (availAssignments (rho0.take c.val)).map (clearF (v.val.map verdictEntry)))
+    (hol : out.val.length = c.val) :
+    clear_non_positive_loop hinst v rho out c ⦃ res =>
+      availAssignments res.val = (availAssignments rho0).map (clearF (v.val.map verdictEntry)) ⦄ := by
+  unfold clear_non_positive_loop
+  dsimp only
+  split
+  · rename_i hlt
+    have hlt' : c.val < rho0.length := by rw [← hlen]; scalar_tac
+    have hrc : rho.val[c.val]'(by omega) = rho0[c.val] := by
+      have h1 := congrArg (fun l => l[0]?) hdrop
+      simp only [List.getElem?_drop, Nat.add_zero] at h1
+      rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem hlt'] at h1
+      simpa using h1
+    have htake : rho0.take (c.val + 1) = rho0.take c.val ++ [rho0[c.val]] :=
+      List.take_succ_eq_append_getElem hlt'
+    step as ⟨o, back, ho, hback⟩
+    rw [hrc] at ho
+    have hpush : out.val.length < Usize.max := by scalar_tac
+    have hrho1 : (back none).val.length = rho0.length ∧
+        (back none).val.drop (c.val + 1) = rho0.drop (c.val + 1) := by
+      rw [hback]
+      refine ⟨by simp [hlen], ?_⟩
+      simp only [alloc.vec.Vec.set_val_eq] at *
+      rw [Refines.JamAssurances.drop_set_succ]
+      have := congrArg (List.drop 1) hdrop
+      simp only [List.drop_drop] at this
+      simpa [Nat.add_comm] using this
+    rcases o with _ | a
+    · simp only [core.mem.replace]
+      step as ⟨out2, hout2⟩
+      step as ⟨c1, hc1⟩
+      step with clear_non_positive_loop_spec hinst hH v rho0 (back none) out2 c1 hinv hrho1.1
+        (by rw [hc1]; exact hrho1.2) (by scalar_tac)
+        (by
+          rw [hc1, htake, hout2]; simp only [availAssignments, List.map_append] at hout ⊢
+          rw [hout, ← ho]; rfl)
+        (by simp [hout2, hol, hc1]) as ⟨r, hr⟩
+      exact hr
+    · simp only [core.mem.replace]
+      have hpm : some a ∈ rho0 := by rw [ho]; exact List.getElem_mem _
+      obtain ⟨hs, hfit⟩ := hinv _ hpm a rfl
+      step with workReport_encode_refines a.guarantee.report hs.1 hs.2 (alloc.vec.Vec.new U8)
+        (by simpa using hfit) as ⟨e, he⟩
+      have he' : e.val.map (fun b => UInt8.ofNat b.val) = (workReport a.guarantee.report).encode := by
+        simpa [bytes_def] using he
+      obtain ⟨h, hh, hhv⟩ := hH (alloc.vec.Vec.deref e)
+      simp only [hh, bind_tc_ok, bind_ok]
+      have hhash : hashList h =
+          (JAM.Blake2b.hash256 ⟨(availAssignment a).guarantee.report.encode.toArray⟩).toList := by
+        have h1 : hashList h = (byteArr h.val).toList := rfl
+        rw [h1, hhv]
+        congr 2
+        simp [byteArr, alloc.vec.Vec.deref, ← he', availAssignment, guarantee]
+      step with negative_loop_spec v h 0#usize (by simp) as ⟨b, hb⟩
+      simp only [List.drop_zero] at hb
+      have hF : clearF (v.val.map verdictEntry) (some (availAssignment a)) =
+          if b then none else some (availAssignment a) := by
+        simp only [clearF, ← hhash, ← hb]
+      by_cases hbt : b = true
+      · simp only [hbt, ↓reduceIte]
+        step as ⟨out2, hout2⟩
+        step as ⟨c1, hc1⟩
+        step with clear_non_positive_loop_spec hinst hH v rho0 (back none) out2 c1 hinv hrho1.1
+          (by rw [hc1]; exact hrho1.2) (by scalar_tac)
+          (by
+            rw [hc1, htake, hout2]; simp only [availAssignments, List.map_append] at hout ⊢
+            rw [hout, ← ho]; simp only [List.map_cons, List.map_nil, Option.map_some, hF, if_pos hbt]; rfl)
+          (by simp [hout2, hol, hc1]) as ⟨r, hr⟩
+        exact hr
+      · simp only [hbt, Bool.false_eq_true, ↓reduceIte]
+        step as ⟨out2, hout2⟩
+        step as ⟨c1, hc1⟩
+        step with clear_non_positive_loop_spec hinst hH v rho0 (back none) out2 c1 hinv hrho1.1
+          (by rw [hc1]; exact hrho1.2) (by scalar_tac)
+          (by
+            rw [hc1, htake, hout2]; simp only [availAssignments, List.map_append] at hout ⊢
+            rw [hout, ← ho]; simp only [List.map_cons, List.map_nil, Option.map_some, hF, if_neg hbt])
+          (by simp [hout2, hol, hc1]) as ⟨r, hr⟩
+        exact hr
+  · rename_i hge
+    have hc' : c.val = rho0.length := by have := hlen; scalar_tac
+    simp only [WP.spec_ok]
+    rw [hout, hc', List.take_length]
+termination_by rho0.length - c.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- $\rho^\ddagger$: the Rust `clear_non_positive` is jam-lean's `clearNonPositive`. -/
+@[step] theorem clear_non_positive_spec {Hs : Type} (hinst : jam_shuffle.Hasher Hs)
+    (hH : HashRefines hinst.hash256) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+    (hinv : RhoInv rho.val) (v : Slice (Std.Array U8 32#usize × Outcome)) :
+    clear_non_positive hinst rho v ⦃ res =>
+      availAssignments res.val = JAM.clearNonPositive (availAssignments rho.val) (v.val.map verdictEntry) ⦄ := by
+  unfold clear_non_positive
+  step with clear_non_positive_loop_spec hinst hH v rho.val rho (alloc.vec.Vec.new _) 0#usize hinv rfl
+    rfl (by simp) (by simp [availAssignments]) (by simp) as ⟨r, hr⟩
+  rw [hr, Spec.Disputes.clearNonPositive_eq]
+  congr 1
+
+theorem offenders_mark_loop0_spec (x : jam_codec.Disputes) (m : alloc.vec.Vec (Std.Array U8 32#usize))
+    (c : Usize) (hc : c.val ≤ x.culprits.length) (hcl : x.culprits.length ≤ 16)
+    (hm : m.val = (x.culprits.val.take c.val).map (·.key)) :
+    offenders_mark_loop0 x m c ⦃ r => r.1 = x.faults ∧ r.2.val = x.culprits.val.map (·.key) ⦄ := by
+  unfold offenders_mark_loop0
+  dsimp only
+  split
+  · rename_i hlt
+    have hlt' : c.val < x.culprits.val.length := by scalar_tac
+    step as ⟨k, hk⟩
+    have hml : m.val.length ≤ 16 := by rw [hm]; simp; omega
+    step as ⟨m1, hm1⟩
+    step as ⟨c2, hc2⟩
+    step with offenders_mark_loop0_spec x m1 c2 (by scalar_tac) hcl (by
+      rw [hm1, hm, hc2, List.take_succ_eq_append_getElem hlt', List.map_append, hk]
+      simp) as ⟨r, h1, h2⟩
+    exact ⟨h1, h2⟩
+  · rename_i hge
+    rw [WP.spec_ok]
+    refine ⟨rfl, ?_⟩
+    rw [hm, List.take_of_length_le (by scalar_tac)]
+termination_by x.culprits.length - c.val
+decreasing_by scalar_decr_tac
+
+theorem offenders_mark_loop1_spec (fs : alloc.vec.Vec jam_codec.Fault)
+    (m : alloc.vec.Vec (Std.Array U8 32#usize)) (pre : List H32)
+    (f : Usize) (hf : f.val ≤ fs.length) (hfl : fs.length ≤ 16) (hpre : pre.length ≤ 16)
+    (hm : m.val = pre ++ (fs.val.take f.val).map (·.key)) :
+    offenders_mark_loop1 fs m f ⦃ r => r.val = pre ++ fs.val.map (·.key) ⦄ := by
+  unfold offenders_mark_loop1
+  dsimp only
+  split
+  · rename_i hlt
+    have hlt' : f.val < fs.val.length := by scalar_tac
+    step as ⟨k, hk⟩
+    have hml : m.val.length ≤ 32 := by rw [hm]; simp; omega
+    step as ⟨m1, hm1⟩
+    step as ⟨f2, hf2⟩
+    step with offenders_mark_loop1_spec fs m1 pre f2 (by scalar_tac) hfl hpre (by
+      rw [hm1, hm, hf2, List.take_succ_eq_append_getElem hlt', List.map_append, hk]; simp) as ⟨r, hr⟩
+    exact hr
+  · rename_i hge
+    rw [WP.spec_ok, hm, List.take_of_length_le (by scalar_tac)]
+termination_by fs.length - f.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- $\mathbf{H}_O$. -/
+@[step] theorem offenders_mark_spec (x : jam_codec.Disputes) (hc : x.culprits.length ≤ 16)
+    (hf : x.faults.length ≤ 16) :
+    offenders_mark x ⦃ m => m.val.map hashList = JAM.offendersMark (disputes x) ⦄ := by
+  unfold offenders_mark
+  step with offenders_mark_loop0_spec x (alloc.vec.Vec.new _) 0#usize (by simp) hc (by simp)
+    as ⟨fs, m, h1, h2⟩
+  subst h1
+  step with offenders_mark_loop1_spec x.faults m (x.culprits.val.map (·.key)) 0#usize (by simp) hf
+    (by simp; omega) (by simp [h2]) as ⟨r, hr⟩
+  rw [hr, Spec.Disputes.offendersMark_eq]
+  simp [disputes, culprit, fault, List.map_map, Function.comp_def, hashList]
+
+theorem length_of_mapM_some {α β : Type} (f : α → Option β) (l : List α) (w : List β)
+    (h : l.mapM f = some w) : w.length = l.length := by
+  induction l generalizing w with
+  | nil => simp at h; subst h; rfl
+  | cons a l ih =>
+    rw [List.mapM_cons] at h
+    cases hfa : f a with
+    | none => simp [hfa] at h
+    | some b =>
+      cases hl : l.mapM f with
+      | none => simp [hfa, hl] at h
+      | some w' => simp [hfa, hl] at h; subst h; simp [ih w' hl]
+
+/-- **The disputes transition** (jam-lean `JAM.disputesTransition`): the Rust `disputes_transition`
+    returns jam-lean's result under the bridges, with the same error in the same order, and keeps
+    the sets' invariant. -/
+theorem disputes_transition_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs)
+    (einst : jam_ed25519.EdVerify E) (hH : HashRefines hinst.hash256) (c : JAM.Crypto)
+    (hE : EdVerifyRefines einst.ed_verify c) (params : JAM.Params) (epoch_len slot : U32)
+    (hepoch : params.epochLen = epoch_len.val)
+    (active_ed previous_ed : Slice (Std.Array U8 32#usize)) (psi : DisputesState)
+    (hψ : StateInv psi) (hcap : StateCap psi)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (hρ : RhoInv rho.val)
+    (x : jam_codec.Disputes) :
+    disputes_transition hinst einst epoch_len slot active_ed previous_ed psi rho x ⦃ r =>
+      disputesResult r = JAM.disputesTransition params c (disputesInput slot active_ed previous_ed)
+        (disputesState psi) (availAssignments rho.val) (disputes x) ∧
+      ∀ o, r = .Ok o → StateInv o.state ⦄ := by
+  rw [Spec.Disputes.disputesTransition_eq]
+  unfold disputes_transition
+  have hlv : (disputes x).verdicts.length = x.verdicts.length := by simp [disputes]
+  have hlc : (disputes x).culprits.length = x.culprits.length := by simp [disputes]
+  have hlf : (disputes x).faults.length = x.faults.length := by simp [disputes]
+  rw [hlv, hlc, hlf]
+  simp only [MAX_VERDICTS, MAX_OFFENSES]
+  split
+  · rename_i h; have : x.verdicts.length > 16 := by scalar_tac
+    simp only [this, ↓reduceIte]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  rename_i h1
+  have h1' : ¬ x.verdicts.length > 16 := by scalar_tac
+  simp only [h1', ↓reduceIte]
+  split
+  · rename_i h; have : x.culprits.length > 16 := by scalar_tac
+    simp only [this, ↓reduceIte]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  rename_i h2
+  have h2' : ¬ x.culprits.length > 16 := by scalar_tac
+  simp only [h2', ↓reduceIte]
+  split
+  · rename_i h; have : x.faults.length > 16 := by scalar_tac
+    simp only [this, ↓reduceIte]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  rename_i h3
+  have h3' : ¬ x.faults.length > 16 := by scalar_tac
+  simp only [h3', ↓reduceIte]
+  have hdv : (alloc.vec.Vec.deref x.verdicts).val = x.verdicts.val := by simp [alloc.vec.Vec.deref]
+  have hdc : (alloc.vec.Vec.deref x.culprits).val = x.culprits.val := by simp [alloc.vec.Vec.deref]
+  have hdf : (alloc.vec.Vec.deref x.faults).val = x.faults.val := by simp [alloc.vec.Vec.deref]
+  have hxv : (disputes x).verdicts = x.verdicts.val.map verdict := rfl
+  have hxc : (disputes x).culprits = x.culprits.val.map culprit := rfl
+  have hxf : (disputes x).faults = x.faults.val.map fault := rfl
+  step with verdicts_ordered_spec (alloc.vec.Vec.deref x.verdicts) as ⟨b, hb⟩
+  rw [hdv, ← hxv] at hb
+  rw [← hb]
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [↓reduceIte, Bool.true_eq_false]
+  step with check_verdicts_loop_spec einst c hE params epoch_len slot hepoch active_ed previous_ed psi hψ
+    (alloc.vec.Vec.deref x.verdicts) 0#usize (by simp) as ⟨r, hr⟩
+  simp only [List.drop_zero, hdv, ← hxv] at hr
+  rw [← hr]
+  rcases r with ⟨⟩ | err
+  swap
+  · simp only [disputesUnit]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [disputesUnit]
+  step with verdicts_spec params epoch_len slot hepoch active_ed previous_ed (alloc.vec.Vec.deref x.verdicts)
+    as ⟨o, ho⟩
+  rw [hdv, ← hxv] at ho
+  rw [← ho]
+  rcases o with _ | v
+  · simp only [Option.map_none]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [Option.map_some]
+  have hvl : v.val.length = x.verdicts.length := by
+    have h := ho.symm
+    rw [Spec.Disputes.verdicts_eq] at h
+    have := length_of_mapM_some _ _ _ h
+    simp only [List.length_map] at this
+    rw [this, ← hlv]
+  have hdvv : (alloc.vec.Vec.deref v).val = v.val := by simp [alloc.vec.Vec.deref]
+  step with posterior_spec psi hψ hcap (alloc.vec.Vec.deref v) (by simp [hdvv, hvl]; scalar_tac) x
+    (by scalar_tac) (by scalar_tac) as ⟨post, hp1, hp2⟩
+  rw [hdvv] at hp2
+  rw [← hp2]
+  step with culprits_ordered_spec (alloc.vec.Vec.deref x.culprits) as ⟨b1, hb1⟩
+  rw [hdc, ← hxc] at hb1
+  rw [← hb1]
+  cases b1
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [↓reduceIte, Bool.true_eq_false]
+  step with check_culprits_loop_spec einst c hE slot active_ed previous_ed psi post hψ hp1
+    (alloc.vec.Vec.deref x.culprits) 0#usize (by simp) as ⟨r1, hr1⟩
+  simp only [List.drop_zero, hdc, ← hxc] at hr1
+  rw [← hr1]
+  rcases r1 with ⟨⟩ | err
+  swap
+  · simp only [disputesUnit]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [disputesUnit]
+  step with faults_ordered_spec (alloc.vec.Vec.deref x.faults) as ⟨b2, hb2⟩
+  rw [hdf, ← hxf] at hb2
+  rw [← hb2]
+  cases b2
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [↓reduceIte, Bool.true_eq_false]
+  step with check_faults_loop_spec einst c hE slot active_ed previous_ed psi post hψ hp1
+    (alloc.vec.Vec.deref x.faults) 0#usize (by simp) as ⟨r2, hr2⟩
+  simp only [List.drop_zero, hdf, ← hxf] at hr2
+  rw [← hr2]
+  rcases r2 with ⟨⟩ | err
+  swap
+  · simp only [disputesUnit]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+  simp only [disputesUnit]
+  step with enough_faults_loop_spec (alloc.vec.Vec.deref v) (alloc.vec.Vec.deref x.faults) 0#usize
+    (by simp) as ⟨b3, hb3⟩
+  simp only [List.drop_zero, hdvv, hdf] at hb3
+  have hgw : (v.val.map verdictEntry).any (Spec.Disputes.goodWithoutFault (disputes x)) =
+      (v.val.map verdictEntry).any
+        (fun p => p.2 == .good && !(x.faults.val.map fault).any (·.target.toList == p.1)) := rfl
+  rw [hgw]
+  cases hany : (v.val.map verdictEntry).any
+      (fun p => p.2 == .good && !(x.faults.val.map fault).any (·.target.toList == p.1))
+  · have : b3 = true := by rw [hb3, hany]; rfl
+    simp only [this, ↓reduceIte, Bool.false_eq_true]
+    step with clear_non_positive_spec hinst hH rho hρ (alloc.vec.Vec.deref v) as ⟨v1, hv1⟩
+    rw [hdvv] at hv1
+    step with offenders_mark_spec x (by scalar_tac) (by scalar_tac) as ⟨v2, hv2⟩
+    refine ⟨?_, fun o ho => ?_⟩
+    · simp only [disputesResult, disputesOutput, hp2, hv1, hv2]
+    · cases ho; exact hp1
+  · have : b3 = false := by rw [hb3, hany]; rfl
+    simp only [this, ↓reduceIte, Bool.false_eq_true]
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+
+/-- **The hypotheses are satisfiable**: with jam-lean's Blake2b (`Bridge.model`), the proved `Zip215`
+    Ed25519 over jam-lean's SHA-512 and jam-lean's closed-model crypto `JAM.crypto srs`, the Rust
+    `disputes_transition` is jam-lean's, for every $\psi$ satisfying `StateInv` and `StateCap` and every
+    $\rho$ satisfying `RhoInv`. -/
+theorem disputes_transition_model (srs : JamCrypto.Ring.Srs) (params : JAM.Params)
+    (epoch_len slot : U32) (hepoch : params.epochLen = epoch_len.val)
+    (active_ed previous_ed : Slice (Std.Array U8 32#usize)) (psi : DisputesState)
+    (hψ : StateInv psi) (hcap : StateCap psi)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (hρ : RhoInv rho.val)
+    (x : jam_codec.Disputes) :
+    disputes_transition (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit)
+      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) epoch_len slot active_ed
+      previous_ed psi rho x ⦃ r =>
+      disputesResult r = JAM.disputesTransition params (JAM.crypto srs)
+        (disputesInput slot active_ed previous_ed) (disputesState psi) (availAssignments rho.val)
+        (disputes x) ∧ ∀ o, r = .Ok o → StateInv o.state ⦄ :=
+  disputes_transition_spec _ _ Bridge.hashRefines_model _
+    (Refines.JamEd25519.zip215_edVerifyRefines_model srs) params epoch_len slot hepoch active_ed
+    previous_ed psi hψ hcap rho hρ x
+
+/-- The empty disputes state. -/
+def emptyState : DisputesState :=
+  ⟨alloc.vec.Vec.new _, alloc.vec.Vec.new _, alloc.vec.Vec.new _, alloc.vec.Vec.new _⟩
+
+/-- The state invariants are satisfiable: the empty state (the genesis $\psi$) satisfies both. -/
+theorem emptyState_inv : StateInv emptyState ∧ StateCap emptyState := by
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩ <;> simp [emptyState, SetInv, Asc, StateCap] <;> scalar_tac
+
+/-- `RhoInv` is satisfiable: the all-empty $\rho$ satisfies it. -/
+theorem rhoInv_empty (n : Nat) : RhoInv (List.replicate n none) := by
+  intro o ho a h; rw [List.eq_of_mem_replicate ho] at h; cases h
 
 end Refines.JamDisputes

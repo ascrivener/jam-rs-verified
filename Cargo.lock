@@ -88,6 +88,8 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-disputes",
+ "jam-ed25519",
  "jam-pvm",
  "jam-shuffle",
  "jam-trie",
