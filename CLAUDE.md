@@ -61,6 +61,9 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
 - **Mutation testing.** Periodically (and before any public claim) run `cargo mutants` on the crates. Each
   surviving mutant (a deliberate break that no proof or test catches) is a finding: strengthen the theorem
   statement, the bridge or the tests, or explain why the mutant is equivalent.
+  It runs via `.github/workflows/mutants.yml` (workflow_dispatch and nightly; it finds crates
+  automatically), not in sessions. It exercises the Rust tests and difftest only, so check each
+  survivor against the proofs by hand.
 - **Negative tests exercise each check alone.** Every rejection path (a decoder rejecting non-canonical
   input, a bound, a validity check) has a test that only that check catches.
 - **Every README claim names its theorem.** The "what's proved" table cites the exact theorem name for each
