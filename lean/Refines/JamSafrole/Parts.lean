@@ -284,10 +284,10 @@ theorem sbytes_empty : sbytes (Std.Array.to_slice (Std.Array.empty U8)) = [] := 
 theorem sbytes_to_slice {n : Usize} (a : Std.Array U8 n) : sbytes (Std.Array.to_slice a) = alist a := by
   simp [sbytes, alist_val, Std.Array.to_slice]
 
-theorem bad_proof_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+theorem bad_proof_loop_spec {R : Type} (rinst : BsRing R) (ring : R) (c : JAM.Crypto) (hR : BsRingRefines rinst ring c)
     (ts : Slice jam_codec.TicketProof) (root : Slice U8) (eta2 : Std.Array U8 32#usize) (i : Usize)
     (hi : i.val ≤ ts.val.length) :
-    bad_proof_loop rinst ts root eta2 i ⦃ r => r = ((ts.val.drop i.val).map ticketProof).any (fun t =>
+    bad_proof_loop rinst ring ts root eta2 i ⦃ r => r = ((ts.val.drop i.val).map ticketProof).any (fun t =>
       !c.bsRingVerify (sbytes root) (JAM.ticketContext (alist eta2) t.attempt) [] t.proof.toList) ⦄ := by
   unfold bad_proof_loop
   dsimp only
@@ -308,7 +308,7 @@ theorem bad_proof_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR :
     split
     · rename_i hb1
       step as ⟨i2, hi2⟩
-      step with bad_proof_loop_spec rinst c hR ts root eta2 i2 (by scalar_tac) as ⟨r, hr⟩
+      step with bad_proof_loop_spec rinst ring c hR ts root eta2 i2 (by scalar_tac) as ⟨r, hr⟩
       rw [hr, hi2]; simp [hb1]
     · rename_i hb1
       simp [show b = false by simpa using hb1]
@@ -317,18 +317,18 @@ theorem bad_proof_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR :
 termination_by ts.val.length - i.val
 decreasing_by scalar_decr_tac
 
-@[step] theorem bad_proof_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+@[step] theorem bad_proof_spec {R : Type} (rinst : BsRing R) (ring : R) (c : JAM.Crypto) (hR : BsRingRefines rinst ring c)
     (ts : Slice jam_codec.TicketProof) (root : Slice U8) (eta2 : Std.Array U8 32#usize) :
-    bad_proof rinst ts root eta2 ⦃ r => r = (ts.val.map ticketProof).any (fun t =>
+    bad_proof rinst ring ts root eta2 ⦃ r => r = (ts.val.map ticketProof).any (fun t =>
       !c.bsRingVerify (sbytes root) (JAM.ticketContext (alist eta2) t.attempt) [] t.proof.toList) ⦄ := by
   unfold bad_proof
-  step with bad_proof_loop_spec rinst c hR ts root eta2 0#usize (by simp) as ⟨r, hr⟩
+  step with bad_proof_loop_spec rinst ring c hR ts root eta2 0#usize (by simp) as ⟨r, hr⟩
   simpa using hr
 
-theorem new_tickets_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+theorem new_tickets_loop_spec {R : Type} (rinst : BsRing R) (ring : R) (c : JAM.Crypto) (hR : BsRingRefines rinst ring c)
     (ts : Slice jam_codec.TicketProof) (out : alloc.vec.Vec jam_codec.Ticket) (i : Usize)
     (hi : i.val ≤ ts.val.length) (hout : out.val.length = i.val) :
-    new_tickets_loop rinst ts out i ⦃ r => r.val.map ticket = out.val.map ticket ++
+    new_tickets_loop rinst ring ts out i ⦃ r => r.val.map ticket = out.val.map ticket ++
       ((ts.val.drop i.val).map ticketProof).map (fun t =>
         ({ id := ⟨(c.bsRingOut t.proof.toList).toArray⟩, attempt := t.attempt } : JAM.Ticket)) ∧
       r.val.length = ts.val.length ⦄ := by
@@ -341,7 +341,7 @@ theorem new_tickets_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR
     step with hR.2.2 s as ⟨a, ha⟩
     step as ⟨out1, hout1⟩
     step as ⟨i2, hi2⟩
-    step with new_tickets_loop_spec rinst c hR ts out1 i2 (by scalar_tac) (by simp [hout1, hout, hi2]) as ⟨r, hr, hl⟩
+    step with new_tickets_loop_spec rinst ring c hR ts out1 i2 (by scalar_tac) (by simp [hout1, hout, hi2]) as ⟨r, hr, hl⟩
     refine ⟨?_, hl⟩
     rw [hr, hout1, hi2, List.drop_eq_getElem_cons (i := i.val) (by scalar_tac), ← htp]
     simp only [List.map_append, List.map_cons, List.map_nil, List.append_assoc, List.cons_append, List.nil_append]
@@ -353,13 +353,13 @@ theorem new_tickets_loop_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR
 termination_by ts.val.length - i.val
 decreasing_by scalar_decr_tac
 
-@[step] theorem new_tickets_spec {R : Type} (rinst : BsRing R) (c : JAM.Crypto) (hR : BsRingRefines rinst c)
+@[step] theorem new_tickets_spec {R : Type} (rinst : BsRing R) (ring : R) (c : JAM.Crypto) (hR : BsRingRefines rinst ring c)
     (ts : Slice jam_codec.TicketProof) :
-    new_tickets rinst ts ⦃ r => r.val.map ticket = (ts.val.map ticketProof).map (fun t =>
+    new_tickets rinst ring ts ⦃ r => r.val.map ticket = (ts.val.map ticketProof).map (fun t =>
         ({ id := ⟨(c.bsRingOut t.proof.toList).toArray⟩, attempt := t.attempt } : JAM.Ticket)) ∧
       r.val.length = ts.val.length ⦄ := by
   unfold new_tickets
-  step with new_tickets_loop_spec rinst c hR ts (alloc.vec.Vec.new _) 0#usize (by simp) (by simp) as ⟨r, hr, hl⟩
+  step with new_tickets_loop_spec rinst ring c hR ts (alloc.vec.Vec.new _) 0#usize (by simp) (by simp) as ⟨r, hr, hl⟩
   exact ⟨by simpa using hr, hl⟩
 
 end Refines.JamSafrole

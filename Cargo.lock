@@ -98,12 +98,15 @@ version = "0.0.0"
 dependencies = [
  "blake2",
  "jam-account",
+ "jam-assurances",
  "jam-authorization",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-ed25519",
  "jam-hash",
  "jam-pvm",
+ "jam-reports",
  "jam-safrole",
  "jam-shuffle",
  "jam-statistics",
@@ -145,6 +148,18 @@ version = "0.0.0"
 dependencies = [
  "jam-pvm",
  "jam-recomp-arm64",
+]
+
+[[package]]
+name = "jam-reports"
+version = "0.0.0"
+dependencies = [
+ "jam-account",
+ "jam-codec",
+ "jam-collections",
+ "jam-ed25519",
+ "jam-shuffle",
+ "jam-work",
 ]
 
 [[package]]

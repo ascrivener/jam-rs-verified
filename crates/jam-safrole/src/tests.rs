@@ -19,7 +19,7 @@ impl BsVrf for V {
 /// the root records the key count and the first key's first octet.
 struct R;
 impl BsRing for R {
-    fn ring_root(keys: &[[u8; 32]]) -> Vec<u8> {
+    fn ring_root(&self, keys: &[[u8; 32]]) -> Vec<u8> {
         let mut r = vec![0u8; 144];
         r[0] = keys.len() as u8;
         if !keys.is_empty() {
@@ -27,10 +27,10 @@ impl BsRing for R {
         }
         r
     }
-    fn ring_verify(_root: &[u8], _ctx: &[u8], _msg: &[u8], proof: &[u8]) -> bool {
+    fn ring_verify(&self, _root: &[u8], _ctx: &[u8], _msg: &[u8], proof: &[u8]) -> bool {
         proof[0] != 0xff
     }
-    fn ring_output(proof: &[u8]) -> [u8; 32] {
+    fn ring_output(&self, proof: &[u8]) -> [u8; 32] {
         let mut h = [0u8; 32];
         h.copy_from_slice(&proof[1..33]);
         h
@@ -190,7 +190,7 @@ fn fallback_keys_pick_by_hash() {
 
 #[test]
 fn same_epoch_without_tickets() {
-    let (s, o) = ok(safrole::<B, V, R>(&P, state(1), &input(2, vec![])));
+    let (s, o) = ok(safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![])));
     assert_eq!(s.tau, 2);
     let mut m = vec![0u8; 32];
     m.extend_from_slice(&[5; 32]);
@@ -206,13 +206,13 @@ fn same_epoch_without_tickets() {
 fn epoch_change_rotates_keys_entropy_and_falls_back() {
     let mut i = input(13, vec![]);
     i.offenders = vec![[41; 32]];
-    let (s, o) = ok(safrole::<B, V, R>(&P, state(5), &i));
+    let (s, o) = ok(safrole::<B, V, R>(&R, &P, state(5), &i));
     let p = offenders_filter(&[[41; 32]], &keys(40));
     assert_eq!(s.pending, p);
     assert_eq!(s.active, keys(30));
     assert_eq!(s.prev, keys(20));
     assert_eq!(s.staging, keys(40));
-    assert_eq!(s.ring_root, R::ring_root(&bs_keys(&p)));
+    assert_eq!(s.ring_root, R.ring_root(&bs_keys(&p)));
     assert_eq!(&s.eta[1..], &[[0; 32], [1; 32], [2; 32]]);
     // the accumulator was not full: fallback keys from η'_2 = η_1 over κ' = γ_P
     match s.seal_keys {
@@ -234,7 +234,7 @@ fn full_acc() -> Vec<Ticket> {
 fn epoch_change_from_tail_with_full_accumulator_uses_tickets() {
     let mut s0 = state(10);
     s0.accumulator = full_acc();
-    let (s, _) = ok(safrole::<B, V, R>(&P, s0, &input(12, vec![])));
+    let (s, _) = ok(safrole::<B, V, R>(&R, &P, s0, &input(12, vec![])));
     match s.seal_keys {
         SealKeys::Tickets(t) => assert_eq!(ids(&t), ids(&outside_in(&full_acc()))),
         SealKeys::Keys(_) => panic!("expected tickets"),
@@ -246,7 +246,7 @@ fn epoch_change_from_tail_with_full_accumulator_uses_tickets() {
 fn skipped_epoch_falls_back_even_with_full_accumulator() {
     let mut s0 = state(10);
     s0.accumulator = full_acc();
-    let (s, _) = ok(safrole::<B, V, R>(&P, s0, &input(24, vec![])));
+    let (s, _) = ok(safrole::<B, V, R>(&R, &P, s0, &input(24, vec![])));
     assert!(matches!(s.seal_keys, SealKeys::Keys(_)));
 }
 
@@ -254,7 +254,7 @@ fn skipped_epoch_falls_back_even_with_full_accumulator() {
 fn epoch_change_before_tail_falls_back() {
     let mut s0 = state(9);
     s0.accumulator = full_acc();
-    let (s, _) = ok(safrole::<B, V, R>(&P, s0, &input(12, vec![])));
+    let (s, _) = ok(safrole::<B, V, R>(&R, &P, s0, &input(12, vec![])));
     assert!(matches!(s.seal_keys, SealKeys::Keys(_)));
 }
 
@@ -262,17 +262,17 @@ fn epoch_change_before_tail_falls_back() {
 fn tickets_mark_on_crossing_into_tail() {
     let mut s0 = state(9);
     s0.accumulator = full_acc();
-    let (_, o) = ok(safrole::<B, V, R>(&P, s0, &input(10, vec![])));
+    let (_, o) = ok(safrole::<B, V, R>(&R, &P, s0, &input(10, vec![])));
     assert_eq!(ids(&o.tickets_mark.unwrap()), ids(&outside_in(&full_acc())));
     // not full: no mark
     let mut s0 = state(9);
     s0.accumulator = full_acc()[1..].to_vec();
-    let (_, o) = ok(safrole::<B, V, R>(&P, s0, &input(10, vec![])));
+    let (_, o) = ok(safrole::<B, V, R>(&R, &P, s0, &input(10, vec![])));
     assert!(o.tickets_mark.is_none());
     // already in the tail: no mark
     let mut s0 = state(10);
     s0.accumulator = full_acc();
-    let (_, o) = ok(safrole::<B, V, R>(&P, s0, &input(11, vec![])));
+    let (_, o) = ok(safrole::<B, V, R>(&R, &P, s0, &input(11, vec![])));
     assert!(o.tickets_mark.is_none());
 }
 
@@ -281,6 +281,7 @@ fn tickets_accumulate_sorted_and_truncated() {
     let mut s0 = state(1);
     s0.accumulator = vec![ticket(2, 0), ticket(6, 0)];
     let (s, _) = ok(safrole::<B, V, R>(
+        &R,
         &P,
         s0,
         &input(2, vec![proof(1, 0), proof(4, 7)]),
@@ -289,7 +290,7 @@ fn tickets_accumulate_sorted_and_truncated() {
     // a full accumulator keeps the lowest identifiers
     let mut s0 = state(1);
     s0.accumulator = full_acc();
-    let (s, _) = ok(safrole::<B, V, R>(&P, s0, &input(2, vec![proof(1, 0)])));
+    let (s, _) = ok(safrole::<B, V, R>(&R, &P, s0, &input(2, vec![proof(1, 0)])));
     assert_eq!(s.accumulator.len(), 12);
     assert_eq!(ids(&s.accumulator[..2]), vec![(1, 0), (10, 0)]);
 }
@@ -298,7 +299,12 @@ fn tickets_accumulate_sorted_and_truncated() {
 fn new_epoch_drops_the_old_accumulator() {
     let mut s0 = state(5);
     s0.accumulator = vec![ticket(2, 0)];
-    let (s, _) = ok(safrole::<B, V, R>(&P, s0, &input(13, vec![proof(1, 0)])));
+    let (s, _) = ok(safrole::<B, V, R>(
+        &R,
+        &P,
+        s0,
+        &input(13, vec![proof(1, 0)]),
+    ));
     assert_eq!(ids(&s.accumulator), vec![(1, 0)]);
 }
 
@@ -306,11 +312,11 @@ fn new_epoch_drops_the_old_accumulator() {
 #[test]
 fn rejects_bad_slot() {
     assert!(matches!(
-        err(safrole::<B, V, R>(&P, state(5), &input(5, vec![]))),
+        err(safrole::<B, V, R>(&R, &P, state(5), &input(5, vec![]))),
         SafroleError::BadSlot
     ));
     assert!(matches!(
-        err(safrole::<B, V, R>(&P, state(5), &input(4, vec![]))),
+        err(safrole::<B, V, R>(&R, &P, state(5), &input(4, vec![]))),
         SafroleError::BadSlot
     ));
 }
@@ -318,16 +324,18 @@ fn rejects_bad_slot() {
 #[test]
 fn rejects_unexpected_ticket() {
     let r = safrole::<B, V, R>(
+        &R,
         &P,
         state(1),
         &input(2, vec![proof(1, 0), proof(2, 0), proof(3, 0), proof(4, 0)]),
     );
     assert!(matches!(err(r), SafroleError::UnexpectedTicket));
     // in the tail, none at all
-    let r = safrole::<B, V, R>(&P, state(9), &input(10, vec![proof(1, 0)]));
+    let r = safrole::<B, V, R>(&R, &P, state(9), &input(10, vec![proof(1, 0)]));
     assert!(matches!(err(r), SafroleError::UnexpectedTicket));
     // the limit itself is accepted
     ok(safrole::<B, V, R>(
+        &R,
         &P,
         state(1),
         &input(2, vec![proof(1, 0), proof(2, 0), proof(3, 0)]),
@@ -337,9 +345,10 @@ fn rejects_unexpected_ticket() {
 #[test]
 fn rejects_bad_ticket_attempt() {
     // n = ⌈24/3⌉ = 8
-    let r = safrole::<B, V, R>(&P, state(1), &input(2, vec![proof(1, 8)]));
+    let r = safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![proof(1, 8)]));
     assert!(matches!(err(r), SafroleError::BadTicketAttempt));
     ok(safrole::<B, V, R>(
+        &R,
         &P,
         state(1),
         &input(2, vec![proof(1, 7)]),
@@ -350,15 +359,15 @@ fn rejects_bad_ticket_attempt() {
 fn rejects_bad_ticket_proof() {
     let mut p = proof(1, 0);
     p.proof[0] = 0xff;
-    let r = safrole::<B, V, R>(&P, state(1), &input(2, vec![p]));
+    let r = safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![p]));
     assert!(matches!(err(r), SafroleError::BadTicketProof));
 }
 
 #[test]
 fn rejects_bad_ticket_order() {
-    let r = safrole::<B, V, R>(&P, state(1), &input(2, vec![proof(2, 0), proof(1, 0)]));
+    let r = safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![proof(2, 0), proof(1, 0)]));
     assert!(matches!(err(r), SafroleError::BadTicketOrder));
-    let r = safrole::<B, V, R>(&P, state(1), &input(2, vec![proof(1, 0), proof(1, 1)]));
+    let r = safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![proof(1, 0), proof(1, 1)]));
     assert!(matches!(err(r), SafroleError::BadTicketOrder));
 }
 
@@ -366,7 +375,7 @@ fn rejects_bad_ticket_order() {
 fn rejects_duplicate_ticket() {
     let mut s0 = state(1);
     s0.accumulator = vec![ticket(1, 3)];
-    let r = safrole::<B, V, R>(&P, s0, &input(2, vec![proof(1, 0)]));
+    let r = safrole::<B, V, R>(&R, &P, s0, &input(2, vec![proof(1, 0)]));
     assert!(matches!(err(r), SafroleError::DuplicateTicket));
 }
 
@@ -374,7 +383,7 @@ fn rejects_duplicate_ticket() {
 fn rejects_useless_ticket() {
     let mut s0 = state(1);
     s0.accumulator = full_acc();
-    let r = safrole::<B, V, R>(&P, s0, &input(2, vec![proof(30, 0)]));
+    let r = safrole::<B, V, R>(&R, &P, s0, &input(2, vec![proof(30, 0)]));
     assert!(matches!(err(r), SafroleError::UselessTicket));
 }
 
@@ -383,12 +392,12 @@ fn errors_are_checked_in_order() {
     // attempt before proof
     let mut p = proof(1, 9);
     p.proof[0] = 0xff;
-    let r = safrole::<B, V, R>(&P, state(1), &input(2, vec![p]));
+    let r = safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![p]));
     assert!(matches!(err(r), SafroleError::BadTicketAttempt));
     // proof before order
     let mut p = proof(1, 0);
     p.proof[0] = 0xff;
-    let r = safrole::<B, V, R>(&P, state(1), &input(2, vec![proof(2, 0), p]));
+    let r = safrole::<B, V, R>(&R, &P, state(1), &input(2, vec![proof(2, 0), p]));
     assert!(matches!(err(r), SafroleError::BadTicketProof));
 }
 

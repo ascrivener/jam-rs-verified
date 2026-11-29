@@ -34,15 +34,15 @@ impl BsVrf for ToyVrf {
 
 struct ToyRing;
 impl BsRing for ToyRing {
-    fn ring_root(keys: &[[u8; 32]]) -> Vec<u8> {
+    fn ring_root(&self, keys: &[[u8; 32]]) -> Vec<u8> {
         keys.iter().map(|k| k[0]).collect()
     }
-    fn ring_verify(root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool {
+    fn ring_verify(&self, root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool {
         let p0 = proof.first().copied().unwrap_or(0) as usize;
         let c = ctx.last().copied().unwrap_or(0) as usize;
         (p0 + c + root.len() + msg.len()) % 7 != 0
     }
-    fn ring_output(proof: &[u8]) -> [u8; 32] {
+    fn ring_output(&self, proof: &[u8]) -> [u8; 32] {
         let mut h = [0u8; 32];
         h.copy_from_slice(&proof[1..33]);
         h
@@ -281,7 +281,7 @@ fn saf_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         tail_start: y,
         max_block_tickets: k,
     };
-    let out = match safrole::<Blake, ToyVrf, ToyRing>(&params, s, &i) {
+    let out = match safrole::<Blake, ToyVrf, ToyRing>(&ToyRing, &params, s, &i) {
         Err(err) => format!("E{}", err_index(&err)),
         Ok((s2, o)) => {
             let em = match &o.epoch_mark {

@@ -26,11 +26,11 @@ pub trait BsVrf {
 /// The Bandersnatch ring VRF (GP Appendix G): ring root, verification and output.
 pub trait BsRing {
     /// $\mathcal{O}(\mathbf{k})$.
-    fn ring_root(keys: &[[u8; 32]]) -> Vec<u8>;
+    fn ring_root(&self, keys: &[[u8; 32]]) -> Vec<u8>;
     /// $p \in \mathring{\mathbb{V}}_r^m\langle c \rangle$.
-    fn ring_verify(root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool;
+    fn ring_verify(&self, root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool;
     /// $\mathcal{Y}(p)$.
-    fn ring_output(proof: &[u8]) -> [u8; 32];
+    fn ring_output(&self, proof: &[u8]) -> [u8; 32];
 }
 
 /// $\gamma_S$: a full complement of tickets, or the fallback Bandersnatch keys.
@@ -390,10 +390,10 @@ fn bad_attempt(ts: &[TicketProof], n: u64) -> bool {
 }
 
 /// Some ring proof does not verify.
-fn bad_proof<R: BsRing>(ts: &[TicketProof], root: &[u8], eta2: &Hash) -> bool {
+fn bad_proof<R: BsRing>(ring: &R, ts: &[TicketProof], root: &[u8], eta2: &Hash) -> bool {
     let mut i = 0;
     while i < ts.len() {
-        if !R::ring_verify(
+        if !ring.ring_verify(
             root,
             &ticket_context(eta2, ts[i].attempt),
             &[],
@@ -407,12 +407,12 @@ fn bad_proof<R: BsRing>(ts: &[TicketProof], root: &[u8], eta2: &Hash) -> bool {
 }
 
 /// $\mathbf{n}$: each proof's output and entry index.
-fn new_tickets<R: BsRing>(ts: &[TicketProof]) -> Vec<Ticket> {
+fn new_tickets<R: BsRing>(ring: &R, ts: &[TicketProof]) -> Vec<Ticket> {
     let mut out: Vec<Ticket> = Vec::new();
     let mut i = 0;
     while i < ts.len() {
         out.push(Ticket {
-            id: R::ring_output(&ts[i].proof),
+            id: ring.ring_output(&ts[i].proof),
             attempt: ts[i].attempt,
         });
         i += 1;
@@ -439,8 +439,10 @@ fn hash2<H: Blake2b256>(a: &Hash, b: &Hash) -> Hash {
     H::hash256(&concat(a, b))
 }
 
-/// The Safrole transition (jam-lean `safrole`).
+/// The Safrole transition (jam-lean `safrole`). The ring instance `ring` holds whatever its
+/// primitives need (e.g. the parsed SRS).
 pub fn safrole<H: Blake2b256, V: BsVrf, R: BsRing>(
+    ring: &R,
     params: &Params,
     s: SafroleState,
     i: &SafroleInput,
@@ -468,7 +470,7 @@ pub fn safrole<H: Blake2b256, V: BsVrf, R: BsRing>(
     } = s;
     let (pending2, active2, prev2, ring_root2) = if change {
         let p = offenders_filter(&i.offenders, &staging);
-        let root = R::ring_root(&bs_keys(&p));
+        let root = ring.ring_root(&bs_keys(&p));
         (p, pending, active, root)
     } else {
         (pending, active, prev, ring_root)
@@ -491,10 +493,10 @@ pub fn safrole<H: Blake2b256, V: BsVrf, R: BsRing>(
     if bad_attempt(&i.tickets, n) {
         return Err(SafroleError::BadTicketAttempt);
     }
-    if bad_proof::<R>(&i.tickets, &ring_root2, &eta2) {
+    if bad_proof(ring, &i.tickets, &ring_root2, &eta2) {
         return Err(SafroleError::BadTicketProof);
     }
-    let new = new_tickets::<R>(&i.tickets);
+    let new = new_tickets(ring, &i.tickets);
     if !strictly_ordered(&new) {
         return Err(SafroleError::BadTicketOrder);
     }

@@ -712,8 +712,9 @@ def bad_attempt
     Source: 'crates/jam-safrole/src/lib.rs', lines 395:4-407:1 -/
 @[rust_loop]
 def bad_proof_loop
-  {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
-  (root : Slice Std.U8) (eta2 : Array Std.U8 32#usize) (i : Std.Usize) :
+  {R : Type _} (BsRingInst : BsRing R) (ring : R)
+  (ts : Slice jam_codec.TicketProof) (root : Slice Std.U8)
+  (eta2 : Array Std.U8 32#usize) (i : Std.Usize) :
   Result Bool
   := do
   let i1 := Slice.len ts
@@ -724,10 +725,10 @@ def bad_proof_loop
     let s := alloc.vec.Vec.deref v
     let s1 ← lift (Array.to_slice (Std.Array.empty Std.U8))
     let s2 ← lift (Array.to_slice tp.proof)
-    let b ← BsRingInst.ring_verify root s s1 s2
+    let b ← BsRingInst.ring_verify ring root s s1 s2
     if b
     then let i2 ← i + 1#usize
-         bad_proof_loop BsRingInst ts root eta2 i2
+         bad_proof_loop BsRingInst ring ts root eta2 i2
     else ok true
   else ok false
 partial_fixpoint
@@ -736,18 +737,20 @@ partial_fixpoint
     Source: 'crates/jam-safrole/src/lib.rs', lines 393:0-407:1 -/
 @[reducible]
 def bad_proof
-  {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
-  (root : Slice Std.U8) (eta2 : Array Std.U8 32#usize) :
+  {R : Type _} (BsRingInst : BsRing R) (ring : R)
+  (ts : Slice jam_codec.TicketProof) (root : Slice Std.U8)
+  (eta2 : Array Std.U8 32#usize) :
   Result Bool
   := do
-  bad_proof_loop BsRingInst ts root eta2 0#usize
+  bad_proof_loop BsRingInst ring ts root eta2 0#usize
 
 /-- [jam_safrole::new_tickets]: loop 0:
     Source: 'crates/jam-safrole/src/lib.rs', lines 413:4-419:5 -/
 @[rust_loop]
 def new_tickets_loop
-  {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
-  (out : alloc.vec.Vec jam_codec.Ticket) (i : Std.Usize) :
+  {R : Type _} (BsRingInst : BsRing R) (ring : R)
+  (ts : Slice jam_codec.TicketProof) (out : alloc.vec.Vec jam_codec.Ticket)
+  (i : Std.Usize) :
   Result (alloc.vec.Vec jam_codec.Ticket)
   := do
   let i1 := Slice.len ts
@@ -755,12 +758,12 @@ def new_tickets_loop
   then
     let tp ← Slice.index_usize ts i
     let s ← lift (Array.to_slice tp.proof)
-    let a ← BsRingInst.ring_output s
+    let a ← BsRingInst.ring_output ring s
     let out1 ←
       alloc.vec.Vec.push out ({ id := a, attempt := tp.attempt } :
         jam_codec.Ticket)
     let i2 ← i + 1#usize
-    new_tickets_loop BsRingInst ts out1 i2
+    new_tickets_loop BsRingInst ring ts out1 i2
   else ok out
 partial_fixpoint
 
@@ -768,10 +771,12 @@ partial_fixpoint
     Source: 'crates/jam-safrole/src/lib.rs', lines 410:0-421:1 -/
 @[reducible]
 def new_tickets
-  {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof) :
+  {R : Type _} (BsRingInst : BsRing R) (ring : R)
+  (ts : Slice jam_codec.TicketProof) :
   Result (alloc.vec.Vec jam_codec.Ticket)
   := do
-  new_tickets_loop BsRingInst ts (alloc.vec.Vec.new jam_codec.Ticket) 0#usize
+  new_tickets_loop BsRingInst ring ts (alloc.vec.Vec.new jam_codec.Ticket)
+    0#usize
 
 /-- [jam_safrole::epoch_keys]: loop 0:
     Source: 'crates/jam-safrole/src/lib.rs', lines 427:4-433:5 -/
@@ -818,12 +823,12 @@ def hash2
   jam_hashBlake2b256Inst.hash256 s2
 
 /-- [jam_safrole::safrole]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 443:0-549:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 444:0-551:1
     Visibility: public -/
 def safrole
   {H : Type _} {V : Type _} {R : Type _} (jam_hashBlake2b256Inst :
   jam_hash.Blake2b256 H) (BsVrfInst : BsVrf V) (BsRingInst : BsRing R)
-  (params : Params) (s : SafroleState) (i : SafroleInput) :
+  (ring : R) (params : Params) (s : SafroleState) (i : SafroleInput) :
   Result (core.result.Result (SafroleState × SafroleOutput) SafroleError)
   := do
   if i.slot <= s.tau
@@ -843,7 +848,7 @@ def safrole
         let s3 := alloc.vec.Vec.deref p
         let v ← bs_keys s3
         let s4 := alloc.vec.Vec.deref v
-        let root ← BsRingInst.ring_root s4
+        let root ← BsRingInst.ring_root ring s4
         ok (p, s.pending, s.active, root)
       else ok (s.pending, s.active, s.prev, s.ring_root)
     let a ← Array.index_usize s.eta 0#usize
@@ -878,12 +883,12 @@ def safrole
       else
         let s2 := alloc.vec.Vec.deref i.tickets
         let s3 := alloc.vec.Vec.deref ring_root2
-        let b1 ← bad_proof BsRingInst s2 s3 eta2
+        let b1 ← bad_proof BsRingInst ring s2 s3 eta2
         if b1
         then ok (core.result.Result.Err SafroleError.BadTicketProof)
         else
           let s4 := alloc.vec.Vec.deref i.tickets
-          let new ← new_tickets BsRingInst s4
+          let new ← new_tickets BsRingInst ring s4
           let s5 := alloc.vec.Vec.deref new
           let b2 ← strictly_ordered s5
           if b2
@@ -1055,7 +1060,7 @@ def safrole
           else ok (core.result.Result.Err SafroleError.BadTicketOrder)
 
 /-- [jam_safrole::seal_valid]:
-    Source: 'crates/jam-safrole/src/lib.rs', lines 555:0-593:1
+    Source: 'crates/jam-safrole/src/lib.rs', lines 557:0-595:1
     Visibility: public -/
 def seal_valid
   {V : Type _} (BsVrfInst : BsVrf V) (params : Params) (seal_keys : SealKeys)

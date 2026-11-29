@@ -34,10 +34,11 @@ structure BsVrf (Self : Type _) where
     Source: 'crates/jam-safrole/src/lib.rs', lines 27:0-34:1
     Visibility: public -/
 structure BsRing (Self : Type _) where
-  ring_root : Slice (Array Std.U8 32#usize) → Result (alloc.vec.Vec Std.U8)
-  ring_verify : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Slice Std.U8
-    → Result Bool
-  ring_output : Slice Std.U8 → Result (Array Std.U8 32#usize)
+  ring_root : Self → Slice (Array Std.U8 32#usize) → Result (alloc.vec.Vec
+    Std.U8)
+  ring_verify : Self → Slice Std.U8 → Slice Std.U8 → Slice Std.U8 →
+    Slice Std.U8 → Result Bool
+  ring_output : Self → Slice Std.U8 → Result (Array Std.U8 32#usize)
 
 /-- [jam_safrole::SealKeys]
     Source: 'crates/jam-safrole/src/lib.rs', lines 37:0-40:1

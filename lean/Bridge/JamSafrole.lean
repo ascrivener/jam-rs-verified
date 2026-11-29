@@ -39,14 +39,15 @@ def BsVrfRefines {T : Type} (V : jam_safrole.BsVrf T) (c : JAM.Crypto) : Prop :=
     V.bs_verify k x m s ⦃ b => b = c.bsVerify (sbytes k) (sbytes x) (sbytes m) (sbytes s) ⦄) ∧
   (∀ s : Slice U8, V.bs_output s ⦃ o => alist o = c.bsOut (sbytes s) ⦄)
 
-/-- The hypothesis on a Rust `BsRing` instance: the ring root, verification and output are
-    `c.bsRingRoot`, `c.bsRingVerify` and `c.bsRingOut` on the same octets, and never panic. -/
-def BsRingRefines {T : Type} (R : jam_safrole.BsRing T) (c : JAM.Crypto) : Prop :=
+/-- The hypothesis on a Rust `BsRing` instance value `ring` (which holds, e.g., the parsed SRS): the
+    ring root, verification and output are `c.bsRingRoot`, `c.bsRingVerify` and `c.bsRingOut` on the
+    same octets, and never panic. -/
+def BsRingRefines {T : Type} (R : jam_safrole.BsRing T) (ring : T) (c : JAM.Crypto) : Prop :=
   (∀ ks : Slice (Std.Array U8 32#usize),
-    R.ring_root ks ⦃ r => bytes r = c.bsRingRoot (ks.val.map alist) ⦄) ∧
+    R.ring_root ring ks ⦃ r => bytes r = c.bsRingRoot (ks.val.map alist) ⦄) ∧
   (∀ r x m p : Slice U8,
-    R.ring_verify r x m p ⦃ b => b = c.bsRingVerify (sbytes r) (sbytes x) (sbytes m) (sbytes p) ⦄) ∧
-  (∀ p : Slice U8, R.ring_output p ⦃ o => alist o = c.bsRingOut (sbytes p) ⦄)
+    R.ring_verify ring r x m p ⦃ b => b = c.bsRingVerify (sbytes r) (sbytes x) (sbytes m) (sbytes p) ⦄) ∧
+  (∀ p : Slice U8, R.ring_output ring p ⦃ o => alist o = c.bsRingOut (sbytes p) ⦄)
 
 /-- The shape a crypto parameter must have for a Rust instance to refine it: VRF outputs of 32
     octets, and ring roots that fit a `Vec`. -/
@@ -81,18 +82,18 @@ def modelVrf (c : JAM.Crypto) : jam_safrole.BsVrf Unit where
 
 /-- A model `BsRing` instance computing `c`'s own primitives. -/
 def modelRing (c : JAM.Crypto) : jam_safrole.BsRing Unit where
-  ring_root ks :=
+  ring_root _ ks :=
     let l := u8l (c.bsRingRoot (ks.val.map alist))
     if h : l.length ≤ Usize.max then ok (alloc.vec.Vec.from l h) else fail .panic
-  ring_verify r x m p := ok (c.bsRingVerify (sbytes r) (sbytes x) (sbytes m) (sbytes p))
-  ring_output p := out32 (c.bsRingOut (sbytes p))
+  ring_verify _ r x m p := ok (c.bsRingVerify (sbytes r) (sbytes x) (sbytes m) (sbytes p))
+  ring_output _ p := out32 (c.bsRingOut (sbytes p))
 
 /-- `BsVrfRefines` is satisfiable: for every crypto parameter of the right shape, the model. -/
 theorem bsVrfRefines_model (c : JAM.Crypto) (hc : BsShape c) : BsVrfRefines (modelVrf c) c :=
   ⟨fun _ _ _ _ => by simp [modelVrf, WP.spec_ok], fun s => out32_spec _ (hc.1 _)⟩
 
 /-- `BsRingRefines` is satisfiable: for every crypto parameter of the right shape, the model. -/
-theorem bsRingRefines_model (c : JAM.Crypto) (hc : BsShape c) : BsRingRefines (modelRing c) c := by
+theorem bsRingRefines_model (c : JAM.Crypto) (hc : BsShape c) : BsRingRefines (modelRing c) () c := by
   refine ⟨fun ks => ?_, fun _ _ _ _ => by simp [modelRing, WP.spec_ok], fun p => out32_spec _ (hc.2.1 _)⟩
   have h : (u8l (c.bsRingRoot (ks.val.map alist))).length ≤ Usize.max := by
     simpa [u8l] using hc.2.2 _
