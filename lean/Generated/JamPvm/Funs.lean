@@ -520,6 +520,505 @@ def alu.three_reg_alu
   | instr.ThreeRegOp.Min => alu.min a b
   | instr.ThreeRegOp.MinU => alu.min_u a b
 
+/-- [jam_pvm::alu::add_imm_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 370:0-372:1
+    Visibility: public -/
+def alu.add_imm_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.add_32 b x
+
+/-- [jam_pvm::alu::and_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 376:0-378:1
+    Visibility: public -/
+def alu.and_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.and b x
+
+/-- [jam_pvm::alu::xor_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 382:0-384:1
+    Visibility: public -/
+def alu.xor_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.xor b x
+
+/-- [jam_pvm::alu::or_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 388:0-390:1
+    Visibility: public -/
+def alu.or_imm (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.or b x
+
+/-- [jam_pvm::alu::mul_imm_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 394:0-396:1
+    Visibility: public -/
+def alu.mul_imm_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.mul_32 b x
+
+/-- [jam_pvm::alu::set_lt_u_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 400:0-402:1
+    Visibility: public -/
+def alu.set_lt_u_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.set_lt_u b x
+
+/-- [jam_pvm::alu::set_lt_s_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 406:0-408:1
+    Visibility: public -/
+def alu.set_lt_s_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.set_lt_s b x
+
+/-- [jam_pvm::alu::shlo_l_imm_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 412:0-414:1
+    Visibility: public -/
+def alu.shlo_l_imm_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_l_32 b x
+
+/-- [jam_pvm::alu::shlo_r_imm_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 418:0-420:1
+    Visibility: public -/
+def alu.shlo_r_imm_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_r_32 b x
+
+/-- [jam_pvm::alu::shar_r_imm_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 424:0-426:1
+    Visibility: public -/
+def alu.shar_r_imm_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shar_r_32 b x
+
+/-- [jam_pvm::alu::neg_add_imm_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 430:0-432:1
+    Visibility: public -/
+def alu.neg_add_imm_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.sub_32 x b
+
+/-- [jam_pvm::alu::set_gt_u_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 436:0-438:1
+    Visibility: public -/
+def alu.set_gt_u_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.set_lt_u x b
+
+/-- [jam_pvm::alu::set_gt_s_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 442:0-444:1
+    Visibility: public -/
+def alu.set_gt_s_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.set_lt_s x b
+
+/-- [jam_pvm::alu::shlo_l_imm_alt_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 448:0-450:1
+    Visibility: public -/
+def alu.shlo_l_imm_alt_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_l_32 x b
+
+/-- [jam_pvm::alu::shlo_r_imm_alt_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 454:0-456:1
+    Visibility: public -/
+def alu.shlo_r_imm_alt_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_r_32 x b
+
+/-- [jam_pvm::alu::shar_r_imm_alt_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 460:0-462:1
+    Visibility: public -/
+def alu.shar_r_imm_alt_32
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shar_r_32 x b
+
+/-- [jam_pvm::alu::cmov_iz_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 466:0-468:1
+    Visibility: public -/
+def alu.cmov_iz_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.cmov_iz x b a
+
+/-- [jam_pvm::alu::cmov_nz_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 472:0-474:1
+    Visibility: public -/
+def alu.cmov_nz_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.cmov_nz x b a
+
+/-- [jam_pvm::alu::add_imm_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 478:0-480:1
+    Visibility: public -/
+def alu.add_imm_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.add_64 b x
+
+/-- [jam_pvm::alu::mul_imm_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 484:0-486:1
+    Visibility: public -/
+def alu.mul_imm_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.mul_64 b x
+
+/-- [jam_pvm::alu::shlo_l_imm_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 490:0-492:1
+    Visibility: public -/
+def alu.shlo_l_imm_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_l_64 b x
+
+/-- [jam_pvm::alu::shlo_r_imm_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 496:0-498:1
+    Visibility: public -/
+def alu.shlo_r_imm_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_r_64 b x
+
+/-- [jam_pvm::alu::shar_r_imm_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 502:0-504:1
+    Visibility: public -/
+def alu.shar_r_imm_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shar_r_64 b x
+
+/-- [jam_pvm::alu::neg_add_imm_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 508:0-510:1
+    Visibility: public -/
+def alu.neg_add_imm_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.sub_64 x b
+
+/-- [jam_pvm::alu::shlo_l_imm_alt_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 514:0-516:1
+    Visibility: public -/
+def alu.shlo_l_imm_alt_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_l_64 x b
+
+/-- [jam_pvm::alu::shlo_r_imm_alt_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 520:0-522:1
+    Visibility: public -/
+def alu.shlo_r_imm_alt_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shlo_r_64 x b
+
+/-- [jam_pvm::alu::shar_r_imm_alt_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 526:0-528:1
+    Visibility: public -/
+def alu.shar_r_imm_alt_64
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.shar_r_64 x b
+
+/-- [jam_pvm::alu::rot_r_64_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 532:0-534:1
+    Visibility: public -/
+def alu.rot_r_64_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.rot_r_64 b x
+
+/-- [jam_pvm::alu::rot_r_64_imm_alt]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 538:0-540:1
+    Visibility: public -/
+def alu.rot_r_64_imm_alt
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.rot_r_64 x b
+
+/-- [jam_pvm::alu::rot_r_32_imm]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 544:0-546:1
+    Visibility: public -/
+def alu.rot_r_32_imm
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.rot_r_32 b x
+
+/-- [jam_pvm::alu::rot_r_32_imm_alt]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 550:0-552:1
+    Visibility: public -/
+def alu.rot_r_32_imm_alt
+  (a : Std.U64) (b : Std.U64) (x : Std.U64) : Result Std.U64 := do
+  alu.rot_r_32 x b
+
+/-- [jam_pvm::alu::two_reg_imm_alu]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 558:0-603:1
+    Visibility: public -/
+def alu.two_reg_imm_alu
+  (op : instr.TwoRegImmOp) (a : Std.U64) (b : Std.U64) (x : Std.U64) :
+  Result (Option Std.U64)
+  := do
+  match op with
+  | instr.TwoRegImmOp.StoreIndU8 => ok none
+  | instr.TwoRegImmOp.StoreIndU16 => ok none
+  | instr.TwoRegImmOp.StoreIndU32 => ok none
+  | instr.TwoRegImmOp.StoreIndU64 => ok none
+  | instr.TwoRegImmOp.LoadIndU8 => ok none
+  | instr.TwoRegImmOp.LoadIndI8 => ok none
+  | instr.TwoRegImmOp.LoadIndU16 => ok none
+  | instr.TwoRegImmOp.LoadIndI16 => ok none
+  | instr.TwoRegImmOp.LoadIndU32 => ok none
+  | instr.TwoRegImmOp.LoadIndI32 => ok none
+  | instr.TwoRegImmOp.LoadIndU64 => ok none
+  | instr.TwoRegImmOp.AddImm32 => let i ← alu.add_imm_32 a b x
+                                  ok (some i)
+  | instr.TwoRegImmOp.AndImm => let i ← alu.and_imm a b x
+                                ok (some i)
+  | instr.TwoRegImmOp.XorImm => let i ← alu.xor_imm a b x
+                                ok (some i)
+  | instr.TwoRegImmOp.OrImm => let i ← alu.or_imm a b x
+                               ok (some i)
+  | instr.TwoRegImmOp.MulImm32 => let i ← alu.mul_imm_32 a b x
+                                  ok (some i)
+  | instr.TwoRegImmOp.SetLtUImm => let i ← alu.set_lt_u_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.SetLtSImm => let i ← alu.set_lt_s_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.ShloLImm32 =>
+    let i ← alu.shlo_l_imm_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.ShloRImm32 =>
+    let i ← alu.shlo_r_imm_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.SharRImm32 =>
+    let i ← alu.shar_r_imm_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.NegAddImm32 =>
+    let i ← alu.neg_add_imm_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.SetGtUImm => let i ← alu.set_gt_u_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.SetGtSImm => let i ← alu.set_gt_s_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.ShloLImmAlt32 =>
+    let i ← alu.shlo_l_imm_alt_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.ShloRImmAlt32 =>
+    let i ← alu.shlo_r_imm_alt_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.SharRImmAlt32 =>
+    let i ← alu.shar_r_imm_alt_32 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.CmovIzImm => let i ← alu.cmov_iz_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.CmovNzImm => let i ← alu.cmov_nz_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.AddImm64 => let i ← alu.add_imm_64 a b x
+                                  ok (some i)
+  | instr.TwoRegImmOp.MulImm64 => let i ← alu.mul_imm_64 a b x
+                                  ok (some i)
+  | instr.TwoRegImmOp.ShloLImm64 =>
+    let i ← alu.shlo_l_imm_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.ShloRImm64 =>
+    let i ← alu.shlo_r_imm_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.SharRImm64 =>
+    let i ← alu.shar_r_imm_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.NegAddImm64 =>
+    let i ← alu.neg_add_imm_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.ShloLImmAlt64 =>
+    let i ← alu.shlo_l_imm_alt_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.ShloRImmAlt64 =>
+    let i ← alu.shlo_r_imm_alt_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.SharRImmAlt64 =>
+    let i ← alu.shar_r_imm_alt_64 a b x
+    ok (some i)
+  | instr.TwoRegImmOp.RotR64Imm => let i ← alu.rot_r_64_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.RotR64ImmAlt =>
+    let i ← alu.rot_r_64_imm_alt a b x
+    ok (some i)
+  | instr.TwoRegImmOp.RotR32Imm => let i ← alu.rot_r_32_imm a b x
+                                   ok (some i)
+  | instr.TwoRegImmOp.RotR32ImmAlt =>
+    let i ← alu.rot_r_32_imm_alt a b x
+    ok (some i)
+
+/-- [jam_pvm::alu::move_reg]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 609:0-611:1
+    Visibility: public -/
+def alu.move_reg (a : Std.U64) : Result Std.U64 := do
+  ok a
+
+/-- [jam_pvm::alu::popcount]: loop 0:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 617:4-620:5 -/
+@[rust_loop]
+def alu.popcount_loop
+  (w : Std.U64) (a : Std.U64) (c : Std.U64) (i : Std.U64) :
+  Result Std.U64
+  := do
+  if i < w
+  then
+    let i1 ← a >>> i
+    let i2 ← lift (i1 &&& 1#u64)
+    let c1 ← c + i2
+    let i3 ← i + 1#u64
+    alu.popcount_loop w a c1 i3
+  else ok c
+partial_fixpoint
+
+/-- [jam_pvm::alu::popcount]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 614:0-622:1 -/
+@[reducible]
+def alu.popcount (w : Std.U64) (a : Std.U64) : Result Std.U64 := do
+  alu.popcount_loop w a 0#u64 0#u64
+
+/-- [jam_pvm::alu::trailing_zeros]: loop 0:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 627:4-629:5 -/
+@[rust_loop]
+def alu.trailing_zeros_loop
+  (w : Std.U64) (a : Std.U64) (n : Std.U64) : Result Std.U64 := do
+  if n < w
+  then
+    let i ← a >>> n
+    let i1 ← lift (i &&& 1#u64)
+    if i1 = 0#u64
+    then let n1 ← n + 1#u64
+         alu.trailing_zeros_loop w a n1
+    else ok n
+  else ok n
+partial_fixpoint
+
+/-- [jam_pvm::alu::trailing_zeros]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 625:0-631:1 -/
+@[reducible]
+def alu.trailing_zeros (w : Std.U64) (a : Std.U64) : Result Std.U64 := do
+  alu.trailing_zeros_loop w a 0#u64
+
+/-- [jam_pvm::alu::leading_zeros]: loop 0:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 636:4-638:5 -/
+@[rust_loop]
+def alu.leading_zeros_loop
+  (w : Std.U64) (a : Std.U64) (n : Std.U64) : Result Std.U64 := do
+  if n < w
+  then
+    let i ← w - 1#u64
+    let i1 ← i - n
+    let i2 ← a >>> i1
+    let i3 ← lift (i2 &&& 1#u64)
+    if i3 = 0#u64
+    then let n1 ← n + 1#u64
+         alu.leading_zeros_loop w a n1
+    else ok n
+  else ok n
+partial_fixpoint
+
+/-- [jam_pvm::alu::leading_zeros]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 634:0-640:1 -/
+@[reducible]
+def alu.leading_zeros (w : Std.U64) (a : Std.U64) : Result Std.U64 := do
+  alu.leading_zeros_loop w a 0#u64
+
+/-- [jam_pvm::alu::count_set_bits_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 643:0-645:1
+    Visibility: public -/
+def alu.count_set_bits_64 (a : Std.U64) : Result Std.U64 := do
+  alu.popcount 64#u64 a
+
+/-- [jam_pvm::alu::count_set_bits_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 648:0-650:1
+    Visibility: public -/
+def alu.count_set_bits_32 (a : Std.U64) : Result Std.U64 := do
+  alu.popcount 32#u64 a
+
+/-- [jam_pvm::alu::leading_zero_bits_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 653:0-655:1
+    Visibility: public -/
+def alu.leading_zero_bits_64 (a : Std.U64) : Result Std.U64 := do
+  alu.leading_zeros 64#u64 a
+
+/-- [jam_pvm::alu::leading_zero_bits_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 658:0-660:1
+    Visibility: public -/
+def alu.leading_zero_bits_32 (a : Std.U64) : Result Std.U64 := do
+  alu.leading_zeros 32#u64 a
+
+/-- [jam_pvm::alu::trailing_zero_bits_64]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 663:0-665:1
+    Visibility: public -/
+def alu.trailing_zero_bits_64 (a : Std.U64) : Result Std.U64 := do
+  alu.trailing_zeros 64#u64 a
+
+/-- [jam_pvm::alu::trailing_zero_bits_32]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 668:0-670:1
+    Visibility: public -/
+def alu.trailing_zero_bits_32 (a : Std.U64) : Result Std.U64 := do
+  alu.trailing_zeros 32#u64 a
+
+/-- [jam_pvm::alu::sign_extend_8]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 673:0-675:1
+    Visibility: public -/
+def alu.sign_extend_8 (a : Std.U64) : Result Std.U64 := do
+  let i ← lift (UScalar.cast .U8 a)
+  let i1 ← lift (UScalar.hcast .I8 i)
+  let i2 ← lift (IScalar.cast .I64 i1)
+  ok (IScalar.hcast .U64 i2)
+
+/-- [jam_pvm::alu::sign_extend_16]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 678:0-680:1
+    Visibility: public -/
+def alu.sign_extend_16 (a : Std.U64) : Result Std.U64 := do
+  let i ← lift (UScalar.cast .U16 a)
+  let i1 ← lift (UScalar.hcast .I16 i)
+  let i2 ← lift (IScalar.cast .I64 i1)
+  ok (IScalar.hcast .U64 i2)
+
+/-- [jam_pvm::alu::zero_extend_16]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 683:0-685:1
+    Visibility: public -/
+def alu.zero_extend_16 (a : Std.U64) : Result Std.U64 := do
+  a % 65536#u64
+
+/-- [jam_pvm::alu::reverse_bytes]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 688:0-704:1
+    Visibility: public -/
+def alu.reverse_bytes (a : Std.U64) : Result Std.U64 := do
+  let b0 ← a % 256#u64
+  let i ← a >>> 8#i32
+  let b1 ← i % 256#u64
+  let i1 ← a >>> 16#i32
+  let b2 ← i1 % 256#u64
+  let i2 ← a >>> 24#i32
+  let b3 ← i2 % 256#u64
+  let i3 ← a >>> 32#i32
+  let b4 ← i3 % 256#u64
+  let i4 ← a >>> 40#i32
+  let b5 ← i4 % 256#u64
+  let i5 ← a >>> 48#i32
+  let b6 ← i5 % 256#u64
+  let b7 ← a >>> 56#i32
+  let i6 ← b6 * 256#u64
+  let i7 ← b7 + i6
+  let i8 ← b5 * 65536#u64
+  let i9 ← i7 + i8
+  let i10 ← b4 * 16777216#u64
+  let i11 ← i9 + i10
+  let i12 ← b3 * 4294967296#u64
+  let i13 ← i11 + i12
+  let i14 ← b2 * 1099511627776#u64
+  let i15 ← i13 + i14
+  let i16 ← b1 * 281474976710656#u64
+  let i17 ← i15 + i16
+  let i18 ← b0 * 72057594037927936#u64
+  i17 + i18
+
+/-- [jam_pvm::alu::two_reg_alu]:
+    Source: 'crates/jam-pvm/src/alu.rs', lines 709:0-723:1
+    Visibility: public -/
+def alu.two_reg_alu (op : instr.TwoRegOp) (a : Std.U64) : Result Std.U64 := do
+  match op with
+  | instr.TwoRegOp.MoveReg => alu.move_reg a
+  | instr.TwoRegOp.CountSetBits64 => alu.count_set_bits_64 a
+  | instr.TwoRegOp.CountSetBits32 => alu.count_set_bits_32 a
+  | instr.TwoRegOp.LeadingZeroBits64 => alu.leading_zero_bits_64 a
+  | instr.TwoRegOp.LeadingZeroBits32 => alu.leading_zero_bits_32 a
+  | instr.TwoRegOp.TrailingZeroBits64 => alu.trailing_zero_bits_64 a
+  | instr.TwoRegOp.TrailingZeroBits32 => alu.trailing_zero_bits_32 a
+  | instr.TwoRegOp.SignExtend8 => alu.sign_extend_8 a
+  | instr.TwoRegOp.SignExtend16 => alu.sign_extend_16 a
+  | instr.TwoRegOp.ZeroExtend16 => alu.zero_extend_16 a
+  | instr.TwoRegOp.ReverseBytes => alu.reverse_bytes a
+
 /-- [jam_pvm::blob::MAX_CODE_SIZE]
     Source: 'crates/jam-pvm/src/blob.rs', lines 16:0-16:39
     Visibility: public -/

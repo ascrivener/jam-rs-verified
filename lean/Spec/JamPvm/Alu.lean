@@ -1,5 +1,6 @@
 import PVM.Exec
 import PVM.Logic.Bits
+import Spec.JamPvm.Operands
 import Mathlib.Tactic
 
 /-! # Characterisations of jam-lean's register arithmetic (GP v0.8.1 §A.5)
@@ -258,5 +259,255 @@ theorem rotr32_eq (a s : Nat) :
     · rw [show (i + s) % 32 = i - (32 - s % 32) by omega]
       simp [show i - (32 - s % 32) < 32 by omega]
   · simp [hi, BitVec.getLsbD_of_ge _ _ (by omega : 32 ≤ i)]
+
+/-! ## §A.5.10: each two-register-and-immediate row is a three-register row on the named operands -/
+
+theorem imm_addImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .addImm32 a b x = some (threeRegAlu .add32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_andImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .andImm a b x = some (threeRegAlu .and b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_xorImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .xorImm a b x = some (threeRegAlu .xor b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_orImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .orImm a b x = some (threeRegAlu .or b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_mulImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .mulImm32 a b x = some (threeRegAlu .mul32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_setLtUImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setLtUImm a b x = some (threeRegAlu .setLtU b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_setLtSImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setLtSImm a b x = some (threeRegAlu .setLtS b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImm32 a b x = some (threeRegAlu .shloL32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloRImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImm32 a b x = some (threeRegAlu .shloR32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_sharRImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImm32 a b x = some (threeRegAlu .sharR32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_negAddImm32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .negAddImm32 a b x = some (threeRegAlu .sub32 x b 0) := by
+  simp only [twoRegImmAlu, threeRegAlu, Option.some.injEq]
+  congr 1
+  have : ((x : Int) + two32 - b) % (two32 : Int) = (((x + two32 - b % two32) % two32 : Nat) : Int) := by
+    simp only [two32]; omega
+  rw [this, Int.toNat_natCast]
+
+theorem imm_setGtUImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setGtUImm a b x = some (threeRegAlu .setLtU x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_setGtSImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .setGtSImm a b x = some (threeRegAlu .setLtS x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImmAlt32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImmAlt32 a b x = some (threeRegAlu .shloL32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloRImmAlt32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImmAlt32 a b x = some (threeRegAlu .shloR32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_sharRImmAlt32 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImmAlt32 a b x = some (threeRegAlu .sharR32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_cmovIzImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .cmovIzImm a b x = some (threeRegAlu .cmovIz x b a) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_cmovNzImm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .cmovNzImm a b x = some (threeRegAlu .cmovNz x b a) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_addImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .addImm64 a b x = some (threeRegAlu .add64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_mulImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .mulImm64 a b x = some (threeRegAlu .mul64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImm64 a b x = some (threeRegAlu .shloL64 b x 0) := by
+  simp only [twoRegImmAlu, threeRegAlu, Option.some.injEq]
+  exact sext_of_ge _ _ le_rfl (Nat.mod_lt _ (by decide))
+
+theorem imm_shloRImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImm64 a b x = some (threeRegAlu .shloR64 b x 0) := by
+  simp only [twoRegImmAlu, threeRegAlu, Option.some.injEq]
+  exact sext_of_ge _ _ le_rfl (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hb)
+
+theorem imm_sharRImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImm64 a b x = some (threeRegAlu .sharR64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_negAddImm64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .negAddImm64 a b x = some (threeRegAlu .sub64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloLImmAlt64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloLImmAlt64 a b x = some (threeRegAlu .shloL64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_shloRImmAlt64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .shloRImmAlt64 a b x = some (threeRegAlu .shloR64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_sharRImmAlt64 (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .sharRImmAlt64 a b x = some (threeRegAlu .sharR64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR64Imm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR64Imm a b x = some (threeRegAlu .rotR64 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR64ImmAlt (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR64ImmAlt a b x = some (threeRegAlu .rotR64 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR32Imm (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR32Imm a b x = some (threeRegAlu .rotR32 b x 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+theorem imm_rotR32ImmAlt (a b x : Nat) (hb : b < 2 ^ 64) (hx : x < 2 ^ 64) :
+    twoRegImmAlu .rotR32ImmAlt a b x = some (threeRegAlu .rotR32 x b 0) := by
+  simp [twoRegImmAlu, threeRegAlu]
+
+/-- `twoRegImmAlu` is `none` on the loads and stores. -/
+theorem imm_storeIndU8 (a b x : Nat) : twoRegImmAlu .storeIndU8 a b x = none := rfl
+theorem imm_storeIndU16 (a b x : Nat) : twoRegImmAlu .storeIndU16 a b x = none := rfl
+theorem imm_storeIndU32 (a b x : Nat) : twoRegImmAlu .storeIndU32 a b x = none := rfl
+theorem imm_storeIndU64 (a b x : Nat) : twoRegImmAlu .storeIndU64 a b x = none := rfl
+theorem imm_loadIndU8 (a b x : Nat) : twoRegImmAlu .loadIndU8 a b x = none := rfl
+theorem imm_loadIndI8 (a b x : Nat) : twoRegImmAlu .loadIndI8 a b x = none := rfl
+theorem imm_loadIndU16 (a b x : Nat) : twoRegImmAlu .loadIndU16 a b x = none := rfl
+theorem imm_loadIndI16 (a b x : Nat) : twoRegImmAlu .loadIndI16 a b x = none := rfl
+theorem imm_loadIndU32 (a b x : Nat) : twoRegImmAlu .loadIndU32 a b x = none := rfl
+theorem imm_loadIndI32 (a b x : Nat) : twoRegImmAlu .loadIndI32 a b x = none := rfl
+theorem imm_loadIndU64 (a b x : Nat) : twoRegImmAlu .loadIndU64 a b x = none := rfl
+
+/-! ## §A.5.9: two registers -/
+
+section rows2
+variable (a : Nat)
+theorem row_moveReg : twoRegAlu .moveReg a = a := rfl
+theorem row_countSetBits64 : twoRegAlu .countSetBits64 a = popcount 64 a := rfl
+theorem row_countSetBits32 : twoRegAlu .countSetBits32 a = popcount 32 (a % 2 ^ 32) := rfl
+theorem row_leadingZeroBits64 : twoRegAlu .leadingZeroBits64 a = leadingZeros 64 a := rfl
+theorem row_leadingZeroBits32 : twoRegAlu .leadingZeroBits32 a = leadingZeros 32 (a % 2 ^ 32) := rfl
+theorem row_trailingZeroBits64 : twoRegAlu .trailingZeroBits64 a = trailingZeros 64 a := rfl
+theorem row_trailingZeroBits32 : twoRegAlu .trailingZeroBits32 a = trailingZeros 32 (a % 2 ^ 32) := rfl
+theorem row_signExtend8 : twoRegAlu .signExtend8 a = u64 (signed 1 (a % 2 ^ 8)) := rfl
+theorem row_signExtend16 : twoRegAlu .signExtend16 a = u64 (signed 2 (a % 2 ^ 16)) := rfl
+theorem row_zeroExtend16 : twoRegAlu .zeroExtend16 a = a % 2 ^ 16 := rfl
+theorem row_reverseBytes : twoRegAlu .reverseBytes a = decodeLE (encodeLE 8 a).reverse := rfl
+end rows2
+
+/-- Bit `i` of `x`: $\lfloor x / 2^i \rfloor \bmod 2 = 1$. -/
+theorem bit_eq (x i : Nat) : bit x i = decide (x / 2 ^ i % 2 = 1) := rfl
+
+/-- Reducing modulo $2^m$ keeps the bits below `m`. -/
+theorem bit_mod (x m i : Nat) (h : i < m) : bit (x % 2 ^ m) i = bit x i := by
+  simp only [Num.bit_eq_testBit, Nat.testBit_mod_two_pow, h, decide_true, Bool.true_and]
+
+/-- popcount over no bits is 0 … -/
+theorem popcount_zero (x : Nat) : popcount 0 x = 0 := rfl
+
+/-- … and one more bit adds that bit. -/
+theorem popcount_succ (w x : Nat) :
+    popcount (w + 1) x = popcount w x + (if bit x w then 1 else 0) := by
+  simp only [popcount, List.range_succ, List.foldr_append, List.foldr_cons, List.foldr_nil]
+  generalize (if bit x w then 1 else 0) = c
+  induction (List.range w) generalizing c with
+  | nil => simp
+  | cons y l ih => simp only [List.foldr_cons]; rw [ih]; omega
+
+theorem popcount_mod (w m x : Nat) (h : w ≤ m) : popcount w (x % 2 ^ m) = popcount w x := by
+  induction w with
+  | zero => rfl
+  | succ w ih => rw [popcount_succ, popcount_succ, ih (by omega), bit_mod _ _ _ (by omega)]
+
+/-- trailingZeros is the least `n ≤ w` with bit `n` set, or `w`. -/
+theorem trailingZeros_eq (w x n : Nat) (hn : n ≤ w) (hbefore : ∀ j < n, bit x j = false)
+    (hat : n = w ∨ bit x n = true) : trailingZeros w x = n := by
+  unfold trailingZeros
+  by_cases hw : n = w
+  · subst hw
+    suffices h : (List.range n).find? (fun i => bit x i) = none by simp [h]
+    simpa [List.find?_eq_none] using hbefore
+  · have hlt : n < w := by omega
+    have hat' := hat.resolve_left hw
+    suffices h : (List.range w).find? (fun i => bit x i) = some n by simp [h]
+    rw [List.find?_eq_some_iff_getElem]
+    refine ⟨hat', n, by simpa using hlt, by simp, fun k hk => ?_⟩
+    simpa using hbefore k (by simpa using hk)
+
+/-- leadingZeros is the least `n ≤ w` with bit `w - 1 - n` set, or `w`. -/
+theorem leadingZeros_eq (w x n : Nat) (hn : n ≤ w) (hbefore : ∀ j < n, bit x (w - 1 - j) = false)
+    (hat : n = w ∨ bit x (w - 1 - n) = true) : leadingZeros w x = n := by
+  unfold leadingZeros
+  by_cases hw : n = w
+  · subst hw
+    suffices h : (List.range n).find? (fun i => bit x (n - 1 - i)) = none by simp [h]
+    simpa [List.find?_eq_none] using hbefore
+  · have hlt : n < w := by omega
+    have hat' := hat.resolve_left hw
+    suffices h : (List.range w).find? (fun i => bit x (w - 1 - i)) = some n by simp [h]
+    rw [List.find?_eq_some_iff_getElem]
+    refine ⟨hat', n, by simpa using hlt, by simp, fun k hk => ?_⟩
+    simpa using hbefore k (by simpa using hk)
+
+theorem trailingZeros_mod (w m x : Nat) (h : w ≤ m) : trailingZeros w (x % 2 ^ m) = trailingZeros w x := by
+  unfold trailingZeros
+  congr 1
+  apply List.find?_congr
+  intro i hi; simp at hi; exact bit_mod _ _ _ (by omega)
+
+theorem leadingZeros_mod (w m x : Nat) (h : w ≤ m) : leadingZeros w (x % 2 ^ m) = leadingZeros w x := by
+  unfold leadingZeros
+  congr 1
+  apply List.find?_congr
+  intro i hi; simp at hi; exact bit_mod _ _ _ (by omega)
+
+/-- $\mathcal{Z}_n(a \bmod 2^{8n})$ is the balanced residue of `a` modulo $2^{8n}$ ($n = 1, 2$). -/
+theorem s8_eq (a : Nat) : signed 1 (a % 2 ^ 8) = Int.bmod a (2 ^ 8) := by
+  simp only [signed]; rw [Int.bmod_def]
+  have := Nat.mod_lt a (show 0 < 2 ^ 8 by decide)
+  have : (a : Int) % (2 ^ 8 : Nat) = ((a % 2 ^ 8 : Nat) : Int) := by push_cast; rfl
+  push_cast at this ⊢; rw [this]; split <;> split <;> omega
+
+theorem s16_eq (a : Nat) : signed 2 (a % 2 ^ 16) = Int.bmod a (2 ^ 16) := by
+  simp only [signed]; rw [Int.bmod_def]
+  have := Nat.mod_lt a (show 0 < 2 ^ 16 by decide)
+  have : (a : Int) % (2 ^ 16 : Nat) = ((a % 2 ^ 16 : Nat) : Int) := by push_cast; rfl
+  push_cast at this ⊢; rw [this]; split <;> split <;> omega
+
+/-- Reversing the 8 octets: octet $k$ of `a` becomes octet $7 - k$. -/
+theorem reverseBytes_eq (a : Nat) :
+    decodeLE (encodeLE 8 a).reverse =
+      a / 2 ^ 56 % 256 + a / 2 ^ 48 % 256 * 2 ^ 8 + a / 2 ^ 40 % 256 * 2 ^ 16 +
+      a / 2 ^ 32 % 256 * 2 ^ 24 + a / 2 ^ 24 % 256 * 2 ^ 32 + a / 2 ^ 16 % 256 * 2 ^ 40 +
+      a / 2 ^ 8 % 256 * 2 ^ 48 + a % 256 * 2 ^ 56 := by
+  simp [encodeLE, decodeLE, Nat.div_div_eq_div_mul]
+  omega
 
 end Spec.Pvm
