@@ -223,4 +223,103 @@ theorem repr_eq_iff {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
   step as ⟨r, hr⟩
   rw [hr]; simp only [decide_eq_decide]; exact repr_eq_iff h ha (repr_zero h.pos)
 
+/-! ## Exponentiation -/
+
+theorem pow_inner_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
+    (r b : Std.Array U64 N) (w : U64) (k : I32) (u v : Nat) (hr : Repr p r u) (hb : Repr p b v)
+    (hk0 : 0 ≤ k.val) (hk : k.val ≤ 64) :
+    mont.pow_loop0_loop0 m.p m.ninv r b w k ⦃ res =>
+      Repr p res.1 (u * v ^ (w.val % 2 ^ (64 - k.val.toNat)) % p) ∧
+      Repr p res.2 (v ^ (2 ^ (64 - k.val.toNat)) % p) ⦄ := by
+  unfold mont.pow_loop0_loop0
+  have hpos := h.pos
+  split
+  · have hk' : k.val < 64 := by scalar_tac
+    step as ⟨i1, hi1⟩
+    have hb2 := mul_spec (m := m) h hb hb
+    unfold mont.mul at hb2
+    by_cases hodd : i1 = 1#u64
+    · simp only [hodd, ↓reduceIte]
+      have hr2 := mul_spec (m := m) h hr hb
+      unfold mont.mul at hr2
+      step with hr2 as ⟨r1, hr1⟩
+      step with hb2 as ⟨b1, hb1⟩
+      step as ⟨w1, hw1⟩
+      step as ⟨k1, hk1⟩
+      step with pow_inner_spec h r1 b1 w1 k1 _ _ hr1 hb1 (by scalar_tac) (by scalar_tac) as ⟨res, hres1, hres2⟩
+      have hn : 64 - k.val.toNat = (64 - k1.val.toNat) + 1 := by scalar_tac
+      have hw : w.val % 2 = 1 := by have := congrArg UScalar.val hodd; simp [hi1] at this; omega
+      refine ⟨?_, ?_⟩
+      · convert hres1 using 1
+        apply Eq.symm; apply mod_eq_of_zmod
+        rw [hn, Nat.pow_succ, Nat.mul_comm _ 2, Nat.mod_mul, hw, hw1]
+        push_cast [ZMod.natCast_mod]; ring
+      · convert hres2 using 1
+        apply Eq.symm; apply mod_eq_of_zmod
+        rw [hn]; push_cast [ZMod.natCast_mod]; ring
+    · simp only [hodd, ↓reduceIte]
+      step with hb2 as ⟨b1, hb1⟩
+      step as ⟨w1, hw1⟩
+      step as ⟨k1, hk1⟩
+      step with pow_inner_spec h r b1 w1 k1 _ _ hr hb1 (by scalar_tac) (by scalar_tac) as ⟨res, hres1, hres2⟩
+      have hn : 64 - k.val.toNat = (64 - k1.val.toNat) + 1 := by scalar_tac
+      have hw : w.val % 2 = 0 := by
+        have : i1.val ≠ 1 := fun h' => hodd (UScalar.eq_of_val_eq (by simpa using h'))
+        rw [hi1] at this; omega
+      refine ⟨?_, ?_⟩
+      · convert hres1 using 1
+        apply Eq.symm; apply mod_eq_of_zmod
+        rw [hn, Nat.pow_succ, Nat.mul_comm _ 2, Nat.mod_mul, hw, hw1]
+        push_cast [ZMod.natCast_mod]; ring
+      · convert hres2 using 1
+        apply Eq.symm; apply mod_eq_of_zmod
+        rw [hn]; push_cast [ZMod.natCast_mod]; ring
+  · have hk64 : k.val = 64 := by scalar_tac
+    simp only [WP.spec_ok]
+    have : (64 - k.val.toNat) = 0 := by rw [hk64]; rfl
+    rw [this, pow_zero, Nat.mod_one, pow_zero, Nat.mul_one, pow_one]
+    exact ⟨⟨by rw [hr.1, Nat.mod_eq_of_lt hr.2], Nat.mod_lt _ hpos⟩,
+      ⟨by rw [hb.1, Nat.mod_eq_of_lt hb.2], Nat.mod_lt _ hpos⟩⟩
+termination_by 64 - k.val.toNat
+decreasing_by all_goals (simp at *; omega)
+
+theorem pow_outer_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p)
+    (e r b : Std.Array U64 N) (i : Usize) (u v : Nat) (hr : Repr p r u) (hb : Repr p b v)
+    (hi : i.val ≤ N.val) :
+    mont.pow_loop0 m.p m.ninv e r b i ⦃ res =>
+      Repr p res (u * v ^ (limbsVal (e.val.drop i.val)) % p) ⦄ := by
+  unfold mont.pow_loop0
+  split
+  · have hiN : i.val < N.val := by scalar_tac
+    step as ⟨w, hw⟩
+    step with pow_inner_spec h r b w 0#i32 u v hr hb (by simp) (by simp) as ⟨r1, b1, hr1, hb1⟩
+    step as ⟨i2, hi2⟩
+    step with pow_outer_spec h e r1 b1 i2 _ _ hr1 hb1 (by scalar_tac) as ⟨res, hres⟩
+    convert hres using 1
+    apply mod_eq_of_zmod
+    have hw64 : w.val % 2 ^ 64 = w.val := Nat.mod_eq_of_lt (by scalar_tac)
+    simp only [Nat.sub_zero, hw64] at hr1 hb1
+    rw [hi2, limbsVal_drop e.val i.val (by simp; exact hiN), ← hw, pow_add, pow_mul]
+    simp only [Nat.sub_zero, hw64]
+    generalize v ^ 2 ^ 64 = V
+    generalize limbsVal (e.val.drop (i.val + 1)) = S
+    push_cast [ZMod.natCast_mod]; ring
+  · have hN : i.val = N.val := by scalar_tac
+    simp only [WP.spec_ok, hN, List.drop_of_length_le (show e.val.length ≤ N.val by simp),
+      limbsVal_nil, pow_zero, Nat.mul_one]
+    exact ⟨by rw [hr.1, Nat.mod_eq_of_lt hr.2], Nat.mod_lt _ h.pos⟩
+termination_by N.val - i.val
+decreasing_by scalar_decr_tac
+
+theorem repr_one {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p) (hp1 : 1 < p) :
+    Repr p m.r1 1 := ⟨by rw [h.hr1, Nat.one_mul], hp1⟩
+
+/-- $x^e \bmod p$ for the integer $e$ = `limbsVal e`. -/
+@[step] theorem pow_spec {N : Usize} {m : mont.Modulus N} {p : Nat} (h : ModOk m p) (hp1 : 1 < p)
+    {a : Std.Array U64 N} {x : Nat} (ha : Repr p a x) (e : Std.Array U64 N) :
+    mont.pow m a e ⦃ r => Repr p r (x ^ limbsVal e.val % p) ⦄ := by
+  unfold mont.pow
+  step with pow_outer_spec h e m.r1 a 0#usize 1 x (repr_one h hp1) ha (by simp) as ⟨r, hr⟩
+  simpa using hr
+
 end Refines.JamCryptoField
