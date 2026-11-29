@@ -45,6 +45,31 @@ theorem checkReportShape_eq (params : Params) (r : WorkReport) : checkReportShap
   by_cases h3 : r.authTrace.size + (r.digests.map (resultSize ·.result)).sum ≤ params.maxReportVarSize <;>
   simp [h1, h2, h3] <;> rfl
 
+/-- `orderedUniqByNat`: the keys of consecutive elements strictly increase. -/
+theorem orderedUniqByNat_iff {α : Type} (key : α → Nat) (l : List α) :
+    orderedUniqByNat key l = true ↔ ∀ k (h : k + 1 < l.length), key l[k] < key l[k + 1] := by
+  induction l with
+  | nil => simp [orderedUniqByNat]
+  | cons a l ih =>
+    cases l with
+    | nil => simp [orderedUniqByNat]
+    | cons b rest =>
+      simp only [orderedUniqByNat, Bool.and_eq_true, decide_eq_true_eq, ih]
+      constructor
+      · rintro ⟨h1, h2⟩ k hk
+        cases k with
+        | zero => simpa using h1
+        | succ k =>
+          have := h2 k (by simp at hk ⊢; omega)
+          simp only [List.getElem_cons_succ] at this ⊢; exact this
+      · intro h
+        refine ⟨by simpa using h 0 (by simp), fun k hk => ?_⟩
+        have := h (k + 1) (by simp at hk ⊢; omega)
+        simp only [List.getElem_cons_succ] at this ⊢; exact this
+
+theorem Xguarantee_eq : Xguarantee = [106, 97, 109, 95, 103, 117, 97, 114, 97, 110, 116, 101, 101] := by
+  decide +kernel
+
 /-- $\nullvalkey$'s Ed25519 part: [2, 0, …]. -/
 theorem nullEdKey_eq : nullEdKey = 2 :: List.replicate 31 0 := rfl
 
@@ -154,6 +179,27 @@ def credCheck (crypto : Crypto) (i : ReportsInput) (m : Assignments) (r : WorkRe
   if k == nullEdKey then throw .bannedValidator
   unless crypto.edVerify k (Xguarantee ++ h) vs.2.toList do throw .badSignature
   return k
+
+/-- `credCheck`, as a chain of conditions. -/
+theorem credCheck_eq (crypto : Crypto) (i : ReportsInput) (m : Assignments) (r : WorkReport)
+    (h : List UInt8) (vs : Nat × Blob) : credCheck crypto i m r h vs =
+    if ¬ vs.1 < m.keys.length then .error .badValidatorIndex
+    else if ¬ m.cores.getD vs.1 0 = r.core then .error .wrongAssignment
+    else if ¬ r.core < i.activeEd.length / 3 then .error .badCoreIndex
+    else if (m.keys.getD vs.1 [] == nullEdKey) = true then .error .bannedValidator
+    else if ¬ crypto.edVerify (m.keys.getD vs.1 []) (Xguarantee ++ h) vs.2.toList = true then
+      .error .badSignature
+    else .ok (m.keys.getD vs.1 []) := by
+  unfold credCheck
+  by_cases h1 : vs.1 < m.keys.length <;> simp only [h1, not_true_eq_false, not_false_eq_true, ↓reduceIte] <;>
+    try rfl
+  by_cases h2 : m.cores.getD vs.1 0 = r.core <;> simp only [h2, not_true_eq_false, not_false_eq_true,
+    ↓reduceIte] <;> try rfl
+  by_cases h3 : r.core < i.activeEd.length / 3 <;> simp only [h3, not_true_eq_false, not_false_eq_true,
+    ↓reduceIte] <;> try rfl
+  by_cases h4 : (m.keys.getD vs.1 [] == nullEdKey) = true <;> simp only [h4, ↓reduceIte] <;> try rfl
+  by_cases h5 : crypto.edVerify (m.keys.getD vs.1 []) (Xguarantee ++ h) vs.2.toList = true <;>
+    simp only [h5, not_true_eq_false, not_false_eq_true, ↓reduceIte] <;> rfl
 
 /-- `checkGuarantee`, restated: the conditions on the guarantee, then the credential entries in
     turn under $\mathbf{M}$ or $\mathbf{M}^\ast$. -/
