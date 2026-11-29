@@ -203,6 +203,12 @@ three proofs: 1645 theorems. Only the three axioms in both. No `bv_decide`,
   with `getLsbD`. Normalise with `← BitVec.getLsbD_eq_getElem`.
 - **Hygiene in tactic macros.** The local step macro refers to the local hypotheses `hc`/`hcode`, so
   it is declared with `set_option hygiene false`.
+- **Build the whole fork when changing LNSym.** LNSym#9's CI found two things a build of only the
+  modules `lean-isa` imports missed: the copyright-header check, and an exhaustive match on
+  `BranchInst` in `Arm/Cfg/Cfg.lean` that needed the new constructor (fixed by @parent, e200a74).
+  Build the fork's full default target before sending a patch.
+- **Forbidden-word grep.** CI greps our Lean sources for the forbidden tactic names as whole words,
+  comments included. Don't name them in comments.
 - **Simp scope.** Run `simp [exec_inst, …]` only on the machine state (`conv => enter [1]`), so it
   does not rewrite the Aeneas side.
 
