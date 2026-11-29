@@ -30,6 +30,11 @@ lean_lib Spec where
 lean_lib Bridge where
   globs := #[.submodules `Bridge]
 
+/-- The differential-test checkers (`DiffTest/<Crate>.lean`), run by `DiffTest.lean`. -/
+@[default_target]
+lean_lib DiffTestLib where
+  globs := #[.submodules `DiffTest]
+
 @[default_target]
 lean_lib Refines where
   globs := #[.andSubmodules `Refines]
