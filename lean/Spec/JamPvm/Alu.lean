@@ -1,0 +1,192 @@
+import PVM.Exec
+import PVM.Logic.Bits
+import Mathlib.Tactic
+
+/-! # Characterisations of jam-lean's register arithmetic (GP v0.8.1 §A.5)
+
+The paper's ALU formulas (`PVM.Exec.threeRegAlu` and friends) are over $\mathbb{N}$ and $\mathbb{Z}$ and use its
+helper functions: $\mathcal{Z}_8$, $\mathcal{Z}_8^{-1}$, bitwise operations on $\mathcal{B}_8$, rotations, rtz and
+smod. The lemmas here restate each helper in standard terms (balanced and Euclidean residues,
+`Int.tdiv`/`Int.tmod`, arithmetic shifts, `BitVec` operations) for register values $< 2^{64}$. The
+refinement proofs use only these, never jam-lean's definitions. -/
+
+namespace Spec.Pvm
+
+open PVM PVM.Num PVM.Exec
+
+/-! ## Signed readings -/
+
+/-- $\mathcal{Z}_8(a)$ for $a < 2^{64}$ is the balanced residue of $a$ modulo $2^{64}$. -/
+theorem s64_eq (a : Nat) (h : a < 2 ^ 64) : s64 a = Int.bmod a (2 ^ 64) := by
+  simp only [s64, signed]
+  rw [Int.bmod_def]
+  have : (a : Int) % (2 ^ 64 : Nat) = a := Int.emod_eq_of_lt (by omega) (by omega)
+  push_cast at this ⊢
+  rw [this]
+  split <;> split <;> omega
+
+/-- $\mathcal{Z}_8^{-1}(z) = z \bmod 2^{64}$ (Euclidean residue). -/
+theorem u64_eq (z : Int) : u64 z = (z % 2 ^ 64).toNat := by
+  simp only [u64, unsigned]
+  congr 1
+  rw [Int.add_emod]; simp
+
+/-! ## rtz, smod and floor shifts -/
+
+/-- rtz is truncating division. -/
+theorem divRtz_eq (a b : Int) : divRtz a b = a.tdiv b := rfl
+
+/-- $\text{smod}(a, b) = \text{sgn}(a) (|a| \bmod |b|)$ is the truncating remainder, for $b \ne 0$. -/
+theorem smod_eq (a b : Int) (hb : b ≠ 0) : smod a b = a.tmod b := by
+  simp only [smod, hb, ite_false]
+  rcases a with (_ | m) | m <;> rcases b with n | n <;>
+    simp [Int.sign, Int.tmod, Int.natAbs_negSucc] <;> norm_cast
+
+/-- $\lfloor a / 2^s \rfloor$ is the arithmetic shift. -/
+theorem floorShift_eq (a : Int) (s : Nat) : floorShift a s = a >>> s := by
+  rw [floorShift, Int.shiftRight_eq_div_pow, Int.fdiv_eq_ediv_of_nonneg _ (by positivity)]
+  norm_cast
+
+/-! ## Bitwise operations on $\mathcal{B}_8$ -/
+
+/-- Bit `i` of a bitwise result is `f` of the operands' bits, below 64. -/
+theorem testBit_bitwise (f : Bool → Bool → Bool) (a b i : Nat) :
+    (bitwise f a b).testBit i = (decide (i < 64) && f (a.testBit i) (b.testBit i)) := by
+  simp only [bitwise, Num.testBit_ofBits, Num.bit_eq_testBit]
+
+/-- `bitwise f` is `f` applied bit by bit to the 64-bit vectors of the operands. -/
+theorem bitwise_eq_bv (f : Bool → Bool → Bool) (g : BitVec 64 → BitVec 64 → BitVec 64)
+    (hg : ∀ x y i, (g x y).getLsbD i = (decide (i < 64) && f (x.getLsbD i) (y.getLsbD i)))
+    (a b : Nat) (_ha : a < 2 ^ 64) (_hb : b < 2 ^ 64) :
+    bitwise f a b = (g (BitVec.ofNat 64 a) (BitVec.ofNat 64 b)).toNat := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [testBit_bitwise, BitVec.testBit_toNat, hg, BitVec.getLsbD_ofNat, BitVec.getLsbD_ofNat]
+  by_cases hi : i < 64 <;> simp only [hi, decide_true, decide_false, Bool.true_and, Bool.false_and]
+
+theorem bitwise_and (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    bitwise (· && ·) a b = (BitVec.ofNat 64 a &&& BitVec.ofNat 64 b).toNat :=
+  bitwise_eq_bv (· && ·) (· &&& ·) (fun x y i => by
+    by_cases hi : i < 64
+    · simp [hi, BitVec.getLsbD_and, BitVec.getLsbD_not, ← BitVec.getLsbD_eq_getElem]
+    · simp [hi, BitVec.getLsbD_and, BitVec.getLsbD_not, BitVec.getLsbD_of_ge x i (by omega), BitVec.getLsbD_of_ge y i (by omega), BitVec.getLsbD_of_ge _ i (by omega : 64 ≤ i)]) a b ha hb
+
+theorem bitwise_or (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    bitwise (· || ·) a b = (BitVec.ofNat 64 a ||| BitVec.ofNat 64 b).toNat :=
+  bitwise_eq_bv (· || ·) (· ||| ·) (fun x y i => by
+    by_cases hi : i < 64
+    · simp [hi, BitVec.getLsbD_or, BitVec.getLsbD_not, ← BitVec.getLsbD_eq_getElem]
+    · simp [hi, BitVec.getLsbD_or, BitVec.getLsbD_not, BitVec.getLsbD_of_ge x i (by omega), BitVec.getLsbD_of_ge y i (by omega), BitVec.getLsbD_of_ge _ i (by omega : 64 ≤ i)]) a b ha hb
+
+theorem bitwise_xor (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    bitwise (· ^^ ·) a b = (BitVec.ofNat 64 a ^^^ BitVec.ofNat 64 b).toNat :=
+  bitwise_eq_bv (· ^^ ·) (· ^^^ ·) (fun x y i => by
+    by_cases hi : i < 64
+    · simp [hi, BitVec.getLsbD_xor, BitVec.getLsbD_not, ← BitVec.getLsbD_eq_getElem]
+    · simp [hi, BitVec.getLsbD_xor, BitVec.getLsbD_not, BitVec.getLsbD_of_ge x i (by omega), BitVec.getLsbD_of_ge y i (by omega), BitVec.getLsbD_of_ge _ i (by omega : 64 ≤ i)]) a b ha hb
+
+theorem bitwise_andInv (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    bitwise (fun x y => x && !y) a b = (BitVec.ofNat 64 a &&& ~~~BitVec.ofNat 64 b).toNat :=
+  bitwise_eq_bv (fun x y => x && !y) (fun x y => x &&& ~~~y) (fun x y i => by
+    by_cases hi : i < 64
+    · simp [hi, BitVec.getLsbD_and, BitVec.getLsbD_not, ← BitVec.getLsbD_eq_getElem]
+    · simp [hi, BitVec.getLsbD_and, BitVec.getLsbD_not, BitVec.getLsbD_of_ge x i (by omega), BitVec.getLsbD_of_ge y i (by omega), BitVec.getLsbD_of_ge _ i (by omega : 64 ≤ i)]) a b ha hb
+
+theorem bitwise_orInv (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    bitwise (fun x y => x || !y) a b = (BitVec.ofNat 64 a ||| ~~~BitVec.ofNat 64 b).toNat :=
+  bitwise_eq_bv (fun x y => x || !y) (fun x y => x ||| ~~~y) (fun x y i => by
+    by_cases hi : i < 64
+    · simp [hi, BitVec.getLsbD_or, BitVec.getLsbD_not, ← BitVec.getLsbD_eq_getElem]
+    · simp [hi, BitVec.getLsbD_or, BitVec.getLsbD_not, BitVec.getLsbD_of_ge x i (by omega), BitVec.getLsbD_of_ge y i (by omega), BitVec.getLsbD_of_ge _ i (by omega : 64 ≤ i)]) a b ha hb
+
+theorem bitwise_xnor (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    bitwise (fun x y => !(x ^^ y)) a b = (~~~(BitVec.ofNat 64 a ^^^ BitVec.ofNat 64 b)).toNat :=
+  bitwise_eq_bv (fun x y => !(x ^^ y)) (fun x y => ~~~(x ^^^ y)) (fun x y i => by
+    by_cases hi : i < 64
+    · simp [hi, BitVec.getLsbD_xor, BitVec.getLsbD_not, ← BitVec.getLsbD_eq_getElem]
+    · simp [hi, BitVec.getLsbD_xor, BitVec.getLsbD_not, BitVec.getLsbD_of_ge x i (by omega), BitVec.getLsbD_of_ge y i (by omega), BitVec.getLsbD_of_ge _ i (by omega : 64 ≤ i)]) a b ha hb
+
+/-! ## Rotations -/
+
+/-- Rotating the low 64 bits left by `s` is `BitVec.rotateLeft` by `s mod 64`. -/
+theorem rotl_eq (a s : Nat) (ha : a < 2 ^ 64) :
+    rotl 64 a s = ((BitVec.ofNat 64 a).rotateLeft (s % 64)).toNat := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  simp only [rotl, Num.testBit_ofBits, Num.bit_eq_testBit, BitVec.testBit_toNat]
+  by_cases hi : i < 64
+  · rw [BitVec.getLsbD_rotateLeft]
+    have ht : s % 64 < 64 := Nat.mod_lt _ (by decide)
+    simp only [BitVec.getLsbD_ofNat, hi, decide_true, Bool.true_and, Nat.mod_mod]
+    split
+    · rw [show (i + 64 - s % 64) % 64 = 64 - s % 64 + i by omega]
+      simp [show 64 - s % 64 + i < 64 by omega]
+    · rw [show (i + 64 - s % 64) % 64 = i - s % 64 by omega]
+      simp [show i - s % 64 < 64 by omega]
+  · simp [hi, BitVec.getLsbD_of_ge _ _ (by omega : 64 ≤ i)]
+
+/-- Rotating the low 64 bits right by `s` is `BitVec.rotateRight` by `s mod 64`. -/
+theorem rotr_eq (a s : Nat) (ha : a < 2 ^ 64) :
+    rotr 64 a s = ((BitVec.ofNat 64 a).rotateRight (s % 64)).toNat := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  simp only [rotr, Num.testBit_ofBits, Num.bit_eq_testBit, BitVec.testBit_toNat]
+  by_cases hi : i < 64
+  · rw [BitVec.getLsbD_rotateRight]
+    have ht : s % 64 < 64 := Nat.mod_lt _ (by decide)
+    simp only [BitVec.getLsbD_ofNat, hi, decide_true, Bool.true_and, Nat.mod_mod]
+    split
+    · rw [show (i + s) % 64 = s % 64 + i by omega]
+      simp [show s % 64 + i < 64 by omega]
+    · rw [show (i + s) % 64 = i - (64 - s % 64) by omega]
+      simp [show i - (64 - s % 64) < 64 by omega]
+  · simp [hi, BitVec.getLsbD_of_ge _ _ (by omega : 64 ≤ i)]
+
+/-! ## The 64-bit rows of §A.5.13 -/
+
+section rows
+variable (a b d : Nat)
+theorem row_add64 : threeRegAlu .add64 a b d = (a + b) % 2 ^ 64 := rfl
+theorem row_sub64 : threeRegAlu .sub64 a b d = (a + 2 ^ 64 - b) % 2 ^ 64 := rfl
+theorem row_mul64 : threeRegAlu .mul64 a b d = (a * b) % 2 ^ 64 := rfl
+theorem row_divU64 : threeRegAlu .divU64 a b d = if b = 0 then 2 ^ 64 - 1 else a / b := rfl
+theorem row_divS64 : threeRegAlu .divS64 a b d =
+    if b = 0 then 2 ^ 64 - 1
+    else if s64 a = -2 ^ 63 ∧ s64 b = -1 then a
+    else u64 (divRtz (s64 a) (s64 b)) := rfl
+theorem row_remU64 : threeRegAlu .remU64 a b d = if b = 0 then a else a % b := rfl
+theorem row_remS64 : threeRegAlu .remS64 a b d =
+    if s64 a = -2 ^ 63 ∧ s64 b = -1 then 0 else u64 (smod (s64 a) (s64 b)) := rfl
+theorem row_shloL64 : threeRegAlu .shloL64 a b d = (a * 2 ^ (b % 64)) % 2 ^ 64 := rfl
+theorem row_shloR64 : threeRegAlu .shloR64 a b d = a / 2 ^ (b % 64) := rfl
+theorem row_sharR64 : threeRegAlu .sharR64 a b d = u64 (floorShift (s64 a) (b % 64)) := rfl
+theorem row_and : threeRegAlu .and a b d = bitwise (· && ·) a b := rfl
+theorem row_xor : threeRegAlu .xor a b d = bitwise (· ^^ ·) a b := rfl
+theorem row_or : threeRegAlu .or a b d = bitwise (· || ·) a b := rfl
+theorem row_mulUpperSS : threeRegAlu .mulUpperSS a b d = u64 ((s64 a * s64 b).fdiv (2 ^ 64)) := rfl
+theorem row_mulUpperUU : threeRegAlu .mulUpperUU a b d = a * b / 2 ^ 64 := rfl
+theorem row_mulUpperSU : threeRegAlu .mulUpperSU a b d = u64 ((s64 a * (b : Int)).fdiv (2 ^ 64)) :=
+  rfl
+theorem row_setLtU : threeRegAlu .setLtU a b d = if a < b then 1 else 0 := by
+  simp [threeRegAlu, ofBool]
+theorem row_setLtS : threeRegAlu .setLtS a b d = if s64 a < s64 b then 1 else 0 := by
+  simp [threeRegAlu, ofBool]
+theorem row_cmovIz : threeRegAlu .cmovIz a b d = if b = 0 then a else d := rfl
+theorem row_cmovNz : threeRegAlu .cmovNz a b d = if b ≠ 0 then a else d := rfl
+theorem row_rotL64 : threeRegAlu .rotL64 a b d = rotl 64 a b := rfl
+theorem row_rotR64 : threeRegAlu .rotR64 a b d = rotr 64 a b := rfl
+theorem row_andInv : threeRegAlu .andInv a b d = bitwise (fun x y => x && !y) a b := rfl
+theorem row_orInv : threeRegAlu .orInv a b d = bitwise (fun x y => x || !y) a b := rfl
+theorem row_xnor : threeRegAlu .xnor a b d = bitwise (fun x y => !(x ^^ y)) a b := rfl
+theorem row_max : threeRegAlu .max a b d = u64 (max (s64 a) (s64 b)) := rfl
+theorem row_maxU : threeRegAlu .maxU a b d = max a b := rfl
+theorem row_min : threeRegAlu .min a b d = u64 (min (s64 a) (s64 b)) := rfl
+theorem row_minU : threeRegAlu .minU a b d = min a b := rfl
+end rows
+
+/-- $\mathcal{Z}_8^{-1}(\mathcal{Z}_8(a)) = a$ for a register value. -/
+theorem u64_s64 (a : Nat) (h : a < 2 ^ 64) : u64 (s64 a) = a := by
+  rw [u64_eq, s64_eq a h, Int.bmod_def]
+  split <;> omega
+
+end Spec.Pvm
