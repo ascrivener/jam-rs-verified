@@ -1,7 +1,7 @@
 //! The ARM64 instructions the recompiler emits, and their encoding as 32-bit words (Arm ARM,
 //! chapter C4, "A64 instruction set encoding").
 //!
-//! `ArmInst` is the shared interface of every template: a template is a list of `ArmInst`, and
+//! `Inst` is the shared interface of every template: a template is a list of `Inst`, and
 //! `encode` is the only way code bytes are produced. Each variant names one mnemonic family, and
 //! each of its fields is exactly one field of the instruction word (and of LNSym's decoded
 //! instruction). The proofs:
@@ -301,7 +301,7 @@ impl Imm26 {
 /// transfer register, `rn`/`rm`/`ra` the sources.
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq, Eq, Debug))]
-pub enum ArmInst {
+pub enum Inst {
     /// ADD/ADDS/SUB/SUBS (immediate): `rd := rn ± (imm12 << (lsl12 ? 12 : 0))`. CMP/CMN are
     /// SUBS/ADDS with `rd = R31`.
     AddSubImm {
@@ -411,6 +411,15 @@ pub enum ArmInst {
         op: BfOp,
         n: bool,
         immr: Imm6,
+        imms: Imm6,
+        rn: Gpr,
+        rd: Gpr,
+    },
+    /// EXTR (ROR immediate is EXTR with `rm = rn`): `rd := (rn : rm) >> imms`. `n` must equal `sf`.
+    Extr {
+        sf: Sf,
+        n: bool,
+        rm: Gpr,
         imms: Imm6,
         rn: Gpr,
         rd: Gpr,
@@ -661,9 +670,9 @@ pub fn br_bits(op: BrOp) -> u32 {
 
 /// The 32-bit instruction word of `x`. Every field is placed at its bit position by a shift and
 /// combined with `|`; for a well-formed `x` the fields do not overlap.
-pub fn encode(x: &ArmInst) -> u32 {
+pub fn encode(x: &Inst) -> u32 {
     match *x {
-        ArmInst::AddSubImm {
+        Inst::AddSubImm {
             sf,
             sub,
             setflags,
@@ -681,7 +690,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::AddSubReg {
+        Inst::AddSubReg {
             sf,
             sub,
             setflags,
@@ -701,7 +710,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::LogicalReg {
+        Inst::LogicalReg {
             sf,
             op,
             invert,
@@ -721,7 +730,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::LogicalImm {
+        Inst::LogicalImm {
             sf,
             op,
             n,
@@ -739,7 +748,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::ShiftV { sf, op, rm, rn, rd } => {
+        Inst::ShiftV { sf, op, rm, rn, rd } => {
             (sf_bits(sf) << 31)
                 | (0b11010110 << 21)
                 | (reg_bits(rm) << 16)
@@ -747,7 +756,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::Div {
+        Inst::Div {
             sf,
             signed,
             rm,
@@ -761,7 +770,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::MulAdd {
+        Inst::MulAdd {
             sf,
             sub,
             rm,
@@ -777,7 +786,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::MulHigh { signed, rm, rn, rd } => {
+        Inst::MulHigh { signed, rm, rn, rd } => {
             (1 << 31)
                 | (0b11011 << 24)
                 | (bit(!signed) << 23)
@@ -787,14 +796,14 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::Rbit { sf, rn, rd } => {
+        Inst::Rbit { sf, rn, rd } => {
             (sf_bits(sf) << 31)
                 | (1 << 30)
                 | (0b11010110 << 21)
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::Clz { sf, rn, rd } => {
+        Inst::Clz { sf, rn, rd } => {
             (sf_bits(sf) << 31)
                 | (1 << 30)
                 | (0b11010110 << 21)
@@ -802,7 +811,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::Rev { sf, opc, rn, rd } => {
+        Inst::Rev { sf, opc, rn, rd } => {
             (sf_bits(sf) << 31)
                 | (1 << 30)
                 | (0b11010110 << 21)
@@ -810,7 +819,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::CondSel {
+        Inst::CondSel {
             sf,
             op,
             rm,
@@ -827,7 +836,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::MovWide {
+        Inst::MovWide {
             sf,
             op,
             hw,
@@ -841,7 +850,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | ((imm16 as u32) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::Bitfield {
+        Inst::Bitfield {
             sf,
             op,
             n,
@@ -859,7 +868,23 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rd)
         }
-        ArmInst::LdStImm {
+        Inst::Extr {
+            sf,
+            n,
+            rm,
+            imms,
+            rn,
+            rd,
+        } => {
+            (sf_bits(sf) << 31)
+                | (0b100111 << 23)
+                | (bit(n) << 22)
+                | (reg_bits(rm) << 16)
+                | (imms.get() << 10)
+                | (reg_bits(rn) << 5)
+                | reg_bits(rd)
+        }
+        Inst::LdStImm {
             size,
             op,
             imm12,
@@ -874,7 +899,7 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rt)
         }
-        ArmInst::LdStReg {
+        Inst::LdStReg {
             size,
             op,
             rm,
@@ -894,9 +919,9 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (reg_bits(rn) << 5)
                 | reg_bits(rt)
         }
-        ArmInst::B { link, imm26 } => (bit(link) << 31) | (0b00101 << 26) | imm26.get(),
-        ArmInst::BCond { cond, imm19 } => (0b01010100 << 24) | (imm19.get() << 5) | cond_bits(cond),
-        ArmInst::Cbz {
+        Inst::B { link, imm26 } => (bit(link) << 31) | (0b00101 << 26) | imm26.get(),
+        Inst::BCond { cond, imm19 } => (0b01010100 << 24) | (imm19.get() << 5) | cond_bits(cond),
+        Inst::Cbz {
             sf,
             nonzero,
             imm19,
@@ -908,10 +933,10 @@ pub fn encode(x: &ArmInst) -> u32 {
                 | (imm19.get() << 5)
                 | reg_bits(rt)
         }
-        ArmInst::BrReg { op, rn } => {
+        Inst::BrReg { op, rn } => {
             (0b1101011 << 25) | (br_bits(op) << 21) | (0b11111 << 16) | (reg_bits(rn) << 5)
         }
-        ArmInst::Adr {
+        Inst::Adr {
             page,
             immlo,
             immhi,
@@ -927,7 +952,7 @@ pub fn encode(x: &ArmInst) -> u32 {
 }
 
 /// The four code bytes of `x`, little-endian (the byte at the lowest address first).
-pub fn encode_le(x: &ArmInst) -> [u8; 4] {
+pub fn encode_le(x: &Inst) -> [u8; 4] {
     let w = encode(x);
     [
         (w & 0xff) as u8,
@@ -960,25 +985,25 @@ pub fn imm19_offset(from: u64, to: u64) -> Option<Imm19> {
 }
 
 /// `B to`, placed at `from`, when in range (±128 MiB).
-pub fn b_short(from: u64, to: u64) -> Option<ArmInst> {
+pub fn b_short(from: u64, to: u64) -> Option<Inst> {
     match imm26_offset(from, to) {
-        Some(imm26) => Some(ArmInst::B { link: false, imm26 }),
+        Some(imm26) => Some(Inst::B { link: false, imm26 }),
         None => None,
     }
 }
 
 /// `B.cond to`, placed at `from`, when in range (±1 MiB).
-pub fn bcond_short(cond: Cond, from: u64, to: u64) -> Option<ArmInst> {
+pub fn bcond_short(cond: Cond, from: u64, to: u64) -> Option<Inst> {
     match imm19_offset(from, to) {
-        Some(imm19) => Some(ArmInst::BCond { cond, imm19 }),
+        Some(imm19) => Some(Inst::BCond { cond, imm19 }),
         None => None,
     }
 }
 
 /// `CBZ/CBNZ rt, to`, placed at `from`, when in range (±1 MiB).
-pub fn cbz_short(sf: Sf, nonzero: bool, rt: Gpr, from: u64, to: u64) -> Option<ArmInst> {
+pub fn cbz_short(sf: Sf, nonzero: bool, rt: Gpr, from: u64, to: u64) -> Option<Inst> {
     match imm19_offset(from, to) {
-        Some(imm19) => Some(ArmInst::Cbz {
+        Some(imm19) => Some(Inst::Cbz {
             sf,
             nonzero,
             imm19,
@@ -992,20 +1017,20 @@ pub fn cbz_short(sf: Sf, nonzero: bool, rt: Gpr, from: u64, to: u64) -> Option<A
 /// `ADRP X16, page(to)` ; `ADD X16, X16, #(to mod 4096)` ; `BR X16`, with the ADRP at `from`.
 /// `Some` exactly when the page distance `(to >> 12) - (from >> 12)` (mod 2^52) lies in
 /// [-2^20, 2^20), i.e. within ±4 GiB.
-pub fn jump_long(from: u64, to: u64) -> Option<[ArmInst; 3]> {
+pub fn jump_long(from: u64, to: u64) -> Option<[Inst; 3]> {
     let pages = (to >> 12).wrapping_sub(from >> 12);
     if pages.wrapping_add(1 << 20) < (1 << 21) {
         let immlo = Imm2((pages & 3) as u8);
         let immhi = Imm19(((pages >> 2) & 0x7_ffff) as u32);
         let lo12 = Imm12((to & 0xfff) as u16);
         Some([
-            ArmInst::Adr {
+            Inst::Adr {
                 page: true,
                 immlo,
                 immhi,
                 rd: Gpr::X16,
             },
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::X,
                 sub: false,
                 setflags: false,
@@ -1014,7 +1039,7 @@ pub fn jump_long(from: u64, to: u64) -> Option<[ArmInst; 3]> {
                 rn: Gpr::X16,
                 rd: Gpr::X16,
             },
-            ArmInst::BrReg {
+            Inst::BrReg {
                 op: BrOp::Br,
                 rn: Gpr::X16,
             },

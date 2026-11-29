@@ -240,11 +240,11 @@ def encode.Imm19 := Std.U32
 @[reducible]
 def encode.Imm26 := Std.U32
 
-/-- [jam_recomp_arm64::encode::ArmInst]
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:0-456:1
+/-- [jam_recomp_arm64::encode::Inst]
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 304:0-465:1
     Visibility: public -/
 @[discriminant isize]
-inductive encode.ArmInst where
+inductive encode.Inst where
 | AddSubImm :
   encode.Sf →
   Bool →
@@ -253,7 +253,7 @@ inductive encode.ArmInst where
   encode.Imm12 →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | AddSubReg :
   encode.Sf →
   Bool →
@@ -263,7 +263,7 @@ inductive encode.ArmInst where
   encode.Imm6 →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | LogicalReg :
   encode.Sf →
   encode.LogicOp →
@@ -273,7 +273,7 @@ inductive encode.ArmInst where
   encode.Imm6 →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | LogicalImm :
   encode.Sf →
   encode.LogicOp →
@@ -282,21 +282,21 @@ inductive encode.ArmInst where
   encode.Imm6 →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | ShiftV :
   encode.Sf →
   encode.ShiftVOp →
   encode.Gpr →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | Div :
   encode.Sf →
   Bool →
   encode.Gpr →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | MulAdd :
   encode.Sf →
   Bool →
@@ -304,21 +304,16 @@ inductive encode.ArmInst where
   encode.Gpr →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
-| MulHigh :
-  Bool →
-  encode.Gpr →
-  encode.Gpr →
-  encode.Gpr →
-  encode.ArmInst
-| Rbit : encode.Sf → encode.Gpr → encode.Gpr → encode.ArmInst
-| Clz : encode.Sf → encode.Gpr → encode.Gpr → encode.ArmInst
+  encode.Inst
+| MulHigh : Bool → encode.Gpr → encode.Gpr → encode.Gpr → encode.Inst
+| Rbit : encode.Sf → encode.Gpr → encode.Gpr → encode.Inst
+| Clz : encode.Sf → encode.Gpr → encode.Gpr → encode.Inst
 | Rev :
   encode.Sf →
   encode.RevOpc →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | CondSel :
   encode.Sf →
   encode.CselOp →
@@ -326,14 +321,14 @@ inductive encode.ArmInst where
   encode.Cond →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | MovWide :
   encode.Sf →
   encode.MovOp →
   encode.Hw →
   Std.U16 →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | Bitfield :
   encode.Sf →
   encode.BfOp →
@@ -342,14 +337,22 @@ inductive encode.ArmInst where
   encode.Imm6 →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
+| Extr :
+  encode.Sf →
+  Bool →
+  encode.Gpr →
+  encode.Imm6 →
+  encode.Gpr →
+  encode.Gpr →
+  encode.Inst
 | LdStImm :
   encode.Size →
   encode.LdStOp →
   encode.Imm12 →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
+  encode.Inst
 | LdStReg :
   encode.Size →
   encode.LdStOp →
@@ -358,11 +361,11 @@ inductive encode.ArmInst where
   Bool →
   encode.Gpr →
   encode.Gpr →
-  encode.ArmInst
-| B : Bool → encode.Imm26 → encode.ArmInst
-| BCond : encode.Cond → encode.Imm19 → encode.ArmInst
-| Cbz : encode.Sf → Bool → encode.Imm19 → encode.Gpr → encode.ArmInst
-| BrReg : encode.BrOp → encode.Gpr → encode.ArmInst
-| Adr : Bool → encode.Imm2 → encode.Imm19 → encode.Gpr → encode.ArmInst
+  encode.Inst
+| B : Bool → encode.Imm26 → encode.Inst
+| BCond : encode.Cond → encode.Imm19 → encode.Inst
+| Cbz : encode.Sf → Bool → encode.Imm19 → encode.Gpr → encode.Inst
+| BrReg : encode.BrOp → encode.Gpr → encode.Inst
+| Adr : Bool → encode.Imm2 → encode.Imm19 → encode.Gpr → encode.Inst
 
 end jam_recomp_arm64

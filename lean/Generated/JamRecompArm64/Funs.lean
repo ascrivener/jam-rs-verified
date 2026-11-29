@@ -539,29 +539,29 @@ def encode.Imm26.new (v : Std.U32) : Result (Option encode.Imm26) := do
 def encode.Imm26.get (self : encode.Imm26) : Result Std.U32 := do
   ok self
 
-/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::ArmInst}::clone]:
+/-- [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Inst}::clone]:
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 302:9-302:14
     Visibility: public -/
-def encode.ArmInst.Insts.CoreCloneClone.clone
-  (self : encode.ArmInst) : Result encode.ArmInst := do
+def encode.Inst.Insts.CoreCloneClone.clone
+  (self : encode.Inst) : Result encode.Inst := do
   ok self
 
-/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::ArmInst}]
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::clone::Clone for jam_recomp_arm64::encode::Inst}]
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 302:9-302:14 -/
 @[reducible]
-def encode.ArmInst.Insts.CoreCloneClone : core.clone.Clone encode.ArmInst := {
-  clone := encode.ArmInst.Insts.CoreCloneClone.clone
+def encode.Inst.Insts.CoreCloneClone : core.clone.Clone encode.Inst := {
+  clone := encode.Inst.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::ArmInst}]
+/-- Trait implementation: [jam_recomp_arm64::encode::{impl core::marker::Copy for jam_recomp_arm64::encode::Inst}]
     Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 302:16-302:20 -/
 @[reducible]
-def encode.ArmInst.Insts.CoreMarkerCopy : core.marker.Copy encode.ArmInst := {
-  cloneInst := encode.ArmInst.Insts.CoreCloneClone
+def encode.Inst.Insts.CoreMarkerCopy : core.marker.Copy encode.Inst := {
+  cloneInst := encode.Inst.Insts.CoreCloneClone
 }
 
 /-- [jam_recomp_arm64::encode::reg_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 458:0-493:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 467:0-502:1
     Visibility: public -/
 def encode.reg_bits (r : encode.Gpr) : Result Std.U32 := do
   match r with
@@ -599,7 +599,7 @@ def encode.reg_bits (r : encode.Gpr) : Result Std.U32 := do
   | encode.Gpr.R31 => ok 31#u32
 
 /-- [jam_recomp_arm64::encode::bit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 495:0-501:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 504:0-510:1
     Visibility: public -/
 def encode.bit (b : Bool) : Result Std.U32 := do
   if b
@@ -607,7 +607,7 @@ def encode.bit (b : Bool) : Result Std.U32 := do
   else ok 0#u32
 
 /-- [jam_recomp_arm64::encode::sf_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 503:0-508:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 512:0-517:1
     Visibility: public -/
 def encode.sf_bits (sf : encode.Sf) : Result Std.U32 := do
   match sf with
@@ -615,7 +615,7 @@ def encode.sf_bits (sf : encode.Sf) : Result Std.U32 := do
   | encode.Sf.X => ok 1#u32
 
 /-- [jam_recomp_arm64::encode::add_shift_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 510:0-516:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 519:0-525:1
     Visibility: public -/
 def encode.add_shift_bits (s : encode.AddShift) : Result Std.U32 := do
   match s with
@@ -624,7 +624,7 @@ def encode.add_shift_bits (s : encode.AddShift) : Result Std.U32 := do
   | encode.AddShift.Asr => ok 2#u32
 
 /-- [jam_recomp_arm64::encode::shift_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 518:0-525:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 527:0-534:1
     Visibility: public -/
 def encode.shift_bits (s : encode.Shift) : Result Std.U32 := do
   match s with
@@ -634,7 +634,7 @@ def encode.shift_bits (s : encode.Shift) : Result Std.U32 := do
   | encode.Shift.Ror => ok 3#u32
 
 /-- [jam_recomp_arm64::encode::logic_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 527:0-534:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 536:0-543:1
     Visibility: public -/
 def encode.logic_bits (op : encode.LogicOp) : Result Std.U32 := do
   match op with
@@ -644,7 +644,7 @@ def encode.logic_bits (op : encode.LogicOp) : Result Std.U32 := do
   | encode.LogicOp.Ands => ok 3#u32
 
 /-- [jam_recomp_arm64::encode::shiftv_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 537:0-544:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 546:0-553:1
     Visibility: public -/
 def encode.shiftv_bits (op : encode.ShiftVOp) : Result Std.U32 := do
   match op with
@@ -654,7 +654,7 @@ def encode.shiftv_bits (op : encode.ShiftVOp) : Result Std.U32 := do
   | encode.ShiftVOp.Rorv => ok 11#u32
 
 /-- [jam_recomp_arm64::encode::csel_op_bit]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 547:0-554:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 556:0-563:1
     Visibility: public -/
 def encode.csel_op_bit (op : encode.CselOp) : Result Std.U32 := do
   match op with
@@ -664,7 +664,7 @@ def encode.csel_op_bit (op : encode.CselOp) : Result Std.U32 := do
   | encode.CselOp.Csneg => ok 1#u32
 
 /-- [jam_recomp_arm64::encode::csel_op2_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 557:0-564:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 566:0-573:1
     Visibility: public -/
 def encode.csel_op2_bits (op : encode.CselOp) : Result Std.U32 := do
   match op with
@@ -674,7 +674,7 @@ def encode.csel_op2_bits (op : encode.CselOp) : Result Std.U32 := do
   | encode.CselOp.Csneg => ok 1#u32
 
 /-- [jam_recomp_arm64::encode::mov_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 566:0-572:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 575:0-581:1
     Visibility: public -/
 def encode.mov_bits (op : encode.MovOp) : Result Std.U32 := do
   match op with
@@ -683,7 +683,7 @@ def encode.mov_bits (op : encode.MovOp) : Result Std.U32 := do
   | encode.MovOp.Movk => ok 3#u32
 
 /-- [jam_recomp_arm64::encode::hw_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 574:0-581:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 583:0-590:1
     Visibility: public -/
 def encode.hw_bits (hw : encode.Hw) : Result Std.U32 := do
   match hw with
@@ -693,7 +693,7 @@ def encode.hw_bits (hw : encode.Hw) : Result Std.U32 := do
   | encode.Hw.H3 => ok 3#u32
 
 /-- [jam_recomp_arm64::encode::bf_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 583:0-588:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 592:0-597:1
     Visibility: public -/
 def encode.bf_bits (op : encode.BfOp) : Result Std.U32 := do
   match op with
@@ -701,7 +701,7 @@ def encode.bf_bits (op : encode.BfOp) : Result Std.U32 := do
   | encode.BfOp.Ubfm => ok 2#u32
 
 /-- [jam_recomp_arm64::encode::rev_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 591:0-597:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 600:0-606:1
     Visibility: public -/
 def encode.rev_bits (opc : encode.RevOpc) : Result Std.U32 := do
   match opc with
@@ -710,7 +710,7 @@ def encode.rev_bits (opc : encode.RevOpc) : Result Std.U32 := do
   | encode.RevOpc.Rev64 => ok 3#u32
 
 /-- [jam_recomp_arm64::encode::size_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 599:0-606:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 608:0-615:1
     Visibility: public -/
 def encode.size_bits (s : encode.Size) : Result Std.U32 := do
   match s with
@@ -720,7 +720,7 @@ def encode.size_bits (s : encode.Size) : Result Std.U32 := do
   | encode.Size.X => ok 3#u32
 
 /-- [jam_recomp_arm64::encode::ldst_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 608:0-614:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 617:0-623:1
     Visibility: public -/
 def encode.ldst_bits (op : encode.LdStOp) : Result Std.U32 := do
   match op with
@@ -729,7 +729,7 @@ def encode.ldst_bits (op : encode.LdStOp) : Result Std.U32 := do
   | encode.LdStOp.Ldrs => ok 2#u32
 
 /-- [jam_recomp_arm64::encode::extend_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 616:0-623:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 625:0-632:1
     Visibility: public -/
 def encode.extend_bits (e : encode.Extend) : Result Std.U32 := do
   match e with
@@ -739,7 +739,7 @@ def encode.extend_bits (e : encode.Extend) : Result Std.U32 := do
   | encode.Extend.Sxtx => ok 7#u32
 
 /-- [jam_recomp_arm64::encode::cond_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 625:0-644:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 634:0-653:1
     Visibility: public -/
 def encode.cond_bits (c : encode.Cond) : Result Std.U32 := do
   match c with
@@ -761,7 +761,7 @@ def encode.cond_bits (c : encode.Cond) : Result Std.U32 := do
   | encode.Cond.Nv => ok 15#u32
 
 /-- [jam_recomp_arm64::encode::div_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 647:0-653:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 656:0-662:1
     Visibility: public -/
 def encode.div_bits (signed : Bool) : Result Std.U32 := do
   if signed
@@ -769,7 +769,7 @@ def encode.div_bits (signed : Bool) : Result Std.U32 := do
   else ok 2#u32
 
 /-- [jam_recomp_arm64::encode::br_bits]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 655:0-660:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 664:0-669:1
     Visibility: public -/
 def encode.br_bits (op : encode.BrOp) : Result Std.U32 := do
   match op with
@@ -777,11 +777,11 @@ def encode.br_bits (op : encode.BrOp) : Result Std.U32 := do
   | encode.BrOp.Ret => ok 2#u32
 
 /-- [jam_recomp_arm64::encode::encode]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 664:0-927:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 673:0-952:1
     Visibility: public -/
-def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
+def encode.encode (x : encode.Inst) : Result Std.U32 := do
   match x with
-  | encode.ArmInst.AddSubImm sf sub setflags lsl12 imm12 rn rd =>
+  | encode.Inst.AddSubImm sf sub setflags lsl12 imm12 rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.bit sub
@@ -803,7 +803,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i18 ← lift (i15 ||| i17)
     let i19 ← encode.reg_bits rd
     ok (i18 ||| i19)
-  | encode.ArmInst.AddSubReg sf sub setflags shift rm imm6 rn rd =>
+  | encode.Inst.AddSubReg sf sub setflags shift rm imm6 rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.bit sub
@@ -828,7 +828,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i21 ← lift (i18 ||| i20)
     let i22 ← encode.reg_bits rd
     ok (i21 ||| i22)
-  | encode.ArmInst.LogicalReg sf op invert shift rm imm6 rn rd =>
+  | encode.Inst.LogicalReg sf op invert shift rm imm6 rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.logic_bits op
@@ -853,7 +853,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i21 ← lift (i18 ||| i20)
     let i22 ← encode.reg_bits rd
     ok (i21 ||| i22)
-  | encode.ArmInst.LogicalImm sf op n immr imms rn rd =>
+  | encode.Inst.LogicalImm sf op n immr imms rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.logic_bits op
@@ -875,7 +875,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i18 ← lift (i15 ||| i17)
     let i19 ← encode.reg_bits rd
     ok (i18 ||| i19)
-  | encode.ArmInst.ShiftV sf op rm rn rd =>
+  | encode.Inst.ShiftV sf op rm rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 214#u32 <<< 21#i32
@@ -891,7 +891,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i12 ← lift (i9 ||| i11)
     let i13 ← encode.reg_bits rd
     ok (i12 ||| i13)
-  | encode.ArmInst.Div sf signed rm rn rd =>
+  | encode.Inst.Div sf signed rm rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 214#u32 <<< 21#i32
@@ -907,7 +907,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i12 ← lift (i9 ||| i11)
     let i13 ← encode.reg_bits rd
     ok (i12 ||| i13)
-  | encode.ArmInst.MulAdd sf sub rm ra rn rd =>
+  | encode.Inst.MulAdd sf sub rm ra rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 27#u32 <<< 24#i32
@@ -926,7 +926,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i15 ← lift (i12 ||| i14)
     let i16 ← encode.reg_bits rd
     ok (i15 ||| i16)
-  | encode.ArmInst.MulHigh signed rm rn rd =>
+  | encode.Inst.MulHigh signed rm rn rd =>
     let i ← 1#u32 <<< 31#i32
     let i1 ← 27#u32 <<< 24#i32
     let i2 ← lift (i ||| i1)
@@ -945,7 +945,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i15 ← lift (i12 ||| i14)
     let i16 ← encode.reg_bits rd
     ok (i15 ||| i16)
-  | encode.ArmInst.Rbit sf rn rd =>
+  | encode.Inst.Rbit sf rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 1#u32 <<< 30#i32
@@ -957,7 +957,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i8 ← lift (i5 ||| i7)
     let i9 ← encode.reg_bits rd
     ok (i8 ||| i9)
-  | encode.ArmInst.Clz sf rn rd =>
+  | encode.Inst.Clz sf rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 1#u32 <<< 30#i32
@@ -971,7 +971,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i10 ← lift (i7 ||| i9)
     let i11 ← encode.reg_bits rd
     ok (i10 ||| i11)
-  | encode.ArmInst.Rev sf opc rn rd =>
+  | encode.Inst.Rev sf opc rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 1#u32 <<< 30#i32
@@ -986,7 +986,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i11 ← lift (i8 ||| i10)
     let i12 ← encode.reg_bits rd
     ok (i11 ||| i12)
-  | encode.ArmInst.CondSel sf op rm cond rn rd =>
+  | encode.Inst.CondSel sf op rm cond rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.csel_op_bit op
@@ -1008,7 +1008,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i18 ← lift (i15 ||| i17)
     let i19 ← encode.reg_bits rd
     ok (i18 ||| i19)
-  | encode.ArmInst.MovWide sf op hw imm16 rd =>
+  | encode.Inst.MovWide sf op hw imm16 rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.mov_bits op
@@ -1024,7 +1024,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i12 ← lift (i9 ||| i11)
     let i13 ← encode.reg_bits rd
     ok (i12 ||| i13)
-  | encode.ArmInst.Bitfield sf op n immr imms rn rd =>
+  | encode.Inst.Bitfield sf op n immr imms rn rd =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← encode.bf_bits op
@@ -1046,7 +1046,26 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i18 ← lift (i15 ||| i17)
     let i19 ← encode.reg_bits rd
     ok (i18 ||| i19)
-  | encode.ArmInst.LdStImm size op imm12 rn rt =>
+  | encode.Inst.Extr sf n rm imms rn rd =>
+    let i ← encode.sf_bits sf
+    let i1 ← i <<< 31#i32
+    let i2 ← 39#u32 <<< 23#i32
+    let i3 ← lift (i1 ||| i2)
+    let i4 ← encode.bit n
+    let i5 ← i4 <<< 22#i32
+    let i6 ← lift (i3 ||| i5)
+    let i7 ← encode.reg_bits rm
+    let i8 ← i7 <<< 16#i32
+    let i9 ← lift (i6 ||| i8)
+    let i10 ← encode.Imm6.get imms
+    let i11 ← i10 <<< 10#i32
+    let i12 ← lift (i9 ||| i11)
+    let i13 ← encode.reg_bits rn
+    let i14 ← i13 <<< 5#i32
+    let i15 ← lift (i12 ||| i14)
+    let i16 ← encode.reg_bits rd
+    ok (i15 ||| i16)
+  | encode.Inst.LdStImm size op imm12 rn rt =>
     let i ← encode.size_bits size
     let i1 ← i <<< 30#i32
     let i2 ← 7#u32 <<< 27#i32
@@ -1064,7 +1083,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i14 ← lift (i11 ||| i13)
     let i15 ← encode.reg_bits rt
     ok (i14 ||| i15)
-  | encode.ArmInst.LdStReg size op rm ext scaled rn rt =>
+  | encode.Inst.LdStReg size op rm ext scaled rn rt =>
     let i ← encode.size_bits size
     let i1 ← i <<< 30#i32
     let i2 ← 7#u32 <<< 27#i32
@@ -1090,21 +1109,21 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i22 ← lift (i19 ||| i21)
     let i23 ← encode.reg_bits rt
     ok (i22 ||| i23)
-  | encode.ArmInst.B link imm26 =>
+  | encode.Inst.B link imm26 =>
     let i ← encode.bit link
     let i1 ← i <<< 31#i32
     let i2 ← 5#u32 <<< 26#i32
     let i3 ← lift (i1 ||| i2)
     let i4 ← encode.Imm26.get imm26
     ok (i3 ||| i4)
-  | encode.ArmInst.BCond cond imm19 =>
+  | encode.Inst.BCond cond imm19 =>
     let i ← 84#u32 <<< 24#i32
     let i1 ← encode.Imm19.get imm19
     let i2 ← i1 <<< 5#i32
     let i3 ← lift (i ||| i2)
     let i4 ← encode.cond_bits cond
     ok (i3 ||| i4)
-  | encode.ArmInst.Cbz sf nonzero imm19 rt =>
+  | encode.Inst.Cbz sf nonzero imm19 rt =>
     let i ← encode.sf_bits sf
     let i1 ← i <<< 31#i32
     let i2 ← 26#u32 <<< 25#i32
@@ -1117,7 +1136,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i9 ← lift (i6 ||| i8)
     let i10 ← encode.reg_bits rt
     ok (i9 ||| i10)
-  | encode.ArmInst.BrReg op rn =>
+  | encode.Inst.BrReg op rn =>
     let i ← 107#u32 <<< 25#i32
     let i1 ← encode.br_bits op
     let i2 ← i1 <<< 21#i32
@@ -1127,7 +1146,7 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     let i6 ← encode.reg_bits rn
     let i7 ← i6 <<< 5#i32
     ok (i5 ||| i7)
-  | encode.ArmInst.Adr page immlo immhi rd =>
+  | encode.Inst.Adr page immlo immhi rd =>
     let i ← encode.bit page
     let i1 ← i <<< 31#i32
     let i2 ← encode.Imm2.get immlo
@@ -1142,9 +1161,9 @@ def encode.encode (x : encode.ArmInst) : Result Std.U32 := do
     ok (i9 ||| i10)
 
 /-- [jam_recomp_arm64::encode::encode_le]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 930:0-938:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 955:0-963:1
     Visibility: public -/
-def encode.encode_le (x : encode.ArmInst) : Result (Array Std.U8 4#usize) := do
+def encode.encode_le (x : encode.Inst) : Result (Array Std.U8 4#usize) := do
   let w ← encode.encode x
   let i ← lift (w &&& 255#u32)
   let i1 ← lift (UScalar.cast .U8 i)
@@ -1160,7 +1179,7 @@ def encode.encode_le (x : encode.ArmInst) : Result (Array Std.U8 4#usize) := do
   ok (Array.make 4#usize [ i1, i4, i7, i10 ])
 
 /-- [jam_recomp_arm64::encode::imm26_offset]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 942:0-949:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 967:0-974:1
     Visibility: public -/
 def encode.imm26_offset
   («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm26) := do
@@ -1181,7 +1200,7 @@ def encode.imm26_offset
   else ok none
 
 /-- [jam_recomp_arm64::encode::imm19_offset]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 953:0-960:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 978:0-985:1
     Visibility: public -/
 def encode.imm19_offset
   («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Imm19) := do
@@ -1202,48 +1221,46 @@ def encode.imm19_offset
   else ok none
 
 /-- [jam_recomp_arm64::encode::b_short]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 963:0-968:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 988:0-993:1
     Visibility: public -/
 def encode.b_short
-  («from» : Std.U64) («to» : Std.U64) :
-  Result (Option encode.ArmInst)
-  := do
+  («from» : Std.U64) («to» : Std.U64) : Result (Option encode.Inst) := do
   let o ← encode.imm26_offset «from» «to»
   match o with
   | none => ok none
-  | some imm26 => ok (some (encode.ArmInst.B false imm26))
+  | some imm26 => ok (some (encode.Inst.B false imm26))
 
 /-- [jam_recomp_arm64::encode::bcond_short]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 971:0-976:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 996:0-1001:1
     Visibility: public -/
 def encode.bcond_short
   (cond : encode.Cond) («from» : Std.U64) («to» : Std.U64) :
-  Result (Option encode.ArmInst)
+  Result (Option encode.Inst)
   := do
   let o ← encode.imm19_offset «from» «to»
   match o with
   | none => ok none
-  | some imm19 => ok (some (encode.ArmInst.BCond cond imm19))
+  | some imm19 => ok (some (encode.Inst.BCond cond imm19))
 
 /-- [jam_recomp_arm64::encode::cbz_short]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 979:0-989:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1004:0-1014:1
     Visibility: public -/
 def encode.cbz_short
   (sf : encode.Sf) (nonzero : Bool) (rt : encode.Gpr) («from» : Std.U64)
   («to» : Std.U64) :
-  Result (Option encode.ArmInst)
+  Result (Option encode.Inst)
   := do
   let o ← encode.imm19_offset «from» «to»
   match o with
   | none => ok none
-  | some imm19 => ok (some (encode.ArmInst.Cbz sf nonzero imm19 rt))
+  | some imm19 => ok (some (encode.Inst.Cbz sf nonzero imm19 rt))
 
 /-- [jam_recomp_arm64::encode::jump_long]:
-    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 995:0-1025:1
+    Source: 'crates/jam-recomp-arm64/src/encode.rs', lines 1020:0-1050:1
     Visibility: public -/
 def encode.jump_long
   («from» : Std.U64) («to» : Std.U64) :
-  Result (Option (Array encode.ArmInst 3#usize))
+  Result (Option (Array encode.Inst 3#usize))
   := do
   let i ← «to» >>> 12#i32
   let i1 ← «from» >>> 12#i32
@@ -1262,9 +1279,9 @@ def encode.jump_long
     let i11 ← lift (UScalar.cast .U16 i10)
     ok (some
       (Array.make 3#usize [
-        encode.ArmInst.Adr true i6 i9 encode.Gpr.X16, encode.ArmInst.AddSubImm
+        encode.Inst.Adr true i6 i9 encode.Gpr.X16, encode.Inst.AddSubImm
         encode.Sf.X false false false i11 encode.Gpr.X16 encode.Gpr.X16,
-        encode.ArmInst.BrReg encode.BrOp.Br encode.Gpr.X16
+        encode.Inst.BrReg encode.BrOp.Br encode.Gpr.X16
         ]))
   else ok none
 

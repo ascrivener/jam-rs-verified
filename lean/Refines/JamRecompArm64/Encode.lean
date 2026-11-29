@@ -2,7 +2,7 @@ import Generated.JamRecompArm64.Funs
 
 /-! # The ARM64 encoder (`crates/jam-recomp-arm64/src/encode.rs`)
 
-The Rust `encode` places each field of an `ArmInst` at its bit position with shifts and `|`. This
+The Rust `encode` places each field of an `Inst` at its bit position with shifts and `|`. This
 file states the instruction word as a Lean spec, `encWord`: a concatenation of the fields, most
 significant first, in the layout of the Arm ARM's encoding tables (chapter C4). It proves the Rust
 equal to that spec for every well-formed instruction (`encode_spec`), and the little-endian byte
@@ -11,7 +11,7 @@ order of `encode_le` (`encode_le_spec`).
 This file is ISA-model-free. That `encWord x` is the instruction LNSym decodes as `lnsymOf x` is
 proved in `lean-isa/JamRecompArm64/Encode.lean`.
 
-`ArmInst.WF`: every `ImmN` field holds a value below 2^N. The checked constructors establish it
+`Inst.WF`: every `ImmN` field holds a value below 2^N. The checked constructors establish it
 (`Imm12.new_spec` etc., and the offset helpers). -/
 
 open Aeneas Aeneas.Std Result
@@ -54,7 +54,7 @@ def brBv : encode.BrOp → BitVec 4 | .Br => 0b0000 | .Ret => 0b0010
 /-! ## Well-formedness and the spec word -/
 
 /-- Every `ImmN` field holds a value below 2^N. -/
-def _root_.jam_recomp_arm64.encode.ArmInst.WF : encode.ArmInst → Prop
+def _root_.jam_recomp_arm64.encode.Inst.WF : encode.Inst → Prop
   | .AddSubImm _ _ _ _ imm12 _ _ => imm12.val < 2^12
   | .AddSubReg _ _ _ _ _ imm6 _ _ => imm6.val < 2^6
   | .LogicalReg _ _ _ _ _ imm6 _ _ => imm6.val < 2^6
@@ -62,15 +62,22 @@ def _root_.jam_recomp_arm64.encode.ArmInst.WF : encode.ArmInst → Prop
   | .ShiftV .. | .Div .. | .MulAdd .. | .MulHigh .. | .Rbit .. | .Clz .. | .Rev .. => True
   | .CondSel .. | .MovWide .. | .LdStReg .. | .BrReg .. => True
   | .Bitfield _ _ _ immr imms _ _ => immr.val < 2^6 ∧ imms.val < 2^6
+  | .Extr _ _ _ imms _ _ => imms.val < 2^6
   | .LdStImm _ _ imm12 _ _ => imm12.val < 2^12
   | .B _ imm26 => imm26.val < 2^26
   | .BCond _ imm19 => imm19.val < 2^19
   | .Cbz _ _ imm19 _ => imm19.val < 2^19
   | .Adr _ immlo immhi _ => immlo.val < 2^2 ∧ immhi.val < 2^19
 
+instance : DecidablePred encode.Inst.WF := fun x => by
+  cases x <;> unfold encode.Inst.WF <;> infer_instance
+
+/-- The well-formed instructions: the subset type of the encoder theorems. -/
+abbrev WfInst := {x : encode.Inst // x.WF}
+
 /-- The instruction word, field by field from bit 31 down (Arm ARM C4). Zero fields stand for bits
     the encoding fixes at 0. -/
-def encWord : encode.ArmInst → BitVec 32
+def encWord : encode.Inst → BitVec 32
   | .AddSubImm sf sub setflags lsl12 imm12 rn rd =>
     sfBv sf ++ bitBv sub ++ bitBv setflags ++ 0b100010#6 ++ bitBv lsl12 ++ imm12.bv.setWidth 12 ++
       regBv rn ++ regBv rd
@@ -106,6 +113,9 @@ def encWord : encode.ArmInst → BitVec 32
   | .Bitfield sf op n immr imms rn rd =>
     sfBv sf ++ bfBv op ++ 0b100110#6 ++ bitBv n ++ immr.bv.setWidth 6 ++ imms.bv.setWidth 6 ++
       regBv rn ++ regBv rd
+  | .Extr sf n rm imms rn rd =>
+    sfBv sf ++ 0#2 ++ 0b100111#6 ++ bitBv n ++ 0#1 ++ regBv rm ++ imms.bv.setWidth 6 ++ regBv rn ++
+      regBv rd
   | .LdStImm size op imm12 rn rt =>
     sizeBv size ++ 0b111#3 ++ 0#1 ++ 0b01#2 ++ ldstBv op ++ imm12.bv.setWidth 12 ++ regBv rn ++
       regBv rt
@@ -204,9 +214,9 @@ local macro "encode_close" : tactic => `(tactic| (
 set_option maxRecDepth 8192 in
 /-- **The encoder computes the spec word.** For every well-formed instruction `x`, the Rust
     `encode(&x)` succeeds with the 32-bit word `encWord x`. -/
-theorem encode_spec (x : encode.ArmInst) (hx : x.WF) :
+theorem encode_spec (x : encode.Inst) (hx : x.WF) :
     ∃ w, encode.encode x = ok w ∧ w.bv = encWord x := by
-  cases x <;> simp only [encode.ArmInst.WF] at hx <;> encode_unfold
+  cases x <;> simp only [encode.Inst.WF] at hx <;> encode_unfold
   case AddSubImm => encode_close
   case AddSubReg => encode_close
   case LogicalReg => encode_close
@@ -221,6 +231,7 @@ theorem encode_spec (x : encode.ArmInst) (hx : x.WF) :
   case CondSel => encode_close
   case MovWide => encode_close
   case Bitfield => encode_close
+  case Extr => encode_close
   case LdStImm => encode_close
   case LdStReg => encode_close
   case B => encode_close
@@ -247,7 +258,7 @@ theorem byte_bv (w : BitVec 32) (k : Nat) :
   simp [this]
 
 /-- **The code bytes are the spec word, little-endian.** -/
-theorem encode_le_spec (x : encode.ArmInst) (hx : x.WF) :
+theorem encode_le_spec (x : encode.Inst) (hx : x.WF) :
     ∃ a, encode.encode_le x = ok a ∧
       a.val.map (·.bv) = [(encWord x).extractLsb' 0 8, (encWord x).extractLsb' 8 8,
         (encWord x).extractLsb' 16 8, (encWord x).extractLsb' 24 8] := by
@@ -298,6 +309,23 @@ theorem Imm19_new_spec (v : Std.U32) : ∃ r, encode.Imm19.new v = ok r ∧
 /-- `Imm26::new(v)` is `Some i` exactly when `v < 2^26`, and then `i` holds `v`. -/
 theorem Imm26_new_spec (v : Std.U32) : ∃ r, encode.Imm26.new v = ok r ∧
     ∀ i : encode.Imm26, r = some i ↔ v.val < 2^26 ∧ i.val = v.val := by new_spec
+
+/-! `WF` from the checked constructors: a field built by `ImmN::new` fits its width. -/
+theorem Imm2_new_lt {v : Std.U32} {i : encode.Imm2} (h : encode.Imm2.new v = ok (some i)) :
+    i.val < 2^2 := by
+  obtain ⟨r, hr, hi⟩ := Imm2_new_spec v; rw [h] at hr; have e := Result.ok_injective hr; subst e; exact ((hi i).1 rfl).2 ▸ ((hi i).1 rfl).1
+theorem Imm6_new_lt {v : Std.U32} {i : encode.Imm6} (h : encode.Imm6.new v = ok (some i)) :
+    i.val < 2^6 := by
+  obtain ⟨r, hr, hi⟩ := Imm6_new_spec v; rw [h] at hr; have e := Result.ok_injective hr; subst e; exact ((hi i).1 rfl).2 ▸ ((hi i).1 rfl).1
+theorem Imm12_new_lt {v : Std.U32} {i : encode.Imm12} (h : encode.Imm12.new v = ok (some i)) :
+    i.val < 2^12 := by
+  obtain ⟨r, hr, hi⟩ := Imm12_new_spec v; rw [h] at hr; have e := Result.ok_injective hr; subst e; exact ((hi i).1 rfl).2 ▸ ((hi i).1 rfl).1
+theorem Imm19_new_lt {v : Std.U32} {i : encode.Imm19} (h : encode.Imm19.new v = ok (some i)) :
+    i.val < 2^19 := by
+  obtain ⟨r, hr, hi⟩ := Imm19_new_spec v; rw [h] at hr; have e := Result.ok_injective hr; subst e; exact ((hi i).1 rfl).2 ▸ ((hi i).1 rfl).1
+theorem Imm26_new_lt {v : Std.U32} {i : encode.Imm26} (h : encode.Imm26.new v = ok (some i)) :
+    i.val < 2^26 := by
+  obtain ⟨r, hr, hi⟩ := Imm26_new_spec v; rw [h] at hr; have e := Result.ok_injective hr; subst e; exact ((hi i).1 rfl).2 ▸ ((hi i).1 rfl).1
 end new
 
 /-! ## The branch-offset helpers

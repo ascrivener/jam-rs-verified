@@ -26,11 +26,11 @@ use Gpr::*;
 /// (instruction, assembly). Branch targets are written as offsets from the instruction (llvm-mc
 /// reads `#imm` as a pc-relative byte offset for B/BL/B.cond/CBZ/ADR, and as a page offset × 4096
 /// for ADRP).
-fn cases() -> Vec<(ArmInst, &'static str)> {
+fn cases() -> Vec<(Inst, &'static str)> {
     vec![
         // add/sub immediate
         (
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::X,
                 sub: false,
                 setflags: false,
@@ -42,7 +42,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "add x0, x1, #1",
         ),
         (
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::W,
                 sub: true,
                 setflags: false,
@@ -54,7 +54,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "sub w2, w3, #4095, lsl #12",
         ),
         (
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::X,
                 sub: true,
                 setflags: true,
@@ -66,7 +66,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "cmp x5, #7",
         ),
         (
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::X,
                 sub: false,
                 setflags: true,
@@ -78,7 +78,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "adds x4, sp, #0",
         ),
         (
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::X,
                 sub: false,
                 setflags: false,
@@ -91,7 +91,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // add/sub shifted register
         (
-            ArmInst::AddSubReg {
+            Inst::AddSubReg {
                 sf: Sf::X,
                 sub: false,
                 setflags: false,
@@ -104,7 +104,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "add x0, x1, x2",
         ),
         (
-            ArmInst::AddSubReg {
+            Inst::AddSubReg {
                 sf: Sf::W,
                 sub: true,
                 setflags: false,
@@ -117,7 +117,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "sub w7, w8, w9, lsr #31",
         ),
         (
-            ArmInst::AddSubReg {
+            Inst::AddSubReg {
                 sf: Sf::X,
                 sub: true,
                 setflags: true,
@@ -130,7 +130,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "subs x10, x11, x12, asr #63",
         ),
         (
-            ArmInst::AddSubReg {
+            Inst::AddSubReg {
                 sf: Sf::X,
                 sub: false,
                 setflags: true,
@@ -144,7 +144,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // logical shifted register
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::And,
                 invert: false,
@@ -157,7 +157,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "and x0, x1, x2",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::Orr,
                 invert: false,
@@ -170,7 +170,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "orr x0, x1, x2, lsr #3",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::W,
                 op: LogicOp::Eor,
                 invert: false,
@@ -183,7 +183,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "eor w0, w1, w2, asr #5",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::Ands,
                 invert: false,
@@ -196,7 +196,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ands x0, x1, x2, ror #7",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::And,
                 invert: true,
@@ -209,7 +209,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "bic x0, x1, x2",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::Orr,
                 invert: true,
@@ -222,7 +222,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "orn x0, x1, x2",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::Eor,
                 invert: true,
@@ -235,7 +235,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "eon x0, x1, x2",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::Ands,
                 invert: true,
@@ -248,7 +248,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "bics x0, x1, x2",
         ),
         (
-            ArmInst::LogicalReg {
+            Inst::LogicalReg {
                 sf: Sf::X,
                 op: LogicOp::Orr,
                 invert: false,
@@ -262,7 +262,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // logical immediate: 0xff (N=1 immr=0 imms=7), 0x1 in 32 bits (N=0 immr=0 imms=0)
         (
-            ArmInst::LogicalImm {
+            Inst::LogicalImm {
                 sf: Sf::X,
                 op: LogicOp::And,
                 n: true,
@@ -274,7 +274,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "and x0, x1, #0xff",
         ),
         (
-            ArmInst::LogicalImm {
+            Inst::LogicalImm {
                 sf: Sf::W,
                 op: LogicOp::Orr,
                 n: false,
@@ -286,7 +286,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "orr w0, w1, #0x1",
         ),
         (
-            ArmInst::LogicalImm {
+            Inst::LogicalImm {
                 sf: Sf::X,
                 op: LogicOp::Eor,
                 n: true,
@@ -298,7 +298,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "eor x0, x1, #0x8000000000000000",
         ),
         (
-            ArmInst::LogicalImm {
+            Inst::LogicalImm {
                 sf: Sf::X,
                 op: LogicOp::Ands,
                 n: true,
@@ -311,7 +311,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // variable shifts
         (
-            ArmInst::ShiftV {
+            Inst::ShiftV {
                 sf: Sf::X,
                 op: ShiftVOp::Lslv,
                 rm: X2,
@@ -321,7 +321,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "lsl x0, x1, x2",
         ),
         (
-            ArmInst::ShiftV {
+            Inst::ShiftV {
                 sf: Sf::W,
                 op: ShiftVOp::Lsrv,
                 rm: X2,
@@ -331,7 +331,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "lsr w0, w1, w2",
         ),
         (
-            ArmInst::ShiftV {
+            Inst::ShiftV {
                 sf: Sf::X,
                 op: ShiftVOp::Asrv,
                 rm: X2,
@@ -341,7 +341,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "asr x0, x1, x2",
         ),
         (
-            ArmInst::ShiftV {
+            Inst::ShiftV {
                 sf: Sf::X,
                 op: ShiftVOp::Rorv,
                 rm: X2,
@@ -352,7 +352,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // divide
         (
-            ArmInst::Div {
+            Inst::Div {
                 sf: Sf::X,
                 signed: false,
                 rm: X2,
@@ -362,7 +362,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "udiv x0, x1, x2",
         ),
         (
-            ArmInst::Div {
+            Inst::Div {
                 sf: Sf::W,
                 signed: true,
                 rm: X2,
@@ -373,7 +373,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // multiply
         (
-            ArmInst::MulAdd {
+            Inst::MulAdd {
                 sf: Sf::X,
                 sub: false,
                 rm: X2,
@@ -384,7 +384,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "madd x0, x1, x2, x3",
         ),
         (
-            ArmInst::MulAdd {
+            Inst::MulAdd {
                 sf: Sf::W,
                 sub: true,
                 rm: X2,
@@ -395,7 +395,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "msub w0, w1, w2, w3",
         ),
         (
-            ArmInst::MulAdd {
+            Inst::MulAdd {
                 sf: Sf::X,
                 sub: false,
                 rm: X2,
@@ -406,7 +406,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "mul x0, x1, x2",
         ),
         (
-            ArmInst::MulHigh {
+            Inst::MulHigh {
                 signed: false,
                 rm: X2,
                 rn: X1,
@@ -415,7 +415,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "umulh x0, x1, x2",
         ),
         (
-            ArmInst::MulHigh {
+            Inst::MulHigh {
                 signed: true,
                 rm: X2,
                 rn: X1,
@@ -425,7 +425,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // one source
         (
-            ArmInst::Rbit {
+            Inst::Rbit {
                 sf: Sf::X,
                 rn: X1,
                 rd: X0,
@@ -433,7 +433,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "rbit x0, x1",
         ),
         (
-            ArmInst::Rbit {
+            Inst::Rbit {
                 sf: Sf::W,
                 rn: X1,
                 rd: X0,
@@ -441,7 +441,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "rbit w0, w1",
         ),
         (
-            ArmInst::Clz {
+            Inst::Clz {
                 sf: Sf::X,
                 rn: X1,
                 rd: X0,
@@ -449,7 +449,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "clz x0, x1",
         ),
         (
-            ArmInst::Clz {
+            Inst::Clz {
                 sf: Sf::W,
                 rn: X1,
                 rd: X0,
@@ -457,7 +457,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "clz w0, w1",
         ),
         (
-            ArmInst::Rev {
+            Inst::Rev {
                 sf: Sf::X,
                 opc: RevOpc::Rev64,
                 rn: X1,
@@ -466,7 +466,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "rev x0, x1",
         ),
         (
-            ArmInst::Rev {
+            Inst::Rev {
                 sf: Sf::W,
                 opc: RevOpc::Rev32,
                 rn: X1,
@@ -475,7 +475,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "rev w0, w1",
         ),
         (
-            ArmInst::Rev {
+            Inst::Rev {
                 sf: Sf::X,
                 opc: RevOpc::Rev32,
                 rn: X1,
@@ -484,7 +484,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "rev32 x0, x1",
         ),
         (
-            ArmInst::Rev {
+            Inst::Rev {
                 sf: Sf::X,
                 opc: RevOpc::Rev16,
                 rn: X1,
@@ -494,7 +494,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // conditional select, every condition
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -505,7 +505,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, eq",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csinc,
                 rm: X2,
@@ -516,7 +516,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csinc x0, x1, x2, ne",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::W,
                 op: CselOp::Csinv,
                 rm: X2,
@@ -527,7 +527,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csinv w0, w1, w2, hs",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csneg,
                 rm: X2,
@@ -538,7 +538,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csneg x0, x1, x2, lo",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -549,7 +549,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, mi",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -560,7 +560,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, pl",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -571,7 +571,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, vs",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -582,7 +582,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, vc",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -593,7 +593,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, hi",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -604,7 +604,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, ls",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -615,7 +615,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, ge",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -626,7 +626,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, lt",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -637,7 +637,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, gt",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -648,7 +648,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, le",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -659,7 +659,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, al",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csel,
                 rm: X2,
@@ -670,7 +670,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "csel x0, x1, x2, nv",
         ),
         (
-            ArmInst::CondSel {
+            Inst::CondSel {
                 sf: Sf::X,
                 op: CselOp::Csinc,
                 rm: R31,
@@ -682,7 +682,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // move wide
         (
-            ArmInst::MovWide {
+            Inst::MovWide {
                 sf: Sf::X,
                 op: MovOp::Movz,
                 hw: Hw::H0,
@@ -692,7 +692,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "movz x0, #0xbeef",
         ),
         (
-            ArmInst::MovWide {
+            Inst::MovWide {
                 sf: Sf::X,
                 op: MovOp::Movk,
                 hw: Hw::H1,
@@ -702,7 +702,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "movk x0, #0xdead, lsl #16",
         ),
         (
-            ArmInst::MovWide {
+            Inst::MovWide {
                 sf: Sf::X,
                 op: MovOp::Movk,
                 hw: Hw::H2,
@@ -712,7 +712,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "movk x0, #0xffff, lsl #32",
         ),
         (
-            ArmInst::MovWide {
+            Inst::MovWide {
                 sf: Sf::X,
                 op: MovOp::Movk,
                 hw: Hw::H3,
@@ -722,7 +722,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "movk x0, #0x1, lsl #48",
         ),
         (
-            ArmInst::MovWide {
+            Inst::MovWide {
                 sf: Sf::W,
                 op: MovOp::Movn,
                 hw: Hw::H0,
@@ -733,7 +733,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // bitfield
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::X,
                 op: BfOp::Ubfm,
                 n: true,
@@ -745,7 +745,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "lsl x0, x1, #4",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::X,
                 op: BfOp::Ubfm,
                 n: true,
@@ -757,7 +757,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "lsr x0, x1, #4",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::X,
                 op: BfOp::Sbfm,
                 n: true,
@@ -769,7 +769,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "asr x0, x1, #4",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::X,
                 op: BfOp::Sbfm,
                 n: true,
@@ -781,7 +781,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "sxtb x0, w1",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::X,
                 op: BfOp::Sbfm,
                 n: true,
@@ -793,7 +793,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "sxth x0, w1",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::X,
                 op: BfOp::Sbfm,
                 n: true,
@@ -805,7 +805,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "sxtw x0, w1",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::W,
                 op: BfOp::Ubfm,
                 n: false,
@@ -817,7 +817,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "uxtb w0, w1",
         ),
         (
-            ArmInst::Bitfield {
+            Inst::Bitfield {
                 sf: Sf::W,
                 op: BfOp::Ubfm,
                 n: false,
@@ -828,9 +828,43 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             },
             "uxth w0, w1",
         ),
+        // extract
+        (
+            Inst::Extr {
+                sf: Sf::X,
+                n: true,
+                rm: X2,
+                imms: i6(8),
+                rn: X1,
+                rd: X0,
+            },
+            "extr x0, x1, x2, #8",
+        ),
+        (
+            Inst::Extr {
+                sf: Sf::X,
+                n: true,
+                rm: X1,
+                imms: i6(63),
+                rn: X1,
+                rd: X0,
+            },
+            "ror x0, x1, #63",
+        ),
+        (
+            Inst::Extr {
+                sf: Sf::W,
+                n: false,
+                rm: X2,
+                imms: i6(3),
+                rn: X1,
+                rd: X0,
+            },
+            "extr w0, w1, w2, #3",
+        ),
         // loads and stores, unsigned immediate
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::B,
                 op: LdStOp::Str,
                 imm12: i12(1),
@@ -840,7 +874,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "strb w1, [x2, #1]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::H,
                 op: LdStOp::Str,
                 imm12: i12(2),
@@ -850,7 +884,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "strh w1, [x2, #4]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::W,
                 op: LdStOp::Str,
                 imm12: i12(3),
@@ -860,7 +894,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "str w1, [x2, #12]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::X,
                 op: LdStOp::Str,
                 imm12: i12(4095),
@@ -870,7 +904,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "str x1, [sp, #32760]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::B,
                 op: LdStOp::Ldr,
                 imm12: i12(0),
@@ -880,7 +914,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrb w1, [x2]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::H,
                 op: LdStOp::Ldr,
                 imm12: i12(1),
@@ -890,7 +924,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrh w1, [x2, #2]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::W,
                 op: LdStOp::Ldr,
                 imm12: i12(1),
@@ -900,7 +934,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldr w1, [x2, #4]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::X,
                 op: LdStOp::Ldr,
                 imm12: i12(1),
@@ -910,7 +944,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldr x1, [x2, #8]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::B,
                 op: LdStOp::Ldrs,
                 imm12: i12(1),
@@ -920,7 +954,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrsb x1, [x2, #1]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::H,
                 op: LdStOp::Ldrs,
                 imm12: i12(1),
@@ -930,7 +964,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrsh x1, [x2, #2]",
         ),
         (
-            ArmInst::LdStImm {
+            Inst::LdStImm {
                 size: Size::W,
                 op: LdStOp::Ldrs,
                 imm12: i12(2),
@@ -941,7 +975,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // loads and stores, register offset
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::B,
                 op: LdStOp::Ldr,
                 rm: X3,
@@ -953,7 +987,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrb w1, [x2, w3, uxtw]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::H,
                 op: LdStOp::Str,
                 rm: X3,
@@ -965,7 +999,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "strh w1, [x2, x3, lsl #1]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::W,
                 op: LdStOp::Ldrs,
                 rm: X3,
@@ -977,7 +1011,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrsw x1, [x2, w3, sxtw]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::X,
                 op: LdStOp::Ldr,
                 rm: X3,
@@ -989,7 +1023,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldr x1, [x2, x3, sxtx #3]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::X,
                 op: LdStOp::Str,
                 rm: X3,
@@ -1001,7 +1035,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "str x1, [x2, x3]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::B,
                 op: LdStOp::Ldrs,
                 rm: X3,
@@ -1013,7 +1047,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrsb x1, [x2, x3]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::H,
                 op: LdStOp::Ldrs,
                 rm: X3,
@@ -1025,7 +1059,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "ldrsh x1, [x2, w3, uxtw #1]",
         ),
         (
-            ArmInst::LdStReg {
+            Inst::LdStReg {
                 size: Size::W,
                 op: LdStOp::Str,
                 rm: X3,
@@ -1038,49 +1072,49 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // branches
         (
-            ArmInst::B {
+            Inst::B {
                 link: false,
                 imm26: i26(2),
             },
             "b #8",
         ),
         (
-            ArmInst::B {
+            Inst::B {
                 link: true,
                 imm26: i26(0x3ff_ffff),
             },
             "bl #-4",
         ),
         (
-            ArmInst::B {
+            Inst::B {
                 link: false,
                 imm26: i26(0x200_0000),
             },
             "b #-134217728",
         ),
         (
-            ArmInst::BCond {
+            Inst::BCond {
                 cond: Cond::Eq,
                 imm19: i19(2),
             },
             "b.eq #8",
         ),
         (
-            ArmInst::BCond {
+            Inst::BCond {
                 cond: Cond::Lt,
                 imm19: i19(0x7_ffff),
             },
             "b.lt #-4",
         ),
         (
-            ArmInst::BCond {
+            Inst::BCond {
                 cond: Cond::Hs,
                 imm19: i19(0x3_ffff),
             },
             "b.hs #1048572",
         ),
         (
-            ArmInst::Cbz {
+            Inst::Cbz {
                 sf: Sf::X,
                 nonzero: false,
                 imm19: i19(1),
@@ -1089,7 +1123,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "cbz x5, #4",
         ),
         (
-            ArmInst::Cbz {
+            Inst::Cbz {
                 sf: Sf::W,
                 nonzero: true,
                 imm19: i19(0x4_0000),
@@ -1098,21 +1132,21 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "cbnz w5, #-1048576",
         ),
         (
-            ArmInst::BrReg {
+            Inst::BrReg {
                 op: BrOp::Br,
                 rn: X16,
             },
             "br x16",
         ),
         (
-            ArmInst::BrReg {
+            Inst::BrReg {
                 op: BrOp::Ret,
                 rn: X30,
             },
             "ret",
         ),
         (
-            ArmInst::BrReg {
+            Inst::BrReg {
                 op: BrOp::Ret,
                 rn: X3,
             },
@@ -1120,7 +1154,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
         ),
         // pc-relative addresses
         (
-            ArmInst::Adr {
+            Inst::Adr {
                 page: true,
                 immlo: Imm2::new(1).unwrap(),
                 immhi: i19(0),
@@ -1129,7 +1163,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "adrp x16, #4096",
         ),
         (
-            ArmInst::Adr {
+            Inst::Adr {
                 page: true,
                 immlo: Imm2::new(3).unwrap(),
                 immhi: i19(0x7_ffff),
@@ -1138,7 +1172,7 @@ fn cases() -> Vec<(ArmInst, &'static str)> {
             "adrp x16, #-4096",
         ),
         (
-            ArmInst::Adr {
+            Inst::Adr {
                 page: false,
                 immlo: Imm2::new(2).unwrap(),
                 immhi: i19(1),
@@ -1232,7 +1266,7 @@ fn llvm_mc_agrees() {
 
 #[test]
 fn encode_le_is_little_endian() {
-    let x = ArmInst::AddSubReg {
+    let x = Inst::AddSubReg {
         sf: Sf::X,
         sub: false,
         setflags: false,
@@ -1313,7 +1347,7 @@ fn jump_long_reaches_target() {
         let to = from.wrapping_add(d as u64);
         let [adrp, add, br] = jump_long(from, to).unwrap();
         let x16 = match adrp {
-            ArmInst::Adr {
+            Inst::Adr {
                 page: true,
                 immlo,
                 immhi,
@@ -1325,7 +1359,7 @@ fn jump_long_reaches_target() {
             _ => panic!(),
         };
         let x16 = match add {
-            ArmInst::AddSubImm {
+            Inst::AddSubImm {
                 sf: Sf::X,
                 sub: false,
                 setflags: false,
@@ -1339,7 +1373,7 @@ fn jump_long_reaches_target() {
         assert_eq!(x16, to, "d = {d:#x}");
         assert_eq!(
             br,
-            ArmInst::BrReg {
+            Inst::BrReg {
                 op: BrOp::Br,
                 rn: X16
             }
