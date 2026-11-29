@@ -147,7 +147,77 @@ theorem smulW_eq (p : Ext) (k : Nat) : smulW p k =
   simp only [List.length_range']
   rfl
 
+theorem A_eq : A = R - 5 := rfl
+theorem D_eq : D = 45022363124591815672509500913686876175488063829319466900776701791074614335719 := rfl
+theorem N_eq : N = 13108968793781547619861935127046491459309155893440570251786403306729687672801 := rfl
+theorem zero_eq : Ext.zero = ⟨0, 1, 0, 1⟩ := rfl
+theorem toExt_eq (p : Aff) : p.toExt = ⟨p.x, p.y, mul p.x p.y, 1⟩ := rfl
+theorem onCurve_eq (p : Aff) : onCurve p =
+    (add (mul A (Fr.sq p.x)) (Fr.sq p.y) == add 1 (mul D (mul (Fr.sq p.x) (Fr.sq p.y)))) := rfl
+theorem addE_eq (p q : Ext) : addE p q =
+    ⟨mul (sub (sub (mul (add p.x p.y) (add q.x q.y)) (mul p.x q.x)) (mul p.y q.y)) (sub (mul p.z q.z) (mul D (mul p.t q.t))),
+     mul (add (mul p.z q.z) (mul D (mul p.t q.t))) (sub (mul p.y q.y) (mul A (mul p.x q.x))),
+     mul (sub (sub (mul (add p.x p.y) (add q.x q.y)) (mul p.x q.x)) (mul p.y q.y)) (sub (mul p.y q.y) (mul A (mul p.x q.x))),
+     mul (sub (mul p.z q.z) (mul D (mul p.t q.t))) (add (mul p.z q.z) (mul D (mul p.t q.t)))⟩ := rfl
+theorem dblE_eq (p : Ext) : dblE p =
+    ⟨mul (sub (sub (Fr.sq (add p.x p.y)) (Fr.sq p.x)) (Fr.sq p.y))
+        (sub (add (mul A (Fr.sq p.x)) (Fr.sq p.y)) (add (Fr.sq p.z) (Fr.sq p.z))),
+     mul (add (mul A (Fr.sq p.x)) (Fr.sq p.y)) (sub (mul A (Fr.sq p.x)) (Fr.sq p.y)),
+     mul (sub (sub (Fr.sq (add p.x p.y)) (Fr.sq p.x)) (Fr.sq p.y)) (sub (mul A (Fr.sq p.x)) (Fr.sq p.y)),
+     mul (sub (add (mul A (Fr.sq p.x)) (Fr.sq p.y)) (add (Fr.sq p.z) (Fr.sq p.z))) (add (mul A (Fr.sq p.x)) (Fr.sq p.y))⟩ := rfl
+theorem isZero_eq (p : Ext) : p.isZero = (p.x == 0 && p.y == p.z && p.z != 0) := rfl
+theorem toAff_eq (p : Ext) : p.toAff = ⟨mul p.x (Fr.inv p.z), mul p.y (Fr.inv p.z)⟩ := rfl
+theorem normalize_eq (ps : Array Ext) : normalize ps =
+    (ps.zip (Fr.batchInv (ps.map (·.z)))).map fun (p, zi) => ⟨mul p.x zi, mul p.y zi⟩ := rfl
+theorem inSubgroup_eq (p : Aff) : inSubgroup p = (smulW p.toExt N).isZero := rfl
+
+/-- `decodeUnchecked` without `do`. -/
+theorem decodeUnchecked_eq (bs : List UInt8) : decodeUnchecked bs =
+    if bs.length != 32 then none else
+    if Field.ofLE bs % 2 ^ 255 ≥ R then none else
+    if sub A (mul D (Fr.sq (Field.ofLE bs % 2 ^ 255))) == 0 then none else
+    match Fr.sqrt? (mul (sub 1 (Fr.sq (Field.ofLE bs % 2 ^ 255)))
+        (Fr.inv (sub A (mul D (Fr.sq (Field.ofLE bs % 2 ^ 255)))))) with
+    | none => none
+    | some x => some ⟨if Field.ofLE bs ≥ 2 ^ 255 then (if x ≤ Fr.neg x then Fr.neg x else x)
+        else (if x ≤ Fr.neg x then x else Fr.neg x), Field.ofLE bs % 2 ^ 255⟩ := by
+  unfold decodeUnchecked
+  simp only []
+  split
+  · rfl
+  · split
+    · rfl
+    · split
+      · rfl
+      · cases Fr.sqrt? _ with
+        | none => rfl
+        | some x =>
+          by_cases h1 : Field.ofLE bs ≥ 2 ^ 255 <;> by_cases h2 : x ≤ Fr.neg x <;>
+            simp only [Option.bind_eq_bind, Option.bind_some, h1, h2, ↓reduceIte]
+
+theorem decode_eq (bs : List UInt8) : decode bs =
+    match decodeUnchecked bs with
+    | none => none
+    | some p => if onCurve p && inSubgroup p then some p else none := by
+  unfold decode; cases decodeUnchecked bs <;> rfl
+
+theorem blindingBase081_eq : blindingBase081 =
+    ⟨23335687741101763108036518445642207119627658113885888016488710494487028845889,
+     5552214580375038693022409684979828600325210968745774080859660443337357929963⟩ := rfl
+theorem padding081_eq : padding081 =
+    ⟨26913883415342152801331916189968962157924271221160514298872262294143390094043,
+     30874728313203001508631936119690348239461579770372782660098261717479009115354⟩ := rfl
+theorem accumulatorBase081_eq : accumulatorBase081 =
+    ⟨14056632001415368875257708737821299882600475929746323097150942355715730684350,
+     10322661992765989500407719465917595459409463902187386706652408883505670839210⟩ := rfl
+
 end Curve
+
+theorem ofLE_eq (bs : List UInt8) : Field.ofLE bs = Field.ofBE bs.reverse := rfl
+theorem T_eq : T = (R - 1) / 2 ^ 32 := rfl
+theorem S_eq : S = 32 := rfl
+theorem generator_eq : generator = 7 := rfl
+theorem rootOfUnity_eq : rootOfUnity = pow 7 T := rfl
 
 /-! ## Ring sizes, bit reversal, blinding multiples -/
 
@@ -322,5 +392,96 @@ theorem parse_toOption (bs : ByteArray) (maxG1 : Nat) :
       · rw [forIn_yield_foldl_m]
         simp only [g2Blocks, Nat.add_assoc]
         rfl
+
+theorem u64At_eq (bs : ByteArray) (off : Nat) :
+    u64At bs off = (List.range' 0 8).foldl (fun v i => v + (bs.get! (off + i)).toNat * 256 ^ i) 0 := by
+  unfold u64At
+  simp only [Id.run]
+  rw [range_forIn, Spec.Bls12381.forIn_yield_foldl, pure_bind]
+  rfl
+
+/-! ## Blinding multiples, columns, root -/
+
+open JamCrypto.Ring in
+theorem blindingMultiples_eq (k : Consts) : blindingMultiples k =
+    Curve.normalize ((fun s : Array Curve.Ext × Curve.Ext => (s.1.push s.2, Curve.dblE s.2))^[scalarBits]
+      (#[], k.blinding.toExt)).1 := by
+  unfold blindingMultiples
+  simp only [Id.run]
+  rw [range_forIn, forIn_iter, pure_bind, List.length_range']
+  rfl
+
+open JamCrypto.Ring in
+/-- With no selector cache, `commitPoints` commits all three columns. -/
+theorem commitPoints_nil (srs : Srs) (h : srs.selectors = []) (dom : Nat) (keys : List Curve.Aff) (k : Consts) :
+    commitPoints srs dom keys k =
+      commitColumn srs ((pointsColumn dom keys k).map (·.x) ++ Array.replicate (dom - (pointsColumn dom keys k).size) 0) ++
+      commitColumn srs ((pointsColumn dom keys k).map (·.y) ++ Array.replicate (dom - (pointsColumn dom keys k).size) 0) ++
+      commitColumn srs (selectorColumn dom) := by
+  unfold commitPoints
+  rw [h]
+  rfl
+
+open JamCrypto.Ring in
+theorem commitColumn_g1 (s t : Srs) (h : s.g1 = t.g1) (evals : Array Nat) :
+    commitColumn s evals = commitColumn t evals := by
+  unfold commitColumn; rw [h]
+
+theorem lookup_map (doms : List Nat) (f : Nat → List UInt8) (d : Nat) :
+    (doms.map fun e => (e, f e)).lookup d = if d ∈ doms then some (f d) else none := by
+  induction doms with
+  | nil => simp
+  | cons e l ih =>
+    simp only [List.map_cons, List.lookup_cons, List.mem_cons]
+    by_cases hd : d = e
+    · subst hd; simp
+    · have : (d == e) = false := by simp [hd]
+      simp [this, ih, hd]
+
+open JamCrypto.Ring in
+/-- The selector cache is only a cache: `Ring.root` of an SRS with selectors precomputed by
+    `withSelectors` equals `Ring.root` of the SRS without them. -/
+theorem root_withSelectors (srs : Srs) (h : srs.selectors = []) (sizes : List Nat) (ringSize : Nat)
+    (keys : List (List UInt8)) (k : Consts) :
+    root (withSelectors srs sizes) ringSize keys k = root srs ringSize keys k := by
+  unfold root
+  simp only [withSelectors]
+  by_cases hs : srs.g1.size < domainSize ringSize
+  · simp only [hs, ↓reduceIte]
+  · simp only [hs, ↓reduceIte]
+    unfold commitPoints
+    rw [h]
+    simp only [lookup_map, List.lookup]
+    have hg : ∀ ev, commitColumn { srs with selectors :=
+        ((sizes.map domainSize).eraseDups.filter (· ≤ srs.g1.size)).map fun d => (d, commitColumn srs (selectorColumn d)) } ev =
+        commitColumn srs ev := fun ev => commitColumn_g1 _ _ rfl ev
+    simp only [hg]
+    by_cases hm : domainSize ringSize ∈ (sizes.map domainSize).eraseDups.filter (· ≤ srs.g1.size)
+    · simp only [hm, ↓reduceIte]
+    · simp only [hm, ↓reduceIte]
+
+section
+open JamCrypto.Ring
+theorem v081Vectors_eq : Consts.v081 .vectors =
+    { blinding := Curve.blindingBase081, padding := Curve.padding081, seed := Curve.accumulatorBase081
+      label := "Bandersnatch-SHA512-ELL2-v1".toUTF8.toList } := rfl
+theorem scalarBits_eq : scalarBits = 253 := rfl
+theorem domainSize_eq (n : Nat) : domainSize n = nextPow2 (n + 4 + 253) := rfl
+theorem keysetSize_eq (dom : Nat) : keysetSize dom = dom - 3 - 253 - 1 := rfl
+theorem domain081_eq : domain081 = 2048 := rfl
+theorem omega_eq (dom : Nat) : omega dom = pow 7 ((R - 1) / dom) := rfl
+theorem interpolate_eq (evals : Array Nat) : interpolate evals =
+    (ntt evals (inv (omega evals.size))).map (mul · (inv evals.size)) := rfl
+theorem commitColumn_eq (srs : Srs) (evals : Array Nat) :
+    commitColumn srs evals = G1.compress (G1.msm srs.g1 (interpolate evals)).toAff := rfl
+theorem pointsColumn_eq (dom : Nat) (keys : List Curve.Aff) (k : Consts) : pointsColumn dom keys k =
+    (keys.take (keysetSize dom)).toArray ++
+      Array.replicate (keysetSize dom - (keys.take (keysetSize dom)).length) k.padding ++ blindingMultiples k := rfl
+theorem selectorColumn_eq (dom : Nat) :
+    selectorColumn dom = Array.replicate (keysetSize dom) 1 ++ Array.replicate (dom - keysetSize dom) 0 := rfl
+theorem root_eq (srs : Srs) (ringSize : Nat) (keys : List (List UInt8)) (k : Consts) : root srs ringSize keys k =
+    if srs.g1.size < domainSize ringSize then [] else
+    commitPoints srs (domainSize ringSize) (keys.map fun key => (Curve.decode key).getD k.padding) k := rfl
+end
 
 end Spec.Ring
