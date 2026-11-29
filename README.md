@@ -9,13 +9,16 @@ to jam-lean's definitions. The long-term target is jam-lean's state-transition f
 cryptography kept as a parameter.
 
 **Status.** The pipeline (Rust → Charon → Aeneas → Lean, proof against jam-lean) runs end to end in
-CI. One line per crate; each crate's page lists its theorems, hypotheses and tests.
+CI. One line per crate:
 
-| Crate | GP | What is proved | Details |
+| Crate | GP | What is proved, by theorem (all in `lean/Refines/`) | Details |
 |---|---|---|---|
-| `crates/jam-codec` | Appendix C | ℰ, ℰ_l, var/seq/varSeq, the ℰ decoder, and the work-result, work-digest, refinement-context, work-item, availability-spec and work-report encoders | [docs/jam-codec.md](docs/jam-codec.md) |
-| `crates/jam-shuffle` | Appendix F | ℱ, 𝒬_l and ℱ(s, h), the hash a parameter | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
-| `crates/jam-pvm` | Appendix A | operand helpers (sext, ζ, mask extension, skip, LE immediates and offsets) and instruction decode (all 13 formats) | [docs/jam-pvm.md](docs/jam-pvm.md) |
+| `crates/jam-codec` | Appendix C | ℰ_l `encode_fixed_spec`; ℰ `encode_nat_spec`; ℰ(↕b) `encode_var_spec`; seq/varSeq `encode_seq_spec`, `encode_var_seq_spec`; ℰ⁻¹ `decode_nat_spec`; `workResult_encode_refines`, `workDigest_encode_refines`, `refineContext_encode_refines`, `workItem_encode_refines`, `availabilitySpec_encode_refines`, `workReport_encode_refines` (all `Refines.JamCodec.*`) | [docs/jam-codec.md](docs/jam-codec.md) |
+| `crates/jam-shuffle` | Appendix F | ℱ `shuffle_spec`; 𝒬_l `seq_from_hash_spec`; ℱ(s, h) `shuffle_hash_spec` (all `Refines.JamShuffle.*`) | [docs/jam-shuffle.md](docs/jam-shuffle.md) |
+| `crates/jam-pvm` | Appendix A | `sext_spec`, `zeta_spec`, `mask_ext_spec`, `skip_spec`, `read_le_spec`, `imm_at_spec`, `format_of_spec`, `offset_at_spec`, `decode_spec` (all `Refines.JamPvm.*`) | [docs/jam-pvm.md](docs/jam-pvm.md) |
+
+Each crate's page gives every theorem with the jam-lean function it equals, its hypotheses and its
+tests.
 
 **Preconditions to discharge.** Every hypothesis of a theorem beyond "the output fits", with the
 theorems that carry it and how it is (or will be) discharged:
