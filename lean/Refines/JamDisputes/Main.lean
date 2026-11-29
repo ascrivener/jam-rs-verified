@@ -324,4 +324,313 @@ theorem keys_map_faults (x : jam_codec.Disputes) :
   · intro a; rw [Spec.Disputes.mem_posterior_offenders, ho2, keys_map_culprits, keys_map_faults]
     simp only [disputesState, mem_sortedSet]
 
+@[step] theorem is_offence_key_spec (active_ed previous_ed : Slice (Std.Array U8 32#usize))
+    (slot : U32) (psi : DisputesState) (hψ : StateInv psi) (f : Std.Array U8 32#usize) :
+    is_offence_key active_ed previous_ed psi f ⦃ b =>
+      b = (JAM.offenceKeys (disputesInput slot active_ed previous_ed) (disputesState psi)).contains
+        (hashList f) ⦄ := by
+  unfold is_offence_key
+  rw [Spec.Disputes.offenceKeys_contains]
+  simp only [disputesInput, disputesState]
+  step with in_slice_spec previous_ed f as ⟨b, hb⟩
+  split
+  · rename_i h
+    have hp : (List.map hashList previous_ed.val).contains (hashList f) = true := hb ▸ h
+    step with contains_sortedSet psi.offenders hψ.2.2.2 f as ⟨b1, hb1⟩
+    rw [hp, Bool.true_or, Bool.true_and, ← hb1]
+    cases b1 <;> rfl
+  · rename_i h
+    have hp : (List.map hashList previous_ed.val).contains (hashList f) = false := by
+      rw [← hb]; simpa using h
+    step with in_slice_spec active_ed f as ⟨b1, hb1⟩
+    split
+    · rename_i h1
+      have ha : (List.map hashList active_ed.val).contains (hashList f) = true := hb1 ▸ h1
+      step with contains_sortedSet psi.offenders hψ.2.2.2 f as ⟨b2, hb2⟩
+      rw [hp, ha, Bool.false_or, Bool.true_and, ← hb2]
+      cases b2 <;> rfl
+    · rename_i h1
+      have ha : (List.map hashList active_ed.val).contains (hashList f) = false := by
+        rw [← hb1]; simpa using h1
+      simp only [WP.spec_ok]
+      rw [hp, ha]; rfl
+
+@[step] theorem offence_key_error_spec (psi : DisputesState) (hψ : StateInv psi)
+    (f : Std.Array U8 32#usize) (e : DisputesError) :
+    offence_key_error psi f e ⦃ r =>
+      disputesError r = Spec.Disputes.offenceKeyError (disputesState psi) (hashList f) (disputesError e) ⦄ := by
+  unfold offence_key_error Spec.Disputes.offenceKeyError
+  step with contains_sortedSet psi.offenders hψ.2.2.2 f as ⟨b, hb⟩
+  simp only [disputesState, ← hb]
+  split <;> simp_all [disputesError]
+
+/-- The culprits from index `i`, each by `Spec.Disputes.checkCulprit`. -/
+theorem check_culprits_loop_spec {E : Type} (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto)
+    (hE : EdVerifyRefines einst.ed_verify c) (slot : U32)
+    (active_ed previous_ed : Slice (Std.Array U8 32#usize)) (psi post : DisputesState)
+    (hψ : StateInv psi) (hpost : StateInv post) (cs : Slice jam_codec.Culprit) (i : Usize)
+    (hi : i.val ≤ cs.length) :
+    check_culprits_loop einst active_ed previous_ed psi post cs i ⦃ r => disputesUnit r =
+      ((cs.val.drop i.val).map culprit).forM
+        (Spec.Disputes.checkCulprit c (JAM.offenceKeys (disputesInput slot active_ed previous_ed)
+          (disputesState psi)) (disputesState psi) (disputesState post)) ⦄ := by
+  unfold check_culprits_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨k, hk⟩
+    have hd : cs.val.drop i.val = k :: cs.val.drop (i.val + 1) := by
+      rw [hk]; exact List.drop_eq_getElem_cons (by scalar_tac)
+    rw [hd, List.map_cons, forM_cons']
+    unfold Spec.Disputes.checkCulprit
+    have ht : (culprit k).target.toList = hashList k.target := rfl
+    have hkk : (culprit k).key.toList = hashList k.key := rfl
+    have hs : (culprit k).signature.toList = (ablob k.signature).toList := rfl
+    rw [ht, hkk, hs]
+    step with contains_sortedSet post.bad hpost.2.1 k.target as ⟨b, hb⟩
+    have hb' : b = (disputesState post).bad.contains (hashList k.target) := hb
+    rw [← hb']
+    by_cases hbt : b = true
+    · simp only [hbt, not_true_eq_false, ↓reduceIte]
+      step with is_offence_key_spec active_ed previous_ed slot psi hψ k.key as ⟨b1, hb1⟩
+      rw [← hb1]
+      by_cases hb1t : b1 = true
+      · simp only [hb1t, not_true_eq_false, ↓reduceIte]
+        step as ⟨s, hs⟩
+        step with guarantee_message_spec k.target as ⟨m, hm, hml⟩
+        step as ⟨s2, hs2⟩
+        have hm64 : (alloc.vec.Vec.deref m).length + 64 ≤ Usize.max := by
+          simp [alloc.vec.Vec.deref]; scalar_tac
+        step with hE s (alloc.vec.Vec.deref m) s2 hm64 as ⟨b2, hb2⟩
+        rw [hs, sbytes_to_slice, sbytes_deref, hm, hs2, sbytes_to_slice64] at hb2
+        rw [← hb2]
+        by_cases hv : b2 = true
+        · simp only [hv, not_true_eq_false, ↓reduceIte]
+          step as ⟨i2, hi2⟩
+          step with check_culprits_loop_spec einst c hE slot active_ed previous_ed psi post hψ hpost cs i2
+            (by scalar_tac) as ⟨r, hr⟩
+          rw [hr, hi2]; rfl
+        · simp only [hv, Bool.false_eq_true, not_false_eq_true, ↓reduceIte, WP.spec_ok]; rfl
+      · simp only [hb1t, Bool.false_eq_true, not_false_eq_true, ↓reduceIte]
+        step with offence_key_error_spec psi hψ k.key DisputesError.BadGuarantorKey as ⟨de, hde⟩
+        simp only [disputesUnit, hde]; rfl
+    · simp only [hbt, Bool.false_eq_true, not_false_eq_true, ↓reduceIte, WP.spec_ok]; rfl
+  · rename_i hge
+    have : cs.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp only [this, List.map_nil, forM_nil', WP.spec_ok]; rfl
+termination_by cs.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem fault_cond (bad good valid : Bool) :
+    ((bad == !good) && ((!good) == valid)) = (decide (bad = (!good)) && decide ((!good) = valid)) := by
+  cases bad <;> cases good <;> cases valid <;> rfl
+
+/-- The faults from index `i`, each by `Spec.Disputes.checkFault`. -/
+theorem check_faults_loop_spec {E : Type} (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto)
+    (hE : EdVerifyRefines einst.ed_verify c) (slot : U32)
+    (active_ed previous_ed : Slice (Std.Array U8 32#usize)) (psi post : DisputesState)
+    (hψ : StateInv psi) (hpost : StateInv post) (fs : Slice jam_codec.Fault) (i : Usize)
+    (hi : i.val ≤ fs.length) :
+    check_faults_loop einst active_ed previous_ed psi post fs i ⦃ r => disputesUnit r =
+      ((fs.val.drop i.val).map fault).forM
+        (Spec.Disputes.checkFault c (JAM.offenceKeys (disputesInput slot active_ed previous_ed)
+          (disputesState psi)) (disputesState psi) (disputesState post)) ⦄ := by
+  unfold check_faults_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨k, hk⟩
+    have hd : fs.val.drop i.val = k :: fs.val.drop (i.val + 1) := by
+      rw [hk]; exact List.drop_eq_getElem_cons (by scalar_tac)
+    rw [hd, List.map_cons, forM_cons']
+    unfold Spec.Disputes.checkFault
+    have ht : (fault k).target.toList = hashList k.target := rfl
+    have hkk : (fault k).key.toList = hashList k.key := rfl
+    have hs : (fault k).signature.toList = (ablob k.signature).toList := rfl
+    have hval : (fault k).valid = k.valid := rfl
+    rw [ht, hkk, hs, hval]
+    step with contains_sortedSet post.bad hpost.2.1 k.target as ⟨ib, hib⟩
+    step with contains_sortedSet post.good hpost.1 k.target as ⟨b, hb⟩
+    have hib' : ib = (disputesState post).bad.contains (hashList k.target) := hib
+    have hb' : b = (disputesState post).good.contains (hashList k.target) := hb
+    rw [← hib', ← hb', fault_cond]
+    by_cases h1 : ib = !b
+    · have c1 : ((ib = true) = ¬b = true) := by cases ib <;> cases b <;> simp at h1 ⊢
+      rw [if_pos c1]
+      by_cases h2 : (!b) = k.valid
+      · have c2 : ((¬b = true) = (k.valid = true)) := by
+          cases b <;> cases hv : k.valid <;> simp [hv] at h2 ⊢
+        rw [if_pos c2]
+        simp only [h1, h2, decide_true, Bool.and_self, not_true_eq_false, ↓reduceIte]
+        step with is_offence_key_spec active_ed previous_ed slot psi hψ k.key as ⟨b1, hb1⟩
+        rw [← hb1]
+        by_cases hb1t : b1 = true
+        · simp only [hb1t, not_true_eq_false, ↓reduceIte]
+          step as ⟨s, hs⟩
+          step with vote_message_spec k.valid k.target as ⟨m, hm, hml⟩
+          step as ⟨s2, hs2⟩
+          have hm64 : (alloc.vec.Vec.deref m).length + 64 ≤ Usize.max := by
+            simp [alloc.vec.Vec.deref]; scalar_tac
+          step with hE s (alloc.vec.Vec.deref m) s2 hm64 as ⟨b2, hb2⟩
+          rw [hs, sbytes_to_slice, sbytes_deref, hm, hs2, sbytes_to_slice64] at hb2
+          rw [← hb2]
+          by_cases hv : b2 = true
+          · simp only [hv, not_true_eq_false, ↓reduceIte]
+            step as ⟨i2, hi2⟩
+            step with check_faults_loop_spec einst c hE slot active_ed previous_ed psi post hψ hpost fs i2
+              (by scalar_tac) as ⟨r, hr⟩
+            rw [hr, hi2]; rfl
+          · simp only [hv, Bool.false_eq_true, not_false_eq_true, ↓reduceIte, WP.spec_ok]; rfl
+        · simp only [hb1t, Bool.false_eq_true, not_false_eq_true, ↓reduceIte]
+          step with offence_key_error_spec psi hψ k.key DisputesError.BadAuditorKey as ⟨de, hde⟩
+          simp only [disputesUnit, hde]; rfl
+      · have c2 : ¬ ((¬b = true) = (k.valid = true)) := by
+          intro h; apply h2; cases b <;> cases hv : k.valid <;> simp [hv] at h ⊢
+        rw [if_neg c2]
+        simp only [h2, decide_false, Bool.and_false, Bool.false_eq_true, not_false_eq_true, ↓reduceIte,
+          WP.spec_ok]; rfl
+    · have c1 : ¬ ((ib = true) = ¬b = true) := by
+        intro h; apply h1; cases ib <;> cases b <;> simp at h ⊢
+      rw [if_neg c1]
+      simp only [h1, decide_false, Bool.false_and, Bool.false_eq_true, not_false_eq_true, ↓reduceIte,
+        WP.spec_ok]; rfl
+  · rename_i hge
+    have : fs.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp only [this, List.map_nil, forM_nil', WP.spec_ok]; rfl
+termination_by fs.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem has_fault_loop_spec (fs : Slice jam_codec.Fault) (r : Std.Array U8 32#usize) (i : Usize)
+    (hi : i.val ≤ fs.length) :
+    has_fault_loop fs r i ⦃ b =>
+      b = ((fs.val.drop i.val).map fault).any (fun y => y.target.toList == hashList r) ⦄ := by
+  unfold has_fault_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨f, hf⟩
+    have hd : fs.val.drop i.val = f :: fs.val.drop (i.val + 1) := by
+      rw [hf]; exact List.drop_eq_getElem_cons (by scalar_tac)
+    rw [hd, List.map_cons, List.any_cons]
+    have ht : (fault f).target.toList = hashList f.target := rfl
+    rw [ht]
+    step as ⟨b, hb⟩
+    rw [← hb]
+    by_cases hbt : b = true
+    · simp only [hbt, ↓reduceIte, Bool.true_or, WP.spec_ok]
+    · simp only [hbt, Bool.false_eq_true, ↓reduceIte, Bool.false_or]
+      step as ⟨i2, hi2⟩
+      step with has_fault_loop_spec fs r i2 (by scalar_tac) as ⟨r2, hr2⟩
+      rw [hr2, hi2]
+  · rename_i hge
+    have : fs.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this]
+termination_by fs.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem enough_faults_loop_spec (v : Slice (Std.Array U8 32#usize × Outcome)) (fs : Slice jam_codec.Fault)
+    (i : Usize) (hi : i.val ≤ v.length) :
+    enough_faults_loop v fs i ⦃ b => b = !((v.val.drop i.val).map verdictEntry).any
+      (fun p => p.2 == .good && !(fs.val.map fault).any (·.target.toList == p.1)) ⦄ := by
+  unfold enough_faults_loop
+  dsimp only
+  split
+  · rename_i hlt
+    have hlt' : i.val < v.val.length := by scalar_tac
+    rw [index_usize_eq v i hlt']
+    simp only [bind_tc_ok, bind_ok]
+    have hd : v.val.drop i.val = v.val[i.val] :: v.val.drop (i.val + 1) :=
+      List.drop_eq_getElem_cons hlt'
+    rw [hd]
+    generalize v.val[i.val] = p
+    obtain ⟨a, o⟩ := p
+    simp only [List.map_cons, List.any_cons, verdictEntry]
+    step with same_outcome_spec o Outcome.Good as ⟨b, hb⟩
+    by_cases hbt : b = true
+    · have ho : o = Outcome.Good := hb.mp hbt
+      subst ho
+      simp only [hbt, ↓reduceIte]
+      step with has_fault_loop_spec fs a 0#usize (by simp) as ⟨b1, hb1⟩
+      simp only [List.drop_zero] at hb1
+      rw [← hb1]
+      by_cases h1 : b1 = true
+      · simp only [h1, ↓reduceIte, outcome]
+        step as ⟨i2, hi2⟩
+        step with enough_faults_loop_spec v fs i2 (by scalar_tac) as ⟨r, hr⟩
+        rw [hr, hi2]; simp
+      · simp only [h1, Bool.false_eq_true, ↓reduceIte, WP.spec_ok, outcome]
+        rfl
+    · have ho : o ≠ Outcome.Good := fun h => hbt (hb.mpr h)
+      simp only [hbt, Bool.false_eq_true, ↓reduceIte]
+      step as ⟨i2, hi2⟩
+      step with enough_faults_loop_spec v fs i2 (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hi2]
+      have : (outcome o == JAM.Outcome.good) = false := by
+        cases o
+        · exact absurd rfl ho
+        · rfl
+        · rfl
+      simp [this]
+  · rename_i hge
+    have : v.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this]
+termination_by v.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem negative_loop_spec (v : Slice (Std.Array U8 32#usize × Outcome)) (h : Std.Array U8 32#usize)
+    (i : Usize) (hi : i.val ≤ v.length) :
+    negative_loop v h i ⦃ b =>
+      b = Spec.Disputes.negative ((v.val.drop i.val).map verdictEntry) (hashList h) ⦄ := by
+  unfold negative_loop
+  dsimp only
+  split
+  · rename_i hlt
+    have hlt' : i.val < v.val.length := by scalar_tac
+    rw [index_usize_eq v i hlt']
+    simp only [bind_tc_ok, bind_ok]
+    have hd : v.val.drop i.val = v.val[i.val] :: v.val.drop (i.val + 1) :=
+      List.drop_eq_getElem_cons hlt'
+    rw [hd]
+    generalize v.val[i.val] = p
+    obtain ⟨a, o⟩ := p
+    simp only [List.map_cons, Spec.Disputes.negative, List.any_cons, verdictEntry]
+    step as ⟨b, hb⟩
+    rw [← hb]
+    have hrest : ∀ r, (r = (List.map verdictEntry (List.drop (i.val + 1) v.val)).any
+        (fun x => x.1 == hashList h && (x.2 == JAM.Outcome.bad || x.2 == JAM.Outcome.wonky))) →
+        r = Spec.Disputes.negative (List.map verdictEntry (List.drop (i.val + 1) v.val)) (hashList h) :=
+      fun r hr => hr
+    by_cases hbt : b = true
+    · simp only [hbt, ↓reduceIte, Bool.true_and]
+      step with same_outcome_spec o Outcome.Bad as ⟨b1, hb1⟩
+      by_cases h1 : b1 = true
+      · have : o = Outcome.Bad := hb1.mp h1
+        subst this
+        simp only [h1, ↓reduceIte, WP.spec_ok, outcome]; rfl
+      · simp only [h1, Bool.false_eq_true, ↓reduceIte]
+        step with same_outcome_spec o Outcome.Wonky as ⟨b2, hb2⟩
+        by_cases h2 : b2 = true
+        · have : o = Outcome.Wonky := hb2.mp h2
+          subst this
+          simp only [h2, ↓reduceIte, WP.spec_ok, outcome]; rfl
+        · simp only [h2, Bool.false_eq_true, ↓reduceIte]
+          step as ⟨i2, hi2⟩
+          step with negative_loop_spec v h i2 (by scalar_tac) as ⟨r, hr⟩
+          rw [hr, hi2]
+          have : (outcome o == JAM.Outcome.bad || outcome o == JAM.Outcome.wonky) = false := by
+            cases o
+            · rfl
+            · exact absurd (hb1.mpr rfl) h1
+            · exact absurd (hb2.mpr rfl) h2
+          simp only [this, Bool.false_or]; rfl
+    · simp only [hbt, Bool.false_eq_true, ↓reduceIte, Bool.false_and, Bool.false_or]
+      step as ⟨i2, hi2⟩
+      step with negative_loop_spec v h i2 (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hi2]; rfl
+  · rename_i hge
+    have : v.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Disputes.negative]
+termination_by v.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
 end Refines.JamDisputes
