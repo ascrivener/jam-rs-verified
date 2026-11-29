@@ -481,4 +481,33 @@ inductive exec_mem.MemOp where
 | Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
 | Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
 
+/-- [jam_pvm::psi_h::HostStatus]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 13:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive psi_h.HostStatus where
+| Cont : psi_h.HostStatus
+| Panic : psi_h.HostStatus
+| Oog : psi_h.HostStatus
+
+/-- Trait declaration: [jam_pvm::psi_h::Host]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 23:0-27:1
+    Visibility: public -/
+structure psi_h.Host (Self : Type _) where
+  call : Self → Std.U64 → Std.U64 → Array Std.U64 13#usize →
+    memory.Memory → Result ((psi_h.HostStatus × Std.U64) × Self × (Array
+    Std.U64 13#usize) × memory.Memory)
+
+/-- [jam_pvm::psi_h::NullHost]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 103:0-103:20
+    Visibility: public -/
+@[reducible]
+def psi_h.NullHost := Unit
+
+/-- [jam_pvm::psi_h::PanicHost]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 112:0-112:21
+    Visibility: public -/
+@[reducible]
+def psi_h.PanicHost := Unit
+
 end jam_pvm
