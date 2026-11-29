@@ -449,4 +449,45 @@ theorem chargeTemplateOK_aligned (L : RecompilerCore.Layout) (i cost : Nat) (hco
     exact ⟨n, hn0, hseg, h1, h2⟩
 
 
+/-! ## Facts about the stub blob for the memory slow path (group 2b) -/
+
+/-- **The stub blob is the stub group's stubs followed by the memory slow path.** -/
+theorem stubs_split (L : RecompilerCore.Layout) :
+    ∃ w, templates.mem.emit_slow (nearOf L) = ok w ∧
+      arm64Backend.stubs L = wfBytes stubsWf ++ bytesOf w := by
+  obtain ⟨n, hn, hnb⟩ := Refines.JamRecompArm64.mem_slow_len_ok
+  obtain ⟨w, hw, hwl⟩ := Refines.JamRecompArm64.spec_eq_ok
+    (Refines.JamRecompArm64.mem_slow_emit_len (nearOf L) n hn)
+  obtain ⟨h0, hv⟩ := Misc.emit_stubs_eq (nearOf L)
+  obtain ⟨r, hr, hrv⟩ := emit_stubs_loop_eq (alloc.vec.Vec.from Misc.stubsList h0) w 0#usize
+    (by have h39 : (alloc.vec.Vec.from Misc.stubsList h0).length = 39 := rfl
+        have hwl' : w.length = n.val := hwl
+        simp only [Refines.JamRecompArm64.maxLen] at hnb
+        rw [h39, hwl']; scalar_tac)
+  have he : templates.emit_stubs (nearOf L) = ok r := by
+    simp [templates.emit_stubs, hv, hw, hr]
+  refine ⟨w, hw, ?_⟩
+  simp only [arm64Backend, he, okOr_ok]
+  rw [← bytesOf_eq (alloc.vec.Vec.from Misc.stubsList h0) stubsWf stubsWf_val]
+  simp only [bytesOf, hrv, List.flatMap_append]
+  rfl
+
+theorem stubsWf_bytes_length : (wfBytes stubsWf).length = 156 := by
+  rw [wfBytes_length, stubsWf_length]
+
+theorem stubsConst_eq : stubsConst = ⟨64#u64, 76#u64, 156#u64, 0#u64⟩ := by
+  simp only [stubsConst, stub_offsets_dispatch, okOr_ok]
+
+/-- The memory slow path's branch side conditions (2b's `emit_slow_link`), for the real offsets:
+    the panic stub is within `B.cond` range of slow-path byte 216, the exit stub within `B` range
+    of byte 232. -/
+theorem stub_offsets_slow_ranges (s : module.StubOffsets) (hs : templates.stub_offsets = ok s) :
+    ((s.panic.bv - (s.mem_slow.bv + 216#64)).toNat % 4 = 0 ∧
+      ((s.panic.bv - (s.mem_slow.bv + 216#64)).toNat + 2 ^ 20) % 2 ^ 64 < 2 ^ 21) ∧
+    ((s.exit.bv - (s.mem_slow.bv + 232#64)).toNat % 4 = 0 ∧
+      ((s.exit.bv - (s.mem_slow.bv + 232#64)).toNat + 2 ^ 27) % 2 ^ 64 < 2 ^ 28) := by
+  rw [stub_offsets_dispatch] at hs
+  obtain rfl := Result.ok_injective hs
+  decide
+
 end Recomp.Arm64.MiscRust
