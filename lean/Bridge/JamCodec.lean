@@ -2,6 +2,7 @@ import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
 import JAM.Disputes
+import JAM.Block
 import Spec.Sets
 
 /-! # The Rust codec's types read as jam-lean's
@@ -142,6 +143,25 @@ def assurance (a : jam_codec.Assurance) : JAM.Assurance where
 def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
   guarantee := guarantee a.guarantee
   time := a.time.val
+
+/-- A Safrole ticket $(y, e)$: the identifier's octets and the entry index. -/
+def ticket (t : jam_codec.Ticket) : JAM.Ticket where
+  id := ablob t.id
+  attempt := t.attempt.val
+
+/-- A tickets-extrinsic entry: the entry index and the ring proof's octets. -/
+def ticketProof (p : jam_codec.TicketProof) : JAM.TicketProof where
+  attempt := p.attempt.val
+  proof := ablob p.proof
+
+/-- One validator's keys in the epoch marker: (Bandersnatch, Ed25519). -/
+def epochKeys (k : jam_codec.EpochKeys) : JAM.Hash × JAM.Hash := (ablob k.bandersnatch, ablob k.ed25519)
+
+/-- The epoch marker $\mathbf{H}_E$, field by field. -/
+def epochMark (m : jam_codec.EpochMark) : JAM.EpochMark where
+  entropy := ablob m.entropy
+  ticketsEntropy := ablob m.tickets_entropy
+  validators := m.validators.val.map epochKeys
 
 /-! ## The bridges lose nothing
 
@@ -332,5 +352,34 @@ theorem availAssignment_injective_of_sorted {a b : jam_codec.AvailAssignment}
   simp only at ha hb
   obtain ⟨h1, h2⟩ := e
   rw [guarantee_injective_of_sorted ha hb h1, scalar_val_injective h2]
+
+/-- `ticket` is injective. -/
+theorem ticket_injective : Function.Injective ticket := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [ticket, JAM.Ticket.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [ablob_injective h1, scalar_val_injective h2]
+
+/-- `ticketProof` is injective. -/
+theorem ticketProof_injective : Function.Injective ticketProof := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [ticketProof, JAM.TicketProof.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2]
+
+/-- `epochKeys` is injective. -/
+theorem epochKeys_injective : Function.Injective epochKeys := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [epochKeys, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [ablob_injective h1, ablob_injective h2]
+
+/-- `epochMark` is injective. -/
+theorem epochMark_injective : Function.Injective epochMark := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [epochMark, JAM.EpochMark.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, ablob_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr epochKeys_injective h3)]
 
 end Bridge
