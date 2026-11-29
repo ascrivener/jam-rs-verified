@@ -182,5 +182,5 @@ above). The capacity bounds the reads need come from the gas charge and `h64`.
 - Each case compares the exit reason, gas, registers, and the privileges, staging keys and queue
   afterwards.
 - Each case rebuilds memory pages in the generated Lean, and `designate`'s keys are at least 2016
-  octets. So CI runs 125 cases (the nightly full run 5000). The keys are zero except 4 octets each,
+  octets. So CI runs 125 cases (the nightly full run 1250). The keys are zero except 4 octets each,
   and are placed in a quarter of `designate`'s cases.
