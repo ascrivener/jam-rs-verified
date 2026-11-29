@@ -1,6 +1,6 @@
 # Binary-friendly Rust: rules for new code
 
-**Status:** adopted: cheap rules (Adam, 2026-11-29); costly rules deferred to the binary-proof spike.
+**Status:** adopted: cheap rules (Adam, 2026-11-29); after the binary-proof spike (Adam, 2026-11-29): the no-vectorise flags replace "NEON off", `#[inline(never)]` on proved functions is mandatory, `no_std` stays deferred.
 It is a doc only and changes no theorem.
 
 **Goal** (Adam, recorded in #82, `docs/HANDOFF.md`): prove the block-import binary itself. The plan
@@ -18,7 +18,7 @@ since it is the same discipline.
 | Rule | Cost |
 |---|---|
 | No SIMD, no `core::arch`, no `#[target_feature]`, no inline `asm!`. | cheap |
-| Build with NEON and other optional features off (`-C target-feature=-neon,-fp-armv8` where the target allows it, or a soft-float target such as `aarch64-unknown-none-softfloat`), so LLVM cannot auto-vectorise and LNSym only needs the integer subset. | costly (deferred): slower hashing and bulk copies, and some std targets assume FP |
+| **Adopted (Adam, 2026-11-29):** build the proof profile with `-C no-vectorize-loops -C no-vectorize-slp`, so LLVM does not auto-vectorise and emits no NEON data processing (measured: about 100 NEON data-processing instructions down to 2 `movi`; only 128-bit loads/stores for block copies remain, which LNSym models). `-C target-feature=-neon` is not an option: it is an ABI error on `aarch64-unknown-linux-gnu` (docs/spike-binary.md §4). | cheap |
 | No floating point in consensus code (none is needed; GP is integer-only). | cheap |
 | Integer widths fixed and explicit (`u8`…`u64`, `u128` only where GP needs it, and for 64×64→128-bit limb products in field arithmetic (Adam, 2026-11-29: on ARM64 these are single `mul`/`umulh` instructions)); `usize` only for indices. | cheap |
 
@@ -53,7 +53,7 @@ since it is the same discipline.
 | A dedicated profile for the proved binary: `opt-level = 2` (or `"s"`), `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `overflow-checks = true`, `debug-assertions = false`, `incremental = false`. One profile, pinned, so the proof target is fixed. | cheap |
 | Pin rustc (already pinned for Aeneas in `tools/aeneas-pin`) and record the exact flags in one file; the binary proof is per (rustc, flags) pair. | cheap |
 | Static linking; no dynamic loading. | cheap on Linux (`-C target-feature=+crt-static` or a musl target); costly elsewhere |
-| Mark small helpers `#[inline(never)]` where a per-function proof boundary is wanted, and keep `#[inline]` for tiny leaf functions only. | cheap |
+| **Mandatory (Adam, 2026-11-29):** every proved function is `#[inline(never)]`, so it stays a symbol of its own in the LTO-linked binary and is a proof boundary (without it rustc inlines small functions into callers, docs/spike-binary.md §1). Applies to new code; existing crates are retrofitted in a later sweep. | cheap |
 | Emit a symbol map and keep symbols (`strip = false` for the proof build) so functions in the binary map to Aeneas functions by name. | cheap |
 | `opt-level = 0` would give the simplest code but is too slow for block import; opt-level 1–2 is the target. | — |
 
