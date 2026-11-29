@@ -136,17 +136,18 @@ theorem memRel_frame {L : Layout} {s s' : ArmState} {μ : PVM.Memory} (h : Frame
   ⟨fun a ha => (readByte_frame h _).trans (hm.1 a ha),
     fun k hk => (readByte_frame h _).trans (hm.2 k hk)⟩
 
-/-- `Fixed` survives a frame that keeps the three base registers. -/
+/-- `Fixed` survives a frame that keeps the base registers and the exit register (X20–X24). -/
 theorem fixed_frame {L : Layout} {s s' : ArmState} (h : Frame s s')
-    (hb : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 23 → read_gpr 64 r s' = read_gpr 64 r s)
+    (hb : ∀ r : BitVec 5, 20 ≤ r.toNat → r.toNat ≤ 24 → read_gpr 64 r s' = read_gpr 64 r s)
     (hf : Fixed target L s) : Fixed target L s' := by
-  obtain ⟨hc, hd, h1, h2, h3, h4, hcfg⟩ := hf
+  obtain ⟨hc, hd, h1, h2, h3, h4, h5, hcfg⟩ := hf
   refine ⟨CodeAt.of_frame h hc, fun k hk => (readWord_frame h _).trans (hd k hk), ?_, ?_, ?_, ?_,
-    ?_⟩
+    ?_, ?_⟩
   · exact (hb memBaseReg (by decide) (by decide)).trans h1
   · exact (hb permBaseReg (by decide) (by decide)).trans h2
   · exact (hb djumpBaseReg (by decide) (by decide)).trans h3
   · exact (hb ctxBaseReg (by decide) (by decide)).trans h4
+  · exact (hb exitReg (by decide) (by decide)).trans h5
   · show read_err s' = _; exact h.2.2.trans hcfg
 
 theorem alu_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c : Ctx}
@@ -162,7 +163,7 @@ theorem alu_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat} {c :
   obtain ⟨hfix, hpc, hgas, hregs, hmem⟩ := hat
   obtain ⟨_, _, _, hzeta, hcont, _⟩ := hctx
   have hpc' : read_pc s = L.entryL i := hpc
-  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2
+  have herr : read_err s = StateError.None := hfix.2.2.2.2.2.2.2
   obtain ⟨S, p1, r1, k1⟩ := hbody s _ hasm hpc' herr hregs
   refine ⟨body.length, List.length_pos_iff.mpr hne, ⟨fun k hk => ?_, fun k hk a ha => ?_⟩, ?_⟩
   · show read_pc _ ≠ _

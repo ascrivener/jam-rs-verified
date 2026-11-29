@@ -18,6 +18,7 @@ The `Isa` and `Target` instances that every ARM64 template group (2a–2d) prove
 | X21 | T, the page-table base (`permBaseReg`) |
 | X22 | the djump table base (`djumpBaseReg`) |
 | X23 | the context block base (`ctxBaseReg`) |
+| X24 | the return address `exitAddr` (`exitReg`, set by the trampoline) |
 | X30 | link register for `BL` to shared stubs |
 | X18, X29, SP (31) | never used |
 
@@ -44,6 +45,7 @@ def memBaseReg : BitVec 5 := X 20
 def permBaseReg : BitVec 5 := X 21
 def djumpBaseReg : BitVec 5 := X 22
 def ctxBaseReg : BitVec 5 := X 23
+def exitReg : BitVec 5 := X 24
 def scratch0 : BitVec 5 := X 13
 def scratch1 : BitVec 5 := X 14
 def scratch2 : BitVec 5 := X 15
@@ -84,6 +86,7 @@ abbrev target : Target where
   permBaseReg := permBaseReg
   djumpBaseReg := djumpBaseReg
   ctxBaseReg := ctxBaseReg
+  exitReg := exitReg
   Cfg s := read_err s = StateError.None
 
 /-! ## Well-formedness (H4) -/
@@ -105,11 +108,11 @@ theorem regMap_ne_of_ge {k : Fin 13} {r : BitVec 5} (h : 13 ≤ r.toNat) : regMa
   intro e; have := regMap_lt k; rw [e] at this; omega
 
 theorem wellFormed : target.WellFormed := by
-  refine ⟨regMap_injective, fun k => ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨regMap_injective, fun k => ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
     | exact regMap_ne_of_ge (by decide)
     | exact fun h => absurd (congrArg BitVec.toNat h)
-        (by simp [target, isa, gasReg, memBaseReg, permBaseReg, djumpBaseReg, ctxBaseReg, X])
+        (by simp [target, isa, gasReg, memBaseReg, permBaseReg, djumpBaseReg, ctxBaseReg, exitReg, X])
 
 /-! ## Template obligations at assembly level
 
