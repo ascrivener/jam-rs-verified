@@ -779,7 +779,7 @@ def templates.stub_offsets : Result module.StubOffsets := do
   ok { s with mem_slow := i2 }
 
 /-- [jam_recomp_arm64::compile::stubs_only]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 50:0-55:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 50:0-61:1
     Visibility: public -/
 def compile.stubs_only : Result module.Module := do
   let xs ← templates.emit_stubs true
@@ -898,7 +898,7 @@ def templates.len
   | _ => templates.misc.len ins near
 
 /-- [jam_recomp_arm64::compile::layout]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 80:4-97:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 86:4-103:5
     Visibility: public -/
 @[rust_loop]
 def compile.layout_loop0
@@ -941,7 +941,7 @@ def compile.layout_loop0
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::layout]: loop 1:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 99:4-107:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 105:4-113:5
     Visibility: public -/
 @[rust_loop]
 def compile.layout_loop1
@@ -972,7 +972,7 @@ def compile.layout_loop1
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::layout]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 72:0-109:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 78:0-119:1
     Visibility: public -/
 def compile.layout
   (prog : jam_pvm.program.Program) (near : Bool) : Result compile.Layout := do
@@ -992,7 +992,7 @@ def compile.layout
   ok { entry_l, entry_c, size := off2 }
 
 /-- [jam_recomp_arm64::compile::entry]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 112:0-122:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 122:0-132:1
     Visibility: public -/
 def compile.entry
   (lay : compile.Layout) (ch : Bool) (j : Std.Usize) (panic1 : Std.U64) :
@@ -1011,7 +1011,7 @@ def compile.entry
   else ok panic1
 
 /-- [jam_recomp_arm64::compile::resolve]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 139:0-150:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 149:0-160:1
     Visibility: public -/
 def compile.resolve
   (prog : jam_pvm.program.Program) (i : Std.Usize) (ins : jam_pvm.instr.Instr)
@@ -1080,7 +1080,7 @@ def compile.resolve
   | jam_pvm.instr.Instr.ThreeReg _ _ _ _ => ok none
 
 /-- [jam_recomp_arm64::compile::static_target]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 127:0-135:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 137:0-145:1
     Visibility: public -/
 def compile.static_target
   (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
@@ -1100,23 +1100,65 @@ def compile.static_target
     | jam_pvm.exec.Status.Fault _ => ok panic1
     | jam_pvm.exec.Status.Host _ => ok panic1
 
-/-- [jam_recomp_arm64::templates::misc::emit_charge]:
-    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 26:0-30:1
+/-- [jam_recomp_arm64::compile::instr_ctx]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 163:0-183:1
     Visibility: public -/
-def templates.misc.emit_charge
-  (_cost : Std.U64) (_cx : module.EmitCtx) :
-  Result (alloc.vec.Vec encode.Inst)
+def compile.instr_ctx
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
+  (ins : jam_pvm.instr.Instr) (near : Bool) (stubs : module.StubOffsets) :
+  Result module.EmitCtx
   := do
-  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+  let i1 ← Slice.index_usize prog.code i
+  let term ← jam_pvm.terminator.is_terminator i1
+  let nx ← jam_pvm.control.next prog i
+  let i2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+      lay.entry_l i
+  let i3 ← compile.entry lay (¬ term) nx stubs.panic
+  let i4 ← compile.static_target prog lay i ins stubs.panic
+  let i5 ← lift (UScalar.cast .U32 i)
+  let i6 := Slice.len prog.jump_table
+  let i7 ← lift (UScalar.cast .U64 i6)
+  ok
+    {
+      «at» := i2,
+      cont := i3,
+      target := i4,
+      i := i5,
+      term,
+      near,
+      stubs,
+      djump_len := i7
+    }
 
-/-- [jam_recomp_arm64::templates::emit_charge]:
-    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 62:0-64:1
+/-- [jam_recomp_arm64::compile::charge_ctx]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 188:0-205:1
     Visibility: public -/
-def templates.emit_charge
-  (cost : Std.U64) (cx : module.EmitCtx) :
-  Result (alloc.vec.Vec encode.Inst)
+def compile.charge_ctx
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (j : Std.Usize)
+  (near : Bool) (stubs : module.StubOffsets) :
+  Result module.EmitCtx
   := do
-  templates.misc.emit_charge cost cx
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+      lay.entry_c j
+  let i1 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
+      lay.entry_l j
+  let i2 ← lift (UScalar.cast .U32 j)
+  let i3 := Slice.len prog.jump_table
+  let i4 ← lift (UScalar.cast .U64 i3)
+  ok
+    {
+      «at» := i,
+      cont := i1,
+      target := 0#u64,
+      i := i2,
+      term := false,
+      near,
+      stubs,
+      djump_len := i4
+    }
 
 /-- [jam_recomp_arm64::templates::misc::emit]:
     Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 14:0-18:1
@@ -1168,121 +1210,110 @@ def templates.emit
   | 2#uscalar => templates.control.emit ins cx
   | _ => templates.misc.emit ins cx
 
+/-- [jam_recomp_arm64::compile::template_at]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 208:0-225:1
+    Visibility: public -/
+def compile.template_at
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (i : Std.Usize)
+  (near : Bool) (stubs : module.StubOffsets) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let b ← jam_pvm.blob.v_inst prog.code prog.mask i
+  if b
+  then
+    let o ← jam_pvm.decode.decode prog.code prog.mask i
+    match o with
+    | none => ok (alloc.vec.Vec.new encode.Inst)
+    | some ins =>
+      let cx ← compile.instr_ctx prog lay i ins near stubs
+      templates.emit ins cx
+  else ok (alloc.vec.Vec.new encode.Inst)
+
+/-- [jam_recomp_arm64::templates::misc::emit_charge]:
+    Source: 'crates/jam-recomp-arm64/src/templates/misc.rs', lines 26:0-30:1
+    Visibility: public -/
+def templates.misc.emit_charge
+  (_cost : Std.U64) (_cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  alloc.vec.Vec.push (alloc.vec.Vec.new encode.Inst) encode.Inst.Nop
+
+/-- [jam_recomp_arm64::templates::emit_charge]:
+    Source: 'crates/jam-recomp-arm64/src/templates/mod.rs', lines 62:0-64:1
+    Visibility: public -/
+def templates.emit_charge
+  (cost : Std.U64) (cx : module.EmitCtx) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  templates.misc.emit_charge cost cx
+
+/-- [jam_recomp_arm64::compile::charge_at]:
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 228:0-246:1
+    Visibility: public -/
+def compile.charge_at
+  (prog : jam_pvm.program.Program) (lay : compile.Layout) (j : Std.Usize)
+  (near : Bool) (stubs : module.StubOffsets) :
+  Result (alloc.vec.Vec encode.Inst)
+  := do
+  let b ← jam_pvm.blob.v_inst prog.code prog.mask j
+  if b
+  then
+    let o ← jam_pvm.decode.decode prog.code prog.mask j
+    match o with
+    | none => ok (alloc.vec.Vec.new encode.Inst)
+    | some _ =>
+      let cx ← compile.charge_ctx prog lay j near stubs
+      let i ← jam_pvm.control.block_start_of prog j
+      let cost ← jam_pvm.gas.block_cost prog i
+      templates.emit_charge cost cx
+  else ok (alloc.vec.Vec.new encode.Inst)
+
 /-- [jam_recomp_arm64::compile::emit_all]: loop 0:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 159:4-182:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 255:4-259:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop0
   (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
   (lay : compile.Layout) (near : Bool) (stubs : module.StubOffsets)
   (code : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  Result (compile.Layout × module.StubOffsets × (alloc.vec.Vec Std.U8))
+  Result (alloc.vec.Vec Std.U8)
   := do
   let i1 := Slice.len s
   if i < i1
   then
-    let b ← jam_pvm.blob.v_inst s s1 i
-    let (lay1, stubs1, code1) ←
-      if b
-      then
-        do
-        let o ← jam_pvm.decode.decode s s1 i
-        match o with
-        | none => ok (lay, stubs, code)
-        | some ins =>
-          let i2 ← Slice.index_usize s i
-          let term ← jam_pvm.terminator.is_terminator i2
-          let nx ←
-            jam_pvm.control.next { code := s, mask := s1, jump_table := s2 } i
-          let i3 ←
-            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
-              lay.entry_l i
-          let i4 ← compile.entry lay (¬ term) nx stubs.panic
-          let i5 ←
-            compile.static_target { code := s, mask := s1, jump_table := s2 }
-              lay i ins stubs.panic
-          let i6 ← lift (UScalar.cast .U32 i)
-          let i7 := Slice.len s2
-          let i8 ← lift (UScalar.cast .U64 i7)
-          let ts ←
-            templates.emit ins
-              {
-                «at» := i3,
-                cont := i4,
-                target := i5,
-                i := i6,
-                term,
-                near,
-                stubs,
-                djump_len := i8
-              }
-          let code2 ← compile.push_insts code ts
-          ok (lay, stubs, code2)
-      else ok (lay, stubs, code)
+    let ts ←
+      compile.template_at { code := s, mask := s1, jump_table := s2 } lay i
+        near stubs
+    let code1 ← compile.push_insts code ts
     let i2 ← i + 1#usize
-    compile.emit_all_loop0 s s1 s2 lay1 near stubs1 code1 i2
-  else ok (lay, stubs, code)
+    compile.emit_all_loop0 s s1 s2 lay near stubs code1 i2
+  else ok code
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 1:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 184:4-208:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 261:4-265:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop1
   (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
   (lay : compile.Layout) (near : Bool) (stubs : module.StubOffsets)
   (code : alloc.vec.Vec Std.U8) (j : Std.Usize) :
-  Result (compile.Layout × (alloc.vec.Vec Std.U8))
+  Result (alloc.vec.Vec Std.U8)
   := do
   let i := Slice.len s
   if j < i
   then
-    let b ← jam_pvm.blob.v_inst s s1 j
-    let (lay1, code1) ←
-      if b
-      then
-        do
-        let o ← jam_pvm.decode.decode s s1 j
-        match o with
-        | none => ok (lay, code)
-        | some _ =>
-          let i1 ←
-            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
-              lay.entry_c j
-          let i2 ←
-            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64)
-              lay.entry_l j
-          let i3 ← lift (UScalar.cast .U32 j)
-          let i4 := Slice.len s2
-          let i5 ← lift (UScalar.cast .U64 i4)
-          let i6 ←
-            jam_pvm.control.block_start_of
-              { code := s, mask := s1, jump_table := s2 } j
-          let cost ←
-            jam_pvm.gas.block_cost { code := s, mask := s1, jump_table := s2 }
-              i6
-          let cs ←
-            templates.emit_charge cost
-              {
-                «at» := i1,
-                cont := i2,
-                target := 0#u64,
-                i := i3,
-                term := false,
-                near,
-                stubs,
-                djump_len := i5
-              }
-          let code2 ← compile.push_insts code cs
-          ok (lay, code2)
-      else ok (lay, code)
+    let cs ←
+      compile.charge_at { code := s, mask := s1, jump_table := s2 } lay j near
+        stubs
+    let code1 ← compile.push_insts code cs
     let j1 ← j + 1#usize
-    compile.emit_all_loop1 s s1 s2 lay1 near stubs code1 j1
-  else ok (lay, code)
+    compile.emit_all_loop1 s s1 s2 lay near stubs code1 j1
+  else ok code
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]: loop 2:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 211:4-219:5
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 268:4-276:5
     Visibility: public -/
 @[rust_loop]
 def compile.emit_all_loop2
@@ -1312,7 +1343,7 @@ def compile.emit_all_loop2
 partial_fixpoint
 
 /-- [jam_recomp_arm64::compile::emit_all]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 153:0-221:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 249:0-284:1
     Visibility: public -/
 def compile.emit_all
   (prog : jam_pvm.program.Program) (lay : compile.Layout) (near : Bool) :
@@ -1321,26 +1352,26 @@ def compile.emit_all
   let stubs ← templates.stub_offsets
   let xs ← templates.emit_stubs near
   let code ← compile.push_insts (alloc.vec.Vec.new Std.U8) xs
-  let (lay1, stubs1, code1) ←
+  let code1 ←
     compile.emit_all_loop0 prog.code prog.mask prog.jump_table lay near stubs
       code 0#usize
-  let (lay2, code2) ←
-    compile.emit_all_loop1 prog.code prog.mask prog.jump_table lay1 near stubs1
+  let code2 ←
+    compile.emit_all_loop1 prog.code prog.mask prog.jump_table lay near stubs
       code1 0#usize
-  let (stubs2, djump) ←
-    compile.emit_all_loop2 prog.code prog.mask prog.jump_table lay2 stubs1
+  let (stubs1, djump) ←
+    compile.emit_all_loop2 prog.code prog.mask prog.jump_table lay stubs
       (alloc.vec.Vec.new Std.U64) 0#usize
   ok
     {
       code := code2,
-      entry_l := lay2.entry_l,
-      entry_c := lay2.entry_c,
+      entry_l := lay.entry_l,
+      entry_c := lay.entry_c,
       djump,
-      stubs := stubs2
+      stubs := stubs1
     }
 
 /-- [jam_recomp_arm64::compile::compile]:
-    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 225:0-242:1
+    Source: 'crates/jam-recomp-arm64/src/compile.rs', lines 288:0-305:1
     Visibility: public -/
 def compile.compile (blob : Slice Std.U8) : Result module.Module := do
   let o ← jam_pvm.blob.parse blob
