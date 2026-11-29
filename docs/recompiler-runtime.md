@@ -427,14 +427,20 @@ line count.
 | Option | Trampoline | Change to proved code | Cost |
 |---|---|---|---|
 | (A) today's draft | about 25 instructions: save x19–x30, load X20–X23 from a bases array, `adr x24`, `br`, restore, `ret` | none | — |
-| **(B) the entry stub loads the bases** | **14 instructions**: 6 `stp` (x19–x30), `blr x1` (x0 = ctx, so x30 = exitAddr), 6 `ldp`, `ret` | The entry stub (2d, proved) starts with `mov x23, x0; mov x24, x30; ldp x20, x21, [x23, #8*19]; ldr x22, [x23, #8*21]`. The ctx block grows from 20 to 23 words, with the bases in words 19–21. ~~Step 1 (`Called`/entry-stub change)~~: dropped with 7.3(B).
+| **(B) the entry stub loads the bases** | **14 instructions**: 6 `stp` (x19–x30), `blr x1` (x0 = ctx, so x30 = exitAddr), 6 `ldp`, `ret` | The entry stub (2d, proved) starts with `mov x23, x0; mov x24, x30; ldp x20, x21, [x23, #8*19]; ldr x22, [x23, #8*21]`. The ctx block grows from 20 to 23 words, with the bases in words 19–21. `Called` loses `Fixed`'s register conjuncts. It gains: ctx words 19–21 = mem, perm and djump
+   bases; `gpr T.argReg = ctxBase`; `gpr T.retReg = exitAddr`. These are two new `Target` fields
+   (X0, X30 on ARM64; the toy target supplies them too). `ctxWords` goes from 20 to 23.
+   **The prologue goes at the end of the stub blob**, so the panic (64), exit (76) and mem_slow
+   (156) offsets do not move. The dispatcher (templates/mod.rs) appends
+   `mov x23,x0; mov x24,x30; ldr x20,[x23,#152]; ldr x21,[x23,#160]; ldr x22,[x23,#168]; b 0`,
+   and `stub_offsets.call = 4·(misc+slow length)`. misc.rs is unchanged. `call_ok` is reused as it
+   is, since after the prologue the old Fixed-including precondition holds. Re-prove only `stubsOK`'s
+   call part and the stub length and offset lemmas. `CTX_WORDS` in place.rs follows.
 2. Buffers in jam-recomp-rt (region `vec![0;2^32]`, page table, djump table, ctx `[u64;23]`), a
    `Mem` instance on them, and its `MemOK` theorem.
 3. `psi_h_native` and `psi_h_native_spec` over the buffers. The call is the trusted
    `NativeCall′`, an opaque function with its hypothesis.
-4. The trusted crate `crates/jam-recomp-native`: `ExecBuf`, the call cast and `trampoline.S` (the
-   ~25-instruction trampoline of §4: save x19–x30, load X20–X23 from a bases array,
-   `adr x24, 1f`, `br` to the entry stub, `1:` restore, `ret`), with
+4. The trusted crate `crates/jam-recomp-native`: `ExecBuf`, the call cast and `trampoline.S`, with
    exact line counts in the README trusted base. Then send the file paths and `NativeCall′` to the
    binary-spike child, session_01FAPLsZrN7AnWLzLK9r1vFc.
 5. Ψ_M: `psi_m_native_spec`.
