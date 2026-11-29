@@ -1,0 +1,320 @@
+import Generated.JamPreimages.Funs
+import Bridge.JamPreimages
+import Bridge.JamCodec
+import Bridge.Hash
+import Refines.JamAccount
+import Refines.JamCollections
+import Spec.Preimages
+
+/-! # Preimages (`crates/jam-preimages`): `preimages` refines jam-lean's `JAM.preimages`
+
+The proofs use jam-lean only through `lean/Spec/Preimages.lean` and jam-account's spec layer. -/
+
+open Aeneas Aeneas.Std Result
+
+namespace Refines.JamPreimages
+
+open jam_preimages Bridge Bridge.Account Bridge.JamCollections Refines.JamCollections
+
+/-- Aeneas octets as `UInt8`s. -/
+def u8l (l : List U8) : List UInt8 := l.map fun b => UInt8.ofNat b.val
+
+theorem u8_ofNat_lt (x y : U8) : UInt8.ofNat x.val < UInt8.ofNat y.val ↔ x.val < y.val := by
+  have hx : x.val < 256 := by scalar_tac
+  have hy : y.val < 256 := by scalar_tac
+  rw [UInt8.lt_iff_toNat_lt, UInt8.toNat_ofNat_of_lt' hx, UInt8.toNat_ofNat_of_lt' hy]
+
+theorem u8_ofNat_inj (x y : U8) : UInt8.ofNat x.val = UInt8.ofNat y.val ↔ x.val = y.val := by
+  have hx : x.val < 256 := by scalar_tac
+  have hy : y.val < 256 := by scalar_tac
+  constructor
+  · intro h
+    have := congrArg UInt8.toNat h
+    rwa [UInt8.toNat_ofNat_of_lt' hx, UInt8.toNat_ofNat_of_lt' hy] at this
+  · intro h; rw [h]
+
+theorem bytes_lt_loop_spec (a b : Slice U8) (i : Usize) (ha : i.val ≤ a.length) (hb : i.val ≤ b.length) :
+    bytes_lt_loop a b i ⦃ r => r = decide (u8l (a.val.drop i.val) < u8l (b.val.drop i.val)) ⦄ := by
+  unfold bytes_lt_loop
+  simp only
+  split
+  · rename_i hla
+    split
+    · rename_i hlb
+      have hla' : i.val < a.val.length := by scalar_tac
+      have hlb' : i.val < b.val.length := by scalar_tac
+      step as ⟨x, hx⟩
+      step as ⟨y, hy⟩
+      rw [List.drop_eq_getElem_cons hla', List.drop_eq_getElem_cons hlb', ← hx, ← hy]
+      simp only [u8l, List.map_cons]
+      split
+      · rename_i hxy
+        have : UInt8.ofNat x.val < UInt8.ofNat y.val := (u8_ofNat_lt x y).mpr (by scalar_tac)
+        simp only [WP.spec_ok]
+        exact (decide_eq_true (List.cons_lt_cons_iff.mpr (Or.inl this))).symm
+      · rename_i hxy
+        split
+        · rename_i hgt
+          simp only [WP.spec_ok]
+          refine (decide_eq_false ?_).symm
+          rw [List.cons_lt_cons_iff]
+          rintro (h | ⟨h, _⟩)
+          · have := (u8_ofNat_lt x y).mp h; scalar_tac
+          · have := (u8_ofNat_inj x y).mp h; scalar_tac
+        · rename_i hgt
+          have heq : x.val = y.val := by scalar_tac
+          step as ⟨i5, hi5⟩
+          step with bytes_lt_loop_spec a b i5 (by scalar_tac) (by scalar_tac) as ⟨r, hr⟩
+          rw [hr, hi5]
+          congr 1
+          apply propext
+          rw [List.cons_lt_cons_iff, (u8_ofNat_inj x y).mpr heq]
+          constructor
+          · intro h; exact Or.inr ⟨rfl, h⟩
+          · rintro (h | ⟨_, h⟩)
+            · have h' : UInt8.ofNat x.val < UInt8.ofNat y.val := by rwa [(u8_ofNat_inj x y).mpr heq]
+              exact absurd ((u8_ofNat_lt x y).mp h') (by omega)
+            · exact h
+    · rename_i hlb
+      have hbi : b.val.length = i.val := by scalar_tac
+      have hd : b.val.drop i.val = [] := List.drop_eq_nil_of_le (by omega)
+      simp only [WP.spec_ok, hd, u8l, List.map_nil]
+      have : ¬ (a.val.drop i.val).map (fun b => UInt8.ofNat b.val) < [] := List.not_lt_nil _
+      simp only [this, decide_false]
+      simp only [decide_eq_false_iff_not, not_lt]
+      scalar_tac
+  · rename_i hla
+    have hai : a.val.length = i.val := by scalar_tac
+    have hd : a.val.drop i.val = [] := List.drop_eq_nil_of_le (by omega)
+    simp only [WP.spec_ok, hd, u8l, List.map_nil]
+    by_cases hbi : i.val < b.val.length
+    · rw [List.drop_eq_getElem_cons hbi, List.map_cons]
+      have : ([] : List UInt8) < UInt8.ofNat (b.val[i.val]).val ::
+          (b.val.drop (i.val + 1)).map (fun b => UInt8.ofNat b.val) := List.nil_lt_cons _ _
+      simp only [this, decide_true, decide_eq_true_eq]
+      scalar_tac
+    · have hd' : b.val.drop i.val = [] := List.drop_eq_nil_of_le (by omega)
+      rw [hd', List.map_nil]
+      simp only [List.not_lt_nil, decide_false, decide_eq_false_iff_not, not_lt]
+      scalar_tac
+termination_by a.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step] theorem bytes_lt_spec (a b : Slice U8) :
+    bytes_lt a b ⦃ r => r = decide (u8l a.val < u8l b.val) ⦄ := by
+  unfold bytes_lt
+  simpa using bytes_lt_loop_spec a b 0#usize (by simp) (by simp)
+
+theorem preimage_bytes (p : jam_codec.Preimage) : (preimage p).2 = u8l p.blob.val := by
+  simp [preimage, u8l, bytes_def]
+
+@[step] theorem preimage_lt_spec (a b : jam_codec.Preimage) :
+    preimage_lt a b ⦃ r => r = JAM.preimageLt (preimage a) (preimage b) ⦄ := by
+  unfold preimage_lt
+  rw [Spec.Preimages.preimageLt_eq, preimage_bytes, preimage_bytes]
+  simp only [preimage]
+  split
+  · rename_i h
+    have : a.requester.val < b.requester.val := by scalar_tac
+    simp [this]
+  · rename_i h
+    split
+    · rename_i he
+      have he' : a.requester.val = b.requester.val := by rw [he]
+      step with bytes_lt_spec (alloc.vec.Vec.deref a.blob) (alloc.vec.Vec.deref b.blob) as ⟨r, hr⟩
+      simp only [alloc.vec.Vec.deref] at hr
+      simp [hr, he']
+    · rename_i he
+      have : ¬ a.requester.val < b.requester.val := by scalar_tac
+      have he' : a.requester.val ≠ b.requester.val := fun h' => he (UScalar.eq_of_val_eq h')
+      simp [this, he']
+
+theorem drop_pred_cons {α : Type} (l : List α) (i : Nat) (h1 : 1 ≤ i) (h2 : i < l.length) :
+    l.drop (i - 1) = l[i - 1] :: l[i] :: l.drop (i + 1) := by
+  rw [List.drop_eq_getElem_cons (by omega)]
+  have : i - 1 + 1 = i := by omega
+  rw [this, List.drop_eq_getElem_cons h2]
+
+theorem ordered_loop_spec (xs : Slice jam_codec.Preimage) (i : Usize) (h1 : 1 ≤ i.val)
+    (h2 : i.val ≤ xs.length + 1) :
+    ordered_loop xs i ⦃ r => r = JAM.preimagesOrdered ((xs.val.drop (i.val - 1)).map preimage) ⦄ := by
+  unfold ordered_loop
+  simp only
+  split
+  · rename_i hlt
+    have hlt' : i.val < xs.val.length := by scalar_tac
+    step as ⟨i2, hi2⟩
+    step as ⟨p, hp⟩
+    step as ⟨q, hq⟩
+    rw [drop_pred_cons _ _ h1 hlt', List.map_cons, List.map_cons,
+      Spec.Preimages.preimagesOrdered_cons_cons]
+    have hp' : xs.val[i.val - 1] = p := by rw [hp]; congr 1; scalar_tac
+    have hq' : xs.val[i.val] = q := by rw [hq]
+    rw [hp', hq']
+    step as ⟨b, hb⟩
+    rw [← hb]
+    split
+    · rename_i hbt
+      step as ⟨i3, hi3⟩
+      step with ordered_loop_spec xs i3 (by scalar_tac) (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hbt, Bool.true_and]
+      have hi3' : i3.val - 1 = i.val := by scalar_tac
+      rw [hi3', List.drop_eq_getElem_cons hlt', hq', List.map_cons]
+    · rename_i hbt
+      simp only [WP.spec_ok]
+      simp at hbt; simp [hbt]
+  · rename_i hge
+    simp only [WP.spec_ok]
+    rw [Spec.Preimages.preimagesOrdered_short]
+    rw [List.length_map, List.length_drop]; scalar_tac
+termination_by xs.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step] theorem ordered_spec (xs : Slice jam_codec.Preimage) :
+    ordered xs ⦃ r => r = JAM.preimagesOrdered (xs.val.map preimage) ⦄ := by
+  unfold ordered
+  simpa using ordered_loop_spec xs 1#usize (by simp) (by simp)
+
+theorem cast_usize_u64 (x : Usize) : (UScalar.cast .U64 x).val = x.val := by
+  simp only [UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  have := x.hBounds
+  rcases System.Platform.numBits_eq with h | h <;>
+    simp only [UScalarTy.U64_numBits_eq] <;> rw [UScalarTy.Usize_numBits_eq, h] at this <;> omega
+
+/-- The data lengths of the pairs. -/
+def lens (xs : List jam_codec.Preimage) : Nat := (xs.map fun p => p.blob.val.length).sum
+
+theorem data_fits_loop_spec (xs : Slice jam_codec.Preimage) (s : U64) (i : Usize)
+    (hs : s.val ≤ 33554432) :
+    data_fits_loop xs s i ⦃ r => r = decide (s.val + lens (xs.val.drop i.val) ≤ 33554432) ⦄ := by
+  unfold data_fits_loop
+  simp only
+  split
+  · have hi : i.val < xs.val.length := by scalar_tac
+    step as ⟨p, hp⟩
+    step as ⟨l, hl⟩
+    have hl' : l.val = p.blob.val.length := by
+      rw [hl, cast_usize_u64]; simp
+    rw [List.drop_eq_getElem_cons hi, ← hp]
+    simp only [MAX_DATA]
+    step as ⟨i3, hi3⟩
+    split
+    · rename_i hgt
+      simp only [WP.spec_ok, lens, List.map_cons, List.sum_cons]
+      refine (decide_eq_false ?_).symm
+      scalar_tac
+    · rename_i hgt
+      step as ⟨s1, hs1⟩
+      step as ⟨i4, hi4⟩
+      step with data_fits_loop_spec xs s1 i4 (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hi4, hs1, hl']
+      simp only [lens, List.map_cons, List.sum_cons]
+      congr 1; apply propext; omega
+  · have : xs.val.length ≤ i.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this, lens, hs]
+termination_by xs.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+@[step] theorem data_fits_spec (xs : Slice jam_codec.Preimage) :
+    data_fits xs ⦃ r => r = decide (((xs.val.map preimage).map (·.2.length)).sum ≤ 33554432) ⦄ := by
+  unfold data_fits
+  apply WP.spec_mono (data_fits_loop_spec xs 0#u64 0#usize (by simp))
+  intro r hr
+  rw [hr]
+  have : ((xs.val.map preimage).map (·.2.length)).sum = lens xs.val := by
+    simp [lens, preimage, bytes_def, Function.comp_def]
+  rw [this]; simp
+
+/-- `SortedMap::get` returns one of the map's values. -/
+theorem sortedMap_get_mem {K K' V : Type} [Ord K'] [BEq K'] [LawfulBEq K']
+    [Std.TransCmp (compare : K' → K' → Ordering)] [Std.LawfulEqCmp (compare : K' → K' → Ordering)]
+    (inst : jam_collections.Key K) (bk : K → K') (hkey : KeyRefines inst bk)
+    (m : jam_collections.SortedMap K V) (k : K) (h : MapInv bk m) :
+    jam_collections.SortedMap.get inst m k ⦃ r => ∀ v, r = some v → ∃ e ∈ m.val, e.value = v ⦄ := by
+  unfold jam_collections.SortedMap.get
+  step with sortedMap_find_spec inst bk hkey m k h as ⟨found, i, hf⟩
+  unfold Found at hf
+  split
+  · simp only [↓reduceIte, *] at hf
+    obtain ⟨hi, hk⟩ := hf
+    step*
+    intro v hv
+    simp only [Option.some.injEq] at hv
+    exact ⟨m.val[i.val], List.getElem_mem _, by rw [← hv, e_post]⟩
+  · simp only [WP.spec_ok]
+    intro v hv; cases hv
+
+theorem get_account_spec (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (s : U32)
+    (hd : AccountsInv d) :
+    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d s ⦃ r =>
+      r.map accountOf = (accountsOf d)[s.val]? ∧ ∀ a, r = some a → AcctInv a ⦄ := by
+  apply WP.spec_mono (WP.spec_and (sortedMap_get_spec _ u32Nat accountOf u32_keyRefines d s hd.1)
+    (sortedMap_get_mem _ u32Nat u32_keyRefines d s hd.1))
+  rintro r ⟨h1, h2⟩
+  refine ⟨h1, fun a ha => ?_⟩
+  obtain ⟨e, he, rfl⟩ := h2 a ha
+  exact hd.2 e he
+
+theorem request_empty_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (a : jam_account.ServiceAccount) (ha : AcctInv a) (h : Std.Array U8 32#usize) (z : U64) :
+    request_empty inst a h z ⦃ b => b = ((accountOf a).requestGet (octets32 h) z.val == some []) ⦄ := by
+  unfold request_empty
+  step with Refines.JamAccount.request_get_spec inst hH a h z ha as ⟨o, ho⟩
+  rw [← ho]
+  cases o with
+  | none => simp
+  | some t =>
+    simp only [alloc.vec.Vec.is_empty, Option.map_some, WP.spec_ok]
+    by_cases h0 : t.val = [] <;> simp [slotsOf, h0, alloc.vec.Vec.len]
+
+/-- $Y(\mathbf{d}, s, \mathbf{i})$. -/
+@[step] theorem providable_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv d) (s : U32)
+    (i : Slice U8) :
+    providable inst d s i ⦃ b => b = JAM.providable (accountsOf d) s.val (sbytes i) ⦄ := by
+  unfold providable
+  rw [Spec.Preimages.providable_eq, Std.ExtTreeMap.get?_eq_getElem?]
+  step with get_account_spec d s hd as ⟨o, ho, hinv⟩
+  rw [← ho]
+  cases o with
+  | none => simp
+  | some a =>
+    simp only [Option.map_some]
+    obtain ⟨hh, hhe, hho⟩ := Refines.JamAccount.hash_sbytes hH i
+    simp only [hhe, bind_tc_ok, bind_ok]
+    step as ⟨i2, hi2⟩
+    have hz : i2.val = (sbytes i).length := by rw [hi2, cast_usize_u64]; simp [sbytes]
+    step with request_empty_spec inst hH a (hinv a rfl) hh i2 as ⟨b, hb⟩
+    rw [hb, hz]
+    have : octets32 hh = (JAM.Blake2b.hash256 ⟨(sbytes i).toArray⟩).toList := hho
+    rw [this]
+
+theorem all_providable_loop_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv d)
+    (xs : Slice jam_codec.Preimage) (i : Usize) :
+    all_providable_loop inst d xs i ⦃ b =>
+      b = ((xs.val.drop i.val).map preimage).all fun p => JAM.providable (accountsOf d) p.1 p.2 ⦄ := by
+  unfold all_providable_loop
+  simp only
+  split
+  · have hi : i.val < xs.val.length := by scalar_tac
+    step as ⟨p, hp⟩
+    rw [List.drop_eq_getElem_cons hi, ← hp, List.map_cons, List.all_cons]
+    step with providable_spec inst hH d hd p.requester (alloc.vec.Vec.deref p.blob) as ⟨b, hb⟩
+    have hpb : (preimage p).2 = sbytes (alloc.vec.Vec.deref p.blob) := by
+      simp [preimage, bytes_def, sbytes, alloc.vec.Vec.deref]
+    rw [show (preimage p).1 = p.requester.val from rfl, hpb, ← hb]
+    split
+    · rename_i hbt
+      step as ⟨i2, hi2⟩
+      step with all_providable_loop_spec inst hH d hd xs i2 as ⟨r, hr⟩
+      rw [hr, hi2, hbt, Bool.true_and]
+    · rename_i hbt
+      simp at hbt; simp [hbt]
+  · have : xs.val.length ≤ i.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by xs.length - i.val
+decreasing_by scalar_decr_tac
+
+end Refines.JamPreimages

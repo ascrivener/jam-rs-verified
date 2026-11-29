@@ -143,6 +143,9 @@ def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
   guarantee := guarantee a.guarantee
   time := a.time.val
 
+/-- A pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$. -/
+def preimage (p : jam_codec.Preimage) : Nat × List UInt8 := (p.requester.val, bytes p.blob)
+
 /-! ## The bridges lose nothing
 
 Each bridge is injective, so a theorem about the bridged value is a theorem about the Rust value.
@@ -303,6 +306,14 @@ theorem assurance_injective : Function.Injective assurance := by
   simp only [assurance, JAM.Assurance.mk.injEq] at h
   obtain ⟨h1, h2, h3⟩ := h
   rw [alloc.vec.Vec.ext _ _ h1, scalar_val_injective h2, ablob_injective h3]
+
+/-- `preimage` is injective. -/
+theorem preimage_injective : Function.Injective preimage := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [preimage, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  have : (bytes _ = bytes _) := h2
+  rw [scalar_val_injective h1, bytes_injective this]
 
 /-- The order invariants of a work report that its bridge needs to be injective (and its encoder
     needs): prerequisites and segment-root-lookup keys strictly ascending. -/
