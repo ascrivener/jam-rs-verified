@@ -18,6 +18,8 @@
 | `impl Encode for WorkItem` (with `ImportSpec`, `ExtrinsicSpec`) | `JAM.WorkItem.encode` | `Refines.JamCodec.workItem_encode_refines` |
 | `impl Encode for AvailabilitySpec` | `JAM.AvailabilitySpec.encode` | `Refines.JamCodec.availabilitySpec_encode_refines` |
 | `impl Encode for WorkReport` | `JAM.WorkReport.encode` | `Refines.JamCodec.workReport_encode_refines` |
+| `HashSet::from_sorted` | strictly ascending in `compare` (the order of `OctetSet`) | `Refines.JamCodec.hashSet_from_sorted_spec` |
+| `HashDict::from_sorted` | keys strictly ascending (the order of `OctetDict`) | `Refines.JamCodec.hashDict_from_sorted_spec` |
 
 **What the theorems say.** Each encoder theorem says the function returns without panicking and
 appends exactly jam-lean's encoding of the Rust value. Every encoder theorem assumes that the output
@@ -29,11 +31,20 @@ theorem has no hypotheses: on every input, `decode_nat` returns what jam-lean's 
 returns, the value and next offset or `None` (no octet, too few octets, or a non-canonical
 encoding).
 
+**Value ranges.** The Rust types use fixed-width integers where the paper uses bounded naturals, and
+the theorems hold for every value of the Rust type. One field is wider than its paper range:
+`ImportSpec::index` is a `u16`, while the paper bounds it by $2^{15}$. `importSpec_encode_refines`
+holds for every `u16` (jam-lean's $\mathcal{E}_2$ also keeps the low 16 bits), but an index of $2^{15}$
+or more is not a valid GP import: its encoding reads back as the other kind of root. The decoder,
+when written, will reject such encodings, so decode-then-encode round-trips only valid imports.
+
 **Sets and dictionaries.** A GP set is held in Rust as `HashSet`, a strictly ascending `Vec` whose
 field is private: it is built only by the checked `HashSet::from_sorted` (or, later, a decoder). A
 dictionary is held likewise as `HashDict`, in strictly ascending key order. jam-lean's sets and
 dictionaries are extensional (`ExtTreeSet`, `ExtTreeMap`), so a theorem over a type with such a field
-assumes the order, as a hypothesis (see the preconditions table).
+assumes the order, as a hypothesis (see the preconditions table). The `from_sorted` theorems discharge
+it for every value the Rust API builds: in Lean, Aeneas translates each newtype as a plain alias of
+`Vec`, so the hypotheses remain on the encoder theorems.
 
 **Test vectors.** `crates/jam-vectors` checks the Rust encoders against the davxy codec vectors
 (`scripts/fetch-vectors.sh`, tag v0.8.0 as pinned in jam-lean), tiny and full, for each type

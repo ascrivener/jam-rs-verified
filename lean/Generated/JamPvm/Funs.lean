@@ -1180,36 +1180,109 @@ def instr.three_reg_op_of
   | 230#uscalar => ok (some instr.ThreeRegOp.MinU)
   | _ => ok none
 
+/-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::Reg}::clone]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:9-783:14
+    Visibility: public -/
+def instr.Reg.Insts.CoreCloneClone.clone
+  (self : instr.Reg) : Result instr.Reg := do
+  ok self
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::Reg}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:9-783:14 -/
+@[reducible]
+def instr.Reg.Insts.CoreCloneClone : core.clone.Clone instr.Reg := {
+  clone := instr.Reg.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::Reg}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:16-783:20 -/
+@[reducible]
+def instr.Reg.Insts.CoreMarkerCopy : core.marker.Copy instr.Reg := {
+  cloneInst := instr.Reg.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::Reg}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:22-783:31 -/
+@[reducible]
+def instr.Reg.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq instr.Reg := {
+}
+
+/-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::Reg> for jam_pvm::instr::Reg}::eq]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:22-783:31
+    Visibility: public -/
+def instr.Reg.Insts.CoreCmpPartialEqReg.eq
+  (self : instr.Reg) (other : instr.Reg) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::Reg> for jam_pvm::instr::Reg}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:22-783:31 -/
+@[reducible]
+def instr.Reg.Insts.CoreCmpPartialEqReg : core.cmp.PartialEq instr.Reg
+  instr.Reg := {
+  eq := instr.Reg.Insts.CoreCmpPartialEqReg.eq
+}
+
+/-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::Reg}]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 783:33-783:35 -/
+@[reducible]
+impl_def instr.Reg.Insts.CoreCmpEq : core.cmp.Eq instr.Reg := {
+  partialEqInst := instr.Reg.Insts.CoreCmpPartialEqReg
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    instr.Reg.Insts.CoreCmpEq
+}
+
+/-- [jam_pvm::instr::{jam_pvm::instr::Reg}::index]:
+    Source: 'crates/jam-pvm/src/instr.rs', lines 815:4-831:5
+    Visibility: public -/
+def instr.Reg.index (self : instr.Reg) : Result Std.Usize := do
+  match self with
+  | instr.Reg.R0 => ok 0#usize
+  | instr.Reg.R1 => ok 1#usize
+  | instr.Reg.R2 => ok 2#usize
+  | instr.Reg.R3 => ok 3#usize
+  | instr.Reg.R4 => ok 4#usize
+  | instr.Reg.R5 => ok 5#usize
+  | instr.Reg.R6 => ok 6#usize
+  | instr.Reg.R7 => ok 7#usize
+  | instr.Reg.R8 => ok 8#usize
+  | instr.Reg.R9 => ok 9#usize
+  | instr.Reg.R10 => ok 10#usize
+  | instr.Reg.R11 => ok 11#usize
+  | instr.Reg.R12 => ok 12#usize
+
 /-- [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::Instr}::clone]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:9-787:14
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:9-842:14
     Visibility: public -/
 def instr.Instr.Insts.CoreCloneClone.clone
   (self : instr.Instr) : Result instr.Instr := do
   ok self
 
 /-- Trait implementation: [jam_pvm::instr::{impl core::clone::Clone for jam_pvm::instr::Instr}]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:9-787:14 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:9-842:14 -/
 @[reducible]
 def instr.Instr.Insts.CoreCloneClone : core.clone.Clone instr.Instr := {
   clone := instr.Instr.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_pvm::instr::{impl core::marker::Copy for jam_pvm::instr::Instr}]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:16-787:20 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:16-842:20 -/
 @[reducible]
 def instr.Instr.Insts.CoreMarkerCopy : core.marker.Copy instr.Instr := {
   cloneInst := instr.Instr.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_pvm::instr::{impl core::marker::StructuralPartialEq for jam_pvm::instr::Instr}]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:22-787:31 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:22-842:31 -/
 @[reducible]
 def instr.Instr.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq instr.Instr := {
 }
 
 /-- [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::Instr> for jam_pvm::instr::Instr}::eq]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:22-787:31
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:22-842:31
     Visibility: public -/
 def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
   (self : instr.Instr) (other : instr.Instr) : Result Bool := do
@@ -1265,7 +1338,7 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
             instr.RegExtImmOp.Insts.CoreCmpPartialEqRegExtImmOp.eq __self_0
               __arg1_0
           if b1
-          then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
           else ok false
         else ok false
       | instr.Instr.TwoImm _ _ _ => fail panic
@@ -1337,7 +1410,7 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
           let b1 ←
             instr.RegImmOp.Insts.CoreCmpPartialEqRegImmOp.eq __self_0 __arg1_0
           if b1
-          then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
           else ok false
         else ok false
       | instr.Instr.RegTwoImm _ _ _ _ => fail panic
@@ -1366,7 +1439,7 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
               instr.RegTwoImmOp.Insts.CoreCmpPartialEqRegTwoImmOp.eq __self_0
                 __arg1_0
             if b2
-            then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
             else ok false
           else ok false
         else ok false
@@ -1396,7 +1469,7 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
               instr.RegImmOffsetOp.Insts.CoreCmpPartialEqRegImmOffsetOp.eq
                 __self_0 __arg1_0
             if b2
-            then lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
             else ok false
           else ok false
         else ok false
@@ -1420,9 +1493,9 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
           instr.TwoRegOp.Insts.CoreCmpPartialEqTwoRegOp.eq __self_0 __arg1_0
         if b
         then
-          let b1 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          let b1 ← instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
           if b1
-          then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+          then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_2 __arg1_2
           else ok false
         else ok false
       | instr.Instr.TwoRegImm _ _ _ _ => fail panic
@@ -1449,9 +1522,9 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
               __arg1_0
           if b1
           then
-            let b2 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            let b2 ← instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
             if b2
-            then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+            then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_2 __arg1_2
             else ok false
           else ok false
         else ok false
@@ -1479,9 +1552,9 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
               __self_0 __arg1_0
           if b1
           then
-            let b2 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+            let b2 ← instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
             if b2
-            then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+            then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_2 __arg1_2
             else ok false
           else ok false
         else ok false
@@ -1513,9 +1586,10 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
                 __self_0 __arg1_0
             if b2
             then
-              let b3 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+              let b3 ←
+                instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
               if b3
-              then lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+              then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_2 __arg1_2
               else ok false
             else ok false
           else ok false
@@ -1541,19 +1615,19 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr.eq
             __arg1_0
         if b
         then
-          let b1 ← lift (core.cmp.impls.PartialEqU8.eq __self_1 __arg1_1)
+          let b1 ← instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_1 __arg1_1
           if b1
           then
-            let b2 ← lift (core.cmp.impls.PartialEqU8.eq __self_2 __arg1_2)
+            let b2 ← instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_2 __arg1_2
             if b2
-            then lift (core.cmp.impls.PartialEqU8.eq __self_3 __arg1_3)
+            then instr.Reg.Insts.CoreCmpPartialEqReg.eq __self_3 __arg1_3
             else ok false
           else ok false
         else ok false
   else ok false
 
 /-- Trait implementation: [jam_pvm::instr::{impl core::cmp::PartialEq<jam_pvm::instr::Instr> for jam_pvm::instr::Instr}]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:22-787:31 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:22-842:31 -/
 @[reducible]
 def instr.Instr.Insts.CoreCmpPartialEqInstr : core.cmp.PartialEq instr.Instr
   instr.Instr := {
@@ -1561,14 +1635,14 @@ def instr.Instr.Insts.CoreCmpPartialEqInstr : core.cmp.PartialEq instr.Instr
 }
 
 /-- [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::Instr}::assert_fields_are_eq]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:33-787:35
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:33-842:35
     Visibility: public -/
 def instr.Instr.Insts.CoreCmpEq.assert_fields_are_eq
   (self : instr.Instr) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [jam_pvm::instr::{impl core::cmp::Eq for jam_pvm::instr::Instr}]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 787:33-787:35 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 842:33-842:35 -/
 @[reducible]
 def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
   partialEqInst := instr.Instr.Insts.CoreCmpPartialEqInstr
@@ -1576,22 +1650,33 @@ def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
 }
 
 /-- [jam_pvm::instr::reg_idx]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 820:0-826:1
+    Source: 'crates/jam-pvm/src/instr.rs', lines 875:0-891:1
     Visibility: public -/
-def instr.reg_idx (x : Std.U8) : Result Std.U8 := do
-  if x < 12#u8
-  then ok x
-  else ok 12#u8
+def instr.reg_idx (x : Std.U8) : Result instr.Reg := do
+  match x with
+  | 0#uscalar => ok instr.Reg.R0
+  | 1#uscalar => ok instr.Reg.R1
+  | 2#uscalar => ok instr.Reg.R2
+  | 3#uscalar => ok instr.Reg.R3
+  | 4#uscalar => ok instr.Reg.R4
+  | 5#uscalar => ok instr.Reg.R5
+  | 6#uscalar => ok instr.Reg.R6
+  | 7#uscalar => ok instr.Reg.R7
+  | 8#uscalar => ok instr.Reg.R8
+  | 9#uscalar => ok instr.Reg.R9
+  | 10#uscalar => ok instr.Reg.R10
+  | 11#uscalar => ok instr.Reg.R11
+  | _ => ok instr.Reg.R12
 
 /-- [jam_pvm::instr::sub_sat]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 831:0-837:1 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 896:0-902:1 -/
 def instr.sub_sat (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
   if a >= b
   then a - b
   else ok 0#usize
 
 /-- [jam_pvm::instr::min4]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 840:0-846:1 -/
+    Source: 'crates/jam-pvm/src/instr.rs', lines 905:0-911:1 -/
 def instr.min4 (x : Std.Usize) : Result Std.Usize := do
   if x < 4#usize
   then ok x
@@ -1645,7 +1730,7 @@ def read_le
   read_le_loop code i off 0#u64 n
 
 /-- [jam_pvm::instr::offset_at]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 852:0-864:1
+    Source: 'crates/jam-pvm/src/instr.rs', lines 917:0-929:1
     Visibility: public -/
 def instr.offset_at
   (code : Slice Std.U8) (i : Std.Usize) (off : Std.Usize) (n : Std.Usize) :
@@ -1739,7 +1824,7 @@ def skip (mask : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
   skip_loop mask i 0#usize
 
 /-- [jam_pvm::instr::decode]:
-    Source: 'crates/jam-pvm/src/instr.rs', lines 870:0-981:1
+    Source: 'crates/jam-pvm/src/instr.rs', lines 935:0-1046:1
     Visibility: public -/
 def instr.decode
   (code : Slice Std.U8) (mask : Slice Bool) (i : Std.Usize) :
@@ -1885,7 +1970,7 @@ def instr.decode
       | some o2 =>
         let i3 ← zeta code i 2#usize
         let i4 ← i3 % 16#u8
-        let i5 ← instr.reg_idx i4
-        ok (some (instr.Instr.ThreeReg o2 lo hi i5))
+        let r ← instr.reg_idx i4
+        ok (some (instr.Instr.ThreeReg o2 lo hi r))
 
 end jam_pvm

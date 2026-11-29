@@ -256,49 +256,73 @@ inductive instr.ThreeRegOp where
 | Min : instr.ThreeRegOp
 | MinU : instr.ThreeRegOp
 
+/-- [jam_pvm::instr::Reg]
+    Source: 'crates/jam-pvm/src/instr.rs', lines 784:0-811:1
+    Visibility: public -/
+@[discriminant isize]
+inductive instr.Reg where
+| R0 : instr.Reg
+| R1 : instr.Reg
+| R2 : instr.Reg
+| R3 : instr.Reg
+| R4 : instr.Reg
+| R5 : instr.Reg
+| R6 : instr.Reg
+| R7 : instr.Reg
+| R8 : instr.Reg
+| R9 : instr.Reg
+| R10 : instr.Reg
+| R11 : instr.Reg
+| R12 : instr.Reg
+
 /-- [jam_pvm::instr::Instr]
-    Source: 'crates/jam-pvm/src/instr.rs', lines 788:0-815:1
+    Source: 'crates/jam-pvm/src/instr.rs', lines 843:0-870:1
     Visibility: public -/
 @[discriminant isize]
 inductive instr.Instr where
 | NoArgs : instr.NoArgsOp → instr.Instr
 | OneImm : instr.OneImmOp → Std.U64 → instr.Instr
-| RegExtImm : instr.RegExtImmOp → Std.U8 → Std.U64 → instr.Instr
+| RegExtImm : instr.RegExtImmOp → instr.Reg → Std.U64 → instr.Instr
 | TwoImm : instr.TwoImmOp → Std.U64 → Std.U64 → instr.Instr
 | OneOffset : instr.OneOffsetOp → Std.I128 → instr.Instr
-| RegImm : instr.RegImmOp → Std.U8 → Std.U64 → instr.Instr
+| RegImm : instr.RegImmOp → instr.Reg → Std.U64 → instr.Instr
 | RegTwoImm :
   instr.RegTwoImmOp →
-  Std.U8 →
+  instr.Reg →
   Std.U64 →
   Std.U64 →
   instr.Instr
 | RegImmOffset :
   instr.RegImmOffsetOp →
-  Std.U8 →
+  instr.Reg →
   Std.U64 →
   Std.I128 →
   instr.Instr
-| TwoReg : instr.TwoRegOp → Std.U8 → Std.U8 → instr.Instr
+| TwoReg : instr.TwoRegOp → instr.Reg → instr.Reg → instr.Instr
 | TwoRegImm :
   instr.TwoRegImmOp →
-  Std.U8 →
-  Std.U8 →
+  instr.Reg →
+  instr.Reg →
   Std.U64 →
   instr.Instr
 | TwoRegOffset :
   instr.TwoRegOffsetOp →
-  Std.U8 →
-  Std.U8 →
+  instr.Reg →
+  instr.Reg →
   Std.I128 →
   instr.Instr
 | TwoRegTwoImm :
   instr.TwoRegTwoImmOp →
-  Std.U8 →
-  Std.U8 →
+  instr.Reg →
+  instr.Reg →
   Std.U64 →
   Std.U64 →
   instr.Instr
-| ThreeReg : instr.ThreeRegOp → Std.U8 → Std.U8 → Std.U8 → instr.Instr
+| ThreeReg :
+  instr.ThreeRegOp →
+  instr.Reg →
+  instr.Reg →
+  instr.Reg →
+  instr.Instr
 
 end jam_pvm
