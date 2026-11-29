@@ -34,7 +34,7 @@ structure BsVrf (Self : Type _) where
     Source: 'crates/jam-safrole/src/lib.rs', lines 27:0-34:1
     Visibility: public -/
 structure BsRing (Self : Type _) where
-  ring_root : Slice (Array Std.U8 32#usize) → Result (Array Std.U8 144#usize)
+  ring_root : Slice (Array Std.U8 32#usize) → Result (alloc.vec.Vec Std.U8)
   ring_verify : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Slice Std.U8
     → Result Bool
   ring_output : Slice Std.U8 → Result (Array Std.U8 32#usize)
@@ -59,7 +59,7 @@ structure SafroleState where
   staging : alloc.vec.Vec (Array Std.U8 336#usize)
   accumulator : alloc.vec.Vec jam_codec.Ticket
   seal_keys : SealKeys
-  ring_root : Array Std.U8 144#usize
+  ring_root : alloc.vec.Vec Std.U8
 
 /-- [jam_safrole::SafroleInput]
     Source: 'crates/jam-safrole/src/lib.rs', lines 56:0-65:1

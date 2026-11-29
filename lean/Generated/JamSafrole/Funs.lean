@@ -710,20 +710,18 @@ def bad_attempt
 @[rust_loop]
 def bad_proof_loop
   {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
-  (root : Array Std.U8 144#usize) (eta2 : Array Std.U8 32#usize)
-  (i : Std.Usize) :
+  (root : Slice Std.U8) (eta2 : Array Std.U8 32#usize) (i : Std.Usize) :
   Result Bool
   := do
   let i1 := Slice.len ts
   if i < i1
   then
-    let s ← lift (Array.to_slice root)
     let tp ← Slice.index_usize ts i
     let v ← ticket_context eta2 tp.attempt
-    let s1 := alloc.vec.Vec.deref v
-    let s2 ← lift (Array.to_slice (Std.Array.empty Std.U8))
-    let s3 ← lift (Array.to_slice tp.proof)
-    let b ← BsRingInst.ring_verify s s1 s2 s3
+    let s := alloc.vec.Vec.deref v
+    let s1 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+    let s2 ← lift (Array.to_slice tp.proof)
+    let b ← BsRingInst.ring_verify root s s1 s2
     if b
     then let i2 ← i + 1#usize
          bad_proof_loop BsRingInst ts root eta2 i2
@@ -736,7 +734,7 @@ partial_fixpoint
 @[reducible]
 def bad_proof
   {R : Type _} (BsRingInst : BsRing R) (ts : Slice jam_codec.TicketProof)
-  (root : Array Std.U8 144#usize) (eta2 : Array Std.U8 32#usize) :
+  (root : Slice Std.U8) (eta2 : Array Std.U8 32#usize) :
   Result Bool
   := do
   bad_proof_loop BsRingInst ts root eta2 0#usize
@@ -876,19 +874,20 @@ def safrole
       then ok (core.result.Result.Err SafroleError.BadTicketAttempt)
       else
         let s2 := alloc.vec.Vec.deref i.tickets
-        let b1 ← bad_proof BsRingInst s2 ring_root2 eta2
+        let s3 := alloc.vec.Vec.deref ring_root2
+        let b1 ← bad_proof BsRingInst s2 s3 eta2
         if b1
         then ok (core.result.Result.Err SafroleError.BadTicketProof)
         else
-          let s3 := alloc.vec.Vec.deref i.tickets
-          let new ← new_tickets BsRingInst s3
-          let s4 := alloc.vec.Vec.deref new
-          let b2 ← strictly_ordered s4
+          let s4 := alloc.vec.Vec.deref i.tickets
+          let new ← new_tickets BsRingInst s4
+          let s5 := alloc.vec.Vec.deref new
+          let b2 ← strictly_ordered s5
           if b2
           then
-            let s5 := alloc.vec.Vec.deref new
-            let s6 := alloc.vec.Vec.deref s.accumulator
-            let b3 ← any_duplicate s5 s6
+            let s6 := alloc.vec.Vec.deref new
+            let s7 := alloc.vec.Vec.deref s.accumulator
+            let b3 ← any_duplicate s6 s7
             if b3
             then ok (core.result.Result.Err SafroleError.DuplicateTicket)
             else
@@ -897,12 +896,12 @@ def safrole
                 then
                   ok (alloc.vec.Vec.deref (alloc.vec.Vec.new jam_codec.Ticket))
                 else ok (alloc.vec.Vec.deref s.accumulator)
-              let s7 := alloc.vec.Vec.deref new
-              let i3 ← lift (UScalar.cast .Usize params.epoch_len)
-              let acc2 ← accumulate s7 base i3
               let s8 := alloc.vec.Vec.deref new
-              let s9 := alloc.vec.Vec.deref acc2
-              let b4 ← all_kept s8 s9
+              let i3 ← lift (UScalar.cast .Usize params.epoch_len)
+              let acc2 ← accumulate s8 base i3
+              let s9 := alloc.vec.Vec.deref new
+              let s10 := alloc.vec.Vec.deref acc2
+              let b4 ← all_kept s9 s10
               if b4
               then
                 let i4 := alloc.vec.Vec.len s.accumulator
@@ -918,46 +917,46 @@ def safrole
                       if i4 = i5
                       then
                         do
-                        let s10 := alloc.vec.Vec.deref s.accumulator
-                        let v ← outside_in s10
+                        let s11 := alloc.vec.Vec.deref s.accumulator
+                        let v ← outside_in s11
                         ok (SealKeys.Tickets v)
                       else
                         if e2 = e
                         then ok s.seal_keys
                         else
                           do
-                          let s10 := alloc.vec.Vec.deref active2
+                          let s11 := alloc.vec.Vec.deref active2
                           let v ←
                             fallback_keys jam_shuffleHasherInst
-                              params.epoch_len eta2 s10
+                              params.epoch_len eta2 s11
                           ok (SealKeys.Keys v)
                     else
                       if e2 = e
                       then ok s.seal_keys
                       else
                         do
-                        let s10 := alloc.vec.Vec.deref active2
+                        let s11 := alloc.vec.Vec.deref active2
                         let v ←
                           fallback_keys jam_shuffleHasherInst params.epoch_len
-                            eta2 s10
+                            eta2 s11
                         ok (SealKeys.Keys v)
                   else
                     if e2 = e
                     then ok s.seal_keys
                     else
                       do
-                      let s10 := alloc.vec.Vec.deref active2
+                      let s11 := alloc.vec.Vec.deref active2
                       let v ←
                         fallback_keys jam_shuffleHasherInst params.epoch_len
-                          eta2 s10
+                          eta2 s11
                       ok (SealKeys.Keys v)
                 let epoch_mark ←
                   if e2 > e
                   then
                     do
                     let a1 ← Array.index_usize s.eta 1#usize
-                    let s10 := alloc.vec.Vec.deref pending2
-                    let v ← epoch_keys s10
+                    let s11 := alloc.vec.Vec.deref pending2
+                    let v ← epoch_keys s11
                     ok (some
                       ({ entropy := a, tickets_entropy := a1, validators := v }
                       : jam_codec.EpochMark))
@@ -970,8 +969,8 @@ def safrole
                     then
                       if i4 = i5
                       then
-                        let s10 := alloc.vec.Vec.deref s.accumulator
-                        let v ← outside_in s10
+                        let s11 := alloc.vec.Vec.deref s.accumulator
+                        let v ← outside_in s11
                         ok (core.result.Result.Ok
                           ({
                              s

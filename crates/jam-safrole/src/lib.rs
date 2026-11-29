@@ -26,7 +26,7 @@ pub trait BsVrf {
 /// The Bandersnatch ring VRF (GP Appendix G): ring root, verification and output.
 pub trait BsRing {
     /// $\mathcal{O}(\mathbf{k})$.
-    fn ring_root(keys: &[[u8; 32]]) -> [u8; 144];
+    fn ring_root(keys: &[[u8; 32]]) -> Vec<u8>;
     /// $p \in \mathring{\mathbb{V}}_r^m\langle c \rangle$.
     fn ring_verify(root: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> bool;
     /// $\mathcal{Y}(p)$.
@@ -49,7 +49,7 @@ pub struct SafroleState {
     pub staging: Vec<ValidatorKey>,
     pub accumulator: Vec<Ticket>,
     pub seal_keys: SealKeys,
-    pub ring_root: [u8; 144],
+    pub ring_root: Vec<u8>,
 }
 
 /// What the transition reads from the block and the rest of the state.
@@ -385,7 +385,7 @@ fn bad_attempt(ts: &[TicketProof], n: u64) -> bool {
 }
 
 /// Some ring proof does not verify.
-fn bad_proof<R: BsRing>(ts: &[TicketProof], root: &[u8; 144], eta2: &Hash) -> bool {
+fn bad_proof<R: BsRing>(ts: &[TicketProof], root: &[u8], eta2: &Hash) -> bool {
     let mut i = 0;
     while i < ts.len() {
         if !R::ring_verify(

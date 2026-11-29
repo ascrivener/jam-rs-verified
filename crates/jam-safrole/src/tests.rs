@@ -25,8 +25,8 @@ impl BsVrf for V {
 /// the root records the key count and the first key's first octet.
 struct R;
 impl BsRing for R {
-    fn ring_root(keys: &[[u8; 32]]) -> [u8; 144] {
-        let mut r = [0u8; 144];
+    fn ring_root(keys: &[[u8; 32]]) -> Vec<u8> {
+        let mut r = vec![0u8; 144];
         r[0] = keys.len() as u8;
         if !keys.is_empty() {
             r[1] = keys[0][0];
@@ -74,7 +74,7 @@ fn state(tau: u32) -> SafroleState {
         staging: keys(40),
         accumulator: vec![],
         seal_keys: SealKeys::Keys(vec![[0; 32]; 12]),
-        ring_root: [9; 144],
+        ring_root: vec![9; 144],
     }
 }
 
@@ -204,7 +204,7 @@ fn same_epoch_without_tickets() {
     assert_eq!(s.pending, keys(30));
     assert_eq!(s.active, keys(20));
     assert_eq!(s.prev, keys(10));
-    assert_eq!(s.ring_root, [9; 144]);
+    assert_eq!(s.ring_root, vec![9; 144]);
     assert!(o.epoch_mark.is_none() && o.tickets_mark.is_none());
 }
 
