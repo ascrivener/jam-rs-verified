@@ -7797,46 +7797,45 @@ def memory.Memory.read_n
   memory.Memory.read_n_loop self a n out 0#usize
 
 /-- [jam_pvm::pmem::PAGE_SIZE]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 22:0-22:32
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 28:0-28:32
     Visibility: public -/
 @[global_simps, irreducible] def pmem.PAGE_SIZE : Std.U32 := 4096#u32
 
-/-- [jam_pvm::pmem::NUM_PAGES]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 25:0-25:37
+/-- [jam_pvm::pmem::DIR_PAGES]
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 31:0-31:32
     Visibility: public -/
-@[global_simps, irreducible]
-def pmem.NUM_PAGES : Result Std.Usize := 1#usize <<< 20#i32
+@[global_simps, irreducible] def pmem.DIR_PAGES : Std.U32 := 1024#u32
 
 /-- [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Perm}::clone]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:9-29:14
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:9-35:14
     Visibility: public -/
 def pmem.Perm.Insts.CoreCloneClone.clone
   (self : pmem.Perm) : Result pmem.Perm := do
   ok self
 
 /-- Trait implementation: [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Perm}]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:9-29:14 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:9-35:14 -/
 @[reducible]
 def pmem.Perm.Insts.CoreCloneClone : core.clone.Clone pmem.Perm := {
   clone := pmem.Perm.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_pvm::pmem::{impl core::marker::Copy for jam_pvm::pmem::Perm}]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:16-29:20 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:16-35:20 -/
 @[reducible]
 def pmem.Perm.Insts.CoreMarkerCopy : core.marker.Copy pmem.Perm := {
   cloneInst := pmem.Perm.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_pvm::pmem::{impl core::marker::StructuralPartialEq for jam_pvm::pmem::Perm}]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:22-29:31 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:22-35:31 -/
 @[reducible]
 def pmem.Perm.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq pmem.Perm := {
 }
 
 /-- [jam_pvm::pmem::{impl core::cmp::PartialEq<jam_pvm::pmem::Perm> for jam_pvm::pmem::Perm}::eq]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:22-29:31
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:22-35:31
     Visibility: public -/
 def pmem.Perm.Insts.CoreCmpPartialEqPerm.eq
   (self : pmem.Perm) (other : pmem.Perm) : Result Bool := do
@@ -7845,7 +7844,7 @@ def pmem.Perm.Insts.CoreCmpPartialEqPerm.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [jam_pvm::pmem::{impl core::cmp::PartialEq<jam_pvm::pmem::Perm> for jam_pvm::pmem::Perm}]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:22-29:31 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:22-35:31 -/
 @[reducible]
 def pmem.Perm.Insts.CoreCmpPartialEqPerm : core.cmp.PartialEq pmem.Perm
   pmem.Perm := {
@@ -7853,7 +7852,7 @@ def pmem.Perm.Insts.CoreCmpPartialEqPerm : core.cmp.PartialEq pmem.Perm
 }
 
 /-- Trait implementation: [jam_pvm::pmem::{impl core::cmp::Eq for jam_pvm::pmem::Perm}]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:33-29:35 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:33-35:35 -/
 @[reducible]
 impl_def pmem.Perm.Insts.CoreCmpEq : core.cmp.Eq pmem.Perm := {
   partialEqInst := pmem.Perm.Insts.CoreCmpPartialEqPerm
@@ -7862,7 +7861,7 @@ impl_def pmem.Perm.Insts.CoreCmpEq : core.cmp.Eq pmem.Perm := {
 }
 
 /-- [jam_pvm::pmem::{impl core::fmt::Debug for jam_pvm::pmem::Perm}::fmt]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:37-29:42
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:37-35:42
     Visibility: public -/
 def pmem.Perm.Insts.CoreFmtDebug.fmt
   (self : pmem.Perm) (f : core.fmt.Formatter) :
@@ -7874,19 +7873,84 @@ def pmem.Perm.Insts.CoreFmtDebug.fmt
   | pmem.Perm.Write => core.fmt.Formatter.write_str f (toStr "Write")
 
 /-- Trait implementation: [jam_pvm::pmem::{impl core::fmt::Debug for jam_pvm::pmem::Perm}]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 29:37-29:42 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 35:37-35:42 -/
 @[reducible]
 def pmem.Perm.Insts.CoreFmtDebug : core.fmt.Debug pmem.Perm := {
   fmt := pmem.Perm.Insts.CoreFmtDebug.fmt
 }
 
-/-- [jam_pvm::pmem::DIR_PAGES]
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 44:0-44:32
+/-- [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Slot<T>}::clone]:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 45:9-45:14
     Visibility: public -/
-@[global_simps, irreducible] def pmem.DIR_PAGES : Std.U32 := 1024#u32
+def pmem.Slot.Insts.CoreCloneClone.clone
+  {T : Type _} (corecloneCloneInst : core.clone.Clone T) (self : pmem.Slot T) :
+  Result (pmem.Slot T)
+  := do
+  match self with
+  | pmem.Slot.Empty => ok pmem.Slot.Empty
+  | pmem.Slot.Full __self_0 =>
+    let t ← alloc.boxed.CloneBox.clone corecloneCloneInst __self_0
+    ok (pmem.Slot.Full t)
+
+/-- Trait implementation: [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Slot<T>}]
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 45:9-45:14 -/
+@[reducible]
+def pmem.Slot.Insts.CoreCloneClone {T : Type _} (corecloneCloneInst :
+  core.clone.Clone T) : core.clone.Clone (pmem.Slot T) := {
+  clone := pmem.Slot.Insts.CoreCloneClone.clone corecloneCloneInst
+}
+
+/-- [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::PermDir}::clone]:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 52:9-52:14
+    Visibility: public -/
+def pmem.PermDir.Insts.CoreCloneClone.clone
+  (self : pmem.PermDir) : Result pmem.PermDir := do
+  let a ←
+    core.array.CloneArray.clone pmem.Perm.Insts.CoreCloneClone self.perms
+  ok { perms := a }
+
+/-- Trait implementation: [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::PermDir}]
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 52:9-52:14 -/
+@[reducible]
+def pmem.PermDir.Insts.CoreCloneClone : core.clone.Clone pmem.PermDir := {
+  clone := pmem.PermDir.Insts.CoreCloneClone.clone
+}
+
+/-- [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Page}::clone]:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 58:9-58:14
+    Visibility: public -/
+def pmem.Page.Insts.CoreCloneClone.clone
+  (self : pmem.Page) : Result pmem.Page := do
+  let a ← core.array.CloneArray.clone core.clone.CloneU8 self.data
+  let a1 ← core.array.CloneArray.clone core.clone.CloneBool self.mark
+  ok { data := a, mark := a1 }
+
+/-- Trait implementation: [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Page}]
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 58:9-58:14 -/
+@[reducible]
+def pmem.Page.Insts.CoreCloneClone : core.clone.Clone pmem.Page := {
+  clone := pmem.Page.Insts.CoreCloneClone.clone
+}
+
+/-- [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Dir}::clone]:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 65:9-65:14
+    Visibility: public -/
+def pmem.Dir.Insts.CoreCloneClone.clone
+  (self : pmem.Dir) : Result pmem.Dir := do
+  let v ←
+    alloc.vec.CloneVec.clone (pmem.Slot.Insts.CoreCloneClone
+      pmem.Page.Insts.CoreCloneClone) self.pages
+  ok { pages := v }
+
+/-- Trait implementation: [jam_pvm::pmem::{impl core::clone::Clone for jam_pvm::pmem::Dir}]
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 65:9-65:14 -/
+@[reducible]
+def pmem.Dir.Insts.CoreCloneClone : core.clone.Clone pmem.Dir := {
+  clone := pmem.Dir.Insts.CoreCloneClone.clone
+}
 
 /-- [jam_pvm::pmem::new_page]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 59:0-64:1 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 77:0-82:1 -/
 def pmem.new_page (o : Std.Usize) (v : Std.U8) : Result pmem.Page := do
   let a := Array.repeat 4096#usize 0#u8
   let a1 := Array.repeat 4096#usize false
@@ -7894,92 +7958,99 @@ def pmem.new_page (o : Std.Usize) (v : Std.U8) : Result pmem.Page := do
   let a3 ← Array.update a1 o true
   ok { data := a2, mark := a3 }
 
-/-- [jam_pvm::pmem::new_dir]: loop 0:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 70:4-73:5 -/
-@[rust_loop]
-def pmem.new_dir_loop
-  (pages : alloc.vec.Vec (Option pmem.Page)) (k : Std.U32) :
-  Result (alloc.vec.Vec (Option pmem.Page))
-  := do
-  if k < pmem.DIR_PAGES
-  then
-    let pages1 ← alloc.vec.Vec.push pages none
-    let k1 ← k + 1#u32
-    pmem.new_dir_loop pages1 k1
-  else ok pages
-partial_fixpoint
-
 /-- [jam_pvm::pmem::new_dir]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 67:0-75:1 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 85:0-87:1 -/
 def pmem.new_dir : Result pmem.Dir := do
   let i ← lift (UScalar.cast .Usize pmem.DIR_PAGES)
-  let pages := alloc.vec.Vec.with_capacity (Option pmem.Page) i
-  let pages1 ← pmem.new_dir_loop pages 0#u32
-  ok { pages := pages1 }
+  let v ←
+    alloc.vec.from_elem_global (pmem.Slot.Insts.CoreCloneClone
+      pmem.Page.Insts.CoreCloneClone) pmem.Slot.Empty i
+  ok { pages := v }
+
+/-- [jam_pvm::pmem::all_none]: loop 0:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 92:4-100:1 -/
+@[rust_loop]
+def pmem.all_none_loop
+  (perms : Array pmem.Perm 1024#usize) (k : Std.Usize) : Result Bool := do
+  if k < 1024#usize
+  then
+    let p ← Array.index_usize perms k
+    match p with
+    | pmem.Perm.None => let k1 ← k + 1#usize
+                        pmem.all_none_loop perms k1
+    | pmem.Perm.Read => ok false
+    | pmem.Perm.Write => ok false
+  else ok true
+partial_fixpoint
+
+/-- [jam_pvm::pmem::all_none]:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 90:0-100:1 -/
+@[reducible]
+def pmem.all_none (perms : Array pmem.Perm 1024#usize) : Result Bool := do
+  pmem.all_none_loop perms 0#usize
 
 /-- [jam_pvm::pmem::dir_of]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 78:0-80:1 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 103:0-105:1 -/
 def pmem.dir_of (a : Std.U32) : Result Std.Usize := do
   let i ← pmem.PAGE_SIZE * pmem.DIR_PAGES
   let i1 ← a / i
   ok (UScalar.cast .Usize i1)
 
 /-- [jam_pvm::pmem::page_in_dir]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 82:0-84:1 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 107:0-109:1 -/
 def pmem.page_in_dir (a : Std.U32) : Result Std.Usize := do
   let i ← a / pmem.PAGE_SIZE
   let i1 ← i % pmem.DIR_PAGES
   ok (UScalar.cast .Usize i1)
 
-/-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::empty]: loop 0:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 95:8-98:9
-    Visibility: public -/
-@[rust_loop]
-def pmem.PMem.empty_loop
-  (dirs : alloc.vec.Vec (Option pmem.Dir)) (k : Std.U32) :
-  Result (alloc.vec.Vec (Option pmem.Dir))
-  := do
-  if k < pmem.DIR_PAGES
-  then
-    let dirs1 ← alloc.vec.Vec.push dirs none
-    let k1 ← k + 1#u32
-    pmem.PMem.empty_loop dirs1 k1
-  else ok dirs
-partial_fixpoint
-
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::empty]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 90:4-100:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 115:4-120:5
     Visibility: public -/
 def pmem.PMem.empty : Result pmem.PMem := do
-  let i ← pmem.NUM_PAGES
-  let perms ←
-    alloc.vec.from_elem_global pmem.Perm.Insts.CoreCloneClone pmem.Perm.None i
+  let i ← lift (UScalar.cast .Usize pmem.DIR_PAGES)
+  let v ←
+    alloc.vec.from_elem_global (pmem.Slot.Insts.CoreCloneClone
+      pmem.PermDir.Insts.CoreCloneClone) pmem.Slot.Empty i
   let i1 ← lift (UScalar.cast .Usize pmem.DIR_PAGES)
-  let dirs := alloc.vec.Vec.with_capacity (Option pmem.Dir) i1
-  let dirs1 ← pmem.PMem.empty_loop dirs 0#u32
-  ok { perms, dirs := dirs1 }
+  let v1 ←
+    alloc.vec.from_elem_global (pmem.Slot.Insts.CoreCloneClone
+      pmem.Dir.Insts.CoreCloneClone) pmem.Slot.Empty i1
+  ok { perm_dirs := v, dirs := v1 }
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::page]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 103:4-111:5 -/
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 123:4-131:5 -/
 def pmem.PMem.page
   (self : pmem.PMem) (a : Std.U32) : Result (Option pmem.Page) := do
   let i ← pmem.dir_of a
-  let o ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
+  let s ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
       pmem.Dir)) self.dirs i
-  match o with
-  | none => ok none
-  | some d =>
+  match s with
+  | pmem.Slot.Empty => ok none
+  | pmem.Slot.Full d =>
     let i1 ← pmem.page_in_dir a
-    let o1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
+    let s1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
         pmem.Page)) d.pages i1
-    match o1 with
-    | none => ok none
-    | some _ => ok o1
+    match s1 with
+    | pmem.Slot.Empty => ok none
+    | pmem.Slot.Full pg => ok (some pg)
+
+/-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::perm]:
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 134:4-139:5 -/
+def pmem.PMem.perm (self : pmem.PMem) (a : Std.U32) : Result pmem.Perm := do
+  let i ← pmem.dir_of a
+  let s ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
+      pmem.PermDir)) self.perm_dirs i
+  match s with
+  | pmem.Slot.Empty => ok pmem.Perm.None
+  | pmem.Slot.Full d =>
+    let i1 ← pmem.page_in_dir a
+    Array.index_usize d.perms i1
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::read]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 116:4-121:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 144:4-149:5
     Visibility: public -/
 def pmem.PMem.read (self : pmem.PMem) (a : Std.U32) : Result Std.U8 := do
   let o ← pmem.PMem.page self a
@@ -7991,7 +8062,7 @@ def pmem.PMem.read (self : pmem.PMem) (a : Std.U32) : Result Std.U8 := do
     Array.index_usize pg.data i1
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::write]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 127:4-144:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 155:4-172:5
     Visibility: public -/
 def pmem.PMem.write
   (self : pmem.PMem) (a : Std.U32) (v : Std.U8) : Result pmem.PMem := do
@@ -7999,87 +8070,115 @@ def pmem.PMem.write
   let i ← a % pmem.PAGE_SIZE
   let o ← lift (UScalar.cast .Usize i)
   let i1 ← pmem.dir_of a
-  let (o1, index_mut_back) ←
-    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+  let (s, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
       pmem.Dir)) self.dirs i1
-  match o1 with
-  | none =>
+  match s with
+  | pmem.Slot.Empty =>
     let d ← pmem.new_dir
     let p ← pmem.new_page o v
     let (_, index_mut_back1) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
         pmem.Page)) d.pages j
-    let v1 := index_mut_back1 (some p)
-    let v2 := index_mut_back none
+    let v1 := index_mut_back1 (pmem.Slot.Full p)
+    let v2 := index_mut_back pmem.Slot.Empty
     let (_, index_mut_back2) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
         pmem.Dir)) v2 i1
-    let v3 := index_mut_back2 (some { pages := v1 })
+    let v3 := index_mut_back2 (pmem.Slot.Full { pages := v1 })
     ok { self with dirs := v3 }
-  | some d =>
-    let (o2, index_mut_back1) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+  | pmem.Slot.Full d =>
+    let (s1, index_mut_back1) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
         pmem.Page)) d.pages j
-    match o2 with
-    | none =>
+    match s1 with
+    | pmem.Slot.Empty =>
       let p ← pmem.new_page o v
-      let v1 := index_mut_back1 none
+      let v1 := index_mut_back1 pmem.Slot.Empty
       let (_, index_mut_back2) ←
-        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
-          pmem.Page)) v1 j
-      let v2 := index_mut_back2 (some p)
-      let v3 := index_mut_back (some { pages := v2 })
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (pmem.Slot pmem.Page)) v1 j
+      let v2 := index_mut_back2 (pmem.Slot.Full p)
+      let v3 := index_mut_back (pmem.Slot.Full { pages := v2 })
       ok { self with dirs := v3 }
-    | some pg =>
+    | pmem.Slot.Full pg =>
       let a1 ← Array.update pg.data o v
       let a2 ← Array.update pg.mark o true
-      let v1 := index_mut_back1 (some { data := a1, mark := a2 })
-      let v2 := index_mut_back (some { pages := v1 })
+      let v1 := index_mut_back1 (pmem.Slot.Full { data := a1, mark := a2 })
+      let v2 := index_mut_back (pmem.Slot.Full { pages := v1 })
       ok { self with dirs := v2 }
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::readable]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 149:4-154:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 177:4-182:5
     Visibility: public -/
 def pmem.PMem.readable (self : pmem.PMem) (a : Std.U32) : Result Bool := do
-  let i ← a / pmem.PAGE_SIZE
-  let i1 ← lift (UScalar.cast .Usize i)
-  let p ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice pmem.Perm)
-      self.perms i1
+  let p ← pmem.PMem.perm self a
   match p with
   | pmem.Perm.None => ok false
   | pmem.Perm.Read => ok true
   | pmem.Perm.Write => ok true
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::writable]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 159:4-164:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 187:4-192:5
     Visibility: public -/
 def pmem.PMem.writable (self : pmem.PMem) (a : Std.U32) : Result Bool := do
-  let i ← a / pmem.PAGE_SIZE
-  let i1 ← lift (UScalar.cast .Usize i)
-  let p ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice pmem.Perm)
-      self.perms i1
+  let p ← pmem.PMem.perm self a
   match p with
   | pmem.Perm.None => ok false
   | pmem.Perm.Read => ok false
   | pmem.Perm.Write => ok true
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::set_page]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 170:4-172:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 201:4-220:5
     Visibility: public -/
 def pmem.PMem.set_page
   (self : pmem.PMem) (a : Std.U32) (perm : pmem.Perm) : Result pmem.PMem := do
-  let i ← a / pmem.PAGE_SIZE
-  let i1 ← lift (UScalar.cast .Usize i)
-  let (_, index_mut_back) ←
-    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice pmem.Perm)
-      self.perms i1
-  let v := index_mut_back perm
-  ok { self with perms := v }
+  let di ← pmem.dir_of a
+  let j ← pmem.page_in_dir a
+  let (s, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
+      pmem.PermDir)) self.perm_dirs di
+  match s with
+  | pmem.Slot.Empty =>
+    match perm with
+    | pmem.Perm.None =>
+      let v := index_mut_back pmem.Slot.Empty
+      ok { self with perm_dirs := v }
+    | pmem.Perm.Read =>
+      let a1 := Array.repeat 1024#usize pmem.Perm.None
+      let a2 ← Array.update a1 j pmem.Perm.Read
+      let v := index_mut_back pmem.Slot.Empty
+      let (_, index_mut_back1) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (pmem.Slot pmem.PermDir)) v di
+      let v1 := index_mut_back1 (pmem.Slot.Full { perms := a2 })
+      ok { self with perm_dirs := v1 }
+    | pmem.Perm.Write =>
+      let a1 := Array.repeat 1024#usize pmem.Perm.None
+      let a2 ← Array.update a1 j pmem.Perm.Write
+      let v := index_mut_back pmem.Slot.Empty
+      let (_, index_mut_back1) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (pmem.Slot pmem.PermDir)) v di
+      let v1 := index_mut_back1 (pmem.Slot.Full { perms := a2 })
+      ok { self with perm_dirs := v1 }
+  | pmem.Slot.Full d =>
+    let a1 ← Array.update d.perms j perm
+    let b ← pmem.all_none a1
+    if b
+    then
+      let v := index_mut_back (pmem.Slot.Full { perms := a1 })
+      let (_, index_mut_back1) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (pmem.Slot pmem.PermDir)) v di
+      let v1 := index_mut_back1 pmem.Slot.Empty
+      ok { self with perm_dirs := v1 }
+    else
+      let v := index_mut_back (pmem.Slot.Full { perms := a1 })
+      ok { self with perm_dirs := v }
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::read_n]: loop 0:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 179:8-182:9
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 227:8-230:9
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.read_n_loop
@@ -8099,7 +8198,7 @@ def pmem.PMem.read_n_loop
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::read_n]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 177:4-183:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 225:4-231:5
     Visibility: public -/
 @[reducible]
 def pmem.PMem.read_n
@@ -8110,7 +8209,7 @@ def pmem.PMem.read_n
   pmem.PMem.read_n_loop self a n out 0#usize
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::load]: loop 0:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 198:20-201:21
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 246:20-249:21
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.load_loop0
@@ -8130,7 +8229,7 @@ def pmem.PMem.load_loop0
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::load]: loop 1:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 206:12-209:13
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 254:12-257:13
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.load_loop1
@@ -8151,7 +8250,7 @@ def pmem.PMem.load_loop1
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::load]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 190:4-212:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 238:4-260:5
     Visibility: public -/
 def pmem.PMem.load
   (self : pmem.PMem) (a : Std.U32) (n : Std.Usize) : Result Std.U64 := do
@@ -8168,7 +8267,7 @@ def pmem.PMem.load
   else pmem.PMem.load_loop1 self a 0#u64 n
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::store]: loop 0:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 240:8-244:9
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 288:8-292:9
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.store_loop0
@@ -8190,7 +8289,7 @@ def pmem.PMem.store_loop0
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::store]: loop 1:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 240:8-244:9
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 288:8-292:9
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.store_loop1
@@ -8212,7 +8311,7 @@ def pmem.PMem.store_loop1
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::store]: loop 2:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 227:24-232:25
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 275:24-280:25
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.store_loop2
@@ -8234,7 +8333,7 @@ def pmem.PMem.store_loop2
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::store]: loop 3:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 240:8-244:9
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 288:8-292:9
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.store_loop3
@@ -8256,7 +8355,7 @@ def pmem.PMem.store_loop3
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::store]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 219:4-245:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 267:4-293:5
     Visibility: public -/
 def pmem.PMem.store
   (self : pmem.PMem) (a : Std.U32) (n : Std.Usize) (v : Std.U64) :
@@ -8269,32 +8368,32 @@ def pmem.PMem.store
   if n <= i2
   then
     let i3 ← pmem.dir_of a
-    let (o1, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+    let (s, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (pmem.Slot
         pmem.Dir)) self.dirs i3
-    match o1 with
-    | none =>
-      let v1 := index_mut_back none
+    match s with
+    | pmem.Slot.Empty =>
+      let v1 := index_mut_back pmem.Slot.Empty
       pmem.PMem.store_loop0 { self with dirs := v1 } a n 0#usize v
-    | some d =>
+    | pmem.Slot.Full d =>
       let i4 ← pmem.page_in_dir a
-      let (o2, index_mut_back1) ←
-        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
-          pmem.Page)) d.pages i4
-      match o2 with
-      | none =>
-        let v1 := index_mut_back1 none
-        let v2 := index_mut_back (some { pages := v1 })
+      let (s1, index_mut_back1) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (pmem.Slot pmem.Page)) d.pages i4
+      match s1 with
+      | pmem.Slot.Empty =>
+        let v1 := index_mut_back1 pmem.Slot.Empty
+        let v2 := index_mut_back (pmem.Slot.Full { pages := v1 })
         pmem.PMem.store_loop1 { self with dirs := v2 } a n 0#usize v
-      | some pg =>
+      | pmem.Slot.Full pg =>
         let pg1 ← pmem.PMem.store_loop2 n o 0#usize v pg
-        let v1 := index_mut_back1 (some pg1)
-        let v2 := index_mut_back (some { pages := v1 })
+        let v1 := index_mut_back1 (pmem.Slot.Full pg1)
+        let v2 := index_mut_back (pmem.Slot.Full { pages := v1 })
         ok { self with dirs := v2 }
   else pmem.PMem.store_loop3 self a n 0#usize v
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::memory_exception]: loop 0:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 256:8-268:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 304:8-316:5
     Visibility: public -/
 @[rust_loop]
 def pmem.PMem.memory_exception_loop
@@ -8334,7 +8433,7 @@ def pmem.PMem.memory_exception_loop
 partial_fixpoint
 
 /-- [jam_pvm::pmem::{jam_pvm::pmem::PMem}::memory_exception]:
-    Source: 'crates/jam-pvm/src/pmem.rs', lines 254:4-268:5
+    Source: 'crates/jam-pvm/src/pmem.rs', lines 302:4-316:5
     Visibility: public -/
 @[reducible]
 def pmem.PMem.memory_exception

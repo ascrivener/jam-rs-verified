@@ -95,46 +95,44 @@ theorem page_lt (a : U32) : a.val / 4096 < 2 ^ 20 := by have := u32_lt a; omega
 
 /-- jam-lean's page entry for address `a`, through the bridge. -/
 theorem perm_bridge (m : pmem.PMem) (a : U32) :
-    (pmemOf m).pages[a.val / 4096]? = (m.perms.val[a.val / 4096]?).bind permOf := by
-  rw [pages_getElem?, if_pos (page_lt a)]; rfl
+    (pmemOf m).pages[a.val / 4096]? = permAt m (a.val / 4096) := by
+  rw [pages_getElem?, if_pos (page_lt a)]
 
-theorem perms_lt (m : pmem.PMem) (a : U32) (hinv : PMemInv m) :
-    a.val / 4096 < m.perms.val.length := by
-  obtain ⟨h1, _, _⟩ := hinv
-  simp only [alloc.vec.Vec.length] at h1
-  have := page_lt a; omega
-
-theorem perms_index (m : pmem.PMem) (a : U32) (hinv : PMemInv m) :
-    m.perms.val[a.val / 4096]? = some (m.perms.val[a.val / 4096]'(perms_lt m a hinv)) :=
-  List.getElem?_eq_getElem _
+/-- The access mode of the page of `a`, through `permOf`, is the bridge's page entry. -/
+theorem perm_spec (m : pmem.PMem) (a : U32) (hinv : PMemInv m) :
+    pmem.PMem.perm m a ⦃ p => permOf p = permAt m (a.val / 4096) ⦄ := by
+  unfold pmem.PMem.perm
+  have hD := u32_div_lt a
+  have hl := hinv.1.1
+  simp only [alloc.vec.Vec.length] at hl
+  step with dir_of_spec a as ⟨d, hd⟩
+  step with alloc.vec.Vec.index_usize_spec as ⟨s, hs⟩
+  have e : m.perm_dirs.val[a.val / 4096 / 1024]? = some s := by
+    rw [hs, ← hd]; exact List.getElem?_eq_getElem _
+  unfold permAt
+  rw [e]
+  rcases s with _ | pd
+  · simp [permOf]
+  · simp only
+    step with page_in_dir_spec a as ⟨j, hj⟩
+    step with Aeneas.Std.Array.index_usize_spec as ⟨p, hp⟩
+    rw [← hj, List.getElem?_eq_getElem (by rw [length_perms]; omega), Option.bind_some, hp]
 
 /-- $a \in \mathbb{V}_\mu$. -/
 theorem readable_spec (m : pmem.PMem) (a : U32) (hinv : PMemInv m) :
     pmem.PMem.readable m a ⦃ b => b = (pmemOf m).readable a.val ⦄ := by
   unfold pmem.PMem.readable
-  step*
-  · simp [page_size_val]
-  · rw [i1_post, cast_usize, i_post, page_size_val]; exact perms_lt m a hinv
-  all_goals
-    rw [Spec.Pvm.readable_eq, perm_bridge, perms_index m a hinv]
-    have hi : i1.val = a.val / 4096 := by rw [i1_post, cast_usize, i_post, page_size_val]
-    simp only [hi] at p_post
-    rw [← p_post]
-    simp_all [permOf]
+  step with perm_spec m a hinv as ⟨p, hp⟩
+  rw [Spec.Pvm.readable_eq, perm_bridge, ← hp]
+  cases p <;> simp [permOf]
 
 /-- $a \in \mathbb{V}^\ast_\mu$. -/
 theorem writable_spec (m : pmem.PMem) (a : U32) (hinv : PMemInv m) :
     pmem.PMem.writable m a ⦃ b => b = (pmemOf m).writable a.val ⦄ := by
   unfold pmem.PMem.writable
-  step*
-  · simp [page_size_val]
-  · rw [i1_post, cast_usize, i_post, page_size_val]; exact perms_lt m a hinv
-  all_goals
-    rw [Spec.Pvm.writable_eq, perm_bridge, perms_index m a hinv]
-    have hi : i1.val = a.val / 4096 := by rw [i1_post, cast_usize, i_post, page_size_val]
-    simp only [hi] at p_post
-    rw [← p_post]
-    simp_all [permOf]
+  step with perm_spec m a hinv as ⟨p, hp⟩
+  rw [Spec.Pvm.writable_eq, perm_bridge, ← hp]
+  cases p <;> simp [permOf]
 
 /-- jam-lean's page map after setting the mode of page `p` to `acc`. -/
 def setPage (pages : Std.ExtTreeMap Nat PVM.Access compare) (p : Nat) (acc : Option PVM.Access) :
@@ -158,101 +156,222 @@ theorem setPage_getElem? (pages : Std.ExtTreeMap Nat PVM.Access compare) (p q : 
     · subst h; simp
     · rw [if_neg (by rw [Nat.compare_eq_eq]; exact Ne.symm h), if_neg h]
 
+/-- Whether every entry of a permission array from `k` on is inaccessible. -/
+theorem all_none_loop_spec (perms : Aeneas.Std.Array pmem.Perm 1024#usize) (k : Usize)
+    (hk : k.val ≤ 1024) :
+    pmem.all_none_loop perms k ⦃ b =>
+      (b = true ↔ ∀ j, k.val ≤ j → j < 1024 → (perms.val[j]?).bind permOf = none) ⦄ := by
+  unfold pmem.all_none_loop
+  split
+  · rename_i hlt
+    have hk' : k.val < 1024 := by scalar_tac
+    have hkl : k.val < perms.val.length := by simp; omega
+    step with Aeneas.Std.Array.index_usize_spec as ⟨p, hp⟩
+    rcases p with _ | _ | _
+    · step as ⟨k1, hk1⟩
+      step with all_none_loop_spec perms k1 (by scalar_tac) as ⟨b, hb⟩
+      rw [hb]
+      constructor
+      · intro h j hj hj2
+        rcases Nat.eq_or_lt_of_le hj with e | e
+        · subst e; rw [List.getElem?_eq_getElem hkl, ← hp]; rfl
+        · exact h j (by omega) hj2
+      · intro h j hj hj2; exact h j (by omega) hj2
+    all_goals
+      simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_forall]
+      refine ⟨k.val, Nat.le_refl _, hk', ?_⟩
+      rw [List.getElem?_eq_getElem hkl, ← hp]; simp [permOf]
+  · simp only [WP.spec_ok, true_iff]
+    intro j hj hj2; scalar_tac
+termination_by 1024 - k.val
+decreasing_by scalar_decr_tac
+
+theorem all_none_spec (perms : Aeneas.Std.Array pmem.Perm 1024#usize) :
+    pmem.all_none perms ⦃ b => (b = true ↔ ∀ j, j < 1024 → (perms.val[j]?).bind permOf = none) ⦄ := by
+  unfold pmem.all_none
+  step with all_none_loop_spec perms 0#usize (by simp) as ⟨b, hb⟩
+  simpa using hb
+
+/-- The core of `set_page`: permission directory `D` becomes `X`, whose entries are the old ones with
+    `acc` at `J`. -/
+theorem set_page_core (m m' : pmem.PMem) (hinv : PMemInv m) (a : U32) (acc : Option PVM.Access)
+    (X : pmem.Slot pmem.PermDir) (hdirs : m'.dirs = m.dirs)
+    (hperm : m'.perm_dirs.val = m.perm_dirs.val.set (a.val / 4096 / 1024) X)
+    (hX : ∀ j, j < 1024 → permDirCell (some X) j =
+      if j = a.val / 4096 % 1024 then acc else permDirCell m.perm_dirs.val[a.val / 4096 / 1024]? j)
+    (hXinv : ∀ pd, X = .Full pd → PermDirInv pd) :
+    PMemInv m' ∧ pmemOf m' = (pmemOf m).setPages (a.val / 4096) 1 acc := by
+  have hD := u32_div_lt a
+  obtain ⟨⟨hl1, hpi⟩, hl2, hdi⟩ := hinv
+  simp only [alloc.vec.Vec.length] at hl1 hl2
+  have hDl : a.val / 4096 / 1024 < m.perm_dirs.val.length := by omega
+  refine ⟨⟨⟨by simp only [alloc.vec.Vec.length, hperm, List.length_set]; exact hl1, ?_⟩,
+    by rw [hdirs]; simpa only [alloc.vec.Vec.length] using hl2, by rw [hdirs]; exact hdi⟩, ?_⟩
+  · intro d pd hd
+    rw [hperm, List.getElem?_set] at hd
+    split at hd
+    · simp only [hDl, if_true, Option.some.injEq] at hd; exact hXinv pd hd
+    · exact hpi d pd hd
+  · rw [Spec.Pvm.setPages_one]
+    have eb : (pmemOf m').bytes = (pmemOf m).bytes := by
+      simp only [pmemOf, bytesList, cell, pageAt, hdirs]
+    have ep : (pmemOf m').pages = setPage (pmemOf m).pages (a.val / 4096) acc := by
+      apply Std.ExtTreeMap.ext_getElem?
+      intro q
+      rw [setPage_getElem?, pages_getElem?, pages_getElem?]
+      by_cases hq : q < 2 ^ 20
+      · rw [if_pos hq, if_pos hq]
+        have hq' : q = 1024 * (q / 1024) + q % 1024 := by omega
+        rw [hq', permAt_split _ _ _ (Nat.mod_lt _ (by norm_num)),
+          permAt_split _ _ _ (Nat.mod_lt _ (by norm_num)), hperm, List.getElem?_set]
+        by_cases hqD : a.val / 4096 / 1024 = q / 1024
+        · rw [if_pos hqD, if_pos hDl, hX _ (Nat.mod_lt _ (by norm_num)), ← hqD]
+          by_cases hqP : q % 1024 = a.val / 4096 % 1024
+          · rw [if_pos hqP, if_pos (by omega)]
+          · rw [if_neg hqP, if_neg (by omega)]
+        · rw [if_neg hqD, if_neg (by omega)]
+      · rw [if_neg hq, if_neg hq, if_neg (by have := page_lt a; omega)]
+    cases h1 : pmemOf m'
+    cases h2 : pmemOf m
+    rw [h1, h2] at eb ep
+    simp only at eb ep
+    rw [eb, ep]
+    rfl
+
 /-- Setting the mode of the page holding `a`: jam-lean's `setPages` for that one page (inserting, or
     erasing for `Perm::None`). -/
 theorem set_page_spec (m : pmem.PMem) (a : U32) (perm : pmem.Perm) (hinv : PMemInv m) :
     pmem.PMem.set_page m a perm ⦃ m' => PMemInv m' ∧
       pmemOf m' = (pmemOf m).setPages (a.val / 4096) 1 (permOf perm) ⦄ := by
   unfold pmem.PMem.set_page
-  step*
-  · simp [page_size_val]
-  · rw [i1_post, cast_usize, i_post, page_size_val]; exact perms_lt m a hinv
-  have hi : i1.val = a.val / 4096 := by rw [i1_post, cast_usize, i_post, page_size_val]
-  obtain ⟨h1, h2, h3⟩ := hinv
-  refine ⟨⟨?_, h2, h3⟩, ?_⟩
-  · rw [index_mut_back_post]; simpa using h1
-  rw [Spec.Pvm.setPages_one]
-  show ({ bytes := _, pages := _ } : PVM.Memory) = { bytes := _, pages := _ }
-  congr 1
-  apply Std.ExtTreeMap.ext_getElem?
-  intro q
-  change (pmemOf _).pages[q]? = (setPage (pmemOf m).pages (a.val / 4096) (permOf perm))[q]?
-  rw [setPage_getElem?, pages_getElem?, pages_getElem?]
-  unfold permAt
-  rw [index_mut_back_post, alloc.vec.Vec.set_val_eq, hi, List.getElem?_set]
-  by_cases hq : q = a.val / 4096
-  · subst hq
-    rw [if_pos (page_lt a), if_pos rfl, if_pos rfl, if_pos (by simpa using perms_lt m a ⟨h1, h2, h3⟩)]
-    rfl
-  · rw [if_neg (Ne.symm hq), if_neg hq]
-
-theorem empty_loop_spec (dirs : alloc.vec.Vec (Option pmem.Dir)) (k : U32)
-    (hk : k.val ≤ 1024) (hl : dirs.length + (1024 - k.val) ≤ 1024) :
-    pmem.PMem.empty_loop dirs k ⦃ r => r.val = dirs.val ++ List.replicate (1024 - k.val) none ⦄ := by
-  unfold pmem.PMem.empty_loop
-  split
-  · rename_i hlt
-    have hlt' : k.val < 1024 := by simpa [dir_pages_val] using hlt
-    step with alloc.vec.Vec.push_spec dirs none (by scalar_tac) as ⟨d1, hd1⟩
-    step as ⟨k1, hk1⟩
-    step with empty_loop_spec d1 k1 (by scalar_tac) (by simp_all; omega) as ⟨r, hr⟩
-    rw [hr, hd1, hk1, List.append_assoc]
-    congr 1
-    rw [show 1024 - k.val = (1024 - (k.val + 1)) + 1 by omega, List.replicate_succ]
-    rfl
-  · rename_i hge
-    have : k.val ≥ 1024 := by simpa [dir_pages_val] using hge
-    simp only [WP.spec_ok]
-    rw [show 1024 - k.val = 0 by omega]; simp
-termination_by 1024 - k.val
-decreasing_by scalar_decr_tac
-
-theorem num_pages_spec : pmem.NUM_PAGES ⦃ n => n.val = 2 ^ 20 ⦄ := by
-  unfold pmem.NUM_PAGES
-  have h32 : 32 ≤ System.Platform.numBits := by cases System.Platform.numBits_eq <;> simp_all
-  step*
-  rw [n_post, Nat.shiftLeft_eq, Nat.mod_eq_of_lt]
-  · rfl
-  · have : 2 ^ 32 ≤ Usize.size := by
-      simp only [Usize.size]
-      exact Nat.pow_le_pow_right (by norm_num) (by simp [Usize.numBits])
-    norm_num; omega
+  have hD := u32_div_lt a
+  have hJ : a.val / 4096 % 1024 < 1024 := Nat.mod_lt _ (by norm_num)
+  have hl := hinv.1.1
+  simp only [alloc.vec.Vec.length] at hl
+  step with dir_of_spec a as ⟨di, hdi⟩
+  step with page_in_dir_spec a as ⟨j, hj⟩
+  step as ⟨s, back, hs, hback⟩
+  have hDl : di.val < m.perm_dirs.val.length := by omega
+  have e : m.perm_dirs.val[a.val / 4096 / 1024]? = some s := by
+    rw [hs, ← hdi]; exact List.getElem?_eq_getElem _
+  rcases s with _ | pd
+  · -- no permission directory
+    rcases perm with _ | _ | _
+    · simp only [WP.spec_ok]
+      exact set_page_core m { m with perm_dirs := back .Empty } hinv a _ .Empty rfl
+        (by rw [hback, alloc.vec.Vec.set_val_eq, hdi])
+        (by intro j' _; rw [e]; simp only [permDirCell]; split <;> rfl)
+        (by intro pd h; cases h)
+    all_goals
+      simp only
+      step as ⟨arr, harr⟩
+      step as ⟨_x, back1, _hx, hback1⟩
+      · rw [hback]; simp only [alloc.vec.Vec.length, alloc.vec.Vec.set_val_eq, List.length_set]; omega
+      exact set_page_core m { m with perm_dirs := back1 (.Full { perms := arr }) } hinv a _ (.Full { perms := arr }) rfl
+        (by rw [hback1, hback]; simp only [alloc.vec.Vec.set_val_eq, List.set_set, hdi])
+        (by
+          intro j' hj'
+          rw [e]
+          simp only [permDirCell]
+          rw [harr, Aeneas.Std.Array.set_val_eq, Aeneas.Std.Array.repeat_val, hj, List.getElem?_set]
+          by_cases h : j' = a.val / 4096 % 1024
+          · subst h
+            rw [if_pos rfl, if_pos (by simp only [List.length_replicate]; scalar_tac), if_pos rfl]
+            rfl
+          · rw [if_neg (Ne.symm h), if_neg h, List.getElem?_replicate]
+            split <;> rfl)
+        (by
+          intro pd h
+          cases h
+          refine ⟨a.val / 4096 % 1024, ?_⟩
+          rw [harr, Aeneas.Std.Array.set_val_eq, Aeneas.Std.Array.repeat_val, hj, List.getElem?_set,
+            if_pos rfl, if_pos (by simp only [List.length_replicate]; scalar_tac)]
+          exact ⟨_, rfl⟩)
+  · -- an allocated permission directory
+    simp only
+    step as ⟨arr, harr⟩
+    step with all_none_spec arr as ⟨b, hb⟩
+    have hcells : ∀ j', j' < 1024 → (arr.val[j']?).bind permOf =
+        if j' = a.val / 4096 % 1024 then permOf perm else (pd.perms.val[j']?).bind permOf := by
+      intro j' _
+      rw [harr, Aeneas.Std.Array.set_val_eq, List.getElem?_set, hj]
+      by_cases h : j' = a.val / 4096 % 1024
+      · subst h; rw [if_pos rfl, if_pos (by rw [length_perms]; exact hJ), if_pos rfl]; rfl
+      · rw [if_neg (Ne.symm h), if_neg h]
+    split
+    · -- every page now inaccessible: free the directory
+      rename_i hbt
+      step as ⟨_x, back1, _hx, hback1⟩
+      · rw [hback]; simp only [alloc.vec.Vec.length, alloc.vec.Vec.set_val_eq, List.length_set]; omega
+      exact set_page_core m { m with perm_dirs := back1 .Empty } hinv a _ .Empty rfl
+        (by rw [hback1, hback]; simp only [alloc.vec.Vec.set_val_eq, List.set_set, hdi])
+        (by
+          intro j' hj'
+          have := (hb.mp hbt) j' hj'
+          rw [hcells j' hj'] at this
+          rw [e]
+          simp only [permDirCell]
+          split
+          · rename_i h; rw [h] at this; simp only [if_true] at this; exact this.symm
+          · rename_i h; rw [if_neg h] at this; exact this.symm)
+        (by intro pd h; cases h)
+    · rename_i hbf
+      simp only [WP.spec_ok]
+      exact set_page_core m { m with perm_dirs := back (.Full { perms := arr }) } hinv a _ (.Full { perms := arr }) rfl
+        (by rw [hback, alloc.vec.Vec.set_val_eq, hdi])
+        (by intro j' hj'; rw [e]; simp only [permDirCell]; exact hcells j' hj')
+        (by
+          intro pd' h
+          cases h
+          have : ¬ ∀ j', j' < 1024 → (arr.val[j']?).bind permOf = none := fun h => hbf (hb.mpr h)
+          simp only [not_forall] at this
+          obtain ⟨j', _, hne⟩ := this
+          rcases hx : (arr.val[j']?).bind permOf with _ | acc
+          · exact absurd hx hne
+          · exact ⟨j', acc, hx⟩)
 
 /-- The empty RAM. -/
 theorem empty_spec : pmem.PMem.empty ⦃ m => PMemInv m ∧ pmemOf m = PVM.Memory.empty ⦄ := by
   unfold pmem.PMem.empty
-  step with num_pages_spec as ⟨n, hn⟩
-  step with alloc.vec.from_elem_global_spec pmem.Perm.Insts.CoreCloneClone pmem.Perm.None n rfl as ⟨perms, hp1, hp2⟩
+  step as ⟨i, hi⟩
+  step with alloc.vec.from_elem_global_spec (pmem.Slot.Insts.CoreCloneClone pmem.PermDir.Insts.CoreCloneClone) pmem.Slot.Empty i rfl
+    as ⟨pds, hp1, hp2⟩
   step as ⟨i1, hi1⟩
-  step with empty_loop_spec (alloc.vec.Vec.with_capacity (Option pmem.Dir) i1) 0#u32 (by simp) (by simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new]) as ⟨dirs, hd⟩
-  have hdirs : dirs.val = List.replicate 1024 none := by
-    rw [hd]; rfl
-  have hnone : ∀ d : Nat, dirs.val[d]? = some (none : Option pmem.Dir) ∨ dirs.val[d]? = none := by
-    intro d; rw [hdirs, List.getElem?_replicate]; split
+  step with alloc.vec.from_elem_global_spec (pmem.Slot.Insts.CoreCloneClone pmem.Dir.Insts.CoreCloneClone) pmem.Slot.Empty i1 rfl
+    as ⟨dirs, hd1, hd2⟩
+  have hiv : i.val = 1024 := by rw [hi, cast_usize, dir_pages_val]
+  have hi1v : i1.val = 1024 := by rw [hi1, cast_usize, dir_pages_val]
+  have hpe : ∀ d : Nat, pds.val[d]? = some .Empty ∨ pds.val[d]? = none := by
+    intro d; rw [hp1, List.getElem?_replicate]; split
     · exact Or.inl rfl
     · exact Or.inr rfl
-  refine ⟨⟨by rw [hp2, hn], by simp only [alloc.vec.Vec.length, hdirs, List.length_replicate], ?_⟩, ?_⟩
+  have hde : ∀ d : Nat, dirs.val[d]? = some .Empty ∨ dirs.val[d]? = none := by
+    intro d; rw [hd1, List.getElem?_replicate]; split
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  refine ⟨⟨⟨by rw [hp2, hiv], ?_⟩, by rw [hd2, hi1v], ?_⟩, ?_⟩
+  · intro d pd h
+    rcases hpe d with e | e <;> rw [e] at h <;> cases h
   · intro d dir h
-    rcases hnone d with e | e <;> rw [e] at h <;> cases h
+    rcases hde d with e | e <;> rw [e] at h <;> cases h
   · rw [Spec.Pvm.empty_eq]
-    have eb : (pmemOf { perms := perms, dirs := dirs }).bytes = ∅ := by
-        apply Std.ExtTreeMap.ext_getElem?; intro i
-        show (pmemOf _).bytes[i]? = _
-        rw [bytes_getElem?, Std.ExtTreeMap.getElem?_empty]
-        split
-        · unfold cell pageAt
-          rcases hnone (i / 4096 / 1024) with e | e <;> simp [e]
-        · rfl
-    have ep : (pmemOf { perms := perms, dirs := dirs }).pages = ∅ := by
-        apply Std.ExtTreeMap.ext_getElem?; intro p
-        show (pmemOf _).pages[p]? = _
-        rw [pages_getElem?, Std.ExtTreeMap.getElem?_empty]
-        split
-        · unfold permAt
-          rw [hp1, List.getElem?_replicate]
-          split <;> simp [permOf]
-        · rfl
-    cases hm : pmemOf { perms := perms, dirs := dirs }
+    have eb : (pmemOf { perm_dirs := pds, dirs := dirs }).bytes = ∅ := by
+      apply Std.ExtTreeMap.ext_getElem?; intro i
+      show (pmemOf _).bytes[i]? = _
+      rw [bytes_getElem?, Std.ExtTreeMap.getElem?_empty]
+      split
+      · unfold cell pageAt
+        rcases hde (i / 4096 / 1024) with e | e <;> simp [e]
+      · rfl
+    have ep : (pmemOf { perm_dirs := pds, dirs := dirs }).pages = ∅ := by
+      apply Std.ExtTreeMap.ext_getElem?; intro p
+      show (pmemOf _).pages[p]? = _
+      rw [pages_getElem?, Std.ExtTreeMap.getElem?_empty]
+      split
+      · unfold permAt
+        rcases hpe (p / 1024) with e | e <;> simp [e]
+      · rfl
+    cases hm : pmemOf { perm_dirs := pds, dirs := dirs }
     rw [hm] at eb ep
     simp only at eb ep
     rw [eb, ep]
@@ -260,7 +379,7 @@ theorem empty_spec : pmem.PMem.empty ⦃ m => PMemInv m ∧ pmemOf m = PVM.Memor
 /-! ## Writes -/
 
 /-- If `m'` has `m`'s page modes and `m`'s entries except `b` at `a`, it is jam-lean's write. -/
-theorem write_bridge (m m' : pmem.PMem) (A : Nat) (hA : A < 2 ^ 32) (b : UInt8) (hp : m'.perms = m.perms)
+theorem write_bridge (m m' : pmem.PMem) (A : Nat) (hA : A < 2 ^ 32) (b : UInt8) (hp : m'.perm_dirs = m.perm_dirs)
     (hc : ∀ i, i < 2 ^ 32 → cell m' i = if i = A then some b else cell m i) :
     pmemOf m' = (pmemOf m).write A b := by
   rw [Spec.Pvm.write_eq, Nat.mod_eq_of_lt hA]
@@ -298,14 +417,14 @@ theorem cell_update (m m' : pmem.PMem) (P O : Nat) (pg' : pmem.Page) (b : UInt8)
   · rw [h1 _ hp, if_neg (by omega)]
 
 /-- The page in a directory slot. -/
-def slotPage (s : Option (Option pmem.Page)) : Option pmem.Page :=
+def slotPage (s : Option (pmem.Slot pmem.Page)) : Option pmem.Page :=
   match s with
-  | some (some pg) => some pg
+  | some (.Full pg) => some pg
   | _ => none
 
 theorem pageAt_eq (m : pmem.PMem) (p : Nat) :
     pageAt m p = match m.dirs.val[p / 1024]? with
-      | some (some dir) => slotPage dir.pages.val[p % 1024]?
+      | some (.Full dir) => slotPage dir.pages.val[p % 1024]?
       | _ => none := by
   unfold pageAt slotPage
   rcases m.dirs.val[p / 1024]? with _ | _ | dir
@@ -314,13 +433,13 @@ theorem pageAt_eq (m : pmem.PMem) (p : Nat) :
   · rcases dir.pages.val[p % 1024]? with _ | _ | pg <;> rfl
 
 /-- The pages of directory `D` before a write: its slots if allocated, else all empty. -/
-def basePages (m : pmem.PMem) (D : Nat) : List (Option pmem.Page) :=
+def basePages (m : pmem.PMem) (D : Nat) : List (pmem.Slot pmem.Page) :=
   match m.dirs.val[D]? with
-  | some (some dir) => dir.pages.val
-  | _ => List.replicate 1024 none
+  | some (.Full dir) => dir.pages.val
+  | _ => List.replicate 1024 .Empty
 
 theorem slotPage_replicate (n j : Nat) :
-    slotPage (List.replicate n (none : Option pmem.Page))[j]? = none := by
+    slotPage (List.replicate n (.Empty : pmem.Slot pmem.Page))[j]? = none := by
   rw [List.getElem?_replicate]; split <;> rfl
 
 theorem basePages_slot (m : pmem.PMem) (D j : Nat) (hj : j < 1024) :
@@ -337,9 +456,9 @@ theorem basePages_slot (m : pmem.PMem) (D j : Nat) (hj : j < 1024) :
 /-- The core of `write`: directory `D` now holds `dir'`, whose slots are the old ones (or empty ones)
     with slot `J` holding `pg'`, and `pg'` holds the old entries of page `P` plus `b` at `O`. -/
 theorem write_core (m m' : pmem.PMem) (hinv : PMemInv m) (A : Nat) (hA : A < 2 ^ 32) (b : UInt8) (dir' : pmem.Dir)
-    (pg' : pmem.Page) (hperms : m'.perms = m.perms)
-    (hdirs : m'.dirs.val = m.dirs.val.set (A / 4096 / 1024) (some dir'))
-    (hpages : dir'.pages.val = (basePages m (A / 4096 / 1024)).set (A / 4096 % 1024) (some pg'))
+    (pg' : pmem.Page) (hperms : m'.perm_dirs = m.perm_dirs)
+    (hdirs : m'.dirs.val = m.dirs.val.set (A / 4096 / 1024) (.Full dir'))
+    (hpages : dir'.pages.val = (basePages m (A / 4096 / 1024)).set (A / 4096 % 1024) (.Full pg'))
     (hpg : PageInv pg')
     (hcell : ∀ o, o < 4096 → cellOf pg' o =
       if o = A % 4096 then some b else (pageAt m (A / 4096)).bind (cellOf · o)) :
@@ -356,7 +475,7 @@ theorem write_core (m m' : pmem.PMem) (hinv : PMemInv m) (A : Nat) (hA : A < 2 ^
     · simp only [List.length_replicate]
     · simp only [List.length_replicate]
     · have := (hdi _ dir h).1; simpa only [alloc.vec.Vec.length] using this
-  have hbase_inv : ∀ (j : Nat) pg0, (basePages m (A / 4096 / 1024))[j]? = some (some pg0) → PageInv pg0 := by
+  have hbase_inv : ∀ (j : Nat) pg0, (basePages m (A / 4096 / 1024))[j]? = some (.Full pg0) → PageInv pg0 := by
     intro j pg0 hj
     unfold basePages at hj
     rcases h : m.dirs.val[A / 4096 / 1024]? with _ | _ | dir <;> simp only [h] at hj
@@ -374,12 +493,12 @@ theorem write_core (m m' : pmem.PMem) (hinv : PMemInv m) (A : Nat) (hA : A < 2 ^
         cases hj; exact hpg
       · exact hbase_inv j pg0 hj
     · rw [hpages, List.getElem?_set, if_pos rfl, if_pos (by rw [hbase_len]; exact hJ)]
-  refine ⟨⟨by rw [hperms]; simpa [alloc.vec.Vec.length] using hl1,
+  refine ⟨⟨by unfold PermsInv; rw [hperms]; exact hl1,
     by simp only [alloc.vec.Vec.length, hdirs, List.length_set]; exact hl2, ?_⟩, ?_⟩
   · intro d dir0 hd
     rw [hdirs, List.getElem?_set] at hd
     split at hd
-    · simp only [hDl, if_true, Option.some.injEq] at hd; subst hd; exact hdir'
+    · simp only [hDl, if_true, Option.some.injEq, pmem.Slot.Full.injEq] at hd; subst hd; exact hdir'
     · exact hdi d dir0 hd
   · intro i _
     have hP : A / 4096 = 1024 * (A / 4096 / 1024) + A / 4096 % 1024 := by omega
@@ -450,33 +569,12 @@ theorem new_page_spec (o : Usize) (v : U8) (ho : o.val < 4096) :
   rw [a2_post, a3_post, Aeneas.Std.Array.set_val_eq, Aeneas.Std.Array.set_val_eq]
   exact ⟨rfl, rfl⟩
 
-theorem new_dir_loop_spec (pages : alloc.vec.Vec (Option pmem.Page)) (k : U32)
-    (hk : k.val ≤ 1024) (hl : pages.length + (1024 - k.val) ≤ 1024) :
-    pmem.new_dir_loop pages k ⦃ r => r.val = pages.val ++ List.replicate (1024 - k.val) none ⦄ := by
-  unfold pmem.new_dir_loop
-  split
-  · rename_i hlt
-    have hlt' : k.val < 1024 := by simpa [dir_pages_val] using hlt
-    step with alloc.vec.Vec.push_spec pages none (by scalar_tac) as ⟨d1, hd1⟩
-    step as ⟨k1, hk1⟩
-    step with new_dir_loop_spec d1 k1 (by scalar_tac) (by simp_all; omega) as ⟨r, hr⟩
-    rw [hr, hd1, hk1, List.append_assoc]
-    congr 1
-    rw [show 1024 - k.val = (1024 - (k.val + 1)) + 1 by omega, List.replicate_succ]
-    rfl
-  · rename_i hge
-    have : k.val ≥ 1024 := by simpa [dir_pages_val] using hge
-    simp only [WP.spec_ok]
-    rw [show 1024 - k.val = 0 by omega]; simp
-termination_by 1024 - k.val
-decreasing_by scalar_decr_tac
-
-theorem new_dir_spec : pmem.new_dir ⦃ d => d.pages.val = List.replicate 1024 none ⦄ := by
+theorem new_dir_spec : pmem.new_dir ⦃ d => d.pages.val = List.replicate 1024 .Empty ⦄ := by
   unfold pmem.new_dir
   step as ⟨i, hi⟩
-  step with new_dir_loop_spec (alloc.vec.Vec.with_capacity (Option pmem.Page) i) 0#u32 (by simp)
-    (by simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new]) as ⟨r, hr⟩
-  rw [hr]; rfl
+  step with alloc.vec.from_elem_global_spec (pmem.Slot.Insts.CoreCloneClone pmem.Page.Insts.CoreCloneClone) pmem.Slot.Empty i rfl
+    as ⟨v, hv, _⟩
+  rw [hv, hi, cast_usize, dir_pages_val]
 
 section WriteSpec
 
@@ -498,7 +596,7 @@ theorem write_spec (m : pmem.PMem) (a : U32) (v : U8) (hinv : PMemInv m) :
     | (show _ < pg.data.val.length; rw [length_data, o_post, cast_usize, i_post, page_size_val]; omega)
     | (show _ < pg.mark.val.length; rw [length_mark, o_post, cast_usize, i_post, page_size_val]; omega)
     | (have hdi : DirInv d := hinv.2.2 i1.val d (by
-          rw [List.getElem?_eq_getElem (by omega), ← o1_post, ‹o1 = some d›])
+          rw [List.getElem?_eq_getElem (by omega), ← s_post, ‹s = .Full d›])
        have := hdi.1
        simp only [alloc.vec.Vec.length] at this
        first
@@ -510,10 +608,10 @@ theorem write_spec (m : pmem.PMem) (a : U32) (v : U8) (hinv : PMemInv m) :
     have hDi : a.val / 4096 / 1024 = i1.val := i1_post.symm
     have hJi : a.val / 4096 % 1024 = j.val := j_post.symm
   · -- a new directory
-    have hent : m.dirs.val[a.val / 4096 / 1024]? = some none := by
-      rw [hDi, List.getElem?_eq_getElem (by omega), ← o1_post, ‹o1 = none›]
+    have hent : m.dirs.val[a.val / 4096 / 1024]? = some .Empty := by
+      rw [hDi, List.getElem?_eq_getElem (by omega), ← s_post, ‹s = .Empty›]
     obtain ⟨hc, hp⟩ := page_set blankPage p o.val v (by omega) blank_zero p_post p_post1
-    have hcore := write_core m { perms := m.perms, dirs := index_mut_back2 (some { pages := index_mut_back1 (some p) }) } hinv a.val (u32_lt a) (byte v) { pages := index_mut_back1 (some p) } p rfl
+    have hcore := write_core m { perm_dirs := m.perm_dirs, dirs := index_mut_back2 (.Full { pages := index_mut_back1 (.Full p) }) } hinv a.val (u32_lt a) (byte v) { pages := index_mut_back1 (.Full p) } p rfl
       (by rw [index_mut_back2_post, index_mut_back_post]
           simp only [alloc.vec.Vec.set_val_eq, List.set_set, hDi])
       (by rw [index_mut_back1_post]
@@ -523,14 +621,14 @@ theorem write_spec (m : pmem.PMem) (a : U32) (v : U8) (hinv : PMemInv m) :
       (by intro o' _; rw [hc, hO, cellOf_blank, pageAt_eq, hent]; rfl)
     exact ⟨hcore.1, write_bridge m _ a.val (u32_lt a) (byte v) rfl hcore.2⟩
   · -- a new page in an existing directory
-    have hent : m.dirs.val[a.val / 4096 / 1024]? = some (some d) := by
-      rw [hDi, List.getElem?_eq_getElem (by omega), ← o1_post, ‹o1 = some d›]
+    have hent : m.dirs.val[a.val / 4096 / 1024]? = some (.Full d) := by
+      rw [hDi, List.getElem?_eq_getElem (by omega), ← s_post, ‹s = .Full d›]
     have hdl := (hinv.2.2 _ d hent).1
     simp only [alloc.vec.Vec.length] at hdl
-    have hsl : d.pages.val[a.val / 4096 % 1024]? = some none := by
-      rw [hJi, List.getElem?_eq_getElem (by omega), ← o2_post, ‹o2 = none›]
+    have hsl : d.pages.val[a.val / 4096 % 1024]? = some .Empty := by
+      rw [hJi, List.getElem?_eq_getElem (by omega), ← s1_post, ‹s1 = .Empty›]
     obtain ⟨hc, hp⟩ := page_set blankPage p o.val v (by omega) blank_zero p_post p_post1
-    have hcore := write_core m { perms := m.perms, dirs := index_mut_back (some { pages := index_mut_back2 (some p) }) } hinv a.val (u32_lt a) (byte v) { pages := index_mut_back2 (some p) } p rfl
+    have hcore := write_core m { perm_dirs := m.perm_dirs, dirs := index_mut_back (.Full { pages := index_mut_back2 (.Full p) }) } hinv a.val (u32_lt a) (byte v) { pages := index_mut_back2 (.Full p) } p rfl
       (by rw [index_mut_back_post]
           simp only [alloc.vec.Vec.set_val_eq, hDi])
       (by rw [index_mut_back2_post, index_mut_back1_post]
@@ -540,19 +638,19 @@ theorem write_spec (m : pmem.PMem) (a : U32) (v : U8) (hinv : PMemInv m) :
       (by intro o' _; rw [hc, hO, cellOf_blank, pageAt_eq, hent]; simp only; unfold slotPage; rw [hsl]; rfl)
     exact ⟨hcore.1, write_bridge m _ a.val (u32_lt a) (byte v) rfl hcore.2⟩
   · -- an existing page
-    have hent : m.dirs.val[a.val / 4096 / 1024]? = some (some d) := by
-      rw [hDi, List.getElem?_eq_getElem (by omega), ← o1_post, ‹o1 = some d›]
+    have hent : m.dirs.val[a.val / 4096 / 1024]? = some (.Full d) := by
+      rw [hDi, List.getElem?_eq_getElem (by omega), ← s_post, ‹s = .Full d›]
     have hdl := (hinv.2.2 _ d hent).1
     simp only [alloc.vec.Vec.length] at hdl
-    have hsl : d.pages.val[a.val / 4096 % 1024]? = some (some pg) := by
-      rw [hJi, List.getElem?_eq_getElem (by omega), ← o2_post, ‹o2 = some pg›]
+    have hsl : d.pages.val[a.val / 4096 % 1024]? = some (.Full pg) := by
+      rw [hJi, List.getElem?_eq_getElem (by omega), ← s1_post, ‹s1 = .Full pg›]
     have hpgA : pageAt m (a.val / 4096) = some pg := by
       rw [pageAt_eq, hent]; simp only; unfold slotPage; rw [hsl]
     obtain ⟨hc, hp⟩ := page_set pg { data := a1, mark := a2 } o.val v (by omega)
       (pageAt_inv hinv hpgA).1 (by rw [a1_post, Aeneas.Std.Array.set_val_eq])
       (by rw [a2_post, Aeneas.Std.Array.set_val_eq])
-    have hcore := write_core m { perms := m.perms, dirs := index_mut_back (some { pages := index_mut_back1 (some { data := a1, mark := a2 }) }) } hinv a.val (u32_lt a) (byte v)
-      { pages := index_mut_back1 (some { data := a1, mark := a2 }) } _ rfl
+    have hcore := write_core m { perm_dirs := m.perm_dirs, dirs := index_mut_back (.Full { pages := index_mut_back1 (.Full { data := a1, mark := a2 }) }) } hinv a.val (u32_lt a) (byte v)
+      { pages := index_mut_back1 (.Full { data := a1, mark := a2 }) } _ rfl
       (by rw [index_mut_back_post]
           simp only [alloc.vec.Vec.set_val_eq, hDi])
       (by rw [index_mut_back1_post]
@@ -943,7 +1041,7 @@ theorem load_spec (m : pmem.PMem) (a : U32) (n : Usize) (hinv : PMemInv m) (hn :
 
 /-- `m` with page slot `i4` of directory `i3` (directory `d`) holding `pg`. -/
 def withPage (m : pmem.PMem) (i3 i4 : Usize) (d : pmem.Dir) (pg : pmem.Page) : pmem.PMem :=
-  { perms := m.perms, dirs := m.dirs.set i3 (some { pages := d.pages.set i4 (some pg) }) }
+  { perm_dirs := m.perm_dirs, dirs := m.dirs.set i3 (.Full { pages := d.pages.set i4 (.Full pg) }) }
 
 theorem vec_set_self {α : Type} (v : alloc.vec.Vec α) (i : Usize) (x : α) (h : i.val < v.val.length)
     (hx : v.val[i.val] = x) : v.set i x = v := by
@@ -995,7 +1093,7 @@ theorem store_loop2_spec (m : pmem.PMem) (hinv : PMemInv m) (a : U32) (i3 i4 : U
     have hD := u32_div_lt a
     have hDl : a.val / 4096 / 1024 < m.dirs.val.length := by omega
     have hcore := write_core (withPage m i3 i4 d pg) (withPage m i3 i4 d { data := dat, mark := mrk })
-      hinvk (a.val + k.val) hA (byte b) { pages := d.pages.set i4 (some { data := dat, mark := mrk }) } _ rfl
+      hinvk (a.val + k.val) hA (byte b) { pages := d.pages.set i4 (.Full { data := dat, mark := mrk }) } _ rfl
       (by simp only [withPage, alloc.vec.Vec.set_val_eq, List.set_set, hP, h3])
       (by
         simp only [alloc.vec.Vec.set_val_eq]
@@ -1048,7 +1146,7 @@ theorem store_spec (m : pmem.PMem) (a : U32) (n : Usize) (v : U64) (hinv : PMemI
     rcases o1 with _ | d
     · -- no directory: the octet-by-octet loop, on `m` itself
       simp only
-      rw [himb, vec_set_self m.dirs i3 none hDl ho1.symm]
+      rw [himb, vec_set_self m.dirs i3 .Empty hDl ho1.symm]
       step with store_loop0_spec m a n 0#usize v hinv (by simp) as ⟨r, hr, hw⟩
       exact ⟨hr, by simpa using hw⟩
     · have hdi := hinv.2.2 _ d hent
@@ -1060,16 +1158,16 @@ theorem store_spec (m : pmem.PMem) (a : U32) (n : Usize) (v : U64) (hinv : PMemI
       rcases o2 with _ | pg
       · -- no page: the octet-by-octet loop, on `m` itself
         simp only
-        rw [himb, himb1, vec_set_self d.pages i4 none (by omega) ho2.symm,
-          vec_set_self m.dirs i3 (some { pages := d.pages }) hDl (by rw [← ho1])]
+        rw [himb, himb1, vec_set_self d.pages i4 .Empty (by omega) ho2.symm,
+          vec_set_self m.dirs i3 (.Full { pages := d.pages }) hDl (by rw [← ho1])]
         step with store_loop1_spec m a n 0#usize v hinv (by simp) as ⟨r, hr, hw⟩
         exact ⟨hr, by simpa using hw⟩
       · -- an allocated page: the in-page loop
         simp only
         have hm0 : withPage m i3 i4 d pg = m := by
           unfold withPage
-          rw [vec_set_self d.pages i4 (some pg) (by omega) ho2.symm]
-          rw [vec_set_self m.dirs i3 (some { pages := d.pages }) hDl (by rw [← ho1])]
+          rw [vec_set_self d.pages i4 (.Full pg) (by omega) ho2.symm]
+          rw [vec_set_self m.dirs i3 (.Full { pages := d.pages }) hDl (by rw [← ho1])]
         step with store_loop2_spec m hinv a i3 i4 d h3 h4 hd n o 0#usize v pg hO (by simp) hn'
           (by rw [hm0]; exact hinv) as ⟨pg1, hr1, hr2⟩
         rw [hm0] at hr2

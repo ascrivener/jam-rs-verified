@@ -2,30 +2,36 @@
 //! same operations as [`crate::memory`]: octet reads and writes, page access modes, the loads and
 //! stores of §A.5 and the memory-access exception $\varepsilon^\mu$ (GP eq. (A.9)).
 //!
-//! The layout:
-//! - `perms`: one access byte per page (a dense table of $2^{20}$ entries), the permission table a
-//!   native recompiler checks before each load and store;
-//! - `pages`: for each page, its $\mathsf{Z}_P$ octets, allocated on the first write to the page.
+//! The layout: two two-level tables over the $2^{20}$ pages, each $2^{10}$ directories of $2^{10}$
+//! entries, a directory allocated on first use:
+//! - `perm_dirs`: one access byte per page; an absent directory means all its pages are inaccessible;
+//! - `dirs`: for each page, its $\mathsf{Z}_P$ octets, allocated on the first write to the page.
+//!
+//! Every table has at most $2^{12}$ entries. Aeneas's Lean model of a vector or array is a list, so
+//! large tables would make the generated Lean too slow for the differential test, and the
+//! $2^{10}$-entry tables are built with `vec![Slot::Empty; n]`, which Aeneas models directly.
 //!
 //! jam-lean's `write` stores explicit zeros: its RAM tells an octet written as 0 apart from one never
 //! written. So each page also keeps `mark`, which records the offsets written. An unmarked octet is 0,
 //! so `read` never looks at `mark`. The bridge reads `mark[o]` as "jam-lean's map has an entry here",
 //! and the theorems are exact equalities, as for `memory.rs`.
 //!
-//! Invariant (`PMemInv` in `lean/Bridge/JamPvm/PMem.lean`): both tables have $2^{20}$ entries, an
-//! allocated page holds 0 at every unmarked offset, and an allocated page has at least one mark.
-//! [`PMem::empty`] establishes it and every operation keeps it.
+//! Invariant (`PMemInv` in `lean/Bridge/JamPvm/PMem.lean`): both top tables and every allocated
+//! directory have $2^{10}$ entries; an allocated permission directory has an accessible page (setting
+//! the last one inaccessible frees the directory); an allocated octet directory has an allocated
+//! page; an allocated page has a marked octet and holds 0 at every unmarked one. [`PMem::empty`]
+//! establishes it and every operation keeps it.
 
 use crate::memory::MemCheck;
 
 /// $\mathsf{Z}_P = 2^{12}$, the page size.
 pub const PAGE_SIZE: u32 = 4096;
 
-/// The number of pages in $2^{32}$ octets: $2^{32} / \mathsf{Z}_P = 2^{20}$.
-pub const NUM_PAGES: usize = 1 << 20;
+/// $2^{10}$ pages per directory, $2^{10}$ directories.
+pub const DIR_PAGES: u32 = 1024;
 
 /// A page's access mode: inaccessible ($\emptyset$), $R$ (read-only) or $W$ (read-write). One byte,
-/// with a fixed encoding, so native code can index the table directly.
+/// with a fixed encoding.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum Perm {
@@ -34,25 +40,37 @@ pub enum Perm {
     Write = 2,
 }
 
+/// A table entry: empty, or an allocated `T`. (Not `Option<Box<T>>`: `vec![None; n]` would clone
+/// through core's `Option::clone`, which Aeneas does not model; this type's derived `Clone` is ours.)
+#[derive(Clone)]
+pub enum Slot<T> {
+    Empty,
+    Full(Box<T>),
+}
+
+/// The access modes of $2^{10}$ consecutive pages.
+#[derive(Clone)]
+pub struct PermDir {
+    perms: [Perm; 1024],
+}
+
 /// The octets of one page, and the offsets written (jam-lean's explicit entries).
+#[derive(Clone)]
 pub struct Page {
     data: [u8; 4096],
     mark: [bool; 4096],
 }
 
-/// $2^{10}$ pages per directory, $2^{10}$ directories.
-pub const DIR_PAGES: u32 = 1024;
-
 /// The octets of $2^{10}$ consecutive pages (4 MiB of address space), each allocated on first write.
+#[derive(Clone)]
 pub struct Dir {
-    pages: Vec<Option<Box<Page>>>,
+    pages: Vec<Slot<Page>>,
 }
 
-/// PVM RAM $\mu$, page by page. The octets are held in a two-level table, so an empty memory costs
-/// only the permission table and $2^{10}$ empty directory slots.
+/// PVM RAM $\mu$, page by page.
 pub struct PMem {
-    perms: Vec<Perm>,
-    dirs: Vec<Option<Box<Dir>>>,
+    perm_dirs: Vec<Slot<PermDir>>,
+    dirs: Vec<Slot<Dir>>,
 }
 
 /// A fresh page holding `v` at offset `o` (written) and 0 elsewhere (unwritten).
@@ -65,13 +83,20 @@ fn new_page(o: usize, v: u8) -> Box<Page> {
 
 /// A directory with no page allocated.
 fn new_dir() -> Box<Dir> {
-    let mut pages: Vec<Option<Box<Page>>> = Vec::with_capacity(DIR_PAGES as usize);
-    let mut k: u32 = 0;
-    while k < DIR_PAGES {
-        pages.push(None);
+    Box::new(Dir { pages: vec![Slot::Empty; DIR_PAGES as usize] })
+}
+
+/// Whether every page of a permission directory is inaccessible.
+fn all_none(perms: &[Perm; 1024]) -> bool {
+    let mut k: usize = 0;
+    while k < 1024 {
+        match perms[k] {
+            Perm::None => {}
+            _ => return false,
+        }
         k += 1;
     }
-    Box::new(Dir { pages })
+    true
 }
 
 /// The directory and the page within it of address `a`.
@@ -88,25 +113,28 @@ impl PMem {
     ///
     /// Refines `PVM.Memory.empty`.
     pub fn empty() -> PMem {
-        let perms = vec![Perm::None; NUM_PAGES];
-        // Not `vec![None; n]`: that clones through core's `Option::clone`, which Aeneas does not model.
-        let mut dirs: Vec<Option<Box<Dir>>> = Vec::with_capacity(DIR_PAGES as usize);
-        let mut k: u32 = 0;
-        while k < DIR_PAGES {
-            dirs.push(None);
-            k += 1;
+        PMem {
+            perm_dirs: vec![Slot::Empty; DIR_PAGES as usize],
+            dirs: vec![Slot::Empty; DIR_PAGES as usize],
         }
-        PMem { perms, dirs }
     }
 
     /// The page holding address `a`, if allocated.
     fn page(&self, a: u32) -> Option<&Page> {
         match &self.dirs[dir_of(a)] {
-            None => None,
-            Some(d) => match &d.pages[page_in_dir(a)] {
-                None => None,
-                Some(pg) => Some(pg),
+            Slot::Empty => None,
+            Slot::Full(d) => match &d.pages[page_in_dir(a)] {
+                Slot::Empty => None,
+                Slot::Full(pg) => Some(pg),
             },
+        }
+    }
+
+    /// The access mode of the page holding `a`.
+    fn perm(&self, a: u32) -> Perm {
+        match &self.perm_dirs[dir_of(a)] {
+            Slot::Empty => Perm::None,
+            Slot::Full(d) => d.perms[page_in_dir(a)],
         }
     }
 
@@ -128,17 +156,17 @@ impl PMem {
         let j = page_in_dir(a);
         let o = (a % PAGE_SIZE) as usize;
         match &mut self.dirs[dir_of(a)] {
-            Some(d) => match &mut d.pages[j] {
-                Some(pg) => {
+            Slot::Full(d) => match &mut d.pages[j] {
+                Slot::Full(pg) => {
                     pg.data[o] = v;
                     pg.mark[o] = true;
                 }
-                None => d.pages[j] = Some(new_page(o, v)),
+                Slot::Empty => d.pages[j] = Slot::Full(new_page(o, v)),
             },
-            None => {
+            Slot::Empty => {
                 let mut d = new_dir();
-                d.pages[j] = Some(new_page(o, v));
-                self.dirs[dir_of(a)] = Some(d);
+                d.pages[j] = Slot::Full(new_page(o, v));
+                self.dirs[dir_of(a)] = Slot::Full(d);
             }
         }
     }
@@ -147,7 +175,7 @@ impl PMem {
     ///
     /// Refines `PVM.Memory.readable`.
     pub fn readable(&self, a: u32) -> bool {
-        match self.perms[(a / PAGE_SIZE) as usize] {
+        match self.perm(a) {
             Perm::None => false,
             _ => true,
         }
@@ -157,7 +185,7 @@ impl PMem {
     ///
     /// Refines `PVM.Memory.writable`.
     pub fn writable(&self, a: u32) -> bool {
-        match self.perms[(a / PAGE_SIZE) as usize] {
+        match self.perm(a) {
             Perm::Write => true,
             _ => false,
         }
@@ -167,8 +195,28 @@ impl PMem {
     /// an address rather than a page index keeps the page below $2^{20}$ by its type.
     ///
     /// Refines `μ.setPages (a / 4096) 1 acc`.
+    ///
+    /// The permission directory is allocated by the first page set accessible in it, and freed when
+    /// its last accessible page is set inaccessible.
     pub fn set_page(&mut self, a: u32, perm: Perm) {
-        self.perms[(a / PAGE_SIZE) as usize] = perm;
+        let di = dir_of(a);
+        let j = page_in_dir(a);
+        match &mut self.perm_dirs[di] {
+            Slot::Full(d) => {
+                d.perms[j] = perm;
+                if all_none(&d.perms) {
+                    self.perm_dirs[di] = Slot::Empty;
+                }
+            }
+            Slot::Empty => match perm {
+                Perm::None => {}
+                _ => {
+                    let mut d = Box::new(PermDir { perms: [Perm::None; 1024] });
+                    d.perms[j] = perm;
+                    self.perm_dirs[di] = Slot::Full(d);
+                }
+            },
+        }
     }
 
     /// Appends $\mu^\circlearrowleft_{a \dots + n}$ to `out`; addresses wrap modulo $2^{32}$.
@@ -222,8 +270,8 @@ impl PMem {
         let mut x = v;
         if n <= (PAGE_SIZE as usize) - o {
             match &mut self.dirs[dir_of(a)] {
-                Some(d) => match &mut d.pages[page_in_dir(a)] {
-                    Some(pg) => {
+                Slot::Full(d) => match &mut d.pages[page_in_dir(a)] {
+                    Slot::Full(pg) => {
                         while k < n {
                             pg.data[o + k] = (x % 256) as u8;
                             pg.mark[o + k] = true;
@@ -232,9 +280,9 @@ impl PMem {
                         }
                         return;
                     }
-                    None => {}
+                    Slot::Empty => {}
                 },
-                None => {}
+                Slot::Empty => {}
             }
         }
         while k < n {
@@ -276,7 +324,7 @@ mod tests {
     /// The entries jam-lean's octet map would hold: `(address, octet)` for each marked offset.
     fn entries(m: &PMem) -> Vec<(u32, u8)> {
         let mut out = Vec::new();
-        for p in 0..NUM_PAGES {
+        for p in 0..(1usize << 20) {
             if let Some(pg) = m.page((p * 4096) as u32) {
                 for o in 0..4096 {
                     if pg.mark[o] {
@@ -291,14 +339,22 @@ mod tests {
     /// The invariant `PMemInv`.
     fn inv(m: &PMem) -> bool {
         let page_ok = |pg: &Page| (0..4096).all(|o| pg.mark[o] || pg.data[o] == 0) && pg.mark.iter().any(|&b| b);
-        m.perms.len() == NUM_PAGES
+        let full = |s: &Slot<Page>| matches!(s, Slot::Full(_));
+        m.perm_dirs.len() == DIR_PAGES as usize
+            && m.perm_dirs.iter().all(|d| match d {
+                Slot::Empty => true,
+                Slot::Full(d) => !all_none(&d.perms),
+            })
             && m.dirs.len() == DIR_PAGES as usize
             && m.dirs.iter().all(|d| match d {
-                None => true,
-                Some(d) => {
+                Slot::Empty => true,
+                Slot::Full(d) => {
                     d.pages.len() == DIR_PAGES as usize
-                        && d.pages.iter().any(|s| s.is_some())
-                        && d.pages.iter().all(|s| s.as_ref().map_or(true, |pg| page_ok(pg)))
+                        && d.pages.iter().any(full)
+                        && d.pages.iter().all(|s| match s {
+                            Slot::Empty => true,
+                            Slot::Full(pg) => page_ok(pg),
+                        })
                 }
             })
     }
@@ -335,6 +391,14 @@ mod tests {
         assert!(m.readable(8192) && m.writable(8192));
         m.set_page(8192, Perm::None); // jam-lean's setPages with ∅ erases
         assert!(!m.readable(8192) && !m.writable(8192));
+        assert!(inv(&m));
+        // Setting the last accessible page of a directory inaccessible frees the directory.
+        m.set_page(4096, Perm::None);
+        assert!(matches!(m.perm_dirs[0], Slot::Empty));
+        // Setting a page inaccessible in a free directory allocates nothing.
+        m.set_page(5 << 22, Perm::None);
+        assert!(matches!(m.perm_dirs[5], Slot::Empty));
+        assert!(inv(&m));
         m.set_page(u32::MAX, Perm::Read); // the last page
         assert!(m.readable(u32::MAX - 4095) && !m.readable(u32::MAX - 4096));
     }
@@ -377,6 +441,7 @@ mod tests {
         // A zero-octet store allocates nothing.
         m.store(70 * 4096, 0, 0xff);
         assert!(m.page(70 * 4096).is_none());
+        assert!(inv(&m));
         // Past 8 octets, zeros.
         m.store(300, 10, u64::MAX);
         assert_eq!((m.read(307), m.read(308), m.read(309)), (0xff, 0, 0));

@@ -42,9 +42,9 @@ theorem permOf_injective : Function.Injective permOf := by
 /-- The page with index `p`, if allocated: slot `p % 1024` of directory `p / 1024`. -/
 def pageAt (m : pmem.PMem) (p : Nat) : Option pmem.Page :=
   match m.dirs.val[p / 1024]? with
-  | some (some dir) =>
+  | some (.Full dir) =>
     match dir.pages.val[p % 1024]? with
-    | some (some pg) => some pg
+    | some (.Full pg) => some pg
     | _ => none
   | _ => none
 
@@ -58,9 +58,12 @@ def cellOf (pg : pmem.Page) (o : Nat) : Option UInt8 :=
 def cell (m : pmem.PMem) (i : Nat) : Option UInt8 :=
   (pageAt m (i / 4096)).bind fun pg => cellOf pg (i % 4096)
 
-/-- The page-map entry at page `p`. -/
+/-- The page-map entry at page `p`: entry `p % 1024` of permission directory `p / 1024`, if
+    allocated (an absent directory has every page inaccessible). -/
 def permAt (m : pmem.PMem) (p : Nat) : Option PVM.Access :=
-  (m.perms.val[p]?).bind permOf
+  match m.perm_dirs.val[p / 1024]? with
+  | some (.Full pd) => (pd.perms.val[p % 1024]?).bind permOf
+  | _ => none
 
 /-- The octet map's entries, by ascending address. -/
 def bytesList (m : pmem.PMem) : List (Nat × UInt8) :=
@@ -84,14 +87,22 @@ def PageInv (pg : pmem.Page) : Prop :=
     allocated. -/
 def DirInv (dir : pmem.Dir) : Prop :=
   dir.pages.length = 1024 ∧
-    (∀ (j : Nat) pg, dir.pages.val[j]? = some (some pg) → PageInv pg) ∧
-    ∃ (j : Nat) (pg : pmem.Page), dir.pages.val[j]? = some (some pg)
+    (∀ (j : Nat) pg, dir.pages.val[j]? = some (.Full pg) → PageInv pg) ∧
+    ∃ (j : Nat) (pg : pmem.Page), dir.pages.val[j]? = some (.Full pg)
 
-/-- The invariant of a Rust `PMem`: $2^{20}$ page modes, $2^{10}$ directories, each allocated
-    directory satisfying `DirInv`. -/
+/-- An allocated permission directory has an accessible page. -/
+def PermDirInv (pd : pmem.PermDir) : Prop :=
+  ∃ (j : Nat) (acc : PVM.Access), (pd.perms.val[j]?).bind permOf = some acc
+
+/-- The permission table: $2^{10}$ directories, each allocated one satisfying `PermDirInv`. -/
+def PermsInv (m : pmem.PMem) : Prop :=
+  m.perm_dirs.length = 1024 ∧ ∀ (d : Nat) pd, m.perm_dirs.val[d]? = some (.Full pd) → PermDirInv pd
+
+/-- The invariant of a Rust `PMem`: the permission table satisfies `PermsInv`; $2^{10}$ octet
+    directories, each allocated one satisfying `DirInv`. -/
 def PMemInv (m : pmem.PMem) : Prop :=
-  m.perms.length = 2 ^ 20 ∧ m.dirs.length = 1024 ∧
-    ∀ (d : Nat) dir, m.dirs.val[d]? = some (some dir) → DirInv dir
+  PermsInv m ∧ m.dirs.length = 1024 ∧
+    ∀ (d : Nat) dir, m.dirs.val[d]? = some (.Full dir) → DirInv dir
 
 /-! ## Lookups and injectivity -/
 
@@ -139,9 +150,9 @@ theorem pages_getElem? (m : pmem.PMem) (p : Nat) :
 theorem cell_split (m : pmem.PMem) (d j o : Nat) (hj : j < 1024) (ho : o < 4096) :
     cell m (4096 * (1024 * d + j) + o) =
       match m.dirs.val[d]? with
-      | some (some dir) =>
+      | some (.Full dir) =>
         match dir.pages.val[j]? with
-        | some (some pg) => cellOf pg o
+        | some (.Full pg) => cellOf pg o
         | _ => none
       | _ => none := by
   have h1 : (4096 * (1024 * d + j) + o) / 4096 = 1024 * d + j := by omega
@@ -208,9 +219,9 @@ theorem page_eq_of_cells {pg pg' : pmem.Page} (h : PageInv pg) (h' : PageInv pg'
     · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by simp; omega)]
 
 /-- The page slots of an allocated directory, through their entries. -/
-def slotCell (s : Option (Option pmem.Page)) (o : Nat) : Option UInt8 :=
+def slotCell (s : Option (pmem.Slot pmem.Page)) (o : Nat) : Option UInt8 :=
   match s with
-  | some (some pg) => cellOf pg o
+  | some (.Full pg) => cellOf pg o
   | _ => none
 
 theorem DirInv.exists_cell {dir : pmem.Dir} (h : DirInv dir) :
@@ -250,9 +261,9 @@ theorem dir_eq_of_cells {dir dir' : pmem.Dir} (h : DirInv dir) (h' : DirInv dir'
       List.getElem?_eq_none (by simp only [alloc.vec.Vec.length] at *; omega)]
 
 /-- A directory slot's entries. -/
-def dirCell (s : Option (Option pmem.Dir)) (j o : Nat) : Option UInt8 :=
+def dirCell (s : Option (pmem.Slot pmem.Dir)) (j o : Nat) : Option UInt8 :=
   match s with
-  | some (some dir) => slotCell dir.pages.val[j]? o
+  | some (.Full dir) => slotCell dir.pages.val[j]? o
   | _ => none
 
 theorem cell_split' (m : pmem.PMem) (d j o : Nat) (hj : j < 1024) (ho : o < 4096) :
@@ -263,6 +274,48 @@ theorem cell_split' (m : pmem.PMem) (d j o : Nat) (hj : j < 1024) (ho : o < 4096
   · rfl
   · rfl
   · rcases dir.pages.val[j]? with _ | _ | pg <;> rfl
+
+/-- A permission-directory slot's entries. -/
+def permDirCell (s : Option (pmem.Slot pmem.PermDir)) (j : Nat) : Option PVM.Access :=
+  match s with
+  | some (.Full pd) => (pd.perms.val[j]?).bind permOf
+  | _ => none
+
+theorem permAt_split (m : pmem.PMem) (d j : Nat) (hj : j < 1024) :
+    permAt m (1024 * d + j) = permDirCell m.perm_dirs.val[d]? j := by
+  have h1 : (1024 * d + j) / 1024 = d := by omega
+  have h2 : (1024 * d + j) % 1024 = j := by omega
+  unfold permAt permDirCell
+  rw [h1, h2]
+
+theorem length_perms (pd : pmem.PermDir) : pd.perms.val.length = 1024 := by simp
+
+theorem PermDirInv.exists_entry {pd : pmem.PermDir} (h : PermDirInv pd) :
+    ∃ j, j < 1024 ∧ ((pd.perms.val[j]?).bind permOf).isSome := by
+  obtain ⟨j, acc, hj⟩ := h
+  have hlt : j < 1024 := by
+    rw [← length_perms pd]
+    rcases hx : pd.perms.val[j]? with _ | x
+    · rw [hx] at hj; cases hj
+    · exact (List.getElem?_eq_some_iff.mp hx).1
+  exact ⟨j, hlt, by rw [hj]; rfl⟩
+
+/-- Two permission directories with the same entries are equal. -/
+theorem permDir_eq_of_entries {pd pd' : pmem.PermDir}
+    (h : ∀ j, j < 1024 → (pd.perms.val[j]?).bind permOf = (pd'.perms.val[j]?).bind permOf) :
+    pd = pd' := by
+  cases pd with | mk a =>
+  cases pd' with | mk a' =>
+  simp only [pmem.PermDir.mk.injEq]
+  apply Aeneas.Std.Array.ext
+  apply List.ext_getElem?; intro j
+  by_cases hj : j < 1024
+  · have e1 := List.getElem?_eq_getElem (show j < a.val.length by simp; omega)
+    have e2 := List.getElem?_eq_getElem (show j < a'.val.length by simp; omega)
+    have := h j hj
+    simp only [e1, e2, Option.bind_some] at this ⊢
+    rw [permOf_injective this]
+  · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by simp; omega)]
 
 /-- `pmemOf` is injective on memories satisfying `PMemInv`. -/
 theorem pmemOf_injective_of_inv {m m' : pmem.PMem} (h : PMemInv m) (h' : PMemInv m')
@@ -280,21 +333,36 @@ theorem pmemOf_injective_of_inv {m m' : pmem.PMem} (h : PMemInv m) (h' : PMemInv
     intro d j o hd hj ho
     rw [← cell_split' _ d j o hj ho, ← cell_split' _ d j o hj ho]
     exact hc _ (by omega)
-  obtain ⟨hl1, hl2, hd⟩ := h
-  obtain ⟨hl1', hl2', hd'⟩ := h'
+  have hpd : ∀ d j, d < 1024 → j < 1024 →
+      permDirCell m.perm_dirs.val[d]? j = permDirCell m'.perm_dirs.val[d]? j := by
+    intro d j hd hj
+    rw [← permAt_split _ d j hj, ← permAt_split _ d j hj]
+    exact hp _ (by omega)
+  obtain ⟨⟨hl1, hpi⟩, hl2, hd⟩ := h
+  obtain ⟨⟨hl1', hpi'⟩, hl2', hd'⟩ := h'
   cases m with | mk perms dirs =>
   cases m' with | mk perms' dirs' =>
-  simp only [alloc.vec.Vec.length] at hl1 hl2 hl1' hl2' hd hd' hcd hp
+  simp only [alloc.vec.Vec.length] at hl1 hl2 hl1' hl2' hd hd' hcd hp hpi hpi' hpd
   simp only [pmem.PMem.mk.injEq]
   constructor
   · apply alloc.vec.Vec.ext
-    apply List.ext_getElem?; intro p
-    by_cases hp20 : p < 2 ^ 20
-    · have e1 := List.getElem?_eq_getElem (show p < perms.val.length by omega)
-      have e2 := List.getElem?_eq_getElem (show p < perms'.val.length by omega)
-      have := hp p hp20
-      simp only [permAt, e1, e2, Option.bind_some] at this ⊢
-      rw [permOf_injective this]
+    apply List.ext_getElem?; intro d
+    by_cases hd10 : d < 1024
+    · have hpd' := fun j hj => hpd d j hd10 hj
+      have hp1 := hpi d
+      have hp1' := hpi' d
+      rcases hs : perms.val[d]? with _ | _ | pd <;> rcases hs' : perms'.val[d]? with _ | _ | pd' <;>
+        simp only [hs, hs'] at hpd' hp1 hp1'
+      all_goals first
+        | rfl
+        | (rw [List.getElem?_eq_none_iff] at hs; omega)
+        | (rw [List.getElem?_eq_none_iff] at hs'; omega)
+        | (obtain ⟨j, hj, hx⟩ := (hp1' pd' rfl).exists_entry
+           have := hpd' j hj; simp only [permDirCell] at this; rw [← this] at hx; simp at hx)
+        | (obtain ⟨j, hj, hx⟩ := (hp1 pd rfl).exists_entry
+           have := hpd' j hj; simp only [permDirCell] at this; rw [this] at hx; simp at hx)
+        | (rw [permDir_eq_of_entries (pd := pd) (pd' := pd')
+             (fun j hj => by have := hpd' j hj; simpa only [permDirCell] using this)])
     · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
   · apply alloc.vec.Vec.ext
     apply List.ext_getElem?; intro d

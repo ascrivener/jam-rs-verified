@@ -7,12 +7,14 @@
 //!   writes the program's data sections;
 //! - `load`: 8-octet loads at random addresses inside the image;
 //! - `store`: 8-octet stores at random addresses in a fresh (never written) region, as a program's
-//!   stack and heap are written. Each sorted-map store to a fresh address shifts the entries above it.
+//!   stack and heap are written. Each sorted-map store to a fresh address shifts the entries above it;
+//! - `check`: the access check (`memory_exception`) of an 8-octet read at a random address in the
+//!   image, whose pages are writable.
 //!
 //! The sorted-map memory runs fewer operations where it is slow; the per-operation figures compare.
 
-use jam_pvm::memory::Memory;
-use jam_pvm::pmem::PMem;
+use jam_pvm::memory::{Access, MemCheck, Memory};
+use jam_pvm::pmem::{PMem, Perm};
 use std::hint::black_box;
 use std::time::Instant;
 
@@ -58,6 +60,9 @@ fn main() {
     for k in 0..len {
         p.write(BASE + k, k as u8);
     }
+    for k in 0..(len / 4096) {
+        p.set_page(BASE + 4096 * k, Perm::Write);
+    }
     let p_init = ns_per(t, len as usize);
     let mut rng = Lcg(1);
     let t = Instant::now();
@@ -72,12 +77,25 @@ fn main() {
         p.store(FRESH + (rng.next() % (FRESH_LEN as u64 - 8)) as u32, 8, rng.next());
     }
     let p_store = ns_per(t, fast_stores);
+    // Permission checks: `memory_exception` for 8-octet reads at random addresses in the image.
+    let mut p_ok = 0u32;
+    let t = Instant::now();
+    for _ in 0..loads {
+        let a = BASE as u64 + rng.next() % (len as u64 - 8);
+        if p.memory_exception(a, 8, false) == MemCheck::Ok {
+            p_ok += 1;
+        }
+    }
+    let p_check = ns_per(t, loads);
 
     // Sorted-map Memory
     let mut m = Memory::empty();
     let t = Instant::now();
     for k in 0..len {
         m.write(BASE + k, k as u8);
+    }
+    for k in 0..(len / 4096) {
+        m.set_page((BASE + 4096 * k) / 4096, Access::Write);
     }
     let m_init = ns_per(t, len as usize);
     let mut rng = Lcg(1);
@@ -93,6 +111,16 @@ fn main() {
         m.store(FRESH + (rng.next() % (FRESH_LEN as u64 - 8)) as u32, 8, rng.next());
     }
     let m_store = ns_per(t, slow_stores);
+    let mut m_ok = 0u32;
+    let t = Instant::now();
+    for _ in 0..loads {
+        let a = BASE as u64 + rng.next() % (len as u64 - 8);
+        if m.memory_exception(a, 8, false) == MemCheck::Ok {
+            m_ok += 1;
+        }
+    }
+    let m_check = ns_per(t, loads);
+    assert_eq!(p_ok, m_ok);
 
     // The two agree on what they hold.
     for k in (0..len).step_by(4093) {
@@ -101,7 +129,7 @@ fn main() {
 
     println!("image {mib} MiB");
     println!("{:<8} {:>14} {:>14} {:>9}", "op", "sorted ns/op", "paged ns/op", "speed-up");
-    for (name, a, b) in [("empty", m_empty, p_empty), ("init", m_init, p_init), ("load", m_load, p_load), ("store", m_store, p_store)] {
+    for (name, a, b) in [("empty", m_empty, p_empty), ("init", m_init, p_init), ("load", m_load, p_load), ("store", m_store, p_store), ("check", m_check, p_check)] {
         println!("{name:<8} {a:>14.1} {b:>14.1} {:>8.1}x", a / b);
     }
 }
