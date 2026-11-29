@@ -33,6 +33,12 @@ def aluBody : PVM.Instr → List ArmInst
   | .threeReg .cmovNz a b d => [cmpReg (regMap b) xzr] ++ [csel (regMap d) (regMap a) (regMap d) 0b0001#4]
   | .threeReg .setLtU a b d =>
     [cmpReg (regMap a) (regMap b), movz scratch0 0 1#16] ++ [csel (regMap d) scratch0 xzr 0b0011#4]
+  | .threeReg .setLtS a b d =>
+    [cmpReg (regMap a) (regMap b), movz scratch0 0 1#16] ++ [csel (regMap d) scratch0 xzr 0b1011#4]
+  | .threeReg .maxU a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b0010#4]
+  | .threeReg .minU a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b0011#4]
+  | .threeReg .max a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b1010#4]
+  | .threeReg .min a b d => [cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) 0b1011#4]
   | _ => []
 
 /-- The ALU template: the body, then continue at `contAddr`. -/
@@ -401,25 +407,80 @@ theorem body_cmovNz :
     rw [cond_ne, hZ, Spec.Pvm.row_cmovNz_bv]
     by_cases h : y.toBitVec = 0#64 <;> simp [h]
 
-theorem body_setLtU :
+theorem body_cmpsel (op : PVM.ThreeRegOp) (cond : BitVec 4)
+    (hval : ∀ (s : ArmState) (x y z : UInt64), CmpFlags s x.toBitVec y.toBitVec →
+      (if ConditionHolds cond s then x.toBitVec else y.toBitVec) =
+        (UInt64.ofNat (PVM.Exec.threeRegAlu op x.toNat y.toNat z.toNat)).toBitVec) :
+    BodyOK ([cmpReg (regMap a) (regMap b)] ++ [csel (regMap d) (regMap a) (regMap b) cond]) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu op (φ.get a).toNat (φ.get b).toNat
+        (φ.get d).toNat))) := by
+  refine bodyOK_seq _ _ fun s a0 hasm hpc herr hregs => ?_
+  obtain ⟨S, P, K, F⟩ := straight_one hasm hpc herr
+    (exec_cmpReg s (regMap a) (regMap b) (regMap_ne_31 a) (regMap_ne_31 b))
+  refine ⟨S, P, K, ?_⟩
+  have hw := exec_csel (target.isa.run 1 s) (regMap d) (regMap a) (regMap b) cond (regMap_ne_31 d)
+  simp only [read_gpr_zr, regMap_ne_31, ne_eq, not_false_eq_true, ite_true] at hw
+  rw [K _ (.inl (regMap_lt a)), K _ (.inl (regMap_lt b))] at hw
+  have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
+  have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
+  have hf : CmpFlags (target.isa.run 1 s) (φ.get a).toBitVec (φ.get b).toBitVec := by
+    rw [← ha, ← hb]; exact ⟨F.2.2.2.1, F.2.2.2.2.1, F.2.2.2.2.2.1, F.2.2.2.2.2.2⟩
+  rw [ha, hb] at hw
+  have hv := hval (target.isa.run 1 s) (φ.get a) (φ.get b) (φ.get d) hf
+  simp only [hv] at hw
+  exact hw
+
+theorem body_maxU : BodyOK ([cmpReg (regMap a) (regMap b)] ++
+    [csel (regMap d) (regMap a) (regMap b) 0b0010#4]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .maxU (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_cmpsel a b d φ .maxU _ fun s x y z hf => by
+    rw [cond_cs, cmpFlags_ult hf, Spec.Pvm.row_maxU_bv]; by_cases h : x.toBitVec.ult y.toBitVec <;> simp [h]
+
+theorem body_minU : BodyOK ([cmpReg (regMap a) (regMap b)] ++
+    [csel (regMap d) (regMap a) (regMap b) 0b0011#4]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .minU (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_cmpsel a b d φ .minU _ fun s x y z hf => by
+    rw [cond_cc, cmpFlags_ult hf, Spec.Pvm.row_minU_bv]; by_cases h : x.toBitVec.ult y.toBitVec <;> simp [h]
+
+theorem body_max : BodyOK ([cmpReg (regMap a) (regMap b)] ++
+    [csel (regMap d) (regMap a) (regMap b) 0b1010#4]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .max (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_cmpsel a b d φ .max _ fun s x y z hf => by
+    rw [cond_ge, cmpFlags_slt hf, Spec.Pvm.row_max_bv]; by_cases h : x.toBitVec.slt y.toBitVec <;> simp [h]
+
+theorem body_min : BodyOK ([cmpReg (regMap a) (regMap b)] ++
+    [csel (regMap d) (regMap a) (regMap b) 0b1011#4]) φ
+    (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .min (φ.get a).toNat (φ.get b).toNat
+      (φ.get d).toNat))) :=
+  body_cmpsel a b d φ .min _ fun s x y z hf => by
+    rw [cond_lt, cmpFlags_slt hf, Spec.Pvm.row_min_bv]; by_cases h : x.toBitVec.slt y.toBitVec <;> simp [h]
+
+/-- `CMP Xa, Xb; MOVZ X13, #1; CSEL Xd, X13, XZR, cond`: φ_d := 1 if `cond` holds after the
+    compare, else 0. -/
+theorem body_setcc (op : PVM.ThreeRegOp) (cond : BitVec 4)
+    (hval : ∀ (s : ArmState) (x y z : UInt64), CmpFlags s x.toBitVec y.toBitVec →
+      (if ConditionHolds cond s then 1#64 else 0#64) =
+        (UInt64.ofNat (PVM.Exec.threeRegAlu op x.toNat y.toNat z.toNat)).toBitVec) :
     BodyOK ([cmpReg (regMap a) (regMap b), movz scratch0 0 1#16] ++
-        [csel (regMap d) scratch0 xzr 0b0011#4]) φ
-      (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .setLtU (φ.get a).toNat (φ.get b).toNat
+        [csel (regMap d) scratch0 xzr cond]) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu op (φ.get a).toNat (φ.get b).toNat
         (φ.get d).toNat))) := by
   refine bodyOK_seq _ _ fun s a0 hasm hpc herr hregs => ?_
   have ha : read_gpr 64 (regMap a) s = (φ.get a).toBitVec := hregs a
   have hb : read_gpr 64 (regMap b) s = (φ.get b).toBitVec := hregs b
   obtain ⟨S1, P1, K1, F1⟩ := straight_one hasm hpc herr
     (exec_cmpReg s (regMap a) (regMap b) (regMap_ne_31 a) (regMap_ne_31 b))
-  -- step 2: MOVZ X13, #1
   have e2 : stepi (target.isa.run 1 s) = exec_inst (movz scratch0 0 1#16) (target.isa.run 1 s) := by
     have := S1.next hasm (by simp) herr P1; simpa using this
   obtain ⟨F2, P2, G2⟩ := exec_movz_one (target.isa.run 1 s)
   rw [← e2] at F2 P2 G2
   have hrun2 : target.isa.run 2 s = stepi (target.isa.run 1 s) := by
     show target.isa.run (1 + 1) s = _; rw [run_add]; rfl
-  have hC : read_flag .C (target.isa.run 2 s) = read_flag .C (target.isa.run 1 s) := by
-    rw [hrun2, e2]; exact flag_movz _ scratch0 (by decide) 0 1#16 .C
+  have hfl : ∀ f, read_flag f (target.isa.run 2 s) = read_flag f (target.isa.run 1 s) := by
+    intro f; rw [hrun2, e2]; exact flag_movz _ scratch0 (by decide) 0 1#16 f
   refine ⟨?_, ?_, fun q hq => ?_, ?_⟩
   · have := S1.snoc P1 F2; simpa [hrun2] using this
   · show read_pc (target.isa.run 2 s) = _
@@ -427,25 +488,42 @@ theorem body_setLtU :
   · show read_gpr 64 q (target.isa.run 2 s) = _
     rw [hrun2, G2, if_neg (fun e => by subst e; simp [scratch0] at hq), K1 q hq]
   · show RegWrite (target.isa.run 2 s) _ _ _
-    have hw := exec_csel (target.isa.run 2 s) (regMap d) scratch0 xzr 0b0011#4 (regMap_ne_31 d)
+    have hw := exec_csel (target.isa.run 2 s) (regMap d) scratch0 xzr cond (regMap_ne_31 d)
     have h13 : read_gpr_zr 64 scratch0 (target.isa.run 2 s) = 1#64 := by
       simp only [read_gpr_zr, show scratch0 ≠ 31#5 by decide, ne_eq, not_false_eq_true, ite_true]
       rw [hrun2, G2, if_pos rfl]
     have hz : read_gpr_zr 64 xzr (target.isa.run 2 s) = 0#64 := by simp [read_gpr_zr, xzr]
-    have hc : ConditionHolds 0b0011#4 (target.isa.run 2 s) =
-        (φ.get a).toBitVec.ult (φ.get b).toBitVec := by
-      rw [cond_cc, hC, F1.2.2.2.2.2.1, cmp_c, ha, hb]
-      by_cases h : (φ.get a).toBitVec.ult (φ.get b).toBitVec <;> simp [h]
-    rw [h13, hz, hc] at hw
-    rw [Spec.Pvm.row_setLtU_bv]
+    have hf : CmpFlags (target.isa.run 2 s) (φ.get a).toBitVec (φ.get b).toBitVec := by
+      unfold CmpFlags
+      rw [hfl, hfl, hfl, hfl, ← ha, ← hb]
+      exact ⟨F1.2.2.2.1, F1.2.2.2.2.1, F1.2.2.2.2.2.1, F1.2.2.2.2.2.2⟩
+    rw [h13, hz, hval _ (φ.get a) (φ.get b) (φ.get d) hf] at hw
     exact hw
+
+theorem body_setLtU :
+    BodyOK ([cmpReg (regMap a) (regMap b), movz scratch0 0 1#16] ++
+        [csel (regMap d) scratch0 xzr 0b0011#4]) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .setLtU (φ.get a).toNat (φ.get b).toNat
+        (φ.get d).toNat))) :=
+  body_setcc a b d φ .setLtU _ fun s x y z hf => by
+    rw [cond_cc, cmpFlags_ult hf, Spec.Pvm.row_setLtU_bv]
+    by_cases h : x.toBitVec.ult y.toBitVec <;> simp [h]
+
+theorem body_setLtS :
+    BodyOK ([cmpReg (regMap a) (regMap b), movz scratch0 0 1#16] ++
+        [csel (regMap d) scratch0 xzr 0b1011#4]) φ
+      (φ.set d (UInt64.ofNat (PVM.Exec.threeRegAlu .setLtS (φ.get a).toNat (φ.get b).toNat
+        (φ.get d).toNat))) :=
+  body_setcc a b d φ .setLtS _ fun s x y z hf => by
+    rw [cond_lt, cmpFlags_slt hf, Spec.Pvm.row_setLtS_bv]
+    by_cases h : x.toBitVec.slt y.toBitVec <;> simp [h]
 
 end rows
 
 /-- The three-register rows covered so far. -/
 def threeRegCovered : List PVM.ThreeRegOp :=
   [.add64, .sub64, .mul64, .and, .andInv, .or, .orInv, .xor, .xnor, .shloL64, .shloR64, .rotR64,
-    .cmovIz, .cmovNz, .setLtU]
+    .cmovIz, .cmovNz, .setLtU, .setLtS, .maxU, .minU, .max, .min]
 
 /-- The rows covered so far. -/
 def AluRows (ins : PVM.Instr) : Prop :=
@@ -466,7 +544,8 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
   obtain ⟨op, a, b, d, hop, hins⟩ := hrows
   simp only [threeRegCovered, List.mem_cons, List.not_mem_nil, or_false] at hop
   have go := fun hne hbody => threeReg_template op hne hbody a b d hins hctx hasm hat hexit
-  rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl
   · exact go (fun _ _ _ => by simp [aluBody]) body_add64
   · exact go (fun _ _ _ => by simp [aluBody]) body_sub64
   · exact go (fun _ _ _ => by simp [aluBody]) body_mul64
@@ -482,5 +561,10 @@ theorem alu_rows_template {B : Backend} {L : Layout} {P : PVM.Program} {i : Nat}
   · exact go (fun _ _ _ => by simp [aluBody]) body_cmovIz
   · exact go (fun _ _ _ => by simp [aluBody]) body_cmovNz
   · exact go (fun _ _ _ => by simp [aluBody]) body_setLtU
+  · exact go (fun _ _ _ => by simp [aluBody]) body_setLtS
+  · exact go (fun _ _ _ => by simp [aluBody]) body_maxU
+  · exact go (fun _ _ _ => by simp [aluBody]) body_minU
+  · exact go (fun _ _ _ => by simp [aluBody]) body_max
+  · exact go (fun _ _ _ => by simp [aluBody]) body_min
 
 end Recomp.Arm64
