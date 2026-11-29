@@ -2,6 +2,7 @@ import DiffTest.Common
 import Generated.JamHash.Funs
 import JAM.Blake2b
 import JAM.Keccak
+import JAM.Sha512
 
 /-! Differential cases for `crates/jam-hash` (written by `crates/jam-difftest/src/hash.rs`). -/
 
@@ -13,7 +14,7 @@ open DiffTest
 
 /-- The case tags this module checks. -/
 def tags : List String :=
-  ["blake2b256", "keccak256"]
+  ["blake2b256", "keccak256", "sha512"]
 
 /-- The octets of an `ok` array result. -/
 def okArr {n : Usize} (r : Result (Array U8 n)) : Option (List Nat) :=
@@ -37,6 +38,12 @@ def runCase (ws : List String) : Option Bool :=
     let out ← parseHex out
     let r := jam_hash.keccak.keccak256 (← sliceOf bs)
     let spec := (JAM.Keccak.keccak256 ⟨(bs.map UInt8.ofNat).toArray⟩).toList.map (·.toNat)
+    pure (okArr r == some out && spec == out)
+  | ["sha512", m, out] => do
+    let bs ← parseHex m
+    let out ← parseHex out
+    let r := jam_hash.sha512.sha512 (← sliceOf bs)
+    let spec := (JAM.Sha512.hash (bs.map UInt8.ofNat)).map (·.toNat)
     pure (okArr r == some out && spec == out)
   | _ => none
 

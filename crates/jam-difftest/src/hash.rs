@@ -1,6 +1,6 @@
-//! Differential cases for `jam_hash` (GP §3.8). Each line is checked by the `blake2b256` or
-//! `keccak256` arm of `lean/DiffTest/JamHash.lean`, against both the generated Lean and jam-lean's
-//! own `JAM.Blake2b.hash256` / `JAM.Keccak.keccak256`.
+//! Differential cases for `jam_hash` (GP §3.8). Each line is checked by the `blake2b256`, `keccak256` or
+//! `sha512` arm of `lean/DiffTest/JamHash.lean`, against both the generated Lean and jam-lean's
+//! own `JAM.Blake2b.hash256` / `JAM.Keccak.keccak256` / `JAM.Sha512.hash`.
 
 use std::io::{self, Write};
 
@@ -24,6 +24,12 @@ fn keccak256_case(w: &mut impl Write, msg: &[u8]) -> io::Result<()> {
     writeln!(w, "keccak256 {} {}", hex(msg), hex(&out))
 }
 
+/// `sha512 <msg> <digest>`: `digest` is `jam_hash::sha512::sha512(msg)`.
+fn sha512_case(w: &mut impl Write, msg: &[u8]) -> io::Result<()> {
+    let out = jam_hash::sha512::sha512(msg);
+    writeln!(w, "sha512 {} {}", hex(msg), hex(&out))
+}
+
 /// All hash cases. The block boundaries (0, 1, 127, 128, 129, 255, 256, 257 octets) and a few
 /// random lengths up to 600; `n` is the per-function case budget of `main`.
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
@@ -45,6 +51,17 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let len = (rng.next() % 601) as usize;
         let msg: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
         keccak256_case(w, &msg)?;
+    }
+    // SHA-512: the padding boundaries (111/112 octets: one or two tail blocks; 127, 128, 129, 239,
+    // 240, 256) and random lengths.
+    for len in [0usize, 1, 110, 111, 112, 113, 127, 128, 129, 239, 240, 255, 256, 257, 400] {
+        let msg: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
+        sha512_case(w, &msg)?;
+    }
+    for _ in 0..n / 2000 {
+        let len = (rng.next() % 601) as usize;
+        let msg: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
+        sha512_case(w, &msg)?;
     }
     Ok(())
 }
