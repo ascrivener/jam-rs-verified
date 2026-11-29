@@ -21,6 +21,7 @@
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
 mod authorization;
+mod account;
 mod codec;
 mod collections;
 mod pvm;
@@ -127,5 +128,6 @@ fn main() -> io::Result<()> {
     collections::cases(&mut w, &mut rng, n)?;
     pvm_memory::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
+    account::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
