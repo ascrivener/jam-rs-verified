@@ -1,4 +1,5 @@
 import RecompArm64.Insts
+import Spec.Recomp.Control
 
 /-!
 # ARM64 control-flow templates (group 2c): statements for review
@@ -255,25 +256,18 @@ def emitControl (panicStub exitStub : Layout → BitVec 64) (c : Ctx) : List Arm
         (movConst (regMap a) x.toBitVec)
   | _ => []
 
-/-- The control rows. -/
-def IsControl : PVM.Instr → Prop
-  | .noArgs _ => True
-  | .oneImm .ecalli _ => True
-  | .oneOffset .jump _ => True
-  | .regImmOffset _ _ _ _ => True
-  | .twoRegOffset _ _ _ _ => True
-  | .regImm .jumpInd _ _ => True
-  | .twoRegTwoImm .loadImmJumpInd _ _ _ _ => True
-  | _ => False
-
 /-! ## The obligation -/
 
 /-- **ControlTemplateOK**: frozen `TemplateOK` for the control rows, at assembly level (as 2a's
-    `TemplateOKAsmOn`), given `ControlCtxOK` and the two stub contracts. -/
+    `TemplateOKAsmOn`), given `ControlCtxOK` and the two stub contracts. The two layout facts
+    about the template's own addresses (none is the return address; the template lies inside
+    the code) are what `CodeHas` and `ExitOutsideCode` give at byte level. -/
 def ControlTemplateOK (B : Backend) (exitStub : Layout → BitVec 64) : Prop :=
-  ∀ (L : Layout) P i c, IsControl c.ins → CtxFor L (B.panicStub L) P i c →
+  ∀ (L : Layout) P i c, Spec.Recomp.isCtrl c.ins = true → CtxFor L (B.panicStub L) P i c →
     (∀ k, k < (emitControl B.panicStub exitStub c).length →
       L.entryL i + BitVec.ofNat 64 (4 * k) ≠ L.exitAddr) →
+    (L.entryL i - L.codeBase).toNat + 4 * (emitControl B.panicStub exitStub c).length ≤
+      L.code.length →
     L.CodeHas (B.stubBase L) (B.stubs L) → ExitOutsideCode L → LayoutDisjoint L →
     (c.term = false →
       c.contAddr = L.entryL i + BitVec.ofNat 64 (4 * (emitControl B.panicStub exitStub c).length)) →
