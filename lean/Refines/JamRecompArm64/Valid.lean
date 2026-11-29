@@ -361,6 +361,89 @@ theorem Compiled.djumpFor (h : Compiled p prog lay near m b) :
     rw [← this]; rfl
   · rw [hpd, h.mpanic]; rfl
 
+theorem rustInstr_spec {ins : PVM.Instr} {r : jam_pvm.instr.Instr} (h : rustInstr ins = some r) :
+    Instr.toLean r = ins := by
+  unfold rustInstr at h
+  split at h
+  · rename_i hex; obtain rfl := Option.some.inj h; exact Classical.choose_spec hex
+  · cases h
+
+theorem decode_of_rins {i : Nat} {r : jam_pvm.instr.Instr} (h : rins prog i = some r) :
+    (programOf prog).decode i = some (Instr.toLean r) := by
+  unfold rins at h
+  cases hd : (programOf prog).decode i with
+  | none => rw [hd] at h; cases h
+  | some ins => rw [hd] at h; simp only [Option.bind_some] at h; rw [rustInstr_spec h]
+
+theorem off_abs (L : Layout) (b : Bases) (hb : L.codeBase = b.codeBase) {x : Nat} (hx : x < 2 ^ 64) :
+    (off L (abs b x)).val = x := by
+  show (abs b x - L.codeBase).toNat = x
+  rw [hb]; exact abs_sub b x hx
+
+theorem Compiled.djLen (h : Compiled p prog lay near m b) :
+    (place (moduleOf m) b).djumpTable.length = prog.jump_table.length := by
+  have := congrArg List.length h.djump
+  simp only [List.length_map, List.length_range] at this
+  simp [place, moduleOf, this]
+
+theorem Compiled.entL_lt (h : Compiled p prog lay near m b) (k : Nat) :
+    (ELof prog near).getD k panicOff < 2 ^ 50 ∧ (ECof prog near).getD k panicOff < 2 ^ 50 := by
+  have hZ := h.codeLen_lt
+  have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
+  have hTTdef : TTof prog near = offL prog near tStart prog.code.length := rfl
+  have hplt := stubsR_facts.2.2.1
+  have hts := tStart_le_offL (prog := prog) (near := near) prog.code.length
+  have hpo : panicOff = stubsR.panic.val := rfl
+  rw [ELof_getD, ECof_getD]
+  constructor
+  · split
+    · rename_i hk
+      have := offL_mono prog near tStart (Nat.le_of_lt hk.1); omega
+    · omega
+  · split
+    · rename_i hk
+      have := offC_lt (near := near) (TTof prog near) hk.1 hk.2; omega
+    · omega
+
+theorem Compiled.entryVal_lt (h : Compiled p prog lay near m b) (ch : Bool) (k : Nat) :
+    entryVal (ELof prog near) (ECof prog near) ch k panicOff < 2 ^ 50 := by
+  rw [entryVal_eq]; have := h.entL_lt k; split <;> omega
+
+theorem Compiled.targetVal_lt (h : Compiled p prog lay near m b) (i : Nat) (ins : PVM.Instr) :
+    targetVal (programOf prog) (ELof prog near) (ECof prog near) i ins panicOff < 2 ^ 50 := by
+  have hplt := stubsR_facts.2.2.1
+  have hZ := h.codeLen_lt
+  have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
+  have hts := tStart_le_offL (prog := prog) (near := near) prog.code.length
+  have hTTdef : TTof prog near = offL prog near tStart prog.code.length := rfl
+  have hpo : panicOff = stubsR.panic.val := rfl
+  unfold targetVal
+  split
+  · omega
+  · split
+    · exact h.entryVal_lt false _
+    · omega
+
+theorem staticResolve_cont {P : PVM.Program} {i : Nat} {ins : PVM.Instr} {r : PVM.Status × Nat}
+    (h : staticResolve P i ins = some r) (hc : r.1 = .cont) : P.isBlockStart r.2 = true := by
+  unfold staticResolve at h
+  split at h <;> (try cases h)
+  all_goals first
+    | with_reducible exact Spec.Recomp.sjump_cont hc
+    | with_reducible exact Spec.Recomp.branch_cont hc
+
+theorem offL_skip {i j : Nat} (hij : i < j)
+    (hk : ∀ k, i < k → k < j → (programOf prog).vInst k = false) :
+    offL prog near tStart j = offL prog near tStart i + stepL prog near i := by
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hij) with h | rfl
+    · simp only [offL]
+      rw [ih h (fun k h1 h2 => hk k h1 (by omega))]
+      simp [stepL, hk j h (by omega)]
+    · rfl
+
 theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
     LayoutSpec (place (moduleOf m) b) arm64Backend p := by
   obtain ⟨hcall, hp4, hplt, h4, hts4, htsb⟩ := stubsR_facts
