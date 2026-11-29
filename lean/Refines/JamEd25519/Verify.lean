@@ -1,5 +1,5 @@
 import Refines.JamEd25519.Scalar
-import Bridge.Bandersnatch
+import Bridge.Sha512
 
 /-! # Ed25519 verification (`crates/jam-ed25519/src/lib.rs`)
 
@@ -71,7 +71,7 @@ theorem eight_val : limbsVal scalar.EIGHT.val = 8 := by
     `JamCrypto.Ed25519.verify` of the same octets, for any SHA-512 instance that computes jam-lean's
     `JAM.Sha512.hash`, and any message with `msg.length + 64 ≤ Usize.max` (the challenge input
     $R \frown A \frown m$ is built in a `Vec`). -/
-@[step] theorem verify_spec {H : Type} (inst : jam_bandersnatch.Sha512 H) (hH : Sha512Refines inst.sha512)
+@[step] theorem verify_spec {H : Type} (inst : jam_crypto_field.Sha512 H) (hH : Sha512Refines inst.sha512)
     (key msg sig : Slice U8) (hmsg : msg.length + 64 ≤ Usize.max) :
     jam_ed25519.verify inst key msg sig ⦃ b =>
       b = JamCrypto.Ed25519.verify (sbytes key) (sbytes msg) (sbytes sig) ⦄ := by
@@ -147,7 +147,7 @@ theorem verify_model (key msg sig : Slice U8) (hmsg : msg.length + 64 ≤ Usize.
   verify_spec sha512Inst sha512Refines_model key msg sig hmsg
 
 /-- What jam-lean's closed model `JAM.crypto` uses as `edVerify` is what the Rust computes. -/
-theorem verify_edVerify {H : Type} (inst : jam_bandersnatch.Sha512 H) (hH : Sha512Refines inst.sha512)
+theorem verify_edVerify {H : Type} (inst : jam_crypto_field.Sha512 H) (hH : Sha512Refines inst.sha512)
     (srs : JamCrypto.Ring.Srs) (key msg sig : Slice U8) (hmsg : msg.length + 64 ≤ Usize.max) :
     jam_ed25519.verify inst key msg sig ⦃ b =>
       b = (JAM.crypto srs).edVerify (sbytes key) (sbytes msg) (sbytes sig) ⦄ := by
