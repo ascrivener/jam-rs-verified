@@ -18,9 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: list
-        # Every crate under crates/ except the two test harnesses (they hold no code under proof).
+        # Every crate under crates/ except test harnesses, which say so in their Cargo.toml
+        # (`[package.metadata.jam] harness = true`; the same rule as scripts/extract.sh).
         run: |
-          crates=$(ls crates | grep -vx -e jam-vectors -e jam-difftest | jq -R . | jq -sc .)
+          crates=$(for d in crates/*/; do grep -qE '^harness *= *true' "$d/Cargo.toml" || basename "$d"; done | jq -R . | jq -sc .)
           echo "crates=$crates" >> "$GITHUB_OUTPUT"; echo "$crates"
 
   mutants:

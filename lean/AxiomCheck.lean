@@ -50,7 +50,6 @@ syntax (name := assertRefinesAxioms) "#assert_refines_axioms" : command
     unless checkedLayers.any (·.isPrefixOf mod) do continue
     unless info matches .thmInfo _ do continue
     if decl.isInternal then continue
-    unless checkedLayers.any (·.isPrefixOf decl) || (`Spec).isPrefixOf mod do continue
     checked := checked + 1
     let axs ← liftCoreM <| collectAxioms decl
     let extra := axs.toList.filter (· ∉ allowed)
