@@ -54,7 +54,9 @@ No JAM or PVM implementation other than jam-lean was consulted.
   `rustc 1.102.0-nightly (739adecd4 2026-11-24)`);
 - target: `aarch64-unknown-linux-gnu`, `--release` (opt-level 2);
 - flags: `-C codegen-units=1 -C panic=abort -C overflow-checks=on -C debug-assertions=off
-  -Zcross-crate-inline-threshold=never`.
+  -C no-vectorize-loops -C no-vectorize-slp -Zcross-crate-inline-threshold=never`. The two
+  no-vectorise flags were adopted after the measurements in §4 (Adam, 2026-11-29); the three
+  functions' code is byte-identical with and without them.
 
 The flags and the rustc version are written next to the objects.
 
@@ -65,8 +67,8 @@ inlined into their callers. So there is no per-function proof boundary unless ei
 - proved functions carry `#[inline(never)]`, or
 - the caller's proof absorbs the inlined body.
 
-Recommendation: add `#[inline(never)]` on every function that is a proof boundary
-(`docs/binary-friendly.md` §4 already suggests it; it should become a rule for proved code).
+Adopted (Adam, 2026-11-29): `#[inline(never)]` is mandatory on every proved function
+(`docs/binary-friendly.md` §4), for new code; existing crates are retrofitted later.
 
 ### Code by symbol
 
@@ -170,14 +172,15 @@ out-of-bounds index. Both panic, so the theorem holds either way.
   - The proof follows the unrolled ladder rung by rung against Aeneas's loop
     (`loop_rung`, `loop_eight`).
 
-These two use TBZ/TBNZ and CCMP semantics that the pinned LNSym lacks (§3). They build against the
-patched LNSym; they pass jam-rs-verified CI only once the fork PR merges and `lean-isa`'s pin is
-bumped.
+These two use TBZ/TBNZ and CCMP semantics that the pinned LNSym lacks (§3). They are on branch
+`claude/binary-spike-tbz` and join `lean-isa/BinarySpike/` once ascrivener/LNSym#9 merges and
+`lean-isa`'s pin is bumped; they build and pass AxiomCheck against the patched LNSym.
 
 ### Axioms
 
-With the patch applied, a full `lake build` of `lean-isa` passes, and so does `AxiomCheck.lean`,
-which now covers `BinarySpike/`: 1645 theorems, only the three axioms. No `bv_decide`,
+On the pinned LNSym, a full `lake build` of `lean-isa` with `decode_le_binary` passes, and so does
+`AxiomCheck.lean`, which now covers `BinarySpike/` (1540 theorems). With the LNSym patch and all
+three proofs: 1645 theorems. Only the three axioms in both. No `bv_decide`,
 `native_decide` or `bv_check` is used.
 
 ### What helped
@@ -226,9 +229,8 @@ The exec errors are:
 - `STR` (one form): 6;
 - NEON: `USHL` 19, `USHLL` 6, `UQSUB` 4, `CMHS` 2, `UZP1`, `XTN`.
 
-**Added by this spike** (with @parent's OK): TBZ/TBNZ and CCMN/CCMP, in
-`lean-isa/BinarySpike/lnsym-patch/0001-…patch`. It is a `git format-patch` against the fork's main,
-for @parent to open as a PR into `ascrivener/LNSym`. It contains:
+**Added by this spike** (with @parent's OK): TBZ/TBNZ and CCMN/CCMP, as ascrivener/LNSym#9
+(branch `tbz-ccmp` off the fork's main). It contains:
 - decode and exec, following the Arm ARM pseudocode;
 - kernel-only step lemmas (`PVMLemmas/TestCompare.lean`);
 - CCMP/CCMN in `DPR.rand`, so both the sail-arm differential test and the hardware co-simulation
@@ -242,7 +244,10 @@ Neither check has run yet: the fork PR's CI is the first run.
 **Next gaps** (not touched; adding them needs @parent's OK):
 1. the `LDUR`/`STUR` family, about 1.3% of instructions, used for stack spills and struct fields;
 2. `UMADDL`;
-3. if NEON stays on, the NEON integer operations above.
+3. the NEON integer operations above; these disappear under the adopted no-vectorise flags.
+
+Decision (Adam, 2026-11-29): add (1) and (2) only when a proof target needs them; whole-binary
+coverage comes later.
 
 With (1) and (2), every non-NEON instruction in the workspace would decode and execute.
 
@@ -269,16 +274,16 @@ auto-vectorisers. Instructions that use SIMD registers:
 The remaining SIMD-register instructions are 16- and 32-byte block copies and zeroing. LNSym
 already models the `q`-register loads and stores, so they are cheap to prove: they are moves.
 
-**Recommendation:** adopt `-C no-vectorize-loops -C no-vectorize-slp` in the proof profile. It is
-cheap, and it removes every NEON arithmetic instruction and every NEON coverage gap. Keep NEON
-enabled in the target (it cannot be turned off).
+**Adopted (Adam, 2026-11-29):** `-C no-vectorize-loops -C no-vectorize-slp` in the proof profile
+(`docs/binary-friendly.md` §1). It removes every NEON data-processing instruction and every NEON
+coverage gap. NEON stays enabled in the target (it cannot be turned off).
 
 ### `no_std` + own allocator
 
 - **Not measurable on per-crate objects.** `std` code (Vec growth, the allocator, `memcpy`) lives
   in the standard library, not in our objects. It appears only in the linked binary.
-- **Defer** until the first whole-binary measurement (estimate step 1 below). Deferring costs
-  nothing now.
+- **Deferred** (Adam, 2026-11-29) until the first whole-binary measurement (estimate step 1
+  below).
 - **What can be said already.** Our objects call into `alloc::raw_vec` (reserve/grow),
   `core::panicking`, and `memcpy`/`memset`; 136 of the 327 functions contain a `bl`. Those
   callees would have to be proved once, or replaced, under any plan.
@@ -359,7 +364,6 @@ contract).
 | `extract.py`, `gencode.py` | code by symbol, and the generated `Code/*.lean` |
 | `coverage.py` | LNSym coverage measurement |
 | `Basic.lean` | the theorem shape (`WordsAt`, `Reaches`, `Returns`, `Panics`, `Outcome`) |
-| `DecodeLe.lean`, `DivS64.lean`, `LeadingOnes.lean` | the proofs |
-| `lnsym-patch/` | the LNSym fork patch |
+| `DecodeLe.lean` | the proof (`DivS64.lean`, `LeadingOnes.lean` follow after the pin bump) |
 
 `lean-isa/lakefile.lean` gains the `BinarySpike` library. `lean-isa/AxiomCheck.lean` checks it.

@@ -9,6 +9,8 @@
 #   codegen-units: 1
 #   panic        : abort
 #   overflow-checks on, debug-assertions off
+#   -C no-vectorize-loops -C no-vectorize-slp : no LLVM auto-vectorisation, so no NEON data
+#     processing (Adam, 2026-11-29; `-C target-feature=-neon` is an ABI error on this target)
 #   -Zcross-crate-inline-threshold=never : keeps small `pub fn`s as their own symbols in the rlib
 #     (otherwise rustc marks them cross-crate-inlinable and emits no code for them in this crate).
 # Extra rustc flags can be passed in $EXTRA (e.g. EXTRA="-C target-feature=-neon,-fp-armv8").
@@ -18,7 +20,7 @@ source "$ROOT/tools/aeneas-pin"
 OUT="${OUT:-$ROOT/lean-isa/BinarySpike/obj}"
 TD="${CARGO_TARGET_DIR:-$OUT/target}"
 mkdir -p "$OUT"
-FLAGS="-C codegen-units=1 -C panic=abort -C overflow-checks=on -C debug-assertions=off -Zcross-crate-inline-threshold=never ${EXTRA:-}"
+FLAGS="-C codegen-units=1 -C panic=abort -C overflow-checks=on -C debug-assertions=off -C no-vectorize-loops -C no-vectorize-slp -Zcross-crate-inline-threshold=never ${EXTRA:-}"
 for crate in "$@"; do
   rm -rf "$TD/aarch64-unknown-linux-gnu/release/build/$crate"
   RUSTFLAGS="$FLAGS" CARGO_TARGET_DIR="$TD" cargo "+$RUST_NIGHTLY" rustc -q --release -p "$crate" \
