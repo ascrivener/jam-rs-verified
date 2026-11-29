@@ -47,6 +47,10 @@ theorems that carry it and how it is (or will be) discharged:
 | `jam-collections` | `MapInv` / `SetInv`: bridged keys strictly ascending | every `Refines.JamCollections` theorem on an existing map or set | **Discharged for every value built through the API**: established by `empty`, `from_sorted` (`sortedMap_from_sorted_spec`, `sortedSet_from_sorted_spec`) and `from_vec`, preserved by `insert`/`remove`; `mapBuilt_inv`, `setBuilt_inv` |
 | `jam-pvm` | `MemInv m`: both memory maps have strictly ascending keys | every `Refines.JamPvm` memory theorem on an existing memory, `Refines.JamPvmExecMem.exec_mem_spec`, `Refines.JamPvm.step_spec`, `run_spec`, `psi_spec` (type invariant; established by `empty`/standard init, preserved by `exec_mem_spec`, `step_spec` and `psi_spec`, which returns `MemInv` of the new memory) | **Discharged for every memory built through the API**: `empty_spec` and `Refines.JamPvmInit.standard_init_spec` establish it; `write_spec`, `set_page_spec`, `store_spec` preserve it |
 | `jam-pvm` | `h64 : 2^32 < Usize.max` (usize is 64 bits) | `Refines.JamPvm.write_spec`, `set_page_spec`, `store_spec`, `Refines.JamPvmExecMem.exec_mem_spec`, `Refines.JamPvm.step_spec`, `run_spec`, `psi_spec`, `Refines.JamPvmInit.standard_init_spec`, `Refines.JamPvm.psi_m_spec` | **64-bit target; not discharged in Lean** (Aeneas leaves the usize width open) |
+| `jam-pvm` | `hc`/`hk` (program data): `P.code = Bridge.Pvm.byteArray code`, `P.mask = mask.val.toArray` | `Refines.JamPvm.decode_spec`, the operand, blob and control theorems over program slices | not assumptions about the input: they name the jam-lean program `P` whose $\mathbf{c}$ and $\mathbf{k}$ the slices hold (`byteArray_injective`). **Discharged before `psi_spec`**: there `P` is deblob's output (`Refines.JamPvmBlob.parse_spec`, `as_program_spec`), and `psi_spec` has no such hypothesis |
+| `jam-pvm` | `n ≤ 8`, `off + n ≤ usize::MAX` | `Refines.JamPvm.read_le_spec`, `imm_at_spec`, `offset_at_spec` | **discharged before `psi_spec`**, inside `Refines.JamPvm.decode_spec`, whose calls use `n ≤ 8` and offsets `≤ 11` |
+| `jam-pvm` | `n ≤ 8` | `Refines.JamPvm.load_spec` | **discharged before `psi_spec`**, inside `Refines.JamPvmExecMem.exec_mem_spec`: every load of GP §A.5 reads 1, 2, 4 or 8 octets |
+| `jam-pvm` | `hA : start.val = A % 2^64` | `Refines.JamPvm.memory_exception_spec` | not an assumption about the input: it names jam-lean's raw index `A` whose range the Rust checks. **Discharged before `psi_spec`**, inside `Refines.JamPvmExecMem.exec_mem_spec`, which computes `start` as `A mod 2^64` (`wrapping_add`) |
 | `jam-pvm` | `hc : prog.code.length + 25 ≤ Usize.max` | `Refines.JamPvm.follows_terminator_spec`, `is_block_start_spec`, `is_block_start_int_spec`, `block_start_of_spec`, `sjump_spec`, `branch_spec`, `djump_spec`, `charge_gas_spec`, `Refines.JamPvm.exec_reg_spec`, `step_spec` | **Discharged inside `Refines.JamPvm.psi_spec`**: `Refines.JamPvm.psi_bounds` derives it from deblob's bound $|\mathbf{c}| \le \mathsf{Z}_C$ and `h64` |
 | `jam-pvm` | `hm : is_mem_instr ins = ok true` | `Refines.JamPvmExecMem.exec_mem_spec` | **Discharged inside `Refines.JamPvm.step_spec`** (its dispatch); `Refines.JamPvmExecMem.exec_mem_rows` says it holds exactly on jam-lean's memory rows |
 | `jam-pvm` | `hm : Spec.Pvm.isMemRow (Instr.toLean ins) = false` (a non-memory row) | `Refines.JamPvm.exec_reg_spec` | **Discharged inside `Refines.JamPvm.step_spec`**, which runs `exec_reg` only when `exec_mem::is_mem_instr` is false (`Refines.JamPvmExecMem.exec_mem_rows`) |
@@ -74,7 +78,10 @@ Aeneas's models of the Rust standard library are trusted, not proved. So is cryp
 takes hashes through traits, and the theorems assume the implementation computes jam-lean's function
 (`Bridge.HashRefines`). The implementation used in tests and the differential test, the `blake2`
 crate, is trusted and tested (the differential test checks it against jam-lean's Blake2b), not
-proved.
+proved. The Lean kernel and toolchain (Lean v4 at the pinned version, which checks every proof) are
+trusted too. Finally, the theorems say the Rust equals jam-lean; that jam-lean faithfully models the
+Gray Paper v0.8.1 is assumed here, not proved (jam-lean is tested against the paper's test vectors,
+which is evidence, not proof).
 
 **Differential tests.** The trusted base is also tested. `crates/jam-difftest` runs the compiled Rust
 functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs the executable Lean that
