@@ -77,6 +77,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-ed25519"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-pvm"
 version = "0.0.0"
 dependencies = [

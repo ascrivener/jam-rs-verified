@@ -7,10 +7,10 @@ the dependency's extraction (`jam_pvm.instr.Instr`), so the dependency's proofs 
 and their global instances clash. This step, run by scripts/extract.sh right after Aeneas:
 
 1. finds each declaration block in the crate's Types.lean whose doc header names a workspace crate
-   already extracted (`/-- [jam_pvm::...]`);
+   already extracted (`/-- [jam_pvm::...]`, or `/-- Trait declaration: [jam_pvm::...]` for a trait);
 2. **checks** that the dependency's own Generated/<Dep>/Types.lean has the block with the same Rust
    path and that the two declarations are textually identical modulo the namespace prefix
-   (`jam_pvm.` in the copy), the `rust_type` attribute, the doc comment and line wrapping, and fails
+   (`jam_pvm.` in the copy), the `rust_type` and `rust_trait` attributes, the doc comment and line wrapping, and fails
    otherwise;
 3. deletes the block and imports `Generated.<Dep>.Types`;
 4. **checks** that nothing left in the crate's Types.lean or Funs.lean declares a name under a
@@ -26,7 +26,7 @@ import sys
 lean_dir, crate_mod, *dep_specs = sys.argv[1:]
 deps = dict(spec.split(":") for spec in dep_specs)  # namespace -> Lean module directory
 
-HEADER = re.compile(r"\s*/-- \[([a-z_0-9]+)::([^\]]+)\]")
+HEADER = re.compile(r"\s*/-- (?:Trait declaration: )?\[([a-z_0-9]+)::([^\]]+)\]")
 
 
 def blocks(text):
@@ -38,6 +38,7 @@ def body(block):
     end = block.index("-/") + 2 if "-/" in block else 0
     decl = block[end:]
     decl = re.sub(r',?\s*rust_type\s*"[^"]*"', "", decl)  # the rust_type attribute
+    decl = re.sub(r',?\s*rust_trait\s*"[^"]*"', "", decl)  # the rust_trait attribute
     decl = re.sub(r"@\[\s*\]", "", decl)
     decl = decl.replace("@[ ", "@[")
     return " ".join(decl.split())
