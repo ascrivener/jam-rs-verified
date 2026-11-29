@@ -7820,7 +7820,7 @@ def program.Program.Insts.CoreMarkerCopy : core.marker.Copy program.Program
 }
 
 /-- [jam_pvm::psi_h::psi_h_run]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 64:0-85:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 65:0-86:1 -/
 def psi_h.psi_h_run
   {H : Type _} (HostInst : psi_h.Host H) (prog : program.Program)
   (i : Std.Usize) (gas : Std.U64) (charged : Bool)
@@ -7848,7 +7848,7 @@ def psi_h.psi_h_run
 partial_fixpoint
 
 /-- [jam_pvm::psi_h::psi_h_star]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 43:0-61:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 44:0-62:1
     Visibility: public -/
 def psi_h.psi_h_star
   {H : Type _} (HostInst : psi_h.Host H) (p : Slice Std.U8) (i : Std.Usize)
@@ -7872,7 +7872,7 @@ def psi_h.psi_h_star
       ok (t, regs1, mem1, host)
 
 /-- [jam_pvm::psi_h::psi_h]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 90:0-99:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 91:0-100:1
     Visibility: public -/
 def psi_h.psi_h
   {H : Type _} (HostInst : psi_h.Host H) (p : Slice Std.U8) (i : Std.Usize)
@@ -7884,7 +7884,7 @@ def psi_h.psi_h
   psi_h.psi_h_star HostInst p i gas false regs mem host
 
 /-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::NullHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 106:4-108:5
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 107:4-109:5
     Visibility: public -/
 def psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
   (self : psi_h.NullHost) (_h : Std.U64) (gas : Std.U64)
@@ -7895,14 +7895,14 @@ def psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
   ok ((psi_h.HostStatus.Cont, gas), self, _regs, _mem)
 
 /-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::NullHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 105:0-109:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 106:0-110:1 -/
 @[reducible]
 def psi_h.NullHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.NullHost := {
   call := psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
 }
 
 /-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::PanicHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 115:4-117:5
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 116:4-118:5
     Visibility: public -/
 def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
   (self : psi_h.PanicHost) (_h : Std.U64) (gas : Std.U64)
@@ -7913,10 +7913,35 @@ def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
   ok ((psi_h.HostStatus.Panic, gas), self, _regs, _mem)
 
 /-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::PanicHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 114:0-118:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 115:0-119:1 -/
 @[reducible]
 def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.PanicHost := {
   call := psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
+}
+
+/-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::CountingHost}::call]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 131:4-137:5
+    Visibility: public -/
+def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call
+  (self : psi_h.CountingHost) (h : Std.U64) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  Result ((psi_h.HostStatus × Std.U64) × psi_h.CountingHost × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  let g ← if gas >= 10#u64
+            then gas - 10#u64
+            else ok 0#u64
+  let regs1 ← exec.set regs instr.Reg.R7 h
+  let mem1 ← memory.Memory.write mem 0#u32 1#u8
+  let i ← lift (core.num.U64.wrapping_add self.calls 1#u64)
+  ok ((psi_h.HostStatus.Cont, g), { calls := i }, regs1, mem1)
+
+/-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host for jam_pvm::psi_h::CountingHost}]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 130:0-138:1 -/
+@[reducible]
+def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost : psi_h.Host psi_h.CountingHost
+  := {
+  call := psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call
 }
 
 /-- [jam_pvm::psi_m::range_readable]: loop 0:
@@ -7963,7 +7988,7 @@ def psi_m.range_readable
         psi_m.range_readable_loop mem page last k
 
 /-- [jam_pvm::psi_m::psi_m]:
-    Source: 'crates/jam-pvm/src/psi_m.rs', lines 48:0-69:1
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 48:0-71:1
     Visibility: public -/
 def psi_m.psi_m
   {H : Type _} (psi_hHostInst : psi_h.Host H) (b : Slice Std.U8)

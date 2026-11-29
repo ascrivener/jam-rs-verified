@@ -42,7 +42,7 @@ fn get(regs: Regs, k: Reg) -> u64 {
 }
 
 /// $\varphi$ with $\varphi_k = v$.
-fn set(regs: Regs, k: Reg, v: u64) -> Regs {
+pub(crate) fn set(regs: Regs, k: Reg, v: u64) -> Regs {
     let mut r = regs;
     r[k.index()] = v;
     r

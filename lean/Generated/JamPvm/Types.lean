@@ -482,7 +482,7 @@ inductive exec_mem.MemOp where
 | Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
 
 /-- [jam_pvm::psi_h::HostStatus]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 13:0-20:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 14:0-21:1
     Visibility: public -/
 @[discriminant isize]
 inductive psi_h.HostStatus where
@@ -491,7 +491,7 @@ inductive psi_h.HostStatus where
 | Oog : psi_h.HostStatus
 
 /-- Trait declaration: [jam_pvm::psi_h::Host]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 23:0-27:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 24:0-28:1
     Visibility: public -/
 structure psi_h.Host (Self : Type _) where
   call : Self → Std.U64 → Std.U64 → Array Std.U64 13#usize →
@@ -499,16 +499,22 @@ structure psi_h.Host (Self : Type _) where
     Std.U64 13#usize) × memory.Memory)
 
 /-- [jam_pvm::psi_h::NullHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 103:0-103:20
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 104:0-104:20
     Visibility: public -/
 @[reducible]
 def psi_h.NullHost := Unit
 
 /-- [jam_pvm::psi_h::PanicHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 112:0-112:21
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 113:0-113:21
     Visibility: public -/
 @[reducible]
 def psi_h.PanicHost := Unit
+
+/-- [jam_pvm::psi_h::CountingHost]
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 125:0-128:1
+    Visibility: public -/
+structure psi_h.CountingHost where
+  calls : Std.U64
 
 /-- [jam_pvm::psi_m::InvOutput]
     Source: 'crates/jam-pvm/src/psi_m.rs', lines 11:0-18:1

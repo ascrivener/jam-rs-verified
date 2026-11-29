@@ -61,7 +61,7 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::control::follows_terminator` | `PVM.Program.followsTerminator` | `Refines.JamPvm.follows_terminator_spec` |
 | `jam_pvm::control::is_block_start`, `is_block_start_int` | `PVM.Program.isBlockStart`, `isBlockStartInt` ($\varpi$) | `Refines.JamPvm.is_block_start_spec`, `is_block_start_int_spec` |
 | `jam_pvm::control::block_start_of` | `PVM.Program.blockStartOf` ($\mathfrak{L}$) | `Refines.JamPvm.block_start_of_spec` |
-| `jam_pvm::psi_m::psi_m` | `PVM.psiM` (Ψ_M, GP §A.8): gas used, output, handler state | `Refines.JamPvm.psi_m_spec` (witnesses `psi_m_null`, `psi_m_panic`) |
+| `jam_pvm::psi_m::psi_m` | `PVM.psiM` (Ψ_M, GP §A.8): gas used, output, handler state | `Refines.JamPvm.psi_m_spec` (witnesses `psi_m_null`, `psi_m_panic`, `psi_m_counting`) |
 | `jam_pvm::psi_m::range_readable` | `PVM.Memory.rangeReadable` | `Refines.JamPvm.range_readable_spec` |
 | `jam_pvm::exec::psi` | `PVM.psi` (Ψ, GP §A.1): status, index, gas, flag, registers, memory | `Refines.JamPvm.psi_spec` |
 | `jam_pvm::exec::run` | `PVM.psi` over a parsed program with 𝔳_blob | `Refines.JamPvm.run_spec` |
@@ -179,7 +179,7 @@ unreachable and covered only by the proofs:
   - On every other exit the output is ☇.
   - If $Y$ fails, the result is $(0, \text{☇})$.
 - **Range check.** `range_readable` checks the range page by page (`range_readable_spec`, against `Memory.rangeReadable`).
-- **Witnesses.** `psi_m_null` and `psi_m_panic` apply the theorem to `NullHost` and `PanicHost`.
+- **Witnesses.** `psi_m_null`, `psi_m_panic` and `psi_m_counting` apply the theorem to `NullHost`, `PanicHost` and `CountingHost`.
 - **What it does not prove.** Any concrete host function ($\Omega_\ast$); refine or accumulate semantics.
 - **Tests.**
   - Cargo tests cover:
@@ -203,6 +203,7 @@ unreachable and covered only by the proofs:
 - **Re-entry.** Re-entering uses `control::next` on the parsed program. It equals jam-lean's `blobNext` because the blob is constant (`blobNext_of_parse`). The index bound comes from `Spec.Pvm.PsiH.psi_host_pc_lt`: a host call exits at an index inside $\mathbf{c}$, since the `ecalli` decoded there. The bound $|\mathbf{c}| \le 2^{25}$ comes from deblob (`parse_code_le`), and `h64` supplies the rest.
 - **Bridge.** `Bridge.Pvm.hostStatusOf` maps each constructor to jam-lean's, with `hostStatusOf_injective`.
 - **Witnesses.** `NullHost` (always continues) and `PanicHost` refine `nullHostFn` and `panicHostFn` (`null_host_refines`, `panic_host_refines`). The corollaries `psi_h_null` and `psi_h_panic` apply the theorem to them.
+- **A handler that changes everything** (`psi_h::CountingHost`, `lean/Refines/JamPvm/HostWitness.lean`). It charges 10 gas (0 below 10), sets φ₇ := h, writes octet 1 at address 0, and counts its calls in its context. It refines `countingHostFn` (`counting_host_refines`) and meets `GasNonIncreasing` (`countingHostFn_gasNonIncreasing`). `counting_host_refines` needs `h64`: the handler writes memory, and `write_spec` needs `h64`, so any memory-writing handler meets `HostRefines` only on a 64-bit target. The corollaries `psi_h_counting` and `psi_m_counting` apply Ψ_H and Ψ_M to it, with `h64` as the only remaining hypothesis (plus `MemInv` of the starting memory for Ψ_H).
 - **Tests.** Cargo tests cover each of the following on its own:
   - continuing after a call (with the handler's register write and gas charge visible);
   - a handler's ☇;

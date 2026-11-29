@@ -16,6 +16,7 @@ import Refines.JamPvm.ExecMem
 import Refines.JamPvm.InitPsi
 import Refines.JamPvm.PsiH
 import Refines.JamPvm.PsiM
+import Refines.JamPvm.HostWitness
 
 /-! The `jam-pvm` refinement theorems, one file per Rust module (`crates/jam-pvm/src/<module>.rs` ↦
 `Refines/JamPvm/<Module>.lean`). -/
