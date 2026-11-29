@@ -329,6 +329,38 @@ theorem Compiled.deblob (h : Compiled p prog lay near m b) (i : Nat) :
     PVM.deblob p i = if (programOf prog).vInst i then some (programOf prog) else none := by
   unfold PVM.deblob; rw [h.parse]; simp [h.vblob]
 
+theorem Compiled.valid (h : Compiled p prog lay near m b) {i : Nat} {P : PVM.Program}
+    (hi : PVM.deblob p i = some P) :
+    P = programOf prog ∧ (programOf prog).vInst i = true ∧ i < prog.code.length := by
+  rw [h.deblob] at hi
+  cases hv : (programOf prog).vInst i
+  · simp [hv] at hi
+  · simp [hv] at hi
+    refine ⟨hi.symm, rfl, ?_⟩
+    have := Spec.Recomp.lt_of_vInst hv; simpa using this
+
+theorem Compiled.djumpFor (h : Compiled p prog lay near m b) :
+    DjumpTableFor (place (moduleOf m) b) (arm64Backend.panicStub (place (moduleOf m) b))
+      (programOf prog) := by
+  have hpd := panicStub_eq b (moduleOf m) h.mpanic
+  have hdj : (place (moduleOf m) b).djumpTable = (List.range prog.jump_table.length).map (fun k =>
+      abs b (djVal (programOf prog) (ELof prog near) (ECof prog near) stubsR.panic.val
+        (prog.jump_table.val.getD k 0#u32).val)) := by
+    simp only [place, moduleOf]
+    rw [h.djump, List.map_map]; rfl
+  have hsz : (programOf prog).jumpTable.size = prog.jump_table.length := by simp [programOf]
+  refine ⟨by rw [hdj, hsz]; simp, fun k hk => ?_⟩
+  have hk' : k < prog.jump_table.length := by rw [hdj] at hk; simpa using hk
+  have hget : (programOf prog).jumpTable.getD k 0 = (prog.jump_table.val.getD k 0#u32).val := by
+    simp [programOf, Array.getD, hk', List.getD_eq_getElem?_getD, Slice.length]
+  simp only [hdj, List.getElem_map, List.getElem_range, hget, djVal]
+  split
+  · rw [h.entryC]
+    have := entryVal_eq (prog := prog) (near := near) false ((prog.jump_table.val.getD k 0#u32).val)
+    simp only [Bool.false_eq_true, ite_false] at this
+    rw [← this]; rfl
+  · rw [hpd, h.mpanic]; rfl
+
 theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
     LayoutSpec (place (moduleOf m) b) arm64Backend p := by
   obtain ⟨hcall, hp4, hplt, h4, hts4, htsb⟩ := stubsR_facts
@@ -337,6 +369,7 @@ theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
   have hTT := TT_le_offC (prog := prog) (near := near) prog.code.length
   have hts := tStart_le_offL (prog := prog) (near := near) prog.code.length
   have hpanic : panicOff = stubsR.panic.val := rfl
+  have hTTdef : TTof prog near = offL prog near tStart prog.code.length := rfl
   have hpd := panicStub_eq b (moduleOf m) h.mpanic
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h.bases.2, h.bases.1⟩
   · -- the stubs
@@ -363,8 +396,38 @@ theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
   · -- valid indices
     sorry
   · -- the djump table
-    sorry
+    intro P hP _
+    rw [h.parse] at hP; obtain rfl := Option.some.inj hP
+    exact h.djumpFor
   · -- distinct entries
-    sorry
+    intro i j P Q hi hj
+    obtain ⟨-, hvi, hin⟩ := h.valid hi
+    obtain ⟨-, hvj, hjn⟩ := h.valid hj
+    have hU := h.hlay.hU; have hn := h.hlay.hn
+    have hLi : offL prog near tStart i < 2 ^ 50 := by
+      have := offL_lt (near := near) hU hn hin hin hvi; omega
+    have hLj : offL prog near tStart j < 2 ^ 50 := by
+      have := offL_lt (near := near) hU hn hjn hjn hvj; omega
+    have hCi : offC prog (TTof prog near) (chSize near) i < 2 ^ 50 := by
+      have := offC_lt (near := near) (TTof prog near) hin hvi; omega
+    have hCj : offC prog (TTof prog near) (chSize near) j < 2 ^ 50 := by
+      have := offC_lt (near := near) (TTof prog near) hjn hvj; omega
+    rw [h.entryL, h.entryL, h.entryC, h.entryC, ELof_getD, ELof_getD, ECof_getD, ECof_getD]
+    simp only [hin, hjn, hvi, hvj, and_self, ite_true]
+    refine ⟨fun he => ?_, fun he => ?_, fun he => ?_⟩
+    · have := abs_inj b (by omega) (by omega) he
+      rcases Nat.lt_trichotomy i j with hl | hl | hl
+      · have := offL_lt (near := near) hU hn hl hin hvi; omega
+      · exact hl
+      · have := offL_lt (near := near) hU hn hl hjn hvj; omega
+    · have := abs_inj b (by omega) (by omega) he
+      rcases Nat.lt_trichotomy i j with hl | hl | hl
+      · have := offC_lt (near := near) (TTof prog near) hl hvi; omega
+      · exact hl
+      · have := offC_lt (near := near) (TTof prog near) hl hvj; omega
+    · have := abs_inj b (by omega) (by omega) he
+      have h1 := offL_lt (near := near) hU hn hin hin hvi
+      have h2 := TT_le_offC (prog := prog) (near := near) j
+      omega
 
 end Refines.JamRecompArm64.Lay
