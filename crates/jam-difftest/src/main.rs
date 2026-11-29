@@ -30,6 +30,7 @@ mod pvm_blob;
 mod pvm_memory;
 mod pvm_gas;
 mod pvm_exec_mem;
+mod safrole;
 mod shuffle;
 mod statistics;
 mod trie;
@@ -135,5 +136,6 @@ fn main() -> io::Result<()> {
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
     statistics::cases(&mut w, &mut rng, n)?;
+    safrole::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
