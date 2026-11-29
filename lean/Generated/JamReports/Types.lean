@@ -34,19 +34,8 @@ structure assign.Assignments where
   cores : alloc.vec.Vec Std.U64
   keys : alloc.vec.Vec (Array Std.U8 32#usize)
 
-/-- [jam_reports::RecentBlock]
-    Source: 'crates/jam-reports/src/lib.rs', lines 27:0-33:1
-    Visibility: public -/
-structure RecentBlock where
-  header_hash : Array Std.U8 32#usize
-  state_root : Array Std.U8 32#usize
-  acc_root : Array Std.U8 32#usize
-  slot : Std.U32
-  reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
-    32#usize)
-
 /-- [jam_reports::ReportsInput]
-    Source: 'crates/jam-reports/src/lib.rs', lines 42:0-61:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 35:0-54:1
     Visibility: public -/
 structure ReportsInput where
   slot : Std.U32
@@ -55,7 +44,7 @@ structure ReportsInput where
   entropy2 : Array Std.U8 32#usize
   entropy3 : Array Std.U8 32#usize
   offenders : jam_collections.SortedSet (Array Std.U8 32#usize)
-  recent : alloc.vec.Vec RecentBlock
+  recent : alloc.vec.Vec jam_codec.RecentBlock
   auth_pools : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
   known : jam_collections.SortedSet (Array Std.U8 32#usize)
 
@@ -71,7 +60,7 @@ structure checks.Sums where
   gas_limit : Std.U128
 
 /-- [jam_reports::ReportsError]
-    Source: 'crates/jam-reports/src/lib.rs', lines 65:0-98:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 58:0-91:1
     Visibility: public -/
 @[discriminant isize]
 inductive ReportsError where
@@ -109,13 +98,13 @@ inductive ReportsError where
 | AuthGasTooHigh : ReportsError
 
 /-- Trait declaration: [jam_reports::LookupAnchor]
-    Source: 'crates/jam-reports/src/lib.rs', lines 37:0-39:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 30:0-32:1
     Visibility: public -/
 structure LookupAnchor (Self : Type _) where
   known : jam_codec.RefineContext → Result Bool
 
 /-- [jam_reports::ReportsOutput]
-    Source: 'crates/jam-reports/src/lib.rs', lines 101:0-105:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 94:0-98:1
     Visibility: public -/
 structure ReportsOutput where
   assignments : alloc.vec.Vec (Option jam_codec.AvailAssignment)

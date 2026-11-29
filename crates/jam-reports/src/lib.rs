@@ -23,14 +23,7 @@ use jam_work::Params;
 pub mod checks;
 pub mod assign;
 
-/// A recent block $\beta_H^\dagger$ entry (jam-lean `RecentBlock`).
-pub struct RecentBlock {
-    pub header_hash: Hash,
-    pub state_root: Hash,
-    pub acc_root: Hash,
-    pub slot: u32,
-    pub reported: SortedMap<Hash, Hash>,
-}
+pub use jam_codec::RecentBlock;
 
 /// The ancestor-set condition on a lookup anchor (GP v0.8.1 eq. 11.38), a parameter as in jam-lean
 /// (`ReportsInput.lookupAnchorKnown`).

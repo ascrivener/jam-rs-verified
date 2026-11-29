@@ -57,10 +57,10 @@ theorem any_flatMap' {α β : Type} (l : List α) (f : α → List β) (p : β �
   | cons a l ih => simp [List.flatMap_cons, List.any_append, ih]
 
 /-- The recently reported pairs $\beta^\dagger$, from the Rust recent blocks. -/
-def recentPairs (recent : List RecentBlock) : List (List UInt8 × List UInt8) :=
+def recentPairs (recent : List jam_codec.RecentBlock) : List (List UInt8 × List UInt8) :=
   (recent.map recentBlock).flatMap (·.reported.toList)
 
-theorem recent_has_pair_loop_spec (recent : Slice RecentBlock)
+theorem recent_has_pair_loop_spec (recent : Slice jam_codec.RecentBlock)
     (hr : ∀ y ∈ recent.val, MapInv octets32 y.reported) (k v : Std.Array U8 32#usize)
     (j : Usize) (hj : j.val ≤ recent.length) :
     recent_has_pair_loop recent k v j ⦃ b =>
@@ -87,7 +87,7 @@ termination_by recent.length - j.val
 decreasing_by scalar_decr_tac
 
 /-- Some recent block reports $(k, v)$. -/
-@[step] theorem recent_has_pair_spec (recent : Slice RecentBlock)
+@[step] theorem recent_has_pair_spec (recent : Slice jam_codec.RecentBlock)
     (hr : ∀ y ∈ recent.val, MapInv octets32 y.reported) (k v : Std.Array U8 32#usize) :
     recent_has_pair recent k v ⦃ b => b = (recentPairs recent.val).contains (octets32 k, octets32 v) ⦄ := by
   unfold recent_has_pair
@@ -97,7 +97,7 @@ decreasing_by scalar_decr_tac
   simp only [Function.comp_def, recentBlock, toList_contains]
   rfl
 
-theorem recent_has_key_loop_spec (recent : Slice RecentBlock)
+theorem recent_has_key_loop_spec (recent : Slice jam_codec.RecentBlock)
     (hr : ∀ y ∈ recent.val, MapInv octets32 y.reported) (k : Std.Array U8 32#usize)
     (j : Usize) (hj : j.val ≤ recent.length) :
     recent_has_key_loop recent k j ⦃ b =>
@@ -124,7 +124,7 @@ termination_by recent.length - j.val
 decreasing_by scalar_decr_tac
 
 /-- Some recent block reports package $k$. -/
-@[step] theorem recent_has_key_spec (recent : Slice RecentBlock)
+@[step] theorem recent_has_key_spec (recent : Slice jam_codec.RecentBlock)
     (hr : ∀ y ∈ recent.val, MapInv octets32 y.reported) (k : Std.Array U8 32#usize) :
     recent_has_key recent k ⦃ b => b = (recentPairs recent.val).any (·.1 == octets32 k) ⦄ := by
   unfold recent_has_key
@@ -136,7 +136,7 @@ decreasing_by scalar_decr_tac
 
 theorem lookups_ok_loop_spec
     (p : jam_collections.SortedMap (Std.Array U8 32#usize) (Std.Array U8 32#usize))
-    (hp : MapInv octets32 p) (recent : Slice RecentBlock)
+    (hp : MapInv octets32 p) (recent : Slice jam_codec.RecentBlock)
     (hr : ∀ y ∈ recent.val, MapInv octets32 y.reported) (l : Slice jam_codec.HashPair)
     (j : Usize) (hj : j.val ≤ l.length) :
     lookups_ok_loop p recent l j ⦃ b => b = ((l.val.drop j.val).map hashPair).all
@@ -177,7 +177,7 @@ decreasing_by all_goals scalar_decr_tac
 
 theorem prerequisites_ok_loop_spec
     (p : jam_collections.SortedMap (Std.Array U8 32#usize) (Std.Array U8 32#usize))
-    (hp : MapInv octets32 p) (recent : Slice RecentBlock)
+    (hp : MapInv octets32 p) (recent : Slice jam_codec.RecentBlock)
     (hr : ∀ y ∈ recent.val, MapInv octets32 y.reported) (q : Slice (Std.Array U8 32#usize))
     (j : Usize) (hj : j.val ≤ q.length) :
     prerequisites_ok_loop p recent q j ⦃ b => b = ((q.val.drop j.val).map hashList).all

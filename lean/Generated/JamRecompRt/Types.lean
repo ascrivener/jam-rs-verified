@@ -2,6 +2,7 @@
 -- [jam_recomp_rt]: type definitions
 module
 public import Aeneas
+public import Generated.JamPvm.Types
 public import Generated.JamRecompArm64.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -20,6 +21,13 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
 
 namespace jam_recomp_rt
+
+/-- [jam_recomp_rt::native_mem::NativeMem]
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 21:0-26:1
+    Visibility: public -/
+structure native_mem.NativeMem where
+  region : alloc.vec.Vec Std.U8
+  perms : alloc.vec.Vec Std.U8
 
 /-- [jam_recomp_rt::place::Bases]
     Source: 'crates/jam-recomp-rt/src/place.rs', lines 22:0-29:1
