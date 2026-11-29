@@ -9,6 +9,7 @@
 | `decode.rs` | `Decode.lean` | `decode`, `offset_at` | PVM lead |
 | `alu.rs` | `Alu.lean` | register arithmetic (§A.5.9, .10, .13) | PVM lead |
 | `program.rs` | `Program.lean` | the `Program` struct ($\mathbf{c}$, $\mathbf{k}$, $\mathbf{j}$) | PVM lead (shared interface) |
+| `terminator.rs` | `Terminator.lean` | $T$, the block-termination opcodes (shared by `control` and `blob`) | PVM lead |
 | `control.rs` | `Control.lean` | $\varpi$, `sjump`, `branch`, `djump` | PVM lead |
 | `exec.rs` | `Exec.lean` | one instruction's regular execution; later $\Psi_1$, $\Psi$ | PVM lead |
 | `memory.rs` | `Memory.lean` | $\mu$, loads and stores | memory/blob child |
@@ -49,6 +50,7 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::alu::<op>` (31 functions, `a b x`) | `PVM.Exec.twoRegImmAlu op`, the ALU rows of §A.5.10 | `Refines.JamPvmAlu.<op>_spec` (e.g. `add_imm_32_spec`, `neg_add_imm_64_spec`, `cmov_iz_imm_spec`) |
 | `jam_pvm::alu::two_reg_imm_alu` | `PVM.Exec.twoRegImmAlu` (all 42 rows; `None` exactly on the 11 loads and stores) | `Refines.JamPvmAlu.two_reg_imm_alu_spec` |
 | decoded immediates | reach `exec` as their Rust values | `Refines.JamPvm.imm_toNat` |
+| `jam_pvm::terminator::is_terminator` | `PVM.isTerminator` ($T$) | `Refines.JamPvm.is_terminator_spec` |
 | bridges | lossless | `Refines.JamPvm.reg_injective`, `instr_toLean_injective`, `argFormat_toLean_injective`, `byteArray_injective` |
 
 The PVM theorems (GP Appendix A) say the function returns without panicking and computes
