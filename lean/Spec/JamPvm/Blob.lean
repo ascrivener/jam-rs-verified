@@ -1,5 +1,7 @@
 import PVM.Blob
 import Spec.ByteArray
+import Spec.JamCodec
+import Mathlib.Tactic
 
 /-! # Characterisation of jam-lean's blob decoding (GP v0.8.1 §A.1, eq. `deblob`)
 
@@ -92,4 +94,28 @@ theorem parse?_ofList (l : List UInt8) :
                   rw [List.take_of_length_le (by simp)]
                   cases Blob.decodeBits? (List.drop (pos2 + jLen * zb.toNat + cLen) l) cLen <;> simp
                 · simp only [hm, ite_false, Option.bind_none]
+/-- `decodeNat?` reads within the octets: the next offset is at most the size. -/
+theorem decodeNat?_le {bs : ByteArray} {pos x q : Nat} (h : Blob.decodeNat? bs pos = some (x, q)) :
+    q ≤ bs.size := by
+  unfold Blob.decodeNat? at h
+  cases hb : bs[pos]? with
+  | none => simp [hb] at h
+  | some b =>
+    simp only [hb, Option.bind_eq_bind, Option.bind_some] at h
+    unfold Blob.slice? at h
+    split_ifs at h <;> simp_all <;> omega
+
+/-- The jump table of a parsed blob has entries below $2^{32}$ (each is $\mathcal{E}_z^{-1}$ of $z \le 4$
+    octets), so a `u32` holds each exactly. -/
+theorem jumpEntries_lt (l : List UInt8) (pos jLen z : Nat) (hz : z ≤ 4) :
+    ∀ x ∈ jumpEntries l pos jLen z, x < 2 ^ 32 := by
+  intro x hx
+  simp only [jumpEntries, List.mem_map] at hx
+  obtain ⟨t, _, rfl⟩ := hx
+  have h1 := Spec.Codec.decodeLE_lt ((l.drop (pos + t * z)).take z)
+  have h2 : ((l.drop (pos + t * z)).take z).length ≤ 4 := by simp; omega
+  calc _ < 256 ^ ((l.drop (pos + t * z)).take z).length := h1
+    _ ≤ 256 ^ 4 := Nat.pow_le_pow_right (by decide) h2
+    _ = 2 ^ 32 := by decide
+
 end Spec.Pvm
