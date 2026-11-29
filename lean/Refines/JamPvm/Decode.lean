@@ -309,4 +309,7 @@ theorem argFormat_toLean_injective : Function.Injective Bridge.Pvm.ArgFormat.toL
   Bridge.Pvm.ArgFormat.toLean_injective
 theorem byteArray_injective : Function.Injective Bridge.Pvm.byteArray := Bridge.Pvm.byteArray_injective
 
+/-- The immediates of a decoded instruction reach jam-lean's `exec` as their Rust values. -/
+theorem imm_toNat (x : U64) : (UInt64.ofNat x.val).toNat = x.val := Bridge.Pvm.imm_toNat x
+
 end Refines.JamPvm
