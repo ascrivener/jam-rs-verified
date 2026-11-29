@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 blake2 = "=0.10.6"
 jam-authorization = { path = "../jam-authorization" }
+jam-account = { path = "../jam-account" }
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
@@ -16,6 +17,7 @@ jam-ed25519 = { path = "../jam-ed25519" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-pvm = { path = "../jam-pvm" }
 jam-trie = { path = "../jam-trie" }
+jam-work = { path = "../jam-work" }
 
 # A test harness: not extracted to Lean by scripts/extract.sh.
 [package.metadata.jam]
