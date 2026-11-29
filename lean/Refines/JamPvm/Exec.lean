@@ -17,7 +17,7 @@ theorem regsOf_get (regs : Std.Array U64 13#usize) (k : instr.Reg) :
   simp [regsOf, PVM.Regs.get]
 
 /-- $\varphi_k$. -/
-theorem get_spec (regs : Std.Array U64 13#usize) (k : instr.Reg) :
+theorem regs_get_spec (regs : Std.Array U64 13#usize) (k : instr.Reg) :
     exec.get regs k ⦃ r => r.val = ((regsOf regs).get (reg k)).toNat ⦄ := by
   unfold exec.get
   step with reg_index_spec as ⟨i, hi⟩
@@ -26,7 +26,7 @@ theorem get_spec (regs : Std.Array U64 13#usize) (k : instr.Reg) :
   simp only [hi]
 
 /-- $\varphi$ with $\varphi_k = v$. -/
-theorem set_spec (regs : Std.Array U64 13#usize) (k : instr.Reg) (v : U64) :
+theorem regs_set_spec (regs : Std.Array U64 13#usize) (k : instr.Reg) (v : U64) :
     exec.set regs k v ⦃ r => regsOf r = (regsOf regs).set (reg k) (UInt64.ofNat v.val) ⦄ := by
   unfold exec.set
   step with reg_index_spec as ⟨i, hi⟩
@@ -102,7 +102,7 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     simp [Instr.toLean, OneImmOp.toLean, Spec.Pvm.exec_ecalli, statusOf, hn]
   case RegExtImm o a x =>
     cases o; dsimp only
-    step with set_spec as ⟨r, hr⟩
+    step with regs_set_spec as ⟨r, hr⟩
     simp [Instr.toLean, RegExtImmOp.toLean, Spec.Pvm.exec_loadImm64, statusOf, hn, hr]
   case TwoImm => simp [Instr.toLean, Spec.Pvm.isMemRowTmp] at hm
   case OneOffset o x =>
@@ -113,23 +113,23 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
   case RegImm o a x =>
     cases o <;> dsimp only <;>
       try (simp [Instr.toLean, RegImmOp.toLean, Spec.Pvm.isMemRowTmp] at hm; done)
-    · step with get_spec as ⟨v, hv⟩
+    · step with regs_get_spec as ⟨v, hv⟩
       step with jump_addr_spec as ⟨t, ht⟩
       step with djump_spec as ⟨s, pc, hs, hpc⟩
       simp only [Instr.toLean, RegImmOp.toLean, Spec.Pvm.exec_jumpInd, imm_toNat]
       rw [ht, hv] at hs hpc
       exact ⟨hs, hpc, by simp⟩
-    · step with set_spec as ⟨r, hr⟩
+    · step with regs_set_spec as ⟨r, hr⟩
       simp [Instr.toLean, RegImmOp.toLean, Spec.Pvm.exec_loadImm, statusOf, hn, hr]
   case RegTwoImm => simp [Instr.toLean, Spec.Pvm.isMemRowTmp] at hm
   case RegImmOffset o a x y =>
     cases o <;> dsimp only
     · step with sjump_spec as ⟨s, pc, hs, hpc⟩
-      step with set_spec as ⟨r, hr⟩
+      step with regs_set_spec as ⟨r, hr⟩
       simp only [Instr.toLean, RegImmOffsetOp.toLean, Spec.Pvm.exec_loadImmJump, imm_toNat]
       exact ⟨hs, hpc, hr⟩
     all_goals
-      step with get_spec as ⟨v, hv⟩
+      step with regs_get_spec as ⟨v, hv⟩
       step with reg_imm_branch_cond_spec as ⟨c, hc'⟩
       step with branch_spec as ⟨s, pc, hs, hpc⟩
       simp only [Instr.toLean]
@@ -139,15 +139,15 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
       exact ⟨hs, hpc, by simp⟩
   case TwoReg o d a =>
     dsimp only
-    step with get_spec as ⟨v, hv⟩
+    step with regs_get_spec as ⟨v, hv⟩
     step with two_reg_alu_spec as ⟨w, hw⟩
-    step with set_spec as ⟨r, hr⟩
+    step with regs_set_spec as ⟨r, hr⟩
     simp only [Instr.toLean, Spec.Pvm.exec_twoReg, statusOf, hn, true_and]
     rw [hr, hw, hv]
   case TwoRegImm o a b x =>
     dsimp only
-    step with get_spec as ⟨v, hv⟩
-    step with get_spec as ⟨v', hv'⟩
+    step with regs_get_spec as ⟨v, hv⟩
+    step with regs_get_spec as ⟨v', hv'⟩
     step with two_reg_imm_alu_spec as ⟨w, hw⟩
     rw [hv, hv'] at hw
     cases w with
@@ -158,15 +158,15 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
       simp at this
     | some z =>
       dsimp only
-      step with set_spec as ⟨r, hr⟩
+      step with regs_set_spec as ⟨r, hr⟩
       simp only [Instr.toLean]
       rw [Spec.Pvm.exec_twoRegImm _ _ _ _ _ _ _ _ z.val (by rw [imm_toNat, ← hw]; rfl)]
       simp only [statusOf, hn, true_and]
       exact hr
   case TwoRegOffset o a b x =>
     dsimp only
-    step with get_spec as ⟨v, hv⟩
-    step with get_spec as ⟨v', hv'⟩
+    step with regs_get_spec as ⟨v, hv⟩
+    step with regs_get_spec as ⟨v', hv'⟩
     step with two_reg_branch_cond_spec as ⟨c, hc'⟩
     step with branch_spec as ⟨s, pc, hs, hpc⟩
     simp only [Instr.toLean, Spec.Pvm.exec_twoRegOffset]
@@ -174,20 +174,20 @@ theorem exec_reg_spec (prog : program.Program) (i : Usize) (ins : instr.Instr)
     exact ⟨hs, hpc, by simp⟩
   case TwoRegTwoImm o a b x y =>
     cases o; dsimp only
-    step with get_spec as ⟨v, hv⟩
+    step with regs_get_spec as ⟨v, hv⟩
     step with jump_addr_spec as ⟨t, ht⟩
     step with djump_spec as ⟨s, pc, hs, hpc⟩
-    step with set_spec as ⟨r, hr⟩
+    step with regs_set_spec as ⟨r, hr⟩
     simp only [Instr.toLean, TwoRegTwoImmOp.toLean, Spec.Pvm.exec_loadImmJumpInd, imm_toNat]
     rw [ht, hv] at hs hpc
     exact ⟨hs, hpc, hr⟩
   case ThreeReg o a b d =>
     dsimp only
-    step with get_spec as ⟨v, hv⟩
-    step with get_spec as ⟨v', hv'⟩
-    step with get_spec as ⟨v'', hv''⟩
+    step with regs_get_spec as ⟨v, hv⟩
+    step with regs_get_spec as ⟨v', hv'⟩
+    step with regs_get_spec as ⟨v'', hv''⟩
     step with three_reg_alu_spec as ⟨w, hw⟩
-    step with set_spec as ⟨r, hr⟩
+    step with regs_set_spec as ⟨r, hr⟩
     simp only [Instr.toLean, Spec.Pvm.exec_threeReg, statusOf, hn, true_and]
     rw [hr, hw, hv, hv', hv'']
 

@@ -6,6 +6,7 @@
 //! `decode code mask i out`, where a decoded instruction is `-` for none, else its opcode then its
 //! operands in order, comma-separated. `alu op a b d out` for the functions of `jam_pvm::alu`. `ctl code mask jt i b c a out` for
 //! `jam_pvm::control`, `jt` comma-separated (`-` for empty), `out` the comma-separated results.
+//! `exec code mask jt i regs out` for `jam_pvm::exec::exec_reg` on the instruction decoded at `i`.
 
 use super::{hex, Lcg};
 use jam_pvm::alu;
@@ -296,6 +297,38 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
             .join(",");
             writeln!(w, "ctl {c} {k} {j} {i} {b} {} {a} {out}", cnd as u8)?;
         }
+    }
+
+    // Regular execution of non-memory rows: `exec code mask jt i regs out`, the instruction decoded at
+    // `i` from a program dense in valid opcodes, `regs` and `out`'s registers comma-separated.
+    for _ in 0..(n / 4).max(50) {
+        let (code, mask, jt) = control_program(rng);
+        let p = Program { code: &code, mask: &mask, jump_table: &jt };
+        let (c, k) = (hex(&code), bits(&mask));
+        let j = if jt.is_empty() {
+            "-".to_string()
+        } else {
+            jt.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
+        };
+        let i = (rng.next() % code.len() as u64) as usize;
+        let Some(ins) = decode::decode(&code, &mask, i) else {
+            continue;
+        };
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = match rng.next() % 4 {
+                0 => rng.next() % (2 * jt.len() as u64 + 4),
+                1 => rng.next() % (code.len() as u64 + 4),
+                _ => rng.spread(),
+            };
+        }
+        let (s, pc, out) = jam_pvm::exec::exec_reg(p, i, ins, regs);
+        let st = match s {
+            Status::Host(h) => format!("h{h}"),
+            s => jump((s, pc)).split(':').next().unwrap().to_string(),
+        };
+        let join = |r: &[u64; 13]| r.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        writeln!(w, "exec {c} {k} {j} {i} {} {st}:{pc}:{}", join(&regs), join(&out))?;
     }
 
     Ok(())
