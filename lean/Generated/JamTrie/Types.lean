@@ -26,4 +26,11 @@ namespace jam_trie
 structure Hasher (Self : Type _) where
   hash256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
 
+/-- [jam_trie::SortedEntries]
+    Source: 'crates/jam-trie/src/lib.rs', lines 174:0-174:37
+    Visibility: public -/
+@[reducible]
+def SortedEntries :=
+  alloc.vec.Vec ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8))
+
 end jam_trie

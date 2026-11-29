@@ -81,6 +81,126 @@ pub fn bit(k: &Key, i: usize) -> bool {
     }
 }
 
+/// A dictionary entry: a state key and its value.
+pub type Entry = (Key, Vec<u8>);
+
+/// $M$ at bit depth `depth` (GP §D.2) of the entries `d[idx[0]], d[idx[1]], …`: the zero hash
+/// for no entries, $\mathcal{H}(L(k, v))$ for one, and otherwise $\mathcal{H}(B(M(l), M(r)))$
+/// where `l` and `r` hold the entries whose bit `depth` is 0 and 1. `fuel` bounds the recursion
+/// depth, giving the zero hash when it runs out on two or more entries (distinct 31-octet keys
+/// separate within 248 bits). The entries are passed by index so that no references are stored.
+///
+/// Refines `JAM.Trie.merkle fuel depth [d[i] | i ← idx]`.
+pub fn merkle<H: Hasher>(fuel: usize, depth: usize, d: &[Entry], idx: &[usize]) -> [u8; 32] {
+    if idx.is_empty() {
+        return [0u8; 32];
+    }
+    if idx.len() == 1 {
+        let e = &d[idx[0]];
+        let n = leaf::<H>(&e.0, &e.1);
+        return H::hash256(&n);
+    }
+    if fuel == 0 {
+        return [0u8; 32];
+    }
+    let l = select(d, idx, depth, false);
+    let r = select(d, idx, depth, true);
+    let ml = merkle::<H>(fuel - 1, depth + 1, d, &l);
+    let mr = merkle::<H>(fuel - 1, depth + 1, d, &r);
+    let n = branch(&ml, &mr);
+    H::hash256(&n)
+}
+
+/// The indices in `idx` of the entries whose key has bit `depth` equal to `b`, in order.
+///
+/// Refines `List.filter` by `JAM.Trie.bit k depth == b`.
+pub fn select(d: &[Entry], idx: &[usize], depth: usize, b: bool) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < idx.len() {
+        let j = idx[i];
+        let k: Key = d[j].0;
+        let x = bit(&k, depth);
+        if x == b {
+            out.push(j);
+        }
+        i += 1;
+    }
+    out
+}
+
+/// $M(d)$ (GP §D.2) of a dictionary given as its entries: `merkle` over all of `d` with fuel 248
+/// from depth 0. Given the entries in strictly ascending key order, this is the root of the
+/// dictionary they list.
+///
+/// Refines `JAM.Trie.merkle 248 0 d`, hence `JAM.Trie.root` of the dictionary.
+pub fn root<H: Hasher>(d: &[Entry]) -> [u8; 32] {
+    let mut idx: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < d.len() {
+        idx.push(i);
+        i += 1;
+    }
+    merkle::<H>(248, 0, d, &idx)
+}
+
+/// Whether key `a` is before key `b` in lexicographic order.
+fn key_lt(a: &Key, b: &Key) -> bool {
+    let mut i = 0;
+    while i < 31 {
+        if a[i] != b[i] {
+            return a[i] < b[i];
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether the entries' keys are strictly ascending.
+fn keys_strictly_ascending(v: &[Entry]) -> bool {
+    let mut i = 1;
+    while i < v.len() {
+        if !key_lt(&v[i - 1].0, &v[i].0) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// A dictionary from state keys to values, held as its entries in strictly ascending key order.
+/// The field is private: a value is built only by [`SortedEntries::from_sorted`], which checks the
+/// order, or by [`SortedEntries::empty`].
+pub struct SortedEntries(Vec<Entry>);
+
+impl SortedEntries {
+    /// The empty dictionary.
+    pub fn empty() -> SortedEntries {
+        SortedEntries(Vec::new())
+    }
+
+    /// The dictionary of the given entries, if their keys are strictly ascending.
+    pub fn from_sorted(v: Vec<Entry>) -> Option<SortedEntries> {
+        if keys_strictly_ascending(&v) {
+            Some(SortedEntries(v))
+        } else {
+            None
+        }
+    }
+
+    /// The entries, in ascending key order.
+    pub fn as_slice(&self) -> &[Entry] {
+        &self.0
+    }
+}
+
+/// $M(d)$ (GP §D.2) of a dictionary held in key order.
+///
+/// Refines `JAM.Trie.root` of the dictionary, with no hypothesis on `d`.
+pub fn root_sorted<H: Hasher>(d: &SortedEntries) -> [u8; 32] {
+    root::<H>(&d.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +262,29 @@ mod tests {
             assert_eq!(&n[1..32], &k[..]);
             assert_eq!(&n[32..], &ToyHash::hash256(&v)[..]);
         }
+    }
+
+    #[test]
+    fn sorted_entries_checks_order() {
+        let e = |k: u8| (key(k), vec![k]);
+        let mut a = key(1);
+        let mut b = a;
+        b[30] = b[30].wrapping_add(1);
+        assert!(key_lt(&a, &b) && !key_lt(&b, &a) && !key_lt(&a, &a));
+        a[0] = 0;
+        b[0] = 1;
+        b[30] = 0;
+        assert!(key_lt(&a, &b));
+        assert!(SortedEntries::from_sorted(vec![]).is_some());
+        assert!(SortedEntries::from_sorted(vec![e(1)]).is_some());
+        let (x, y) = (e(1), e(2));
+        let (lo, hi) = if key_lt(&x.0, &y.0) { (x, y) } else { (y, x) };
+        assert!(SortedEntries::from_sorted(vec![lo.clone(), hi.clone()]).is_some());
+        // Each failure alone: descending, then a repeated key.
+        assert!(SortedEntries::from_sorted(vec![hi.clone(), lo.clone()]).is_none());
+        assert!(SortedEntries::from_sorted(vec![lo.clone(), lo.clone()]).is_none());
+        assert_eq!(SortedEntries::from_sorted(vec![lo.clone(), hi.clone()]).unwrap().as_slice().len(), 2);
+        assert!(SortedEntries::empty().as_slice().is_empty());
     }
 
     #[test]
