@@ -75,7 +75,9 @@ As the recompiler children finish, their slots go to these, in this order:
 4. The smaller transitions: disputes, preimages, statistics, authorisation, history.
 5. Blake2b and Keccak, then block decoding and header checks.
 
-After those: the recompiler runtime (piece 4), assembly, and the end-to-end audit.
+Revised (Adam, 2026-11-29): the first freed slot takes the ring VRF (item 1), and the second
+takes the recompiler runtime (piece 4). After #84, the core child takes the end-to-end ARM64
+theorem. Items 2 to 5 follow as slots free up, and the recompiler audit comes before any claim.
 
 ## Open items noted
 
