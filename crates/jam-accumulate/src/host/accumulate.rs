@@ -5,12 +5,12 @@
 //!
 //! Proved equal to jam-lean in `lean/Refines/JamAccumulate/Accumulate.lean`.
 
-use jam_account::{effective_supervisor, threshold, Hasher};
+use jam_account::{effective_supervisor, threshold, Accounts, Hasher, ServiceAccount, REQUEST_LEN_BOUND};
 use jam_pvm::mem::Mem;
 use jam_pvm::program::Regs;
 use jam_pvm::psi_h::HostStatus;
 
-use super::general::{add_gas, charge, mem_gas, read_mem, CORE, FULL, HUH, NONE, OK, WHO};
+use super::general::{add_gas, charge, mem_gas, read_mem, CASH, CORE, FULL, HUH, NONE, OK, WHO};
 use crate::ctx::{AccCtx, Implications};
 use jam_codec::decode_le;
 use jam_collections::SortedMap;
@@ -559,4 +559,190 @@ fn supervisor_checked(x: &mut Implications, d: u32, u: u32) -> u64 {
     }
     x.modified.insert(d);
     OK
+}
+
+/// $\mathsf{S}$, the least public service id.
+const MIN_PUBLIC: u64 = 65536;
+
+/// $\text{check}(i)$ (GP eq. `newserviceindex`): from $i$, step to the next candidate while it names an
+/// account, at most `fuel` times.
+///
+/// Refines `JAM.checkId d fuel i`.
+pub fn check_id(d: &Accounts, fuel: u64, i: u64) -> u64 {
+    let mut i = i;
+    let mut k = fuel;
+    while k > 0 {
+        if id_taken(d, i) {
+            i = (i.saturating_sub(MIN_PUBLIC) + 1) % ((1u64 << 32) - (1u64 << 8) - MIN_PUBLIC) + MIN_PUBLIC;
+            k -= 1;
+        } else {
+            k = 0;
+        }
+    }
+    i
+}
+
+/// Whether `i` names an account of `d`.
+fn id_taken(d: &Accounts, i: u64) -> bool {
+    if i > u32::MAX as u64 {
+        return false;
+    }
+    d.contains(&(i as u32))
+}
+
+/// Mode $x \in \{0, 2\}$: paid from the balance (else from the supervisor balance).
+fn mode_from_bal(mode: u64) -> bool {
+    if mode == 0 {
+        return true;
+    }
+    mode == 2
+}
+
+/// Mode $x \in \{0, 1\}$: the new account's threshold lands in its balance (else its supervisor balance).
+fn mode_to_bal(mode: u64) -> bool {
+    if mode == 0 {
+        return true;
+    }
+    mode == 1
+}
+
+/// $x_s$'s creation slot, or 0 when $x_s$ is not an account (jam-lean's default account).
+fn self_created(x: &Implications) -> u32 {
+    match x.state.accounts.get(&x.id) {
+        Some(a) => a.created,
+        None => 0,
+    }
+}
+
+/// `new`'s permission: from $s$'s balance ($x \in \{0, 2\}$) $x_s$ may modify $s$; from its supervisor
+/// balance, $x_s = E(\mathbf{d}, s)$.
+fn new_allowed(x: &Implications, s: u32, from_bal: bool) -> bool {
+    if from_bal {
+        may_modify(x, s)
+    } else {
+        x.id == effective_supervisor(&x.state.accounts, s)
+    }
+}
+
+/// `new`'s HUH test: a mode above 3, no permission, or a gratis offset from a non-manager.
+fn new_refused(x: &Implications, s: u32, mode: u64, f: u64) -> bool {
+    if mode > 3 {
+        return true;
+    }
+    if !new_allowed(x, s, mode_from_bal(mode)) {
+        return true;
+    }
+    if f == 0 {
+        return false;
+    }
+    x.id != x.state.manager
+}
+
+/// $\Omega_N$, `new` = 20: service $s = \varphi_7$ ($x_s$ for $2^{64} - 1$) funds a new account from the
+/// 60 octets at $\varphi_{10}$ (code hash $c$, request length $l$, gas limits $g$, $m$, gratis offset
+/// $f$), with desired id $\varphi_8$ and mode $\varphi_9$. HUH if $l \ge 2^{32} - 2$; WHO if $s$ is not a
+/// service; HUH for a bad mode, no permission, or $f \ne 0$ from a non-manager; CASH if $s$ cannot pay
+/// $a_t$; FULL if the registrar's chosen id is taken; otherwise $\varphi'_7$ is the new id. $g = 3855$.
+///
+/// Refines `JAM.AccHost.new` at the timeslot `slot` ($\mathbf{H}_T$).
+pub fn host_new<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
+    let (i, mode, o) = (regs[8], regs[9], regs[10]);
+    match charge(gas, Some(3855)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => match read_mem(m, o, 60) {
+            None => (HostStatus::Panic, left),
+            Some(e) => {
+                let s = tgt(regs[7], c.x.id);
+                regs[7] = new_checked::<Hs>(&mut c.x, s, i, mode, &e, slot);
+                (HostStatus::Cont, left)
+            }
+        },
+    }
+}
+
+/// `new` on $x$ once the 60 octets `e` are read.
+fn new_checked<Hs: Hasher>(x: &mut Implications, s: u64, i: u64, mode: u64, e: &[u8], slot: u32) -> u64 {
+    let ch = hash32(e);
+    let l = decode_le(e, 32, 4);
+    let g = decode_le(e, 36, 8);
+    let mg = decode_le(e, 44, 8);
+    let f = decode_le(e, 52, 8);
+    if l >= REQUEST_LEN_BOUND {
+        return HUH;
+    }
+    if s > u32::MAX as u64 {
+        return WHO;
+    }
+    let s = s as u32;
+    let mut sa = match x.state.accounts.get(&s) {
+        None => return WHO,
+        Some(sa) => sa.clone(),
+    };
+    let (sb, ssb, smin) = (sa.balance, sa.supervisor_balance, sa.min_balance());
+    if new_refused(x, s, mode, f) {
+        return HUH;
+    }
+    // the new account: l[c, l] = [] on an empty account, so a_i = 2, a_o = 81 + l
+    let mut a = ServiceAccount {
+        entries: SortedMap::empty(),
+        preimages: SortedMap::empty(),
+        items: 0,
+        octets: 0,
+        gratis: f,
+        code_hash: ch,
+        balance: 0,
+        supervisor: x.id,
+        supervisor_created: self_created(x),
+        supervisor_balance: 0,
+        min_acc_gas: g,
+        min_memo_gas: mg,
+        created: slot,
+        last_acc: 0,
+        parent: x.id,
+    };
+    a.request_set::<Hs>(&ch, l as u32, &[]);
+    let t = a.min_balance(); // at most 100 + 20 + 81 + 2^32, so it fits u64
+    let t = t as u64;
+    if mode_to_bal(mode) {
+        a.balance = t;
+    } else {
+        a.supervisor_balance = t;
+    }
+    // CASH: the payer's balance (or supervisor balance) less a_t, and the sum against its a_t (u128)
+    let (bal, sbal) = if mode_from_bal(mode) {
+        if sb < t {
+            return CASH;
+        }
+        (sb - t, ssb)
+    } else {
+        if ssb < t {
+            return CASH;
+        }
+        (sb, ssb - t)
+    };
+    if (bal as u128 + sbal as u128) < smin {
+        return CASH;
+    }
+    let reg_pick = if x.id == x.state.registrar { i < MIN_PUBLIC } else { false };
+    if reg_pick {
+        if x.state.accounts.contains(&(i as u32)) {
+            return FULL;
+        }
+    }
+    let (id, next) = if reg_pick {
+        (i as u32, x.next_free)
+    } else {
+        let start = MIN_PUBLIC
+            + ((x.next_free as u64).saturating_sub(MIN_PUBLIC) + 42) % ((1u64 << 32) - MIN_PUBLIC - (1u64 << 8));
+        let n = x.state.accounts.len() as u64 + 1;
+        (x.next_free, check_id(&x.state.accounts, n, start) as u32)
+    };
+    // as jam-lean: insert the new account, then s's updated account (which wins if they coincide)
+    sa.balance = bal;
+    sa.supervisor_balance = sbal;
+    x.state.accounts.insert(id, a);
+    x.state.accounts.insert(s, sa);
+    x.next_free = next;
+    x.modified.insert(s);
+    id as u64
 }
