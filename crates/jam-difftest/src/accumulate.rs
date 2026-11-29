@@ -601,7 +601,8 @@ pub fn priv_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()>
     use jam_accumulate::ctx::{AccCtx, Implications, PartialState};
     use jam_accumulate::host::accumulate::{host_assign, host_bless, host_designate};
     use jam_collections::SortedSet;
-    let count = if crate::full_scale() { n / 4 } else { n / 40 };
+    // each case rebuilds pages in the generated Lean (about 1–3 s), so CI runs a quarter of acc_ctx's count
+    let count = if crate::full_scale() { n / 4 } else { n / 160 };
     for k in 0..count {
         let f = ["bless", "bless", "assign", "designate"][k % 4];
         let cores = below(rng, 3) as u32 + 1;
