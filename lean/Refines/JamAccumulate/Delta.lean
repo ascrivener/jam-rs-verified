@@ -402,6 +402,96 @@ theorem accounts_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val)
     simp only [hcl, WP.spec_ok, ← hx.1]
     exact ⟨by first | rfl | trivial, hx.2.1.1⟩
 
+theorem usize_to_u64 (c : Usize) : (UScalar.cast UScalarTy.U64 c).val = c.val := by
+  rw [UScalar.cast_val_eq]; simp only [UScalarTy.numBits]
+  apply Nat.mod_eq_of_lt; have := Bridge.Pvm.usize_max_lt; scalar_tac
+
+theorem assigner_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) (c : Usize) :
+    delta.assigner_in e accs s c ⦃ x =>
+      x.val = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.assigners.getD c.val 0 ⦄ := by
+  unfold delta.assigner_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    simp only [lift, bind_ok]
+    apply WP.spec_mono (Refines.JamAccumulate.get_or_zero_spec _ _)
+    intro x hx; rw [hx, h2 rfl, usize_to_u64]; simp [Spec.Acc.noOut, partialStateOf, alloc.vec.Vec.deref]
+  | some x =>
+    simp only [lift, bind_ok]
+    apply WP.spec_mono (Refines.JamAccumulate.get_or_zero_spec _ _)
+    intro y hy; rw [hy, ← (h1 x rfl).1, usize_to_u64]; simp [accOutOf, partialStateOf, alloc.vec.Vec.deref]
+
+theorem queue_at_spec (q : Slice (alloc.vec.Vec (Std.Array U8 32#usize))) (c : Usize) :
+    delta.queue_at q c ⦃ v => v.val.map octetsOf = (q.val.map fun x => x.val.map octetsOf).getD c.val [] ⦄ := by
+  unfold delta.queue_at
+  simp only []
+  split
+  · step as ⟨v, hv⟩
+    have hc : alloc.vec.CloneVec.clone (core.clone.CloneArray 32#usize core.clone.CloneU8) v = ok v :=
+      cloneId_vec (cloneId_array cloneId_u8) v
+    simp only [hc, WP.spec_ok]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by scalar_tac), ← hv]; rfl
+  · simp only [WP.spec_ok]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp; scalar_tac)]; simp [alloc.vec.Vec.new]
+
+theorem queue_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) (c : Usize) :
+    delta.queue_in e accs s c ⦃ v =>
+      v.val.map octetsOf = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.authQueue.getD c.val [] ⦄ := by
+  unfold delta.queue_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    apply WP.spec_mono (queue_at_spec _ c)
+    intro v hv; rw [hv, h2 rfl]; simp [Spec.Acc.noOut, partialStateOf, alloc.vec.Vec.deref]
+  | some x =>
+    apply WP.spec_mono (queue_at_spec _ c)
+    intro v hv; rw [hv, ← (h1 x rfl).1]; simp [accOutOf, partialStateOf, alloc.vec.Vec.deref]
+
+theorem staging_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.staging_in e accs s ⦃ v =>
+      v.val.map octetsOf = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.staging ⦄ := by
+  unfold delta.staging_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    have hc : alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize core.clone.CloneU8) e.staging = ok e.staging :=
+      cloneId_vec (cloneId_array cloneId_u8) _
+    simp only [hc, WP.spec_ok, h2 rfl]; rfl
+  | some x =>
+    have hc : alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize core.clone.CloneU8) x.state.staging =
+        ok x.state.staging := cloneId_vec (cloneId_array cloneId_u8) _
+    simp only [hc, WP.spec_ok, ← (h1 x rfl).1]; rfl
+
+theorem privileges_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.privileges_in e accs s ⦃ p =>
+      p.1.val = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.manager ∧
+      p.2.1.val = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.delegator ∧
+      p.2.2.val = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.registrar ⦄ := by
+  unfold delta.privileges_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none => simp only [WP.spec_ok, h2 rfl]; exact ⟨rfl, rfl, rfl⟩
+  | some x => simp only [WP.spec_ok, ← (h1 x rfl).1]; exact ⟨rfl, rfl, rfl⟩
+
+theorem always_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e) (s : U32) :
+    delta.always_in e accs s ⦃ m =>
+      sortedMap u32Nat (·.val) m = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.alwaysAcc ∧
+      MapInv u32Nat m ⦄ := by
+  unfold delta.always_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    have hcl := cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_u64 e.always_acc
+    simp only [jam_collections.SortedMap.Insts.CoreCloneClone] at hcl
+    simp only [hcl, WP.spec_ok, h2 rfl]
+    exact ⟨rfl, he.2⟩
+  | some x =>
+    have hx := h1 x rfl
+    have hcl := cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_u64 x.state.always_acc
+    simp only [jam_collections.SortedMap.Insts.CoreCloneClone] at hcl
+    simp only [hcl, WP.spec_ok, ← hx.1]
+    exact ⟨rfl, hx.2.1.2⟩
+
 end
 
 end Refines.JamAccumulate.Delta
