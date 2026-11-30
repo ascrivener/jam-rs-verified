@@ -33,6 +33,7 @@ import Refines.JamAccumulate.Transfer
 import Refines.JamAccumulate.Requests
 import Refines.JamAccumulate.Provide
 import Refines.JamCodec
+import Refines.JamCodec.Extrinsic
 import Refines.JamShuffle
 import Refines.JamPvm
 import Refines.JamRecompArm64

@@ -522,4 +522,72 @@ theorem preimage_injective : Function.Injective preimage := by
   have : (bytes _ = bytes _) := h2
   rw [scalar_val_injective h1, bytes_injective this]
 
+/-! ## The extrinsic and the block -/
+
+/-- A preimages-extrinsic item as jam-lean's `Preimage` (the requesting service, the data), field by
+    field. -/
+def preimageItem (p : jam_codec.Preimage) : JAM.Preimage where
+  requester := p.requester.val
+  blob := vblob p.blob
+
+/-- `preimageItem` is injective. -/
+theorem preimageItem_injective : Function.Injective preimageItem := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [preimageItem, JAM.Preimage.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [scalar_val_injective h1, vblob_injective h2]
+
+/-- A Rust `Extrinsic` as jam-lean's $\mathbf{E}$, field by field. -/
+def extrinsic (x : jam_codec.Extrinsic) : JAM.Extrinsic where
+  tickets := x.tickets.val.map ticketProof
+  disputes := disputes x.disputes
+  preimages := x.preimages.val.map preimageItem
+  assurances := x.assurances.val.map assurance
+  guarantees := x.guarantees.val.map guarantee
+
+/-- The order invariants an extrinsic's bridge (and its encoder) needs: every guaranteed report
+    carries `ReportSorted` (established by the `HashSet`/`HashDict` constructors). -/
+def ExtrinsicSorted (x : jam_codec.Extrinsic) : Prop := ∀ g ∈ x.guarantees.val, ReportSorted g.report
+
+/-- `List.map` of a function injective on the elements satisfying `P` is injective on lists of such
+    elements. -/
+theorem map_injective_on {α β : Type} {P : α → Prop} {f : α → β}
+    (hf : ∀ a b, P a → P b → f a = f b → a = b) :
+    ∀ (l m : List α), (∀ a ∈ l, P a) → (∀ b ∈ m, P b) → l.map f = m.map f → l = m
+  | [], [], _, _, _ => rfl
+  | [], _ :: _, _, _, h => by simp at h
+  | _ :: _, [], _, _, h => by simp at h
+  | a :: l, b :: m, hl, hm, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    rw [hf a b (hl a (by simp)) (hm b (by simp)) h.1,
+      map_injective_on hf l m (fun x hx => hl x (by simp [hx])) (fun x hx => hm x (by simp [hx])) h.2]
+
+/-- `extrinsic` is injective on extrinsics with the order invariants. -/
+theorem extrinsic_injective_of_sorted {x y : jam_codec.Extrinsic}
+    (hx : ExtrinsicSorted x) (hy : ExtrinsicSorted y) (e : extrinsic x = extrinsic y) : x = y := by
+  obtain ⟨_, _, _, _, _⟩ := x
+  obtain ⟨_, _, _, _, _⟩ := y
+  simp only [extrinsic, JAM.Extrinsic.mk.injEq] at e
+  simp only [ExtrinsicSorted] at hx hy
+  obtain ⟨h1, h2, h3, h4, h5⟩ := e
+  rw [alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ticketProof_injective h1), disputes_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr preimageItem_injective h3),
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr assurance_injective h4),
+    alloc.vec.Vec.ext _ _ (map_injective_on (fun a b ha hb => guarantee_injective_of_sorted ha hb) _ _ hx hy h5)]
+
+/-- A Rust `Block` as jam-lean's $\mathbf{B}$, field by field. -/
+def block (b : jam_codec.Block) : JAM.Block where
+  header := header b.header
+  extrinsic := extrinsic b.extrinsic
+
+/-- `block` is injective on blocks whose extrinsic has the order invariants. -/
+theorem block_injective_of_sorted {a b : jam_codec.Block}
+    (ha : ExtrinsicSorted a.extrinsic) (hb : ExtrinsicSorted b.extrinsic) (e : block a = block b) :
+    a = b := by
+  obtain ⟨_, _⟩ := a
+  obtain ⟨_, _⟩ := b
+  simp only [block, JAM.Block.mk.injEq] at e
+  simp only at ha hb
+  rw [header_injective e.1, extrinsic_injective_of_sorted ha hb e.2]
+
 end Bridge

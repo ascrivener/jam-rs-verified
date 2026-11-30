@@ -26,7 +26,7 @@ noncomputable section
 namespace jam_block
 
 /-- [jam_block::encode::header_hash]:
-    Source: 'crates/jam-block/src/encode.rs', lines 10:0-14:1
+    Source: 'crates/jam-block/src/encode.rs', lines 13:0-17:1
     Visibility: public -/
 def encode.header_hash
   {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
@@ -37,6 +37,126 @@ def encode.header_hash
     jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new Std.U8)
   let s := alloc.vec.Vec.deref out
   jam_hashBlake2b256Inst.hash256 s
+
+/-- [jam_block::encode::preimage_part]: loop 0:
+    Source: 'crates/jam-block/src/encode.rs', lines 24:4-29:5 -/
+@[rust_loop]
+def encode.preimage_part_loop
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (xs : Slice jam_codec.Preimage) (out : alloc.vec.Vec Std.U8) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let p ← Slice.index_usize xs i
+    let i2 ← lift (UScalar.cast .U64 p.requester)
+    let out1 ← jam_codec.encode_fixed 4#usize i2 out
+    let s := alloc.vec.Vec.deref p.blob
+    let h ← jam_hashBlake2b256Inst.hash256 s
+    let out2 ← jam_codec.encode_hash h out1
+    let i3 ← i + 1#usize
+    encode.preimage_part_loop jam_hashBlake2b256Inst xs out2 i3
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::encode::preimage_part]:
+    Source: 'crates/jam-block/src/encode.rs', lines 21:0-30:1 -/
+def encode.preimage_part
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (xs : Slice jam_codec.Preimage) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len xs
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  encode.preimage_part_loop jam_hashBlake2b256Inst xs out1 0#usize
+
+/-- [jam_block::encode::guarantee_part]: loop 0:
+    Source: 'crates/jam-block/src/encode.rs', lines 37:4-45:5 -/
+@[rust_loop]
+def encode.guarantee_part_loop
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (xs : Slice jam_codec.Guarantee) (out : alloc.vec.Vec Std.U8) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let g ← Slice.index_usize xs i
+    let r ←
+      jam_codec.WorkReport.Insts.Jam_codecEncode.encode g.report
+        (alloc.vec.Vec.new Std.U8)
+    let s := alloc.vec.Vec.deref r
+    let h ← jam_hashBlake2b256Inst.hash256 s
+    let out1 ← jam_codec.encode_hash h out
+    let i2 ← lift (UScalar.cast .U64 g.slot)
+    let out2 ← jam_codec.encode_fixed 4#usize i2 out1
+    let s1 := alloc.vec.Vec.deref g.credential
+    let out3 ←
+      jam_codec.encode_var_seq jam_codec.Credential.Insts.Jam_codecEncode s1
+        out2
+    let i3 ← i + 1#usize
+    encode.guarantee_part_loop jam_hashBlake2b256Inst xs out3 i3
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::encode::guarantee_part]:
+    Source: 'crates/jam-block/src/encode.rs', lines 34:0-46:1 -/
+def encode.guarantee_part
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (xs : Slice jam_codec.Guarantee) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len xs
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  encode.guarantee_part_loop jam_hashBlake2b256Inst xs out1 0#usize
+
+/-- [jam_block::encode::extrinsic_hash]:
+    Source: 'crates/jam-block/src/encode.rs', lines 53:0-71:1
+    Visibility: public -/
+def encode.extrinsic_hash
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (x : jam_codec.Extrinsic) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let s := alloc.vec.Vec.deref x.tickets
+  let a ←
+    jam_codec.encode_var_seq jam_codec.TicketProof.Insts.Jam_codecEncode s
+      (alloc.vec.Vec.new Std.U8)
+  let s1 := alloc.vec.Vec.deref a
+  let a1 ← jam_hashBlake2b256Inst.hash256 s1
+  let parts ← jam_codec.encode_hash a1 (alloc.vec.Vec.new Std.U8)
+  let s2 := alloc.vec.Vec.deref x.preimages
+  let p ←
+    encode.preimage_part jam_hashBlake2b256Inst s2 (alloc.vec.Vec.new Std.U8)
+  let s3 := alloc.vec.Vec.deref p
+  let a2 ← jam_hashBlake2b256Inst.hash256 s3
+  let parts1 ← jam_codec.encode_hash a2 parts
+  let s4 := alloc.vec.Vec.deref x.guarantees
+  let g ←
+    encode.guarantee_part jam_hashBlake2b256Inst s4 (alloc.vec.Vec.new Std.U8)
+  let s5 := alloc.vec.Vec.deref g
+  let a3 ← jam_hashBlake2b256Inst.hash256 s5
+  let parts2 ← jam_codec.encode_hash a3 parts1
+  let s6 := alloc.vec.Vec.deref x.assurances
+  let s7 ←
+    jam_codec.encode_var_seq jam_codec.Assurance.Insts.Jam_codecEncode s6
+      (alloc.vec.Vec.new Std.U8)
+  let s8 := alloc.vec.Vec.deref s7
+  let a4 ← jam_hashBlake2b256Inst.hash256 s8
+  let parts3 ← jam_codec.encode_hash a4 parts2
+  let d ←
+    jam_codec.Disputes.Insts.Jam_codecEncode.encode x.disputes
+      (alloc.vec.Vec.new Std.U8)
+  let s9 := alloc.vec.Vec.deref d
+  let a5 ← jam_hashBlake2b256Inst.hash256 s9
+  let parts4 ← jam_codec.encode_hash a5 parts3
+  let s10 := alloc.vec.Vec.deref parts4
+  jam_hashBlake2b256Inst.hash256 s10
 
 /-- [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}::clone]:
     Source: 'crates/jam-block/src/lib.rs', lines 16:9-16:14
