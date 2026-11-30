@@ -22,8 +22,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/tools/aeneas-pin"
 
 # The crates to extract, found automatically: every library crate under crates/ except test
-# harnesses, which say so in their Cargo.toml (`[package.metadata.jam] harness = true`), in
-# dependency order (a crate after the workspace crates it depends on), read from `cargo metadata`.
+# harnesses, which say so in their Cargo.toml (`[package.metadata.jam] harness = true`), and crates
+# proved at binary level instead (`extract = false` with `proved_in = [<files>]`, which must exist;
+# scripts/crate-order.py checks it), in dependency order (a crate after the workspace crates it depends on), read from `cargo metadata`.
 # A crate `jam-foo-bar` goes to lean/Generated/JamFooBar under the Aeneas namespace `jam_foo_bar`.
 # Each entry is "crate directory:Lean module directory:Aeneas namespace:deps", where deps lists the
 # Lean module directories of the crate's workspace dependencies.
