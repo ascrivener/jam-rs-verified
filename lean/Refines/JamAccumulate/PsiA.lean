@@ -231,4 +231,107 @@ theorem psi_a_args_spec (slot s : U32) (n : Usize) :
   · rw [ha3, ha2, ha1, hiv, hi1v, hi2v]; simp [alloc.vec.Vec.new]
   · have := congrArg List.length ha3; simp at this; have := Spec.Codec.length_nat_le i2.val; omega
 
+theorem hash_of_loop_spec (out : Slice U8) (hout : out.val.length = 32) (y : Std.Array U8 32#usize)
+    (i : Usize) (hi : i.val ≤ 32) (hy : ∀ j < i.val, y.val[j]? = out.val[j]?) :
+    psi_a.hash_of_loop out y i ⦃ r => r.val = out.val ⦄ := by
+  unfold psi_a.hash_of_loop
+  split
+  · have hlt : i.val < 32 := by scalar_tac
+    step as ⟨i1, hi1⟩
+    step as ⟨a, ha⟩
+    step as ⟨i2, hi2⟩
+    apply hash_of_loop_spec out hout a i2 (by scalar_tac)
+    intro j hj
+    rw [ha]
+    simp only [Std.Array.set_val_eq]
+    rw [List.getElem?_set]
+    by_cases hji : j = i.val
+    · subst hji
+      have hl : i.val < y.val.length := by simp; omega
+      simp only [hl, if_true]
+      rw [hi1, List.getElem?_eq_getElem (by omega)]
+    · simp only [Ne.symm hji, ite_false]
+      exact hy j (by omega)
+  · simp only [WP.spec_ok]
+    have hi32 : i.val = 32 := by scalar_tac
+    apply List.ext_getElem? 
+    intro j
+    by_cases hj : j < 32
+    · exact hy j (by omega)
+    · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by omega)]
+termination_by 32 - i.val
+decreasing_by scalar_decr_tac
+
+theorem hash_of_spec (out : Slice U8) (hout : out.val.length = 32) :
+    psi_a.hash_of out ⦃ r => octets32 r = sbytes out ⦄ := by
+  unfold psi_a.hash_of
+  apply WP.spec_mono (hash_of_loop_spec out hout _ 0#usize (by simp) (by simp))
+  intro r hr
+  simp [octets32, sbytes, hr]
+
+/-! ## The initial implications -/
+
+theorem init_implications_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (e : ctx.PartialState) (s slot : U32) (entropy : Std.Array U8 32#usize)
+    (m : jam_collections.SortedSet U32) (he : StateInv e) (hm : SetInv u32Nat m) :
+    psi_a.init_implications inst e s slot entropy m ⦃ x =>
+      implicationsOf x = JAM.initImplications (partialStateOf e) s.val slot.val (octets32 entropy)
+        (sortedSet u32Nat m) ∧ ImplInv x ⦄ := by
+  unfold psi_a.init_implications
+  have hU : 64 ≤ Usize.max := by scalar_tac
+  step as ⟨i, hi⟩
+  have hiv : i.val = s.val := by rw [hi]; simp [UScalar.cast_val_eq]; scalar_tac
+  step with Refines.JamCodec.encode_nat_spec i (alloc.vec.Vec.new U8) (by simp; omega) as ⟨buf, hbuf⟩
+  have hl1 : buf.val.length ≤ 9 := by
+    have := congrArg List.length hbuf; simp at this; have := Spec.Codec.length_nat_le i.val; omega
+  step as ⟨s1, hs1⟩
+  step with Bridge.extend_from_slice_u8_spec buf s1 (by rw [hs1]; simp; omega) as ⟨buf1, hbuf1⟩
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = slot.val := by rw [hi1]; simp [UScalar.cast_val_eq]; scalar_tac
+  step with Refines.JamCodec.encode_nat_spec i1 buf1 (by rw [hbuf1, hs1]; simp; omega) as ⟨buf2, hbuf2⟩
+  obtain ⟨h, hh, hho⟩ := Refines.JamAccount.hash_sbytes hH (alloc.vec.Vec.deref buf2)
+  simp only [hh, bind_ok]
+  have hpre : sbytes (alloc.vec.Vec.deref buf2) =
+      JAM.Codec.nat s.val ++ octets32 entropy ++ JAM.Codec.nat slot.val := by
+    have : sbytes (alloc.vec.Vec.deref buf2) = bytes buf2 := by simp [sbytes, bytes, alloc.vec.Vec.deref]
+    rw [this, hbuf2]
+    have hb0 : bytes buf = JAM.Codec.nat i.val := by simpa [alloc.vec.Vec.new] using hbuf
+    have hb1 : bytes buf1 = bytes buf ++ octets32 entropy := by
+      simp only [bytes_def, hbuf1, List.map_append, hs1]; simp [octets32]
+    rw [hb1, hb0, hiv, hi1v]
+  rw [hpre] at hho
+  step as ⟨s3, hs3⟩
+  step with Refines.JamCodec.decode_le_spec s3 0#usize 4#usize (by simp) (by rw [hs3]; simp) as ⟨i2, hi2⟩
+  step as ⟨i3, hi3⟩
+  step as ⟨i4, hi4⟩
+  step as ⟨i5, hi5⟩
+  have hi5lt : i5.val < 2 ^ 32 - 65536 - 256 := by rw [hi5, hi4, hi3]; exact Nat.mod_lt _ (by decide)
+  step as ⟨i6, hi6⟩
+  step with sortedMap_len_spec _ u32Nat accountOf e.accounts he.1.1 as ⟨i7, hi7⟩
+  step as ⟨i8, hi8⟩
+  have hi8v : i8.val = i7.val := by
+    rw [hi8, UScalar.cast_val_eq]; simp only [UScalarTy.numBits]
+    apply Nat.mod_eq_of_lt; have := Bridge.Pvm.usize_max_lt; scalar_tac
+  have hsz : i7.val < 2 ^ 32 + 1 := by
+    have := Refines.JamAccumulate.Outer.mapInv_u32_length e.accounts he.1.1
+    rw [hi7, ← Refines.JamAccumulate.Outer.mapInv_length_size u32Nat accountOf e.accounts he.1.1]; omega
+  step as ⟨fuel, hfuel⟩
+  step with Refines.JamAccumulate.check_id_loop_spec e.accounts i6 fuel he.1.1 (by omega) as ⟨nf, hnf, hnflt⟩
+  step as ⟨i9, hi9⟩
+  have hi9v : i9.val = nf.val := by
+    rw [hi9, UScalar.cast_val_eq]; simp only [UScalarTy.numBits]; exact Nat.mod_eq_of_lt hnflt
+  refine ⟨?_, ⟨he, by simp [SetInv, Spec.Collections.Asc, alloc.vec.Vec.new], hm⟩⟩
+  rw [Spec.Acc.initImplications_eq]
+  have hdec : i2.val = PVM.Num.decodeLE ((JAM.Blake2b.hash256
+      ⟨(JAM.Codec.nat s.val ++ octets32 entropy ++ JAM.Codec.nat slot.val).toArray⟩).toList.take 4) := by
+    rw [hi2, ← hho, hs3]; simp [sbytes, octets]
+  have hnext : i9.val = JAM.checkId (partialStateOf e).accounts ((partialStateOf e).accounts.size + 1)
+      (PVM.Num.decodeLE ((JAM.Blake2b.hash256
+        ⟨(JAM.Codec.nat s.val ++ octets32 entropy ++ JAM.Codec.nat slot.val).toArray⟩).toList.take 4) %
+        (2 ^ 32 - JAM.Constants.Cminpublicindex - 2 ^ 8) + JAM.Constants.Cminpublicindex) := by
+    rw [hi9v, hnf, hfuel, hi8v, hi7, hi6, hi5, hi4, hi3, hdec]
+    simp [accountsOf, partialStateOf, JAM.Constants.Cminpublicindex]
+  simp only [implicationsOf, hnext]
+  simp [sortedSet, alloc.vec.Vec.new]
+
 end Refines.JamAccumulate.PsiA
