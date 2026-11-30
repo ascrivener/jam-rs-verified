@@ -7,6 +7,7 @@ import Refines.JamBlock.Encode
 import Refines.JamBlock.Params
 import Refines.JamBlock.ImportHelpers
 import Refines.JamBlock.Anchor
+import Refines.JamBlock.StagesPre
 import Bridge.JamBlockState
 import Bridge.JamBlockError
 import Bridge.JamBlockType
