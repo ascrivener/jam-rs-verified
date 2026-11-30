@@ -42,6 +42,7 @@ import Bridge.Sha512
 import Refines.JamBandersnatch
 import Refines.JamAuthorization
 import Refines.JamStatistics
+import Refines.JamStatisticsService
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
 import Refines.JamHash
