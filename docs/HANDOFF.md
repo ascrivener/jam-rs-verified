@@ -179,6 +179,43 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
 - the STF-audit follow-ups;
 - then the final adversarial audit of the assembly.
 
+## Update 2026-11-30 15:35
+
+- **Main:** green through 674a1de (#167 fixed Generated). Since then #160 (Ψ_A gas, with
+  `Spec.Acc.psiA_provisions_le`), #162 (conservation) and #169 (jam-lean pin 224d892 → de9fc64,
+  bringing `JAM.cryptoFor` and `Params.fuzz`) have merged. All children were told to merge main and
+  rebuild for the new pin.
+- **Merge rule added:** a PR that edits a crate's .rs re-runs `scripts/extract.sh` against current main
+  just before merging.
+- **Assembly statement approved** (block-import child, `docs/assembly-statement-draft.md` on
+  `claude/handoff-block-import`), with these changes:
+  - R1: the closed theorem uses `JAM.cryptoFor srs (JamCrypto.Ring.domainSize V)` (option C);
+  - R2: `paramsOK_fuzz`;
+  - R3: a chaining corollary with `stateInv_preserved`, carrying (A′) explicitly;
+  - R4: the per-block quantities checked on the v0.8.1 trace blocks;
+  - R5: a Claims section listing what isn't proved;
+  - an input hypothesis `StateInvR s`, since ReportSorted lives in R3.
+  - `BlockAccOK` = AccGasBound ∧ BlockRoom ∧ PreimageCap.
+- **Capacity conditions (Q1):**
+  - Discharged from block limits (branch `claude/acc-cap`, after #159): RoundOK (1) and (4), GasFit,
+    the post-round sums, counts and outputs.
+  - Still covered by an approved row or lemma:
+    - RoundOK (3): the AcctCap row;
+    - RoundOK (5): `psiA_provisions_le`;
+    - RoundOK (6): **PreimageCap**, stated on the run under Adam's option B.
+  - Open: RoundOK (2) `OneOKJ`, to be discharged via LoadOK/W_R at block import.
+  - New ParamsOK conjunct: C·(E+1) < 2^32, or derived from 0 < I.
+  - New StateInv conjunct (core child): `StateInv.alwaysAccSize`, |χ_Z| ≤ ⌊2^32/12⌋, proved preserved
+    via bless's memory read.
+- **In flight:**
+  - #159 (block-import);
+  - #144, then #145 (crypto), then the safrole instances on the new pin;
+  - #164 (core), then alwaysAccSize with `stateInv_preserved`;
+  - #117, then #132, #129, #123 (small-STF);
+  - Extrinsic and #138 (hash; blocked on those).
+- **Wind-down:** the accumulation child is done, to be archived once it confirms. Start a fresh audit
+  child when the assembly PR opens.
+
 ## Open items noted
 
 - `Layout.CodeHas` hard-codes 4-byte alignment (#84). Both ARM64 and RISC-V have 4-byte
