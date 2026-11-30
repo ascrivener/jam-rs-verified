@@ -52,6 +52,14 @@ theorem depositOK_insert {d : Accounts} (hd : DepositOK d) (k : Nat) {a : Servic
   · cases h; exact ha
   · exact hd k' a' (by rw [Std.ExtTreeMap.get?_eq_getElem?]; exact h)
 
+theorem depositOK_insert_insert {d : Accounts} (hd : DepositOK d) (k : Nat) (a : ServiceAccount)
+    {b : ServiceAccount} (hb : AcctOK b) : DepositOK ((d.insert k a).insert k b) := by
+  intro k' a' h
+  rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert, Std.ExtTreeMap.getElem?_insert] at h
+  split at h
+  · cases h; exact hb
+  · exact hd k' a' (by rw [Std.ExtTreeMap.get?_eq_getElem?]; exact h)
+
 theorem depositOK_erase {d : Accounts} (hd : DepositOK d) (k : Nat) : DepositOK (d.erase k) := by
   intro k' a' h
   rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_erase] at h
@@ -251,7 +259,7 @@ theorem newStep_dep (X : Implications) (slot s i mode : Nat) (e : List UInt8)
         show a0.minBalance ≤ b + (t - b)
         omega
       by_cases hF : mode = 0 ∨ mode = 2
-      · simp only [hF, if_true]
+      · simp only [hF, ite_true]
         split
         · exact hd
         · split
@@ -267,7 +275,7 @@ theorem newStep_dep (X : Implications) (slot s i mode : Nat) (e : List UInt8)
                 · simp only [not_or, Int.not_lt] at hC
                   show sa.minBalance ≤ (↑sa.balance - ↑t : Int).toNat + (↑sa.supervisorBalance : Int).toNat
                   omega
-      · simp only [hF, if_false]
+      · simp only [hF, ite_false]
         split
         · exact hd
         · split
@@ -283,5 +291,263 @@ theorem newStep_dep (X : Implications) (slot s i mode : Nat) (e : List UInt8)
                 · simp only [not_or, Int.not_lt] at hC
                   show sa.minBalance ≤ (↑sa.balance : Int).toNat + (↑sa.supervisorBalance - ↑t : Int).toNat
                   omega
+
+theorem weight_creditAcct (a : ServiceAccount) (mode amount : Nat) :
+    weight a ≤ weight (creditAcct a mode amount) := by
+  unfold creditAcct weight; split <;> (simp only []; omega)
+
+theorem acctOK_credit {a : ServiceAccount} (h : AcctOK a) (mode amount : Nat) :
+    AcctOK (creditAcct a mode amount) := by
+  refine ⟨?_, ?_⟩
+  · rw [minBalance_credit]; have := weight_creditAcct a mode amount; unfold weight at this; exact Nat.le_trans h.1 this
+  · unfold creditAcct; split <;> exact h.2
+
+/-- A committed transfer keeps `DepositOK`: its CASH test is exactly the source's threshold after the
+    debit (and, for $o = 0$ with $s = d$, the credit); the destination's credit only raises it. -/
+theorem transferCode_dep (x : Implications) (src dst mode amount l o : Nat) (d' : Accounts)
+    (hd : DepositOK x.state.accounts) (h : transferCode x src dst mode amount l o = .ok d') :
+    DepositOK d' := by
+  rw [transferCode_eq] at h
+  split at h
+  · rename_i A D hA hD
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · split at h
+          · cases h
+          · rename_i hcash
+            cases h
+            have hA' := hd src A hA
+            have hdebOK : ∀ cs, weight (srcAfter A mode amount cs) ≥ A.minBalance →
+                AcctOK (srcAfter A mode amount cs) := by
+              intro cs hw
+              refine ⟨?_, ?_⟩
+              · unfold srcAfter; split
+                · rw [minBalance_credit, minBalance_debit]; unfold srcAfter at hw; simp_all [weight]
+                · rw [minBalance_debit]; unfold srcAfter at hw; simp_all [weight]
+              · unfold srcAfter creditAcct debitAcct; repeat' split
+                all_goals exact hA'.2
+            have hw := Nat.le_of_not_lt hcash
+            unfold transferAccts
+            rw [transferCredit_eq]
+            by_cases ho : o ≠ 0
+            · simp only [ho, ↓reduceIte, ne_eq, not_false_eq_true]
+              have := hdebOK false (by simpa [ho] using hw)
+              exact depositOK_insert hd src (by unfold srcAfter at this; simpa using this)
+            · have ho' : o = 0 := by omega
+              simp only [ho, ↓reduceIte]
+              rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
+              by_cases hsd : src = dst
+              · subst hsd
+                simp only [Std.ReflCmp.compare_self, ↓reduceIte]
+                have := hdebOK true (by simpa [ho'] using hw)
+                exact depositOK_insert_insert hd src _ (by unfold srcAfter at this; simpa using this)
+              · have hne : compare src dst ≠ .eq := fun h => hsd (Std.LawfulEqCmp.eq_of_compare h)
+                simp only [hne, ↓reduceIte, ← Std.ExtTreeMap.get?_eq_getElem?, hD]
+                have := hdebOK false (by simpa [ho', hsd] using hw)
+                exact depositOK_insert (depositOK_insert hd src (by unfold srcAfter at this; simpa using this))
+                  dst (acctOK_credit (hd dst D hD) mode amount)
+  · cases h
+
+/-! ## Every host call keeps `DepositOK` of $x$ -/
+
+section
+variable (env : AccEnv) (gas : Nat) (ω : PVM.Regs) (μ : PVM.Memory) (c : AccCtx) (hd : DepositOK c.1.state.accounts)
+include hd
+
+theorem write_dep : DepositOK (write gas ω μ c).ctx.1.state.accounts := by
+  rw [write_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · exact writeStep_dep c.1 _ _ _ hd
+
+theorem checkpoint_dep : DepositOK (checkpoint gas ω μ c).ctx.1.state.accounts := by
+  rw [checkpoint_eq]; unfold charged
+  split <;> exact hd
+
+theorem yield_dep : DepositOK (yield gas ω μ c).ctx.1.state.accounts := by
+  rw [yield_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · exact hd
+
+theorem designate_dep : DepositOK (designate env gas ω μ c).ctx.1.state.accounts := by
+  rw [designate_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · split <;> exact hd
+
+theorem assign_dep : DepositOK (assign env gas ω μ c).ctx.1.state.accounts := by
+  rw [assign_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · split
+      · exact hd
+      · split
+        · exact hd
+        · split <;> exact hd
+
+theorem bless_dep : DepositOK (bless env gas ω μ c).ctx.1.state.accounts := by
+  rw [bless_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · have hacc : ∀ (x : Implications) C mw vw rw o n as zs,
+          (blessStep x C mw vw rw o n as zs).2.state.accounts = x.state.accounts := by
+        intro x C mw vw rw o n as zs
+        unfold blessStep; dsimp only; repeat' split
+        all_goals rfl
+      rw [hacc]; exact hd
+    · exact hd
+
+theorem eject_dep (hs : (c.1.state.accounts.get? c.1.id).isSome) :
+    DepositOK (eject env gas ω μ c).ctx.1.state.accounts := by
+  rw [eject_eq]; unfold charged
+  split
+  · exact hd
+  · exact ejectStep_dep c.1 _ _ hd hs
+
+theorem upgrade_dep : DepositOK (upgrade gas ω μ c).ctx.1.state.accounts := by
+  rw [upgrade_eq]; unfold charged
+  split
+  · exact hd
+  · cases readMem μ (reg ω 8) 32 with
+    | none => exact hd
+    | some h => exact upgradeStep_dep c.1 _ h _ _ hd
+
+theorem supervisor_dep : DepositOK (supervisor gas ω μ c).ctx.1.state.accounts := by
+  rw [supervisor_eq]; unfold charged
+  split
+  · exact hd
+  · exact supervisorStep_dep c.1 _ _ hd
+
+theorem new_dep : DepositOK (new env gas ω μ c).ctx.1.state.accounts := by
+  rw [new_eq]; unfold charged
+  split
+  · exact hd
+  · cases readMem μ (reg ω 10) 60 with
+    | none => exact hd
+    | some e => exact newStep_dep c.1 env.slot _ _ _ e hd
+
+theorem transfer_dep : DepositOK (transfer env gas ω μ c).ctx.1.state.accounts := by
+  rw [transfer_eq]
+  dsimp only
+  generalize (if reg ω 12 = 0 then some [] else readMem μ (reg ω 12) env.params.memoSize) = mo
+  cases mo with
+  | none =>
+    unfold charged
+    by_cases hg : gas < 575 <;> simp only [hg, ↓reduceIte, AccHost.panic] <;> exact hd
+  | some memo =>
+    dsimp only
+    cases hT : transferCode c.1 (tgt (reg ω 7) c.1.id) (tgt (reg ω 8) c.1.id) (reg ω 9) (reg ω 10)
+        (reg ω 11) (reg ω 12) with
+    | error e =>
+      dsimp only; unfold charged
+      by_cases hg : gas < 575 <;> simp only [hg, ↓reduceIte, r7] <;> exact hd
+    | ok d' =>
+      dsimp only; unfold charged
+      by_cases hg : gas < 575 + if reg ω 12 = 0 then 0 else reg ω 11
+      · simp only [hg, ↓reduceIte]; exact hd
+      · simp only [hg, ↓reduceIte, r7, updX]
+        exact transferCode_dep c.1 _ _ _ _ _ _ d' hd hT
+
+theorem query_dep : DepositOK (query gas ω μ c).ctx.1.state.accounts := by
+  rw [query_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · cases readMem μ (reg ω 8) 32 with
+      | none => exact hd
+      | some h =>
+        dsimp only
+        cases namedAccount c.1.self c.1.state.accounts (reg ω 7) with
+        | none => exact hd
+        | some _ => exact hd
+
+theorem solicit_dep : DepositOK (solicit env gas ω μ c).ctx.1.state.accounts := by
+  rw [solicit_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · cases readMem μ (reg ω 8) 32 with
+      | none => exact hd
+      | some h => exact solicitStep_dep c.1 _ h _ _ hd
+
+theorem forget_dep : DepositOK (forget env gas ω μ c).ctx.1.state.accounts := by
+  rw [forget_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · cases readMem μ (reg ω 8) 32 with
+      | none => exact hd
+      | some h => exact forgetStep_dep c.1 _ h _ _ _ hd
+
+theorem provide_dep : DepositOK (provide gas ω μ c).ctx.1.state.accounts := by
+  rw [provide_eq]; unfold charged
+  split
+  · exact hd
+  · dsimp only
+    split
+    · exact hd
+    · cases readMem μ (reg ω 8) (reg ω 9) with
+      | none => exact hd
+      | some i =>
+        have hacc : ∀ (X : Implications) S i z, (provideStep X S i z).2.state.accounts = X.state.accounts := by
+          intro X S i z; unfold provideStep; repeat' split
+          all_goals rfl
+        dsimp only
+        rw [hacc]; exact hd
+
+/-- **Every host call keeps `DepositOK` of $x$** (given $x_s$ is an account, for `eject`). -/
+theorem dispatch_dep (n : Nat) (hs : (c.1.state.accounts.get? c.1.id).isSome) :
+    DepositOK (dispatch env n gas ω μ c).ctx.1.state.accounts := by
+  unfold dispatch
+  split
+  · rw [hostGas_ctx]; exact hd
+  · rw [hostGrowHeap_ctx]; exact hd
+  · rw [hostFetch_ctx]; exact hd
+  · rw [hostLookup_ctx]; exact hd
+  · rw [hostRead_ctx]; exact hd
+  · exact write_dep gas ω μ c hd
+  · rw [hostInfo_ctx]; exact hd
+  · exact bless_dep env gas ω μ c hd
+  · exact assign_dep env gas ω μ c hd
+  · exact designate_dep env gas ω μ c hd
+  · exact checkpoint_dep gas ω μ c hd
+  · exact new_dep env gas ω μ c hd
+  · exact upgrade_dep gas ω μ c hd
+  · exact transfer_dep env gas ω μ c hd
+  · exact eject_dep env gas ω μ c hd hs
+  · exact query_dep gas ω μ c hd
+  · exact solicit_dep env gas ω μ c hd
+  · exact forget_dep env gas ω μ c hd
+  · exact yield_dep gas ω μ c hd
+  · exact provide_dep gas ω μ c hd
+  · exact supervisor_dep gas ω μ c hd
+  · split <;> exact hd
+
+end
 
 end Spec.Acc
