@@ -959,7 +959,41 @@ theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (
   step as ⟨i8, hi8⟩
   step as ⟨rounds, hrounds⟩
   refine ⟨?_, hg0, hrqJ, ?_, hrq2⟩
-  · sorry
+  · -- R^! and the ordered queue
+    have hrbJ : rb.val.map workReport = (reports.val.map workReport).filter
+        (fun r => decide (r.context.prerequisites.isEmpty ∧ r.segmentRootLookup.isEmpty)) := by
+      rw [hrb, List.filter_map]
+      have : (fun r => decide ((workReport r).context.prerequisites.isEmpty ∧
+          (workReport r).segmentRootLookup.isEmpty)) = nd := by
+        funext r; rw [noDeps_bridge]; rfl
+      simp only [Function.comp_def, this]
+    have hq2J : q2.val.map Bridge.Acc.readyEntryOf =
+        ((Bridge.Acc.accStateOf pre).ready.drop (slot.val % (Bridge.Work.paramsOf params).epochLen)).flatten ++
+        ((Bridge.Acc.accStateOf pre).ready.take (slot.val % (Bridge.Work.paramsOf params).epochLen)).flatten ++
+        jRQ (Bridge.Acc.accStateOf pre) (reports.val.map workReport) := by
+      have hmm' : mm.val = min (slot.val % params.epoch_len.val) pre.ready.val.length := by
+        rw [hmm, hm]
+      rw [hq2, List.map_append, List.map_append, flatRange_drop _ _ _ hmm', flatRange_take _ _ _ hmm', hrqJ]
+      rfl
+    have hrsJ : rs.val.map workReport = (Spec.Acc.accPrep (Bridge.Work.paramsOf params)
+        (Bridge.Acc.accStateOf pre) slot.val (reports.val.map workReport)).1 := by
+      rw [hrs, List.map_append, hrbJ, hord1, hdq, hq1', hdq2, hq2J, hhsJ, hrbJ]
+      rfl
+    have hgJ : g.val.toNat = (Spec.Acc.accPrep (Bridge.Work.paramsOf params)
+        (Bridge.Acc.accStateOf pre) slot.val (reports.val.map workReport)).2.1 := by
+      show _ = max params.block_acc_gas.val (params.report_acc_gas.val * params.core_count.val +
+        (sortedMap u32Nat (·.val) pre.pstate.always_acc).values.sum)
+      rw [Refines.JamAccumulate.SeqR.values_sortedMap _ hf, hg, hav, hbv]
+      unfold gasSum; omega
+    have hrJ : rounds.val = (Spec.Acc.accPrep (Bridge.Work.paramsOf params)
+        (Bridge.Acc.accStateOf pre) slot.val (reports.val.map workReport)).2.2 := by
+      show _ = (Spec.Acc.accPrep (Bridge.Work.paramsOf params)
+        (Bridge.Acc.accStateOf pre) slot.val (reports.val.map workReport)).1.length +
+        (Spec.Acc.accPrep (Bridge.Work.paramsOf params)
+        (Bridge.Acc.accStateOf pre) slot.val (reports.val.map workReport)).2.1 / JAM.Constants.CgasT + 2
+      rw [← hrsJ, ← hgJ, List.length_map, hrounds, hi8, hi5v, hi7v]
+      rfl
+    rw [hrsJ, hgJ, hrJ]
   · intro w hw; rw [hrs] at hw
     rcases List.mem_append.mp hw with h | h
     · exact hrbI w h
