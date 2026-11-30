@@ -66,4 +66,50 @@ theorem hostRefines_iff_with {H : Type} (inst : psi_h.Host H memory.Memory) (f :
     rintro r ⟨h1, h2, h3, h4, h6, h5⟩
     exact ⟨h1, h2, h3, h4, h5, h6⟩
 
+/-! ## Handlers that refine under an invariant on their state
+
+A handler may refine jam-lean's only on states satisfying an invariant `Inv` (accumulation's
+handler, on sorted contexts with a bounded balance). These variants restrict `HostRefines` and
+`HostRefinesWith` to such states and add that the handler keeps `Inv`. At `Inv := True` they are
+the originals (`hostRefinesInv_true`, `hostRefinesWithInv_true`). -/
+
+/-- `HostRefines` on handler states satisfying `Inv`, which the call keeps. -/
+def HostRefinesInv {H : Type} (inst : psi_h.Host H memory.Memory) (Inv : H → Prop)
+    (f : PVM.HostFn H) : Prop :=
+  ∀ (x : H), Inv x → ∀ (h g : U64) (regs : Std.Array U64 13#usize) (mem : memory.Memory), MemInv mem →
+    inst.call x h g regs mem ⦃ r =>
+      hostStatusOf r.1.1 = (f h.val (UInt64.ofNat g.val) (regsOf regs) (memoryOf mem) x).status ∧
+      r.1.2.val = (f h.val (UInt64.ofNat g.val) (regsOf regs) (memoryOf mem) x).gas.toNat ∧
+      r.2.1 = (f h.val (UInt64.ofNat g.val) (regsOf regs) (memoryOf mem) x).ctx ∧
+      regsOf r.2.2.1 = (f h.val (UInt64.ofNat g.val) (regsOf regs) (memoryOf mem) x).regs ∧
+      memoryOf r.2.2.2 = (f h.val (UInt64.ofNat g.val) (regsOf regs) (memoryOf mem) x).mem ∧
+      MemInv r.2.2.2 ∧ Inv r.2.1 ⦄
+
+/-- `HostRefinesWith` on handler states satisfying `Inv`, which the call keeps. -/
+def HostRefinesWithInv {H M : Type} (inst : psi_h.Host H M) (R : M → PVM.Memory → Prop)
+    (Inv : H → Prop) (f : PVM.HostFn H) : Prop :=
+  ∀ (x : H), Inv x → ∀ (h g : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory), R m μ →
+    inst.call x h g regs m ⦃ r =>
+      hostStatusOf r.1.1 = (f h.val (UInt64.ofNat g.val) (regsOf regs) μ x).status ∧
+      r.1.2.val = (f h.val (UInt64.ofNat g.val) (regsOf regs) μ x).gas.toNat ∧
+      r.2.1 = (f h.val (UInt64.ofNat g.val) (regsOf regs) μ x).ctx ∧
+      regsOf r.2.2.1 = (f h.val (UInt64.ofNat g.val) (regsOf regs) μ x).regs ∧
+      R r.2.2.2 (f h.val (UInt64.ofNat g.val) (regsOf regs) μ x).mem ∧ Inv r.2.1 ⦄
+
+theorem hostRefinesInv_true {H : Type} {inst : psi_h.Host H memory.Memory} {f : PVM.HostFn H}
+    (hh : HostRefines inst f) : HostRefinesInv inst (fun _ => True) f :=
+  fun x _ h g regs mem hinv => WP.spec_mono (hh x h g regs mem hinv) fun _ hr => ⟨hr.1, hr.2.1,
+    hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.1, hr.2.2.2.2.2, trivial⟩
+
+theorem hostRefinesWithInv_true {H M : Type} {inst : psi_h.Host H M} {R : M → PVM.Memory → Prop}
+    {f : PVM.HostFn H} (hh : HostRefinesWith inst R f) : HostRefinesWithInv inst R (fun _ => True) f :=
+  fun x _ h g regs m μ hR => WP.spec_mono (hh x h g regs m μ hR) fun _ hr => ⟨hr.1, hr.2.1,
+    hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2, trivial⟩
+
+/-- `HostRefinesInv` is the page-memory instance of `HostRefinesWithInv`. -/
+theorem hostRefinesInv_of_withInv {H : Type} {inst : psi_h.Host H memory.Memory} {Inv : H → Prop}
+    {f : PVM.HostFn H} (hh : HostRefinesWithInv inst memRel Inv f) : HostRefinesInv inst Inv f :=
+  fun x hx h g regs mem hinv => WP.spec_mono (hh x hx h g regs mem _ ⟨hinv, rfl⟩)
+    fun _ ⟨h1, h2, h3, h4, ⟨h6, h5⟩, h7⟩ => ⟨h1, h2, h3, h4, h5, h6, h7⟩
+
 end Bridge.Pvm

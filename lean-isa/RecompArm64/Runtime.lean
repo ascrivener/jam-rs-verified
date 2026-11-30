@@ -83,4 +83,13 @@ theorem invokeRefines_recomp_arm64 {R : Type} (rtI : psi_m.Runtime R)
       nativeRel :=
   invokeRefines_recomp target rtI hrt (compilerOK_arm64 h64) h64
 
+/-- **`invokeRefinesInv_recomp_arm64`**: on ARM64, the recompiler over a runtime meeting
+    `NativeRuntime′` (H6) meets the invariant `Invoke` contract on the native memory. Only other
+    hypothesis: `h64`. -/
+theorem invokeRefinesInv_recomp_arm64 {R : Type} (rtI : psi_m.Runtime R)
+    (hrt : NativeRuntime' target rtI) (h64 : 2 ^ 32 < Usize.max) :
+    Refines.JamAccumulate.InvokeRefinesInv
+      (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem rtI) nativeRel :=
+  invokeRefinesInv_recomp target rtI hrt (compilerOK_arm64 h64) h64
+
 end Recomp.Arm64

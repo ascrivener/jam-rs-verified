@@ -499,6 +499,13 @@ theorem invokeRefines_recomp_model (h64 : 2 ^ 32 < Usize.max) :
       (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem (modelRuntime h64)) nativeRel :=
   invokeRefines_recomp_arm64 _ (modelRuntime_ok h64) h64
 
+/-- **`InvokeRefinesInv` for the recompiler is satisfiable**: over the model runtime. Only
+    hypothesis: `h64`. -/
+theorem invokeRefinesInv_recomp_model (h64 : 2 ^ 32 < Usize.max) :
+    Refines.JamAccumulate.InvokeRefinesInv
+      (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem (modelRuntime h64)) nativeRel :=
+  invokeRefinesInv_recomp_arm64 _ (modelRuntime_ok h64) h64
+
 end
 
 end Recomp.Arm64.Model
