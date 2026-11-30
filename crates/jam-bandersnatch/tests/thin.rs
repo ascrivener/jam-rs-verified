@@ -98,6 +98,9 @@ fn thin_rejections() {
     let mut s4 = sig.clone();
     s4[..32].copy_from_slice(&bad);
     assert!(!ok(&pk, &alpha, &ad, &s4), "O not on curve");
+    let mut s4r = sig.clone();
+    s4r[32..64].copy_from_slice(&bad);
+    assert!(!ok(&pk, &alpha, &ad, &s4r), "R not on curve");
     // identity key / output
     let id = codec::encode(&edwards::ZERO);
     assert!(!ok(&id, &alpha, &ad, &sig), "identity key");
@@ -114,6 +117,16 @@ fn thin_rejections() {
     assert!(!ok(&pk, &alpha, &ad, &s7), "R replaced");
     assert!(!ok(&pk, &alpha, b"x", &sig), "other msg");
     assert!(!ok(&pk, b"x", &ad, &sig), "other ctx");
+}
+
+/// Elligator 2's exceptional denominator (1 + Z·u² = 0, replaced by 1 as in RFC 9380 §6.6.1 and
+/// jam-lean's `elligator2`) is unreachable: −1/Z is not a square in 𝔽_q, so no u makes it zero.
+#[test]
+fn elligator2_zero_denominator_unreachable() {
+    use jam_crypto_field::fr;
+    let m1z = fr::neg(&fr::inv(&h2c::ELL2_Z));
+    assert!(!fr::is_square(&m1z));
+    assert!(fr::sqrt(&m1z).is_none());
 }
 
 /// 𝒴 of octets that do not decode is the hash of the octets themselves, and short input works.

@@ -59,6 +59,11 @@ def Layout.entry (L : Layout) (ch : Bool) (i : Nat) : BitVec 64 :=
     space) is read-only for the module. -/
 def ctxWords : Nat := 20
 
+/-- The context block's full size in words: the `ctxWords` = 20 the module may write, then the
+    trampoline's saved stack pointer (word 20) and a spare word. `LayoutDisjoint` keeps every other
+    region apart from all of them, so no region the module writes overlaps the trampoline's slot. -/
+def ctxBlockWords : Nat := 22
+
 def Layout.Writable (L : Layout) (a : BitVec 64) : Prop :=
   (a - L.memBase).toNat < 2 ^ 32 ∨ (a - L.ctxBase).toNat < 8 * ctxWords
 
@@ -168,16 +173,17 @@ def ExitDeterminate : Prop :=
 def ExitOutsideCode : Prop :=
   L.codeBase.toNat + L.code.length ≤ 2 ^ 64 ∧ ¬ (L.exitAddr - L.codeBase).toNat < L.code.length
 
-/-- The fixed regions do not overlap and do not wrap around 2^64. Chosen by the runtime;
-    checked by a proved constructor (docs §4, H3). -/
+/-- The fixed regions do not overlap and do not wrap around 2^64. The context block counts with
+    its full `ctxBlockWords` (22) words, not only the `ctxWords` the module may write. Chosen by the
+    runtime; checked by a proved constructor (docs §4, H3). -/
 def LayoutDisjoint : Prop :=
   L.memBase.toNat + 2 ^ 32 ≤ 2 ^ 64 ∧ L.permBase.toNat + numPages ≤ 2 ^ 64 ∧
-  L.ctxBase.toNat + 8 * ctxWords ≤ 2 ^ 64 ∧
+  L.ctxBase.toNat + 8 * ctxBlockWords ≤ 2 ^ 64 ∧
   L.djumpBase.toNat + 8 * L.djumpTable.length ≤ 2 ^ 64 ∧
   L.codeBase.toNat + L.code.length ≤ 2 ^ 64 ∧
   -- pairwise disjoint intervals [base, base + size)
   List.Pairwise (fun (x y : Nat × Nat) => x.1 + x.2 ≤ y.1 ∨ y.1 + y.2 ≤ x.1)
-    [(L.memBase.toNat, 2 ^ 32), (L.permBase.toNat, numPages), (L.ctxBase.toNat, 8 * ctxWords),
+    [(L.memBase.toNat, 2 ^ 32), (L.permBase.toNat, numPages), (L.ctxBase.toNat, 8 * ctxBlockWords),
      (L.djumpBase.toNat, 8 * L.djumpTable.length), (L.codeBase.toNat, L.code.length)]
 
 end RecompilerCore
