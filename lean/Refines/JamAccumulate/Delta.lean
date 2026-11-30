@@ -1459,4 +1459,64 @@ theorem needed_spec (h64 : 2 ^ 32 < Usize.max) (e : ctx.PartialState) (he : Stat
   simp only [Function.comp_def]
   tauto
 
+/-! ## $\mathbf{n}$ and the provisions union, top level -/
+
+theorem foldl_union_contains {α β : Type} [Ord β] [Std.TransOrd β] [Std.LawfulEqOrd β]
+    (F : α → Std.ExtTreeSet β) :
+    ∀ (L : List α) (P : Std.ExtTreeSet β) (y : β),
+      (L.foldl (fun p s => p.union (F s)) P).contains y = (P.contains y || L.any fun s => (F s).contains y)
+  | [], P, y => by simp
+  | a :: xs, P, y => by
+    rw [List.foldl_cons, foldl_union_contains F xs, show P.union (F a) = P ∪ F a from rfl,
+      Std.ExtTreeSet.contains_union, List.any_cons, Bool.or_assoc]
+
+section
+variable (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+  (ns : List U32) (accs : Slice delta.Outcome)
+
+theorem provisions_union_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (ss : Slice U32)
+    (hcap : provCount params entropy slot e t r f ns ss.val < Usize.max) :
+    delta.provisions_union accs ss ⦃ x =>
+      sortedSet provOf x = (ss.val.map (·.val)).foldl
+        (fun p s => p.union (accJ params entropy slot e t r f (ns.map (·.val)) s).provisions) ∅ ∧
+      SetInv provOf x ⦄ := by
+  unfold delta.provisions_union
+  have hp0 : SetInv provOf (alloc.vec.Vec.new ctx.Provision) := by
+    simp [SetInv, Spec.Collections.Asc, alloc.vec.Vec.new]
+  apply WP.spec_mono (provisions_union_loop_spec params entropy slot e t r f ns accs hacc ss _ 0#usize
+    (by simp) hp0 (by simpa [alloc.vec.Vec.new, alloc.vec.Vec.length] using hcap))
+  intro x ⟨hx, hxi⟩
+  refine ⟨Std.ExtTreeSet.ext_contains (fun y => ?_), hxi⟩
+  rw [hx y, foldl_union_contains]
+  simp [sortedSet, alloc.vec.Vec.new, List.any_map, Function.comp_def]
+
+theorem new_accounts_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e)
+    (h64 : 2 ^ 32 < Usize.max) (ss : Slice U32) :
+    delta.new_accounts e accs ss ⦃ x =>
+      match x with
+      | .Ok n => JAM.collectNew (accountsOf e.accounts) ((ss.val.map (·.val)).map fun s =>
+            (accJ params entropy slot e t r f (ns.map (·.val)) s).state.accounts) = .ok (accountsOf n) ∧
+          AccountsInv n
+      | .Err err => JAM.collectNew (accountsOf e.accounts) ((ss.val.map (·.val)).map fun s =>
+            (accJ params entropy slot e t r f (ns.map (·.val)) s).state.accounts) = .error (accErrorOf err) ⦄ := by
+  unfold delta.new_accounts
+  step with sortedMap_empty_spec _ u32Nat accountOf as ⟨n, hn, hni⟩
+  have hn0 : n.val = [] := by
+    have := sortedMap_toList u32Nat accountOf n hni
+    rw [hn] at this
+    have hl := congrArg List.length this
+    simp only [List.length_map, Std.ExtTreeMap.length_toList, Std.ExtTreeMap.size_empty] at hl
+    exact List.eq_nil_of_length_eq_zero hl.symm
+  apply WP.spec_mono (new_accounts_loop_spec params entropy slot e t r f ns accs hacc he h64 ss n 0#usize
+    (by simp) ⟨hni, by simp [hn0]⟩)
+  intro x hx
+  rw [Spec.Acc.collectNew_eq, List.map_map]
+  simp only [UScalar.ofNatCore_val_eq, List.drop_zero] at hx
+  rw [show accountsOf n = ∅ from hn] at hx
+  simp only [Function.comp_def]
+  exact hx
+
+end
+
 end Refines.JamAccumulate.Delta
