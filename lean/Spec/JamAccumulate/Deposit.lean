@@ -6,6 +6,7 @@ import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.PsiA
 import Spec.JamAccumulate.AccPar
 import Spec.JamAccumulate.Accumulation
+import Spec.JamAccumulate.Fits
 
 /-! # The deposit threshold: every account keeps its threshold balance
 
@@ -760,5 +761,99 @@ theorem accPar_dep (e : PartialState) (t : List DeferredTransfer) (r : List Work
     exact accOf_dep params entropy slot e t r f hd s
 
 end
+
+/-! ## Δ+ and the accumulation STF -/
+
+section
+variable (params : Params) (entropy : List UInt8) (slot : Nat)
+
+/-- `P` holds of every round's starting state along jam-lean's `accSeq` run (like `SeqFits`). -/
+def AllRounds (P : PartialState → Prop) : Nat → Int → List DeferredTransfer → List WorkReport → PartialState →
+    Std.ExtTreeMap Nat Nat → Prop
+  | 0, _, _, _, _, _ => True
+  | fuel + 1, g, t, r, e, f =>
+    P e ∧
+      (match roundSplit g t r e f with
+       | (i, tBang, tQ, n) =>
+         n = 0 ∨
+           match accPar params entropy slot e tBang (r.take i) f with
+           | .ok (eStar, tStar, _, uStar) =>
+             AllRounds P fuel (g + ((tStar.map (·.gas)).sum : Nat) - ((uStar.map (·.2)).sum : Nat))
+               (tQ ++ tStar) (r.drop i) eStar ∅
+           | .error _ => True)
+
+/-- **Every round's state is `DepositOK`** when the first is. -/
+theorem allRounds_dep : ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport)
+    (e : PartialState) (f : Std.ExtTreeMap Nat Nat), DepositOK e.accounts →
+    AllRounds params entropy slot (fun e => DepositOK e.accounts) fuel g t r e f
+  | 0, _, _, _, _, _, _ => trivial
+  | fuel + 1, g, t, r, e, f, hd => by
+    refine ⟨hd, ?_⟩
+    dsimp only
+    by_cases hn : (roundSplit g t r e f).2.2.2 = 0
+    · exact Or.inl hn
+    · refine Or.inr ?_
+      split
+      · rename_i eStar tStar b uStar hp
+        exact allRounds_dep fuel _ _ _ eStar ∅ (accPar_dep params entropy slot _ _ _ _ hd _ hp)
+      · trivial
+
+/-- **Δ+ keeps `DepositOK`.** -/
+theorem accSeq_dep : ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport)
+    (e : PartialState) (f : Std.ExtTreeMap Nat Nat), DepositOK e.accounts →
+    ∀ res, accSeq params entropy slot fuel g t r e f = .ok res → DepositOK res.2.1.accounts
+  | 0, _, _, _, _, _, _, _, h => by simp [accSeq] at h
+  | fuel + 1, g, t, r, e, f, hd, res, h => by
+    rw [accSeq_succ_eq] at h
+    dsimp only at h
+    split at h
+    · cases h; exact hd
+    · simp only [bind, Except.bind] at h
+      cases hp : accPar params entropy slot e (roundSplit g t r e f).2.1
+          (r.take (roundSplit g t r e f).1) f with
+      | error err => rw [hp] at h; cases h
+      | ok x =>
+        rw [hp] at h
+        obtain ⟨eStar, tStar, bStar, uStar⟩ := x
+        dsimp only at h
+        cases hs : accSeq params entropy slot fuel _ ((roundSplit g t r e f).2.2.1 ++ tStar)
+            (r.drop (roundSplit g t r e f).1) eStar ∅ with
+        | error err => rw [hs] at h; cases h
+        | ok y =>
+          rw [hs] at h
+          cases h
+          exact accSeq_dep fuel _ _ _ eStar ∅ (accPar_dep params entropy slot _ _ _ _ hd _ hp) y hs
+
+end
+
+/-- **The accumulation STF keeps `DepositOK`**: jam-lean's `accumulate` from a `DepositOK` pre-state
+    returns a `DepositOK` post-state (the `lastAcc` updates do not touch the threshold). -/
+theorem accumulate_dep (params : Params) (pre : AccState) (slot : Nat) (reports : List WorkReport)
+    (hd : DepositOK pre.pstate.accounts) (res : AccResult)
+    (h : accumulate params pre slot reports = .ok res) : DepositOK res.state.pstate.accounts := by
+  unfold accumulate at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · rename_i x hx
+    obtain ⟨n, e', b, u, t⟩ := x
+    cases h
+    have he' := accSeq_dep params pre.entropy slot _ _ _ _ _ _ hd _ hx
+    have key : ∀ (L : List (Nat × Nat × Nat × Nat)) (d : Accounts), DepositOK d →
+        DepositOK (L.foldl (fun (d : Accounts) (p : Nat × Nat × Nat × Nat) =>
+          match d.get? p.1 with
+          | some a => d.insert p.1 { a with lastAcc := slot }
+          | none => d) d) := by
+      intro L
+      induction L with
+      | nil => intro d hd; exact hd
+      | cons q qs ih =>
+        intro d hd
+        rw [List.foldl_cons]
+        apply ih
+        cases hq : d.get? q.1 with
+        | none => exact hd
+        | some a => exact depositOK_insert hd q.1 (acctOK_mono (hd q.1 a hq) (Nat.le_refl _) (Nat.le_refl _) rfl (Nat.le_refl _))
+    exact key _ _ he'
 
 end Spec.Acc
