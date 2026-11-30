@@ -571,4 +571,64 @@ theorem serialize_state_spec {T : Type} (ish : jam_shuffle.Hasher T) (hH : HashR
   rw [c1_eq, c2_eq, c3_eq, c4_eq, c5_eq, c6_eq s e hev, c7_eq, c8_eq, c9_eq, c10_eq, htau, c12_eq, c13_eq,
     c14_eq, c15_eq, c16_eq]
 
+open Bridge.Block in
+/-- The lengths of the sixteen component encodings $C(1)$–$C(16)$ of a jam-lean state. -/
+def components (σ : JAM.State) : List Nat :=
+  [(JAM.Codec.seq (JAM.Codec.varSeq id) σ.authPools).length, (JAM.Codec.seq (JAM.Codec.seq id) σ.authQueue).length,
+   (JAM.Serialize.recent σ.recent).length, (JAM.Serialize.gamma σ).length, (JAM.Serialize.disputes σ.disputes).length,
+   (JAM.Codec.seq id σ.eta).length, (JAM.Serialize.keys σ.staging).length, (JAM.Serialize.keys σ.active).length,
+   (JAM.Serialize.keys σ.prev).length, (JAM.Serialize.avail σ.avail).length, (JAM.Codec.fixed 4 σ.tau).length,
+   (JAM.Serialize.privileges σ).length, (JAM.Serialize.stats σ).length, (JAM.Serialize.ready σ.ready).length,
+   (JAM.Serialize.accumulated σ.accumulated).length, (JAM.Serialize.lastAccOut σ.lastAccOut).length]
+
+open Bridge.Block in
+/-- **$M_\sigma(\sigma)$.** For a `jam_shuffle::Hasher` and a `jam_hash::Blake2b256` instance that both
+    refine Blake2b-256, a state carrying its representation invariants and fitting in memory,
+    `state_root` returns (without panicking) jam-lean's `JAM.State.root` of the bridged state. -/
+theorem state_root_spec {T : Type} (ish : jam_shuffle.Hasher T) (ib : jam_hash.Blake2b256 T)
+    (hH : HashRefines ish.hash256) (hB : HashRefines ib.hash256)
+    (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
+    state_root ish ib s ⦃ r => octets r.val = (stateOf s).root ⦄ := by
+  unfold state_root
+  step with serialize_state_spec ish hH s hs hf as ⟨d, hdi, hde⟩
+  step with dict_root_spec ib hB d hdi as ⟨r, hr⟩
+  rw [hr, hde, root_eq]
+
+/-! ## The hypotheses are satisfiable -/
+
+/-- The proved Blake2b-256 (`jam_hash::Blake2b`) as the account-key hasher too, as the Rust
+    tests' `B2` instance does. -/
+def blake2bShuffle : jam_shuffle.Hasher jam_hash.blake2b.Blake2b :=
+  ⟨jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256.hash256⟩
+
+open Bridge.Block in
+/-- `state_root` with the proved Blake2b-256 for both hashes: no hash hypothesis. -/
+theorem state_root_blake2b (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
+    state_root blake2bShuffle jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 s ⦃ r =>
+      octets r.val = (stateOf s).root ⦄ :=
+  state_root_spec _ _ Refines.JamHash.Blake2b.blake2b_hashRefines Refines.JamHash.Blake2b.blake2b_hashRefines
+    s hs hf
+
+open Bridge.Block in
+/-- `state_root` with jam-lean's own Blake2b-256 (`Bridge.model`) for both hashes. -/
+theorem state_root_model (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
+    state_root (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit) (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit) s ⦃ r =>
+      octets r.val = (stateOf s).root ⦄ :=
+  state_root_spec _ _ Bridge.hashRefines_model Bridge.hashRefines_model s hs hf
+
+theorem usize_max_ge' : 2 ^ 32 - 1 ≤ Usize.max := by
+  rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp [U32.max, U64.max, U32.numBits, U64.numBits]
+
+open Bridge.Block in
+/-- A sufficient condition for `SerialFits` on every target: the sixteen component encodings and the
+    dictionary's entry count together below $2^{32}$. (On 64-bit targets far larger states fit, but
+    Aeneas keeps `usize`'s width abstract, so only $2^{32} - 1 \le$ `Usize.max` is known.) -/
+theorem serialFits_of_lt (s : jam_block.state.State)
+    (h : (components (stateOf s)).sum + 16 + (s.accounts.val.map fun e => acctLoad e.value).sum < 2 ^ 32) :
+    SerialFits s := by
+  have hu := usize_max_ge'
+  simp only [components, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at h
+  exact ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega,
+    by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
+
 end Refines.JamBlock.StateRoot
