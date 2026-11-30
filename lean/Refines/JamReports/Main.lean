@@ -170,12 +170,12 @@ theorem length_le_of_pairwise_lt (l : List Nat) (h : l.Pairwise (· < ·)) (M N 
     check order, or the same ρ′, reporters and reported packages). -/
 theorem guarantees_spec {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
-    (ainst : LookupAnchor A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines ainst.known g)
+    (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
     (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
     (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
-    guarantees hinst einst ainst params i delta rho xs ⦃ r =>
+    guarantees hinst einst ainst params a i delta rho xs ⦃ r =>
       reportsResult r = JAM.guarantees (paramsOf params) c (reportsInput i g) (accountsOf delta)
         (availAssignments rho.val) (xs.val.map guarantee) ⦄ := by
   rw [Spec.Reports.guarantees_eq]
@@ -228,7 +228,7 @@ theorem guarantees_spec {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : Has
         rw [hn] at heq; exact heq
       simp only [this, not_true_eq_false, ↓reduceIte]
       unfold second_pass
-      step with second_pass_loop_spec ainst g hA params i hi delta hd p hpinv (alloc.vec.Vec.deref xs)
+      step with second_pass_loop_spec ainst a g hA params i hi delta hd p hpinv (alloc.vec.Vec.deref xs)
         (by simpa using hall) 0#usize (by simp) as ⟨r2, hr2⟩
       simp only [h0, List.drop_zero, deref_val] at hr2
       have hrr : (reportsInput i g).recent.flatMap (·.reported.toList) = recentPairs i.recent.val := rfl
@@ -251,10 +251,10 @@ theorem guarantees_spec {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : Has
     simp [reportsResult, reportsError]
 
 /-- A `LookupAnchor` instance answering `b` for every context. -/
-def anchorConst (b : Bool) : LookupAnchor Unit := ⟨fun _ => ok b⟩
+def anchorConst (b : Bool) : LookupAnchor Unit := ⟨fun _ _ => ok b⟩
 
 /-- `AnchorRefines` is satisfiable: the constant instance refines the constant condition. -/
-theorem anchorConst_refines (b : Bool) : AnchorRefines (anchorConst b).known (fun _ => b) := by
+theorem anchorConst_refines (b : Bool) : AnchorRefines ((anchorConst b).known ()) (fun _ => b) := by
   intro x; simp [anchorConst]
 
 /-- **`guarantees_spec` is not vacuous.** With jam-lean's Blake2b (`Bridge.model`), the proved
@@ -267,12 +267,12 @@ theorem guarantees_model (srs : JamCrypto.Ring.Srs) (b : Bool) (params : jam_wor
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
     (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
     guarantees (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit)
-      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params i delta
-      rho xs ⦃ r =>
+      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params () i
+      delta rho xs ⦃ r =>
       reportsResult r = JAM.guarantees (paramsOf params) (JAM.crypto srs) (reportsInput i (fun _ => b))
         (accountsOf delta) (availAssignments rho.val) (xs.val.map guarantee) ⦄ :=
   guarantees_spec _ Bridge.hashRefines_model _ _ (Refines.JamEd25519.zip215_edVerifyRefines_model srs)
-    _ _ (anchorConst_refines b) params i hi delta hd rho xs hall
+    _ () _ (anchorConst_refines b) params i hi delta hd rho xs hall
 
 /-- `guarantees_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
     Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
@@ -282,12 +282,12 @@ theorem guarantees_blake2b (srs : JamCrypto.Ring.Srs) (b : Bool) (params : jam_w
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
     (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
     guarantees jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
-      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params i delta
+      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params () i delta
       rho xs ⦃ r =>
       reportsResult r = JAM.guarantees (paramsOf params) (JAM.crypto srs) (reportsInput i (fun _ => b))
         (accountsOf delta) (availAssignments rho.val) (xs.val.map guarantee) ⦄ :=
   guarantees_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ _
     (Refines.JamEd25519.zip215_edVerifyRefines_model srs)
-    _ _ (anchorConst_refines b) params i hi delta hd rho xs hall
+    _ () _ (anchorConst_refines b) params i hi delta hd rho xs hall
 
 end Refines.JamReports

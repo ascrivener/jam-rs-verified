@@ -28,15 +28,17 @@ impl jam_ed25519::EdVerify for StubEd {
     }
 }
 
+#[derive(Default)]
 struct Yes;
 impl LookupAnchor for Yes {
-    fn known(_: &RefineContext) -> bool {
+    fn known(&self, _: &RefineContext) -> bool {
         true
     }
 }
+#[derive(Default)]
 struct No;
 impl LookupAnchor for No {
-    fn known(_: &RefineContext) -> bool {
+    fn known(&self, _: &RefineContext) -> bool {
         false
     }
 }
@@ -135,9 +137,9 @@ fn rho() -> Vec<Option<AvailAssignment>> {
 
 type R = Result<ReportsOutput, ReportsError>;
 
-fn run_with<A: LookupAnchor>(p: &Params, i: &ReportsInput, d: &SortedMap<u32, ServiceAccount>,
+fn run_with<A: LookupAnchor + Default>(p: &Params, i: &ReportsInput, d: &SortedMap<u32, ServiceAccount>,
     rho: Vec<Option<AvailAssignment>>, xs: Vec<Guarantee>) -> R {
-    guarantees::<StubHash, StubEd, A>(p, i, d, rho, xs)
+    guarantees::<StubHash, StubEd, A>(p, &A::default(), i, d, rho, xs)
 }
 
 fn run(i: &ReportsInput, xs: Vec<Guarantee>) -> R {

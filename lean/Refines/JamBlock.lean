@@ -1,5 +1,8 @@
 import Spec.BlockImport
+import Spec.BlockStats
+import Spec.BlockBalance
 import Bridge.JamBlock
+import Refines.JamBlock.Inv
 import Refines.JamBlock.Encode
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
