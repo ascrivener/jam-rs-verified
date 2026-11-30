@@ -9,6 +9,8 @@ import Refines.JamAccumulate.Queue
 import Refines.JamAccumulate.Outer
 import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.Fits
+import Spec.JamAccumulate.Conservation.Block
+import Spec.JamAccumulate.Conservation.Debit
 import Bridge.JamAccOut
 import Refines.JamAccumulate.SeqOK
 import Spec.JamAccumulate.Deposit

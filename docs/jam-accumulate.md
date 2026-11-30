@@ -323,3 +323,35 @@ field by field. The ready entries' dependency sets and the accumulated history a
 `HashSet::from_sorted` establishes. `ReadyInv` and `AccStateInv` are not discharged yet: the
 accumulation STF will return them for its result. When it lands, its theorem will also prove that
 the `u32` counts and `u64` gas in the statistics do not wrap. The bridges stay `.val`.
+
+## Conservation of value (jam-lean side)
+
+`lean/Spec/JamAccumulate/Conservation/`: no Rust; theorems about jam-lean's `accumulate`.
+
+| Theorem | Says |
+|---|---|
+| `accumulate_total_le` | the post-state's total balance is at most the pre-state's |
+| `accFits_of_total` | `BalanceBound` of the pre-state gives `AccFits` (every round's supply is below 2^64) |
+| `accPar_supply_le` | one round (Δ*) never raises total balance plus pending transfers |
+| `accPar_supply_le_of` | the merge (`discardIfBoth`, M(s), `collectNew`, `integrateProvisions`) creates no value, given each run's `RunOut` |
+| `accOne_runOut` | each Δ₁ run meets `RunOut`: only accounts the service owns are modified, and value plus new transfers is at most the input value plus the credit received |
+| `stepOK` | every host call keeps the per-run invariant `RunInv2` at contexts with room |
+| `checkId_free`, `checkId_free_ne`, `checkId_range` | jam-lean's id search returns a free id in range when the dictionary has room |
+| `dispatch_changed_modified`, `dispatch_debit_modified` | every host call marks each account it changes (unless new), and so each account it debits, as modified; the merge's `discardIfBoth` relies on this. Hypothesis `hfresh`: $x$'s next free id is not an account, which `RunInv2.fresh` gives under `IdRoom` (the same F8 case) |
+
+**Per-run invariant `RunInv2`.** Its fields:
+- `X` is service `j`'s and `j` is an account;
+- modified accounts of the input state are ones `j` owns (`j` or `E(j)`);
+- `j` gains no rights over old accounts (`sup`), and old accounts that disappeared were ejected by `j` (`gone`), which covers eject-then-new id reuse;
+- the next free id is in range and, with room, free;
+- a value bound for every key set `P` covering the modified accounts.
+
+It is kept through Ψ_M by `psiM_ctx_inv_calls` (`Trace.lean`), which only needs the invariant preserved at contexts where the run actually calls its host function.
+
+**Hypothesis: `BlockRoom` (findings F8).** It excludes the case GP leaves undefined (id range full; check() does not terminate); upstream note jam-lean v0.8.1-A77. jam-lean's `checkId` bounds its search by fuel and can then return a taken id, which breaks conservation (F8's counterexample).
+- `RunRoom` asks for `IdRoom` ($|\mathbf{d}| + 43 \le N$; `new`'s next-id search starts 42 past the id it inserts) at every context in the run's actual host-call trace (`callsOKM`).
+- `BlockRoom` asks for it in every run of every round.
+- It is isolated, so if a jam-lean behaviour is chosen for the full range later, only this hypothesis changes.
+
+**Not proved here:** anything about the Rust (the Rust accumulation's refinement is in the Ψ_A / outer PRs); the deposit-threshold bounds (a separate route).
+
