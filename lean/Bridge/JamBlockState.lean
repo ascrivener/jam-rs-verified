@@ -22,6 +22,8 @@ bound jam-lean's `State` needs on them is a theorem about the Rust result, not p
 `stateOf_injective` holds under `StateInvR`, the representation invariants of the component types
 (the order invariants each map, set and report bridge is injective under). There is one `StateInvR`
 in the project, shared with the chain-invariant work, which proves it preserved by block import.
+Its fields group into that work's R1–R5: R1 = `accounts` + `alwaysAcc`, R2 = `disputes`, R3 = `rho`,
+R4 = `recent`, R5 = `ready` + `accumulated`; `serviceStats` is preserved by the statistics stage.
 
 | `JAM.State` field | Rust field | bridge |
 |---|---|---|
@@ -103,8 +105,9 @@ structure StateInvR (s : State) : Prop where
   serviceStats : MapInv u32Nat s.service_stats
   /-- ψ: each of the four sets ascending. -/
   disputes : Bridge.StateInv s.disputes
-  /-- ρ: every pending report's sets and dictionaries ascending (`ReportSorted`). -/
-  rho : RhoSorted s.avail.val
+  /-- ρ: every pending report's sets and dictionaries ascending (`ReportSorted`), and its encoding
+      within a `usize` (`RhoInv`, which `assurances_spec` assumes). -/
+  rho : RhoInv s.avail.val
   /-- β_H: every recent block's reported-packages map ascending. -/
   recent : ∀ b ∈ s.recent_history.val, MapInv octets32 b.reported
   /-- ω: every ready entry's report and dependency set ascending. -/
@@ -130,6 +133,8 @@ theorem stateOf_injective {s t : State} (hs : StateInvR s) (ht : StateInvR t)
     b20, b21, b22, b23, b24, b25, b26, b27, b28⟩ := t
   obtain ⟨hs1, hs2, hs3, hs4, hs5, hs6, hs7, hs8⟩ := hs
   obtain ⟨ht1, ht2, ht3, ht4, ht5, ht6, ht7, ht8⟩ := ht
+  have hs5 : RhoSorted a15.val := fun o ho a hoa => (hs5 o ho a hoa).1
+  have ht5 : RhoSorted b15.val := fun o ho a hoa => (ht5 o ho a hoa).1
   simp only [stateOf, JAM.State.mk.injEq, JAM.Recent.mk.injEq] at h
   obtain ⟨h1, h2, ⟨h3, h4⟩, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
     h20, h21, h22, h23, h24, h25, h26, h27, h28⟩ := h
