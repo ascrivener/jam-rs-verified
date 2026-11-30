@@ -13,8 +13,13 @@ pub const REGION_SIZE: u64 = 1 << 32;
 /// $2^{20}$, the number of pages, one permission byte each.
 pub const PAGE_TABLE_SIZE: u64 = 1 << 20;
 
-/// The context block's size in words (`RecompilerCore.ctxWords`).
+/// The context words the native code may write (`RecompilerCore.ctxWords`).
 pub const CTX_WORDS: u64 = 20;
+
+/// The context block's full size in words (`RecompilerCore.ctxBlockWords`): the 20 the native code
+/// may write, then the trampoline's saved stack pointer (word 20) and a spare word. The regions must
+/// be disjoint from all 22, so the trampoline's slot cannot overlap a region the module writes.
+pub const CTX_BLOCK_WORDS: u64 = 22;
 
 /// The bases the runtime chose: code, PVM region, page table, context block, djump table, and the
 /// return address the exit stubs go to.
@@ -52,14 +57,15 @@ fn apart(a: u64, n: u128, b: u64, m: u128) -> bool {
     (a as u128) + n <= (b as u128) || (b as u128) + m <= (a as u128)
 }
 
-/// `RecompilerCore.LayoutDisjoint` and `ExitOutsideCode` of the placed layout.
+/// `RecompilerCore.LayoutDisjoint` and `ExitOutsideCode` of the placed layout, and the code base
+/// 4-byte aligned.
 fn bases_ok(code_len: u64, djump_len: u64, b: &Bases) -> bool {
     let region = REGION_SIZE as u128;
     let pages = PAGE_TABLE_SIZE as u128;
-    let ctx_size = 8 * (CTX_WORDS as u128);
+    let ctx_size = 8 * (CTX_BLOCK_WORDS as u128);
     let dj_size = 8 * (djump_len as u128);
     let code_size = code_len as u128;
-    // All sixteen checks are evaluated (`&`, not `&&`): the result is their conjunction.
+    // All seventeen checks are evaluated (`&`, not `&&`): the result is their conjunction.
     let f1 = fits(b.mem, region);
     let f2 = fits(b.perm, pages);
     let f3 = fits(b.ctx, ctx_size);
@@ -76,7 +82,8 @@ fn bases_ok(code_len: u64, djump_len: u64, b: &Bases) -> bool {
     let a9 = apart(b.ctx, ctx_size, b.code, code_size);
     let a10 = apart(b.djump, dj_size, b.code, code_size);
     let x = b.exit.wrapping_sub(b.code) >= code_len;
-    f1 & f2 & f3 & f4 & f5 & a1 & a2 & a3 & a4 & a5 & a6 & a7 & a8 & a9 & a10 & x
+    let al = b.code % 4 == 0;
+    f1 & f2 & f3 & f4 & f5 & a1 & a2 & a3 & a4 & a5 & a6 & a7 & a8 & a9 & a10 & x & al
 }
 
 /// Each offset plus the code base, modulo $2^{64}$.
@@ -108,11 +115,13 @@ pub fn place(m: &Module, b: Bases) -> Option<Placed> {
 }
 
 /// The code-only checks: the code `[code, code + code_len)` does not wrap around $2^{64}$ and the
-/// return address is outside it (`RecompilerCore.ExitOutsideCode`).
+/// return address is outside it (`RecompilerCore.ExitOutsideCode`), and the code base is 4-byte
+/// aligned (instruction fetch).
 fn code_ok(code_len: u64, code: u64, exit: u64) -> bool {
     let f = fits(code, code_len as u128);
     let x = exit.wrapping_sub(code) >= code_len;
-    f & x
+    let al = code % 4 == 0;
+    f & x & al
 }
 
 /// The module's absolute addresses with the code at `code` and the return address `exit`. Every
