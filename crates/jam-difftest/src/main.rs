@@ -33,6 +33,7 @@ mod collections;
 mod crypto_field;
 mod ed25519;
 mod hash;
+mod disputes;
 mod history;
 mod pvm;
 mod pvm_blob;
@@ -160,6 +161,7 @@ fn main() -> io::Result<()> {
     accumulate::rest_cases(&mut w, &mut rng, n)?;
     accseq::cases(&mut w, &mut rng, n)?;
     block::cases(&mut w, &mut rng, n)?;
+    disputes::cases(&mut w, &mut rng, n)?;
     history::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
