@@ -141,8 +141,24 @@ def OperandTuple.Insts.Jam_codecEncode : jam_codec.Encode OperandTuple := {
   encode := OperandTuple.Insts.Jam_codecEncode.encode
 }
 
+/-- [jam_work::{impl core::clone::Clone for jam_work::DeferredTransfer}::clone]:
+    Source: 'crates/jam-work/src/lib.rs', lines 186:4-195:5
+    Visibility: public -/
+def DeferredTransfer.Insts.CoreCloneClone.clone
+  (self : DeferredTransfer) : Result DeferredTransfer := do
+  let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 self.memo
+  ok { self with memo := v }
+
+/-- Trait implementation: [jam_work::{impl core::clone::Clone for jam_work::DeferredTransfer}]
+    Source: 'crates/jam-work/src/lib.rs', lines 185:0-196:1 -/
+@[reducible]
+def DeferredTransfer.Insts.CoreCloneClone : core.clone.Clone DeferredTransfer
+  := {
+  clone := DeferredTransfer.Insts.CoreCloneClone.clone
+}
+
 /-- [jam_work::{impl jam_codec::Encode for jam_work::DeferredTransfer}::encode]:
-    Source: 'crates/jam-work/src/lib.rs', lines 188:4-197:5
+    Source: 'crates/jam-work/src/lib.rs', lines 202:4-211:5
     Visibility: public -/
 def DeferredTransfer.Insts.Jam_codecEncode.encode
   (self : DeferredTransfer) (out : alloc.vec.Vec Std.U8) :
@@ -163,7 +179,7 @@ def DeferredTransfer.Insts.Jam_codecEncode.encode
   jam_codec.encode_fixed 8#usize self.gas out6
 
 /-- Trait implementation: [jam_work::{impl jam_codec::Encode for jam_work::DeferredTransfer}]
-    Source: 'crates/jam-work/src/lib.rs', lines 184:0-198:1 -/
+    Source: 'crates/jam-work/src/lib.rs', lines 198:0-212:1 -/
 @[reducible]
 def DeferredTransfer.Insts.Jam_codecEncode : jam_codec.Encode DeferredTransfer
   := {
@@ -171,7 +187,7 @@ def DeferredTransfer.Insts.Jam_codecEncode : jam_codec.Encode DeferredTransfer
 }
 
 /-- [jam_work::{impl jam_codec::Encode for jam_work::AccumulateInput}::encode]:
-    Source: 'crates/jam-work/src/lib.rs', lines 210:4-215:5
+    Source: 'crates/jam-work/src/lib.rs', lines 224:4-229:5
     Visibility: public -/
 def AccumulateInput.Insts.Jam_codecEncode.encode
   (self : AccumulateInput) (out : alloc.vec.Vec Std.U8) :
@@ -184,7 +200,7 @@ def AccumulateInput.Insts.Jam_codecEncode.encode
     DeferredTransfer.Insts.Jam_codecEncode.encode x out
 
 /-- Trait implementation: [jam_work::{impl jam_codec::Encode for jam_work::AccumulateInput}]
-    Source: 'crates/jam-work/src/lib.rs', lines 206:0-216:1 -/
+    Source: 'crates/jam-work/src/lib.rs', lines 220:0-230:1 -/
 @[reducible]
 def AccumulateInput.Insts.Jam_codecEncode : jam_codec.Encode AccumulateInput
   := {

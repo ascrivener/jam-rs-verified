@@ -466,6 +466,59 @@ theorem sortedMap_insert_spec (inst : Key K) (bk : K → K') (bv : V → V')
       · unfold MapInv; rw [hv]; exact mapInv_insert_new bk m.val k v i.val h hi hlt hgt
       · intro k' w; rw [hv]; exact entries_insert_new bk bv m.val k v i.val hi hlt hgt k' w
 
+/-- `SortedMap::get_mut m k`: the value at `k` (one of the map's values), and a write-back that
+    replaces it. Writing `some v'` back is the map's `insert (k, v')`, keeps the invariant, and every
+    entry afterwards is an old one or holds `v'`; with no value at `k` the write-back returns `m`. -/
+theorem sortedMap_get_mut_spec (inst : Key K) (bk : K → K') (bv : V → V')
+    (hkey : KeyRefines inst bk) (m : SortedMap K V) (k : K) (h : MapInv bk m) :
+    SortedMap.get_mut inst m k ⦃ r =>
+      r.1.map bv = (sortedMap bk bv m)[bk k]? ∧
+      (∀ v, r.1 = some v → ∃ e ∈ m.val, e.value = v) ∧
+      (∀ v', r.1.isSome → (sortedMap bk bv (r.2 (some v')) = (sortedMap bk bv m).insert (bk k) (bv v') ∧
+        MapInv bk (r.2 (some v'))) ∧ ∀ e ∈ (r.2 (some v')).val, e ∈ m.val ∨ e.value = v') ∧
+      (r.1 = none → ∀ o, r.2 o = m) ⦄ := by
+  unfold SortedMap.get_mut
+  step with sortedMap_find_spec inst bk hkey m k h as ⟨found, i, hf⟩
+  unfold Found at hf
+  split
+  · have hfd : found = true := by assumption
+    simp only [hfd, ↓reduceIte] at hf
+    obtain ⟨hi, hk⟩ := hf
+    step*
+    have hset : ∀ v : V, (index_mut_back { e with value := v }).val =
+        m.val.set i.val {m.val[i.val] with value := v} := by
+      intro v; rw [index_mut_back_post, e_post]; simp [alloc.vec.Vec.set]
+    have hkeys : ∀ v' : V, (index_mut_back { e with value := v' }).val.map (fun x => bk x.key) =
+        m.val.map (fun x => bk x.key) := by
+      intro v'
+      rw [hset, List.map_set]
+      have : bk m.val[i.val].key = (m.val.map (fun x => bk x.key))[i.val]'(by simpa using hi) := by
+        simp
+      simp only [this, List.set_getElem_self]
+    have hins : ∀ v' : V, sortedMap bk bv (index_mut_back { e with value := v' }) =
+        (sortedMap bk bv m).insert (bk k) (bv v') ∧ MapInv bk (index_mut_back { e with value := v' }) :=
+      fun v' => sortedMap_insert_of_entries bk bv m _ k v' h (by unfold MapInv; rw [hkeys]; exact h)
+        (fun k' w => by rw [hset]; exact entries_replace bk bv m.val k v' i.val hi hk h k' w)
+    have hmem : ∀ v' : V, ∀ x ∈ (index_mut_back { e with value := v' }).val, x ∈ m.val ∨ x.value = v' := by
+      intro v' x hx
+      rw [hset] at hx
+      rcases List.mem_or_eq_of_mem_set hx with hm | he
+      · exact Or.inl hm
+      · exact Or.inr (by rw [he])
+    have hget : (sortedMap bk bv m)[bk k]? = some (bv e.value) := by
+      rw [sortedMap_getElem?_of_found bk bv m h k i.val hi hk, e_post]
+    refine ⟨by simp [hget], ?_, fun v' _ => ⟨(hins v').1, (hins v').2, hmem v'⟩, by simp⟩
+    intro v hv
+    simp only [Option.some.injEq] at hv
+    exact ⟨m.val[i.val], List.getElem_mem hi, by rw [← hv, e_post]⟩
+  · have hfd : found = false := by simpa using ‹¬found = true›
+    simp only [hfd, Bool.false_eq_true, ↓reduceIte] at hf
+    obtain ⟨hi, hlt, hgt⟩ := hf
+    simp only [WP.spec_ok, Option.map_none, Option.isSome_none, Bool.false_eq_true,
+      IsEmpty.forall_iff, implies_true, true_and, and_true, forall_const]
+    refine ⟨?_, by simp⟩
+    rw [sortedMap_getElem?_of_not_found bk bv m k i.val hlt hgt]
+
 /-- Closing a set insertion: a strictly ascending new list holding `k` and the old members. -/
 theorem sortedSet_insert_of_mem (bk : K → K') (s s' : SortedSet K) (k : K) (h' : SetInv bk s')
     (hmem : ∀ x, x ∈ s'.val.map bk ↔ x = bk k ∨ x ∈ s.val.map bk) :
@@ -1330,6 +1383,52 @@ theorem cloneTotal_vec_u8 : CloneTotal (core.clone.CloneallocvecVec core.clone.C
 /-- Cloning a `u32` never fails. -/
 theorem cloneTotal_u32 : CloneTotal core.clone.CloneU32 := by
   intro x; simp [liftFun1]
+
+/-- A `Clone` instance that returns its argument (every `Clone` the accumulation context uses). -/
+def CloneId {V : Type} (inst : core.clone.Clone V) : Prop := ∀ x, inst.clone x = ok x
+
+theorem ok_of_spec_eq {α : Type} {m : Result α} {x : α} (h : m ⦃ r => x = r ⦄) : m = ok x := by
+  cases m with
+  | ret v => have := (WP.spec_ok (p := fun r => x = r) v).1 h; subst this; rfl
+  | vis e k => exact ((WP.spec_vis (p := fun r => x = r) e k).1 h).elim
+  | div => exact ((WP.spec_div (p := fun r => x = r)).1 h).elim
+
+theorem cloneId_u8 : CloneId core.clone.CloneU8 := by intro x; simp [liftFun1]
+theorem cloneId_u32 : CloneId core.clone.CloneU32 := by intro x; simp [liftFun1]
+theorem cloneId_u64 : CloneId core.clone.CloneU64 := by intro x; simp [liftFun1]
+
+theorem cloneId_vec {V : Type} {inst : core.clone.Clone V} (h : CloneId inst) :
+    CloneId (core.clone.CloneallocvecVec inst) := by
+  intro x
+  have hs := Slice.clone_spec (clone := inst.clone) (s := x.slice) (fun y _ => h y)
+  simp only [core.clone.CloneallocvecVec, alloc.vec.CloneVec.clone]
+  rw [ok_of_spec_eq hs]; simp
+
+theorem cloneId_array {V : Type} {n : Usize} {inst : core.clone.Clone V} (h : CloneId inst) :
+    CloneId (core.clone.CloneArray n inst) := by
+  intro x
+  have hs := core.array.CloneArray.clone_spec inst x (fun y _ => h y)
+  simp only [core.clone.CloneArray]
+  exact ok_of_spec_eq hs
+
+theorem cloneId_sortedMap {K V : Type} (inst : Key K) {vi : core.clone.Clone V} (h : CloneId vi) :
+    CloneId (SortedMap.Insts.CoreCloneClone inst vi) := by
+  intro m
+  have he : CloneId (Entry.Insts.CoreCloneClone inst vi) := by
+    intro e; simp only [Entry.Insts.CoreCloneClone, Entry.Insts.CoreCloneClone.clone, h e.value]
+    cases e; simp
+  simp only [SortedMap.Insts.CoreCloneClone, SortedMap.Insts.CoreCloneClone.clone]
+  have := cloneId_vec he m
+  simp only [core.clone.CloneallocvecVec] at this
+  rw [this]; simp
+
+theorem cloneId_sortedSet_u32 : CloneId (SortedSet.Insts.CoreCloneClone U32.Insts.Jam_collectionsKey) := by
+  intro s
+  simp only [SortedSet.Insts.CoreCloneClone, SortedSet.Insts.CoreCloneClone.clone]
+  have := cloneId_vec cloneId_u32 s
+  simp only [core.clone.CloneallocvecVec] at this
+  show (do let v ← alloc.vec.CloneVec.clone core.clone.CloneU32 s; ok v) = ok s
+  rw [this]; simp
 
 /-- `insert` on a map with `u32` keys (service ids) refines `ExtTreeMap.insert` on `Nat` keys. -/
 theorem sortedMap_insert_u32 {V V' : Type} (bv : V → V') (m : SortedMap Std.U32 V) (k : Std.U32)

@@ -2,6 +2,7 @@
 -- [jam_block]: external funs, imported from the workspace dependencies' extractions.
 module
 public import Generated.JamAccount.Funs
+public import Generated.JamAccumulate.Funs
 public import Generated.JamCodec.Funs
 public import Generated.JamCollections.Funs
 public import Generated.JamStatistics.Funs

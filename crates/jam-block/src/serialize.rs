@@ -6,6 +6,7 @@
 //! Style: no `unsafe`, plain `while` loops, no iterator chains, output appended to a `&mut Vec<u8>`.
 
 use core::cmp::Ordering;
+use jam_accumulate::accumulation::ReadyEntry;
 use jam_account::{state_key_hash, Hasher, Key27, ServiceAccount};
 use jam_codec::{encode_fixed, encode_hash, encode_nat, encode_seq, AvailAssignment, Encode, Hash, HashSet};
 use jam_codec::RecentBlock;
@@ -276,6 +277,31 @@ pub fn encode_core_records(rs: &[CoreRecord], out: &mut Vec<u8>) {
     let mut i = 0;
     while i < rs.len() {
         encode_core_record(&rs[i], out);
+        i += 1;
+    }
+}
+
+/// One ready-queue entry $(r, \updownarrow d)$: the report, then its dependencies with their count.
+pub fn encode_ready_entry(e: &ReadyEntry, out: &mut Vec<u8>) {
+    e.report.encode(out);
+    encode_hash_set(&e.deps, out);
+}
+
+/// One slot of $\omega$: its entries with their count.
+pub fn encode_ready_queue(q: &[ReadyEntry], out: &mut Vec<u8>) {
+    encode_nat(q.len() as u64, out);
+    let mut i = 0;
+    while i < q.len() {
+        encode_ready_entry(&q[i], out);
+        i += 1;
+    }
+}
+
+/// $C(14)$: $\omega$, each slot with its count. Refines `Serialize.ready`.
+pub fn encode_ready(w: &[Vec<ReadyEntry>], out: &mut Vec<u8>) {
+    let mut i = 0;
+    while i < w.len() {
+        encode_ready_queue(&w[i], out);
         i += 1;
     }
 }

@@ -7,6 +7,7 @@ import Refines.JamCollections
 import Bridge.JamAssurances
 import Bridge.JamStatistics
 import Refines.JamTrie
+import Bridge.JamAccumulation
 
 /-! # State serialization $T(\sigma)$ (`crates/jam-block/src/serialize.rs`): the components
 
@@ -1185,5 +1186,117 @@ theorem put_accounts_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRef
   congr 1
   rw [accountsOf, sortedMap_toList _ _ _ ha.1, acctsPairs, List.flatMap_map]
   rfl
+
+/-! ## $C(14)$: the ready queue $\omega$ -/
+
+/-- One ready entry's encoding. -/
+def readyEnc (e : JAM.ReadyEntry) : List UInt8 := e.1.encode ++ JAM.Serialize.hashSet e.2
+
+@[step] theorem encode_ready_entry_spec (e : jam_accumulate.accumulation.ReadyEntry)
+    (he : Bridge.Acc.ReadyInv e) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (readyEnc (Bridge.Acc.readyEntryOf e)).length ≤ Usize.max) :
+    encode_ready_entry e out ⦃ out' => bytes out' = bytes out ++ readyEnc (Bridge.Acc.readyEntryOf e) ⦄ := by
+  unfold encode_ready_entry
+  simp only [readyEnc, Bridge.Acc.readyEntryOf, List.length_append] at hlen ⊢
+  have h1 := Refines.JamCodec.workReport_encode_refines e.report he.1.1 he.1.2 out (by omega)
+  step with h1 as ⟨o1, p1⟩
+  have l1 := Refines.JamCodec.bytes_length_of p1
+  step with encode_hash_set_spec e.deps he.2 o1 (by omega) as ⟨o2, p2⟩
+  rw [p2, p1, List.append_assoc]
+
+theorem ready_queue_loop_spec (q : Slice jam_accumulate.accumulation.ReadyEntry)
+    (hq : ∀ e ∈ q.val, Bridge.Acc.ReadyInv e) (out : alloc.vec.Vec U8) (i : Usize)
+    (hlen : out.val.length + (JAM.Codec.seq (fun e => readyEnc (Bridge.Acc.readyEntryOf e)) (q.val.drop i.val)).length ≤
+      Usize.max) :
+    encode_ready_queue_loop q out i ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.seq (fun e => readyEnc (Bridge.Acc.readyEntryOf e)) (q.val.drop i.val) ⦄ := by
+  unfold encode_ready_queue_loop
+  dsimp only
+  split
+  · have hi : i.val < q.val.length := by scalar_tac
+    have hd : q.val.drop i.val = q.val[i.val] :: q.val.drop (i.val + 1) := List.drop_eq_getElem_cons hi
+    rw [hd, seq_length_cons] at hlen
+    rw [hd, Spec.Codec.seq_cons]
+    step as ⟨v, hv⟩
+    simp only [← hv] at hlen ⊢
+    have hpx : Bridge.Acc.ReadyInv v := by rw [hv]; exact hq _ (List.getElem_mem _)
+    step with encode_ready_entry_spec v hpx out (by omega) as ⟨out1, h1p⟩
+    have l1 := Refines.JamCodec.bytes_length_of h1p
+    step as ⟨i2, hi2⟩
+    have h2 := ready_queue_loop_spec q hq out1 i2 (by rw [hi2]; omega)
+    step with h2 as ⟨out2, h2p⟩
+    rw [h2p, h1p, hi2, List.append_assoc]
+  · have : q.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Codec.seq_nil]
+termination_by q.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- One slot of $\omega$, with its count. -/
+@[step] theorem encode_ready_queue_spec (q : Slice jam_accumulate.accumulation.ReadyEntry)
+    (hq : ∀ e ∈ q.val, Bridge.Acc.ReadyInv e) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.varSeq readyEnc (q.val.map Bridge.Acc.readyEntryOf)).length ≤ Usize.max) :
+    encode_ready_queue q out ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.varSeq readyEnc (q.val.map Bridge.Acc.readyEntryOf) ⦄ := by
+  unfold encode_ready_queue
+  rw [Spec.Codec.varSeq_map_comp, Spec.Codec.varSeq_eq] at hlen ⊢
+  simp only [List.length_append] at hlen
+  step as ⟨i1, i1_post⟩
+  have hi1 : i1.val = q.val.length := by
+    rw [i1_post, UScalar.cast_val_eq, Slice.len_val]
+    exact Nat.mod_eq_of_lt (by simpa [UScalarTy.numBits] using Refines.JamCodec.slice_len_lt q)
+  have h1 := Refines.JamCodec.encode_nat_spec_fit i1 out (by rw [hi1]; omega)
+  step with h1 as ⟨out1, h1post⟩
+  rw [hi1] at h1post
+  have hl1 := Refines.JamCodec.bytes_length_of h1post
+  have h2 := ready_queue_loop_spec q hq out1 0#usize (by simpa using (show _ ≤ _ by omega))
+  step with h2 as ⟨out2, h2post⟩
+  rw [h2post, h1post, List.append_assoc]
+  simp
+
+theorem ready_loop_spec (w : Slice (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry))
+    (hw : ∀ q ∈ w.val, ∀ e ∈ q.val, Bridge.Acc.ReadyInv e) (out : alloc.vec.Vec U8) (i : Usize)
+    (hlen : out.val.length + (JAM.Codec.seq (fun q => JAM.Codec.varSeq readyEnc (q.val.map Bridge.Acc.readyEntryOf))
+      (w.val.drop i.val)).length ≤ Usize.max) :
+    encode_ready_loop w out i ⦃ out' => bytes out' = bytes out ++
+      JAM.Codec.seq (fun q => JAM.Codec.varSeq readyEnc (q.val.map Bridge.Acc.readyEntryOf)) (w.val.drop i.val) ⦄ := by
+  unfold encode_ready_loop
+  dsimp only
+  split
+  · have hi : i.val < w.val.length := by scalar_tac
+    have hd : w.val.drop i.val = w.val[i.val] :: w.val.drop (i.val + 1) := List.drop_eq_getElem_cons hi
+    rw [hd, seq_length_cons] at hlen
+    rw [hd, Spec.Codec.seq_cons]
+    step as ⟨v, hv⟩
+    simp only [← hv] at hlen ⊢
+    have hdv : (alloc.vec.Vec.deref v).val = v.val := by simp [alloc.vec.Vec.deref]
+    have hpx : ∀ e ∈ (alloc.vec.Vec.deref v).val, Bridge.Acc.ReadyInv e := by
+      rw [hdv, hv]; exact hw _ (List.getElem_mem _)
+    have h1 := encode_ready_queue_spec (alloc.vec.Vec.deref v) hpx out (by rw [hdv]; omega)
+    rw [hdv] at h1
+    step with h1 as ⟨out1, h1p⟩
+    have l1 := Refines.JamCodec.bytes_length_of h1p
+    step as ⟨i2, hi2⟩
+    have h2 := ready_loop_spec w hw out1 i2 (by rw [hi2]; omega)
+    step with h2 as ⟨out2, h2p⟩
+    rw [h2p, h1p, hi2, List.append_assoc]
+  · have : w.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Codec.seq_nil]
+termination_by w.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- $C(14)$: $\omega$ as jam-lean's `Serialize.ready` of the bridged queue, for entries satisfying
+    `ReadyInv` (the accumulation child's invariant: sorted report sets and dependencies). -/
+theorem encode_ready_spec (w : Slice (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry))
+    (hw : ∀ q ∈ w.val, ∀ e ∈ q.val, Bridge.Acc.ReadyInv e) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Serialize.ready (w.val.map fun q => q.val.map Bridge.Acc.readyEntryOf)).length ≤
+      Usize.max) :
+    encode_ready w out ⦃ out' => bytes out' = bytes out ++
+      JAM.Serialize.ready (w.val.map fun q => q.val.map Bridge.Acc.readyEntryOf) ⦄ := by
+  have he : JAM.Serialize.ready (w.val.map fun q => q.val.map Bridge.Acc.readyEntryOf) =
+      JAM.Codec.seq (fun q => JAM.Codec.varSeq readyEnc (q.val.map Bridge.Acc.readyEntryOf)) w.val := by
+    rw [ready_eq, seq_map_comp]; rfl
+  rw [he] at hlen ⊢
+  have := ready_loop_spec w hw out 0#usize (by simpa using hlen)
+  simpa [encode_ready] using this
 
 end Refines.JamBlock.Serialize

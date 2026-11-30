@@ -84,6 +84,9 @@ theorem account_eq (s : Nat) (a : ServiceAccount) : Serialize.account s a =
       ((a.entries.toList.map fun (k, v) => (Trie.keyOfServiceHash s k, v)) ++
       (a.preimages.toList.map fun (h, p) => (Trie.keyOfServiceData s (Codec.fixed 4 (2 ^ 32 - 2) ++ h), p))) := rfl
 
+theorem ready_eq (ω : List (List ReadyEntry)) :
+    Serialize.ready ω = Codec.seq (Codec.varSeq fun (r, d) => r.encode ++ Serialize.hashSet d) ω := rfl
+
 theorem keys_eq (k : List ValidatorKey) : Serialize.keys k = Codec.varSeq id k := rfl
 theorem hashSet_eq (s : OctetSet) : Serialize.hashSet s = Codec.varSeq id s.toList := rfl
 theorem avail_eq (ρ : AvailAssignments) : Serialize.avail ρ =

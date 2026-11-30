@@ -96,4 +96,36 @@ theorem mem_write_n_spec {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory →
     mem.write_n inst m a bs ⦃ m' => R m' (μ.writeN a.val (sbytes bs)) ⦄ :=
   mem_write_n_loop_spec inst R hok m a bs 0#usize μ (by simp) (by simpa [Spec.Pvm.writeN_nil] using hR)
 
+theorem mem_set_pages_loop_spec {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (m : M) (first count : U32) (acc : memory.Perm) (k : U32)
+    (μ0 : PVM.Memory) (hk : k.val ≤ count.val) (hfc : first.val + count.val ≤ 2 ^ 20)
+    (hR : R m (μ0.setPages first.val k.val (permOf acc))) :
+    mem.set_pages_loop inst m first count acc k ⦃ m' =>
+      R m' (μ0.setPages first.val count.val (permOf acc)) ⦄ := by
+  unfold mem.set_pages_loop
+  split
+  · step as ⟨i, hi⟩
+    step as ⟨i1, hi1⟩
+    · simp only [memory.PAGE_SIZE]; scalar_tac
+    step with hok.2.2.2.2 m _ i1 acc hR as ⟨m1, hm1⟩
+    step as ⟨k1, hk1⟩
+    apply mem_set_pages_loop_spec inst R hok m1 first count acc k1 μ0 (by scalar_tac) hfc
+    have hpage : i1.val / 4096 = first.val + k.val := by
+      simp only [memory.PAGE_SIZE] at hi1; rw [hi1, hi]; simp
+    rw [hk1, Spec.Pvm.setPages_succ_one μ0 first.val k.val, ← hpage]
+    exact hm1
+  · have : k.val = count.val := by scalar_tac
+    simp only [WP.spec_ok]
+    rw [← this]; exact hR
+termination_by count.val - k.val
+decreasing_by scalar_decr_tac
+
+/-- Setting the modes of pages `first, …, first + count − 1`, for any memory meeting `MemOK`. -/
+theorem mem_set_pages_spec {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (m : M) (μ : PVM.Memory) (hR : R m μ) (first count : U32)
+    (acc : memory.Perm) (hfc : first.val + count.val ≤ 2 ^ 20) :
+    mem.set_pages inst m first count acc ⦃ m' => R m' (μ.setPages first.val count.val (permOf acc)) ⦄ :=
+  mem_set_pages_loop_spec inst R hok m first count acc 0#u32 μ (by simp) hfc
+    (by simpa [Spec.Pvm.setPages_zero] using hR)
+
 end Refines.JamPvm

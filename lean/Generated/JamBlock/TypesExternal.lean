@@ -2,6 +2,7 @@
 -- [jam_block]: external types, imported from the workspace dependencies' extractions.
 module
 public import Generated.JamAccount.Types
+public import Generated.JamAccumulate.Types
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
 public import Generated.JamStatistics.Types
