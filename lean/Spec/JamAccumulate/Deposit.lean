@@ -2,6 +2,8 @@ import Spec.JamAccumulate.Balance
 import Spec.JamAccumulate.Dispatch
 import Spec.JamAccumulate.ProvideInv
 import Spec.JamCodec
+import Spec.JamPvm.PsiMSim
+import Spec.JamAccumulate.PsiA
 
 /-! # The deposit threshold: every account keeps its threshold balance
 
@@ -549,5 +551,60 @@ theorem dispatch_dep (n : Nat) (hs : (c.1.state.accounts.get? c.1.id).isSome) :
   · split <;> exact hd
 
 end
+
+/-! ## Ψ_M and Ψ_A -/
+
+/-- The context invariant: both dimensions `DepositOK`, and $x_s$ an account of $x$. -/
+def CtxDep (c : AccCtx) : Prop :=
+  DepositOK c.1.state.accounts ∧ DepositOK c.2.state.accounts ∧ (c.1.state.accounts.get? c.1.id).isSome
+
+theorem accHostFn_dep (env : AccEnv) : Spec.Pvm.StepSim (accHostFn env) (accHostFn env) id (fun c _ => CtxDep c) := by
+  intro n gas ω μ h hh
+  refine ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ => ?_⟩
+  obtain ⟨h1, h2, h3⟩ := hh
+  rw [accHostFn_eq]
+  dsimp only
+  refine ⟨dispatch_dep env gas.toNat ω μ h h1 n h3, ?_, (dispatch_keeps env n gas.toNat ω μ h h3).2.1⟩
+  rcases dispatch_y env n gas.toNat ω μ h with e | e <;> rw [e]
+  · exact h2
+  · exact h1
+
+theorem psiM_dep (env : AccEnv) (b : ByteArray) (i : Nat) (gas : UInt64) (a : ByteArray) (c : AccCtx)
+    (hc : CtxDep c) : CtxDep (PVM.psiM b i gas a (accHostFn env) c).2.2 := by
+  have := (Spec.Pvm.psiM_sim (accHostFn env) (accHostFn env) id (fun c _ => CtxDep c) (accHostFn_dep env)
+    b i gas a c (fun _ _ => hc)).2.2.2 0 (Nat.zero_le _)
+  exact this
+
+/-- **Ψ_A keeps `DepositOK`.** -/
+theorem psiA_dep (params : Params) (entropy : List UInt8) (e : PartialState) (t s g : Nat)
+    (inputs : List AccumulateInput) (hd : DepositOK e.accounts) :
+    DepositOK (psiA params entropy e t s g inputs).state.accounts := by
+  rw [psiA_eq]
+  cases hs : e.accounts.get? s with
+  | none => exact hd
+  | some a =>
+    dsimp only
+    have hst : DepositOK (creditedState e s a inputs).accounts := by
+      unfold creditedState
+      exact depositOK_insert hd s (acctOK_mono (hd s a hs) (Nat.le_refl _) (Nat.le_refl _) rfl
+        (by simp only []; omega))
+    have hself : ((creditedState e s a inputs).accounts.get? s).isSome := by
+      unfold creditedState
+      rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert_self]; rfl
+    rw [psiARun_eq]
+    split
+    · exact hst
+    · split
+      · exact hst
+      · dsimp only
+        generalize hx : initImplications _ _ _ _ _ = x
+        have hc : CtxDep (x, x) := by
+          rw [← hx, initImplications_eq]; exact ⟨hst, hst, hself⟩
+        split
+        · exact (psiM_dep _ _ _ _ _ _ hc).2.1
+        · exact (psiM_dep _ _ _ _ _ _ hc).2.1
+        · split
+          · exact (psiM_dep _ _ _ _ _ _ hc).1
+          · exact (psiM_dep _ _ _ _ _ _ hc).1
 
 end Spec.Acc
