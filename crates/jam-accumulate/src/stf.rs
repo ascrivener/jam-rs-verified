@@ -283,3 +283,58 @@ pub fn accumulate<I: Invoke<M>, M: Mem, H: Hasher>(
         outputs,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn h(b: u8) -> Hash {
+        let mut x = [0u8; 32];
+        x[0] = b;
+        x
+    }
+
+    #[test]
+    fn insert_u32_sorted_unique() {
+        let mut v = Vec::new();
+        for s in [5u32, 1, 3, 5, 1, 9] {
+            insert_u32(&mut v, s);
+        }
+        assert_eq!(v, vec![1, 3, 5, 9]);
+    }
+
+    #[test]
+    fn outputs_sorted_deduplicated() {
+        let b = [(2u32, h(1)), (1, h(9)), (2, h(0)), (1, h(9)), (2, h(1))];
+        assert_eq!(sort_outputs(&b), vec![(1, h(9)), (2, h(0)), (2, h(1))]);
+    }
+
+    #[test]
+    fn out_lt_service_then_hash() {
+        assert!(out_lt(&(1, h(9)), &(2, h(0))));
+        assert!(out_lt(&(2, h(0)), &(2, h(1))));
+        assert!(!out_lt(&(2, h(1)), &(2, h(1))));
+        assert!(!out_lt(&(3, h(0)), &(2, h(9))));
+    }
+
+    #[test]
+    fn union_of_history() {
+        let a = HashSet::from_sorted(vec![h(1), h(3)]).unwrap();
+        let b = HashSet::from_sorted(vec![h(2), h(3)]).unwrap();
+        let u = union_all(&[a, b]);
+        assert_eq!(u.as_slice(), &[h(1), h(2), h(3)]);
+        assert!(union_all(&[]).as_slice().is_empty());
+    }
+
+    #[test]
+    fn stats_skip_all_zero_and_sum_gas() {
+        use jam_work::DeferredTransfer;
+        let t: [DeferredTransfer; 0] = [];
+        // gas uses for services 4 and 7 (7 with zero gas and no digests or transfers is still listed if nonzero)
+        let u = [(4u32, 10u64), (7, 0), (4, 5)];
+        let s = acc_stats(&[], &t, &u);
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].0, 4);
+        assert_eq!((s[0].1.digests, s[0].1.transfers, s[0].1.gas), (0, 0, 15));
+    }
+}
