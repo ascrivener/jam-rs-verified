@@ -637,6 +637,15 @@ impl Encode for AvailAssignment {
 }
 
 
+/// An entry of the tickets extrinsic $\mathbf{E}_T$ (GP eq. `ticketsextrinsic`): the entry index and
+/// the Bandersnatch ring proof.
+pub struct TicketProof {
+    /// $e$, the entry index.
+    pub attempt: u8,
+    /// $p$, the ring VRF proof.
+    pub proof: [u8; 784],
+}
+
 /// A judgment $(v, i, s)$ of the disputes extrinsic (GP eq. `disputesextrinsics`): validity, judge
 /// index, signature.
 pub struct Judgment {
@@ -675,6 +684,7 @@ pub struct Disputes {
 }
 
 /// A validator's keys in the epoch marker: Bandersnatch and Ed25519.
+#[derive(Clone, Copy)]
 pub struct ValidatorKeys {
     pub bandersnatch: Hash,
     pub ed25519: Hash,
@@ -789,6 +799,9 @@ impl Encode for Header {
         out.extend_from_slice(&self.seal_sig);
     }
 }
+
+/// A validator key $k \in \mathbb{K} = \mathbb{B}_{336}$ (GP §6.3).
+pub type ValidatorKey = [u8; 336];
 
 /// One entry of the recent blocks $\beta_H$ (GP v0.8.1 eq. `recenthistoryspec`): header hash $h$,
 /// state root $s$, accumulation-output super-peak $b$, timeslot $t$, and the reported packages
