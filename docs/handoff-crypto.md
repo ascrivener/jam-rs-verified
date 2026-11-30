@@ -1,14 +1,15 @@
 # Handoff: crypto child (ring VRF chain)
 
 Session: https://claude.ai/code/session_01FAPLsawXC5VgqRRuztgyLq (child of the project parent).
-Updated: 2026-11-30 16:40 UTC.
+Updated: 2026-11-30 20:25 UTC.
 
 ## PR chain (merge in order; current merge rule: merge on green on own head, read notifications first)
 - #115 `claude/crypto-bandersnatch`: MERGED.
 - #143 `claude/crypto-oracle`: MERGED.
 - #144 `claude/crypto-ring-root`: MERGED 16:35, squash f43200e. Check main CI on f43200e; HOLD + tell parent if red.
 - #145 `claude/crypto-bls12381` (ring verify + m3 `ring_verify_proved`): base retargeted to main.
-  MERGE LANES (parent 16:21): #145 is in the serial codec lane #117 → #129 → #123 → #145. On its turn:
+  MERGE LANES (parent 16:21, 20:21): #145 merges LAST in the codec lane, after #123 and #173 (#117 merged).
+  Don't chase main: merge main in only on conflict or a dependency change (jam-codec counts). On its turn:
   merge current main, run scripts/extract.sh (commit any Generated diff), push, CI green, read
   notifications, squash-merge. Local build on the new jam-lean pin (de9fc64) clean (6666).
 - `claude/safrole-instances` (d6f7366d, clean on the new pin (6889); was force-pushed c594f57, rebuilt on #145 + #129 head; no PR): instances
