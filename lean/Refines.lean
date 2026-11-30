@@ -14,6 +14,7 @@ import Refines.JamAccumulate.SeqOK
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.AccPar
 import Refines.JamAccumulate.Seq
+import Refines.JamAccumulate.Models
 import Spec.JamAccumulate.Credit
 import Refines.JamAccumulate.PsiA
 import Refines.JamAccumulate.Accumulate
