@@ -268,8 +268,32 @@ structure Disputes where
   culprits : alloc.vec.Vec Culprit
   faults : alloc.vec.Vec Fault
 
+/-- [jam_codec::Preimage]
+    Source: 'crates/jam-codec/src/lib.rs', lines 936:0-941:1
+    Visibility: public -/
+structure Preimage where
+  requester : Std.U32
+  blob : alloc.vec.Vec Std.U8
+
+/-- [jam_codec::Extrinsic]
+    Source: 'crates/jam-codec/src/lib.rs', lines 878:0-889:1
+    Visibility: public -/
+structure Extrinsic where
+  tickets : alloc.vec.Vec TicketProof
+  preimages : alloc.vec.Vec Preimage
+  guarantees : alloc.vec.Vec Guarantee
+  assurances : alloc.vec.Vec Assurance
+  disputes : Disputes
+
+/-- [jam_codec::Block]
+    Source: 'crates/jam-codec/src/lib.rs', lines 904:0-909:1
+    Visibility: public -/
+structure Block where
+  header : Header
+  extrinsic : Extrinsic
+
 /-- [jam_codec::RecentBlock]
-    Source: 'crates/jam-codec/src/lib.rs', lines 813:0-819:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 926:0-932:1
     Visibility: public -/
 structure RecentBlock where
   header_hash : Array Std.U8 32#usize
@@ -278,12 +302,5 @@ structure RecentBlock where
   slot : Std.U32
   reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
     32#usize)
-
-/-- [jam_codec::Preimage]
-    Source: 'crates/jam-codec/src/lib.rs', lines 823:0-828:1
-    Visibility: public -/
-structure Preimage where
-  requester : Std.U32
-  blob : alloc.vec.Vec Std.U8
 
 end jam_codec
