@@ -307,6 +307,11 @@ fn core_overflow_paths() {
     assert!(check_core(2, &big(|d| d.extrinsic_count = MAX), &[], &[]).is_none());
     assert!(check_core(2, &big(|d| d.extrinsic_size = MAX), &[], &[]).is_none());
     assert!(check_core(2, &big(|d| d.export_count = MAX), &[], &[]).is_none());
+    // The other three `checked_add` paths cannot be reached by a test (STF audit m2): `bundle_len`
+    // sums `u32` bundle lengths and `da_load` sums terms below 2^32 + 4104 * 66560, one per report
+    // on the core, so each needs more than 2^31 reports to pass 2^64; `popularity` counts
+    // bitfields, so it needs 2^64 of them. `core_stats_spec` covers all three, and on an accepted
+    // block `Refines.JamStatistics.coreStats_fits` shows they never overflow.
     // Core 1 is outside a one-core chain, so its sums are never formed.
     assert!(check_core(1, &big(|d| d.gas_used = MAX), &[], &[]).is_some());
 }

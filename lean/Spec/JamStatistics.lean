@@ -120,4 +120,7 @@ theorem serviceStats_getElem? (incoming : List WorkReport) (preimages : List (Na
     subst hxs
     exact h (List.mem_eraseDups.mp hx)
 
+/-- $\mathsf{W}_G$, the segment size. -/
+theorem segmentsize_eq : JAM.Constants.Csegmentsize = 4104 := rfl
+
 end Spec.Statistics
