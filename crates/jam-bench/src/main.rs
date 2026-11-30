@@ -203,6 +203,141 @@ fn recompiler_rows(_: &[u8], _: u64, _: u64, _: u64, rows: &mut Vec<Row>) -> Opt
     None
 }
 
+/// A loop of `n` iterations of `body` (decrementing φ2, branching back while non-zero), after the
+/// `pre` instructions, then halt. Returns the blob and its instruction count.
+fn loop_blob(n: u32, pre: &[&[u8]], body: &[&[u8]]) -> (Vec<u8>, u64) {
+    let b = n.to_le_bytes();
+    let mut code = Vec::new();
+    let mut starts = Vec::new();
+    let mut ins = |code: &mut Vec<u8>, bytes: &[u8]| {
+        starts.push(code.len());
+        code.extend_from_slice(bytes);
+    };
+    ins(&mut code, &[51, 2, b[0], b[1], b[2], b[3]]); // load_imm φ2 ← n
+    for i in pre {
+        ins(&mut code, i);
+    }
+    ins(&mut code, &[1]); // fallthrough: the loop head starts a block
+    let head = code.len();
+    for i in body {
+        ins(&mut code, i);
+    }
+    ins(&mut code, &[149, 2 | (2 << 4), 0xFF]); // add_imm_64 φ2 ← φ2 − 1
+    let br = code.len();
+    ins(&mut code, &[82, 2, (head as i64 - br as i64) as i8 as u8]); // branch_ne_imm φ2 ≠ 0
+    ins(&mut code, &[51, 1, 0, 0, 0xFF, 0xFF]);
+    ins(&mut code, &[50, 1]); // halt
+    let k = 1 + pre.len() as u64 + 1;
+    (
+        blob(&code, &starts),
+        k + (body.len() as u64 + 2) * n as u64 + 2,
+    )
+}
+
+/// The RW page the memory loop uses.
+const DATA_PAGE: u32 = 0x2_0000;
+
+/// One workload on the interpreter (Ψ_H with `CountingHost`) and, on ARM64, the recompiler: times
+/// both, checks they halt with the same gas, and returns the two rates.
+fn pair_rows(name: &str, p: &[u8], instrs: u64, rows: &mut Vec<Row>) -> (f64, Option<f64>) {
+    let gas0 = u64::MAX / 4;
+    let run_i = || {
+        let mut regs = [0u64; 13];
+        let mut mem = jam_pvm::memory::Memory::empty();
+        mem.set_page(DATA_PAGE, jam_pvm::memory::Perm::Write);
+        let mut host = jam_pvm::psi_h::CountingHost { calls: 0 };
+        jam_pvm::psi_h::psi_h(p, 0, gas0, &mut regs, &mut mem, &mut host)
+    };
+    let (st, _, g, _) = run_i();
+    assert!(
+        st == jam_pvm::exec::Status::Halt,
+        "{name} halts on the interpreter"
+    );
+    let gas = gas0 - g;
+    let t = time(1, 3, || {
+        black_box(run_i());
+    });
+    let ri = gas as f64 / t;
+    rows.push(Row {
+        name: format!("{name}, {instrs} instructions"),
+        kind: "ours (proved interpreter)",
+        secs: t,
+        note: format!(
+            "{:.1} ns/instr; {} gas, {:.0} Mgas/s",
+            t / instrs as f64 * 1e9,
+            gas,
+            ri / 1e6
+        ),
+    });
+    (ri, native_pair(name, p, instrs, gas0, gas, rows))
+}
+
+#[cfg(target_arch = "aarch64")]
+fn native_pair(
+    name: &str,
+    p: &[u8],
+    instrs: u64,
+    gas0: u64,
+    gas: u64,
+    rows: &mut Vec<Row>,
+) -> Option<f64> {
+    use jam_pvm::mem::Mem;
+    use jam_recomp_rt::host_loop::{psi_h_native, Ctx};
+    use jam_recomp_rt::native_mem::NativeMem;
+    use jam_recomp_rt::psi_m::Runtime;
+    let mut rt = jam_recomp_native::NativeRuntime::default();
+    let m = jam_recomp_arm64::compile::compile(p);
+    let (code, exit) = rt.install(&m.code);
+    let pl = jam_recomp_rt::place::place_code(&m, code, exit)
+        .expect("place_code accepts the runtime's bases");
+    let mut mem = NativeMem::new();
+    mem.set_page(DATA_PAGE, jam_pvm::memory::Perm::Write);
+    let mut run = |mem: &mut NativeMem| {
+        let mut regs = [0u64; 13];
+        let mut ctx = Ctx { w: [0; 22] };
+        let mut host = jam_pvm::psi_h::CountingHost { calls: 0 };
+        psi_h_native(
+            p, &pl, &mut rt, &mut ctx, mem, 0, gas0, false, &mut regs, &mut host,
+        )
+    };
+    let (st, _, g, _) = run(&mut mem);
+    assert!(
+        st == jam_pvm::exec::Status::Halt,
+        "{name} halts on the recompiler"
+    );
+    assert_eq!(
+        gas0 - g,
+        gas,
+        "{name}: recompiler and interpreter charge the same gas"
+    );
+    let t = time(1, 5, || {
+        black_box(run(&mut mem));
+    });
+    let r = gas as f64 / t;
+    rows.push(Row {
+        name: format!("{name}, {instrs} instructions"),
+        kind: "ours (recompiler, NativeRuntime; execution only)",
+        secs: t,
+        note: format!(
+            "{:.2} ns/instr; {:.0} Mgas/s",
+            t / instrs as f64 * 1e9,
+            r / 1e6
+        ),
+    });
+    Some(r)
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+fn native_pair(name: &str, _: &[u8], _: u64, _: u64, _: u64, rows: &mut Vec<Row>) -> Option<f64> {
+    rows.push(Row {
+        name: format!("{name}, recompiler"),
+        kind: "n/a (ARM64 only)",
+        secs: f64::NAN,
+        note: String::new(),
+    });
+    None
+}
+
 fn main() {
     let quick = std::env::args().any(|a| a == "--quick");
     let scale = if quick { 0.01 } else { 1.0 };
@@ -356,6 +491,33 @@ fn main() {
     // ---- PVM: the same loop on the recompiler (ARM64 only) ----
     let rec_rate = recompiler_rows(&p, gas0, gas, instrs, &mut rows);
 
+    // ---- PVM: memory-heavy and host-call-heavy loops (bracketing the ALU best case) ----
+    let nm = it(1_000_000.0);
+    let (pm, im) = loop_blob(
+        nm,
+        &[&[51, 7, 0x00, 0x00, 0x02]], // load_imm φ7 ← 0x20000 (the RW page)
+        &[
+            &[123, 3 | (7 << 4), 0],  // store_ind_u64 [φ7 + 0] ← φ3
+            &[130, 5 | (7 << 4), 8],  // load_ind_u64 φ5 ← [φ7 + 8]
+            &[200, 3 | (5 << 4), 3],  // add_64 φ3 ← φ3 + φ5
+            &[120, 3 | (7 << 4), 16], // store_ind_u8 [φ7 + 16] ← φ3
+        ],
+    );
+    let (_, mem_rate) = pair_rows(
+        "PVM memory loop (2 stores, 1 load per 6 instr)",
+        &pm,
+        im,
+        &mut rows,
+    );
+    let nh = it(100_000.0);
+    let (ph, ih) = loop_blob(nh, &[], &[&[10, 0], &[200, 3 | (4 << 4), 3]]); // ecalli 0; add_64
+    let (_, host_rate) = pair_rows(
+        "PVM host-call loop (1 ecalli per 4 instr)",
+        &ph,
+        ih,
+        &mut rows,
+    );
+
     // ---- table ----
     println!("| Operation | Implementation | Time | % of 6 s slot | Notes |");
     println!("|---|---|---|---|---|");
@@ -395,6 +557,16 @@ fn main() {
     // Accumulation: up to G_T = 16.45 × 10^9 gas per block (GP v0.8.1 `Cblockaccgas`, "3.5 s on
     // the reference hardware at 4.7 GHz", i.e. 4.7 Ggas/s), at this loop's rate.
     let gt = 16.45e9;
+    for (label, r) in [("memory loop", mem_rate), ("host-call loop", host_rate)] {
+        if let Some(r) = r {
+            println!(
+                "| Accumulation PVM at G_T = 16.45e9 gas, recompiler at the {label} rate ({:.0} Mgas/s) | 1 | — | {} | {:.0}% |",
+                r / 1e6,
+                fmt_time(gt / r),
+                gt / r / SLOT_S * 100.0
+            );
+        }
+    }
     if let Some(r) = rec_rate {
         println!(
             "| Accumulation PVM at G_T = 16.45e9 gas, recompiler (ALU-loop rate {:.0} Mgas/s; GP reference 4700 Mgas/s) | 1 | — | {} | {:.0}% |",
