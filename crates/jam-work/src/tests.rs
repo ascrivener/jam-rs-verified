@@ -66,3 +66,15 @@ fn operand_encoding() {
     // ↕t
     assert_eq!(&out[134..], &[2, 7, 8]);
 }
+
+#[test]
+fn transfer_clone_copies_every_field() {
+    let t = DeferredTransfer { source: 1, dest: 2, dest_supervisor: true, amount: 3, memo: vec![4, 5], gas: 6 };
+    let mut c = t.clone();
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    t.encode(&mut a);
+    c.encode(&mut b);
+    assert_eq!(a, b);
+    c.memo.push(7);
+    assert_eq!(t.memo, vec![4, 5]);
+}

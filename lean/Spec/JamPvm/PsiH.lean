@@ -2,6 +2,7 @@ import PVM.Invocation
 import PVM.Theorems.Invocation
 import Spec.JamPvm.Exec
 import PVM.Theorems.BlobLimits
+import PVM.Theorems.Termination
 
 /-! # Characterisation of jam-lean's host-call invocation $\Psi_H$ (GP v0.8.1 §A.6)
 
@@ -181,5 +182,10 @@ theorem psiHStar_pc_le {X : Type} (p : ByteArray) (i : Nat) (gas : UInt64) (ch :
   cases h : psiHFuel p f (runMeasure p i gas ch + 1) i gas ch ω μ x with
   | none => simp
   | some r => simpa using psiHFuel_pc_le p f _ _ _ _ _ _ _ r h
+
+/-- **Ψ never adds gas** (jam-lean's `PVM.psi_gas_le`, restated). -/
+theorem psi_gas_le (p : ByteArray) (i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs) (μ : Memory) :
+    (psi p i gas ch ω μ).gas.toNat ≤ gas.toNat :=
+  PVM.psi_gas_le p i gas ch ω μ
 
 end Spec.Pvm.PsiH

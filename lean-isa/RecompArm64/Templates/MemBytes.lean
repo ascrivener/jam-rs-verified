@@ -118,7 +118,7 @@ theorem outside_region_of_disjoint (L : Layout) (hd : LayoutDisjoint L) (base si
   simp only [List.pairwise_cons, List.mem_cons, List.mem_singleton, forall_eq_or_imp, forall_eq,
     List.not_mem_nil, false_or] at hp
   obtain ⟨⟨h1, h2, h3, -⟩, -⟩ := hp
-  simp only [numPages] at hT h1 hmem
+  simp only [numPages, ctxWords, ctxBlockWords] at hT h1 h2 hC hmem
   have hBl := L.memBase.isLt
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   rcases hmem with h | h | h <;> simp only [Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h <;>

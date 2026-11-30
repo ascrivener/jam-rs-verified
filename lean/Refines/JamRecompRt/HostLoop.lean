@@ -456,7 +456,7 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb e
 theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : BitVec 64)
     (P : C → Prop) (hcall : NativeCallAt T M cb ex CallI P)
     (hi : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H) (hf : f.GasNonIncreasing)
-    (hhost : HostRefinesWith hi nativeRel f) (blob : Slice U8)
+    (Inv : H → Nat → Prop) (hhost : HostRefinesWithInv hi nativeRel Inv f) (blob : Slice U8)
     (hsim : ∀ mb pb xb db, BasesOK M (bAt cb ex mb pb xb db) →
       CallSimulation T (place M (bAt cb ex mb pb xb db)) (byteArray blob))
     (pl : place.Placed)
@@ -471,7 +471,7 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
     (h64 : 2 ^ 32 < Usize.max) :
     ∀ (n : Nat) (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (c : C)
       (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (μ : PVM.Memory) (x : H),
-      P c → nativeRel mem μ →
+      P c → InvBelow Inv x gas.val → nativeRel mem μ →
       PVM.runMeasure (byteArray blob) i.val (UInt64.ofNat gas.val) ch < n →
       host_loop.run CallI hi prog pl c ctx mem i gas ch regs x ⦃ r =>
         statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
@@ -487,12 +487,12 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
         r.2.2.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
           (regsOf regs) μ f x).ctx ∧
         nativeRel r.2.2.2.1 (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-          (regsOf regs) μ f x).mem ⦄ := by
+          (regsOf regs) μ f x).mem ∧ InvBelow Inv r.2.2.2.2.2 r.1.2.2.1.val ⦄ := by
   intro n
   induction n with
   | zero => intros; omega
   | succ n ih =>
-    intro i gas ch regs c ctx mem μ x hPc hμ hm
+    intro i gas ch regs c ctx mem μ x hPc hx hμ hm
     rw [host_loop.run]
     rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
     step with call_once_spec T CallI M cb ex P hcall _ hsim pl hent hdj hca c hPc ctx mem μ i gas ch
@@ -500,8 +500,10 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
     obtain ⟨st, pc, g, ch'⟩ := res
     simp only [Aeneas.Std.uncurry] at *
     have hmeasR := hm
+    have hgle := Spec.Pvm.PsiH.psi_gas_le (byteArray blob) i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ
+    rw [Refines.JamPvm.uint64_ofNat_toNat] at hgle
     generalize hR : PVM.psi (byteArray blob) i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ = R
-      at hs hpc hg hch hregs hmem ⊢
+      at hs hpc hg hch hregs hmem hgle ⊢
     subst hch
     cases st with
     | Host h =>
@@ -518,7 +520,8 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
         simp only []
         have hRg : R.gas = UInt64.ofNat g.val := (Refines.JamPvm.uint64_eq_ofNat hg).symm
         rw [hRg, ← hregs]
-        step with hhost x h g regs1 mem1 R.mem hmem as ⟨res2, host1, regs2, mem2, hY1, hY2, hY3, hY4, hY5⟩
+        have hxg : Inv x g.val := hx g.val (by rw [hg]; exact hgle)
+        step with hhost x h g regs1 mem1 R.mem hxg hmem as ⟨res2, host1, regs2, mem2, hY1, hY2, hY3, hY4, hY5, hY6⟩
         obtain ⟨hs2, g2⟩ := res2
         simp only [Aeneas.Std.uncurry] at *
         generalize hY : f h.val (UInt64.ofNat g.val) (regsOf regs1) R.mem x = Y at *
@@ -558,25 +561,91 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
             rw [hi3v, hg2]
             omega
           subst hY3
-          have key := ih i3 g2 R.charged regs2 c1 ctx1 mem2 Y.mem Y.ctx hP1 hY5 hmeas
+          have key := ih i3 g2 R.charged regs2 c1 ctx1 mem2 Y.mem Y.ctx hP1 hY6 hY5 hmeas
           rw [hi3v, hg2, hY4] at key
           exact key
         | Panic =>
           have hYs : Y.status = .panic := by rw [← hY1]; rfl
           rw [hYs]
           simp only [WP.spec_ok, statusOf, Spec.Pvm.PsiH.toStatus_panic]
-          exact ⟨trivial, hpc, hY2, trivial, hY4, hY3, hY5⟩
+          exact ⟨trivial, hpc, hY2, trivial, hY4, hY3, hY5, hY6⟩
         | Oog =>
           have hYs : Y.status = .oog := by rw [← hY1]; rfl
           rw [hYs]
           simp only [WP.spec_ok, statusOf, Spec.Pvm.PsiH.toStatus_oog]
-          exact ⟨trivial, hpc, hY2, trivial, hY4, hY3, hY5⟩
+          exact ⟨trivial, hpc, hY2, trivial, hY4, hY3, hY5, hY6⟩
     | _ =>
       rw [← hs]
       simp only [WP.spec_ok, statusOf]
-      exact ⟨trivial, hpc, hg, trivial, hregs, trivial, hmem⟩
+      exact ⟨trivial, hpc, hg, trivial, hregs, trivial, hmem, hx.mono (by rw [hg]; exact hgle)⟩
 
 /-! ## The theorem -/
+
+/-- **`psi_h_native_spec_inv`**: `psi_h_native_spec` for a handler refining `f` only on states
+    satisfying `Inv` at the call's gas and keeping it (`HostRefinesWithInv`), from a state satisfying
+    `Inv` at the initial gas and below; the final handler state satisfies `Inv` at its remaining gas
+    and below. -/
+theorem psi_h_native_spec_inv {C H : Type} (callI : host_loop.Call C)
+    (m : jam_recomp_arm64.module.Module) (cb ex : U64) (pl : place.Placed)
+    (hpl : place.place_code m cb ex = ok (some pl)) (P : C → Prop)
+    (hcall : NativeCallAt T (moduleOf m) cb.bv ex.bv callI P)
+    (hi : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H) (hf : f.GasNonIncreasing)
+    (Inv : H → Nat → Prop) (hhost : HostRefinesWithInv hi nativeRel Inv f) (blob : Slice U8)
+    (hsim : ∀ mb pb xb db, BasesOK (moduleOf m) (bAt cb.bv ex.bv mb pb xb db) →
+      CallSimulation T (Refines.JamRecompArm64.place (moduleOf m) (bAt cb.bv ex.bv mb pb xb db))
+        (byteArray blob))
+    (c : C) (hP : P c) (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (μ : PVM.Memory) (hμ : nativeRel mem μ)
+    (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (x : H) (hx : InvBelow Inv x gas.val)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host_loop.psi_h_native callI hi blob pl c ctx mem i gas ch regs x ⦃ r =>
+      statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).status ∧
+      r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).pc ∧
+      r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).gas.toNat ∧
+      r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).charged ∧
+      regsOf r.2.2.2.2.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).regs ∧
+      r.2.2.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).ctx ∧
+      nativeRel r.2.2.2.1 (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
+        (regsOf regs) μ f x).mem ∧ InvBelow Inv r.2.2.2.2.2 r.1.2.2.1.val ⦄ := by
+  have hps := place_code_spec m cb ex
+  rw [hpl, WP.spec_ok] at hps
+  obtain ⟨-, hdj, hL, hC, hPn, hca⟩ := hps
+  have hent := entry_spec pl m _ hL hC hPn
+  unfold host_loop.psi_h_native
+  step with Refines.JamPvmBlob.parse_spec blob as ⟨o, ho⟩
+  have noHost : (∀ P, PVM.Blob.parse? (byteArray blob) = some P → P.vBlob = false) →
+      ∀ i g ch ω μ h, (PVM.psi (byteArray blob) i g ch ω μ).status ≠ .host h := by
+    intro hno i g ch ω μ h hs
+    obtain ⟨P, hP, hv⟩ := Spec.Pvm.PsiH.psi_host_parse _ _ _ _ _ _ h (Nat.lt_succ_self _) hs
+    rw [hno P hP] at hv; cases hv
+  cases o with
+  | none =>
+    simp only []
+    exact run_aux T callI (moduleOf m) cb.bv ex.bv P hcall hi f hf Inv hhost blob hsim pl hent hdj hca none (fun _ h => by cases h)
+      (fun _ => noHost (fun P hP => by rw [← ho] at hP; cases hP)) h64 _ i gas ch regs c ctx mem μ x hP hx hμ
+      (Nat.lt_succ_self _)
+  | some pb =>
+    dsimp only
+    step with Refines.JamPvm.as_program_spec as ⟨prog, h1, h2, h3⟩
+    have hP' := Refines.JamPvm.programOf_as_program prog pb h1 h2 h3
+    have hparse : PVM.Blob.parse? (byteArray blob) = some (programOf prog) := by
+      rw [← ho, hP']; rfl
+    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
+    split
+    · rename_i hvb1
+      exact run_aux T callI (moduleOf m) cb.bv ex.bv P hcall hi f hf Inv hhost blob hsim pl hent hdj hca (some prog)
+        (fun P h => by cases h; exact ⟨hparse, by rw [← hvb, hvb1]⟩) (fun h => by cases h) h64 _
+        i gas ch regs c ctx mem μ x hP hx hμ (Nat.lt_succ_self _)
+    · rename_i hvb1
+      exact run_aux T callI (moduleOf m) cb.bv ex.bv P hcall hi f hf Inv hhost blob hsim pl hent hdj hca none (fun _ h => by cases h)
+        (fun _ => noHost (fun P hP' => by
+          rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1)) h64 _ i gas ch regs c ctx mem
+        μ x hP hx hμ (Nat.lt_succ_self _)
 
 /-- **`psi_h_native_spec`** (target-generic). For a module whose code is installed at code base
     `cb` with return address `ex`, which `place_code` accepts (`hpl`), whose placement at every
@@ -612,40 +681,9 @@ theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
       r.2.2.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).ctx ∧
       nativeRel r.2.2.2.1 (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-        (regsOf regs) μ f x).mem ⦄ := by
-  have hps := place_code_spec m cb ex
-  rw [hpl, WP.spec_ok] at hps
-  obtain ⟨-, hdj, hL, hC, hPn, hca⟩ := hps
-  have hent := entry_spec pl m _ hL hC hPn
-  unfold host_loop.psi_h_native
-  step with Refines.JamPvmBlob.parse_spec blob as ⟨o, ho⟩
-  have noHost : (∀ P, PVM.Blob.parse? (byteArray blob) = some P → P.vBlob = false) →
-      ∀ i g ch ω μ h, (PVM.psi (byteArray blob) i g ch ω μ).status ≠ .host h := by
-    intro hno i g ch ω μ h hs
-    obtain ⟨P, hP, hv⟩ := Spec.Pvm.PsiH.psi_host_parse _ _ _ _ _ _ h (Nat.lt_succ_self _) hs
-    rw [hno P hP] at hv; cases hv
-  cases o with
-  | none =>
-    simp only []
-    exact run_aux T callI (moduleOf m) cb.bv ex.bv P hcall hi f hf hhost blob hsim pl hent hdj hca none (fun _ h => by cases h)
-      (fun _ => noHost (fun P hP => by rw [← ho] at hP; cases hP)) h64 _ i gas ch regs c ctx mem μ x hP hμ
-      (Nat.lt_succ_self _)
-  | some pb =>
-    dsimp only
-    step with Refines.JamPvm.as_program_spec as ⟨prog, h1, h2, h3⟩
-    have hP' := Refines.JamPvm.programOf_as_program prog pb h1 h2 h3
-    have hparse : PVM.Blob.parse? (byteArray blob) = some (programOf prog) := by
-      rw [← ho, hP']; rfl
-    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
-    split
-    · rename_i hvb1
-      exact run_aux T callI (moduleOf m) cb.bv ex.bv P hcall hi f hf hhost blob hsim pl hent hdj hca (some prog)
-        (fun P h => by cases h; exact ⟨hparse, by rw [← hvb, hvb1]⟩) (fun h => by cases h) h64 _
-        i gas ch regs c ctx mem μ x hP hμ (Nat.lt_succ_self _)
-    · rename_i hvb1
-      exact run_aux T callI (moduleOf m) cb.bv ex.bv P hcall hi f hf hhost blob hsim pl hent hdj hca none (fun _ h => by cases h)
-        (fun _ => noHost (fun P hP' => by
-          rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1)) h64 _ i gas ch regs c ctx mem
-        μ x hP hμ (Nat.lt_succ_self _)
+        (regsOf regs) μ f x).mem ⦄ :=
+  WP.spec_mono (psi_h_native_spec_inv T callI m cb ex pl hpl P hcall hi f hf (fun _ _ => True)
+    (hostRefinesWithInv_true hhost) blob hsim c hP ctx mem μ hμ i gas ch regs x (fun _ _ => trivial) h64)
+    fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.1, hr.2.2.2.2.2.1, hr.2.2.2.2.2.2.1⟩
 
 end Refines.JamRecompRt

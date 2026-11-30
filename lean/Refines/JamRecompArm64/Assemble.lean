@@ -102,7 +102,7 @@ theorem layoutSpec_stubs_only (p : ByteArray) (m : module.Module) (b : Bases)
     | none => rfl
     | some P => simp [hnone P h]
   have hpan : (moduleOf m).stubs.panic = stubsR.panic.val := by simp [moduleOf, stubsOf, hs]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hb.2, hb.1⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hb.2.1, hb.1⟩
   · -- the stubs are at the start of the code
     have hst : arm64Backend.stubs (place (moduleOf m) b) =
         bytesOf (okOr (templates.emit_stubs true) emptyVec) := by
