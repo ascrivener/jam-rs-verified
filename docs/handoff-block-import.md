@@ -114,3 +114,9 @@ It must include:
 - Parent: import_block_with_spec also takes `hsR : StateInvR s` (representation invariant). The preconditions table says how StateInvR is established (genesis constructor/decoder, or undischarged). Drop the "ONLY state hypothesis" wording. The R3 chaining corollary carries the (A′) FootprintInv row explicitly.
 - R1: use `JAM.cryptoFor srs (JamCrypto.Ring.domainSize V)` with V from params; `crypto_eq_cryptoFor` covers full.
 - Next: the (c) capacity lemmas on a branch off claude/acc-stf, after #169 merges (avoids a pin rebuild).
+
+## 15:30 update
+- **claude/acc-cap @ db678e9** (based on acc-stf + #169's pin): Spec/AccCap.lean, Refines/JamAccumulate/SeqCap.lean (seqOK_of, AllRes/RoundRes, usize_max_eq), StfCap.lean (accSeqOK_of, accRunCap_of, accumulate_spec_cap). Build green, AxiomCheck 5901. README rows updated. Open its PR after #159 and #169 merge (merge main in first).
+- hpar now includes C·(E+1) < 2^32 → add it to ParamsOK (told the parent).
+- Still open from Q1: OneOKJ (RoundOK 2) via W_R/LoadOK at block import; PrepCap via the core child.
+- Core child: `StateInv.alwaysAccSize : σ.alwaysAcc.size ≤ 357913941`.
