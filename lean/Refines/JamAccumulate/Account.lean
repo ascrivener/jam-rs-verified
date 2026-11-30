@@ -160,4 +160,87 @@ theorem upgrade_checked_spec (x : ctx.Implications) (d : U32) (h : Std.Array U8 
       simp only [this, Bool.not_false, ↓reduceIte]
       step*
 
+/-- `upgrade` (Ω_U) on the context. -/
+theorem host_upgrade_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_upgrade inst gas regs m c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.upgrade gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ := by
+  unfold host.accumulate.host_upgrade
+  step as ⟨o, ho⟩
+  step as ⟨g, hg⟩
+  step as ⟨mg, hmg⟩
+  step with charge_spec gas (some 1028#u64) 1028 (by simp [GasIs]) as ⟨cg, hcg⟩
+  rw [Spec.Acc.upgrade_eq, charged_of_charge hcg]
+  cases cg with
+  | none => simp [AgreesAcc, hostStatusOf, hR, hc]
+  | some left =>
+    dsimp only
+    rw [reg8, ← ho]
+    step with read_mem_spec inst R hok m μ hR o 32#u64 h64 as ⟨oh, hoh⟩
+    rw [Spec.Acc.readMem_eq] at hoh
+    rw [Spec.Acc.accReadMem_eq]
+    cases oh with
+    | none =>
+      simp only [Option.map_none] at hoh
+      split at hoh
+      · simp at hoh
+      · rename_i hnr
+        simp [hnr, Spec.Acc.panic_eq, AgreesAcc, hostStatusOf, hR, hc]
+    | some hv =>
+      simp only [Option.map_some] at hoh
+      split at hoh
+      · rename_i hrd
+        simp only [Option.some.injEq] at hoh
+        simp only [hrd, ↓reduceIte]
+        step as ⟨w, hw⟩
+        step with tgt_spec w c.x.id as ⟨dd, hdd⟩
+        rw [reg7, reg9, reg10, ← hw, ← hg, ← hmg]
+        have hid : (ctxOf c).1.id = c.x.id.val := rfl
+        rw [hid, ← hdd]
+        step as ⟨i1, hi1⟩
+        have hi1v : i1.val = 2 ^ 32 - 1 := by
+          rw [hi1, UScalar.cast_val_eq]; simp [core.num.U32.MAX, U32.rMax, U32.numBits]
+        split
+        · rename_i hgt
+          have hD : 2 ^ 32 ≤ dd.val := by scalar_tac
+          have hus : Spec.Acc.upgradeStep (ctxOf c).1 dd.val (μ.readN o.val 32) g.val mg.val =
+              (JAM.Result.WHO, (ctxOf c).1) := by
+            unfold Spec.Acc.upgradeStep
+            rw [show (ctxOf c).1.state.accounts = accountsOf c.x.state.accounts from rfl,
+              accounts_get_large _ _ hD]
+          rw [hus]
+          step*
+          simp only [AgreesAcc, hostStatusOf, true_and]
+          refine ⟨⟨by simp_all [regsOf_set7], hR, trivial⟩, hc⟩
+        · rename_i hle
+          have hD : dd.val < 2 ^ 32 := by scalar_tac
+          step as ⟨d1, hd1⟩
+          have hd1v : d1.val = dd.val := by
+            rw [hd1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+          have hl32 : 32 ≤ (alloc.vec.Vec.deref hv).val.length := by
+            have hl := congrArg List.length hoh
+            simp only [bytes, List.length_map, Spec.Pvm.length_readN] at hl
+            simp [alloc.vec.Vec.deref]; omega
+          step with hash32_spec (alloc.vec.Vec.deref hv) hl32 as ⟨hh, hhh⟩
+          have hoct : octets32 hh = μ.readN o.val 32 := by
+            have hl := congrArg List.length hoh
+            simp only [bytes, List.length_map, Spec.Pvm.length_readN] at hl
+            rw [← hoh]
+            unfold octets32
+            rw [hhh]
+            simp only [bytes, alloc.vec.Vec.deref, List.map_take]
+            simp only [Slice.from_val]
+            exact List.take_of_length_le (by simp only [List.length_map]; omega)
+          step with upgrade_checked_spec c.x d1 hh g mg hc.1 h64 as ⟨rr, hr1, hr2, hr3⟩
+          rw [hoct, hd1v] at hr1 hr2
+          obtain ⟨r1, x'⟩ := rr
+          simp only at hr1 hr2 hr3 ⊢
+          step as ⟨regs1, hregs1⟩
+          simp only [WP.spec_ok, AgreesAcc, hostStatusOf, true_and]
+          refine ⟨⟨by rw [hregs1, regsOf_set7, hr1]; rfl, hR, ?_⟩, ⟨hr3, hc.2⟩⟩
+          simp only [ctxOf] at hr2 ⊢
+          rw [hr2]
+      · simp at hoh
+
 end Refines.JamAccumulate
