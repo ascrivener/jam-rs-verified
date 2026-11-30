@@ -924,6 +924,471 @@ def keccak.Keccak.Insts.Jam_hashKeccak256 : Keccak256 keccak.Keccak := {
   keccak256 := keccak.Keccak.Insts.Jam_hashKeccak256.keccak256
 }
 
+/-- [jam_hash::sha512::K]
+    Source: 'crates/jam-hash/src/sha512.rs', lines 11:0-32:2 -/
+@[global_simps, irreducible]
+def sha512.K : Array Std.U64 80#usize :=
+  Array.make 80#usize [
+    4794697086780616226#u64, 8158064640168781261#u64, 13096744586834688815#u64,
+    16840607885511220156#u64, 4131703408338449720#u64, 6480981068601479193#u64,
+    10538285296894168987#u64, 12329834152419229976#u64,
+    15566598209576043074#u64, 1334009975649890238#u64, 2608012711638119052#u64,
+    6128411473006802146#u64, 8268148722764581231#u64, 9286055187155687089#u64,
+    11230858885718282805#u64, 13951009754708518548#u64,
+    16472876342353939154#u64, 17275323862435702243#u64,
+    1135362057144423861#u64, 2597628984639134821#u64, 3308224258029322869#u64,
+    5365058923640841347#u64, 6679025012923562964#u64, 8573033837759648693#u64,
+    10970295158949994411#u64, 12119686244451234320#u64,
+    12683024718118986047#u64, 13788192230050041572#u64,
+    14330467153632333762#u64, 15395433587784984357#u64, 489312712824947311#u64,
+    1452737877330783856#u64, 2861767655752347644#u64, 3322285676063803686#u64,
+    5560940570517711597#u64, 5996557281743188959#u64, 7280758554555802590#u64,
+    8532644243296465576#u64, 9350256976987008742#u64, 10552545826968843579#u64,
+    11727347734174303076#u64, 12113106623233404929#u64,
+    14000437183269869457#u64, 14369950271660146224#u64,
+    15101387698204529176#u64, 15463397548674623760#u64,
+    17586052441742319658#u64, 1182934255886127544#u64, 1847814050463011016#u64,
+    2177327727835720531#u64, 2830643537854262169#u64, 3796741975233480872#u64,
+    4115178125766777443#u64, 5681478168544905931#u64, 6601373596472566643#u64,
+    7507060721942968483#u64, 8399075790359081724#u64, 8693463985226723168#u64,
+    9568029438360202098#u64, 10144078919501101548#u64,
+    10430055236837252648#u64, 11840083180663258601#u64,
+    13761210420658862357#u64, 14299343276471374635#u64,
+    14566680578165727644#u64, 15097957966210449927#u64,
+    16922976911328602910#u64, 17689382322260857208#u64, 500013540394364858#u64,
+    748580250866718886#u64, 1242879168328830382#u64, 1977374033974150939#u64,
+    2944078676154940804#u64, 3659926193048069267#u64, 4368137639120453308#u64,
+    4836135668995329356#u64, 5532061633213252278#u64, 6448918945643986474#u64,
+    6902733635092675308#u64, 7801388544844847127#u64
+    ]
+
+/-- [jam_hash::sha512::H0]
+    Source: 'crates/jam-hash/src/sha512.rs', lines 35:0-44:2 -/
+@[global_simps, irreducible]
+def sha512.H0 : Array Std.U64 8#usize :=
+  Array.make 8#usize [
+    7640891576956012808#u64, 13503953896175478587#u64, 4354685564936845355#u64,
+    11912009170470909681#u64, 5840696475078001361#u64,
+    11170449401992604703#u64, 2270897969802886507#u64, 6620516959819538809#u64
+    ]
+
+/-- [jam_hash::sha512::rotr]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 47:0-49:1 -/
+def sha512.rotr (x : Std.U64) (n : Std.U32) : Result Std.U64 := do
+  let i ← x >>> n
+  let i1 ← 64#u32 - n
+  let i2 ← x <<< i1
+  ok (i ||| i2)
+
+/-- [jam_hash::sha512::word]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 53:0-63:1 -/
+def sha512.word
+  (m : Array Std.U8 128#usize) (t : Std.Usize) : Result Std.U64 := do
+  let o ← 8#usize * t
+  let i ← Array.index_usize m o
+  let x ← lift (UScalar.cast .U64 i)
+  let i1 ← x <<< 8#i32
+  let i2 ← o + 1#usize
+  let i3 ← Array.index_usize m i2
+  let i4 ← lift (UScalar.cast .U64 i3)
+  let x1 ← lift (i1 ||| i4)
+  let i5 ← x1 <<< 8#i32
+  let i6 ← o + 2#usize
+  let i7 ← Array.index_usize m i6
+  let i8 ← lift (UScalar.cast .U64 i7)
+  let x2 ← lift (i5 ||| i8)
+  let i9 ← x2 <<< 8#i32
+  let i10 ← o + 3#usize
+  let i11 ← Array.index_usize m i10
+  let i12 ← lift (UScalar.cast .U64 i11)
+  let x3 ← lift (i9 ||| i12)
+  let i13 ← x3 <<< 8#i32
+  let i14 ← o + 4#usize
+  let i15 ← Array.index_usize m i14
+  let i16 ← lift (UScalar.cast .U64 i15)
+  let x4 ← lift (i13 ||| i16)
+  let i17 ← x4 <<< 8#i32
+  let i18 ← o + 5#usize
+  let i19 ← Array.index_usize m i18
+  let i20 ← lift (UScalar.cast .U64 i19)
+  let x5 ← lift (i17 ||| i20)
+  let i21 ← x5 <<< 8#i32
+  let i22 ← o + 6#usize
+  let i23 ← Array.index_usize m i22
+  let i24 ← lift (UScalar.cast .U64 i23)
+  let x6 ← lift (i21 ||| i24)
+  let i25 ← x6 <<< 8#i32
+  let i26 ← o + 7#usize
+  let i27 ← Array.index_usize m i26
+  let i28 ← lift (UScalar.cast .U64 i27)
+  ok (i25 ||| i28)
+
+/-- [jam_hash::sha512::schedule]: loop 0:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 69:4-72:5 -/
+@[rust_loop]
+def sha512.schedule_loop0
+  (m : Array Std.U8 128#usize) (w : Array Std.U64 80#usize) (t : Std.Usize) :
+  Result ((Array Std.U64 80#usize) × Std.Usize)
+  := do
+  if t < 16#usize
+  then
+    let i ← sha512.word m t
+    let a ← Array.update w t i
+    let t1 ← t + 1#usize
+    sha512.schedule_loop0 m a t1
+  else ok (w, t)
+partial_fixpoint
+
+/-- [jam_hash::sha512::schedule]: loop 1:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 73:4-81:5 -/
+@[rust_loop]
+def sha512.schedule_loop1
+  (w : Array Std.U64 80#usize) (t : Std.Usize) :
+  Result (Array Std.U64 80#usize)
+  := do
+  if t < 80#usize
+  then
+    let i ← t - 15#usize
+    let i1 ← Array.index_usize w i
+    let i2 ← sha512.rotr i1 1#u32
+    let i3 ← Array.index_usize w i
+    let i4 ← sha512.rotr i3 8#u32
+    let i5 ← lift (i2 ^^^ i4)
+    let i6 ← Array.index_usize w i
+    let i7 ← i6 >>> 7#i32
+    let s0 ← lift (i5 ^^^ i7)
+    let i8 ← t - 2#usize
+    let i9 ← Array.index_usize w i8
+    let i10 ← sha512.rotr i9 19#u32
+    let i11 ← Array.index_usize w i8
+    let i12 ← sha512.rotr i11 61#u32
+    let i13 ← lift (i10 ^^^ i12)
+    let i14 ← Array.index_usize w i8
+    let i15 ← i14 >>> 6#i32
+    let s1 ← lift (i13 ^^^ i15)
+    let i16 ← t - 16#usize
+    let i17 ← Array.index_usize w i16
+    let i18 ← lift (core.num.U64.wrapping_add i17 s0)
+    let i19 ← t - 7#usize
+    let i20 ← Array.index_usize w i19
+    let i21 ← lift (core.num.U64.wrapping_add i18 i20)
+    let i22 ← lift (core.num.U64.wrapping_add i21 s1)
+    let a ← Array.update w t i22
+    let t1 ← t + 1#usize
+    sha512.schedule_loop1 a t1
+  else ok w
+partial_fixpoint
+
+/-- [jam_hash::sha512::schedule]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 66:0-83:1 -/
+def sha512.schedule
+  (m : Array Std.U8 128#usize) : Result (Array Std.U64 80#usize) := do
+  let w := Array.repeat 80#usize 0#u64
+  let (w1, t) ← sha512.schedule_loop0 m w 0#usize
+  sha512.schedule_loop1 w1 t
+
+/-- [jam_hash::sha512::round]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 87:0-101:1 -/
+def sha512.round
+  (s : Array Std.U64 8#usize) (k : Std.U64) (w : Std.U64) :
+  Result (Array Std.U64 8#usize)
+  := do
+  let a ← Array.index_usize s 0#usize
+  let e ← Array.index_usize s 4#usize
+  let i ← sha512.rotr e 14#u32
+  let i1 ← sha512.rotr e 18#u32
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← sha512.rotr e 41#u32
+  let big_s1 ← lift (i2 ^^^ i3)
+  let i4 ← Array.index_usize s 5#usize
+  let i5 ← lift (e &&& i4)
+  let i6 ← lift (~~~ e)
+  let i7 ← Array.index_usize s 6#usize
+  let i8 ← lift (i6 &&& i7)
+  let ch ← lift (i5 ^^^ i8)
+  let i9 ← Array.index_usize s 7#usize
+  let i10 ← lift (core.num.U64.wrapping_add i9 big_s1)
+  let i11 ← lift (core.num.U64.wrapping_add i10 ch)
+  let i12 ← lift (core.num.U64.wrapping_add i11 k)
+  let t1 ← lift (core.num.U64.wrapping_add i12 w)
+  let i13 ← sha512.rotr a 28#u32
+  let i14 ← sha512.rotr a 34#u32
+  let i15 ← lift (i13 ^^^ i14)
+  let i16 ← sha512.rotr a 39#u32
+  let big_s0 ← lift (i15 ^^^ i16)
+  let i17 ← Array.index_usize s 1#usize
+  let i18 ← lift (a &&& i17)
+  let i19 ← Array.index_usize s 2#usize
+  let i20 ← lift (a &&& i19)
+  let i21 ← lift (i18 ^^^ i20)
+  let i22 ← lift (i17 &&& i19)
+  let maj ← lift (i21 ^^^ i22)
+  let t2 ← lift (core.num.U64.wrapping_add big_s0 maj)
+  let i23 ← lift (core.num.U64.wrapping_add t1 t2)
+  let i24 ← Array.index_usize s 3#usize
+  let i25 ← lift (core.num.U64.wrapping_add i24 t1)
+  ok (Array.make 8#usize [ i23, a, i17, i19, i25, e, i4, i7 ])
+
+/-- [jam_hash::sha512::compress]: loop 0:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 108:4-111:5 -/
+@[rust_loop]
+def sha512.compress_loop
+  (w : Array Std.U64 80#usize) (s : Array Std.U64 8#usize) (t : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  if t < 80#usize
+  then
+    let i ← Array.index_usize sha512.K t
+    let i1 ← Array.index_usize w t
+    let s1 ← sha512.round s i i1
+    let t1 ← t + 1#usize
+    sha512.compress_loop w s1 t1
+  else ok s
+partial_fixpoint
+
+/-- [jam_hash::sha512::compress]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 104:0-122:1 -/
+def sha512.compress
+  (h : Array Std.U64 8#usize) (m : Array Std.U8 128#usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  let w ← sha512.schedule m
+  let s ← sha512.compress_loop w h 0#usize
+  let i ← Array.index_usize h 0#usize
+  let i1 ← Array.index_usize s 0#usize
+  let i2 ← lift (core.num.U64.wrapping_add i i1)
+  let i3 ← Array.index_usize h 1#usize
+  let i4 ← Array.index_usize s 1#usize
+  let i5 ← lift (core.num.U64.wrapping_add i3 i4)
+  let i6 ← Array.index_usize h 2#usize
+  let i7 ← Array.index_usize s 2#usize
+  let i8 ← lift (core.num.U64.wrapping_add i6 i7)
+  let i9 ← Array.index_usize h 3#usize
+  let i10 ← Array.index_usize s 3#usize
+  let i11 ← lift (core.num.U64.wrapping_add i9 i10)
+  let i12 ← Array.index_usize h 4#usize
+  let i13 ← Array.index_usize s 4#usize
+  let i14 ← lift (core.num.U64.wrapping_add i12 i13)
+  let i15 ← Array.index_usize h 5#usize
+  let i16 ← Array.index_usize s 5#usize
+  let i17 ← lift (core.num.U64.wrapping_add i15 i16)
+  let i18 ← Array.index_usize h 6#usize
+  let i19 ← Array.index_usize s 6#usize
+  let i20 ← lift (core.num.U64.wrapping_add i18 i19)
+  let i21 ← Array.index_usize h 7#usize
+  let i22 ← Array.index_usize s 7#usize
+  let i23 ← lift (core.num.U64.wrapping_add i21 i22)
+  ok (Array.make 8#usize [ i2, i5, i8, i11, i14, i17, i20, i23 ])
+
+/-- [jam_hash::sha512::full_block]: loop 0:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 128:4-131:5 -/
+@[rust_loop]
+def sha512.full_block_loop
+  (msg : Slice Std.U8) (lo : Std.Usize) (b : Array Std.U8 128#usize)
+  (j : Std.Usize) :
+  Result (Array Std.U8 128#usize)
+  := do
+  if j < 128#usize
+  then
+    let i ← lo + j
+    let i1 ← Slice.index_usize msg i
+    let a ← Array.update b j i1
+    let j1 ← j + 1#usize
+    sha512.full_block_loop msg lo a j1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::sha512::full_block]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 125:0-133:1 -/
+def sha512.full_block
+  (msg : Slice Std.U8) (lo : Std.Usize) : Result (Array Std.U8 128#usize) := do
+  let b := Array.repeat 128#usize 0#u8
+  sha512.full_block_loop msg lo b 0#usize
+
+/-- [jam_hash::sha512::tail]: loop 0:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 142:4-145:5 -/
+@[rust_loop]
+def sha512.tail_loop0
+  (msg : Slice Std.U8) (lo : Std.Usize) (b : Array Std.U8 256#usize)
+  (rest : Std.Usize) (j : Std.Usize) :
+  Result (Array Std.U8 256#usize)
+  := do
+  if j < rest
+  then
+    let i ← lo + j
+    let i1 ← Slice.index_usize msg i
+    let a ← Array.update b j i1
+    let j1 ← j + 1#usize
+    sha512.tail_loop0 msg lo a rest j1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::sha512::tail]: loop 1:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 154:4-158:5 -/
+@[rust_loop]
+def sha512.tail_loop1
+  (b : Array Std.U8 256#usize) («end» : Std.Usize) (hi : Std.U64)
+  (lo_bits : Std.U64) (k : Std.Usize) :
+  Result (Array Std.U8 256#usize)
+  := do
+  if k < 8#usize
+  then
+    let i ← 7#usize - k
+    let i1 ← 8#usize * i
+    let i2 ← hi >>> i1
+    let i3 ← «end» - 16#usize
+    let i4 ← i3 + k
+    let i5 ← lift (UScalar.cast .U8 i2)
+    let b1 ← Array.update b i4 i5
+    let i6 ← 8#usize * i
+    let i7 ← lo_bits >>> i6
+    let i8 ← «end» - 8#usize
+    let i9 ← i8 + k
+    let i10 ← lift (UScalar.cast .U8 i7)
+    let a ← Array.update b1 i9 i10
+    let k1 ← k + 1#usize
+    sha512.tail_loop1 a «end» hi lo_bits k1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::sha512::tail]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 138:0-160:1 -/
+def sha512.tail
+  (msg : Slice Std.U8) (lo : Std.Usize) :
+  Result ((Array Std.U8 256#usize) × Std.Usize)
+  := do
+  let b := Array.repeat 256#usize 0#u8
+  let i := Slice.len msg
+  let rest ← i - lo
+  let b1 ← sha512.tail_loop0 msg lo b rest 0#usize
+  let a ← Array.update b1 rest 128#u8
+  let i1 ← rest + 17#usize
+  let blocks ← if i1 <= 128#usize
+                 then ok 1#usize
+                 else ok 2#usize
+  let «end» ← 128#usize * blocks
+  let i2 := Slice.len msg
+  let len ← lift (UScalar.cast .U64 i2)
+  let hi ← len >>> 61#i32
+  let lo_bits ← len <<< 3#i32
+  let b2 ← sha512.tail_loop1 a «end» hi lo_bits 0#usize
+  ok (b2, blocks)
+
+/-- [jam_hash::sha512::tail_block]: loop 0:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 166:4-169:5 -/
+@[rust_loop]
+def sha512.tail_block_loop
+  (b : Array Std.U8 256#usize) (i : Std.Usize) (c : Array Std.U8 128#usize)
+  (j : Std.Usize) :
+  Result (Array Std.U8 128#usize)
+  := do
+  if j < 128#usize
+  then
+    let i1 ← 128#usize * i
+    let i2 ← i1 + j
+    let i3 ← Array.index_usize b i2
+    let a ← Array.update c j i3
+    let j1 ← j + 1#usize
+    sha512.tail_block_loop b i a j1
+  else ok c
+partial_fixpoint
+
+/-- [jam_hash::sha512::tail_block]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 163:0-171:1 -/
+def sha512.tail_block
+  (b : Array Std.U8 256#usize) (i : Std.Usize) :
+  Result (Array Std.U8 128#usize)
+  := do
+  let c := Array.repeat 128#usize 0#u8
+  sha512.tail_block_loop b i c 0#usize
+
+/-- [jam_hash::sha512::sha512]: loop 0:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 180:4-184:5
+    Visibility: public -/
+@[rust_loop]
+def sha512.sha512_loop0
+  (msg : Slice Std.U8) (full : Std.Usize) (h : Array Std.U64 8#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  if i < full
+  then
+    let i1 ← 128#usize * i
+    let b ← sha512.full_block msg i1
+    let h1 ← sha512.compress h b
+    let i2 ← i + 1#usize
+    sha512.sha512_loop0 msg full h1 i2
+  else ok h
+partial_fixpoint
+
+/-- [jam_hash::sha512::sha512]: loop 1:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 187:4-191:5
+    Visibility: public -/
+@[rust_loop]
+def sha512.sha512_loop1
+  (h : Array Std.U64 8#usize) (t : Array Std.U8 256#usize) (blocks : Std.Usize)
+  (i : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  if i < blocks
+  then
+    let c ← sha512.tail_block t i
+    let h1 ← sha512.compress h c
+    let i1 ← i + 1#usize
+    sha512.sha512_loop1 h1 t blocks i1
+  else ok h
+partial_fixpoint
+
+/-- [jam_hash::sha512::sha512]: loop 2:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 194:4-197:5
+    Visibility: public -/
+@[rust_loop]
+def sha512.sha512_loop2
+  (h : Array Std.U64 8#usize) (out : Array Std.U8 64#usize) (k : Std.Usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  if k < 64#usize
+  then
+    let i ← k / 8#usize
+    let i1 ← Array.index_usize h i
+    let i2 ← k % 8#usize
+    let i3 ← 7#usize - i2
+    let i4 ← 8#usize * i3
+    let i5 ← i1 >>> i4
+    let i6 ← lift (UScalar.cast .U8 i5)
+    let a ← Array.update out k i6
+    let k1 ← k + 1#usize
+    sha512.sha512_loop2 h a k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_hash::sha512::sha512]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 176:0-199:1
+    Visibility: public -/
+def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
+  let i := Slice.len msg
+  let full ← i / 128#usize
+  let h ← sha512.sha512_loop0 msg full sha512.H0 0#usize
+  let i1 ← 128#usize * full
+  let (t, blocks) ← sha512.tail msg i1
+  let h1 ← sha512.sha512_loop1 h t blocks 0#usize
+  let out := Array.repeat 64#usize 0#u8
+  sha512.sha512_loop2 h1 out 0#usize
+
+/-- [jam_hash::sha512::{impl jam_hash::Sha512 for jam_hash::sha512::Sha512Impl}::sha512]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 205:4-207:5
+    Visibility: public -/
+def sha512.Sha512Impl.Insts.Jam_hashSha512.sha512
+  (m : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
+  sha512.sha512 m
+
+/-- Trait implementation: [jam_hash::sha512::{impl jam_hash::Sha512 for jam_hash::sha512::Sha512Impl}]
+    Source: 'crates/jam-hash/src/sha512.rs', lines 204:0-208:1 -/
+@[reducible]
+def sha512.Sha512Impl.Insts.Jam_hashSha512 : Sha512 sha512.Sha512Impl := {
+  sha512 := sha512.Sha512Impl.Insts.Jam_hashSha512.sha512
+}
+
 /-- [jam_hash::shake::RATE]
     Source: 'crates/jam-hash/src/shake.rs', lines 8:0-8:24 -/
 @[global_simps, irreducible] def shake.RATE : Std.Usize := 168#usize

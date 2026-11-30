@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamCryptoField.Types
+public import Generated.JamHash.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
