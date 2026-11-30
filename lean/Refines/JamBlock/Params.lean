@@ -27,7 +27,7 @@ structure ParamsOK (p : JAM.Params) : Prop where
       (`Refines.JamStatistics.serviceStats_fits`'s `hlim`). -/
   serviceLim : p.coreCount * (p.packageRefGas + p.maxPackageImports + p.maxPackageExports +
     p.maxPackageXts + p.maxInputSize + p.maxPackageItems) < 2 ^ 64
-  /-- $\mathsf{C} < 2^{16}$: core indices are `u16` (π′_C's fit, `Refines.JamStatisticsFits.coreStats_fits_bridged`'s
+  /-- $\mathsf{C} < 2^{16}$: core indices are `u16` (π′_C's fit, `Refines.JamStatistics.coreStats_fits_bridged`'s
       `hC`); it also gives `ParamsOK.validators` (3C < 2^32). -/
   coreBound : p.coreCount < 2 ^ 16
   /-- $2 \le \mathsf{C}$: 𝕍 = {3c | c ∈ ℕ_{2…C+1}} (GP eq. valcount; jam-lean `validKeyCount`) is
