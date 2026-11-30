@@ -1,6 +1,6 @@
 # Handoff: hash / header / block child (session_01FAPLsdjJKCH76bTWHrVZtu)
 
-Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant to be merged.
+Updated 2026-11-30 23:45 UTC. This branch holds the note only. It is not meant to be merged.
 
 ## State
 - Merged: #167, #126 (jam-trie → jam_hash), #136 (codec header), #139 (SHA-512 trait), #140 (SHAKE128).
@@ -69,3 +69,16 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
   #182 sample difftest passed (350/0). **Decoder statement sent to the parent** (T1 header exact; T2/T3 extrinsic/block with `.filter CoresFit`
   because WorkReport.core is u16 while jam-lean decodes `nat`; header hfit fully derived; extrinsic hfit residue `9·n ≤ Usize.max`). Waiting
   for answers on core (a: keep u16 + filter, recommended / b: widen to u64), the residue, and the PR split (header first, then extrinsic/block).
+- 2026-11-30 23:45: **Decoder statement approved** (parent): core option (a) (keep u16, T2/T3 `.filter CoresFit`, plus companion
+  `extrinsic_decode_rejects_wide`, a README divergence row with C ≤ 2^16, nothing in ParamsOK, flagged open in the PR, no upstream entry);
+  the 9·n residue as a physical-capacity row "the encoded block is at most Usize.max / 9 octets", with the derivation in the docstring;
+  two PRs in the codec lane after #182 (PR1 header: T1 + hfit; PR2 extrinsic/block: T2, T3, extrinsic hfit). Both list encode-then-decode
+  completeness under "does not prove".
+  **PR1 ready locally** (claude/codec-header-decode, worktree /home/user/jrv-dec, uncommitted): Rust `*_at` decoders + `decode_header`, 29 tests;
+  lean/Spec/Decode.lean (at?_* lemmas, EncLen, encLen_header); lean/Refines/JamCodec/Decode.lean (T1 decode_header_spec, header_at_spec,
+  decode_header_tiny, decode_header_encode_length, decode_header_hfit); difftest tag decode_header; README rows + docs. Full build,
+  AxiomCheck and the difftest sample are running. Open the PR after #182 merges (re-run extract against main first).
+  #138 re-merged main (9c03311; guarantees_blake2b needed #174's `()` anchor context); CI running. #187 is all green (510,335 cases,
+  11 min); merge after comparing with main's interpreted count. **Finding sent to the parent:** jam-difftest's Lcg low bits cycle
+  (`next() % 2` alternates), so `header` cases never have an epoch mark; 108 call sites. Recommended fix (a): mix the high bits in
+  `next()`, in its own PR after #187. Waiting for the decision.
