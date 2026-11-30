@@ -34,3 +34,6 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 - 2026-11-30 18:10: #170's cold run is green (lean job 64 min: lake build 14 min, interpreted difftest 49 min); the cache
   saved 214 MB. The no-op probe 4e09212 was pushed; the one-file probe comes next, then a revert. #117 merged; Extrinsic
   still waits on #123 and #129. Proposed to the parent: compile DiffTest as a lean_exe (waiting for an OK).
+- 2026-11-30 18:50: Adam approved the path-skip PR directly. claude/ci-path-skip @ 32b53bc is pushed. Open the PR after #170 merges
+  (rebase onto main), merge on green. The difftest-exe work is in /home/user/jrv-dt (uncommitted; Task-parallel exe plus ci.yml/README).
+  #138's merge is committed as db915fc on claude/hash-blake2b-sweep-accwrite; the Lean build is running.
