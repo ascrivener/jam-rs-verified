@@ -24,3 +24,4 @@ import Refines.JamStatistics
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
 import Refines.JamHash
+import Spec.JamAccumulate.Dispatch
