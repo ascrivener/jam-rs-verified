@@ -149,6 +149,9 @@ fn main() -> io::Result<()> {
     reports::cases(&mut w, &mut rng, n)?;
     accumulate::cases(&mut w, &mut rng, n)?;
     accumulate::ctx_cases(&mut w, &mut rng, n)?;
+    accumulate::priv_cases(&mut w, &mut rng, n)?;
+    accumulate::acct_cases(&mut w, &mut rng, n)?;
+    accumulate::rest_cases(&mut w, &mut rng, n)?;
     disputes::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
