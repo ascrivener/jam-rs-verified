@@ -15,10 +15,12 @@ use crate::invoke::Invoke;
 use crate::outer::AccOut;
 use jam_account::{Accounts, Hasher, ServiceAccount};
 use jam_codec::{decode_le, encode_nat};
-use jam_collections::SortedSet;
+use jam_collections::{SortedMap, SortedSet};
+use jam_codec::{WorkDigest, WorkReport};
+use crate::queue::clone_result;
 use jam_pvm::mem::Mem;
 use jam_pvm::psi_m::InvOutput;
-use jam_work::{AccumulateInput, DeferredTransfer, Params};
+use jam_work::{AccumulateInput, DeferredTransfer, OperandTuple, Params};
 
 /// $\mathsf{W}_C$, the largest service code (GP v0.8.1 Appendix I.4.4; jam-lean's `Cmaxservicecodesize`).
 const MAX_SERVICE_CODE: usize = 4_000_000;
@@ -297,4 +299,117 @@ pub fn psi_a<I: Invoke<M>, M: Mem, H: Hasher>(
             psi_a_run::<I, M, H>(inv, params, entropy, st, slot, s, g, inputs, m)
         }
     }
+}
+
+/// $a + b$, saturating at $2^{64} - 1$.
+pub fn sat_add(a: u64, b: u64) -> u64 {
+    if a > 18446744073709551615 - b {
+        18446744073709551615
+    } else {
+        a + b
+    }
+}
+
+/// $\mathbf{f}[s]$, or 0 when $s$ has no free gas.
+pub fn free_gas(f: &SortedMap<u32, u64>, s: u32) -> u64 {
+    match f.get(&s) {
+        Some(x) => *x,
+        None => 0,
+    }
+}
+
+/// The operand tuple of digest `d` of report `w` (GP v0.8.1 eq. `accone`).
+pub fn operand_of(w: &WorkReport, d: &WorkDigest) -> AccumulateInput {
+    AccumulateInput::Operand(OperandTuple {
+        package_hash: w.spec.package_hash,
+        segment_root: w.spec.segment_root,
+        authorizer: w.authorizer_hash,
+        payload_hash: d.payload_hash,
+        gas_limit: d.gas_limit,
+        auth_trace: copy_bytes(&w.auth_trace),
+        result: clone_result(&d.result),
+    })
+}
+
+/// Δ₁'s inputs for service `s`: the transfers to `s` in order, then the operand tuples of the
+/// digests for `s`, report by report.
+pub fn acc_inputs(t: &[DeferredTransfer], r: &[WorkReport], s: u32) -> Vec<AccumulateInput> {
+    let mut v: Vec<AccumulateInput> = Vec::new();
+    let mut k: usize = 0;
+    while k < t.len() {
+        if t[k].dest == s {
+            v.push(AccumulateInput::Transfer(t[k].clone()));
+        }
+        k += 1;
+    }
+    let mut i: usize = 0;
+    while i < r.len() {
+        v = report_inputs(&r[i], s, v);
+        i += 1;
+    }
+    v
+}
+
+/// `v` with the operand tuples of report `w`'s digests for service `s` appended.
+pub fn report_inputs(w: &WorkReport, s: u32, v: Vec<AccumulateInput>) -> Vec<AccumulateInput> {
+    let mut v = v;
+    let mut j: usize = 0;
+    while j < w.digests.len() {
+        if w.digests[j].service == s {
+            v.push(operand_of(w, &w.digests[j]));
+        }
+        j += 1;
+    }
+    v
+}
+
+/// `g` plus the gas limits of report `w`'s digests for service `s`, saturating.
+pub fn report_gas(w: &WorkReport, s: u32, g: u64) -> u64 {
+    let mut g = g;
+    let mut j: usize = 0;
+    while j < w.digests.len() {
+        if w.digests[j].service == s {
+            g = sat_add(g, w.digests[j].gas_limit);
+        }
+        j += 1;
+    }
+    g
+}
+
+/// Δ₁'s gas for service `s`, $\min(\mathbf{f}[s] + \sum \mathbf{t}_g + \sum \mathbf{d}_g, 2^{64} - 1)$.
+pub fn acc_gas(t: &[DeferredTransfer], r: &[WorkReport], f: &SortedMap<u32, u64>, s: u32) -> u64 {
+    let mut g = free_gas(f, s);
+    let mut k: usize = 0;
+    while k < t.len() {
+        if t[k].dest == s {
+            g = sat_add(g, t[k].gas);
+        }
+        k += 1;
+    }
+    let mut i: usize = 0;
+    while i < r.len() {
+        g = report_gas(&r[i], s, g);
+        i += 1;
+    }
+    g
+}
+
+/// $\Delta_1(\mathbf{e}, \mathbf{t}, \mathbf{r}, \mathbf{f}, s)$ (GP v0.8.1 eq. `accone`): $\Psi_A$ of `s`
+/// with its transfers and operands as inputs and their gas plus its free gas.
+///
+/// Refines `JAM.accOne params entropy slot e t r f s`.
+pub fn acc_one<I: Invoke<M>, M: Mem, H: Hasher>(
+    inv: &mut I,
+    params: &Params,
+    entropy: &[u8; 32],
+    slot: u32,
+    e: &PartialState,
+    t: &[DeferredTransfer],
+    r: &[WorkReport],
+    f: &SortedMap<u32, u64>,
+    s: u32,
+) -> AccOut {
+    let inputs = acc_inputs(t, r, s);
+    let g = acc_gas(t, r, f, s);
+    psi_a::<I, M, H>(inv, params, entropy, e, slot, s, g, inputs)
 }
