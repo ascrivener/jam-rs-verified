@@ -359,6 +359,40 @@ fn refine_load_too_high() {
     assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
 }
 
+/// Each of the other four `RefineLoadTooHigh` sites, alone (STF audit m1).
+#[test]
+fn refine_load_too_high_imports() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].import_count = 11;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+#[test]
+fn refine_load_too_high_exports() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].export_count = 11;
+    g.report.spec.segment_count = 11;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+#[test]
+fn refine_load_too_high_extrinsic_count() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].extrinsic_count = 11;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+#[test]
+fn refine_load_too_high_input_size() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].extrinsic_size = 100_001;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
 #[test]
 fn bad_exports_count() {
     let i = input(6);
