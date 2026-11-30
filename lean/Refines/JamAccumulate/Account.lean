@@ -665,4 +665,150 @@ theorem check_id_loop_spec (d : jam_collections.SortedMap U32 jam_account.Servic
 termination_by k.val
 decreasing_by scalar_tac
 
+@[step] theorem CASH_spec : host.general.CASH ⦃ r => r.val = JAM.Result.CASH ⦄ := by
+  unfold host.general.CASH
+  step* <;> simp_all [core.num.U64.MAX, U64.rMax, U64.numBits, Spec.Acc.CASH_eq, U64.max]
+
+theorem mode_from_bal_spec (mode : U64) :
+    host.accumulate.mode_from_bal mode ⦃ b => b = decide (mode.val = 0 ∨ mode.val = 2) ⦄ := by
+  unfold host.accumulate.mode_from_bal
+  split
+  · rename_i h; simp [h]
+  · rename_i h
+    have h0 : mode.val ≠ 0 := fun e => h (UScalar.eq_of_val_eq (by simpa using e))
+    by_cases h2 : mode = 2#u64
+    · simp [h2]
+    · have : mode.val ≠ 2 := fun e => h2 (UScalar.eq_of_val_eq (by simpa using e))
+      simp [h2, h0, this]
+
+theorem mode_to_bal_spec (mode : U64) :
+    host.accumulate.mode_to_bal mode ⦃ b => b = decide (mode.val = 0 ∨ mode.val = 1) ⦄ := by
+  unfold host.accumulate.mode_to_bal
+  split
+  · rename_i h; simp [h]
+  · rename_i h
+    have h0 : mode.val ≠ 0 := fun e => h (UScalar.eq_of_val_eq (by simpa using e))
+    by_cases h1 : mode = 1#u64
+    · simp [h1]
+    · have : mode.val ≠ 1 := fun e => h1 (UScalar.eq_of_val_eq (by simpa using e))
+      simp [h1, h0, this]
+
+theorem self_created_spec (x : ctx.Implications) (hx : ImplInv x) :
+    host.accumulate.self_created x ⦃ r => r.val = (implicationsOf x).self.created ⦄ := by
+  unfold host.accumulate.self_created
+  step with accounts_get_spec x x.id hx as ⟨o, ho⟩
+  have hs : (implicationsOf x).self = ((implicationsOf x).state.accounts.get? x.id.val).getD default := by
+    rw [Spec.Acc.self_eq, Std.ExtTreeMap.getD_eq_getD_getElem?, Std.ExtTreeMap.get?_eq_getElem?]; rfl
+  rw [hs, ← ho]
+  cases o with
+  | none => simp [Spec.Acc.default_account_eq]
+  | some a => simp [accountOf]
+
+theorem new_allowed_spec (x : ctx.Implications) (s : U32) (fb : Bool) (hx : ImplInv x) :
+    host.accumulate.new_allowed x s fb ⦃ b =>
+      b = (if fb then JAM.AccHost.mayModify (implicationsOf x) s.val
+           else (implicationsOf x).id == JAM.effectiveSupervisor (implicationsOf x).state.accounts s.val) ⦄ := by
+  unfold host.accumulate.new_allowed
+  cases fb with
+  | true => simp only [↓reduceIte]; exact may_modify_spec x s hx
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    step with Refines.JamAccount.effective_supervisor_spec x.state.accounts s hx.1.1.1 as ⟨es, hes⟩
+    have hacc : (implicationsOf x).state.accounts = accountsOf x.state.accounts := rfl
+    have hid : (implicationsOf x).id = x.id.val := rfl
+    rw [hacc, hid, ← hes]
+    by_cases h : x.id = es
+    · simp [h]
+    · have : x.id.val ≠ es.val := fun e => h (UScalar.eq_of_val_eq e)
+      simp [h, this]
+
+theorem new_refused_spec (x : ctx.Implications) (s : U32) (mode f : U64) (hx : ImplInv x) :
+    host.accumulate.new_refused x s mode f ⦃ b =>
+      b = (decide (mode.val > 3) ||
+        !(if mode.val = 0 ∨ mode.val = 2 then JAM.AccHost.mayModify (implicationsOf x) s.val
+          else (implicationsOf x).id == JAM.effectiveSupervisor (implicationsOf x).state.accounts s.val) ||
+        (decide (f.val ≠ 0) && decide ((implicationsOf x).id ≠ (implicationsOf x).state.manager))) ⦄ := by
+  unfold host.accumulate.new_refused
+  split
+  · rename_i h
+    have : mode.val > 3 := by scalar_tac
+    simp [this]
+  · rename_i h
+    have h3 : ¬ mode.val > 3 := by scalar_tac
+    step with mode_from_bal_spec mode as ⟨b, hb⟩
+    step with new_allowed_spec x s b hx as ⟨b1, hb1⟩
+    have hite : (if b = true then JAM.AccHost.mayModify (implicationsOf x) s.val
+        else (implicationsOf x).id == JAM.effectiveSupervisor (implicationsOf x).state.accounts s.val) =
+        (if mode.val = 0 ∨ mode.val = 2 then JAM.AccHost.mayModify (implicationsOf x) s.val
+        else (implicationsOf x).id == JAM.effectiveSupervisor (implicationsOf x).state.accounts s.val) := by
+      rw [hb]; by_cases hm : mode.val = 0 ∨ mode.val = 2 <;> simp [hm]
+    rw [hite] at hb1
+    rw [← hb1]
+    simp only [h3, decide_false, Bool.false_or]
+    split
+    · rename_i hbt
+      simp only [hbt, Bool.not_true, Bool.false_or]
+      split
+      · rename_i hf; simp [hf]
+      · rename_i hf
+        have hf' : f.val ≠ 0 := fun e => hf (UScalar.eq_of_val_eq (by simpa using e))
+        have hid : (implicationsOf x).id = x.id.val := rfl
+        have hman : (implicationsOf x).state.manager = x.state.manager.val := rfl
+        rw [hid, hman]
+        by_cases hm : x.id = x.state.manager
+        · simp [hm, hf']
+        · have : x.id.val ≠ x.state.manager.val := fun e => hm (UScalar.eq_of_val_eq e)
+          simp [hm, hf', this]
+    · rename_i hbf
+      have : b1 = false := by simpa using hbf
+      simp [this]
+
+/-- `new`'s payment, as jam-lean's integer arithmetic. -/
+theorem new_pay_spec (sb ssb t : U64) (smin : U128) (fb : Bool) :
+    host.accumulate.new_pay sb ssb smin t fb ⦃ r =>
+      r.map (fun p => ((p.1.val : Int), (p.2.val : Int))) =
+        (let bal : Int := if fb then (sb.val : Int) - t.val else sb.val
+         let sbal : Int := if fb then ssb.val else (ssb.val : Int) - t.val
+         if bal < 0 ∨ sbal < 0 ∨ bal + sbal < smin.val then none else some (bal, sbal)) ⦄ := by
+  unfold host.accumulate.new_pay
+  cases fb with
+  | true =>
+    simp only [↓reduceIte]
+    split
+    · rename_i h
+      have : (sb.val : Int) - t.val < 0 := by have : sb.val < t.val := by scalar_tac
+                                              omega
+      simp [this]
+    · rename_i h
+      have hle : t.val ≤ sb.val := by scalar_tac
+      step*
+      · rename_i hlt
+        have : ((sb.val : Int) - t.val) + ssb.val < smin.val := by
+          simp_all [UScalar.cast_val_eq, UScalarTy.numBits]; scalar_tac
+        simp [this]
+      · rename_i hge
+        have : ¬ ((sb.val : Int) - t.val) + ssb.val < smin.val := by
+          simp_all [UScalar.cast_val_eq, UScalarTy.numBits]; scalar_tac
+        simp only [Option.map_some, this]
+        simp_all
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    split
+    · rename_i h
+      have : (ssb.val : Int) - t.val < 0 := by have : ssb.val < t.val := by scalar_tac
+                                               omega
+      simp [this]
+    · rename_i h
+      have hle : t.val ≤ ssb.val := by scalar_tac
+      step*
+      · rename_i hlt
+        have : (sb.val : Int) + ((ssb.val : Int) - t.val) < smin.val := by
+          simp_all [UScalar.cast_val_eq, UScalarTy.numBits]; scalar_tac
+        simp [this]
+      · rename_i hge
+        have : ¬ (sb.val : Int) + ((ssb.val : Int) - t.val) < smin.val := by
+          simp_all [UScalar.cast_val_eq, UScalarTy.numBits]; scalar_tac
+        simp only [Option.map_some, this]
+        simp_all
+
 end Refines.JamAccumulate
