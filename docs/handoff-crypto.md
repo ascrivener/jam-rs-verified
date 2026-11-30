@@ -1,27 +1,25 @@
 # Handoff: crypto child (ring VRF chain)
 
 Session: https://claude.ai/code/session_01FAPLsawXC5VgqRRuztgyLq (child of the project parent).
-Updated: 2026-11-30 13:50 UTC.
+Updated: 2026-11-30 14:30 UTC.
 
 ## PR chain (merge in order; current merge rule: merge on green on own head, read notifications first)
 - #115 `claude/crypto-bandersnatch`: MERGED.
 - #143 `claude/crypto-oracle`: MERGED.
-- #144 `claude/crypto-ring-root` (BLS12-381 + ring root): head 689ec9e, CI all green, draft.
-  **On HOLD** (parent, 13:00: main red on "lean/Generated is up to date", JamCodec provenance;
-  another child regenerates). On all-clear: merge main in if conflicted, mark ready
-  (`gh api -X POST repos/ascrivener/jam-rs-verified/pulls/144/ccr/ready_for_review`), squash-merge,
-  report, check main CI, retarget #145 to main.
-- #145 `claude/crypto-bls12381` (ring verify), base `claude/crypto-ring-root`. m3 in progress
-  locally (worktree /home/user/pr2, not pushed): jam_hash::{Sha512, Shake128}; Bridge/Shake128.lean
-  keeps only the model instance; new `Refines.JamRing.ring_verify_proved`; Rust test
-  `draft35_vectors_proved_hashes`; README/docs rows. Targeted lake build passes; full build +
-  AxiomCheck pending.
-- `claude/safrole-instances` (pushed, no PR): Vrf/Ring instances, vrf_refines, ring_refines,
-  safrole_real, seal_valid_real (+ _model). TODO after #145's m3: switch to jam_hash traits, add
-  `*_proved` corollaries (sha512_sha512Refines, shake_shake128Refines), then PR after #129 and #145.
+- #144 `claude/crypto-ring-root`: all-clear given 14:07. Main 674a1de merged in, extract clean, head
+  f881407, CI running. Merge on green (read notifications first; mark ready via
+  `gh api -X POST repos/ascrivener/jam-rs-verified/pulls/144/ccr/ready_for_review`; squash), report,
+  check main CI. RULE (parent 14:07): before merging a PR that edits .rs, merge current main and
+  re-run scripts/extract.sh, commit any Generated diff.
+- #145 `claude/crypto-bls12381`: m3 pushed (20db9c5): jam_hash traits, `ring_verify_proved`.
+  Full build + AxiomCheck clean locally. After #144: retarget to main, merge main, extract, merge on green.
+- `claude/safrole-instances` (force-pushed c594f57, rebuilt on #145 + #129 head; no PR): instances
+  via jam_hash traits; vrf/ring_refines, safrole_real, seal_valid_real (+_model), and
+  vrf_refines_proved, ring_refines_proved, safrole_proved, seal_valid_proved. AxiomCheck clean
+  (6673). Open its PR (Claims) after #129 and #145 merge, merging main first.
 
 ## Audit items (crypto)
-m1, m2, m4, m5 done (on #144/#145/#143). m3 = the jam_hash trait unification above.
+m1–m5 all done (m3 on #145 and safrole-instances).
 n1/n2/n4 docstrings went to the Safrole child (#129).
 
 ## Notes
