@@ -34,6 +34,7 @@ mod pvm_exec_mem;
 mod ring;
 mod shuffle;
 mod trie;
+mod work;
 
 use std::fmt::Write as _;
 use std::io::{self, BufWriter, Write};
@@ -129,6 +130,7 @@ fn main() -> io::Result<()> {
     pvm_exec_mem::cases(&mut w, &mut rng, n)?;
     trie::cases(&mut w, &mut rng, n)?;
     collections::cases(&mut w, &mut rng, n)?;
+    work::cases(&mut w, &mut rng, n)?;
     pvm_memory::cases(&mut w, &mut rng, n)?;
     crypto_field::cases(&mut w, &mut rng, n)?;
     bandersnatch::cases(&mut w, &mut rng, n)?;
