@@ -34,6 +34,10 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
 - **H2 (2026-11-29, Rust design).** A first draft of `block_at` tested `lo + j < |msg|`, which
   overflows (panics) for a slice within 128 octets of `usize::MAX`. It now tests `j < |msg| - lo`,
   so `hash256_spec` holds for every slice with no length hypothesis.
+- **H3 (2026-11-29, Rust design).** A first SHA-512 draft built jam-lean's padded message in a
+  `Vec`, which needs `|m| + 145 ≤ usize::MAX`; `Bridge.Sha512Refines` quantifies over every slice, so
+  that draft could not witness it. The Rust now compresses full blocks in place and pads only the
+  tail in a fixed buffer, and `sha512_spec` has no hypothesis.
 | F7 | pvm_invocations.tex:895–900 (`new`, $\mathbf{d}'$); `AccHost.new` | **Observation, not a bug.** $\mathbf{d}'$ overrides both $\mathbf{d}'[i'] = \mathbf{a}$ and $\mathbf{d}'[s]$'s balance (or supervisor balance). If $i' = s$ the two overrides conflict and the paper does not say which wins. jam-lean inserts $\mathbf{a}$ and then overwrites it with $s$'s debited account, so the new account's threshold balance vanishes and the total balance falls. The case is unreachable in $\Psi_A$: on the registrar path $i' = \varphi_8 \notin \mathcal{K}(\mathbf{d})$ (else FULL) while $s \in \mathcal{K}(\mathbf{d})$; otherwise $i' = x_i$, and $x_i$ comes from check() (eq. `newserviceindex`), which returns an id absent from the accounts, both in $I$ and for each later $i^*$ (check() searches $\mathbf{d}$, which already excludes $i'$, so it can return $i'$ again only after wrapping through about $2^{32}$ taken ids). | The Rust mirrors jam-lean exactly. `Spec.Acc.newStep_inv` proves `new` never *increases* the total balance (equality needs the invariant "$x_i \notin \mathcal{K}(\mathbf{d})$", which $\Psi_A$ could later establish). Not filed upstream (Adam's call). |
 
 ## Outer accumulation Ψ_A (found 2026-11-30)
@@ -47,6 +51,19 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
   a sum bound that holds only for an existing account (it comes from `BalanceBound` of the credited
   state), which exposed the order. The Rust now checks the account first, as jam-lean does. No
   disagreement between jam-lean and the paper.
+
+- **R2 (2026-11-30, model/GP observation).** jam-lean keeps an account's storage $\mathbf{s}$ and
+  requests $\mathbf{l}$ in one dictionary keyed by 27 octets of $\mathcal{H}$ (GP §D.1), and carries
+  $a_i = 2|\mathbf{l}| + |\mathbf{s}|$ through `storageWrite`, `requestSet` and `requestErase`. If a
+  storage key and a request key collide and the stored value decodes as a slot list, `forget`
+  (`requestErase`) removes an entry that contributed 1 to $a_i$ while taking 2 from it, so $a_i$ no
+  longer bounds the number of entries (`FootprintInv`). The paper silently assumes no such collision.
+  Every other account operation keeps `entries.size ≤ items` (`Spec.Acc.storageWrite_footprint`,
+  `requestSet_footprint`, `requestErase_footprint` under `entries.size < items`), so the storage-entry
+  cap (`AcctCap` row) assumes `FootprintInv` at every round's state as a trusted crypto row.
+  Final (Adam, 2026-11-30): jam-lean keeps the merged entries map (GP's merklization permits holding
+  only hashes, and a loaded state can't be classified), so the trusted row stays. The GP-level gap is
+  recorded as jam-lean upstream note v0.8.1-A79.
 
 ## Accumulation STF (found 2026-11-30)
 

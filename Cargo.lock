@@ -106,6 +106,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-bandersnatch"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-bench"
 version = "0.0.0"
 dependencies = [
@@ -123,6 +130,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-block"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-hash",
+]
+
+[[package]]
 name = "jam-codec"
 version = "0.0.0"
 dependencies = [
@@ -136,6 +151,9 @@ version = "0.0.0"
 [[package]]
 name = "jam-crypto-field"
 version = "0.0.0"
+dependencies = [
+ "jam-hash",
+]
 
 [[package]]
 name = "jam-difftest"
@@ -146,6 +164,8 @@ dependencies = [
  "jam-accumulate",
  "jam-assurances",
  "jam-authorization",
+ "jam-bandersnatch",
+ "jam-block",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
@@ -230,13 +250,15 @@ name = "jam-statistics"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-collections",
+ "jam-work",
 ]
 
 [[package]]
 name = "jam-trie"
 version = "0.0.0"
 dependencies = [
- "blake2",
+ "jam-hash",
 ]
 
 [[package]]

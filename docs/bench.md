@@ -46,6 +46,28 @@ PolkaJam is used only as a black-box released binary:
 
 Its source and design documents are never read, and nothing is copied (CLAUDE.md, "Source").
 
+`.github/workflows/polkajam-probe.yml` (Actions → PolkaJam probe, ARM64) does the first step: it
+downloads the release asset, lists the archive's file names, and runs each executable with `--help` and
+each listed subcommand with `--help`, and the REPL with its own `help`. Nothing else in the archive is
+opened.
+
+**What the probe found** (nightly-2026-11-30, Linux aarch64; runs 46364071091 and 46402009485):
+- `polkajam` has no subcommand that imports a given block, state or trace, and none for the fuzzer
+  protocol. Its subcommands are `gen-spec`, `dump-spec`, `gen-keys`, `list-keys`, `benchmark`,
+  `benchmark-gas` and `run`, which starts a networked node.
+- `polkajam-repl` never reaches a prompt outside PolkaJam's own source tree. On start it writes a
+  genesis block, then tries to build the `jam-bootstrap-service` blob with `cargo` and panics
+  ("could not find `Cargo.toml`"). That happens with and without a terminal. We may not use its
+  source tree, so the REPL is unusable here.
+- The other executables (`jamt`, `jamtop`, `polkajam-testnet`, `corevm-*`,
+  `jam-telemetry-dumper`) are clients of a running node or tools for running nodes.
+
+**So there is no like-for-like head-to-head.** As the parent session decided on 2026-11-30, phase 2
+reports our block-import times against the paper's budget instead: 𝖦_T as 3.5 s of reference
+hardware, inside JAM's 6 s slot. A PolkaJam dev-network throughput figure (`polkajam-testnet`, or
+`polkajam run --chain dev`) may be added later as clearly labelled context only. It is a different
+workload on PolkaJam's own chain, and it is not run until it is needed.
+
 ## Results
 
 The run summary of each workflow run holds the tables. They are copied here when a run is used for a

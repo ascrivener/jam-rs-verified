@@ -10,6 +10,9 @@ env:
   # rest, which `lean` runs. Each memory write rebuilds a 4096-entry page in the generated Lean, whose
   # arrays are lists (docs/jam-pvm.md, "Differential test counts").
   PVM_MEMORY_TAGS: psi,psim,pvm_std,pvm_xmem,pvm_mem
+  # The Bandersnatch Thin VRF cases also run in that job: the interpreted generated Lean takes about a
+  # minute per full verification (docs/jam-bandersnatch.md, "Testing").
+  BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
 
 jobs:
   rust:
@@ -22,6 +25,39 @@ jobs:
       - name: Install LLVM (llvm-mc, for the ARM64 encoder cross-check)
         run: sudo apt-get update && sudo apt-get install -y llvm
       - run: cargo test --workspace --locked
+
+
+  oracle:
+    name: crypto oracle (Rust against compiled jam-lean)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: oracle/ pins jam-lean at the same commit as lean/
+        run: |
+          a=$(grep -o '"https://github.com/ascrivener/jam-lean" @ "[0-9a-f]*"' lean/lakefile.lean)
+          b=$(grep -o '"https://github.com/ascrivener/jam-lean" @ "[0-9a-f]*"' oracle/lakefile.lean)
+          if [ -z "$a" ] || [ "$a" != "$b" ]; then
+            echo "oracle/lakefile.lean must pin jam-lean as lean/lakefile.lean does" >&2; exit 1
+          fi
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: oracle/.lake/packages
+          key: oracle-packages-${{ hashFiles('oracle/lake-manifest.json', 'oracle/lean-toolchain') }}
+      - name: Build the oracle
+        working-directory: oracle
+        run: lake build
+      - name: Check the Rust's crypto cases against jam-lean (oracle scale)
+        env:
+          DIFFTEST_SCALE: oracle
+          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }}
+        run: |
+          cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/crypto-cases.txt"
+          oracle/.lake/build/bin/oracle "$RUNNER_TEMP/crypto-cases.txt" "$DIFFTEST_TAGS"
 
   native-arm64:
     # The trusted crate (crates/jam-recomp-native) run for real on ARM64: the recompiler on the
@@ -97,9 +133,9 @@ jobs:
         run: lake build
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
-      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM ones)
+      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
         env:
-          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
@@ -125,9 +161,9 @@ jobs:
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
         run: lake build DiffTestLib
-      - name: Differential test (memory-heavy PVM tags)
+      - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
-          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c

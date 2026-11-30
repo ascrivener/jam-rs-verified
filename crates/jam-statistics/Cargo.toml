@@ -7,3 +7,5 @@ publish = false
 
 [dependencies]
 jam-codec = { path = "../jam-codec" }
+jam-collections = { path = "../jam-collections" }
+jam-work = { path = "../jam-work" }
