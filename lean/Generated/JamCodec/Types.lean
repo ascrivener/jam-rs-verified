@@ -232,7 +232,7 @@ structure RecentBlock where
     32#usize)
 
 /-- [jam_codec::Preimage]
-    Source: 'crates/jam-codec/src/lib.rs', lines 657:0-662:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 773:0-778:1
     Visibility: public -/
 structure Preimage where
   requester : Std.U32
