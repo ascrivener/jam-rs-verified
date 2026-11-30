@@ -34,18 +34,22 @@ def ParamsOK (p : JAM.Params) : Prop :=
 theorem paramsOK_full : ParamsOK JAM.Params.full
 theorem paramsOK_tiny : ParamsOK JAM.Params.tiny
 
-/-- The per-block assumptions about the values that accumulation actually sees: the posterior
-    entropy η′₀ and the newly available reports 𝐑 of *this* run. -/
+/-- The per-block assumptions about the values that accumulation actually sees, stated over the
+    prefix run `throughGuarantees` (its `pre` carries η′₀ = `pre.saf'.eta[0]` and 𝐑 = `pre.avail`).
+    Same form as the core child's `balanceBound_preserved` hypothesis (claude/chain-inv-2,
+    Spec/StateInv/Block.lean), so the R3 corollary composes without glue. `accPreOf σ pre` is
+    afterGuarantees' accPre. -/
 def BlockAccOK params c chain σ B : Prop :=
-  ∀ η R, Spec.Block.ReachesAcc params c chain σ B η R →
-    Stf.AccGasBound params (accPreOf σ η) σ.tau.succ R   -- approved by Adam (per-block state assumption)
-    ∧ Spec.Acc.BlockRoom params … η R                    -- #162's accumulate_total_le hypothesis
+  ∀ pre, Spec.Block.throughGuarantees params c chain σ B = .ok pre →
+    Stf.AccGasBound params (accPreOf σ pre) B.header.slot pre.avail     -- approved by Adam (per-block state assumption)
+    ∧ Spec.Acc.BlockRoom params (accPreOf σ pre) B.header.slot pre.avail -- #162's accumulate_total_le hypothesis
+    ∧ PreimageCap …                                                      -- option B (Q1 R-a), per run
 
 theorem import_block_with_spec
     (hc : CryptoRefines c E V R ring) (hB : HashRefines B.blake2b) (hK : KeccakRefines K.keccak)
     (hinv : InvokeRefinesInv inv Rt) (hok : MemOK mem Rt)            -- as in accumulate_spec
     (hp : ParamsOK params) (hpar : paramsOfR rp = params)
-    (hs : StateInv params (stateOf s))                               -- core child's; the ONLY state hypothesis
+    (hs : StateInv params (stateOf s)) (hsR : StateInvR s)          -- core child's; StateInvR's source listed in README
     (hblk : BlockAccOK params c (chainOf ch) (stateOf s) (blockOf b)) :
     ∃ r, import_block rp ring inv ch s b = ok r ∧
       r.map stateOf traceOf |>.mapError blockErrorOf
@@ -53,9 +57,8 @@ theorem import_block_with_spec
       ∧ ∀ s' t, r = .ok (s', t) → StateInvR s'
 ```
 
-`ReachesAcc` is a Spec lemma-level predicate: the run of `importBlockWith` passes every stage
-before accumulation, with `saf'.eta[0] = η` and `avail = R`. It is phrased this way so that the
-hypothesis constrains only the block's actual values (parent's decision on balEq).
+`BlockAccOK` quantifies over the prefix run's actual result, so it constrains only this block's
+values (parent's decision on balEq). (It replaces the earlier `ReachesAcc` phrasing, with the same content.)
 
 Satisfiability witnesses: the genesis state with an empty block (`stateInv_genesis` from the core
 child, plus `BlockAccOK` of the empty block, since R = [] and g = G_T under ParamsOK), at `Params.tiny`.
@@ -100,7 +103,7 @@ Remaining trust: the shipped SRS and the schemes' soundness, as in §2. It gets 
 
 ## 3. Refined `Spec.BlockBalance.importBlockWith_balEq`
 
-It names η′₀ and 𝐑 via `ReachesAcc`, so #162's `accumulate_total_le` needs `BlockRoom` only at those values.
+It names η′₀ and 𝐑 via the `throughGuarantees` prefix run, so #162's `accumulate_total_le` needs `BlockRoom` only at those values.
 
 ## 4. Audit n5: the Rust assembly feeds `throughGuarantees_stages` exactly its inputs
 
