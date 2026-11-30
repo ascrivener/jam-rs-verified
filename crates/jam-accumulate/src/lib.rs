@@ -9,5 +9,15 @@
 
 pub mod accumulation;
 pub mod ctx;
+pub mod handler;
 pub mod host;
+pub mod queue;
 pub mod invoke;
+pub mod outer;
+pub mod psi_a;
+pub mod delta;
+pub mod seq;
+pub mod stf;
+
+#[cfg(test)]
+mod outer_tests;

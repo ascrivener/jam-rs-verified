@@ -1,0 +1,11 @@
+import Spec.BlockImport
+import Bridge.JamBlock
+import Refines.JamBlock.Encode
+
+/-! # jam-block: block import (`JAM.importBlockWith`)
+
+Aggregator for the jam-block refinement proofs.
+* Step 1 so far: the Spec-layer split of `importBlockWith` at the guarantees transition
+  (`Spec.BlockImport.importBlockWith_eq`).
+* `Refines.JamBlock.header_hash_spec`, `header_hash_blake2b`: $\mathcal{H}(\mathcal{E}(\mathbf{H}))$ =
+  jam-lean's `JAM.Header.hash`. -/

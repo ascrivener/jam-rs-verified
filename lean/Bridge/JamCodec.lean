@@ -3,6 +3,7 @@ import Bridge.Bytes
 import JAM.Work
 import JAM.Disputes
 import Spec.Sets
+import JAM.Block
 import JAM.History
 import Bridge.JamCollections
 
@@ -144,6 +145,37 @@ def assurance (a : jam_codec.Assurance) : JAM.Assurance where
 def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
   guarantee := guarantee a.guarantee
   time := a.time.val
+
+/-- A Rust `Judgment` as jam-lean's. -/
+def judgment (j : jam_codec.Judgment) : JAM.Judgment where
+  valid := j.valid
+  index := j.index.val
+  signature := ablob j.signature
+
+/-- A Rust `Verdict` as jam-lean's. -/
+def verdict (v : jam_codec.Verdict) : JAM.Verdict where
+  target := ablob v.target
+  age := v.age.val
+  votes := v.votes.val.map judgment
+
+/-- A Rust `Culprit` as jam-lean's. -/
+def culprit (c : jam_codec.Culprit) : JAM.Culprit where
+  target := ablob c.target
+  key := ablob c.key
+  signature := ablob c.signature
+
+/-- A Rust `Fault` as jam-lean's. -/
+def fault (f : jam_codec.Fault) : JAM.Fault where
+  target := ablob f.target
+  valid := f.valid
+  key := ablob f.key
+  signature := ablob f.signature
+
+/-- A Rust `Disputes` extrinsic as jam-lean's $\mathbf{E}_D$. -/
+def disputes (x : jam_codec.Disputes) : JAM.Disputes where
+  verdicts := x.verdicts.val.map verdict
+  culprits := x.culprits.val.map culprit
+  faults := x.faults.val.map fault
 
 /-! ## The bridges lose nothing
 
@@ -306,6 +338,44 @@ theorem assurance_injective : Function.Injective assurance := by
   obtain ⟨h1, h2, h3⟩ := h
   rw [alloc.vec.Vec.ext _ _ h1, scalar_val_injective h2, ablob_injective h3]
 
+/-- `judgment` is injective. -/
+theorem judgment_injective : Function.Injective judgment := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [judgment, JAM.Judgment.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [h1, scalar_val_injective h2, ablob_injective h3]
+
+/-- `verdict` is injective. -/
+theorem verdict_injective : Function.Injective verdict := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [verdict, JAM.Verdict.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, scalar_val_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr judgment_injective h3)]
+
+/-- `culprit` is injective. -/
+theorem culprit_injective : Function.Injective culprit := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [culprit, JAM.Culprit.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, ablob_injective h2, ablob_injective h3]
+
+/-- `fault` is injective. -/
+theorem fault_injective : Function.Injective fault := by
+  rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ h
+  simp only [fault, JAM.Fault.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  rw [ablob_injective h1, h2, ablob_injective h3, ablob_injective h4]
+
+/-- `disputes` is injective. -/
+theorem disputes_injective : Function.Injective disputes := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [disputes, JAM.Disputes.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr verdict_injective h1),
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr culprit_injective h2),
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr fault_injective h3)]
+
 /-- The order invariants of a work report that its bridge needs to be injective (and its encoder
     needs): prerequisites and segment-root-lookup keys strictly ascending. -/
 def ReportSorted (r : jam_codec.WorkReport) : Prop :=
@@ -334,6 +404,65 @@ theorem availAssignment_injective_of_sorted {a b : jam_codec.AvailAssignment}
   simp only at ha hb
   obtain ⟨h1, h2⟩ := e
   rw [guarantee_injective_of_sorted ha hb h1, scalar_val_injective h2]
+/-- A Rust `ValidatorKeys` as jam-lean's (Bandersnatch, Ed25519) key pair. -/
+def validatorKeys (k : jam_codec.ValidatorKeys) : JAM.Hash × JAM.Hash :=
+  (ablob k.bandersnatch, ablob k.ed25519)
+
+/-- A Rust `EpochMark` as jam-lean's $\mathbf{H}_E$. -/
+def epochMark (m : jam_codec.EpochMark) : JAM.EpochMark where
+  entropy := ablob m.entropy
+  ticketsEntropy := ablob m.tickets_entropy
+  validators := m.validators.val.map validatorKeys
+
+/-- A Rust `Ticket` as jam-lean's $\mathbb{T}$. -/
+def ticket (t : jam_codec.Ticket) : JAM.Ticket where
+  id := ablob t.id
+  attempt := t.attempt.val
+
+/-- A Rust `Header` as jam-lean's $\mathbf{H}$. -/
+def header (h : jam_codec.Header) : JAM.Header where
+  parent := ablob h.parent
+  priorStateRoot := ablob h.prior_state_root
+  extrinsicHash := ablob h.extrinsic_hash
+  slot := h.slot.val
+  epochMark := h.epoch_mark.map epochMark
+  winnersMark := h.winners_mark.map (fun ts => ts.val.map ticket)
+  offendersMark := h.offenders_mark.val.map ablob
+  authorIndex := h.author_index.val
+  vrfSig := ablob h.vrf_sig
+  sealSig := ablob h.seal_sig
+
+theorem validatorKeys_injective : Function.Injective validatorKeys := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [validatorKeys, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [ablob_injective h1, ablob_injective h2]
+
+theorem epochMark_injective : Function.Injective epochMark := by
+  rintro ⟨_, _, v⟩ ⟨_, _, w⟩ h
+  simp only [epochMark, JAM.EpochMark.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, ablob_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr validatorKeys_injective h3)]
+
+theorem ticket_injective : Function.Injective ticket := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [ticket, JAM.Ticket.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [ablob_injective h1, scalar_val_injective h2]
+
+theorem header_injective : Function.Injective header := by
+  rintro ⟨_, _, _, _, e, w, o, _, _, _⟩ ⟨_, _, _, _, e', w', o', _, _, _⟩ h
+  simp only [header, JAM.Header.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  have he : e = e' := Option.map_injective epochMark_injective h5
+  have hw : w = w' := by
+    refine Option.map_injective ?_ h6
+    intro a b hab
+    exact alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ticket_injective hab)
+  have ho : o = o' := alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ablob_injective h7)
+  rw [ablob_injective h1, ablob_injective h2, ablob_injective h3, scalar_val_injective h4, he, hw, ho,
+    scalar_val_injective h8, ablob_injective h9, ablob_injective h10]
 
 /-! ## Recent blocks -/
 
@@ -367,5 +496,17 @@ theorem recentBlock_injective_of_inv {a b : jam_codec.RecentBlock}
     sortedMap_injective octets32 octets32 octets32_injective octets32_injective a5 b5 ha hb h5]
 
 end RecentBlock
+
+/-- A pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$: the service index and the
+    data's octets (the pair jam-lean's statistics and preimage transitions read). -/
+def preimage (p : jam_codec.Preimage) : Nat × List UInt8 := (p.requester.val, bytes p.blob)
+
+/-- `preimage` is injective. -/
+theorem preimage_injective : Function.Injective preimage := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [preimage, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  have : (bytes _ = bytes _) := h2
+  rw [scalar_val_injective h1, bytes_injective this]
 
 end Bridge

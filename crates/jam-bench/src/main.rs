@@ -60,7 +60,7 @@ fn unhex(s: &str) -> Vec<u8> {
 // ---- hash adapters ----
 
 struct OurBlake;
-impl jam_trie::Hasher for OurBlake {
+impl Blake2b256 for OurBlake {
     fn hash256(m: &[u8]) -> [u8; 32] {
         jam_hash::Blake2b::hash256(m)
     }

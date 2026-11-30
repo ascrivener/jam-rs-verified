@@ -10,7 +10,7 @@ import Refines.JamRecompArm64.Ctx
 `nativeRel m μ`: the Rust buffers of `NativeMem` represent jam-lean memory μ. The region holds
 μ's octet at every address below 2^32, and the page table holds `permByte` of μ's mode for every
 page below 2^20, the same encoding `RecompilerCore.MemRel` reads. It is a relation, not a bridge
-function. `native_memOK` proves `MemOK` for the `Mem` instance; `new_spec` proves the empty
+function; `nativeRel_det` shows it determines μ up to `Equiv32`. `native_memOK` proves `MemOK` for the `Mem` instance; `new_spec` proves the empty
 memory represents `PVM.Memory.empty`. So every handler proved with `HostRefinesWith` for all
 `MemOK` instances (e.g. `counting_host_refines_with`) runs on the native memory. -/
 
@@ -23,6 +23,29 @@ def nativeRel (m : native_mem.NativeMem) (μ : PVM.Memory) : Prop :=
   m.region.length = 2 ^ 32 ∧ m.perms.length = 2 ^ 20 ∧
   (∀ a, a < 2 ^ 32 → m.region.val[a]?.map byte = some (μ.read a)) ∧
   (∀ k, k < 2 ^ 20 → m.perms.val[k]?.map (·.bv) = some (permByte μ.pages[k]?))
+
+/-- `nativeRel` is lossless up to GP's RAM equality: the buffers determine the memory they
+    represent up to `Equiv32` (page modes below 2^20 and octets mod 2^32), which is all
+    jam-lean's `Memory.read` and the page checks observe. -/
+theorem nativeRel_det {m : native_mem.NativeMem} {μ ν : PVM.Memory}
+    (h1 : nativeRel m μ) (h2 : nativeRel m ν) : Equiv32 μ ν := by
+  refine ⟨fun k hk => ?_, fun i => ?_⟩
+  · have a := h1.2.2.2 k hk
+    have b := h2.2.2.2 k hk
+    rw [a] at b
+    have hinj : ∀ x y : Option PVM.Access, permByte x = permByte y → x = y := by
+      intro x y h
+      rcases x with _ | ⟨_ | _⟩ <;> rcases y with _ | ⟨_ | _⟩ <;>
+        first | rfl | (exact absurd h (by decide))
+    exact hinj _ _ (Option.some.inj b)
+  · have hi : i % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by decide)
+    have a := h1.2.2.1 _ hi
+    have b := h2.2.2.1 _ hi
+    rw [a] at b
+    have e : ∀ μ : PVM.Memory, μ.read (i % 2 ^ 32) = μ.read i := by
+      intro μ; simp [PVM.Memory.read, PVM.two32]
+    rw [← e μ, ← e ν]
+    exact Option.some.inj b
 
 theorem perm_byte_spec (p : jam_pvm.memory.Perm) :
     native_mem.perm_byte p ⦃ r => r.bv = permByte (permOf p) ⦄ := by

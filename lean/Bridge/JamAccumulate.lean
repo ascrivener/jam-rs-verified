@@ -123,4 +123,10 @@ theorem ctxOf_injective (c₁ c₂ : ctx.AccCtx) (h₁ : CtxInv c₁) (h₂ : Ct
   simp only [ctxOf, Prod.mk.injEq] at h
   rw [implicationsOf_injective _ _ h₁.1 h₂.1 h.1, implicationsOf_injective _ _ h₁.2 h₂.2 h.2]
 
+/-- $x_s$ is an account of $x$. In $\Psi_A$ this always holds: `psiARun` runs the code only when
+    `accounts.get? s` has code, so $x_s$ is an account at the start, and no host function erases $x_s$
+    (`eject` refuses $d = x_s$). A type invariant of the context: established by $\Psi_A$, preserved
+    by every host function. -/
+def SelfInv (x : ctx.Implications) : Prop := ((implicationsOf x).state.accounts.get? x.id.val).isSome = true
+
 end Bridge.Acc

@@ -1,0 +1,16 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/ascrivener/jam-lean",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "de9fc64afcac6c9ab4605949f3118048f2285a73",
+   "name": "«jam-lean»",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "de9fc64afcac6c9ab4605949f3118048f2285a73",
+   "inherited": false,
+   "configFile": "lakefile.lean"}],
+ "name": "oracle",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}
