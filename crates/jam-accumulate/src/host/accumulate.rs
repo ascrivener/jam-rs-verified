@@ -930,19 +930,11 @@ fn transfer_check(x: &Implications, src: u64, dst: u64, mode: u64, amount: u64, 
 /// (`BalanceBound`, Adam's D2).
 fn transfer_commit(x: &mut Implications, src: u32, dst: u32, mode: u64, amount: u64, l: u64, o: u64, memo: Vec<u8>) {
     if let Some(sa) = x.state.accounts.get_mut(&src) {
-        if debits_balance(mode) {
-            sa.balance = sa.balance - amount;
-        } else {
-            sa.supervisor_balance = sa.supervisor_balance - amount;
-        }
+        debit(sa, mode, amount);
     }
     if o == 0 {
         if let Some(da) = x.state.accounts.get_mut(&dst) {
-            if credits_supervisor(mode) {
-                da.supervisor_balance = da.supervisor_balance.saturating_add(amount);
-            } else {
-                da.balance = da.balance.saturating_add(amount);
-            }
+            credit(da, mode, amount);
         }
         x.modified.insert(src);
         x.modified.insert(dst);
@@ -956,6 +948,25 @@ fn transfer_commit(x: &mut Implications, src: u32, dst: u32, mode: u64, amount: 
             gas: l,
         });
         x.modified.insert(src);
+    }
+}
+
+/// The debit of $\Omega_T$, after CASH has checked that the debited balance covers the amount.
+fn debit(a: &mut ServiceAccount, mode: u64, amount: u64) {
+    if debits_balance(mode) {
+        a.balance = a.balance - amount;
+    } else {
+        a.supervisor_balance = a.supervisor_balance - amount;
+    }
+}
+
+/// The immediate credit of $\Omega_T$ ($o = 0$). It saturates, which never happens while the total
+/// balance is below $2^{64}$ (`BalanceBound`).
+fn credit(a: &mut ServiceAccount, mode: u64, amount: u64) {
+    if credits_supervisor(mode) {
+        a.supervisor_balance = a.supervisor_balance.saturating_add(amount);
+    } else {
+        a.balance = a.balance.saturating_add(amount);
     }
 }
 

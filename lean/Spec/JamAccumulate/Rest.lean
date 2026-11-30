@@ -176,6 +176,72 @@ theorem transferCode_eq (x : Implications) (src dst mode amount l o : Nat) :
             unfold transferAccts
             split <;> rfl
 
+theorem weight_debit (sa : ServiceAccount) (mode amount : Nat) (h : debitOk sa mode amount = true) :
+    weight (debitAcct sa mode amount) + amount = weight sa := by
+  unfold debitOk at h; unfold debitAcct weight
+  split <;> rename_i hm <;> simp only [hm, ↓reduceIte, decide_eq_true_eq] at h <;> dsimp only <;> omega
+
+theorem weight_credit (da : ServiceAccount) (mode amount : Nat) :
+    weight (creditAcct da mode amount) = weight da + amount := by
+  unfold creditAcct weight; split <;> dsimp only <;> omega
+
+/-- A committed transfer keeps the total for $o = 0$ and lowers it by the amount (now in the deferred
+    transfer) otherwise. -/
+theorem transferAccts_total (d : Accounts) (src dst mode amount o : Nat) (sa : ServiceAccount)
+    (hs : d.get? src = some sa) (hok : debitOk sa mode amount = true) (hd : (d.get? dst).isSome = true) :
+    total (transferAccts d src dst mode amount o sa) + (if o = 0 then 0 else amount) = total d := by
+  unfold transferAccts
+  have h1 := total_insert d src (debitAcct sa mode amount)
+  rw [hs] at h1; dsimp only at h1
+  have hw := weight_debit sa mode amount hok
+  rw [transferCredit_eq]
+  by_cases ho : o = 0
+  · simp only [ho, ne_eq, not_true_eq_false, ↓reduceIte, Nat.add_zero]
+    have hg : (d.insert src (debitAcct sa mode amount)).get? dst =
+        some (if src = dst then debitAcct sa mode amount else (d.get? dst).get hd) := by
+      rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
+      by_cases e : src = dst
+      · subst e; simp
+      · have : ¬ compare src dst = .eq := by rw [Nat.compare_eq_eq]; exact e
+        simp only [this, ↓reduceIte, e, ← Std.ExtTreeMap.get?_eq_getElem?]; simp
+    rw [hg]; dsimp only
+    have h2 := total_insert (d.insert src (debitAcct sa mode amount)) dst
+      (creditAcct (if src = dst then debitAcct sa mode amount else (d.get? dst).get hd) mode amount)
+    rw [hg] at h2; dsimp only at h2
+    rw [weight_credit] at h2
+    omega
+  · simp only [ho, ne_eq, not_false_eq_true, ↓reduceIte]
+    omega
+
+/-- A committed transfer keeps the set of accounts. -/
+theorem transferAccts_contains (d : Accounts) (src dst mode amount o : Nat) (sa : ServiceAccount)
+    (hs : d.get? src = some sa) (k : Nat) :
+    (transferAccts d src dst mode amount o sa).contains k = d.contains k := by
+  unfold transferAccts
+  rw [transferCredit_eq]
+  have h1 : (d.insert src (debitAcct sa mode amount)).contains k = d.contains k := by
+    rw [Std.ExtTreeMap.contains_insert]
+    by_cases e : src = k
+    · subst e
+      have : d.contains src = true := by
+        rw [← Std.ExtTreeMap.isSome_getElem?_eq_contains, ← Std.ExtTreeMap.get?_eq_getElem?, hs]; rfl
+      simp [this]
+    · have : ¬ compare src k = .eq := by rw [Nat.compare_eq_eq]; exact e
+      simp [this]
+  split
+  · exact h1
+  · split
+    · rename_i da hda
+      rw [Std.ExtTreeMap.contains_insert, h1]
+      by_cases e : dst = k
+      · subst e
+        have : (d.insert src (debitAcct sa mode amount)).contains dst = true := by
+          rw [← Std.ExtTreeMap.isSome_getElem?_eq_contains, ← Std.ExtTreeMap.get?_eq_getElem?, hda]; rfl
+        rw [h1] at this; simp [this]
+      · have : ¬ compare dst k = .eq := by rw [Nat.compare_eq_eq]; exact e
+        simp [this]
+    · exact h1
+
 /-! ## query -/
 
 /-- $(\varphi'_7, \varphi'_8)$ of `query` for a request history (or none). -/
