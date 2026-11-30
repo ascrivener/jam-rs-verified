@@ -1374,4 +1374,124 @@ theorem acc_stats_loop3_spec (acc : Slice jam_codec.WorkReport) (t : Slice jam_w
 termination_by svcs.length - x.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
 
+/-- The services $\mathbf{S}$ ranges over, as Rust values: the digests' services, the transfers'
+    destinations and the gas users. -/
+def svcsList (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer) (u : List (U32 × U64)) :
+    List U32 := acc.flatMap digSvcs ++ t.map (·.dest) ++ u.map (·.1)
+
+theorem acc_stats_spec (acc : Slice jam_codec.WorkReport) (t : Slice jam_work.DeferredTransfer)
+    (u : Slice (U32 × U64)) (hcap : digCount acc.val + t.length + u.length + 1 < Usize.max)
+    (hfitS : StatsFitR acc.val t.val u.val (svcsList acc.val t.val u.val)) :
+    stf.acc_stats acc t u ⦃ w => ∃ sv : List U32, AscN sv ∧ (∀ y, y ∈ sv ↔ y ∈ svcsList acc.val t.val u.val) ∧
+      w.val.map Bridge.Acc.statEntryOf = sv.filterMap (entryFor acc.val t.val u.val) ⦄ := by
+  have hus := Refines.JamReports.usize_max_le
+  unfold stf.acc_stats
+  step with acc_stats_loop0_spec acc (alloc.vec.Vec.new U32) 0#usize (by simp) (by simp [AscN])
+    (by simp; scalar_tac) as ⟨s0, ha0, hm0, hl0⟩
+  step with acc_stats_loop1_spec t s0 0#usize (by simp) ha0 (by simp at hl0 ⊢; scalar_tac)
+    as ⟨s1, ha1, hm1, hl1⟩
+  step with acc_stats_loop2_spec u s1 0#usize (by simp) ha1 (by simp at hl0 hl1 ⊢; scalar_tac)
+    as ⟨s2, ha2, hm2, hl2⟩
+  have hmem : ∀ y, y ∈ s2.val ↔ y ∈ svcsList acc.val t.val u.val := by
+    intro y; rw [hm2, hm1, hm0]; simp [svcsList, or_assoc]
+  apply WP.spec_mono (acc_stats_loop3_spec acc t u s2 (alloc.vec.Vec.new _) 0#usize (by simp)
+    (by scalar_tac) (fun sv hsv => hfitS sv ((hmem sv).mp hsv)) (by simp at hl0 hl1 hl2 ⊢; scalar_tac))
+  intro w hw
+  exact ⟨s2.val, ha2, hmem, by simpa using hw⟩
+
+theorem nodup_eraseDups_nat : ∀ (n : Nat) (l : List Nat), l.length ≤ n → l.eraseDups.Nodup
+  | _, [], _ => by simp
+  | 0, _ :: _, h => by simp at h
+  | n + 1, a :: xs, h => by
+    rw [List.eraseDups_cons, List.nodup_cons]
+    refine ⟨?_, nodup_eraseDups_nat n _ (Nat.le_trans (List.length_filter_le _ _) (by simp at h; omega))⟩
+    rw [List.mem_eraseDups, List.mem_filter]
+    simp
+
+/-- jam-lean's service list `eraseDups.mergeSort` is strictly ascending. -/
+theorem strict_mergeSort_eraseDups (l : List Nat) : (l.eraseDups.mergeSort).Pairwise (· < ·) := by
+  have h1 : (l.eraseDups.mergeSort).Pairwise (fun a b => decide (a ≤ b) = true) :=
+    List.pairwise_mergeSort (fun a b c h1 h2 => by simp at *; omega) (fun a b => by simp; omega) _
+  have h2 : (l.eraseDups.mergeSort).Nodup :=
+    (List.mergeSort_perm _ _).nodup_iff.mpr (nodup_eraseDups_nat _ l (le_refl _))
+  exact (h1.and h2).imp (fun ⟨ha, hb⟩ => by simp at ha; omega)
+
+/-- Two strictly ascending lists of naturals with the same elements are equal. -/
+theorem eq_of_strict (a b : List Nat) (ha : a.Pairwise (· < ·)) (hb : b.Pairwise (· < ·))
+    (h : ∀ x, x ∈ a ↔ x ∈ b) : a = b := by
+  have hna : a.Nodup := ha.imp (fun h e => by subst e; omega)
+  have hnb : b.Nodup := hb.imp (fun h e => by subst e; omega)
+  have hp : a.Perm b := (List.perm_ext_iff_of_nodup hna hnb).mpr h
+  exact hp.eq_of_pairwise (fun x y _ _ h1 h2 => by omega) ha hb
+
+/-- jam-lean's statistics $\mathbf{S}$ over the accounted reports, transfers and gas uses (the `let svcs`
+    and `let stats` of `JAM.accumulate`). -/
+def jStats (A : List JAM.WorkReport) (t : List JAM.DeferredTransfer) (u : List (Nat × Nat)) :
+    List (Nat × JAM.AccStat) :=
+  let svcs := ((A.flatMap fun w => w.digests.map (·.service)) ++ t.map (·.dest) ++ u.map (·.1)).eraseDups.mergeSort
+  svcs.filterMap fun s =>
+    let N : Nat := (A.flatMap fun w => w.digests.filter (·.service == s)).length
+    let T : Nat := (t.filter (·.dest == s)).length
+    let G : Nat := ((u.filter (·.1 == s)).map (·.2)).sum
+    if N = 0 ∧ T = 0 ∧ G = 0 then none else some (s, (N, T, G))
+
+theorem u32_beq (a : U32) (n : Nat) (y : U32) (h : n = y.val) : (a.val == n) = decide (a = y) := by
+  subst h
+  by_cases e : a = y
+  · subst e; simp
+  · have : a.val ≠ y.val := fun h' => e (UScalar.eq_of_val_eq h')
+    simp [e, this]
+
+theorem cntN_bridge (acc : List jam_codec.WorkReport) (y : U32) :
+    ((acc.map workReport).flatMap fun w => w.digests.filter (·.service == y.val)).length = cntN acc y := by
+  unfold cntN
+  induction acc with
+  | nil => rfl
+  | cons w acc ih =>
+    simp only [List.map_cons, List.flatMap_cons, List.filter_append, List.length_append, ih]
+    congr 1
+    simp only [workReport, List.filter_map, List.length_map, Function.comp_def, workDigest]
+    congr 1; apply List.filter_congr; intro d _
+    exact u32_beq _ _ _ rfl
+
+theorem cntT_bridge (t : List jam_work.DeferredTransfer) (y : U32) :
+    ((t.map Bridge.Work.transferOf).filter (·.dest == y.val)).length = cntT t y := by
+  unfold cntT
+  rw [List.filter_map, List.length_map]
+  congr 1; apply List.filter_congr; intro d _
+  simp only [Function.comp_def, Bridge.Work.transferOf]
+  exact u32_beq _ _ _ rfl
+
+theorem gasOf_bridge (u : List (U32 × U64)) (y : U32) :
+    (((u.map Bridge.Acc.gasUseOf).filter (·.1 == y.val)).map (·.2)).sum = gasOf u y := by
+  unfold gasOf
+  rw [List.filter_map, List.map_map]
+  congr 2
+  · apply List.filter_congr; intro p _
+    simp only [Function.comp_def, Bridge.Acc.gasUseOf]
+    exact u32_beq _ _ _ rfl
+
+theorem jamSvcs_eq (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer) (u : List (U32 × U64)) :
+    ((acc.map workReport).flatMap fun w => w.digests.map (·.service)) ++
+      (t.map Bridge.Work.transferOf).map (·.dest) ++ (u.map Bridge.Acc.gasUseOf).map (·.1) =
+    (svcsList acc t u).map (·.val) := by
+  simp only [svcsList, List.map_append, List.map_map, List.flatMap_map, List.map_flatMap, digSvcs,
+    workReport, workDigest, Function.comp_def, Bridge.Work.transferOf, Bridge.Acc.gasUseOf]
+
+theorem stats_bridge (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer)
+    (u : List (U32 × U64)) (sv : List U32) (hsv : AscN sv)
+    (hm : ∀ y, y ∈ sv ↔ y ∈ svcsList acc t u) :
+    sv.filterMap (entryFor acc t u) =
+      jStats (acc.map workReport) (t.map Bridge.Work.transferOf) (u.map Bridge.Acc.gasUseOf) := by
+  unfold jStats
+  rw [jamSvcs_eq]
+  have hsvJ : sv.map (·.val) = ((svcsList acc t u).map (·.val)).eraseDups.mergeSort := by
+    apply eq_of_strict _ _ hsv (strict_mergeSort_eraseDups _)
+    intro x
+    rw [(List.mergeSort_perm _ _).mem_iff, List.mem_eraseDups, List.mem_map, List.mem_map]
+    exact ⟨fun ⟨y, hy, e⟩ => ⟨y, (hm y).mp hy, e⟩, fun ⟨y, hy, e⟩ => ⟨y, (hm y).mpr hy, e⟩⟩
+  simp only []
+  rw [← hsvJ, List.filterMap_map]
+  apply List.filterMap_congr; intro y _
+  simp only [Function.comp_apply, cntN_bridge, cntT_bridge, gasOf_bridge, entryFor]
 end Refines.JamAccumulate.Stf
