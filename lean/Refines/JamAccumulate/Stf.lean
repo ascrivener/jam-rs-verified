@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.Queue
 import Refines.JamAccumulate.Seq
+import Spec.AccumulateTop
 import Refines.JamReports.Main
 
 /-! # The accumulation STF (`crates/jam-accumulate/src/stf.rs`) equals jam-lean's `JAM.accumulate`
@@ -1724,5 +1725,59 @@ theorem acc_ready_spec (rq : alloc.vec.Vec accumulation.ReadyEntry)
     exact fun q hq => Or.inl hq
 termination_by ep.val - idx.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
+
+/-! ## The theorem -/
+
+section
+variable (P : JAM.Params) (A : JAM.AccState) (slot : Nat) (R : List JAM.WorkReport)
+
+/-- **`AccSeqOK`**: acc_seq's `SeqOK` at the setup's $(\mathbf{R}^*, g, \text{rounds})$, from no transfers,
+    the prior partial state and its always-accumulate services (discharges by kind: see `SeqOK`). -/
+def AccSeqOK : Prop :=
+  Refines.JamAccumulate.Seq.SeqOK P A.entropy slot (Spec.Acc.accPrep P A slot R).2.2
+    (Spec.Acc.accPrep P A slot R).2.1 [] (Spec.Acc.accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc
+
+/-- **`AccRunCap`** (physical capacity, on jam-lean's run): the accounted reports' digests and the run's
+    transfers and gas uses fit vectors. -/
+def AccRunCap : Prop :=
+  ∀ res, JAM.accSeq P A.entropy slot (Spec.Acc.accPrep P A slot R).2.2 (Spec.Acc.accPrep P A slot R).2.1 []
+      (Spec.Acc.accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc = .ok res →
+    (((Spec.Acc.accPrep P A slot R).1.take res.1).map (·.digests.length)).sum + res.2.2.2.2.length +
+      res.2.2.2.1.length + 1 < Usize.max ∧ res.2.2.1.length < Usize.max
+
+/-- **`AccStatsFit`** (on jam-lean's run): every statistics entry $(s, (N, T, G))$ has $N, T < 2^{32}$ and
+    $G < 2^{64}$, the widths of the Rust `AccStat`. -/
+def AccStatsFit : Prop :=
+  ∀ res, JAM.accSeq P A.entropy slot (Spec.Acc.accPrep P A slot R).2.2 (Spec.Acc.accPrep P A slot R).2.1 []
+      (Spec.Acc.accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc = .ok res →
+    ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep P A slot R).1.take res.1) res.2.2.2.2 res.2.2.2.1,
+      x.2.1 < 2 ^ 32 ∧ x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
+
+end
+
+/-- **The accumulation STF equals jam-lean's `JAM.accumulate`.** -/
+theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
+    (slot : U32) (reports : Slice jam_codec.WorkReport)
+    (hpre : Bridge.Acc.AccStateInv pre) (hrep : ∀ r ∈ reports.val, ReportSorted r)
+    (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hseq : AccSeqOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hcap : PrepCap pre reports ∧ AccRunCap (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hst : AccStatsFit (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport)) :
+    stf.accumulate invI memI inst inv params pre slot reports ⦃ x =>
+      match x.1 with
+      | .Ok res => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+            (reports.val.map workReport) = .ok (Bridge.Acc.accResultOf res) ∧
+          Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
+      | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+            (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ := by
+  sorry
 
 end Refines.JamAccumulate.Stf
