@@ -290,6 +290,18 @@ used only as that witness.
 
 **Not proved here:** that Ψ_A establishes `HInv` at its start (the core child's `psi_a`, from the
 block-level XCap row, `BalanceBound` and empty transfer and provision lists).
+
+### Ψ_A's gas (jam-lean side, `lean/Spec/JamAccumulate/PsiAGas.lean`)
+
+Two facts about jam-lean's `psiA`, with no hypotheses, used for the accumulation statistics' bound:
+
+- `Spec.Acc.psiA_gasUsed_le`: Ψ_A run with gas $g$ uses at most $g$.
+- `Spec.Acc.psiA_xferW_le`: $\sum_{t} (\mathsf{M}_T + t_g) \le u$ over Ψ_A's deferred transfers, with $u$ the gas
+  used (`xferW`). `transfer` charges $\mathsf{M}_T + l$ exactly when it appends a transfer with gas $l$
+  (`Spec.Acc.dispatch_xferW`, a third conjunct of `Frame`), and a checkpoint copies the regular dimension
+  (`dispatch_y`), so both dimensions keep $\text{xferW} + \varrho \le \varrho_0$.
+- The lift through Ψ_M is `Spec.Acc.psiM_gas_inv`: a context invariant indexed by the remaining gas,
+  monotone in it and kept by every host call, holds of Ψ_M's final context at some $g'$ with $u = \varrho_0 - g'$.
 ## The accumulation STF's types (early, ahead of the STF)
 
 | Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
