@@ -566,4 +566,38 @@ decreasing_by scalar_decr_tac
   rw [hr]
   simp [hh3, hh2, hh1, hh0, pkList]
 
+/-- **`known_packages` computes jam-lean's `knownPackages`** of the bridged σ: β_H's reported
+    packages, ξ, the reports of ω and ρ (`Spec.BlockImport.knownPackages_eq`). -/
+theorem pkList_known (s : jam_block.state.State) :
+    Std.ExtTreeSet.ofList ((pkList s).map Bridge.JamCollections.octets32) =
+      JAM.knownPackages (Bridge.Block.stateOf s).recent.history (Bridge.Block.stateOf s).accumulated
+        ((Bridge.Block.stateOf s).ready.flatten.map (·.1)) (Bridge.Block.stateOf s).avail := by
+  rw [Spec.BlockImport.knownPackages_eq]
+  apply Std.ExtTreeSet.ext_mem
+  intro k
+  simp [Std.ExtTreeSet.mem_ofList, pkList, Bridge.Block.stateOf, recentBlock,
+    Bridge.JamCollections.sortedMap, Std.ExtTreeMap.mem_keys, Std.ExtTreeMap.mem_ofList, hashSet,
+    Std.ExtTreeSet.mem_toList, Bridge.Acc.readyEntryOf, Bridge.availAssignments, workReport,
+    availabilitySpec, availAssignment, guarantee, Bridge.JamCollections.entry, hashList_eq_octets32,
+    Bridge.JamCollections.octets32]
+  constructor
+  · rintro (h | ⟨a, ⟨b, hb, ha⟩, rfl⟩ | h | h)
+    · exact Or.inl h
+    · exact Or.inr (Or.inl ⟨b, hb, a, ha, rfl⟩)
+    · exact Or.inr (Or.inr (Or.inl h))
+    · exact Or.inr (Or.inr (Or.inr h))
+  · rintro (h | ⟨b, hb, a, ha, rfl⟩ | h | h)
+    · exact Or.inl h
+    · exact Or.inr (Or.inl ⟨a, ⟨b, hb, ha⟩, rfl⟩)
+    · exact Or.inr (Or.inr (Or.inl h))
+    · exact Or.inr (Or.inr (Or.inr h))
+
+/-- `known_packages s`, bridged, is jam-lean's `knownPackages` of `stateOf s`, under `KnownFits`. -/
+theorem known_packages_known (s : jam_block.state.State) (hk : KnownFits s) :
+    import.known_packages s ⦃ r => Bridge.JamCollections.sortedSet Bridge.JamCollections.octets32 r =
+      JAM.knownPackages (Bridge.Block.stateOf s).recent.history (Bridge.Block.stateOf s).accumulated
+        ((Bridge.Block.stateOf s).ready.flatten.map (·.1)) (Bridge.Block.stateOf s).avail ∧
+      Bridge.JamCollections.SetInv Bridge.JamCollections.octets32 r ⦄ :=
+  WP.spec_mono (known_packages_spec s hk) fun _ ⟨h1, h2⟩ => ⟨h1.trans (pkList_known s), h2⟩
+
 end Refines.JamBlock.Import
