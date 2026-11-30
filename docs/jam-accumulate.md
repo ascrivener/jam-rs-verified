@@ -226,3 +226,8 @@ at most $2^{32}$ entries (`sortedMap_u32_length`, `sortedSet_u32_length`), which
 **Not proved here:**
 - `transfer`, `query`, `solicit`, `forget` and `provide`;
 - the combined handler and Ψ_A, which will establish `SelfInv` and discharge `BalanceBound`.
+
+**Difftest** (`acc_acct`, 250 cases in CI): `new`, `upgrade`, `supervisor` and `eject` run on up to
+four accounts. The accumulating service is often the others' supervisor, some accounts have no
+items, and the payer, the registrar's chosen id and the next free id vary. Each case compares the
+exit reason, gas, registers, every account's fields, the next free id and the modified services.
