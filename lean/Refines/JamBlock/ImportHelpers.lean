@@ -372,8 +372,16 @@ def pkList (s : jam_block.state.State) : List Hash32 :=
     s.ready.val.flatMap (fun q => q.val.map (·.report.spec.package_hash)) ++
     s.avail.val.filterMap (·.map (·.guarantee.report.spec.package_hash))
 
-/-- **Capacity (physical; not discharged)**: the collected package hashes fit in a `Vec`. -/
+/-- **Capacity (physical; to be derived from the length invariants)**: the collected package hashes
+    fit in a `Vec`. -/
 def KnownFits (s : jam_block.state.State) : Prop := (pkList s).length ≤ Usize.max
+
+/-- `KnownFits` is satisfiable: it holds when β_H, ξ, ω and ρ hold no package hash, e.g. at
+    genesis. -/
+theorem knownFits_of_empty (s : jam_block.state.State) (h1 : s.recent_history.val = [])
+    (h2 : s.accumulated.val = []) (h3 : s.ready.val = []) (h4 : s.avail.val = []) :
+    KnownFits s := by
+  simp [KnownFits, pkList, h1, h2, h3, h4]
 
 theorem push_keys_loop_spec (hs : alloc.vec.Vec Hash32) (a : Slice (jam_collections.Entry Hash32 Hash32)) (j : Usize)
     (hj : j.val ≤ a.val.length) (hcap : hs.val.length + (a.val.length - j.val) ≤ Usize.max) :
