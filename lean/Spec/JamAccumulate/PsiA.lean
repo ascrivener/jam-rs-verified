@@ -1,4 +1,4 @@
-import JAM.Accumulate
+import JAM.Accumulation
 
 /-! # Characterisation of jam-lean's Ψ_A (GP v0.8.1 eq. `accinvocation`)
 
@@ -68,5 +68,24 @@ theorem initImplications_eq (e : PartialState) (s slot : Nat) (entropy : List UI
 /-- $a_c$: the preimage of the code hash. -/
 theorem code_eq (a : ServiceAccount) :
     a.code = (a.preimages.get? a.codeHash).map fun p => ⟨p.toArray⟩ := rfl
+
+/-- Δ₁'s inputs for `s`: its transfers, then its operand tuples report by report. -/
+def accInputs (t : List DeferredTransfer) (r : List WorkReport) (s : Nat) : List AccumulateInput :=
+  (t.filter (·.dest == s)).map AccumulateInput.transfer ++
+    r.flatMap fun w => (w.digests.filter (·.service == s)).map fun d =>
+      AccumulateInput.operand
+        { packageHash := w.spec.packageHash, segmentRoot := w.spec.segmentRoot,
+          authorizer := w.authorizerHash, payloadHash := d.payloadHash, gasLimit := d.gasLimit,
+          authTrace := w.authTrace, result := d.result }
+
+/-- Δ₁'s gas for `s`. -/
+def accGas (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) (s : Nat) : Nat :=
+  f.getD s 0 + ((t.filter (·.dest == s)).map (·.gas)).sum +
+    (r.flatMap fun w => (w.digests.filter (·.service == s)).map (·.gasLimit)).sum
+
+/-- $\Delta_1$ (GP v0.8.1 eq. `accone`). -/
+theorem accOne_eq (params : Params) (entropy : List UInt8) (slot : Nat) (e : PartialState)
+    (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) (s : Nat) :
+    accOne params entropy slot e t r f s = psiA params entropy e slot s (accGas t r f s) (accInputs t r s) := rfl
 
 end Spec.Acc

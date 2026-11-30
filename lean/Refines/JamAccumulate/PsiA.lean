@@ -1,4 +1,5 @@
 import Refines.JamAccumulate.Outer
+import Refines.JamAccumulate.Queue
 import Refines.JamAccumulate.HandlerSim
 import Spec.JamAccumulate.PsiA
 import Spec.JamPvm.PsiMSim
@@ -654,5 +655,302 @@ theorem psi_a_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem
     step with unchanged_spec e m he hmi as ⟨ao, hao, haoi⟩
     refine ⟨?_, haoi⟩
     rw [hao, hm]
+
+/-! ## Δ₁: gas -/
+
+theorem sat_add_spec (a b : U64) : psi_a.sat_add a b ⦃ r => r.val = min (a.val + b.val) (2 ^ 64 - 1) ⦄ := by
+  unfold psi_a.sat_add
+  step as ⟨i, hi⟩
+  split
+  · simp only [WP.spec_ok]; scalar_tac
+  · step as ⟨c, hc⟩; scalar_tac
+
+theorem free_gas_spec (f : jam_collections.SortedMap U32 U64) (s : U32) (hf : MapInv u32Nat f) :
+    psi_a.free_gas f s ⦃ r => r.val = (sortedMap u32Nat (·.val) f).getD s.val 0 ⦄ := by
+  unfold psi_a.free_gas
+  step with sortedMap_get_spec _ u32Nat (·.val) u32_keyRefines f s hf as ⟨o, ho⟩
+  rw [Std.ExtTreeMap.getD_eq_getD_getElem?, show s.val = u32Nat s from rfl, ← ho]
+  cases o <;> simp
+
+/-- The gas of the transfers to `s` and of a report's digests for `s`. -/
+def xgas (l : List JAM.DeferredTransfer) (s : Nat) : Nat := ((l.filter (·.dest == s)).map (·.gas)).sum
+
+def dgas (w : JAM.WorkReport) (s : Nat) : Nat := ((w.digests.filter (·.service == s)).map (·.gasLimit)).sum
+
+theorem acc_gas_loop0_spec (t : Slice jam_work.DeferredTransfer) (s : U32) (g : U64) (k : Usize)
+    (hk : k.val ≤ t.length) :
+    psi_a.acc_gas_loop0 t s g k ⦃ r =>
+      r.val = min (g.val + xgas ((t.val.drop k.val).map transferOf) s.val) (2 ^ 64 - 1) ⦄ := by
+  unfold psi_a.acc_gas_loop0
+  simp only []
+  split
+  · have hlt : k.val < t.val.length := by scalar_tac
+    step as ⟨dt, hdt⟩
+    have hdrop : (t.val.drop k.val).map transferOf = transferOf dt :: (t.val.drop (k.val + 1)).map transferOf := by
+      rw [List.drop_eq_getElem_cons hlt, ← hdt]; rfl
+    rw [hdrop]
+    split
+    · rename_i hds
+      step with sat_add_spec g dt.gas as ⟨g1, hg1⟩
+      step as ⟨k1, hk1⟩
+      apply WP.spec_mono (acc_gas_loop0_spec t s g1 k1 (by scalar_tac))
+      intro r hr
+      rw [hr, hg1, hk1]
+      have : (transferOf dt).dest == s.val := by simp [transferOf, hds]
+      simp only [xgas, List.filter_cons, this, ↓reduceIte, List.map_cons, List.sum_cons]
+      simp only [transferOf]; omega
+    · rename_i hds
+      step as ⟨k1, hk1⟩
+      apply WP.spec_mono (acc_gas_loop0_spec t s g k1 (by scalar_tac))
+      intro r hr
+      rw [hr, hk1]
+      have : ((transferOf dt).dest == s.val) = false := by
+        simp only [transferOf, beq_eq_false_iff_ne, ne_eq]; exact fun e => hds (UScalar.eq_of_val_eq e)
+      simp only [xgas, List.filter_cons, this, Bool.false_eq_true, ↓reduceIte]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show t.val.length ≤ k.val by scalar_tac), xgas]; scalar_tac
+termination_by t.length - k.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem report_gas_loop_spec (w : jam_codec.WorkReport) (s : U32) (g : U64) (j : Usize)
+    (hj : j.val ≤ w.digests.length) :
+    psi_a.report_gas_loop w s g j ⦃ r =>
+      r.val = min (g.val + (((w.digests.val.drop j.val).map workDigest).filter (·.service == s.val)
+        |>.map (·.gasLimit)).sum) (2 ^ 64 - 1) ⦄ := by
+  unfold psi_a.report_gas_loop
+  simp only []
+  split
+  · have hlt : j.val < w.digests.val.length := by scalar_tac
+    step as ⟨wd, hwd⟩
+    have hdrop : (w.digests.val.drop j.val).map workDigest =
+        workDigest wd :: (w.digests.val.drop (j.val + 1)).map workDigest := by
+      rw [List.drop_eq_getElem_cons hlt, hwd]; rfl
+    rw [hdrop]
+    split
+    · rename_i hds
+      step with sat_add_spec g wd.gas_limit as ⟨g1, hg1⟩
+      step as ⟨j1, hj1⟩
+      apply WP.spec_mono (report_gas_loop_spec w s g1 j1 (by scalar_tac))
+      intro r hr
+      rw [hr, hg1, hj1]
+      have : (workDigest wd).service == s.val := by simp [workDigest, hds]
+      simp only [List.filter_cons, this, ↓reduceIte, List.map_cons, List.sum_cons]
+      simp only [workDigest]; omega
+    · rename_i hds
+      step as ⟨j1, hj1⟩
+      apply WP.spec_mono (report_gas_loop_spec w s g j1 (by scalar_tac))
+      intro r hr
+      rw [hr, hj1]
+      have : ((workDigest wd).service == s.val) = false := by
+        simp only [workDigest, beq_eq_false_iff_ne, ne_eq]; exact fun e => hds (UScalar.eq_of_val_eq e)
+      simp only [List.filter_cons, this, Bool.false_eq_true, ↓reduceIte]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show w.digests.val.length ≤ j.val by scalar_tac)]; scalar_tac
+termination_by w.digests.length - j.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem report_gas_spec (w : jam_codec.WorkReport) (s : U32) (g : U64) :
+    psi_a.report_gas w s g ⦃ r => r.val = min (g.val + dgas (workReport w) s.val) (2 ^ 64 - 1) ⦄ := by
+  unfold psi_a.report_gas
+  apply WP.spec_mono (report_gas_loop_spec w s g 0#usize (by simp))
+  intro r hr; simpa [dgas, workReport] using hr
+
+theorem acc_gas_loop1_spec (r : Slice jam_codec.WorkReport) (s : U32) (g : U64) (i : Usize)
+    (hi : i.val ≤ r.length) :
+    psi_a.acc_gas_loop1 r s g i ⦃ x =>
+      x.val = min (g.val + (((r.val.drop i.val).map workReport).map (dgas · s.val)).sum) (2 ^ 64 - 1) ⦄ := by
+  unfold psi_a.acc_gas_loop1
+  simp only []
+  split
+  · have hlt : i.val < r.val.length := by scalar_tac
+    step as ⟨wr, hwr⟩
+    have hdrop : (r.val.drop i.val).map workReport = workReport wr :: (r.val.drop (i.val + 1)).map workReport := by
+      rw [List.drop_eq_getElem_cons hlt, ← hwr]; rfl
+    rw [hdrop]
+    step with report_gas_spec wr s g as ⟨g1, hg1⟩
+    step as ⟨i2, hi2⟩
+    apply WP.spec_mono (acc_gas_loop1_spec r s g1 i2 (by scalar_tac))
+    intro x hx
+    rw [hx, hg1, hi2]
+    simp only [List.map_cons, List.sum_cons]; omega
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show r.val.length ≤ i.val by scalar_tac)]; scalar_tac
+termination_by r.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem sum_flatMap_dgas (r : List JAM.WorkReport) (s : Nat) :
+    (r.flatMap fun w => (w.digests.filter (·.service == s)).map (·.gasLimit)).sum = (r.map (dgas · s)).sum := by
+  induction r with
+  | nil => rfl
+  | cons w ws ih => simp [List.flatMap_cons, List.sum_append, ih, dgas]
+
+/-- **Δ₁'s gas**: $\min(\mathbf{f}[s] + \sum \mathbf{t}_g + \sum \mathbf{d}_g, 2^{64} - 1)$. -/
+theorem acc_gas_spec (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+    (f : jam_collections.SortedMap U32 U64) (s : U32) (hf : MapInv u32Nat f) :
+    psi_a.acc_gas t r f s ⦃ g =>
+      g.val = min (Spec.Acc.accGas (t.val.map transferOf) (r.val.map workReport)
+        (sortedMap u32Nat (·.val) f) s.val) (2 ^ 64 - 1) ⦄ := by
+  unfold psi_a.acc_gas
+  step with free_gas_spec f s hf as ⟨g0, hg0⟩
+  step with acc_gas_loop0_spec t s g0 0#usize (by simp) as ⟨g1, hg1⟩
+  apply WP.spec_mono (acc_gas_loop1_spec r s g1 0#usize (by simp))
+  intro x hx
+  rw [hx, hg1, hg0]
+  unfold Spec.Acc.accGas
+  rw [sum_flatMap_dgas]
+  simp only [UScalar.ofNatCore_val_eq, List.drop_zero, xgas]
+  have := g0.hBounds
+  omega
+
+/-! ## Δ₁: inputs -/
+
+/-- jam-lean's operand tuple of digest `d` of report `w`. -/
+abbrev operandJ (w : JAM.WorkReport) (d : JAM.WorkDigest) : JAM.AccumulateInput :=
+  JAM.AccumulateInput.operand
+    { packageHash := w.spec.packageHash, segmentRoot := w.spec.segmentRoot,
+      authorizer := w.authorizerHash, payloadHash := d.payloadHash, gasLimit := d.gasLimit,
+      authTrace := w.authTrace, result := d.result }
+
+theorem operand_of_spec (w : jam_codec.WorkReport) (d : jam_codec.WorkDigest) :
+    psi_a.operand_of w d ⦃ x => inputOf x = operandJ (workReport w) (workDigest d) ⦄ := by
+  unfold psi_a.operand_of
+  step with copy_bytes_spec (alloc.vec.Vec.deref w.auth_trace) as ⟨v, hv⟩
+  step with Refines.JamAccumulate.Queue.clone_result_spec d.result as ⟨wr, hwr⟩
+  simp only [inputOf, operandOf, operandJ, workReport, workDigest, availabilitySpec, hwr]
+  have : vblob v = vblob w.auth_trace := by simp [vblob, bytes, hv, alloc.vec.Vec.deref]
+  rw [this]
+
+theorem acc_inputs_loop0_spec (t : Slice jam_work.DeferredTransfer) (s : U32)
+    (v : alloc.vec.Vec jam_work.AccumulateInput) (k : Usize) (hk : k.val ≤ t.length) (hv : v.length ≤ k.val) :
+    psi_a.acc_inputs_loop0 t s v k ⦃ r =>
+      r.val.map inputOf = v.val.map inputOf ++
+        (((t.val.drop k.val).map transferOf).filter (·.dest == s.val)).map JAM.AccumulateInput.transfer ∧
+      r.length ≤ t.length ⦄ := by
+  unfold psi_a.acc_inputs_loop0
+  simp only []
+  split
+  · have hlt : k.val < t.val.length := by scalar_tac
+    step as ⟨dt, hdt⟩
+    have hdrop : (t.val.drop k.val).map transferOf = transferOf dt :: (t.val.drop (k.val + 1)).map transferOf := by
+      rw [List.drop_eq_getElem_cons hlt, ← hdt]; rfl
+    rw [hdrop]
+    split
+    · rename_i hds
+      have hcl : jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt = ok dt := cloneId_transfer dt
+      rw [hcl]; simp only [bind_ok]
+      step with alloc.vec.Vec.push_spec v (jam_work.AccumulateInput.Transfer dt) (by scalar_tac) as ⟨v1, hv1⟩
+      step as ⟨k1, hk1⟩
+      apply WP.spec_mono (acc_inputs_loop0_spec t s v1 k1 (by scalar_tac) (by simp [alloc.vec.Vec.length, hv1]; scalar_tac))
+      intro r hr
+      refine ⟨?_, hr.2⟩
+      rw [hr.1, hv1, hk1]
+      have : (transferOf dt).dest == s.val := by simp [transferOf, hds]
+      simp [List.filter_cons, this, inputOf]
+    · rename_i hds
+      step as ⟨k1, hk1⟩
+      apply WP.spec_mono (acc_inputs_loop0_spec t s v k1 (by scalar_tac) (by scalar_tac))
+      intro r hr
+      refine ⟨?_, hr.2⟩
+      rw [hr.1, hk1]
+      have : ((transferOf dt).dest == s.val) = false := by
+        simp only [transferOf, beq_eq_false_iff_ne, ne_eq]; exact fun e => hds (UScalar.eq_of_val_eq e)
+      simp [List.filter_cons, this]
+  · simp only [WP.spec_ok]
+    refine ⟨by simp [List.drop_eq_nil_of_le (show t.val.length ≤ k.val by scalar_tac)], by scalar_tac⟩
+termination_by t.length - k.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem report_inputs_loop_spec (w : jam_codec.WorkReport) (s : U32)
+    (v : alloc.vec.Vec jam_work.AccumulateInput) (j : Usize) (hj : j.val ≤ w.digests.length)
+    (hv : v.length + (w.digests.length - j.val) ≤ Usize.max) :
+    psi_a.report_inputs_loop w s v j ⦃ r =>
+      r.val.map inputOf = v.val.map inputOf ++
+        ((((w.digests.val.drop j.val).map workDigest).filter (·.service == s.val)).map
+          (operandJ (workReport w))) ∧
+      r.length ≤ v.length + (w.digests.length - j.val) ⦄ := by
+  unfold psi_a.report_inputs_loop
+  simp only []
+  split
+  · have hlt : j.val < w.digests.val.length := by scalar_tac
+    step as ⟨wd, hwd⟩
+    have hdrop : (w.digests.val.drop j.val).map workDigest =
+        workDigest wd :: (w.digests.val.drop (j.val + 1)).map workDigest := by
+      rw [List.drop_eq_getElem_cons hlt, hwd]; rfl
+    rw [hdrop]
+    split
+    · rename_i hds
+      step with operand_of_spec w wd as ⟨ai, hai⟩
+      step with alloc.vec.Vec.push_spec v ai (by scalar_tac) as ⟨v1, hv1⟩
+      step as ⟨j1, hj1⟩
+      apply WP.spec_mono (report_inputs_loop_spec w s v1 j1 (by scalar_tac)
+        (by simp [alloc.vec.Vec.length, hv1]; scalar_tac))
+      intro r hr
+      refine ⟨?_, by have := hr.2; simp [alloc.vec.Vec.length, hv1] at this; scalar_tac⟩
+      rw [hr.1, hv1, hj1]
+      have : (workDigest wd).service == s.val := by simp [workDigest, hds]
+      simp [List.filter_cons, this, hai]
+    · rename_i hds
+      step as ⟨j1, hj1⟩
+      apply WP.spec_mono (report_inputs_loop_spec w s v j1 (by scalar_tac) (by scalar_tac))
+      intro r hr
+      refine ⟨?_, by scalar_tac⟩
+      rw [hr.1, hj1]
+      have : ((workDigest wd).service == s.val) = false := by
+        simp only [workDigest, beq_eq_false_iff_ne, ne_eq]; exact fun e => hds (UScalar.eq_of_val_eq e)
+      simp [List.filter_cons, this]
+  · simp only [WP.spec_ok]
+    refine ⟨by simp [List.drop_eq_nil_of_le (show w.digests.val.length ≤ j.val by scalar_tac)], by scalar_tac⟩
+termination_by w.digests.length - j.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- The number of digests of the reports. -/
+def digestCount (r : List jam_codec.WorkReport) : Nat := (r.map (·.digests.val.length)).sum
+
+theorem acc_inputs_loop1_spec (r : Slice jam_codec.WorkReport) (s : U32)
+    (v : alloc.vec.Vec jam_work.AccumulateInput) (i : Usize) (hi : i.val ≤ r.length)
+    (hv : v.length + digestCount (r.val.drop i.val) ≤ Usize.max) :
+    psi_a.acc_inputs_loop1 r s v i ⦃ x =>
+      x.val.map inputOf = v.val.map inputOf ++
+        ((r.val.drop i.val).map workReport).flatMap (fun w =>
+          (w.digests.filter (·.service == s.val)).map (operandJ w)) ⦄ := by
+  unfold psi_a.acc_inputs_loop1
+  simp only []
+  split
+  · have hlt : i.val < r.val.length := by scalar_tac
+    step as ⟨wr, hwr⟩
+    have hdrop' : r.val.drop i.val = wr :: r.val.drop (i.val + 1) := by
+      rw [List.drop_eq_getElem_cons hlt, ← hwr]
+    rw [hdrop'] at hv ⊢
+    simp only [digestCount, List.map_cons, List.sum_cons] at hv
+    step with report_inputs_loop_spec wr s v 0#usize (by simp) (by simp; scalar_tac) as ⟨v1, hv1, hl1⟩
+    step as ⟨i2, hi2⟩
+    apply WP.spec_mono (acc_inputs_loop1_spec r s v1 i2 (by scalar_tac)
+      (by
+        rw [hi2]
+        have hl1' : v1.length ≤ v.length + wr.digests.length := by simpa using hl1
+        simp only [digestCount, alloc.vec.Vec.length] at hl1' hv ⊢
+        have : wr.digests.length = wr.digests.val.length := rfl
+        omega))
+    intro x hx
+    rw [hx, hv1, hi2]
+    simp [List.flatMap_cons, workReport]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show r.val.length ≤ i.val by scalar_tac)]
+termination_by r.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- **Δ₁'s inputs** (`Spec.Acc.accInputs`), when the transfers and digests fit a vector. -/
+theorem acc_inputs_spec (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (s : U32)
+    (hlen : t.length + digestCount r.val ≤ Usize.max) :
+    psi_a.acc_inputs t r s ⦃ v =>
+      v.val.map inputOf = Spec.Acc.accInputs (t.val.map transferOf) (r.val.map workReport) s.val ⦄ := by
+  unfold psi_a.acc_inputs
+  step with acc_inputs_loop0_spec t s (alloc.vec.Vec.new _) 0#usize (by simp) (by simp) as ⟨v, hv, hvl⟩
+  apply WP.spec_mono (acc_inputs_loop1_spec r s v 0#usize (by simp) (by simp; scalar_tac))
+  intro x hx
+  rw [hx, hv]
+  simp only [Spec.Acc.accInputs, alloc.vec.Vec.new, alloc.vec.Vec.from_val, List.map_nil, List.nil_append,
+    List.drop_zero, List.append_assoc]
+  rfl
 
 end Refines.JamAccumulate.PsiA
