@@ -1,6 +1,6 @@
 import Bridge.Bytes
 import Spec.Sha512
-import Generated.JamCryptoField.Types
+import Generated.JamHash.Types
 
 /-! # Octet arrays and the SHA-512 parameter
 
@@ -48,6 +48,6 @@ theorem sha512Refines_model : Sha512Refines sha512Model := fun m =>
   ⟨_, rfl, by simp [abytes, Std.Array.make, map_toU8s]⟩
 
 /-- The model as a Rust trait instance. -/
-def sha512Inst : jam_crypto_field.Sha512 Unit := ⟨sha512Model⟩
+def sha512Inst : jam_hash.Sha512 Unit := ⟨sha512Model⟩
 
 end Bridge

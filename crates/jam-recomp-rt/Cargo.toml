@@ -6,4 +6,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
+jam-accumulate = { path = "../jam-accumulate" }
 jam-recomp-arm64 = { path = "../jam-recomp-arm64" }
+jam-pvm = { path = "../jam-pvm" }

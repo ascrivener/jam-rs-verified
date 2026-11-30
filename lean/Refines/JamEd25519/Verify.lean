@@ -1,5 +1,7 @@
 import Refines.JamEd25519.Scalar
 import Bridge.Sha512
+import Bridge.EdVerify
+import Refines.JamHash.Sha512
 
 /-! # Ed25519 verification (`crates/jam-ed25519/src/lib.rs`)
 
@@ -71,7 +73,7 @@ theorem eight_val : limbsVal scalar.EIGHT.val = 8 := by
     `JamCrypto.Ed25519.verify` of the same octets, for any SHA-512 instance that computes jam-lean's
     `JAM.Sha512.hash`, and any message with `msg.length + 64 ≤ Usize.max` (the challenge input
     $R \frown A \frown m$ is built in a `Vec`). -/
-@[step] theorem verify_spec {H : Type} (inst : jam_crypto_field.Sha512 H) (hH : Sha512Refines inst.sha512)
+@[step] theorem verify_spec {H : Type} (inst : jam_hash.Sha512 H) (hH : Sha512Refines inst.sha512)
     (key msg sig : Slice U8) (hmsg : msg.length + 64 ≤ Usize.max) :
     jam_ed25519.verify inst key msg sig ⦃ b =>
       b = JamCrypto.Ed25519.verify (sbytes key) (sbytes msg) (sbytes sig) ⦄ := by
@@ -147,10 +149,39 @@ theorem verify_model (key msg sig : Slice U8) (hmsg : msg.length + 64 ≤ Usize.
   verify_spec sha512Inst sha512Refines_model key msg sig hmsg
 
 /-- What jam-lean's closed model `JAM.crypto` uses as `edVerify` is what the Rust computes. -/
-theorem verify_edVerify {H : Type} (inst : jam_crypto_field.Sha512 H) (hH : Sha512Refines inst.sha512)
+theorem verify_edVerify {H : Type} (inst : jam_hash.Sha512 H) (hH : Sha512Refines inst.sha512)
     (srs : JamCrypto.Ring.Srs) (key msg sig : Slice U8) (hmsg : msg.length + 64 ≤ Usize.max) :
     jam_ed25519.verify inst key msg sig ⦃ b =>
       b = (JAM.crypto srs).edVerify (sbytes key) (sbytes msg) (sbytes sig) ⦄ := by
   rw [Spec.Ed25519.crypto_edVerify]; exact verify_spec inst hH key msg sig hmsg
+
+end Refines.JamEd25519
+
+namespace Refines.JamEd25519
+
+open jam_ed25519 Bridge
+
+/-- **The `Zip215` instance of `EdVerify` satisfies `EdVerifyRefines`** for jam-lean's closed-model
+    crypto `JAM.crypto srs` (any `srs`), given `Sha512Refines`. So the Ed25519 hypothesis of the
+    state-transition theorems is discharged by a theorem, not only shown satisfiable. -/
+theorem zip215_edVerifyRefines {H : Type} (inst : jam_hash.Sha512 H)
+    (hH : Sha512Refines inst.sha512) (srs : JamCrypto.Ring.Srs) :
+    EdVerifyRefines (Zip215.Insts.Jam_ed25519EdVerify inst).ed_verify (JAM.crypto srs) := by
+  intro k m s hm
+  simp only [Zip215.Insts.Jam_ed25519EdVerify, Zip215.Insts.Jam_ed25519EdVerify.ed_verify]
+  exact verify_edVerify inst hH srs k m s hm
+
+/-- With jam-lean's own SHA-512 (`Bridge.sha512Inst`), with no hypothesis at all. -/
+theorem zip215_edVerifyRefines_model (srs : JamCrypto.Ring.Srs) :
+    EdVerifyRefines (Zip215.Insts.Jam_ed25519EdVerify sha512Inst).ed_verify (JAM.crypto srs) :=
+  zip215_edVerifyRefines sha512Inst sha512Refines_model srs
+
+/-- With the proved SHA-512 (`jam_hash::Sha512Impl`), with no hypothesis at all: the SHA-512
+    hypothesis is discharged by `Refines.JamHash.Sha512.sha512_sha512Refines`. -/
+theorem zip215_edVerifyRefines_sha512 (srs : JamCrypto.Ring.Srs) :
+    EdVerifyRefines
+      (Zip215.Insts.Jam_ed25519EdVerify jam_hash.sha512.Sha512Impl.Insts.Jam_hashSha512).ed_verify
+      (JAM.crypto srs) :=
+  zip215_edVerifyRefines _ Refines.JamHash.Sha512.sha512_sha512Refines srs
 
 end Refines.JamEd25519

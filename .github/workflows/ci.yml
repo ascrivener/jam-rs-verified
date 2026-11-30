@@ -10,6 +10,12 @@ env:
   # rest, which `lean` runs. Each memory write rebuilds a 4096-entry page in the generated Lean, whose
   # arrays are lists (docs/jam-pvm.md, "Differential test counts").
   PVM_MEMORY_TAGS: psi,psim,pvm_std,pvm_xmem,pvm_mem
+  # The Bandersnatch Thin VRF cases also run in that job: the interpreted generated Lean takes about a
+  # minute per full verification (docs/jam-bandersnatch.md, "Testing").
+  BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
+  # The ring tags (`crates/jam-ring`) run with them: key decoding and interpolation, about 4 minutes
+  # in the interpreted generated Lean; whole roots only nightly (DIFFTEST_SCALE=full) and in the oracle.
+  RING_TAGS: ring_decode,ring_interp,ring_root
 
 jobs:
   rust:
@@ -22,6 +28,56 @@ jobs:
       - name: Install LLVM (llvm-mc, for the ARM64 encoder cross-check)
         run: sudo apt-get update && sudo apt-get install -y llvm
       - run: cargo test --workspace --locked
+
+
+  oracle:
+    name: crypto oracle (Rust against compiled jam-lean)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: oracle/ pins jam-lean at the same commit as lean/
+        run: |
+          a=$(grep -o '"https://github.com/ascrivener/jam-lean" @ "[0-9a-f]*"' lean/lakefile.lean)
+          b=$(grep -o '"https://github.com/ascrivener/jam-lean" @ "[0-9a-f]*"' oracle/lakefile.lean)
+          if [ -z "$a" ] || [ "$a" != "$b" ]; then
+            echo "oracle/lakefile.lean must pin jam-lean as lean/lakefile.lean does" >&2; exit 1
+          fi
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: oracle/.lake/packages
+          key: oracle-packages-${{ hashFiles('oracle/lake-manifest.json', 'oracle/lean-toolchain') }}
+      - name: Build the oracle
+        working-directory: oracle
+        run: lake build
+      - name: Check the Rust's crypto cases against jam-lean (oracle scale)
+        env:
+          DIFFTEST_SCALE: oracle
+          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
+        run: |
+          cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/crypto-cases.txt"
+          oracle/.lake/build/bin/oracle "$RUNNER_TEMP/crypto-cases.txt" "$DIFFTEST_TAGS"
+
+  native-arm64:
+    # The trusted crate (crates/jam-recomp-native) run for real on ARM64: the recompiler on the
+    # mmap'd-code runtime against the proved interpreter over a generated corpus of standard
+    # programs (status, pc, gas, registers, memory), plus trap, out-of-gas and reinstall cases.
+    name: native recompiler vs interpreter (arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trusted crate tests on ARM64
+        # Release build with overflow checks and debug assertions kept on: the corpus test takes
+        # about 30 minutes as a debug build.
+        env:
+          NATIVE_CORPUS: "2000"
+          CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+        run: cargo test --locked --release -p jam-recomp-native
 
   extract:
     name: lean/Generated is up to date
@@ -61,7 +117,7 @@ jobs:
           files=(Generated/*/TypesExternal.lean Generated/*/FunsExternal.lean)
           for f in "${files[@]}"; do
             if grep -nwE 'axiom|opaque' "$f" \
-                || grep -nvE '^(--.*|module|public import Generated\.[A-Za-z]+\.(Types|Funs)|\s*)$' "$f"; then
+                || grep -nvE '^(--.*|module|public import Generated\.[A-Za-z0-9]+\.(Types|Funs)|\s*)$' "$f"; then
               echo "$f: only imports of workspace extractions are allowed" >&2; exit 1
             fi
           done
@@ -80,9 +136,9 @@ jobs:
         run: lake build
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
-      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM ones)
+      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
         env:
-          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
@@ -108,9 +164,9 @@ jobs:
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
         run: lake build DiffTestLib
-      - name: Differential test (memory-heavy PVM tags)
+      - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
-          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
@@ -144,3 +200,17 @@ jobs:
         run: lake build
       - name: Axiom check (every RecompArm64 module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
+      - name: Install the pinned nightly (aarch64 target) and llvm-objdump
+        run: |
+          source ../tools/aeneas-pin
+          rustup toolchain install "$RUST_NIGHTLY" --profile minimal --target aarch64-unknown-linux-gnu
+          sudo apt-get update && sudo apt-get install -y llvm
+      - name: Proved machine words = shipped code (rebuild, regenerate BinarySpike/Code, EXIT_OFFSET)
+        # The binary proofs are about the words in BinarySpike/Code/*.lean. Rebuild every proved
+        # function under the proof profile, regenerate those files from their own headers, and fail
+        # on any difference; regen.sh also checks EXIT_OFFSET against the assembled trampoline.
+        run: |
+          BinarySpike/regen.sh
+          git diff --exit-code -- BinarySpike/Code || {
+            echo "BinarySpike/Code differs from the code rustc emits: rerun BinarySpike/regen.sh, re-check the proofs, commit." >&2
+            exit 1; }

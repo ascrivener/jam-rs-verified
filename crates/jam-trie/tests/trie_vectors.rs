@@ -5,17 +5,10 @@
 //! trie test, the first 31 octets of each key are used, after checking that no two keys of a case
 //! share them. Entries are passed in ascending key order, the order of the dictionary.
 
-use jam_trie::{root, root_sorted, Entry, Hasher, SortedEntries};
+use jam_trie::{root, root_sorted, Blake2b256 as _, Entry, SortedEntries};
 
-/// Blake2b-256 (RustCrypto's `blake2`, a test-only dependency): the hash jam-lean's trie uses.
-struct Blake2b256;
-
-impl Hasher for Blake2b256 {
-    fn hash256(data: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(data).into()
-    }
-}
+/// The proved Blake2b-256 (`jam_hash::Blake2b`): the hash jam-lean's trie uses.
+use jam_hash::Blake2b as Blake2b256;
 
 fn unhex(s: &str) -> Vec<u8> {
     assert!(s.len() % 2 == 0, "odd hex length");

@@ -5,15 +5,9 @@ use std::io::{self, Write};
 
 use crate::{hex, Lcg};
 
-/// Blake2b-256 from the `blake2` crate, as the hash parameter of `jam_trie`. The Lean side uses
-/// jam-lean's own `JAM.Blake2b.hash256`, so the hashing cases also check one against the other.
-struct Blake2b256;
-impl jam_trie::Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
+/// The proved Blake2b-256 (`jam_hash::Blake2b`) as the hash parameter of `jam_trie`. The Lean side
+/// uses jam-lean's own `JAM.Blake2b.hash256`, so the hashing cases also check one against the other.
+use jam_hash::Blake2b as Blake2b256;
 
 /// `trie_branch <l> <r> <node>`.
 fn branch_case(w: &mut impl Write, l: &[u8; 32], r: &[u8; 32]) -> io::Result<()> {

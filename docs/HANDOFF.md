@@ -49,7 +49,8 @@ Work only on what `JAM.importBlockWith` (jam-lean `JAM/BlockImport.lean`) reache
   - the Bandersnatch Ring VRF and its ring root, for tickets and the epoch-change ring root;
   - Blake2b;
   - SHA-512, used inside Ed25519 and the Bandersnatch Thin/Ring VRF (hash-to-curve, challenges). It is taken through a `Sha512` trait while building and proved before any announcement (jam-lean `JAM/Sha512.lean`);
-  - Keccak, for history and accumulation outputs.
+  - Keccak, for history and accumulation outputs;
+  - SHAKE128, inside the Ring VRF transcript (taken as a trait while building; the hash child proves it after Keccak).
 - **Not needed:**
   - BLS signatures (Beefy only, §18). The BLS12-381 curve and pairing ARE needed, because the Ring VRF verifies through them (jam-lean `JamCrypto/RingVerify.lean`);
   - erasure coding (off-chain; import checks only the shard count, and the done crate is kept);
@@ -61,9 +62,6 @@ Before starting a component, check that importBlockWith reaches it.
 
 The recompiler is in scope (Adam, 2026-11-29). Block import runs accumulation's PVM code through the
 proved recompiler, on the Aeneas path for now, with the binary path kept in mind.
-
-The recompiler is in scope by Adam's decision. Block import runs accumulation's PVM code through
-the proved recompiler, not the interpreter, proved on the Aeneas path for now.
 
 ## Next slots (Adam, 2026-11-29)
 
@@ -87,6 +85,54 @@ runtime's trusted part: the native memory/exec crate and the entry trampoline, w
 model. It proves their rustc-compiled ARM64 against the trusted contract via LNSym, and measures
 the cost per function and LNSym's coverage of rustc output. Before that, the core child studies how
 far the trusted part can shrink (Adam: "minimize further first").
+
+## State as of 2026-11-30 05:10
+
+Merge process: sequential. The parent pings each owner when the previous PR lands; the owner
+merges main in, waits for all required checks, merges and reports. Main is branch-protected (Adam).
+
+Merged overnight: the recompiler end to end on the Aeneas path (#122, #134, #141, #147: Ψ_M on the
+native runtime, exact ı, gas-indexed `InvokeRefinesInv`), the trusted runtime proved at binary level
+and hardened after the audit (#131, #148, #152, #154), benchmarks (#137, #150), Keccak (#127),
+`Invoke` (#125), accumulation host calls (#116, #119).
+
+Assignments (children, all tagged jam-lean):
+- Core: outer accumulation. psi_a, acc_one, acc_par proved; acc_seq in progress (fuel u128). Audit
+  fixes M1 (BalanceBound derived from SeqFits), M2 (EntriesFit state bound), m1-m3 applied.
+- Accumulation: #133, #128, #142, #151, #153 (host calls and AccHandler, proved); conservation
+  (merge half proved; per-run half blocked on the decision below); then the deposit-threshold route
+  (ThresholdInv + FootprintInv + itemDeposit >= 2 bound per-account entries; required before any
+  end-to-end claim).
+- Block import: #135; staged prefix, StatsBound, no-other-stage-moves-balances proved; owns the
+  accumulate STF top level (statement approved; AccStatsFit to discharge before the claim);
+  check_state_inv; genesis.
+- Small STFs: #117, #121, #129, #132, #146, #123, vectors PRs; State.serialize about half proved.
+- Hash: #126, #138 (Blake2b sweep), #139 (SHA-512), #140 (SHAKE128), #136 (header codec);
+  Header::hash and Extrinsic proved locally.
+- Crypto: #115, #143, #144, #145 (ring verify proved); real BsVrf/BsRing instances proved locally
+  against `JAM.crypto s` (safrole_real, seal_valid_real).
+- Binary spike: #155 (PolkaJam probe, black box; accumulation audit report); audits.
+
+Open decisions for Adam:
+- jam-lean's `checkId` fuel lets `new` overwrite an existing account once about 2^32 ids are
+  taken, and with it supply can rise (a concrete counterexample; GP's unbounded check is fine).
+  Options: (a) fix jam-lean's `new` to refuse when no free id is found; (b) a named hypothesis
+  "no `new` in the round exhausts checkId's fuel". Recommended: (b) now, (a) as the fix.
+- Make "native recompiler vs interpreter (arm64)" a required check.
+
+Decisions since 2026-11-30 01:10 (Adam may overturn any):
+- BsVrfRefines/BsRingRefines guarded by input-length bounds (unsatisfiable otherwise); seal_valid
+  gains one physical bound.
+- Gas-indexed handler invariant (#147); hxf/hpv discharged by gas in HInv; XCap kept as physical
+  capacity (entries < 2^63 per account at each Ψ_A start), to be discharged by the deposit route.
+- BalanceBound = total issuance < 2^64 is an economic assumption on the genesis/pre-state.
+- i128 gas and u128 fuel in Δ+ (jam-lean's Int and unbounded round count).
+- Recompiler audit (docs/audits/recompiler-2026-11-30.md) and accumulation audit
+  (docs/audits/accumulation-2026-11-30.md): no soundness or vacuity defects; fixes applied or routed.
+- Benchmarks (arm64): recompiler 7-17 Ggas/s; accumulation at G_T 1.0-2.3 s (16-39% of the slot);
+  Ed25519 0.66-1.33 s per block; the interpreter is about 150x too slow.
+- Findings recorded internally: F8 (jam-lean checkId fuel artifact), R1 (Rust credit-sum order,
+  caught by the psi_a proof).
 
 ## Open items noted
 
@@ -117,4 +163,5 @@ Branches and PRs in flight are listed in each child's handoff note:
 - core: §10 of `docs/recompiler-core.md`;
 - ALU: `docs/recomp-alu-handoff.md`;
 - page memory: a comment on #72;
-- LNSym: `PVMDiff/HANDOFF.md` on the fork's `diff-sail` branch.
+- LNSym: `PVMDiff/HANDOFF.md` on the fork's `diff-sail` branch;
+- outer accumulation (Ψ_A, Δ*, Δ+) and the deposit route: `docs/outer-accumulation-handoff.md`.

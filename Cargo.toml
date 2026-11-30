@@ -1,7 +1,18 @@
 [workspace]
 resolver = "2"
-members = ["crates/jam-account", "crates/jam-preimages", "crates/jam-accumulate", "crates/jam-codec", "crates/jam-work", "crates/jam-collections", "crates/jam-crypto-field", "crates/jam-ed25519", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie", "crates/jam-authorization", "crates/jam-recomp-rt"]
+members = ["crates/jam-account", "crates/jam-accumulate", "crates/jam-assurances", "crates/jam-authorization", "crates/jam-bandersnatch", "crates/jam-bench", "crates/jam-block", "crates/jam-bls12381", "crates/jam-codec", "crates/jam-collections", "crates/jam-crypto-field", "crates/jam-difftest", "crates/jam-disputes", "crates/jam-ed25519", "crates/jam-hash", "crates/jam-history", "crates/jam-preimages", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-recomp-native", "crates/jam-recomp-rt", "crates/jam-reports", "crates/jam-ring", "crates/jam-shuffle", "crates/jam-statistics", "crates/jam-trie", "crates/jam-vectors", "crates/jam-work"]
 
 [workspace.package]
 edition = "2021"
 license = "Apache-2.0"
+
+# The binary-proof profile (lean-isa/BinarySpike, docs/spike-binary.md "Proof profile"): the build
+# whose machine code the binary proofs are about. lean-isa/BinarySpike/build.sh and the Benchmarks
+# workflow use it. The flags a profile cannot hold are in tools/proof-rustflags.
+[profile.proof]
+inherits = "release"
+opt-level = 2
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+debug-assertions = false

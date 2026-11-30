@@ -11,7 +11,8 @@ use jam_codec::{decode_le, decode_nat};
 pub use jam_codec::{encode_fixed, encode_nat};
 use crate::instr::format_of;
 use crate::operands::{skip, zeta};
-use crate::memory::{Memory, Perm, PAGE_SIZE};
+use crate::mem::{set_pages, write_n, Mem};
+use crate::memory::{Memory, Perm};
 use crate::program::{ProgramBuf, Regs};
 use crate::terminator::is_terminator;
 
@@ -245,24 +246,6 @@ fn round_zone(x: u64) -> u64 {
     ZONE_SIZE * ((x + ZONE_SIZE - 1) / ZONE_SIZE)
 }
 
-/// Sets pages `first, …, first + count − 1` (all below $2^{20}$) to `acc`, in ascending order.
-fn set_pages(m: &mut Memory, first: u32, count: u32, acc: Perm) {
-    let mut k: u32 = 0;
-    while k < count {
-        m.set_page((first + k) * PAGE_SIZE, acc);
-        k += 1;
-    }
-}
-
-/// Writes `bs` at `a, a + 1, …` (addresses wrap modulo $2^{32}$).
-fn write_bytes(m: &mut Memory, a: u32, bs: &[u8]) {
-    let mut k: usize = 0;
-    while k < bs.len() {
-        m.write(a.wrapping_add(k as u32), bs[k]);
-        k += 1;
-    }
-}
-
 /// $Y(\mathbf{p}, \mathbf{a})$ (GP v0.8.1 §A.7): the PVM blob, the registers and the RAM for the standard program
 /// blob `b` and arguments `a`, or `None` if `b` does not decode, the sections do not fit in $2^{32}$, or
 /// `a` is longer than $\mathsf{Z}_I$. The RAM is built as jam-lean builds it: page modes for the read-only,
@@ -270,6 +253,18 @@ fn write_bytes(m: &mut Memory, a: u32, bs: &[u8]) {
 ///
 /// Refines `PVM.standardInit b a`.
 pub fn standard_init(b: &[u8], a: &[u8]) -> Option<(Vec<u8>, Regs, Memory)> {
+    let mut m = Memory::empty();
+    match standard_init_into(b, a, &mut m) {
+        Some((p, regs)) => Some((p, regs, m)),
+        None => None,
+    }
+}
+
+/// $Y(\mathbf{p}, \mathbf{a})$ into any memory `m` implementing [`Mem`] that starts empty: the PVM blob and the
+/// registers, with the RAM written into `m` (page modes, then the three data sections). The native
+/// runtime uses it to build μ directly in its buffers. Proved once, for every memory meeting
+/// `Bridge.Pvm.MemOK` (`Refines.JamPvmInit.standard_init_into_spec`).
+pub fn standard_init_into<M: Mem>(b: &[u8], a: &[u8], m: &mut M) -> Option<(Vec<u8>, Regs)> {
     if (a.len() as u64) > INPUT_SIZE {
         return None;
     }
@@ -287,20 +282,19 @@ pub fn standard_init(b: &[u8], a: &[u8]) -> Option<(Vec<u8>, Regs, Memory)> {
     let rw_start = 2 * ZONE_SIZE + round_zone(ro);
     let stack_end = TWO32 - 2 * ZONE_SIZE - INPUT_SIZE;
     let arg_start = TWO32 - ZONE_SIZE - INPUT_SIZE;
-    let mut m = Memory::empty();
-    set_pages(&mut m, (ZONE_SIZE / 4096) as u32, (round_page(ro) / 4096) as u32, Perm::Read);
-    set_pages(&mut m, (rw_start / 4096) as u32, (round_page(rw) / 4096 + z) as u32, Perm::Write);
-    set_pages(&mut m, ((stack_end - round_page(s)) / 4096) as u32, (round_page(s) / 4096) as u32, Perm::Write);
-    set_pages(&mut m, (arg_start / 4096) as u32, (round_page(a.len() as u64) / 4096) as u32, Perm::Read);
-    write_bytes(&mut m, ZONE_SIZE as u32, &jb.ro);
-    write_bytes(&mut m, rw_start as u32, &jb.rw);
-    write_bytes(&mut m, arg_start as u32, a);
+    set_pages(m, (ZONE_SIZE / 4096) as u32, (round_page(ro) / 4096) as u32, Perm::Read);
+    set_pages(m, (rw_start / 4096) as u32, (round_page(rw) / 4096 + z) as u32, Perm::Write);
+    set_pages(m, ((stack_end - round_page(s)) / 4096) as u32, (round_page(s) / 4096) as u32, Perm::Write);
+    set_pages(m, (arg_start / 4096) as u32, (round_page(a.len() as u64) / 4096) as u32, Perm::Read);
+    write_n(m, ZONE_SIZE as u32, &jb.ro);
+    write_n(m, rw_start as u32, &jb.rw);
+    write_n(m, arg_start as u32, a);
     let mut regs: Regs = [0; 13];
     regs[0] = TWO32 - 65536;
     regs[1] = stack_end;
     regs[7] = arg_start;
     regs[8] = a.len() as u64;
-    Some((jb.code, regs, m))
+    Some((jb.code, regs))
 }
 
 #[cfg(test)]
