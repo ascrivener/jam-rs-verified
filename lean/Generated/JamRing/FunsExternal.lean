@@ -4,3 +4,4 @@ module
 public import Generated.JamBandersnatch.Funs
 public import Generated.JamBls12381.Funs
 public import Generated.JamCryptoField.Funs
+public import Generated.JamHash.Funs

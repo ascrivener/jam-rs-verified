@@ -12,7 +12,7 @@ open Aeneas Aeneas.Std Result
 
 namespace Refines.JamBandersnatch
 
-open jam_crypto_field (Sha512)
+open jam_hash (Sha512)
 open jam_bandersnatch Refines.JamCryptoField Bridge JamCrypto.Bandersnatch Spec.Bandersnatch
   Spec.Pedersen
 

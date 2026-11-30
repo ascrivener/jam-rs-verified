@@ -6,7 +6,8 @@
 //! Fiat–Shamir transcript (SHAKE128, `Ring.Transcript`), the seven PIOP constraints at $\zeta$ and
 //! the two KZG openings in one pairing product.
 //!
-//! SHA-512 and SHAKE128 are parameters (`jam_crypto_field::Sha512`, [`Shake128`]).
+//! SHA-512 and SHAKE128 are parameters (jam-hash's `Sha512` and `Shake128` traits, whose proved
+//! instances are `jam_hash::Sha512Impl` and `jam_hash::Shake`).
 
 use crate::curve::{self, Aff};
 use crate::ntt;
@@ -15,13 +16,7 @@ use crate::srs::Srs;
 use jam_bandersnatch::{codec, h2c, pedersen};
 use jam_bls12381::{g1, pairing};
 use jam_crypto_field::fr::{self, Fr};
-use jam_crypto_field::Sha512;
-
-/// The SHAKE128 extendable-output function, as a parameter.
-pub trait Shake128 {
-    /// The first `n` octets of SHAKE128 of `m`.
-    fn shake128(m: &[u8], n: usize) -> Vec<u8>;
-}
+use jam_hash::{Sha512, Shake128};
 
 /// The ring proof's Fiat–Shamir transcript (jam-lean `Ring.Transcript`): every octet written to the
 /// SHAKE128 stream, and the length of the current, not yet separated, write.

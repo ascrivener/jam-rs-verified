@@ -2,7 +2,7 @@
 //! written for the tests from the standards (SHA-512 copied from jam-bandersnatch's tests); hex parsing.
 #![allow(dead_code)]
 
-use jam_bandersnatch::Sha512;
+use jam_hash::Sha512;
 
 const K: [u64; 80] = [
     0x428a2f98d728ae22, 0x7137449123ef65cd, 0xb5c0fbcfec4d3b2f, 0xe9b5dba58189dbbc, 0x3956c25bf348b538,
@@ -160,7 +160,7 @@ pub fn shake128(m: &[u8], n: usize) -> Vec<u8> {
 }
 
 pub struct TestShake;
-impl jam_ring::verify::Shake128 for TestShake {
+impl jam_hash::Shake128 for TestShake {
     fn shake128(m: &[u8], n: usize) -> Vec<u8> {
         shake128(m, n)
     }

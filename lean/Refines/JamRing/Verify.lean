@@ -356,7 +356,7 @@ theorem srs_g1_get {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) {g 
   simp only [List.get_eq_getElem, e] at this; exact this
 
 set_option maxHeartbeats 2000000 in
-theorem ring_challenges_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refines inst.shake128)
+theorem ring_challenges_spec {K : Type} {inst : jam_hash.Shake128 K} (hK : Shake128Refines inst.shake128)
     {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (hg2 : 2 ≤ S.g2.length)
     {g : JamCrypto.G1.Aff} (hg : s.g1[0]? = some g) (lbl : Slice U8) (hlbl : lbl.length ≤ 64)
     {CX CY CSEL : jam_bls12381.g1.Aff} {cx cy csel : JamCrypto.G1.Aff} (hcx : AffRepr CX cx)

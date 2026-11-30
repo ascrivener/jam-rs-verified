@@ -4,6 +4,7 @@ module
 public import Aeneas
 public import Generated.JamCryptoField.Types
 public import Generated.JamBandersnatch.Types
+public import Generated.JamHash.Types
 public import Generated.JamBls12381.Types
 public import Generated.JamRing.TypesExternal
 @[expose] public section
@@ -47,14 +48,8 @@ structure srs.Srs where
   g1 : alloc.vec.Vec jam_bls12381.g1.Aff
   g2 : alloc.vec.Vec (Array Std.U8 192#usize)
 
-/-- Trait declaration: [jam_ring::verify::Shake128]
-    Source: 'crates/jam-ring/src/verify.rs', lines 21:0-24:1
-    Visibility: public -/
-structure verify.Shake128 (Self : Type _) where
-  shake128 : Slice Std.U8 → Std.Usize → Result (alloc.vec.Vec Std.U8)
-
 /-- [jam_ring::verify::Transcript]
-    Source: 'crates/jam-ring/src/verify.rs', lines 28:0-32:1
+    Source: 'crates/jam-ring/src/verify.rs', lines 23:0-27:1
     Visibility: public -/
 structure verify.Transcript where
   buf : alloc.vec.Vec Std.U8
@@ -62,7 +57,7 @@ structure verify.Transcript where
   len : Std.Usize
 
 /-- [jam_ring::verify::RingProof]
-    Source: 'crates/jam-ring/src/verify.rs', lines 107:0-117:1
+    Source: 'crates/jam-ring/src/verify.rs', lines 102:0-112:1
     Visibility: public -/
 structure verify.RingProof where
   c_bits : jam_bls12381.g1.Aff

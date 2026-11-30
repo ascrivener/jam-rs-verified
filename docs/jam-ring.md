@@ -46,7 +46,8 @@ G2 encodings equal through `Bridge.byteArr`, and no selector cache. Octets go th
 
 `ring_verify_model` applies `ring_verify_spec` with the model SHA-512 and SHAKE128 instances
 (`Bridge.sha512Inst`, `Bridge.shake128Inst`: jam-lean's own functions), so the hash hypotheses are
-satisfiable. `ring_root_empty` applies `ring_root_spec` to the empty SRS (`srsRepr_empty`), so `SrsRepr` is
+satisfiable. `ring_verify_proved` applies it with jam-hash's proved `Sha512Impl` and `Shake`
+(`sha512_sha512Refines`, `shake_shake128Refines`), so no hash hypothesis remains. `ring_root_empty` applies `ring_root_spec` to the empty SRS (`srsRepr_empty`), so `SrsRepr` is
 satisfiable; `srs_parse_spec` establishes it for every parsed file.
 
 **Components:** `sqrt_spec` (= `Fr.sqrt?`), `batch_inv_spec` (= `Fr.batchInv`); `add_e_spec`,
@@ -81,10 +82,11 @@ restates `Srs.parse` with a copy of it, and `parse_alt` proves the two equal by 
 - `SrsRepr S s` (`ring_root_spec`): the Rust SRS represents jam-lean's. Discharged by
   `srs_parse_spec` for every SRS the Rust parser returns; satisfiable (`ring_root_empty`).
 - `Bridge.Shake128Refines` (verification): the SHAKE128 instance returns jam-lean's `Ring.shake128`;
-  satisfiable (`Bridge.shake128Refines_model`, used in `ring_verify_model`). The hash child proves a
-  Rust SHAKE128 against it.
+  discharged for jam-hash's proved `Shake` by `shake_shake128Refines` (`ring_verify_proved`); also
+  met by jam-lean's own function (`Bridge.shake128Refines_model`, used in `ring_verify_model`).
 - `Bridge.Sha512Refines` (verification: hash to curve, the Pedersen challenge): as in
-  jam-bandersnatch; satisfiable (`Bridge.sha512Refines_model`).
+  jam-bandersnatch; discharged for jam-hash's proved `Sha512Impl` by `sha512_sha512Refines`
+  (`ring_verify_proved`); also met by `Bridge.sha512Refines_model`.
 - Length bounds (verification): $\lvert ctx\rvert + 156$ and $\lvert msg\rvert + 300 \le$
   `usize::MAX` so the octet vectors fit a `usize`; for `verify081_spec`, `ringSize + 257 ≤ 2^30`.
   Safrole's ticket context is 48 octets and its message empty.

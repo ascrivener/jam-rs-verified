@@ -1000,9 +1000,9 @@ def transcript.squeeze
 /-- [jam_bandersnatch::pedersen::proof_challenge]:
     Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 56:0-70:1 -/
 def pedersen.proof_challenge
-  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
-  (i : edwards.Point) (o : edwards.Point) (ad : Slice Std.U8)
-  (pk : edwards.Point) (r : edwards.Point) (ok1 : edwards.Point) :
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (i : edwards.Point)
+  (o : edwards.Point) (ad : Slice Std.U8) (pk : edwards.Point)
+  (r : edwards.Point) (ok1 : edwards.Point) :
   Result (Array Std.U64 4#usize)
   := do
   let t ←
@@ -1029,7 +1029,7 @@ def pedersen.proof_challenge
   let s4 ← lift (Array.to_slice a4)
   let t9 ← bytes.push_all t8 s4
   let s5 := alloc.vec.Vec.deref t9
-  let h ← transcript.squeeze jam_crypto_fieldSha512Inst s5 16#usize
+  let h ← transcript.squeeze jam_hashSha512Inst s5 16#usize
   let s6 := alloc.vec.Vec.deref h
   codec.decode_scalar16_at s6 0#usize
 
@@ -1037,10 +1037,10 @@ def pedersen.proof_challenge
     Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 75:0-95:1
     Visibility: public -/
 def pedersen.verify
-  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
-  (i : edwards.Point) (o : edwards.Point) (ad : Slice Std.U8)
-  (pk : edwards.Point) (r : edwards.Point) (ok1 : edwards.Point)
-  (s : Array Std.U64 4#usize) (sb : Array Std.U64 4#usize) :
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (i : edwards.Point)
+  (o : edwards.Point) (ad : Slice Std.U8) (pk : edwards.Point)
+  (r : edwards.Point) (ok1 : edwards.Point) (s : Array Std.U64 4#usize)
+  (sb : Array Std.U64 4#usize) :
   Result Bool
   := do
   let b ← edwards.is_zero pk
@@ -1055,8 +1055,7 @@ def pedersen.verify
       if b2
       then ok false
       else
-        let c ←
-          pedersen.proof_challenge jam_crypto_fieldSha512Inst i o ad pk r ok1
+        let c ← pedersen.proof_challenge jam_hashSha512Inst i o ad pk r ok1
         let p ← edwards.smul c o
         let l0 ← edwards.add ok1 p
         let r0 ← edwards.smul s i

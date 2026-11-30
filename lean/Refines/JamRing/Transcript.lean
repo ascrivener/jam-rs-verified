@@ -147,7 +147,7 @@ theorem challenge_arr : sbytes (Std.Array.to_slice verify.CHALLENGE) = "challeng
   rw [labels_eq.2.2.2.2.2.2.2.2.2.2.2.2.1]
   simp [sbytes, verify.CHALLENGE, Std.Array.make]
 
-theorem challenge_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refines inst.shake128)
+theorem challenge_spec {K : Type} {inst : jam_hash.Shake128 K} (hK : Shake128Refines inst.shake128)
     {T : verify.Transcript} {t : JamCrypto.Ring.Transcript} (h : TRel T t) (l : Slice U8) (n : Usize)
     (hb : T.buf.length + l.length + 25 ≤ Usize.max) :
     verify.challenge inst T l n ⦃ r => bytes r.1 = (t.challenge (sbytes l) n.val).1 ∧
@@ -169,7 +169,7 @@ theorem challenge_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refin
   rw [← h2.1]
   simp [sbytes, bytes, Refines.JamBandersnatch.deref_val]
 
-theorem fr_challenge_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refines inst.shake128)
+theorem fr_challenge_spec {K : Type} {inst : jam_hash.Shake128 K} (hK : Shake128Refines inst.shake128)
     {T : verify.Transcript} {t : JamCrypto.Ring.Transcript} (h : TRel T t) (l : Slice U8) (L : String)
     (hL : sbytes l = L.toUTF8.toList) (hb : T.buf.length + l.length + 25 ≤ Usize.max) :
     verify.fr_challenge inst T l ⦃ r => FrRepr r.1 (JamCrypto.Ring.frChallenge t L).1 ∧
@@ -192,7 +192,7 @@ theorem fr_challenge_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Re
   simp only [Refines.JamBandersnatch.deref_val, List.drop_zero, List.take_of_length_le (le_of_eq hlen)] at hf
   exact Rq ▸ hf
 
-theorem fr_challenges_loop_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refines inst.shake128)
+theorem fr_challenges_loop_spec {K : Type} {inst : jam_hash.Shake128 K} (hK : Shake128Refines inst.shake128)
     (l : Slice U8) (L : String) (hL : sbytes l = L.toUTF8.toList) (n : Usize)
     (T : verify.Transcript) (out : alloc.vec.Vec fr.Fr) (i : Usize) (t : JamCrypto.Ring.Transcript)
     (A : Array Nat) (hT : TRel T t) (hA : FrVec out.val A) (hi : i.val ≤ n.val)
@@ -227,7 +227,7 @@ termination_by n.val - i.val
 decreasing_by scalar_decr_tac
 
 /-- `n` challenges for the label `L` (jam-lean `frChallenges`). -/
-theorem fr_challenges_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refines inst.shake128)
+theorem fr_challenges_spec {K : Type} {inst : jam_hash.Shake128 K} (hK : Shake128Refines inst.shake128)
     {T : verify.Transcript} {t : JamCrypto.Ring.Transcript} (h : TRel T t) (l : Slice U8) (L : String)
     (hL : sbytes l = L.toUTF8.toList) (n : Usize) (hn : n.val ≤ 8)
     (hb : T.buf.length + 8 * (l.length + 25) ≤ Usize.max) :

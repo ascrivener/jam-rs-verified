@@ -4,3 +4,4 @@ module
 public import Generated.JamBandersnatch.Types
 public import Generated.JamBls12381.Types
 public import Generated.JamCryptoField.Types
+public import Generated.JamHash.Types

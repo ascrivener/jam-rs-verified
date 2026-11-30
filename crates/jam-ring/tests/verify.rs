@@ -54,6 +54,17 @@ fn draft35_vectors() {
     }
 }
 
+/// The same domain 2048 vectors with jam-hash's proved instances (`Sha512Impl`, `Shake`) in place of
+/// the test helpers.
+#[test]
+fn draft35_vectors_proved_hashes() {
+    let s = load_srs();
+    for c in cases().iter().filter(|c| c.size == 1791) {
+        let ok = verify::verify::<jam_hash::Sha512Impl, jam_hash::Shake>(&s, &c.root, &c.ctx, &c.msg, &c.sig);
+        assert_eq!(ok, c.valid);
+    }
+}
+
 #[test]
 fn rejections() {
     let s = load_srs();

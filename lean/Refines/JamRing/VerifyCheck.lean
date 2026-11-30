@@ -1,4 +1,6 @@
 import Refines.JamRing.Verify
+import Refines.JamHash.Sha512
+import Refines.JamHash.Shake
 
 /-! # Ring VRF verification, part 2: the constraints, the commitments, the KZG check, and
 **`verify081_spec`** (`crates/jam-ring/src/verify.rs` against jam-lean's `Ring.verify081`). -/
@@ -281,7 +283,7 @@ theorem optG2_rel (o : Option jam_bls12381.pairing.G2) (w : Option JamCrypto.Pai
 
 set_option maxHeartbeats 1000000 in
 /-- **The ring proof verifier** (jam-lean `Ring.ringProofOk`). -/
-theorem ring_proof_ok_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128Refines inst.shake128)
+theorem ring_proof_ok_spec {K : Type} {inst : jam_hash.Shake128 K} (hK : Shake128Refines inst.shake128)
     {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (dom : Usize) (hd : 0 < dom.val)
     (lbl : Slice U8) (hlbl : lbl.length ≤ 64) (k : JamCrypto.Ring.Consts) (hkl : sbytes lbl = k.label)
     {SD : curve.Aff} (hsd : CAff SD k.seed)
@@ -477,7 +479,7 @@ and SHAKE128 parameters compute jam-lean's (`Sha512Refines`, `Shake128Refines`),
 represents jam-lean's `s` (`SrsRepr`, which `srs::parse` establishes: `srs_parse_spec`), the ring
 size leaves the domain within `2^30`, and the context and message are short enough for the octet
 vectors built from them to fit a `usize`. -/
-theorem verify081_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+theorem verify081_spec {H K : Type} {ih : jam_hash.Sha512 H} {ik : jam_hash.Shake128 K}
     (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128)
     {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (ringSize : Usize)
     (hrs : ringSize.val + 257 ≤ 2 ^ 30) (root ctx msg proof : Slice U8)
@@ -600,7 +602,7 @@ theorem verify081_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verif
 /-- **Ring VRF verification for JAM** (GP v0.8.1, domain 2048): `verify::verify` is jam-lean's
 `Ring.verify081 s (keysetSize domain081) … .vectors`, the closed model's `bsRingVerify`
 (`Ring.crypto s V c .v081 domain081 .vectors`). -/
-theorem ring_verify_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+theorem ring_verify_spec {H K : Type} {ih : jam_hash.Sha512 H} {ik : jam_hash.Shake128 K}
     (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128)
     {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (root ctx msg proof : Slice U8)
     (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
@@ -615,7 +617,7 @@ theorem ring_verify_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : ver
   exact verify081_spec hH hK hS i (by rw [hi', keyset_2048]; norm_num) root ctx msg proof hc hm
 
 /-- With the selector cache precomputed by `Ring.withSelectors`, verification is the same. -/
-theorem ring_verify_withSelectors_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+theorem ring_verify_withSelectors_spec {H K : Type} {ih : jam_hash.Sha512 H} {ik : jam_hash.Shake128 K}
     (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128)
     {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (sizes : List Nat) (root ctx msg proof : Slice U8)
     (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
@@ -635,9 +637,21 @@ theorem ring_verify_model {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S
         (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ :=
   ring_verify_spec Bridge.sha512Refines_model Bridge.shake128Refines_model hS root ctx msg proof hc hm
 
+/-- The hash hypotheses discharged: with jam-hash's proved instances (`jam_hash::Sha512Impl`,
+`jam_hash::Shake`, by `sha512_sha512Refines` and `shake_shake128Refines`), `verify::verify` is
+jam-lean's `Ring.verify081` on every SRS that `srs::parse` returns, with no hash hypothesis left. -/
+theorem ring_verify_proved {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (root ctx msg proof : Slice U8)
+    (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
+    verify.verify jam_hash.sha512.Sha512Impl.Insts.Jam_hashSha512 jam_hash.shake.Shake.Insts.Jam_hashShake128
+      S root ctx msg proof ⦃ b =>
+      b = JamCrypto.Ring.verify081 s (JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081)
+        (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ :=
+  ring_verify_spec Refines.JamHash.Sha512.sha512_sha512Refines Refines.JamHash.Shake.shake_shake128Refines
+    hS root ctx msg proof hc hm
+
 /-- `ring_verify_spec` on the closed 2048-point witness SRS (`srsRepr_witness`), whose G2 points are
 the shipped SRS's: verification gets past the domain-size check and G2 decoding to the KZG check. -/
-theorem ring_verify_witness {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+theorem ring_verify_witness {H K : Type} {ih : jam_hash.Sha512 H} {ik : jam_hash.Shake128 K}
     (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128) (root ctx msg proof : Slice U8)
     (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
     verify.verify ih ik srsWitness root ctx msg proof ⦃ b =>
