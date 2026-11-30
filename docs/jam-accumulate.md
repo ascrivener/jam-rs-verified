@@ -152,3 +152,95 @@ field by field. The ready entries' dependency sets and the accumulated history a
 `HashSet::from_sorted` establishes. `ReadyInv` and `AccStateInv` are not discharged yet: the
 accumulation STF will return them for its result. When it lands, its theorem will also prove that
 the `u32` counts and `u64` gas in the statistics do not wrap. The bridges stay `.val`.
+## The privileged functions `bless`, `assign`, `designate` (PR4)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean (`JAM/Accumulate.lean`) | Theorem (`lean/Refines/JamAccumulate/Privileged.lean`) |
+| `host_bless` | `AccHost.bless` ($\Omega_B$) | `host_bless_spec` (any environment: `host_bless_env`) |
+| `host_assign` | `AccHost.assign` ($\Omega_A$) | `host_assign_spec` (`host_assign_env`) |
+| `host_designate` | `AccHost.designate` ($\Omega_D$) | `host_designate_spec` (`host_designate_env`) |
+| `mul_gas`, `valid_key_count`, `chunks32`, `chunks336`, `get_or_zero` | gas products, $\mathbb{V}$, `chunks` | `mul_gas_spec`, `valid_key_count_spec`, `chunks336_spec`, `get_or_zero_spec` |
+| `decode_assigners`, `decode_always`, `bless_assigners`, `bless_always` | `bless`'s reads (`Spec.Acc.blessAs`, `blessZs`) | `bless_assigners_spec`, `bless_always_spec` |
+| `maps_equal`, `assigners_ok`, `bless_allowed`, `bless_refused`, `not_service_ids` | `bless`'s checks (`Spec.Acc.blessStep`) | `maps_equal_spec`, `bless_allowed_spec`, `bless_refused_spec`, `not_service_ids_spec` |
+
+Each theorem has the same shape as PR3's: `AgreesAcc` with jam-lean's result and `CtxInv` of the new
+context. The parameters are `jam_work::Params`. `henv : env.params = Bridge.Work.paramsOf params` only
+says which environment the parameters come from: the `_env` corollaries apply each theorem to every
+environment with those parameters, so `henv` is not a restriction.
+
+**`bless`** is restated in `Spec.Acc.bless_eq`. The two reads (`blessAs`, `blessZs`) are followed by
+`blessStep`, the HUH / WHO / OK decision. The Rust has no early return inside loops, so the
+per-core checks (`assigners_ok`) and the map comparison (`maps_equal`) run to the end with a flag.
+The new always-accumulate map is built by inserting each decoded entry in order. A later entry for
+the same service replaces an earlier one, as jam-lean's `ofList` does. When the entry count differs
+from the map's size (a duplicate), the result is HUH, as in jam-lean.
+
+**`assign`** writes core $\varphi_7$'s queue and assigner only where the vectors have that entry, as
+jam-lean's `List.set` does. The core-count check comes first, so within the bound the entry exists
+whenever the context was built with one entry per core.
+
+**`designate`** computes $336 \cdot \varphi_8$ with `mul_gas`. A product of $2^{64}$ or more is never
+readable, so the result is a panic, as in jam-lean (`not_readable_of_large`).
+
+**Hypotheses:** none new. They are `MemOK`, `CtxInv` (returned), `h64`, and `henv` (a choice, as
+above). The capacity bounds the reads need come from the gas charge and `h64`.
+
+**Not proved here:**
+- the remaining accumulate host functions (`new`, `upgrade`, `transfer`, `eject`, `query`,
+  `solicit`, `forget`, `provide`);
+- that the Ψ_A context has one assigner and one queue per core (jam-lean does not assume it either).
+
+**Difftest** (`acc_priv`):
+- `bless`, `assign` and `designate` run with 1–3 cores and queue sizes 1–3.
+- The manager, delegator, registrar and assigners are often $x_s$, so both the manager path and the
+  non-manager path of `bless` are reached. The blobs `bless` reads are often the current values,
+  "keep" ($2^{32} - 1$), a reversed or duplicated map, or an entry count one too high.
+- Each case compares the exit reason, gas, registers, and the privileges, staging keys and queue
+  afterwards.
+- Each case rebuilds memory pages in the generated Lean, and `designate`'s keys are at least 2016
+  octets. So CI runs 125 cases (the nightly full run 1250). The keys are zero except 4 octets each,
+  and are placed in a quarter of `designate`'s cases.
+
+## The account functions `new`, `upgrade`, `supervisor`, `eject` (PR5)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean | Theorem (`lean/Refines/JamAccumulate/Account.lean`) |
+| `host_upgrade` | `AccHost.upgrade` ($\Omega_U$) | `host_upgrade_spec`; with the invariants `host_upgrade_keeps` |
+| `host_supervisor` | `AccHost.supervisor` ($\Omega_V$) | `host_supervisor_spec`; `host_supervisor_keeps` |
+| `host_new` | `AccHost.new` ($\Omega_N$) | `host_new_spec` (witness `host_new_model`, any environment `host_new_env`); `host_new_keeps` |
+| `host_eject` | `AccHost.eject` ($\Omega_J$) | `host_eject_spec` (assumes and returns `SelfInv`, `BalanceBound`) |
+| `check_id`, `new_pay`, `new_ids`, `new_refused`, `eject_refused` | `checkId`, `new`'s and `eject`'s checks | `check_id_loop_spec`, `new_pay_spec`, `new_ids_spec`, `new_refused_spec`, `eject_refused_spec` |
+
+The Spec restatements are in `lean/Spec/JamAccumulate/Account.lean` (`upgradeStep`, `supervisorStep`,
+`newStep`, `ejectStep`).
+
+**`BalanceBound`** (`lean/Spec/JamAccumulate/Balance.lean`, Adam's D2) is the total of every
+account's balance and supervisor balance below $2^{64}$. `total_insert`, `total_erase` and
+`weight_two_le_total` relate the total to map updates. On jam-lean's side:
+- `ejectStep_total`: `eject` keeps the total;
+- `upgradeStep_inv`, `supervisorStep_inv`: the total is unchanged;
+- `newStep_inv`: the total does not increase. It falls only in the unreachable case `findings.md` F7.
+
+The `*_keeps` theorems (and `host_eject_spec`) return `BalanceBound` of the result. The conservation
+theorem after Ψ_A will compose them.
+
+**`SelfInv`** ($x_s$ is an account; `Bridge.Acc.SelfInv`) is a type invariant of the context. Ψ_A
+establishes it: `psiARun` runs the code only when $s$ is an account. Every host function preserves
+it. Only `eject` assumes it. jam-lean's fallback account for an absent $x_s$ has an empty code hash,
+which a 32-octet array cannot represent. With `SelfInv`, `eject` never reaches that fallback.
+
+**Capacity.** No capacity hypothesis is needed. A strictly ascending map or set keyed by `u32` has
+at most $2^{32}$ entries (`sortedMap_u32_length`, `sortedSet_u32_length`), which is below
+`usize::MAX` under `h64`.
+
+**`new`** reproduces jam-lean step by step:
+- the account is built with `request_set`, so `host_new_spec` takes `HashRefines` (witness `host_new_model`);
+- the payer's test is in `u128`;
+- `check_id` runs `|d| + 1` steps, as jam-lean's fuel does;
+- the new account is inserted before the payer's debited account, as jam-lean does (F7).
+
+- `transfer`, `query`, `solicit`, `forget` and `provide`;
+- the combined handler and Ψ_A, which will establish `SelfInv` and discharge `BalanceBound`.
+
+**Difftest** (`acc_acct`, 250 cases in CI): `new`, `upgrade`, `supervisor` and `eject` run on up to
+four accounts. The accumulating service is often the others' supervisor, some accounts have no
+items, and the payer, the registrar's chosen id and the next free id vary. Each case compares the
+exit reason, gas, registers, every account's fields, the next free id and the modified services.
