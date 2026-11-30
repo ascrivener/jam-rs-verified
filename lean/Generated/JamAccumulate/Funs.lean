@@ -1215,7 +1215,8 @@ def host.general.WHO : Result Std.U64 := core.num.U64.MAX - 3#u64
 @[global_simps, irreducible] def host.general.OK : Std.U64 := 0#u64
 
 /-- [jam_accumulate::host::accumulate::prov_lt]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1265:4-1272:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1265:4-1272:1
+    Visibility: public -/
 @[rust_loop]
 def host.accumulate.prov_lt_loop
   (b : Slice Std.U8) (b2 : Slice Std.U8) (n : Std.Usize) (i : Std.Usize) :
@@ -1235,7 +1236,8 @@ def host.accumulate.prov_lt_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::accumulate::prov_lt]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1259:0-1272:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1259:0-1272:1
+    Visibility: public -/
 def host.accumulate.prov_lt
   (s : Std.U32) (b : Slice Std.U8) (s2 : Std.U32) (b2 : Slice Std.U8) :
   Result Bool
@@ -1251,7 +1253,8 @@ def host.accumulate.prov_lt
     host.accumulate.prov_lt_loop b b2 n 0#usize
 
 /-- [jam_accumulate::host::accumulate::prov_find]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1278:4-1286:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1278:4-1286:1
+    Visibility: public -/
 @[rust_loop]
 def host.accumulate.prov_find_loop
   (p : Slice ctx.Provision) (s : Std.U32) (b : Slice Std.U8) (i : Std.Usize) :
@@ -1275,7 +1278,8 @@ def host.accumulate.prov_find_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::accumulate::prov_find]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1276:0-1286:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1276:0-1286:1
+    Visibility: public -/
 @[reducible]
 def host.accumulate.prov_find
   (p : Slice ctx.Provision) (s : Std.U32) (b : Slice Std.U8) :
