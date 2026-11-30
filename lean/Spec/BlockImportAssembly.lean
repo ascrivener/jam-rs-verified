@@ -1,6 +1,7 @@
 import Spec.BlockImport
 import Spec.BlockImportStages
 import Spec.BlockStats
+import Spec.StateInv.DisputesStage
 
 /-! # Characterisation lemmas for the block-import assembly
 
@@ -23,5 +24,32 @@ theorem safroleStage_ok {params : Params} {c : Crypto} {σ : State} {B : Block} 
   · have h1 := Spec.BlockStats.safrole_ok_slot hs
     rw [Spec.BlockImportStages.state_safrole] at h1
     exact ⟨h1, Spec.BlockStats.safrole_ok_tickets hs⟩
+
+/-- **The block's available reports are bounded by S1**: when the prefix through guarantees succeeds
+    from σ with `RhoBound` (|ρ| = C, each pending report with ≤ I digests and ≤ J dependencies), its
+    **R** has at most C reports, each meeting `ReportOK`. Through disputes (`disputesTransition_rhoBound`)
+    and assurances (`assurances_rhoBound`). -/
+theorem throughGuarantees_avail {params : Params} {c : Crypto} {chain : Chain} {σ : State} {B : Block}
+    {p : Pre} (h : throughGuarantees params c chain σ B = .ok p)
+    (hρ : Spec.StateInv.RhoBound params σ.avail) :
+    p.avail.length ≤ params.coreCount ∧ ∀ r ∈ p.avail, Spec.StateInv.ReportOK params r := by
+  rw [throughGuarantees_stages] at h
+  obtain ⟨-, -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨dOut, hd, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨saf', -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨-, -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨x, ha, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨g, -, h⟩ := Spec.BlockStats.bind_ok' h
+  simp only [pure, Except.pure, Except.ok.injEq] at h
+  subst h
+  unfold disputesStage at hd
+  obtain ⟨d0, hd0, hd⟩ := Spec.BlockStats.bind_ok' hd
+  obtain ⟨-, -, hd⟩ := Spec.BlockStats.bind_ok' hd
+  simp only [pure, Except.pure, Except.ok.injEq] at hd
+  subst hd
+  have hρ1 := Spec.StateInv.disputesTransition_rhoBound (Spec.BlockStats.mapError_ok hd0) hρ
+  unfold assurancesStage at ha
+  have := Spec.StateInv.assurances_rhoBound params c _ _ _ x.1 x.2 (Spec.BlockStats.mapError_ok ha) hρ1
+  exact this.2
 
 end Spec.BlockImportAssembly
