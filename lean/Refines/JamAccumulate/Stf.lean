@@ -282,4 +282,208 @@ theorem insert_u32_spec (v : alloc.vec.Vec U32) (s : U32) (hv : AscN v.val)
       refine ⟨hv, fun y => ⟨fun h => Or.inl h, fun h => h.elim id (fun e => e ▸ this ▸ List.getElem_mem hplt)⟩,
         by omega⟩
 
+/-! ## θ′: the outputs as a set, in ascending order -/
+
+abbrev Out := U32 × H32
+
+/-- An output as jam-lean's pair (`Bridge.Acc.outputOf`, with the hash as `hashList`). -/
+theorem outputOf_eq (o : Out) : Bridge.Acc.outputOf o = (o.1.val, hashList o.2) := by
+  unfold Bridge.Acc.outputOf Bridge.hashList Bridge.Acc.octetsOf Bridge.ablob; simp
+
+/-- Strictly ascending outputs, in jam-lean's order on `(service, hash)` pairs. -/
+def AscO (l : List Out) : Prop :=
+  (l.map Bridge.Acc.outputOf).Pairwise (fun a b => compare a b = .lt)
+
+theorem out_lt_spec (a b : Out) :
+    stf.out_lt a b ⦃ r => (r = true ↔ compare (Bridge.Acc.outputOf a) (Bridge.Acc.outputOf b) = .lt) ⦄ := by
+  obtain ⟨i, x⟩ := a
+  obtain ⟨j, y⟩ := b
+  unfold stf.out_lt
+  rw [outputOf_eq, outputOf_eq]
+  show (if i < j then ok true else if i = j then queue.hash_lt x y else ok false) ⦃ r =>
+    (r = true ↔ (compare i.val j.val).then (compare (hashList x) (hashList y)) = .lt) ⦄
+  split
+  · rename_i h
+    have : compare i.val j.val = .lt := Nat.compare_eq_lt.mpr (by scalar_tac)
+    simp [this]
+  · split
+    · rename_i _ h
+      have hij : i.val = j.val := by scalar_tac
+      rw [hij, show compare j.val j.val = .eq from Nat.compare_eq_eq.mpr rfl, Ordering.then]
+      exact hash_lt_spec x y
+    · rename_i h1 h2
+      have : compare i.val j.val = .gt := Nat.compare_eq_gt.mpr (by
+        have : i.val ≠ j.val := fun e => h2 (UScalar.eq_of_val_eq e)
+        scalar_tac)
+      simp [this, Ordering.then]
+
+/-- Output pairs are totally ordered: neither below the other means equal. -/
+theorem out_eq_of_not_lt (a b : Out) (h1 : compare (Bridge.Acc.outputOf a) (Bridge.Acc.outputOf b) ≠ .lt)
+    (h2 : compare (Bridge.Acc.outputOf b) (Bridge.Acc.outputOf a) ≠ .lt) : a = b := by
+  apply Bridge.Acc.outputOf_injective
+  rcases h : compare (Bridge.Acc.outputOf a) (Bridge.Acc.outputOf b) with _ | _ | _
+  · exact absurd h h1
+  · exact Std.LawfulEqCmp.eq_of_compare h
+  · rw [Std.OrientedCmp.gt_iff_lt] at h; exact absurd h h2
+
+theorem ascO_insert (l : List Out) (x : Out) (p : Nat) (hp : p ≤ l.length) (hl : AscO l)
+    (hlt : ∀ j (hj : j < l.length), j < p →
+      compare (Bridge.Acc.outputOf l[j]) (Bridge.Acc.outputOf x) = .lt)
+    (hge : ∀ hq : p < l.length, compare (Bridge.Acc.outputOf x) (Bridge.Acc.outputOf l[p]) = .lt) :
+    AscO (l.take p ++ x :: l.drop p) := by
+  unfold AscO at *
+  rw [List.map_append, List.map_cons, List.pairwise_append, List.pairwise_cons]
+  have hsplit := hl
+  rw [← List.take_append_drop p l, List.map_append, List.pairwise_append] at hsplit
+  refine ⟨hsplit.1, ⟨?_, hsplit.2.1⟩, ?_⟩
+  · intro b hb
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hb
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
+    rw [List.getElem_drop]
+    have hk' : p + k < l.length := by simp at hk; omega
+    rcases Nat.eq_zero_or_pos k with h0 | h0
+    · subst h0; simpa using hge hk'
+    · have h1 := hge (by omega)
+      have h2 := List.pairwise_iff_getElem.mp hl p (p + k) (by simp; omega) (by simp; omega) (by omega)
+      simp only [List.getElem_map] at h2
+      exact Std.TransCmp.lt_trans h1 h2
+  · intro a ha b hb
+    simp only [List.mem_cons] at hb
+    rcases hb with rfl | hb
+    · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp ha
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hy
+      rw [List.getElem_take]
+      have hj' : j < p := by simp at hj; omega
+      exact hlt j (by omega) hj'
+    · exact hsplit.2.2 a ha b hb
+
+theorem sort_outputs_find_spec (out : alloc.vec.Vec Out) (x : Out) (p : Usize) (hp : p.val ≤ out.length)
+    (hlt : ∀ j (hj : j < out.length), j < p.val →
+      compare (Bridge.Acc.outputOf (out.val[j]'(by scalar_tac))) (Bridge.Acc.outputOf x) = .lt) :
+    stf.sort_outputs_loop0_loop0 out x p ⦃ q => q.val ≤ out.length ∧
+      (∀ j (hj : j < out.length), j < q.val →
+        compare (Bridge.Acc.outputOf (out.val[j]'(by scalar_tac))) (Bridge.Acc.outputOf x) = .lt) ∧
+      (∀ hq : q.val < out.length,
+        compare (Bridge.Acc.outputOf (out.val[q.val]'(by scalar_tac))) (Bridge.Acc.outputOf x) ≠ .lt) ⦄ := by
+  unfold stf.sort_outputs_loop0_loop0
+  simp only []
+  split
+  · step as ⟨y, hy⟩
+    step with out_lt_spec y x as ⟨b, hb⟩
+    split
+    · step as ⟨p2, hp2⟩
+      apply sort_outputs_find_spec out x p2 (by scalar_tac)
+      intro j hj hj1
+      rcases Nat.lt_or_ge j p.val with h | h
+      · exact hlt j hj h
+      · have : j = p.val := by scalar_tac
+        subst this; rw [← hy]; exact hb.mp ‹_›
+    · simp only [WP.spec_ok]
+      refine ⟨by scalar_tac, hlt, fun _ h => ?_⟩
+      rw [← hy] at h; exact ‹¬ b = true› (hb.mpr h)
+  · simp only [WP.spec_ok]
+    exact ⟨hp, hlt, fun h => absurd h (by scalar_tac)⟩
+termination_by out.length - p.val
+decreasing_by scalar_decr_tac
+
+theorem sort_outputs_loop_spec (b : Slice Out) (out : alloc.vec.Vec Out) (i : Usize)
+    (hi : i.val ≤ b.length) (hout : AscO out.val)
+    (hfit : out.length + (b.length - i.val) < Usize.max) :
+    stf.sort_outputs_loop0 b out i ⦃ w => AscO w.val ∧
+      ∀ y, y ∈ w.val ↔ y ∈ out.val ∨ y ∈ b.val.drop i.val ⦄ := by
+  unfold stf.sort_outputs_loop0
+  simp only []
+  split
+  · have hlt : i.val < b.val.length := by scalar_tac
+    have hd : b.val.drop i.val = b.val[i.val] :: b.val.drop (i.val + 1) := List.drop_eq_getElem_cons hlt
+    step as ⟨x, hx⟩
+    step with sort_outputs_find_spec out x 0#usize (by simp) (fun j _ h => absurd h (by simp))
+      as ⟨p, hp1, hp2, hp3⟩
+    -- the next `out`
+    have key : ∀ out1 : alloc.vec.Vec Out, (AscO out1.val ∧ (∀ y, y ∈ out1.val ↔ y ∈ out.val ∨ y = x) ∧
+        out1.length ≤ out.length + 1) →
+        (do let i3 ← i + 1#usize; stf.sort_outputs_loop0 b out1 i3) ⦃ w => AscO w.val ∧
+          ∀ y, y ∈ w.val ↔ y ∈ out.val ∨ y ∈ b.val.drop i.val ⦄ := by
+      rintro out1 ⟨ha1, hm1, hl1⟩
+      step as ⟨i3, hi3⟩
+      apply WP.spec_mono (sort_outputs_loop_spec b out1 i3 (by scalar_tac) ha1 (by scalar_tac))
+      rintro w ⟨haw, hmw⟩
+      refine ⟨haw, fun y => ?_⟩
+      rw [hmw, hm1, hi3, hd, ← hx]
+      simp only [List.mem_cons]
+      tauto
+    split
+    · step as ⟨out1, hout1⟩
+      apply key out1
+      have hpl : p.val = out.val.length := by scalar_tac
+      refine ⟨?_, fun z => ?_, by simp [alloc.vec.Vec.length, hout1]⟩
+      · rw [hout1]
+        have := ascO_insert out.val x p.val (by scalar_tac) hout (fun j hj h => hp2 j hj h)
+          (fun h => absurd h (by scalar_tac))
+        rwa [List.take_of_length_le (by scalar_tac), List.drop_of_length_le (by scalar_tac)] at this
+      · rw [hout1]; simp
+    · have hpl : p.val < out.val.length := by
+        have : p.val ≠ out.val.length := fun e => ‹¬ p = out.len› (by scalar_tac)
+        scalar_tac
+      step as ⟨y, hy⟩
+      step with out_lt_spec x y as ⟨c, hc⟩
+      split
+      · step as ⟨out1, hout1⟩
+        apply key out1
+        refine ⟨?_, fun z => ?_, by simp [alloc.vec.Vec.length, hout1, List.length_insertIdx]; split <;> omega⟩
+        · rw [hout1, insertIdx_take_drop _ _ _ (by scalar_tac)]
+          exact ascO_insert out.val x p.val (by scalar_tac) hout (fun j hj h => hp2 j hj h)
+            (fun _ => by rw [← hy]; exact hc.mp ‹_›)
+        · rw [hout1, List.mem_insertIdx (by scalar_tac)]; tauto
+      · simp only [bind_ok]
+        apply key out
+        have heq : out.val[p.val]'hpl = x :=
+          out_eq_of_not_lt _ _ (hp3 hpl) (fun h => ‹¬ c = true› (hc.mpr (hy ▸ h)))
+        exact ⟨hout, fun z => ⟨Or.inl, fun h => h.elim id (fun e => e ▸ heq ▸ List.getElem_mem hpl)⟩,
+          by omega⟩
+  · simp only [WP.spec_ok]
+    have : b.val.length ≤ i.val := by scalar_tac
+    exact ⟨hout, fun y => by simp [List.drop_eq_nil_of_le this]⟩
+termination_by b.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- A set of outputs built from a strictly ascending list lists that list. -/
+theorem toList_ofList_of_sorted_out (l : List (Nat × List UInt8))
+    (h : l.Pairwise (fun a b => compare a b = .lt)) :
+    (Std.ExtTreeSet.ofList l : JAM.Provisions).toList = l := by
+  have hord := (Std.ExtTreeSet.ofList l : JAM.Provisions).ordered_toList
+  have hnd : ∀ l' : List (Nat × List UInt8), l'.Pairwise (fun a b => compare a b = .lt) → l'.Nodup := by
+    intro l' hl'
+    exact hl'.imp (fun {a b} hab heq => by subst heq; simp at hab)
+  have hperm : (Std.ExtTreeSet.ofList l : JAM.Provisions).toList.Perm l := by
+    rw [List.perm_ext_iff_of_nodup (hnd _ hord) (hnd _ h)]
+    intro k
+    simp [Std.ExtTreeSet.mem_toList, Std.ExtTreeSet.mem_ofList]
+  refine hperm.eq_of_pairwise (fun a b _ _ hab hba => ?_) hord h
+  rw [Std.OrientedCmp.eq_swap (cmp := compare), hba] at hab
+  simp at hab
+
+/-- **θ′**: `sort_outputs b` lists jam-lean's set of the outputs, in ascending order. -/
+theorem sort_outputs_spec (b : Slice Out) (hfit : b.length < Usize.max) :
+    stf.sort_outputs b ⦃ w => AscO w.val ∧
+      w.val.map Bridge.Acc.outputOf =
+        (Std.ExtTreeSet.ofList (b.val.map Bridge.Acc.outputOf) : JAM.Provisions).toList ⦄ := by
+  unfold stf.sort_outputs
+  apply WP.spec_mono (sort_outputs_loop_spec b (alloc.vec.Vec.new Out) 0#usize (by simp)
+    (by simp [AscO]) (by simp; scalar_tac))
+  rintro w ⟨ha, hm⟩
+  refine ⟨ha, ?_⟩
+  have hsets : (Std.ExtTreeSet.ofList (b.val.map Bridge.Acc.outputOf) : JAM.Provisions) =
+      Std.ExtTreeSet.ofList (w.val.map Bridge.Acc.outputOf) := by
+    apply Std.ExtTreeSet.ext_mem
+    intro k
+    simp only [Std.ExtTreeSet.mem_ofList, List.contains_iff_mem, List.mem_map]
+    constructor
+    · rintro ⟨y, hy, rfl⟩; exact ⟨y, (hm y).mpr (Or.inr (by simpa using hy)), rfl⟩
+    · rintro ⟨y, hy, rfl⟩
+      rcases (hm y).mp hy with h | h
+      · simp at h
+      · exact ⟨y, by simpa using h, rfl⟩
+  rw [hsets, toList_ofList_of_sorted_out _ ha]
+
 end Refines.JamAccumulate.Stf
