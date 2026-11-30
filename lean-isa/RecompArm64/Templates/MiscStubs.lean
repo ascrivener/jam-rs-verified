@@ -24,9 +24,12 @@ theorem disj_ctx (L : Layout) (hd : LayoutDisjoint L) :
     L.permBase.toNat + numPages ≤ 2 ^ 64 ∧ L.djumpBase.toNat + 8 * L.djumpTable.length ≤ 2 ^ 64 := by
   obtain ⟨h1, h2, h3, h4, -, hp⟩ := hd
   simp only [List.pairwise_cons, List.mem_cons, List.mem_singleton, forall_eq_or_imp, forall_eq,
-    List.not_mem_nil, false_or, List.Pairwise.nil, and_true, ctxWords] at hp
+    List.not_mem_nil, false_or, List.Pairwise.nil, and_true, ctxBlockWords] at hp
   obtain ⟨⟨-, hmc, -, -⟩, ⟨hpc, -, -⟩, ⟨hcd, -⟩, -⟩ := hp
-  exact ⟨hmc, hpc, hcd, by simpa [ctxWords] using h3, h1, h2, h4⟩
+  simp only [ctxBlockWords] at h3
+  -- `LayoutDisjoint` keeps the regions apart from all 22 context words; these are the 20 the
+  -- module may write.
+  exact ⟨by omega, by omega, by omega, by omega, h1, h2, h4⟩
 
 theorem notInCtx_mem (L : Layout) (hd : LayoutDisjoint L) (a : Nat) (ha : a < 2 ^ 32) :
     ¬ InCtx L.ctxBase (L.memBase + BitVec.ofNat 64 a) := by
