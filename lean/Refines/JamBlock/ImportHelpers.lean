@@ -359,4 +359,211 @@ decreasing_by scalar_decr_tac
   apply WP.spec_mono (clone_recents_loop_spec hs _ 0#usize (by simp) (by simp))
   intro r hr; simpa using hr
 
+/-! ### `known_packages` (jam-lean `knownPackages`) -/
+
+@[local simp] private theorem deref_val {α : Type} (v : alloc.vec.Vec α) :
+    (alloc.vec.Vec.deref v).val = v.val := by
+  unfold alloc.vec.Vec.deref; simp
+
+/-- The package hashes `known_packages` collects, in its order: β_H's reported keys, ξ, ω, ρ. -/
+def pkList (s : jam_block.state.State) : List Hash32 :=
+  s.recent_history.val.flatMap (fun b => b.reported.val.map (·.key)) ++
+    s.accumulated.val.flatMap (·.val) ++
+    s.ready.val.flatMap (fun q => q.val.map (·.report.spec.package_hash)) ++
+    s.avail.val.filterMap (·.map (·.guarantee.report.spec.package_hash))
+
+/-- **Capacity (physical; not discharged)**: the collected package hashes fit in a `Vec`. -/
+def KnownFits (s : jam_block.state.State) : Prop := (pkList s).length ≤ Usize.max
+
+theorem push_keys_loop_spec (hs : alloc.vec.Vec Hash32) (a : Slice (jam_collections.Entry Hash32 Hash32)) (j : Usize)
+    (hj : j.val ≤ a.val.length) (hcap : hs.val.length + (a.val.length - j.val) ≤ Usize.max) :
+    import.push_keys_loop hs a j ⦃ o => o.val = hs.val ++ (a.val.drop j.val).map (·.key) ⦄ := by
+  unfold import.push_keys_loop
+  dsimp only
+  split
+  · step as ⟨x, hx⟩
+    have hc : hs.length < Usize.max := by scalar_tac
+    step as ⟨hs1, hhs1⟩
+    step as ⟨j1, hj1⟩
+    step with push_keys_loop_spec hs1 a j1 (by scalar_tac) (by simp [hhs1, hj1]; scalar_tac) as ⟨o, ho⟩
+    rw [ho, hhs1, hj1, List.drop_eq_getElem_cons (i := j.val) (by scalar_tac)]
+    simp only [hx, List.map_cons, List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show a.val.length ≤ j.val by scalar_tac)]
+termination_by a.val.length - j.val
+decreasing_by scalar_decr_tac
+
+theorem push_hashes_loop_spec (hs : alloc.vec.Vec Hash32) (a : Slice Hash32) (j : Usize)
+    (hj : j.val ≤ a.val.length) (hcap : hs.val.length + (a.val.length - j.val) ≤ Usize.max) :
+    import.push_hashes_loop hs a j ⦃ o => o.val = hs.val ++ (a.val.drop j.val).map id ⦄ := by
+  unfold import.push_hashes_loop
+  dsimp only
+  split
+  · step as ⟨x, hx⟩
+    have hc : hs.length < Usize.max := by scalar_tac
+    step as ⟨hs1, hhs1⟩
+    step as ⟨j1, hj1⟩
+    step with push_hashes_loop_spec hs1 a j1 (by scalar_tac) (by simp [hhs1, hj1]; scalar_tac) as ⟨o, ho⟩
+    rw [ho, hhs1, hj1, List.drop_eq_getElem_cons (i := j.val) (by scalar_tac)]
+    simp only [hx, List.map_cons, List.append_assoc, List.singleton_append, id_eq]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show a.val.length ≤ j.val by scalar_tac)]
+termination_by a.val.length - j.val
+decreasing_by scalar_decr_tac
+
+theorem push_ready_loop_spec (hs : alloc.vec.Vec Hash32) (a : Slice jam_accumulate.accumulation.ReadyEntry) (j : Usize)
+    (hj : j.val ≤ a.val.length) (hcap : hs.val.length + (a.val.length - j.val) ≤ Usize.max) :
+    import.push_ready_loop hs a j ⦃ o => o.val = hs.val ++ (a.val.drop j.val).map (·.report.spec.package_hash) ⦄ := by
+  unfold import.push_ready_loop
+  dsimp only
+  split
+  · step as ⟨x, hx⟩
+    have hc : hs.length < Usize.max := by scalar_tac
+    step as ⟨hs1, hhs1⟩
+    step as ⟨j1, hj1⟩
+    step with push_ready_loop_spec hs1 a j1 (by scalar_tac) (by simp [hhs1, hj1]; scalar_tac) as ⟨o, ho⟩
+    rw [ho, hhs1, hj1, List.drop_eq_getElem_cons (i := j.val) (by scalar_tac)]
+    simp only [hx, List.map_cons, List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show a.val.length ≤ j.val by scalar_tac)]
+termination_by a.val.length - j.val
+decreasing_by scalar_decr_tac
+
+theorem known_packages_loop1_spec (v : alloc.vec.Vec jam_codec.HashSet) (hs : alloc.vec.Vec Hash32)
+    (i : Usize) (hi : i.val ≤ v.val.length)
+    (hcap : hs.val.length + ((v.val.drop i.val).flatMap (·.val)).length ≤ Usize.max) :
+    import.known_packages_loop1 v hs i ⦃ o => o.val = hs.val ++ (v.val.drop i.val).flatMap (·.val) ⦄ := by
+  unfold import.known_packages_loop1
+  dsimp only
+  split
+  · have hd := List.drop_eq_getElem_cons (l := v.val) (i := i.val) (by scalar_tac)
+    rw [hd, List.flatMap_cons, List.length_append] at hcap
+    step as ⟨x, hx⟩
+    simp only [jam_codec.HashSet.as_slice, bind_ok]
+    step with push_hashes_loop_spec hs (alloc.vec.Vec.deref x) 0#usize (by simp)
+      (by simp [hx]; omega) as ⟨h2, hh2⟩
+    step as ⟨i2, hi2⟩
+    step with known_packages_loop1_spec v h2 i2 (by scalar_tac)
+      (by simp only [hh2, hi2, List.length_append]; simp [hx] at *; omega) as ⟨o, ho⟩
+    rw [ho, hh2, hi2, hd, List.flatMap_cons]
+    simp [hx]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show v.val.length ≤ i.val by scalar_tac)]
+termination_by v.val.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem known_packages_loop2_spec (v : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry))
+    (hs : alloc.vec.Vec Hash32) (i : Usize) (hi : i.val ≤ v.val.length)
+    (hcap : hs.val.length + ((v.val.drop i.val).flatMap
+      (fun q => q.val.map (·.report.spec.package_hash))).length ≤ Usize.max) :
+    import.known_packages_loop2 v hs i ⦃ o => o.val = hs.val ++ (v.val.drop i.val).flatMap
+      (fun q => q.val.map (·.report.spec.package_hash)) ⦄ := by
+  unfold import.known_packages_loop2
+  dsimp only
+  split
+  · have hd := List.drop_eq_getElem_cons (l := v.val) (i := i.val) (by scalar_tac)
+    rw [hd, List.flatMap_cons, List.length_append] at hcap
+    step as ⟨x, hx⟩
+    step with push_ready_loop_spec hs (alloc.vec.Vec.deref x) 0#usize (by simp)
+      (by simp [hx] at *; omega) as ⟨h2, hh2⟩
+    step as ⟨i2, hi2⟩
+    step with known_packages_loop2_spec v h2 i2 (by scalar_tac)
+      (by simp only [hh2, hi2, List.length_append]; simp [hx] at *; omega) as ⟨o, ho⟩
+    rw [ho, hh2, hi2, hd, List.flatMap_cons]
+    simp [hx]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show v.val.length ≤ i.val by scalar_tac)]
+termination_by v.val.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem known_packages_loop3_spec (v : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+    (hs : alloc.vec.Vec Hash32) (i : Usize) (hi : i.val ≤ v.val.length)
+    (hcap : hs.val.length + ((v.val.drop i.val).filterMap
+      (·.map (·.guarantee.report.spec.package_hash))).length ≤ Usize.max) :
+    import.known_packages_loop3 v hs i ⦃ o => o.val = hs.val ++ (v.val.drop i.val).filterMap
+      (·.map (·.guarantee.report.spec.package_hash)) ⦄ := by
+  unfold import.known_packages_loop3
+  dsimp only
+  split
+  · have hd := List.drop_eq_getElem_cons (l := v.val) (i := i.val) (by scalar_tac)
+    rw [hd] at hcap
+    step as ⟨x, hx⟩
+    rcases x with _ | a
+    · simp only [bind_ok]
+      step as ⟨i2, hi2⟩
+      step with known_packages_loop3_spec v hs i2 (by scalar_tac)
+        (by rw [hi2]; simp [← hx] at hcap; exact hcap) as ⟨o, ho⟩
+      rw [ho, hi2, hd]
+      simp [← hx]
+    · have hcap' := hcap
+      simp [← hx] at hcap'
+      have hc : hs.length < Usize.max := by scalar_tac
+      step as ⟨h2, hh2⟩
+      step as ⟨i2, hi2⟩
+      step with known_packages_loop3_spec v h2 i2 (by scalar_tac)
+        (by rw [hi2, hh2]; simp; omega) as ⟨o, ho⟩
+      rw [ho, hi2, hh2, hd]
+      simp [← hx]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show v.val.length ≤ i.val by scalar_tac)]
+termination_by v.val.length - i.val
+decreasing_by all_goals (have h1 : (1#usize : Usize).val = 1 := rfl; scalar_decr_tac)
+
+theorem known_packages_loop0_spec (s : jam_block.state.State) (hs : alloc.vec.Vec Hash32)
+    (i : Usize) (hi : i.val ≤ s.recent_history.val.length)
+    (hcap : hs.val.length + ((s.recent_history.val.drop i.val).flatMap
+      (fun b => b.reported.val.map (·.key))).length ≤ Usize.max) :
+    import.known_packages_loop0 s hs i ⦃ o => o.1 = s.avail ∧ o.2.1 = s.ready ∧
+      o.2.2.1 = s.accumulated ∧ o.2.2.2.val = hs.val ++ (s.recent_history.val.drop i.val).flatMap
+        (fun b => b.reported.val.map (·.key)) ⦄ := by
+  unfold import.known_packages_loop0
+  dsimp only
+  split
+  · have hd := List.drop_eq_getElem_cons (l := s.recent_history.val) (i := i.val) (by scalar_tac)
+    rw [hd, List.flatMap_cons, List.length_append] at hcap
+    step as ⟨x, hx⟩
+    simp only [jam_collections.SortedMap.as_slice, bind_ok]
+    step with push_keys_loop_spec hs (alloc.vec.Vec.deref x.reported) 0#usize (by simp)
+      (by simp [hx] at *; omega) as ⟨h2, hh2⟩
+    step as ⟨i2, hi2⟩
+    step with known_packages_loop0_spec s h2 i2 (by scalar_tac)
+      (by simp only [hh2, hi2, List.length_append]; simp [hx] at *; omega) as ⟨o, ho1, ho2, ho3, ho⟩
+    refine ⟨ho1, ho2, ho3, ?_⟩
+    rw [ho, hh2, hi2, hd, List.flatMap_cons]
+    simp [hx]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show s.recent_history.val.length ≤ i.val by scalar_tac)]
+termination_by s.recent_history.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- `known_packages s` is the set of `pkList s`, under `KnownFits`. -/
+@[step] theorem known_packages_spec (s : jam_block.state.State) (hk : KnownFits s) :
+    import.known_packages s ⦃ r => Bridge.JamCollections.sortedSet Bridge.JamCollections.octets32 r =
+      Std.ExtTreeSet.ofList ((pkList s).map Bridge.JamCollections.octets32) ∧ Bridge.JamCollections.SetInv Bridge.JamCollections.octets32 r ⦄ := by
+  unfold KnownFits pkList at hk
+  simp only [List.length_append] at hk
+  unfold import.known_packages
+  have z : (0#usize : Usize).val = 0 := rfl
+  have n : (alloc.vec.Vec.new Hash32).val = [] := rfl
+  step with known_packages_loop0_spec s (alloc.vec.Vec.new _) 0#usize (by simp)
+    (by simp only [z, n, List.drop_zero, List.length_nil, Nat.zero_add]; omega)
+    as ⟨v, v1, v2, h0, e1, e2, e3, hh0⟩
+  subst e1 e2 e3
+  simp only [n, List.drop_zero, List.nil_append] at hh0
+  step with known_packages_loop1_spec s.accumulated h0 0#usize (by simp)
+    (by simp only [z, hh0, List.drop_zero]; omega) as ⟨h1, hh1⟩
+  simp only [List.drop_zero] at hh1
+  step with known_packages_loop2_spec s.ready h1 0#usize (by simp)
+    (by simp only [z, hh1, hh0, List.drop_zero, List.length_append]; omega) as ⟨h2, hh2⟩
+  simp only [List.drop_zero] at hh2
+  step with known_packages_loop3_spec s.avail h2 0#usize (by simp)
+    (by simp only [z, hh2, hh1, hh0, List.drop_zero, List.length_append]; omega) as ⟨h3, hh3⟩
+  simp only [List.drop_zero] at hh3
+  apply WP.spec_mono (Refines.JamCollections.sortedSet_from_vec_spec _ Bridge.JamCollections.octets32
+    Refines.JamCollections.octets32_keyRefines _)
+  intro r ⟨hr, hinv⟩
+  refine ⟨?_, hinv⟩
+  rw [hr]
+  simp [hh3, hh2, hh1, hh0, pkList]
+
 end Refines.JamBlock.Import
