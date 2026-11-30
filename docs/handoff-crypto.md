@@ -1,19 +1,17 @@
 # Handoff: crypto child (ring VRF chain)
 
 Session: https://claude.ai/code/session_01FAPLsawXC5VgqRRuztgyLq (child of the project parent).
-Updated: 2026-11-30 14:30 UTC.
+Updated: 2026-11-30 16:40 UTC.
 
 ## PR chain (merge in order; current merge rule: merge on green on own head, read notifications first)
 - #115 `claude/crypto-bandersnatch`: MERGED.
 - #143 `claude/crypto-oracle`: MERGED.
-- #144 `claude/crypto-ring-root`: all-clear given 14:07. Main 674a1de merged in, extract clean, head
-  f881407, CI running. Merge on green (read notifications first; mark ready via
-  `gh api -X POST repos/ascrivener/jam-rs-verified/pulls/144/ccr/ready_for_review`; squash), report,
-  check main CI. RULE (parent 14:07): before merging a PR that edits .rs, merge current main and
-  re-run scripts/extract.sh, commit any Generated diff.
-- #145 `claude/crypto-bls12381`: m3 pushed (20db9c5): jam_hash traits, `ring_verify_proved`.
-  Full build + AxiomCheck clean locally. After #144: retarget to main, merge main, extract, merge on green.
-- `claude/safrole-instances` (force-pushed c594f57, rebuilt on #145 + #129 head; no PR): instances
+- #144 `claude/crypto-ring-root`: MERGED 16:35, squash f43200e. Check main CI on f43200e; HOLD + tell parent if red.
+- #145 `claude/crypto-bls12381` (ring verify + m3 `ring_verify_proved`): base retargeted to main.
+  MERGE LANES (parent 16:21): #145 is in the serial codec lane #117 → #129 → #123 → #145. On its turn:
+  merge current main, run scripts/extract.sh (commit any Generated diff), push, CI green, read
+  notifications, squash-merge. Local build on the new jam-lean pin (de9fc64) clean (6666).
+- `claude/safrole-instances` (d6f7366d, clean on the new pin (6889); was force-pushed c594f57, rebuilt on #145 + #129 head; no PR): instances
   via jam_hash traits; vrf/ring_refines, safrole_real, seal_valid_real (+_model), and
   vrf_refines_proved, ring_refines_proved, safrole_proved, seal_valid_proved. AxiomCheck clean
   (6673). Open its PR (Claims) after #129 and #145 merge, merging main first.
@@ -27,3 +25,5 @@ n1/n2/n4 docstrings went to the Safrole child (#129).
   Re-extraction may touch Generated/JamCodec/Types.lean (main's stale provenance); revert it, it is
   another child's fix.
 - Stacked squash merges conflict on Cargo.toml members / Cargo.lock: take the union / main's lock + cargo metadata.
+
+- extract.sh on safrole-instances regenerates Generated/JamCodec/Types.lean (#129's jam-codec edits vs main); that is #129's to fix. Don't commit it.
