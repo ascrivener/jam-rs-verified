@@ -4,6 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+# A newer push to a PR branch cancels that PR's superseded run; runs on main are never cancelled
+# (each push to main is its own group).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # The memory-heavy PVM difftest tags, run in their own job (`difftest-pvm`) in parallel with the
@@ -18,6 +25,33 @@ env:
   RING_TAGS: ring_decode,ring_interp,ring_root,ring_verify
 
 jobs:
+  # Which of the Lean jobs a pull request needs (scripts/ci-changes.py; Adam, 2026-11-30): a PR that
+  # changes only documentation skips lean, difftest-pvm and lean-isa, and lean-isa runs only when
+  # one of its inputs changes. Pushes to main and workflow_dispatch run everything. Any failure here
+  # runs everything (the jobs below run unless this job succeeded and said no).
+  changes:
+    name: decide which Lean jobs run
+    runs-on: ubuntu-latest
+    outputs:
+      run_lean: ${{ steps.decide.outputs.run_lean }}
+      run_isa: ${{ steps.decide.outputs.run_isa }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            python3 scripts/ci-changes.py "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'run_lean=true\nrun_isa=true\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
   rust:
     name: cargo test
     runs-on: ubuntu-latest
@@ -95,6 +129,8 @@ jobs:
 
   lean:
     name: lake build + axiom check + differential test
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_lean == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -128,12 +164,41 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with:
-          path: lean/.lake/packages
-          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean/.lake/packages
+            !lean/.lake/packages/mathlib/.lake/build
+          key: v2-lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      # Our own build outputs (and jam-lean's and Aeneas's), saved per commit by the `lean` job. A run
+      # restores the newest save from its branch or main, so it rebuilds only what changed: Lake checks
+      # each module's trace hash, so a stale restore is rebuilt, never trusted.
+      - name: Restore the Lean build cache
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            lean/.lake/build
+            lean/.lake/packages/jam-lean/.lake/build
+            lean/.lake/packages/aeneas/backends/lean/.lake/build
+          key: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+          restore-keys: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build
-        run: lake build
+        # Also the compiled differential test (`lean_exe difftest`), so the cache below holds it.
+        run: lake build && lake build difftest
+      # Saved even when the build fails (a partial build is still hash-checked), but not on cancel.
+      - name: Save the Lean build cache
+        if: ${{ !cancelled() && steps.build-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            lean/.lake/build
+            lean/.lake/packages/jam-lean/.lake/build
+            lean/.lake/packages/aeneas/backends/lean/.lake/build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
       - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
@@ -141,10 +206,12 @@ jobs:
           DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
-          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
+          lake exe difftest "$RUNNER_TEMP/cases.txt"
 
   difftest-pvm:
     name: differential test (memory-heavy PVM tags)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_lean == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -156,24 +223,45 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v4
+      # Restore only: the `lean` job, which builds everything, saves these.
+      - uses: actions/cache/restore@v4
         with:
-          path: lean/.lake/packages
-          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean/.lake/packages
+            !lean/.lake/packages/mathlib/.lake/build
+          key: v2-lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      # Our own build outputs (and jam-lean's and Aeneas's), saved per commit by the `lean` job. A run
+      # restores the newest save from its branch or main, so it rebuilds only what changed: Lake checks
+      # each module's trace hash, so a stale restore is rebuilt, never trusted.
+      - name: Restore the Lean build cache
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            lean/.lake/build
+            lean/.lake/packages/jam-lean/.lake/build
+            lean/.lake/packages/aeneas/backends/lean/.lake/build
+          key: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+          restore-keys: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
-        run: lake build DiffTestLib
+        run: lake build difftest
       - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
           DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
-          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
+          lake exe difftest "$RUNNER_TEMP/cases.txt"
 
   lean-isa:
     name: lean-isa (LNSym) lake build + axiom check
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_isa == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -192,12 +280,40 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with:
-          path: lean-isa/.lake/packages
-          key: lake-isa-packages-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean-isa/.lake/packages
+            !lean-isa/.lake/packages/mathlib/.lake/build
+          key: v2-lake-isa-packages-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}
+      # As in the `lean` job: this job's own build outputs, including lean/'s (built here as a path
+      # dependency), saved per commit and restored from the newest save on this branch or main.
+      - name: Restore the lean-isa build cache
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            lean-isa/.lake/build
+            lean/.lake/build
+            lean-isa/.lake/packages/jam-lean/.lake/build
+            lean-isa/.lake/packages/aeneas/backends/lean/.lake/build
+          key: lean-isa-build-v1-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: lean-isa-build-v1-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}-
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build
         run: lake build
+      - name: Save the lean-isa build cache
+        if: ${{ !cancelled() && steps.build-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            lean-isa/.lake/build
+            lean/.lake/build
+            lean-isa/.lake/packages/jam-lean/.lake/build
+            lean-isa/.lake/packages/aeneas/backends/lean/.lake/build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Axiom check (every RecompArm64 module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
       - name: Install the pinned nightly (aarch64 target) and llvm-objdump

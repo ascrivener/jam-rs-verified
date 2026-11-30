@@ -65,3 +65,44 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
   Final (Adam, 2026-11-30): jam-lean keeps the merged entries map (GP's merklization permits holding
   only hashes, and a loaded state can't be classified), so the trusted row stays. The GP-level gap is
   recorded as jam-lean upstream note v0.8.1-A79.
+
+## Accumulation STF (found 2026-11-30)
+
+- **F9 (2026-11-30, gap in GP v0.8.1; relayed to Adam by @parent).** The accumulation statistics can
+  exceed their declared type, and what $\mathcal{E}$ serializes. GP declares
+  $\mathbf{S} \in \mathbb{D}\langle\mathbb{N}_S \to (\mathbb{N}, \mathbb{N}, \mathbb{N}_G)\rangle$
+  (accumulation.tex:414, eq. `accumulationstatisticsspec`), with $G(s) = \sum_{(s,u) \in \mathbf{u}} u$
+  (accumulation.tex:437, eq. `accumulationstatisticsdef`). $\pi'_S$ copies $\mathbf{S}$ in as each
+  record's accumulation field, also typed $(\mathbb{N}, \mathbb{N}, \mathbb{N}_G)$ (statistics.tex:106,
+  166–167). The state serializes $\pi_S$ with $\mathcal{E}$ (merklization.tex:73), whose general
+  natural encoding takes only naturals below $2^{64}$ (serialization.tex:33–40). Nothing in the
+  paper bounds $G(s)$ below $2^{64}$:
+  - $G(s)$ is bounded only by the block's gas,
+    $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum_{x \in \mathcal{V}(\chi_Z)} x)$
+    (accumulation.tex:386–388);
+  - each $\chi_Z$ value lies in $\mathbb{N}_G$, and there can be up to $2^{32}$ such services, so
+    $g$ can reach about $2^{96}$ (sibling of F1);
+  - $G(s)$ also sums a service's gas use over every round of $\Delta_+$, and one service's
+    $\Delta_1$ gas is itself unbounded in $\mathbb{N}_G$ (A61). So nothing in the paper excludes
+    $G(s) \ge 2^{64}$, for example from a service blessed with $2^{64}-1$ gas in $\chi_Z$ that also
+    accumulates digests or receives transfers in later rounds.
+
+  $N(s)$ and $X(s)$ are counts of digests and transfers in one block. They are bounded by the block's
+  contents and the transfers' minimum cost, but the paper states no bound either.
+
+  jam-lean keeps all three as `Nat` (`JAM.AccStat`), so it is faithful to the paper's equations and
+  inherits the gap.
+
+  *Effect here:* the Rust `AccStat` holds `(u32, u32, u64)` (`crates/jam-accumulate/src/accumulation.rs`).
+  `Refines.JamAccumulate.Stf.accumulate_spec` therefore assumes `AccStatsFit` (each entry of jam-lean's
+  $\mathbf{S}$ has $N, X < 2^{32}$ and $G < 2^{64}$). Adam (2026-11-30) adopted a per-block state
+  assumption `AccGasBound`: the block's accumulation gas
+  $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ is below $2^{32}$, checked by
+  `check_state_inv`. $N$ follows from a ready-queue invariant and a parameter condition (proved:
+  `Stf.accDigestsFit_of`). For $X$ and $G$, note that $G(s) \le g$ does *not* hold. `transfer`
+  charges $\Omega_T + l$ to the sender (575 plus the transfer's gas), and $\Delta_+$ hands $l$ to the
+  recipient as new budget in a later round. Gas thus circulates, and two services passing a transfer
+  back and forth can each reach $G(s) \approx g^2/1150$. What holds is that every transfer dissipates
+  at least 575 of the block's budget, so there are at most $g/575$ transfers, giving
+  $X(s) \le g/575$ and $G(s) \le g + g \cdot \lfloor g/575 \rfloor$. Under `AccGasBound` these are
+  below $2^{32}$ and $2^{64}$ respectively.

@@ -38,36 +38,123 @@ def encode.header_hash
   let s := alloc.vec.Vec.deref out
   jam_hashBlake2b256Inst.hash256 s
 
+/-- [jam_block::inv::rec_bound_ok]:
+    Source: 'crates/jam-block/src/inv.rs', lines 11:0-18:1
+    Visibility: public -/
+def inv.rec_bound_ok
+  (r : jam_statistics.ValidatorRecord) (n : Std.U128) (mt : Std.U128) :
+  Result Bool
+  := do
+  let i ← lift (UScalar.cast .U128 r.blocks)
+  if i <= n
+  then
+    let i1 ← lift (UScalar.cast .U128 r.tickets)
+    let i2 ← n * mt
+    if i1 <= i2
+    then
+      let i3 ← lift (UScalar.cast .U128 r.preimages)
+      let i4 ← n * 256#u128
+      if i3 <= i4
+      then
+        let i5 ← lift (UScalar.cast .U128 r.preimages_size)
+        let i6 ← n * 33554432#u128
+        if i5 <= i6
+        then
+          let i7 ← lift (UScalar.cast .U128 r.guarantees)
+          if i7 <= n
+          then let i8 ← lift (UScalar.cast .U128 r.assurances)
+               ok (i8 <= n)
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [jam_block::inv::recs_bound_ok]: loop 0:
+    Source: 'crates/jam-block/src/inv.rs', lines 23:4-30:1
+    Visibility: public -/
+@[rust_loop]
+def inv.recs_bound_ok_loop
+  (rs : Slice jam_statistics.ValidatorRecord) (n : Std.U128) (mt : Std.U128)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len rs
+  if i < i1
+  then
+    let vr ← Slice.index_usize rs i
+    let b ← inv.rec_bound_ok vr n mt
+    if b
+    then let i2 ← i + 1#usize
+         inv.recs_bound_ok_loop rs n mt i2
+    else ok false
+  else ok true
+partial_fixpoint
+
+/-- [jam_block::inv::recs_bound_ok]:
+    Source: 'crates/jam-block/src/inv.rs', lines 21:0-30:1
+    Visibility: public -/
+@[reducible]
+def inv.recs_bound_ok
+  (rs : Slice jam_statistics.ValidatorRecord) (n : Std.U128) (mt : Std.U128) :
+  Result Bool
+  := do
+  inv.recs_bound_ok_loop rs n mt 0#usize
+
+/-- [jam_block::inv::stats_bound_ok]:
+    Source: 'crates/jam-block/src/inv.rs', lines 34:0-44:1
+    Visibility: public -/
+def inv.stats_bound_ok
+  (val_stats : Slice jam_statistics.ValidatorRecord)
+  (val_stats_last : Slice jam_statistics.ValidatorRecord) (tau : Std.U32)
+  (epoch_len : Std.U32) (max_block_tickets : Std.U32) :
+  Result Bool
+  := do
+  let pos ← if epoch_len = 0#u32
+              then ok tau
+              else tau % epoch_len
+  let i ← lift (UScalar.cast .U128 pos)
+  let i1 ← i + 1#u128
+  let i2 ← lift (UScalar.cast .U128 max_block_tickets)
+  let b ← inv.recs_bound_ok val_stats i1 i2
+  if b
+  then
+    let i3 ← lift (UScalar.cast .U128 epoch_len)
+    let i4 ← i3 + 1#u128
+    let i5 ← lift (UScalar.cast .U128 max_block_tickets)
+    inv.recs_bound_ok val_stats_last i4 i5
+  else ok false
+
 /-- [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}::clone]:
-    Source: 'crates/jam-block/src/lib.rs', lines 16:9-16:14
+    Source: 'crates/jam-block/src/lib.rs', lines 18:9-18:14
     Visibility: public -/
 def HeaderCheck.Insts.CoreCloneClone.clone
   (self : HeaderCheck) : Result HeaderCheck := do
   ok self
 
 /-- Trait implementation: [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:9-16:14 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:9-18:14 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCloneClone : core.clone.Clone HeaderCheck := {
   clone := HeaderCheck.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_block::{impl core::marker::Copy for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:16-16:20 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:16-18:20 -/
 @[reducible]
 def HeaderCheck.Insts.CoreMarkerCopy : core.marker.Copy HeaderCheck := {
   cloneInst := HeaderCheck.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_block::{impl core::marker::StructuralPartialEq for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:22-16:31 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31 -/
 @[reducible]
 def HeaderCheck.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq HeaderCheck := {
 }
 
 /-- [jam_block::{impl core::cmp::PartialEq<jam_block::HeaderCheck> for jam_block::HeaderCheck}::eq]:
-    Source: 'crates/jam-block/src/lib.rs', lines 16:22-16:31
+    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31
     Visibility: public -/
 def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck.eq
   (self : HeaderCheck) (other : HeaderCheck) : Result Bool := do
@@ -76,7 +163,7 @@ def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [jam_block::{impl core::cmp::PartialEq<jam_block::HeaderCheck> for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:22-16:31 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck : core.cmp.PartialEq
   HeaderCheck HeaderCheck := {
@@ -84,7 +171,7 @@ def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [jam_block::{impl core::cmp::Eq for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:33-16:35 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:33-18:35 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCmpEq : core.cmp.Eq HeaderCheck := {
   partialEqInst := HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck

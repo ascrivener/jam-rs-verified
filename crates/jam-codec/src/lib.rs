@@ -637,7 +637,54 @@ impl Encode for AvailAssignment {
 }
 
 
+/// An entry of the tickets extrinsic $\mathbf{E}_T$ (GP eq. `ticketsextrinsic`): the entry index and
+/// the Bandersnatch ring proof.
+pub struct TicketProof {
+    /// $e$, the entry index.
+    pub attempt: u8,
+    /// $p$, the ring VRF proof.
+    pub proof: [u8; 784],
+}
+
+/// A judgment $(v, i, s)$ of the disputes extrinsic (GP eq. `disputesextrinsics`): validity, judge
+/// index, signature.
+pub struct Judgment {
+    pub valid: bool,
+    pub index: u16,
+    pub signature: [u8; 64],
+}
+
+/// A verdict $(r, a, \mathbf{j})$: report hash, epoch index, judgments.
+pub struct Verdict {
+    pub target: Hash,
+    pub age: u32,
+    pub votes: Vec<Judgment>,
+}
+
+/// A culprit $(r, f, s)$: report hash, offender's Ed25519 key, signature.
+pub struct Culprit {
+    pub target: Hash,
+    pub key: Hash,
+    pub signature: [u8; 64],
+}
+
+/// A fault $(r, v, f, s)$: report hash, validity, offender's Ed25519 key, signature.
+pub struct Fault {
+    pub target: Hash,
+    pub valid: bool,
+    pub key: Hash,
+    pub signature: [u8; 64],
+}
+
+/// The disputes extrinsic $\mathbf{E}_D = (\mathbf{E}_V, \mathbf{E}_C, \mathbf{E}_F)$.
+pub struct Disputes {
+    pub verdicts: Vec<Verdict>,
+    pub culprits: Vec<Culprit>,
+    pub faults: Vec<Fault>,
+}
+
 /// A validator's keys in the epoch marker: Bandersnatch and Ed25519.
+#[derive(Clone, Copy)]
 pub struct ValidatorKeys {
     pub bandersnatch: Hash,
     pub ed25519: Hash,
@@ -753,6 +800,9 @@ impl Encode for Header {
     }
 }
 
+/// A validator key $k \in \mathbb{K} = \mathbb{B}_{336}$ (GP §6.3).
+pub type ValidatorKey = [u8; 336];
+
 /// One entry of the recent blocks $\beta_H$ (GP v0.8.1 eq. `recenthistoryspec`): header hash $h$,
 /// state root $s$, accumulation-output super-peak $b$, timeslot $t$, and the reported packages
 /// $\mathbf{p}$ (work-package hash to segment root). Shared by the history transition (which builds it)
@@ -775,6 +825,119 @@ pub struct Preimage {
     pub requester: u32,
     /// $\mathbf{d}$, the data.
     pub blob: Vec<u8>,
+}
+
+/// $\mathcal{E}$ of a boolean: $\mathcal{E}(0)$ or $\mathcal{E}(1)$ (GP Appendix C).
+///
+/// Refines `JAM.Codec.bool b`.
+pub fn encode_bool(b: bool, out: &mut Vec<u8>) {
+    encode_nat(if b { 1 } else { 0 }, out);
+}
+
+impl Encode for Judgment {
+    /// $\mathcal{E}(v) \frown \mathcal{E}_2(i) \frown s$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_bool(self.valid, out);
+        encode_fixed(2, self.index as u64, out);
+        encode_signature(&self.signature, out);
+    }
+}
+
+impl Encode for Verdict {
+    /// $r \frown \mathcal{E}_4(a) \frown \mathcal{E}(\updownarrow\mathbf{j})$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.target, out);
+        encode_fixed(4, self.age as u64, out);
+        encode_var_seq(&self.votes, out);
+    }
+}
+
+impl Encode for Culprit {
+    /// $r \frown f \frown s$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.target, out);
+        encode_hash(&self.key, out);
+        encode_signature(&self.signature, out);
+    }
+}
+
+impl Encode for Fault {
+    /// $r \frown \mathcal{E}(v) \frown f \frown s$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_hash(&self.target, out);
+        encode_bool(self.valid, out);
+        encode_hash(&self.key, out);
+        encode_signature(&self.signature, out);
+    }
+}
+
+impl Encode for Disputes {
+    /// $\mathcal{E}_D$: $\mathcal{E}(\updownarrow\mathbf{v}, \updownarrow\mathbf{c}, \updownarrow\mathbf{f})$ (GP
+    /// Appendix C; jam-lean `Disputes.encode`).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_var_seq(&self.verdicts, out);
+        encode_var_seq(&self.culprits, out);
+        encode_var_seq(&self.faults, out);
+    }
+}
+
+impl Encode for TicketProof {
+    /// $\mathcal{E}_1(e) \frown p$, an element of $\mathcal{E}_T$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_fixed(1, self.attempt as u64, out);
+        out.extend_from_slice(&self.proof);
+    }
+}
+
+impl Encode for Preimage {
+    /// $\mathcal{E}_4(s) \frown \mathcal{E}(\updownarrow\mathbf{d})$, an element of $\mathcal{E}_P$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_fixed(4, self.requester as u64, out);
+        encode_var(&self.blob, out);
+    }
+}
+
+/// The extrinsic $\mathbf{E} = (\mathbf{E}_T, \mathbf{E}_P, \mathbf{E}_G, \mathbf{E}_A, \mathbf{E}_D)$ (GP v0.8.1
+/// eq. `extrinsic`; jam-lean `Extrinsic`).
+pub struct Extrinsic {
+    /// $\mathbf{E}_T$, the tickets.
+    pub tickets: Vec<TicketProof>,
+    /// $\mathbf{E}_P$, the preimages.
+    pub preimages: Vec<Preimage>,
+    /// $\mathbf{E}_G$, the guarantees.
+    pub guarantees: Vec<Guarantee>,
+    /// $\mathbf{E}_A$, the assurances.
+    pub assurances: Vec<Assurance>,
+    /// $\mathbf{E}_D$, the disputes.
+    pub disputes: Disputes,
+}
+
+impl Encode for Extrinsic {
+    /// $\mathcal{E}_T \frown \mathcal{E}_P \frown \mathcal{E}_G \frown \mathcal{E}_A \frown \mathcal{E}_D$, in the
+    /// order $\mathcal{E}(\mathbf{B})$ uses (GP Appendix C; jam-lean `Extrinsic.encode`).
+    fn encode(&self, out: &mut Vec<u8>) {
+        encode_var_seq(&self.tickets, out);
+        encode_var_seq(&self.preimages, out);
+        encode_var_seq(&self.guarantees, out);
+        encode_var_seq(&self.assurances, out);
+        self.disputes.encode(out);
+    }
+}
+
+/// A block $\mathbf{B} = (\mathbf{H}, \mathbf{E})$ (GP eq. `block`).
+pub struct Block {
+    /// $\mathbf{H}$, the header.
+    pub header: Header,
+    /// $\mathbf{E}$, the extrinsic.
+    pub extrinsic: Extrinsic,
+}
+
+impl Encode for Block {
+    /// $\mathcal{E}(\mathbf{B}) = \mathcal{E}(\mathbf{H}) \frown \mathcal{E}(\mathbf{E})$ (GP Appendix C).
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.header.encode(out);
+        self.extrinsic.encode(out);
+    }
 }
 
 #[cfg(test)]

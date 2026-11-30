@@ -40,14 +40,8 @@ def importTrace (t : jam_block.ImportTrace) : JAM.ImportTrace where
   available := t.available.val.map workReport
   accRoot := octets32 t.acc_root
 
-/-- The order invariants under which `workReport` is injective (jam-codec's
-    `workReport_injective_of_sorted`): the prerequisite set and the segment-root lookup are strictly
-    ascending. -/
-def ReportSorted (r : jam_codec.WorkReport) : Prop :=
-  (r.context.prerequisites.val.map hashList).Pairwise (fun a b => compare a b = .lt) ∧
-    (r.segment_root_lookup.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt)
-
-/-- `importTrace` is injective on traces whose reports carry `ReportSorted`. -/
+/-- `importTrace` is injective on traces whose reports carry `Bridge.ReportSorted` (jam-codec's order
+    invariants). -/
 theorem importTrace_injective_of_sorted {t u : jam_block.ImportTrace}
     (ht : ∀ r ∈ t.available.val, ReportSorted r) (hu : ∀ r ∈ u.available.val, ReportSorted r)
     (h : importTrace t = importTrace u) : t = u := by

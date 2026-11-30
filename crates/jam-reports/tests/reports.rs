@@ -28,15 +28,17 @@ impl jam_ed25519::EdVerify for StubEd {
     }
 }
 
+#[derive(Default)]
 struct Yes;
 impl LookupAnchor for Yes {
-    fn known(_: &RefineContext) -> bool {
+    fn known(&self, _: &RefineContext) -> bool {
         true
     }
 }
+#[derive(Default)]
 struct No;
 impl LookupAnchor for No {
-    fn known(_: &RefineContext) -> bool {
+    fn known(&self, _: &RefineContext) -> bool {
         false
     }
 }
@@ -135,9 +137,9 @@ fn rho() -> Vec<Option<AvailAssignment>> {
 
 type R = Result<ReportsOutput, ReportsError>;
 
-fn run_with<A: LookupAnchor>(p: &Params, i: &ReportsInput, d: &SortedMap<u32, ServiceAccount>,
+fn run_with<A: LookupAnchor + Default>(p: &Params, i: &ReportsInput, d: &SortedMap<u32, ServiceAccount>,
     rho: Vec<Option<AvailAssignment>>, xs: Vec<Guarantee>) -> R {
-    guarantees::<StubHash, StubEd, A>(p, i, d, rho, xs)
+    guarantees::<StubHash, StubEd, A>(p, &A::default(), i, d, rho, xs)
 }
 
 fn run(i: &ReportsInput, xs: Vec<Guarantee>) -> R {
@@ -354,6 +356,40 @@ fn refine_load_too_high() {
     let i = input(6);
     let mut g = guarantee(&i, 0, 1);
     g.report.digests[0].gas_used = 1001;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+/// Each of the other four `RefineLoadTooHigh` sites, alone (STF audit m1).
+#[test]
+fn refine_load_too_high_imports() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].import_count = 11;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+#[test]
+fn refine_load_too_high_exports() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].export_count = 11;
+    g.report.spec.segment_count = 11;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+#[test]
+fn refine_load_too_high_extrinsic_count() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].extrinsic_count = 11;
+    assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
+}
+
+#[test]
+fn refine_load_too_high_input_size() {
+    let i = input(6);
+    let mut g = guarantee(&i, 0, 1);
+    g.report.digests[0].extrinsic_size = 100_001;
     assert!(err(run(&i, vec![g])) == ReportsError::RefineLoadTooHigh);
 }
 

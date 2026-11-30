@@ -135,6 +135,7 @@ version = "0.0.0"
 dependencies = [
  "jam-codec",
  "jam-hash",
+ "jam-statistics",
 ]
 
 [[package]]
@@ -176,15 +177,28 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-disputes",
  "jam-ed25519",
  "jam-hash",
+ "jam-history",
  "jam-pvm",
  "jam-reports",
  "jam-ring",
+ "jam-safrole",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
  "jam-work",
+]
+
+[[package]]
+name = "jam-disputes"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-collections",
+ "jam-ed25519",
+ "jam-hash",
 ]
 
 [[package]]
@@ -199,6 +213,15 @@ name = "jam-hash"
 version = "0.0.0"
 dependencies = [
  "blake2",
+]
+
+[[package]]
+name = "jam-history"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-collections",
+ "jam-hash",
 ]
 
 [[package]]
@@ -253,6 +276,14 @@ dependencies = [
  "jam-bandersnatch",
  "jam-bls12381",
  "jam-crypto-field",
+ "jam-hash",
+]
+
+[[package]]
+name = "jam-safrole"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
  "jam-hash",
 ]
 
