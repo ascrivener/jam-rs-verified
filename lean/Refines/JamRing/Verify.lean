@@ -529,4 +529,97 @@ theorem ring_challenges_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake12
   rw [hsplit, leU8_append, ← hlo, ← hhi]
   simp [limbsVal, hrbl]
 
+/-! ## The verifier's arithmetic -/
+
+theorem domain_at_spec (dom : Usize) (hd : 0 < dom.val) {Z : fr.Fr} {z : Nat} (hz : FrRepr Z z) :
+    verify.domain_at dom Z ⦃ r =>
+      FrRepr r.1 (domainAt dom.val z).1 ∧ FrRepr r.2.1 (domainAt dom.val z).2.1 ∧
+      FrRepr r.2.2.1 (domainAt dom.val z).2.2.1 ∧ FrRepr r.2.2.2.1 (domainAt dom.val z).2.2.2.1 ∧
+      FrRepr r.2.2.2.2 (domainAt dom.val z).2.2.2.2 ⦄ := by
+  unfold verify.domain_at
+  step with fr_one_spec as ⟨one, hone⟩
+  step with omega_spec dom hd as ⟨om, hom⟩
+  step with rinv hom as ⟨oi, hoi⟩
+  step as ⟨i, hi⟩
+  have hiv : i.val = dom.val := by rw [hi, Refines.JamBandersnatch.cast_u64_usize]
+  step with pow_u64_spec hz i as ⟨f, hf⟩
+  step with rsub hf hone as ⟨zn1, hzn1⟩
+  step with rsub hz hoi as ⟨f1, hf1⟩
+  step with pow_u64_spec hoi 2#u64 as ⟨f2, hf2⟩
+  step with rsub hz hf2 as ⟨f3, hf3⟩
+  step with rmul hf1 hf3 as ⟨f4, hf4⟩
+  step with pow_u64_spec hoi 3#u64 as ⟨f5, hf5⟩
+  step with rsub hz hf5 as ⟨f6, hf6⟩
+  step with rmul hf4 hf6 as ⟨prod, hprod⟩
+  step with pow_u64_spec hoi 4#u64 as ⟨f7, hf7⟩
+  step with rsub hz hf7 as ⟨nl, hnl⟩
+  step with rinv hzn1 as ⟨f8, hf8⟩
+  step with rmul hprod hf8 as ⟨vi, hvi⟩
+  step with of_usize_spec dom as ⟨f9, hf9⟩
+  step with rinv hf9 as ⟨f10, hf10⟩
+  step with rmul hzn1 hf10 as ⟨zn, hzn⟩
+  step with rsub hz hone as ⟨f11, hf11⟩
+  step with rinv hf11 as ⟨f12, hf12⟩
+  step with rmul hzn hf12 as ⟨lf, hlf⟩
+  step with pow_u64_spec hom 4#u64 as ⟨f13, hf13⟩
+  step with rmul hf13 hz as ⟨f14, hf14⟩
+  step with rsub hf14 hone as ⟨f15, hf15⟩
+  step with rinv hf15 as ⟨f16, hf16⟩
+  step with rmul hzn hf16 as ⟨ll, hll⟩
+  simp only [hiv] at hzn1 hvi hzn hlf hll
+  exact ⟨hom, hnl, hvi, hlf, hll⟩
+
+theorem dot_loop_spec (a b : Slice fr.Fr) (A B : Array Nat) (hA : FrVec a.val A) (hB : FrVec b.val B)
+    (n : Usize) (hn : n.val = min a.length b.length) (acc : fr.Fr) (i : Usize) (hi : i.val ≤ n.val)
+    (X : Nat) (hX : FrRepr acc X) :
+    verify.dot_loop a b n acc i ⦃ r =>
+      FrRepr r (((A.toList.zip B.toList).drop i.val).foldl (fun acc (x, c) => JamCrypto.Fr.add acc (JamCrypto.Fr.mul x c)) X) ⦄ := by
+  unfold verify.dot_loop
+  split
+  · rename_i hlt
+    have hia : i.val < a.val.length := by simp [Slice.length] at hn; scalar_tac
+    have hib : i.val < b.val.length := by simp [Slice.length] at hn; scalar_tac
+    step as ⟨f, hf⟩
+    step as ⟨f1, hf1⟩
+    have hfa : FrRepr f A[i.val]! := by rw [hf]; exact hA.2 i.val hia
+    have hfb : FrRepr f1 B[i.val]! := by rw [hf1]; exact hB.2 i.val hib
+    step with rmul hfa hfb as ⟨f2, hf2⟩
+    step with radd hX hf2 as ⟨acc1, hacc1⟩
+    step as ⟨i1, hi1⟩
+    step with dot_loop_spec a b A B hA hB n hn acc1 i1 (by scalar_tac) _ hacc1 as ⟨r, hr⟩
+    rw [hi1] at hr
+    have hz : i.val < (A.toList.zip B.toList).length := by
+      simp only [List.length_zip, Array.length_toList, ← hA.1, ← hB.1]; exact Nat.lt_min.mpr ⟨hia, hib⟩
+    rw [List.drop_eq_getElem_cons hz, List.foldl_cons]
+    have e : (A.toList.zip B.toList)[i.val] = (A[i.val]!, B[i.val]!) := by
+      simp only [List.getElem_zip, Array.getElem_toList]
+      have ha' : i.val < A.size := by rw [← hA.1]; exact hia
+      have hb' : i.val < B.size := by rw [← hB.1]; exact hib
+      simp [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem ha',
+        Array.getElem?_eq_getElem hb']
+    rw [e]; exact hr
+  · rename_i hge
+    have hz : (A.toList.zip B.toList).length ≤ i.val := by
+      simp only [List.length_zip, Array.length_toList, ← hA.1, ← hB.1]
+      simp [Slice.length] at hn; scalar_tac
+    rw [List.drop_of_length_le hz]
+    exact ret_ok hX
+termination_by n.val - i.val
+decreasing_by scalar_decr_tac
+
+/-- $\sum_i a_i b_i$ (`Spec.RingVerify.dot`). -/
+theorem dot_spec (a b : Slice fr.Fr) (A B : Array Nat) (hA : FrVec a.val A) (hB : FrVec b.val B) :
+    verify.dot a b ⦃ r => FrRepr r (dot A.toList B.toList) ⦄ := by
+  unfold verify.dot
+  simp only
+  split
+  · step with fr_zero_spec as ⟨z, hz⟩
+    step with dot_loop_spec a b A B hA hB (Slice.len a) (by simp [Slice.length]; scalar_tac) z 0#usize
+      (by simp) 0 hz as ⟨r, hr⟩
+    simpa [dot] using hr
+  · step with fr_zero_spec as ⟨z, hz⟩
+    step with dot_loop_spec a b A B hA hB (Slice.len b) (by simp [Slice.length]; scalar_tac) z 0#usize
+      (by simp) 0 hz as ⟨r, hr⟩
+    simpa [dot] using hr
+
 end Refines.JamRing

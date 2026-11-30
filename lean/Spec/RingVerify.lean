@@ -242,6 +242,9 @@ def kzgOk (g1 : G1.Aff) (g2 tg2 : Pairing.G2) (cl lin : G1.Jac) (p : RingProof)
   let accP := G1.addJ p.proofZeta.toJac (G1.smul p.proofZetaOmega.toJac rnd)
   Pairing.pairingCheck [(accA.toAff, g2), (accP.toAff, tg2)]
 
+theorem combine_eq (pts : List G1.Aff) (ks : List Nat) :
+    combine pts ks = (pts.zip ks).foldl (fun acc (p, k) => G1.addJ acc (G1.smul p.toJac k)) G1.Jac.zero := rfl
+
 /-- `ringProofOk`, from the named pieces. -/
 theorem ringProofOk_eq (srs : Srs) (dom : Nat) (cx cy csel : G1.Aff) (result : Curve.Aff)
     (p : RingProof) (k : Consts) : ringProofOk srs dom cx cy csel result p k =

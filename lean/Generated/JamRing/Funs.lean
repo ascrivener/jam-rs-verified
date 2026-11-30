@@ -2174,7 +2174,7 @@ def verify.domain_at
   := do
   let one ← jam_crypto_field.fr.one
   let om ← ntt.omega dom
-  let om_inv ← jam_crypto_field.fr.inv om
+  let om_inv ← jam_crypto_field.fr.inv_euclid om
   let i ← lift (UScalar.cast .U64 dom)
   let f ← ntt.pow_u64 zeta i
   let zn1 ← jam_crypto_field.fr.sub f one
@@ -2187,18 +2187,18 @@ def verify.domain_at
   let prod ← jam_crypto_field.fr.mul f4 f6
   let f7 ← ntt.pow_u64 om_inv 4#u64
   let not_last ← jam_crypto_field.fr.sub zeta f7
-  let f8 ← jam_crypto_field.fr.inv zn1
+  let f8 ← jam_crypto_field.fr.inv_euclid zn1
   let van_inv ← jam_crypto_field.fr.mul prod f8
   let f9 ← ntt.of_usize dom
-  let f10 ← jam_crypto_field.fr.inv f9
+  let f10 ← jam_crypto_field.fr.inv_euclid f9
   let zn_n ← jam_crypto_field.fr.mul zn1 f10
   let f11 ← jam_crypto_field.fr.sub zeta one
-  let f12 ← jam_crypto_field.fr.inv f11
+  let f12 ← jam_crypto_field.fr.inv_euclid f11
   let l_first ← jam_crypto_field.fr.mul zn_n f12
   let f13 ← ntt.pow_u64 om 4#u64
   let f14 ← jam_crypto_field.fr.mul f13 zeta
   let f15 ← jam_crypto_field.fr.sub f14 one
-  let f16 ← jam_crypto_field.fr.inv f15
+  let f16 ← jam_crypto_field.fr.inv_euclid f15
   let l_last ← jam_crypto_field.fr.mul zn_n f16
   ok (om, not_last, van_inv, l_first, l_last)
 

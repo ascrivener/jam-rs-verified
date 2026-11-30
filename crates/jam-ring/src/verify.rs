@@ -291,17 +291,17 @@ pub fn ring_challenges<K: Shake128>(
 pub fn domain_at(dom: usize, zeta: &Fr) -> (Fr, Fr, Fr, Fr, Fr) {
     let one = fr::one();
     let om = ntt::omega(dom);
-    let om_inv = fr::inv(&om);
+    let om_inv = fr::inv_euclid(&om);
     let zn1 = fr::sub(&ntt::pow_u64(zeta, dom as u64), &one);
     let prod = fr::mul(
         &fr::mul(&fr::sub(zeta, &om_inv), &fr::sub(zeta, &ntt::pow_u64(&om_inv, 2))),
         &fr::sub(zeta, &ntt::pow_u64(&om_inv, 3)),
     );
     let not_last = fr::sub(zeta, &ntt::pow_u64(&om_inv, 4));
-    let van_inv = fr::mul(&prod, &fr::inv(&zn1));
-    let zn_n = fr::mul(&zn1, &fr::inv(&ntt::of_usize(dom)));
-    let l_first = fr::mul(&zn_n, &fr::inv(&fr::sub(zeta, &one)));
-    let l_last = fr::mul(&zn_n, &fr::inv(&fr::sub(&fr::mul(&ntt::pow_u64(&om, 4), zeta), &one)));
+    let van_inv = fr::mul(&prod, &fr::inv_euclid(&zn1));
+    let zn_n = fr::mul(&zn1, &fr::inv_euclid(&ntt::of_usize(dom)));
+    let l_first = fr::mul(&zn_n, &fr::inv_euclid(&fr::sub(zeta, &one)));
+    let l_last = fr::mul(&zn_n, &fr::inv_euclid(&fr::sub(&fr::mul(&ntt::pow_u64(&om, 4), zeta), &one)));
     (om, not_last, van_inv, l_first, l_last)
 }
 
