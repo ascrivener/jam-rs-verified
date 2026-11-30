@@ -9,7 +9,6 @@ import Bridge.JamBlockType
 - `lifts_bind`: a stage whose result `Lifts` jam-lean's, followed by a continuation whose result
   `Lifts` jam-lean's continuation, `Lifts` the jam-lean bind. Errors propagate unchanged, as both
   sides do.
-- `safrole_stateOf`: the Safrole state the spine builds from σ is jam-lean's `σ.safrole`.
 - `recent_dagger_spec`: $\beta_H^\dagger$, built from a copy of β_H, is jam-lean's
   `Recent.withParentRoot σ.recent.history H_R`, and its entries keep β_H's map invariants. -/
 
@@ -55,13 +54,6 @@ theorem lifts_bind' {α β γ δ : Type} {f : α → β} {g : γ → δ}
     obtain ⟨y, hy, he⟩ := h
     simp only [WP.spec_ok, Lifts, he]
     exact ⟨y, hy, rfl⟩
-
-/-- The Safrole state built from σ (with ι copied) is jam-lean's `σ.safrole`. -/
-theorem safrole_stateOf (s : state.State) :
-    Bridge.JamSafrole.state
-      { tau := s.tau, eta := s.eta, prev := s.prev, active := s.active, pending := s.pending,
-        staging := s.staging, accumulator := s.accumulator, seal_keys := s.seal_keys,
-        ring_root := s.ring_root } = (stateOf s).safrole := rfl
 
 /-- $\beta_H^\dagger$. -/
 theorem recent_dagger_spec (s : state.State) (hs : StateInvR s) (h : jam_codec.Header) :

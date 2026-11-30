@@ -190,7 +190,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS 
     (hHB : HashRefines hB.hash256) (hHS : HashRefines hS.hash256) (hK : KeccakRefines kI.keccak256)
     (h64 : 2 ^ 32 < Usize.max)
     (rp : jam_work.Params) (hP : Refines.JamBlock.ParamsOK (Bridge.Work.paramsOf rp)) (inv : I)
-    (s : jam_block.state.State) (b : import.Block) (hs : StateInvR s)
+    (s : jam_block.state.State) (b : jam_codec.Block) (hs : StateInvR s)
     (inp : import.Inputs)
     (hinp : inp.reported.val = b.extrinsic.guarantees.val.map Inputs.repOf ∧
       inp.used.val = b.extrinsic.guarantees.val.map Inputs.usedOf ∧
