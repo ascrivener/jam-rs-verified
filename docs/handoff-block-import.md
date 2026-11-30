@@ -4,11 +4,13 @@ Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF 
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
 `Bridge.Block.stateOf`.
 
-## CURRENT STATUS (2026-11-30 20:00 UTC), read this first
+## CURRENT STATUS (2026-11-30 21:30 UTC), read this first
 
 **Merged**
 - #159 (ea47fad).
 - #172 acc-cap (f0219d6): `psiAGasOK_holds`, hP dropped, provisions via `ss_prov_le`.
+
+**#174 `claude/reports-anchor`** (worktree /home/user/wt-anchor). LookupAnchor becomes an instance trait (`known(&self, x)`; `guarantees`/`second_pass` take `anchor: &A` after params). Mechanical re-proof: each theorem gains `a : A`, and hA becomes `AnchorRefines (ainst.known a) g`. Independent of the stack. Merge on green (lane rule: no need to chase main).
 
 **Waiting**
 - **#173 `claude/block-import-stages` @ 79a4b0d** (CI green). Waits for #129, which is held by the parent.
@@ -25,13 +27,23 @@ import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust 
   - `crates/jam-block/src/state.rs` (flat `State`);
   - `Bridge.Block.stateOf`, `StateInvR` (accounts, alwaysAcc, serviceStats, disputes, rho : RhoInv, recent, ready, accumulated; keep this field order, as the core child asked), `stateOf_injective`;
   - `Refines/JamBlock/Params.lean`: `ParamsOK` (digests, items_pos, tickets) and paramsOK_full/tiny/fuzz.
-- G_T < 2^32 was dropped from ParamsOK (no theorem takes it). This is reported to the parent and awaits their OK.
+- G_T < 2^32 was dropped from ParamsOK (the parent approved).
 - New jam-block deps: jam-account, jam-accumulate, jam-collections, jam-disputes, jam-history, jam-safrole.
 - Build and AxiomCheck pass (7330 theorems).
 - Open the PR once #129, #123 and #173 merge: rebase/merge main, run extract, update the README rows. The PR body needs the Claims section, the 27-field table and the width list.
 
+**§3, branch `claude/block-import-baleq`** (pushed; stack main + #173 + #171). `Spec.BlockBalanceAt.importBlockWith_balEq_at`. Open the PR after #173 and #171 merge.
+
+**`claude/block-import-fn`** (on top of block-import-state + reports-anchor; worktree /home/user/wt-s1; head 02737260)
+- `crates/jam-block/src/import.rs`: `import_block_with` in jam-lean's order. `root` and `xh` are arguments for now (a thin wrapper later calls `state_root` from the small-STF child, branch claude/state-root, and `extrinsic_hash` from the hash child). `BlockError::Internal` must be proved unreachable, and blockErrorOf must never map it to a jam-lean error (parent's condition; list the lemma in Claims).
+- The local `Extrinsic`/`Block` copy must stay textually identical to the hash child's. Switch to `jam_codec::{Extrinsic, Block}` when their types-only PR lands.
+- `crates/jam-block/src/anchor.rs`: `ancestry` builds the anchor from ancestors plus the own header, and import passes it, so the `A` type parameter is gone. `Refines.JamBlock.Anchor.ancestry_known` gives AnchorRefines for `lookupAnchorKnown (ancestors ++ [H])`.
+- `lean/Refines/JamBlock/ImportHelpers.lean`: `eds_spec`, `copy_hashes_spec`, `hashes_eq_spec`.
+- Still to spec: tickets_mark_eq, epoch_mark_eq, clone_recents, known_packages (needs capacity bounds; flag any that StateInv doesn't give). Then the import_block_with_spec skeleton over throughGuarantees_stages. Send the statement to the parent first.
+- AxiomCheck: 7363 theorems.
+
 **Next**
-- §3 corollary after #171 and #173.
+- §3 PR after #171 and #173.
 - R3 corollary.
 - R4 after check_state_inv.
 - §2 and §2b.
