@@ -120,3 +120,9 @@ It must include:
 - hpar now includes C·(E+1) < 2^32 → add it to ParamsOK (told the parent).
 - Still open from Q1: OneOKJ (RoundOK 2) via W_R/LoadOK at block import; PrepCap via the core child.
 - Core child: `StateInv.alwaysAccSize : σ.alwaysAcc.size ≤ 357913941`.
+
+## 15:20 update
+- **#169 MERGED** (squash 35c7834; jam-lean pin de9fc64). Parent told. Main CI on 35c7834 needs checking.
+- **#160 MERGED** (3a62ceb). On #159: psiAGasOK_holds added, hP dropped (b3dce5a8). Main (with #169) merged in locally, build running. Then push, CI green, merge #159 (after main CI on 35c7834 is green).
+- acc-cap (ecbe5e24): hpar is now I·C·(E+1) < 2^32 ∧ 0 < I (C·(E+1) derived; parent OK'd). After #159 merges, merge main, drop its own hP use (psiAGasOK_holds), open the PR.
+- psiA_provisions_le is on main (no hypotheses). Use it to discharge RoundRes (5) in acc-cap.
