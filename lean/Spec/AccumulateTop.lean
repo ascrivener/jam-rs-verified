@@ -91,6 +91,37 @@ theorem accFinish_ready_bound (params : Params) (pre : AccState) (slot : Nat) (r
       | none => simp
       | some q => exact hpre q (List.mem_of_getElem? h)
 
+theorem editQueue_fst_mem {r : List ReadyEntry} {x : OctetSet} {e : ReadyEntry} (he : e ∈ editQueue r x) :
+    ∃ e₀ ∈ r, e₀.1 = e.1 := by
+  rw [Spec.Acc.editQueue_eq, List.mem_map] at he
+  obtain ⟨e₀, h₀, rfl⟩ := he
+  exact ⟨e₀, (List.mem_filter.mp h₀).1, rfl⟩
+
+/-- **Every report queued in ω′ satisfies `Q`** when every report of the block and every report queued in
+    ω does. -/
+theorem accFinish_ready_all (params : Params) (pre : AccState) (slot : Nat) (reports rStar : List WorkReport)
+    (n : Nat) (e' : PartialState) (b : List (Nat × List UInt8)) (u : List (Nat × Nat)) (t : List DeferredTransfer)
+    (Q : WorkReport → Prop) (hrep : ∀ r ∈ reports, Q r) (hpre : ∀ q ∈ pre.ready, ∀ e ∈ q, Q e.1) :
+    ∀ q ∈ (accFinish params pre slot reports rStar n e' b u t).state.ready, ∀ e ∈ q, Q e.1 := by
+  intro q hq e he
+  simp only [accFinish, List.mem_map] at hq
+  obtain ⟨idx, -, rfl⟩ := hq
+  split at he
+  · obtain ⟨e₁, h₁, hq₁⟩ := editQueue_fst_mem he
+    obtain ⟨e₂, h₂, hq₂⟩ := editQueue_fst_mem h₁
+    rw [List.mem_map] at h₂
+    obtain ⟨r, hr, rfl⟩ := h₂
+    rw [← hq₁, ← hq₂]
+    exact hrep r ((List.mem_filter.mp hr).1)
+  · split at he
+    · simp at he
+    · obtain ⟨e₁, h₁, hq₁⟩ := editQueue_fst_mem he
+      rw [← hq₁]
+      rw [List.getD_eq_getElem?_getD] at h₁
+      cases h : pre.ready[idx]? with
+      | none => simp [h] at h₁
+      | some q => rw [h] at h₁; exact hpre q (List.mem_of_getElem? h) e₁ h₁
+
 /-- ω′ has exactly `E` slots. -/
 theorem accFinish_ready_length (params : Params) (pre : AccState) (slot : Nat) (reports rStar : List WorkReport)
     (n : Nat) (e' : PartialState) (b : List (Nat × List UInt8)) (u : List (Nat × Nat)) (t : List DeferredTransfer) :
