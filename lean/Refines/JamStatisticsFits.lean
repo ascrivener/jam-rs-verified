@@ -121,4 +121,24 @@ theorem coreStats_fits (params : Params) (I R : List WorkReport) (bits : List (L
   · exact lt_of_le_of_lt bbl (by norm_num)
   · exact lt_of_le_of_lt bgas hgas
 
+/-- `coreStats_fits` with the available reports' field-width hypothesis discharged: for Rust reports
+    `av` (bundle length `u32`, segment count `u16`), read through `Bridge.workReport`. -/
+theorem coreStats_fits_bridged (params : Params) (I : List WorkReport) (av : List jam_codec.WorkReport)
+    (bits : List (List Bool))
+    (hI : orderedUniqByNat (·.core) I = true) (hL : ∀ r ∈ I, Spec.Reports.LoadOK params r)
+    (hgas : params.packageRefGas < 2 ^ 64) (himp : params.maxPackageImports < 2 ^ 64)
+    (hexp : params.maxPackageExports < 2 ^ 64) (hxts : params.maxPackageXts < 2 ^ 64)
+    (hin : params.maxInputSize < 2 ^ 64)
+    (hR : av.length ≤ params.coreCount) (hC : params.coreCount < 2 ^ 16)
+    (hB : bits.length < 2 ^ 64) :
+    ∀ x ∈ coreStats params I (av.map Bridge.workReport) bits, Bridge.CFits x :=
+  coreStats_fits params I (av.map Bridge.workReport) bits hI hL hgas himp hexp hxts hin
+    (by simpa using hR) hC
+    (by
+      intro r hr
+      simp only [List.mem_map] at hr
+      obtain ⟨r0, _, rfl⟩ := hr
+      exact ⟨r0.spec.bundle_length.hBounds, r0.spec.segment_count.hBounds⟩)
+    hB
+
 end Refines.JamStatistics
