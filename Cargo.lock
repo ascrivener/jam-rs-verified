@@ -179,6 +179,7 @@ dependencies = [
  "jam-disputes",
  "jam-ed25519",
  "jam-hash",
+ "jam-history",
  "jam-pvm",
  "jam-reports",
  "jam-ring",
@@ -211,6 +212,15 @@ name = "jam-hash"
 version = "0.0.0"
 dependencies = [
  "blake2",
+]
+
+[[package]]
+name = "jam-history"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-collections",
+ "jam-hash",
 ]
 
 [[package]]

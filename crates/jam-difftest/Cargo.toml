@@ -14,6 +14,7 @@ jam-bandersnatch = { path = "../jam-bandersnatch" }
 jam-accumulate = { path = "../jam-accumulate" }
 jam-block = { path = "../jam-block" }
 jam-codec = { path = "../jam-codec" }
+jam-history = { path = "../jam-history" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
 jam-ed25519 = { path = "../jam-ed25519" }
