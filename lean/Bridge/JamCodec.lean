@@ -177,6 +177,9 @@ def disputes (x : jam_codec.Disputes) : JAM.Disputes where
   culprits := x.culprits.val.map culprit
   faults := x.faults.val.map fault
 
+/-- A pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$. -/
+def preimage (p : jam_codec.Preimage) : Nat × List UInt8 := (p.requester.val, bytes p.blob)
+
 /-! ## The bridges lose nothing
 
 Each bridge is injective, so a theorem about the bridged value is a theorem about the Rust value.
@@ -375,6 +378,14 @@ theorem disputes_injective : Function.Injective disputes := by
   rw [alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr verdict_injective h1),
     alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr culprit_injective h2),
     alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr fault_injective h3)]
+
+/-- `preimage` is injective. -/
+theorem preimage_injective : Function.Injective preimage := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [preimage, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  have : (bytes _ = bytes _) := h2
+  rw [scalar_val_injective h1, bytes_injective this]
 
 /-- The order invariants of a work report that its bridge needs to be injective (and its encoder
     needs): prerequisites and segment-root-lookup keys strictly ascending. -/
