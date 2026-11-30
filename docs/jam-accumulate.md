@@ -184,6 +184,53 @@ above). The capacity bounds the reads need come from the gas charge and `h64`.
 - Each case rebuilds memory pages in the generated Lean, and `designate`'s keys are at least 2016
   octets. So CI runs 125 cases (the nightly full run 1250). The keys are zero except 4 octets each,
   and are placed in a quarter of `designate`'s cases.
+
+## The account functions `new`, `upgrade`, `supervisor`, `eject` (PR5)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean | Theorem (`lean/Refines/JamAccumulate/Account.lean`) |
+|---|---|---|
+| `host_upgrade` | `AccHost.upgrade` ($\Omega_U$) | `host_upgrade_spec`; with the invariants `host_upgrade_keeps` |
+| `host_supervisor` | `AccHost.supervisor` ($\Omega_V$) | `host_supervisor_spec`; `host_supervisor_keeps` |
+| `host_new` | `AccHost.new` ($\Omega_N$) | `host_new_spec` (witness `host_new_model`, any environment `host_new_env`); `host_new_keeps` |
+| `host_eject` | `AccHost.eject` ($\Omega_J$) | `host_eject_spec` (assumes and returns `SelfInv`, `BalanceBound`) |
+| `check_id`, `new_pay`, `new_ids`, `new_refused`, `eject_refused` | `checkId`, `new`'s and `eject`'s checks | `check_id_loop_spec`, `new_pay_spec`, `new_ids_spec`, `new_refused_spec`, `eject_refused_spec` |
+
+The Spec restatements are in `lean/Spec/JamAccumulate/Account.lean` (`upgradeStep`, `supervisorStep`,
+`newStep`, `ejectStep`).
+
+**`BalanceBound`** (`lean/Spec/JamAccumulate/Balance.lean`, Adam's D2) is the total of every
+account's balance and supervisor balance below $2^{64}$. `total_insert`, `total_erase` and
+`weight_two_le_total` relate the total to map updates. On jam-lean's side:
+- `ejectStep_total`: `eject` keeps the total;
+- `upgradeStep_inv`, `supervisorStep_inv`: the total is unchanged;
+- `newStep_inv`: the total does not increase. It falls only in the unreachable case `findings.md` F7.
+
+The `*_keeps` theorems (and `host_eject_spec`) return `BalanceBound` of the result. The conservation
+theorem after Ψ_A will compose them.
+
+**`SelfInv`** ($x_s$ is an account; `Bridge.Acc.SelfInv`) is a type invariant of the context. Ψ_A
+establishes it: `psiARun` runs the code only when $s$ is an account. Every host function preserves
+it. Only `eject` assumes it. jam-lean's fallback account for an absent $x_s$ has an empty code hash,
+which a 32-octet array cannot represent. With `SelfInv`, `eject` never reaches that fallback.
+
+**Capacity.** No capacity hypothesis is needed. A strictly ascending map or set keyed by `u32` has
+at most $2^{32}$ entries (`sortedMap_u32_length`, `sortedSet_u32_length`), which is below
+`usize::MAX` under `h64`.
+
+**`new`** reproduces jam-lean step by step:
+- the account is built with `request_set`, so `host_new_spec` takes `HashRefines` (witness `host_new_model`);
+- the payer's test is in `u128`;
+- `check_id` runs `|d| + 1` steps, as jam-lean's fuel does;
+- the new account is inserted before the payer's debited account, as jam-lean does (F7).
+
+**Not proved here:**
+- `transfer`, `query`, `solicit`, `forget` and `provide`;
+- the combined handler and Ψ_A, which will establish `SelfInv` and discharge `BalanceBound`.
+
+**Difftest** (`acc_acct`, 250 cases in CI): `new`, `upgrade`, `supervisor` and `eject` run on up to
+four accounts. The accumulating service is often the others' supervisor, some accounts have no
+items, and the payer, the registrar's chosen id and the next free id vary. Each case compares the
+exit reason, gas, registers, every account's fields, the next free id and the modified services.
 ## The accumulation STF's types (early, ahead of the STF)
 
 | Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
