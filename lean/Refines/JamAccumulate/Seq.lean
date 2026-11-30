@@ -301,4 +301,218 @@ theorem reports_that_fit_spec (r : Slice jam_codec.WorkReport) (fixed g : I128) 
   · simp [h, Slice.length]
   · simp [h]
 
+/-! ## Vectors: services, concatenations -/
+
+theorem push_report_services_loop_spec (w : jam_codec.WorkReport) :
+    ∀ (v : alloc.vec.Vec U32) (j : Usize), j.val ≤ w.digests.length →
+      v.length + (w.digests.val.length - j.val) ≤ Usize.max →
+      seq.push_report_services_loop w v j ⦃ x => x.val = v.val ++ (w.digests.val.drop j.val).map (·.service) ⦄ := by
+  intro v j hj hc
+  unfold seq.push_report_services_loop
+  simp only []
+  split
+  · have hlt : j.val < w.digests.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    step with alloc.vec.Vec.push_spec v d.service (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨j1, hj1⟩
+    apply WP.spec_mono (push_report_services_loop_spec w v1 j1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hj1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hj1, hd', hd]; simp only [List.map_cons, List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v j => w.digests.length - j.val
+decreasing_by scalar_decr_tac
+
+/-- The services of the first reports' digests. -/
+abbrev digestSvcs (r : List jam_codec.WorkReport) : List U32 := r.flatMap fun w => w.digests.val.map (·.service)
+
+theorem round_services_loop0_spec (r : Slice jam_codec.WorkReport) (i : Usize) (hi : i.val ≤ r.length) :
+    ∀ (v : alloc.vec.Vec U32) (k : Usize), k.val ≤ i.val →
+      v.length + (digestSvcs ((r.val.take i.val).drop k.val)).length ≤ Usize.max →
+      seq.round_services_loop0 r i v k ⦃ x => x.val = v.val ++ digestSvcs ((r.val.take i.val).drop k.val) ⦄ := by
+  intro v k hk hc
+  unfold seq.round_services_loop0
+  split
+  · have hlt : k.val < (r.val.take i.val).length := by simp; scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    rw [hd] at hc ⊢
+    simp only [digestSvcs, List.flatMap_cons, List.length_append] at hc ⊢
+    step as ⟨w, hw⟩
+    have hw' : (r.val.take i.val)[k.val] = w := by simp [hw]
+    rw [hw'] at hc ⊢
+    unfold seq.push_report_services
+    step with push_report_services_loop_spec w v 0#usize (by simp) (by simp at hc ⊢; omega) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (round_services_loop0_spec r i hi v1 k1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hk1, List.length_append, digestSvcs] at hc ⊢;
+          simp at hc ⊢; omega))
+    intro x hx; rw [hx, hv1, hk1]; simp [digestSvcs]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by simp; scalar_tac)]; simp
+termination_by v k => i.val - k.val
+decreasing_by scalar_decr_tac
+
+theorem round_services_loop1_spec (fs : Slice (jam_collections.Entry U32 U64)) :
+    ∀ (v : alloc.vec.Vec U32) (j : Usize), j.val ≤ fs.length →
+      v.length + (fs.val.length - j.val) ≤ Usize.max →
+      seq.round_services_loop1 v fs j ⦃ x => x.val = v.val ++ (fs.val.drop j.val).map (·.key) ⦄ := by
+  intro v j hj hc
+  unfold seq.round_services_loop1
+  simp only []
+  split
+  · have hlt : j.val < fs.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    step with alloc.vec.Vec.push_spec v d.key (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨j1, hj1⟩
+    apply WP.spec_mono (round_services_loop1_spec fs v1 j1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hj1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hj1, hd', hd]; simp only [List.map_cons, List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v j => fs.length - j.val
+decreasing_by scalar_decr_tac
+
+theorem round_services_spec (r : Slice jam_codec.WorkReport) (i : Usize) (hi : i.val ≤ r.length)
+    (f : jam_collections.SortedMap U32 U64) (hf : MapInv u32Nat f)
+    (hc : (digestSvcs r.val).length + f.val.length ≤ Usize.max) :
+    seq.round_services r i f ⦃ x => x.val.map (·.val) =
+      ((r.val.map workReport).take i.val).flatMap (fun w => w.digests.map (·.service)) ++
+        (sortedMap u32Nat (·.val) f).keys ⦄ := by
+  unfold seq.round_services
+  have hle : (digestSvcs (r.val.take i.val)).length ≤ (digestSvcs r.val).length := by
+    have := congrArg (fun l => (digestSvcs l).length) (List.take_append_drop i.val r.val)
+    simp only [digestSvcs, List.flatMap_append, List.length_append] at this ⊢
+    omega
+  step with round_services_loop0_spec r i hi (alloc.vec.Vec.new U32) 0#usize (by simp)
+    (by simp only [alloc.vec.Vec.length, show (alloc.vec.Vec.new U32).val = [] from rfl, List.length_nil,
+      Nat.zero_add, show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero]; omega) as ⟨v, hv⟩
+  simp only [jam_collections.SortedMap.as_slice, bind_ok]
+  have hfv : (alloc.vec.Vec.deref f).val = f.val := by simp [alloc.vec.Vec.deref]
+  have hv' : v.val = digestSvcs (r.val.take i.val) := by
+    rw [hv]; simp [alloc.vec.Vec.new]
+  apply WP.spec_mono (round_services_loop1_spec _ v 0#usize (by simp)
+    (by rw [show (alloc.vec.Vec.deref f).val = f.val from hfv]
+        have h1 : v.length = (digestSvcs (r.val.take i.val)).length := by simp [alloc.vec.Vec.length, hv']
+        rw [h1]; scalar_tac))
+  intro x hx
+  have hk : (sortedMap u32Nat (·.val) f).keys = f.val.map (·.key.val) := by
+    rw [← Std.ExtTreeMap.map_fst_toList_eq_keys, sortedMap_toList u32Nat _ f hf]; simp [entry, u32Nat]
+  rw [hx, hv', hfv, hk]
+  simp only [show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, List.map_append]
+  congr 1
+  · rw [← List.map_take, List.flatMap_map]
+    simp [digestSvcs, List.map_flatMap, workReport, workDigest, Function.comp_def]
+  · simp
+
+theorem concat_xfers_loop0_spec (a : Slice jam_work.DeferredTransfer) :
+    ∀ (v : alloc.vec.Vec jam_work.DeferredTransfer) (k : Usize), k.val ≤ a.length →
+      v.length + (a.val.length - k.val) ≤ Usize.max →
+      seq.concat_xfers_loop0 a v k ⦃ x => x.val = v.val ++ a.val.drop k.val ⦄ := by
+  intro v k hk hc
+  unfold seq.concat_xfers_loop0
+  simp only []
+  split
+  · have hlt : k.val < a.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    have hcl : jam_work.DeferredTransfer.Insts.CoreCloneClone.clone d = ok d := cloneId_transfer d
+    simp only [hcl, bind_ok]
+    step with alloc.vec.Vec.push_spec v d (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (concat_xfers_loop0_spec a v1 k1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hk1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hk1, hd', hd]; try simp only [List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v k => a.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem concat_xfers_loop1_spec (a : Slice jam_work.DeferredTransfer) :
+    ∀ (v : alloc.vec.Vec jam_work.DeferredTransfer) (k : Usize), k.val ≤ a.length →
+      v.length + (a.val.length - k.val) ≤ Usize.max →
+      seq.concat_xfers_loop1 a v k ⦃ x => x.val = v.val ++ a.val.drop k.val ⦄ := by
+  intro v k hk hc
+  unfold seq.concat_xfers_loop1
+  simp only []
+  split
+  · have hlt : k.val < a.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    have hcl : jam_work.DeferredTransfer.Insts.CoreCloneClone.clone d = ok d := cloneId_transfer d
+    simp only [hcl, bind_ok]
+    step with alloc.vec.Vec.push_spec v d (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (concat_xfers_loop1_spec a v1 k1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hk1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hk1, hd', hd]; try simp only [List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v k => a.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem concat_xfers_spec (a b : Slice jam_work.DeferredTransfer) (hc : a.length + b.length ≤ Usize.max) :
+    seq.concat_xfers a b ⦃ x => x.val = a.val ++ b.val ⦄ := by
+  unfold seq.concat_xfers
+  step with concat_xfers_loop0_spec a (alloc.vec.Vec.new _) 0#usize (by simp)
+    (by have h0 : (alloc.vec.Vec.new jam_work.DeferredTransfer).length = 0 := rfl
+        rw [h0]; scalar_tac) as ⟨v, hv⟩
+  have hv' : v.val = a.val := by rw [hv]; simp [alloc.vec.Vec.new]
+  apply WP.spec_mono (concat_xfers_loop1_spec b v 0#usize (by simp)
+    (by have h1 : v.length = a.length := by simp only [alloc.vec.Vec.length, Slice.length]; rw [hv']
+        rw [h1, show ((0#usize : Usize).val) = 0 from rfl, Nat.sub_zero]; exact hc))
+  intro x hx; rw [hx, hv', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero]
+
+/-- A yield $(s, h)$. -/
+abbrev YieldT := U32 × Std.Array U8 32#usize
+
+theorem append_yields_loop_spec (b : Slice YieldT) :
+    ∀ (v : alloc.vec.Vec YieldT) (k : Usize), k.val ≤ b.length →
+      v.length + (b.val.length - k.val) ≤ Usize.max →
+      seq.append_yields_loop b v k ⦃ x => x.val = v.val ++ b.val.drop k.val ⦄ := by
+  intro v k hk hc
+  unfold seq.append_yields_loop
+  simp only []
+  split
+  · have hlt : k.val < b.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    step with alloc.vec.Vec.push_spec v d (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (append_yields_loop_spec b v1 k1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hk1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hk1, hd', hd]; try simp only [List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v k => b.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem append_gas_loop_spec (b : Slice (U32 × U64)) :
+    ∀ (v : alloc.vec.Vec (U32 × U64)) (k : Usize), k.val ≤ b.length →
+      v.length + (b.val.length - k.val) ≤ Usize.max →
+      seq.append_gas_loop b v k ⦃ x => x.val = v.val ++ b.val.drop k.val ⦄ := by
+  intro v k hk hc
+  unfold seq.append_gas_loop
+  simp only []
+  split
+  · have hlt : k.val < b.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    step with alloc.vec.Vec.push_spec v d (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (append_gas_loop_spec b v1 k1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hk1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hk1, hd', hd]; try simp only [List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v k => b.length - k.val
+decreasing_by scalar_decr_tac
+
 end Refines.JamAccumulate.SeqR
