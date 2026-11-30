@@ -340,4 +340,162 @@ theorem transfer_check_spec (x : ctx.Implications) (src dst mode amount l o : U6
               simp only [this, Bool.not_false, Bool.true_or, ↓reduceIte]
               step*; simp [xferCode, Spec.Acc.HUH_eq, host.general.HUH, core.num.U64.MAX] at *; scalar_tac
 
+theorem debit_spec (a : jam_account.ServiceAccount) (mode amount : U64)
+    (hok : Spec.Acc.debitOk (accountOf a) mode.val amount.val = true) :
+    host.accumulate.debit a mode amount ⦃ r =>
+      accountOf r = Spec.Acc.debitAcct (accountOf a) mode.val amount.val ∧ (AcctInv r ↔ AcctInv a) ⦄ := by
+  unfold host.accumulate.debit
+  step as ⟨b, hb⟩
+  subst hb
+  unfold Spec.Acc.debitOk at hok
+  unfold Spec.Acc.debitAcct
+  by_cases hm : mode.val = 0 ∨ mode.val = 2
+  · simp only [hm, decide_true, ↓reduceIte] at hok ⊢
+    simp only [accountOf, decide_eq_true_eq] at hok
+    step*
+    simp_all [accountOf, AcctInv]
+  · simp only [hm, decide_false, Bool.false_eq_true, ↓reduceIte] at hok ⊢
+    simp only [accountOf, decide_eq_true_eq] at hok
+    step*
+    simp_all [accountOf, AcctInv]
+
+theorem credit_spec (a : jam_account.ServiceAccount) (mode amount : U64)
+    (hw : a.balance.val + a.supervisor_balance.val + amount.val < 2 ^ 64) :
+    host.accumulate.credit a mode amount ⦃ r =>
+      accountOf r = Spec.Acc.creditAcct (accountOf a) mode.val amount.val ∧ (AcctInv r ↔ AcctInv a) ⦄ := by
+  unfold host.accumulate.credit
+  step as ⟨b, hb⟩
+  subst hb
+  unfold Spec.Acc.creditAcct
+  by_cases hm : mode.val = 2 ∨ mode.val = 3
+  · simp only [hm, decide_true, ↓reduceIte, lift]
+    have := sat_add_val a.supervisor_balance amount (by omega)
+    simp_all [accountOf, AcctInv]
+  · simp only [hm, decide_false, Bool.false_eq_true, ↓reduceIte, lift]
+    have := sat_add_val a.balance amount (by omega)
+    simp_all [accountOf, AcctInv]
+
+/-- The deferred transfers a committed `transfer` appends (none for $o = 0$). -/
+def xferNew (src dst mode amount l o : Nat) (memo : ByteArray) : List JAM.DeferredTransfer :=
+  if o = 0 then [] else
+    [{ source := src, dest := dst, destSupervisor := decide (mode = 2 ∨ mode = 3), amount, memo, gas := l }]
+
+/-- The services a committed `transfer` marks modified. -/
+def xferMod (src dst o : Nat) : List Nat := if o = 0 then [src, dst] else [src]
+
+theorem accounts_get_eq (x : ctx.Implications) (k : Nat) :
+    (implicationsOf x).state.accounts.get? k = (sortedMap u32Nat accountOf x.state.accounts)[k]? := by
+  simp [implicationsOf, partialStateOf, accountsOf, Std.ExtTreeMap.get?_eq_getElem?]
+
+/-- `transfer`'s commit once the checks passed: the bridged result is jam-lean's committed context. -/
+theorem transfer_commit_spec (x : ctx.Implications) (src dst : U32) (mode amount l o : U64)
+    (memo : alloc.vec.Vec U8) (hx : ImplInv x)
+    (hbal : Spec.Acc.BalanceBound (implicationsOf x).state.accounts) (h64 : 2 ^ 32 < Usize.max)
+    (hxf : x.xfers.val.length < Usize.max) (A D : JAM.ServiceAccount)
+    (hA : (implicationsOf x).state.accounts.get? src.val = some A)
+    (hD : (implicationsOf x).state.accounts.get? dst.val = some D)
+    (hok : Spec.Acc.debitOk A mode.val amount.val = true) :
+    host.accumulate.transfer_commit x src dst mode amount l o memo ⦃ r =>
+      implicationsOf r = { implicationsOf x with
+        state := { (implicationsOf x).state with
+          accounts := Spec.Acc.transferAccts (implicationsOf x).state.accounts src.val dst.val mode.val
+            amount.val o.val A },
+        xfers := (implicationsOf x).xfers ++ xferNew src.val dst.val mode.val amount.val l.val o.val (vblob memo),
+        modified := (xferMod src.val dst.val o.val).foldl (fun s i => s.insert i) (implicationsOf x).modified } ∧
+      ImplInv r ⦄ := by
+  unfold host.accumulate.transfer_commit
+  unfold Spec.Acc.BalanceBound at hbal
+  step with sortedMap_get_mut_spec _ u32Nat accountOf u32_keyRefines x.state.accounts src hx.1.1.1
+    as ⟨o1, back, hg1, hg2, hg3, hg4⟩
+  rw [accounts_get_eq] at hA hD
+  simp only [u32Nat] at hg1
+  cases o1 with
+  | none => simp only [Option.map_none] at hg1; rw [← hg1] at hA; simp at hA
+  | some sa =>
+    have hsa : accountOf sa = A := by
+      simp only [Option.map_some] at hg1; rw [← hg1] at hA; simpa using hA
+    obtain ⟨e0, he0, he0v⟩ := hg2 sa rfl
+    have hsai : AcctInv sa := he0v ▸ hx.1.1.2 e0 he0
+    dsimp only
+    step with debit_spec sa mode amount (hsa ▸ hok) as ⟨sa1, hsa1, hsa1i⟩
+    obtain ⟨hmap1, hminv1, hmem1⟩ := hg3 sa1 rfl
+    rw [hsa] at hsa1
+    have hwA := Spec.Acc.weight_le_total _ _ _ (by rw [accounts_get_eq]; exact hA)
+    have hwd := Spec.Acc.weight_debit A mode.val amount.val hok
+    have hinv1 : ∀ e ∈ (back (some sa1)).val, AcctInv e.value := by
+      intro e he
+      rcases hmem1 e he with h | h
+      · exact hx.1.1.2 e h
+      · rw [h]; exact hsa1i.mpr hsai
+    split
+    · rename_i ho0
+      have ho : o.val = 0 := by rw [ho0]; rfl
+      step with sortedMap_get_mut_spec _ u32Nat accountOf u32_keyRefines (back (some sa1)) dst hminv1
+        as ⟨o2, back2, h21, h22, h23, h24⟩
+      rw [hmap1] at h21
+      have hd1 : ((sortedMap u32Nat accountOf x.state.accounts).insert (u32Nat src) (accountOf sa1))[u32Nat dst]? =
+          some (if src.val = dst.val then Spec.Acc.debitAcct A mode.val amount.val else D) := by
+        rw [Std.ExtTreeMap.getElem?_insert]
+        by_cases e : src.val = dst.val
+        · have : compare (u32Nat src) (u32Nat dst) = .eq := by simp [u32Nat, e]
+          simp [this, e, hsa1]
+        · have : ¬ compare (u32Nat src) (u32Nat dst) = .eq := by simp [u32Nat, e]
+          simp only [this, ↓reduceIte, e]; exact hD
+      rw [hd1] at h21
+      cases o2 with
+      | none => simp at h21
+      | some da =>
+        have hda : accountOf da = if src.val = dst.val then Spec.Acc.debitAcct A mode.val amount.val else D := by
+          simpa using h21
+        obtain ⟨e1, he1, he1v⟩ := h22 da rfl
+        have hdai : AcctInv da := by
+          rcases hmem1 e1 he1 with h | h
+          · exact he1v ▸ hx.1.1.2 e1 h
+          · rw [← he1v, h]; exact hsa1i.mpr hsai
+        have hw : da.balance.val + da.supervisor_balance.val + amount.val < 2 ^ 64 := by
+          have : da.balance.val + da.supervisor_balance.val = Spec.Acc.weight (accountOf da) := rfl
+          rw [this, hda]
+          split
+          · omega
+          · rename_i e
+            have := Spec.Acc.weight_two_le_total _ _ _ _ _ e (by rw [accounts_get_eq]; exact hA)
+              (by rw [accounts_get_eq]; exact hD)
+            omega
+        dsimp only
+        step with credit_spec da mode amount hw as ⟨da1, hda1, hda1i⟩
+        obtain ⟨hmap2, hminv2, hmem2⟩ := h23 da1 rfl
+        step with sortedSet_insert_spec _ u32Nat u32_keyRefines x.modified src hx.2.2 (modified_cap x hx h64)
+          as ⟨ss, hss, hssi⟩
+        step with sortedSet_insert_spec _ u32Nat u32_keyRefines ss dst hssi
+          (Nat.lt_of_le_of_lt (sortedSet_u32_length ss hssi) h64) as ⟨ss1, hss1, hss1i⟩
+        refine ⟨?_, ⟨⟨hminv2, ?_⟩, hx.1.2⟩, hx.2.1, hss1i⟩
+        · simp only [implicationsOf, partialStateOf, accountsOf, hmap2, hmap1, hss1, hss, xferNew, xferMod, ho,
+            ↓reduceIte, List.append_nil, List.foldl_cons, List.foldl_nil]
+          unfold Spec.Acc.transferAccts
+          rw [Spec.Acc.transferCredit_eq]
+          simp only [ne_eq, not_true_eq_false, ↓reduceIte, ho]
+          rw [Std.ExtTreeMap.get?_eq_getElem?]
+          have hd2 := hd1
+          rw [hsa1] at hd2
+          simp only [u32Nat] at hd2
+          rw [hd2, hda1, hda, hsa1]
+          rfl
+        · intro e he
+          rcases hmem2 e he with h | h
+          · exact hinv1 e h
+          · rw [h]; exact hda1i.mpr hdai
+    · rename_i ho0
+      have ho : o.val ≠ 0 := fun h => ho0 (UScalar.eq_of_val_eq (by simpa using h))
+      step as ⟨b, hb⟩
+      step with alloc.vec.Vec.push_spec x.xfers _ hxf as ⟨v, hv⟩
+      step with sortedSet_insert_spec _ u32Nat u32_keyRefines x.modified src hx.2.2 (modified_cap x hx h64)
+        as ⟨ss, hss, hssi⟩
+      refine ⟨?_, ⟨⟨hminv1, hinv1⟩, hx.1.2⟩, hx.2.1, hssi⟩
+      simp only [implicationsOf, partialStateOf, accountsOf, hmap1, hss, xferNew, xferMod, ho, ↓reduceIte,
+        List.foldl_cons, List.foldl_nil, hv, List.map_append, List.map_cons, List.map_nil]
+      unfold Spec.Acc.transferAccts
+      rw [Spec.Acc.transferCredit_eq]
+      simp only [ne_eq, ho, not_false_eq_true, ↓reduceIte, hsa1, hb]
+      rfl
+
 end Refines.JamAccumulate
