@@ -10,11 +10,11 @@ use jam_pvm::mem::Mem;
 use jam_pvm::program::Regs;
 use jam_pvm::psi_h::HostStatus;
 
-use super::general::{add_gas, charge, mem_gas, read_mem, CASH, CORE, FULL, HUH, NONE, OK, WHO};
-use crate::ctx::{AccCtx, Implications};
+use super::general::{add_gas, charge, mem_gas, read_mem, CASH, CORE, FULL, HUH, LOW, NONE, OK, WHO};
+use crate::ctx::{AccCtx, Implications, Provision};
 use jam_codec::decode_le;
 use jam_collections::SortedMap;
-use jam_work::Params;
+use jam_work::{DeferredTransfer, Params};
 
 /// $s$ for $\varphi = 2^{64} - 1$, otherwise $\varphi$ (the "own service" sentinel).
 ///
@@ -832,5 +832,508 @@ fn eject_checked(x: &mut Implications, d: u32, slot: u32) -> u64 {
     x.state.accounts.insert(x.id, me);
     x.modified.insert(d);
     x.modified.insert(x.id);
+    OK
+}
+
+// ---------------------------------------------------------------------------------------------
+// transfer, query, solicit, forget, provide (accumulation PR6)
+// ---------------------------------------------------------------------------------------------
+
+/// Debits the balance ($x \in \{0, 2\}$) or the supervisor balance ($x \in \{1, 3\}$).
+fn debits_balance(mode: u64) -> bool {
+    mode == 0 || mode == 2
+}
+
+/// Credits the supervisor balance ($x \in \{2, 3\}$) rather than the balance ($x \in \{0, 1\}$).
+fn credits_supervisor(mode: u64) -> bool {
+    mode == 2 || mode == 3
+}
+
+/// $p_s$ of $\Omega_T$: $x_s \in \{s, E(\mathbf{d}, s)\}$ for $x \in \{0, 2\}$, $x_s = E(\mathbf{d}, s)$
+/// otherwise.
+///
+/// Refines `JAM.AccHost.transferPs`.
+fn transfer_ps(x: &Implications, src: u32, mode: u64) -> bool {
+    if debits_balance(mode) {
+        may_modify(x, src)
+    } else {
+        x.id == effective_supervisor(&x.state.accounts, src)
+    }
+}
+
+/// $p_d$ of $\Omega_T$: $o \neq 0$, or $x_s \in \{d, E(\mathbf{d}, d)\}$ and ($x \in \{1, 2\}$ or $s \neq d$).
+///
+/// Refines `JAM.AccHost.transferPd`.
+fn transfer_pd(x: &Implications, src: u32, dst: u32, mode: u64, o: u64) -> bool {
+    o != 0 || (may_modify(x, dst) && (mode == 1 || mode == 2 || src != dst))
+}
+
+/// CASH for the source's balances $(b, b')$ and threshold $a_t$: the debit exceeds the debited balance,
+/// or $b + b' < a_t$ after the debit and, when $s = d$ with $o = 0$ (`credit_self`), the credit.
+fn transfer_cash(sb: u64, ssb: u64, smin: u128, mode: u64, amount: u64, credit_self: bool) -> bool {
+    let (b, s) = if debits_balance(mode) {
+        if amount > sb {
+            return true;
+        }
+        (sb - amount, ssb)
+    } else {
+        if amount > ssb {
+            return true;
+        }
+        (sb, ssb - amount)
+    };
+    let (b, s) = if credit_self {
+        if credits_supervisor(mode) {
+            (b, s.saturating_add(amount))
+        } else {
+            (b.saturating_add(amount), s)
+        }
+    } else {
+        (b, s)
+    };
+    (b as u128) + (s as u128) < smin
+}
+
+/// $\Omega_T$'s checks, without changing anything: WHO, HUH, LOW, CASH, or OK when the transfer
+/// commits. CASH is computed on the source's balances after the debit and, for $o = 0$ and $s = d$,
+/// the credit, exactly as jam-lean's `transferCode` reads $\mathbf{d}'[s]$.
+fn transfer_check(x: &Implications, src: u64, dst: u64, mode: u64, amount: u64, l: u64, o: u64) -> u64 {
+    if src > u32::MAX as u64 || dst > u32::MAX as u64 {
+        return WHO;
+    }
+    let (src, dst) = (src as u32, dst as u32);
+    let (sb, ssb, smin) = match x.state.accounts.get(&src) {
+        None => return WHO,
+        Some(sa) => (sa.balance, sa.supervisor_balance, sa.min_balance()),
+    };
+    let dmemo = match x.state.accounts.get(&dst) {
+        None => return WHO,
+        Some(da) => da.min_memo_gas,
+    };
+    if mode > 3 || !transfer_ps(x, src, mode) || !transfer_pd(x, src, dst, mode, o) {
+        return HUH;
+    }
+    let low = o != 0 && l < dmemo;
+    if low {
+        return LOW;
+    }
+    let credit_self = o == 0 && src == dst;
+    if transfer_cash(sb, ssb, smin, mode, amount, credit_self) {
+        return CASH;
+    }
+    OK
+}
+
+/// $\Omega_T$'s commit once `transfer_check` gave OK: the debit of $s$, then for $o = 0$ the credit
+/// of $d$ (each through `get_mut`), the modified services, and for $o \neq 0$ the deferred transfer.
+/// The credit saturates; it cannot exceed $2^{64}$ while the total balance is below $2^{64}$
+/// (`BalanceBound`, Adam's D2).
+fn transfer_commit(x: &mut Implications, src: u32, dst: u32, mode: u64, amount: u64, l: u64, o: u64, memo: Vec<u8>) {
+    if let Some(sa) = x.state.accounts.get_mut(&src) {
+        debit(sa, mode, amount);
+    }
+    if o == 0 {
+        if let Some(da) = x.state.accounts.get_mut(&dst) {
+            credit(da, mode, amount);
+        }
+        x.modified.insert(src);
+        x.modified.insert(dst);
+    } else {
+        x.xfers.push(DeferredTransfer {
+            source: src,
+            dest: dst,
+            dest_supervisor: credits_supervisor(mode),
+            amount,
+            memo,
+            gas: l,
+        });
+        x.modified.insert(src);
+    }
+}
+
+/// The debit of $\Omega_T$, after CASH has checked that the debited balance covers the amount.
+fn debit(a: &mut ServiceAccount, mode: u64, amount: u64) {
+    if debits_balance(mode) {
+        a.balance = a.balance - amount;
+    } else {
+        a.supervisor_balance = a.supervisor_balance - amount;
+    }
+}
+
+/// The immediate credit of $\Omega_T$ ($o = 0$). It saturates, which never happens while the total
+/// balance is below $2^{64}$ (`BalanceBound`).
+fn credit(a: &mut ServiceAccount, mode: u64, amount: u64) {
+    if credits_supervisor(mode) {
+        a.supervisor_balance = a.supervisor_balance.saturating_add(amount);
+    } else {
+        a.balance = a.balance.saturating_add(amount);
+    }
+}
+
+/// $\Omega_T$, `transfer` = 22: from source $s = \varphi_7$ to destination $d = \varphi_8$ (each $x_s$
+/// for $2^{64} - 1$), mode $x = \varphi_9$, amount $\varphi_{10}$, gas limit $l = \varphi_{11}$, memo at
+/// $o = \varphi_{12}$ ($\mathsf{W}_T$ octets; none for $o = 0$, which credits $d$ at once).
+/// $g = \mathsf{M}_T + t$ with $t = l$ for a deferred transfer that succeeds and 0 otherwise, so the
+/// memo is read and the checks run before the charge; they change nothing.
+///
+/// Refines `JAM.AccHost.transfer`.
+pub fn host_transfer<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, params: &Params, c: &mut AccCtx) -> (HostStatus, u64) {
+    let (mode, amount, l, o) = (regs[9], regs[10], regs[11], regs[12]);
+    let src = tgt(regs[7], c.x.id);
+    let dst = tgt(regs[8], c.x.id);
+    let memo = if o == 0 { Some(Vec::new()) } else { read_mem(m, o, params.memo_size as u64) };
+    match memo {
+        None => match charge(gas, Some(575)) {
+            None => (HostStatus::Oog, 0),
+            Some(left) => (HostStatus::Panic, left),
+        },
+        Some(memo) => {
+            let r = transfer_check(&c.x, src, dst, mode, amount, l, o);
+            let t = if r == OK && o != 0 { l } else { 0 };
+            match charge(gas, add_gas(575, Some(t))) {
+                None => (HostStatus::Oog, 0),
+                Some(left) => {
+                    if r == OK {
+                        transfer_commit(&mut c.x, src as u32, dst as u32, mode, amount, l, o, memo);
+                    }
+                    regs[7] = r;
+                    (HostStatus::Cont, left)
+                }
+            }
+        }
+    }
+}
+
+/// $\Omega_Q$, `query` = 24: the request $(h, z)$ of service $\varphi_7$ ($x_s$ for $2^{64} - 1$), $h$
+/// at $\varphi_8$, $z = \varphi_9$. HUH if $z \notin \preimagelen$; WHO if $\varphi_7$ names no service;
+/// otherwise $(\varphi'_7, \varphi'_8)$ encodes the history (NONE, 0 if none). $g = 643$.
+///
+/// $x_s$ is read as $\mathbf{d}[x_s]$, which is always present in $\Psi_A$ (`SelfInv`); without it the
+/// result is WHO, where jam-lean reads its default account.
+///
+/// Refines `JAM.AccHost.query`.
+pub fn host_query<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
+    let (o, z) = (regs[8], regs[9]);
+    match charge(gas, Some(643)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => {
+            if z >= REQUEST_LEN_BOUND {
+                regs[7] = HUH;
+                return (HostStatus::Cont, left);
+            }
+            let h = match read_mem(m, o, 32) {
+                None => return (HostStatus::Panic, left),
+                Some(h) => hash32(&h),
+            };
+            let d = tgt(regs[7], c.x.id);
+            let (r7, r8) = if d > u32::MAX as u64 { (WHO, regs[8]) } else { query_lookup::<Hs>(&c.x.state.accounts, d as u32, &h, z, regs[8]) };
+            regs[7] = r7;
+            regs[8] = r8;
+            (HostStatus::Cont, left)
+        }
+    }
+}
+
+/// $(\varphi'_7, \varphi'_8)$ of $\Omega_Q$ for service $d$: WHO (with $\varphi_8$ kept) if $d$ is not a
+/// service, otherwise as [`query_regs`].
+fn query_lookup<Hs: Hasher>(accts: &Accounts, d: u32, h: &[u8; 32], z: u64, r8: u64) -> (u64, u64) {
+    match accts.get(&d) {
+        None => (WHO, r8),
+        Some(a) => query_regs(a.request_get::<Hs>(h, z)),
+    }
+}
+
+/// $(\varphi'_7, \varphi'_8)$ of $\Omega_Q$ for a request history: NONE, 0 if none (or longer than 3);
+/// $(0, 0)$, $(1 + 2^{32} x, 0)$, $(2 + 2^{32} x, y)$ or $(3 + 2^{32} x, y + 2^{32} z)$.
+fn query_regs(t: Option<Vec<u32>>) -> (u64, u64) {
+    match t {
+        None => (NONE, 0),
+        Some(t) => {
+            let n = t.len();
+            if n == 0 {
+                (0, 0)
+            } else if n == 1 {
+                (1 + ((t[0] as u64) << 32), 0)
+            } else if n == 2 {
+                (2 + ((t[0] as u64) << 32), t[1] as u64)
+            } else if n == 3 {
+                (3 + ((t[0] as u64) << 32), t[1] as u64 + ((t[2] as u64) << 32))
+            } else {
+                (NONE, 0)
+            }
+        }
+    }
+}
+
+/// $[a, b]$.
+fn pair(a: u32, b: u32) -> Vec<u32> {
+    let mut v = Vec::new();
+    v.push(a);
+    v.push(b);
+    v
+}
+
+/// $[a, b, c]$.
+fn triple(a: u32, b: u32, c: u32) -> Vec<u32> {
+    let mut v = pair(a, b);
+    v.push(c);
+    v
+}
+
+/// The history a solicit sets: $[]$ for a new request, $[p, q, t]$ after $[p, q]$; `None` (HUH) otherwise.
+fn solicit_history(t: Option<Vec<u32>>, slot: u32) -> Option<Vec<u32>> {
+    match t {
+        None => Some(Vec::new()),
+        Some(t) => {
+            if t.len() == 2 {
+                Some(triple(t[0], t[1], slot))
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// $\Omega_S$, `solicit` = 25: solicit $(h, z)$ for service $d = \varphi_7$ ($x_s$ for $2^{64} - 1$), $h$
+/// at $\varphi_8$, $z = \varphi_9$. HUH if $z \notin \preimagelen$; WHO if $d$ is not a service; HUH if
+/// the request cannot be (re-)solicited, then HUH unless $x_s \in \{d, E(\mathbf{d}, d)\}$; FULL if the
+/// footprint would not fit or $a_t > a_b + a_{b'}$; otherwise OK and $d$ joins $x_\mathbf{w}$.
+/// $g = 2193$.
+///
+/// Refines `JAM.AccHost.solicit`.
+pub fn host_solicit<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
+    let (o, z) = (regs[8], regs[9]);
+    match charge(gas, Some(2193)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => {
+            if z >= REQUEST_LEN_BOUND {
+                regs[7] = HUH;
+                return (HostStatus::Cont, left);
+            }
+            let h = match read_mem(m, o, 32) {
+                None => return (HostStatus::Panic, left),
+                Some(h) => hash32(&h),
+            };
+            let d = tgt(regs[7], c.x.id);
+            regs[7] = if d > u32::MAX as u64 { WHO } else { solicit_checked::<Hs>(&mut c.x, d as u32, &h, z as u32, slot) };
+            (HostStatus::Cont, left)
+        }
+    }
+}
+
+/// `solicit`'s checks and commit on $x$ for a service id $d$.
+fn solicit_checked<Hs: Hasher>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32, slot: u32) -> u64 {
+    let (t, key, counts, gratis, funds) = match x.state.accounts.get(&d) {
+        None => return WHO,
+        Some(a) => {
+            let t = solicit_history(a.request_get::<Hs>(h, z as u64), slot);
+            let (key, counts) = a.request_set_counts::<Hs>(h, z);
+            (t, key, counts, a.gratis, a.balance as u128 + a.supervisor_balance as u128)
+        }
+    };
+    let t = match t {
+        None => return HUH,
+        Some(t) => t,
+    };
+    if !may_modify(x, d) {
+        return HUH;
+    }
+    let (items, octets) = match counts {
+        None => return FULL,
+        Some(c) => c,
+    };
+    if threshold(items, octets, gratis) > funds {
+        return FULL;
+    }
+    match x.state.accounts.get_mut(&d) {
+        Some(a) => a.request_commit(key, &t, items, octets),
+        None => return WHO,
+    }
+    x.modified.insert(d);
+    OK
+}
+
+/// $y < t - \mathsf{D}$ in $\mathbb{Z}$: the request's history entry $y$ is older than the expunge period.
+fn expired(y: u32, slot: u32, d: u32) -> bool {
+    (y as i64) < (slot as i64) - (d as i64)
+}
+
+/// What `forget` does to a request history: 0 erase the request, 1 erase it and drop the preimage,
+/// 2 set the history `t`, 3 refuse (HUH).
+fn forget_action(t: Option<Vec<u32>>, slot: u32, d: u32) -> (u8, Vec<u32>) {
+    match t {
+        None => (3, Vec::new()),
+        Some(t) => {
+            let n = t.len();
+            if n == 0 {
+                (0, Vec::new())
+            } else if n == 1 {
+                (2, pair(t[0], slot))
+            } else if n == 2 {
+                if expired(t[1], slot, d) {
+                    (1, Vec::new())
+                } else {
+                    (3, Vec::new())
+                }
+            } else if n == 3 {
+                if expired(t[1], slot, d) {
+                    (2, pair(t[2], slot))
+                } else {
+                    (3, Vec::new())
+                }
+            } else {
+                (3, Vec::new())
+            }
+        }
+    }
+}
+
+/// $\Omega_F$, `forget` = 26: forget $(h, z)$ for service $d = \varphi_7$ ($x_s$ for $2^{64} - 1$), $h$
+/// at $\varphi_8$, $z = \varphi_9$. HUH if $z \notin \preimagelen$; WHO if $d$ is not a service; HUH if
+/// the request cannot be forgotten now, then HUH unless $x_s \in \{d, E(\mathbf{d}, d)\}$; otherwise OK
+/// and $d$ joins $x_\mathbf{w}$. $g = 3250$.
+///
+/// Refines `JAM.AccHost.forget`.
+pub fn host_forget<Hs: Hasher, M: Mem>(
+    gas: u64,
+    regs: &mut Regs,
+    m: &mut M,
+    slot: u32,
+    params: &Params,
+    c: &mut AccCtx,
+) -> (HostStatus, u64) {
+    let (o, z) = (regs[8], regs[9]);
+    match charge(gas, Some(3250)) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => {
+            if z >= REQUEST_LEN_BOUND {
+                regs[7] = HUH;
+                return (HostStatus::Cont, left);
+            }
+            let h = match read_mem(m, o, 32) {
+                None => return (HostStatus::Panic, left),
+                Some(h) => hash32(&h),
+            };
+            let d = tgt(regs[7], c.x.id);
+            regs[7] = if d > u32::MAX as u64 {
+                WHO
+            } else {
+                forget_checked::<Hs>(&mut c.x, d as u32, &h, z as u32, slot, params.expunge_period)
+            };
+            (HostStatus::Cont, left)
+        }
+    }
+}
+
+/// `forget`'s checks and commit on $x$ for a service id $d$.
+fn forget_checked<Hs: Hasher>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32, slot: u32, period: u32) -> u64 {
+    let (act, t) = match x.state.accounts.get(&d) {
+        None => return WHO,
+        Some(a) => forget_action(a.request_get::<Hs>(h, z as u64), slot, period),
+    };
+    if act == 3 {
+        return HUH;
+    }
+    if !may_modify(x, d) {
+        return HUH;
+    }
+    match x.state.accounts.get_mut(&d) {
+        Some(a) => {
+            if act == 2 {
+                a.request_set::<Hs>(h, z, &t);
+            } else {
+                a.request_erase::<Hs>(h, z);
+                if act == 1 {
+                    a.preimages.remove(h);
+                }
+            }
+        }
+        None => return WHO,
+    }
+    x.modified.insert(d);
+    OK
+}
+
+/// $(s, \mathbf{i}) < (s', \mathbf{i}')$: by service, then lexicographically by blob (jam-lean's order on
+/// $\mathbb{N}_S \times \mathbb{B}$).
+fn prov_lt(s: u32, b: &[u8], s2: u32, b2: &[u8]) -> bool {
+    if s != s2 {
+        return s < s2;
+    }
+    let n = if b.len() < b2.len() { b.len() } else { b2.len() };
+    let mut i = 0;
+    while i < n {
+        if b[i] != b2[i] {
+            return b[i] < b2[i];
+        }
+        i += 1;
+    }
+    b.len() < b2.len()
+}
+
+/// The position of $(s, \mathbf{i})$ in the strictly ascending provisions: whether it is present, and
+/// the index of the first element not below it.
+fn prov_find(p: &[Provision], s: u32, b: &[u8]) -> (bool, usize) {
+    let mut i = 0;
+    while i < p.len() {
+        if !prov_lt(p[i].service, &p[i].blob, s, b) {
+            let found = !prov_lt(s, b, p[i].service, &p[i].blob);
+            return (found, i);
+        }
+        i += 1;
+    }
+    (false, p.len())
+}
+
+/// $\Omega_{\text{♈}}$, `provide` = 28: provide the $z = \varphi_9$ octets at $\varphi_8$ to service
+/// $s = \varphi_7$ ($x_s$ for $2^{64} - 1$). HUH if $z \notin \preimagelen$; WHO if $s$ is not a service;
+/// HUH unless $\mathbf{l}[\mathcal{H}(\mathbf{i}), z] = []$, or if $(s, \mathbf{i})$ is already provided;
+/// otherwise OK and $(s, \mathbf{i})$ joins $x_\mathbf{p}$.
+/// $g = \mathsf{M}_{\text{♈},c} + \mathcal{G}(\mathsf{M}_{\text{♈},\ell}, z)$.
+///
+/// Refines `JAM.AccHost.provide`.
+pub fn host_provide<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
+    let (o, z) = (regs[8], regs[9]);
+    match charge(gas, add_gas(3980, mem_gas(2264, z))) {
+        None => (HostStatus::Oog, 0),
+        Some(left) => {
+            if z >= REQUEST_LEN_BOUND {
+                regs[7] = HUH;
+                return (HostStatus::Cont, left);
+            }
+            let i = match read_mem(m, o, z) {
+                None => return (HostStatus::Panic, left),
+                Some(i) => i,
+            };
+            let s = tgt(regs[7], c.x.id);
+            regs[7] = if s > u32::MAX as u64 { WHO } else { provide_checked::<Hs>(&mut c.x, s as u32, i, z) };
+            (HostStatus::Cont, left)
+        }
+    }
+}
+
+/// `provide`'s checks and commit on $x$ for a service id $s$.
+fn provide_checked<Hs: Hasher>(x: &mut Implications, s: u32, i: Vec<u8>, z: u64) -> u64 {
+    let h = Hs::hash256(&i);
+    let empty = match x.state.accounts.get(&s) {
+        None => return WHO,
+        Some(a) => match a.request_get::<Hs>(&h, z) {
+            Some(t) => t.len() == 0,
+            None => false,
+        },
+    };
+    if !empty {
+        return HUH;
+    }
+    let (found, k) = prov_find(&x.provisions, s, &i);
+    if found {
+        return HUH;
+    }
+    let p = Provision { service: s, blob: i };
+    if k == x.provisions.len() {
+        x.provisions.push(p);
+    } else {
+        x.provisions.insert(k, p);
+    }
     OK
 }
