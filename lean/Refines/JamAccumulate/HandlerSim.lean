@@ -10,7 +10,8 @@ import JAM.Theorems.HostGas
 * `accHandlerFn env`: jam-lean's `accHostFn env` lifted to Rust handler states (the new state is the
   unique one with the same environment whose context bridges to jam-lean's new context);
 * `acc_handler_refines`: the Rust handler meets `HostRefinesWithInv` for `accHandlerFn env`;
-* `accHandlerFn_gasNonIncreasing`. -/
+* `accHandlerFn_gasNonIncreasing`;
+* `HInv_example`: `HInv` holds of a concrete handler state, so `acc_handler_refines` is not vacuous. -/
 
 open Aeneas Aeneas.Std Result
 
@@ -265,5 +266,63 @@ theorem acc_handler_model (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
     HostRefinesWithInv (handler.AccHandler.Insts.Jam_pvmPsi_hHost Refines.JamAccount.modelHasher
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem) memRel (HInv env) (accHandlerFn env) :=
   acc_handler_refines _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK env h64
+
+private def vnil {α : Type} : alloc.vec.Vec α := alloc.vec.Vec.from [] (by simp)
+private def z32 : Array U8 32#usize := Array.repeat 32#usize 0#u8
+
+/-- A zero account with no storage. -/
+def exAccount : jam_account.ServiceAccount :=
+  { entries := vnil, preimages := vnil, items := 0#u32, octets := 0#u64, gratis := 0#u64,
+    code_hash := z32, balance := 0#u64, supervisor := 0#u32, supervisor_created := 0#u32,
+    supervisor_balance := 0#u64, min_acc_gas := 0#u64, min_memo_gas := 0#u64, created := 0#u32,
+    last_acc := 0#u32, parent := 0#u32 }
+
+/-- Service 0 accumulating alone, with one zero account and nothing else. -/
+def exImpl : ctx.Implications :=
+  { id := 0#u32,
+    state := { accounts := alloc.vec.Vec.from [⟨0#u32, exAccount⟩] (by simp; scalar_tac), staging := vnil, auth_queue := vnil,
+               manager := 0#u32, assigners := vnil, delegator := 0#u32, registrar := 0#u32,
+               always_acc := vnil },
+    next_free := 0#u32, xfers := vnil, yield_ := none, provisions := vnil, modified := vnil }
+
+def exParams : jam_work.Params :=
+  ⟨0#u64, 0#u64, 0#u64, 0#u32, 0#u32, 0#u32, 0#u64, 0#u64, 0#u64, 0#u64, 0#u32, 0#u32, 0#u32, 0#u32,
+   0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32, 0#u32⟩
+
+/-- A handler state: the context above, no inputs, no code. -/
+def exHandler (Hs : Type) : handler.AccHandler Hs :=
+  { env := { params := exParams, slot := 0#u32, entropy := z32, inputs := vnil, code := vnil },
+    ctx := { x := exImpl, y := exImpl }, hasher := ⟨⟩ }
+
+/-- `HInv` is satisfiable, at every gas below `2^64`: `acc_handler_refines` is not vacuous. -/
+theorem HInv_example (Hs : Type) (g : Nat) (hg : g < 2 ^ 64) :
+    HInv (envOf (exHandler Hs).env) (exHandler Hs) g := by
+  have hm : accountsOf exImpl.state.accounts = (∅ : JAM.Accounts).insert 0 (accountOf exAccount) := by
+    simp [accountsOf, sortedMap, exImpl, Std.ExtTreeMap.ofList_singleton, entry, u32Nat]
+  have ht : Spec.Acc.total (accountsOf exImpl.state.accounts) = 0 := by
+    have := Spec.Acc.total_insert (∅ : JAM.Accounts) 0 (accountOf exAccount)
+    rw [← hm] at this
+    have h0 : Spec.Acc.total (∅ : JAM.Accounts) = 0 := by
+      simp only [Spec.Acc.total, (Std.ExtTreeMap.toList_eq_nil_iff).2 rfl]; rfl
+    have hw : Spec.Acc.weight (accountOf exAccount) = 0 := by simp [Spec.Acc.weight, accountOf, exAccount]
+    simp only [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_empty] at this
+    omega
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · simp [EnvInv, exHandler, vnil, JAM.Codec.varSeq]
+    have : (JAM.Codec.nat 0).length = 1 := by decide
+    rw [this]; scalar_tac
+  · simp [CtxInv, ImplInv, StateInv, AccountsInv, MapInv, SetInv, AcctInv, exHandler, exImpl, exAccount, vnil,
+      Spec.Collections.Asc]
+  · simp only [SelfInv, exHandler, implicationsOf, partialStateOf]
+    rw [hm]; simp [exImpl]
+  · simp only [Spec.Acc.BalanceBound, exHandler, ctxOf, implicationsOf, partialStateOf]; rw [ht]; omega
+  · simp only [Spec.Acc.BalanceBound, exHandler, ctxOf, implicationsOf, partialStateOf]; rw [ht]; omega
+  · simp [exHandler, exImpl, ctxOf, implicationsOf, vnil, sortedSet, Std.ExtTreeSet.ofList_nil]; omega
+  · simp only [exHandler, ctxOf, implicationsOf, partialStateOf]
+    rw [hm]
+    intro k a h
+    simp [Std.ExtTreeMap.getElem?_insert] at h
+    obtain ⟨-, rfl⟩ := h
+    simp [accountOf, exAccount, vnil, sortedMap, Std.ExtTreeMap.ofList_nil]; omega
 
 end Refines.JamAccumulate
