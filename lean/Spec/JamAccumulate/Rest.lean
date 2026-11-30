@@ -52,6 +52,130 @@ theorem transfer_eq (env : AccEnv) (gas : Nat) (ω : Regs) (μ : Memory) (c : Ac
       cases transferCode c.1 (tgt (reg ω 7) c.1.id) (tgt (reg ω 8) c.1.id) (reg ω 9) (reg ω 10) (reg ω 11)
           (reg ω 12) <;> simp
 
+/-- The source after the debit: mode $x \in \{0, 2\}$ debits the balance, $\{1, 3\}$ the supervisor balance. -/
+def debitAcct (sa : ServiceAccount) (mode amount : Nat) : ServiceAccount :=
+  if mode = 0 ∨ mode = 2 then { sa with balance := sa.balance - amount }
+  else { sa with supervisorBalance := sa.supervisorBalance - amount }
+
+/-- An account after the credit: mode $x \in \{2, 3\}$ credits the supervisor balance, $\{0, 1\}$ the balance. -/
+def creditAcct (da : ServiceAccount) (mode amount : Nat) : ServiceAccount :=
+  if mode = 2 ∨ mode = 3 then { da with supervisorBalance := da.supervisorBalance + amount }
+  else { da with balance := da.balance + amount }
+
+/-- The debited balance covers the amount. -/
+def debitOk (sa : ServiceAccount) (mode amount : Nat) : Bool :=
+  if mode = 0 ∨ mode = 2 then decide (amount ≤ sa.balance) else decide (amount ≤ sa.supervisorBalance)
+
+/-- The source after the debit and, for $s = d$ with $o = 0$, the credit. -/
+def srcAfter (sa : ServiceAccount) (mode amount : Nat) (creditSelf : Bool) : ServiceAccount :=
+  if creditSelf then creditAcct (debitAcct sa mode amount) mode amount else debitAcct sa mode amount
+
+/-- $\mathbf{d}'$ of a transfer that commits. -/
+def transferAccts (d : Accounts) (src dst mode amount o : Nat) (sa : ServiceAccount) : Accounts :=
+  transferCredit (d.insert src (debitAcct sa mode amount)) dst mode amount o
+
+theorem transferCredit_eq (d : Accounts) (dst mode amount o : Nat) :
+    transferCredit d dst mode amount o =
+      if o ≠ 0 then d else match d.get? dst with
+        | some da => d.insert dst (creditAcct da mode amount)
+        | none => d := by
+  unfold transferCredit creditAcct; rfl
+
+theorem minBalance_debit (sa : ServiceAccount) (mode amount : Nat) :
+    (debitAcct sa mode amount).minBalance = sa.minBalance := by
+  unfold debitAcct; split <;> rfl
+
+theorem minBalance_credit (sa : ServiceAccount) (mode amount : Nat) :
+    (creditAcct sa mode amount).minBalance = sa.minBalance := by
+  unfold creditAcct; split <;> rfl
+
+/-- `transferCode` with its checks in order and its CASH test on the source's balances. -/
+theorem transferCode_eq (x : Implications) (src dst mode amount l o : Nat) :
+    transferCode x src dst mode amount l o =
+      match x.state.accounts.get? src, x.state.accounts.get? dst with
+      | some sa, some da =>
+        if mode > 3 || !transferPs x src mode || !transferPd x src dst mode o then .error Result.HUH
+        else if (o ≠ 0 && decide (l < da.minMemoGas)) then .error Result.LOW
+        else if !debitOk sa mode amount then .error Result.CASH
+        else if weight (srcAfter sa mode amount (o = 0 && src = dst)) < sa.minBalance then .error Result.CASH
+        else .ok (transferAccts x.state.accounts src dst mode amount o sa)
+      | _, _ => .error Result.WHO := by
+  unfold transferCode
+  dsimp only
+  have hc : ∀ k, x.state.accounts.contains k = (x.state.accounts.get? k).isSome := fun k => by
+    rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.isSome_getElem?_eq_contains]
+  rw [hc src, hc dst]
+  cases hs : x.state.accounts.get? src with
+  | none => simp
+  | some sa =>
+    cases hd : x.state.accounts.get? dst with
+    | none => simp
+    | some da =>
+      have hgd : x.state.accounts.getD dst default = da := by
+        rw [Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hd]; rfl
+      simp only [Option.isSome_some, Bool.not_true, Bool.false_or, Bool.false_eq_true, ↓reduceIte, hgd]
+      by_cases h1 : (decide (mode > 3) || !transferPs x src mode || !transferPd x src dst mode o) = true
+      · simp only [h1, ↓reduceIte]
+      · simp only [h1, Bool.false_eq_true, ↓reduceIte]
+        by_cases h2 : (o ≠ 0 ∧ l < da.minMemoGas)
+        · have h2' : (decide (o ≠ 0) && decide (l < da.minMemoGas)) = true := by simpa using h2
+          simp only [h2', h2, ↓reduceIte, ne_eq, decide_not, Bool.and_eq_true, Bool.not_eq_true',
+            decide_eq_false_iff_not, decide_eq_true_eq]
+          simp_all
+        · have h2' : (decide (o ≠ 0) && decide (l < da.minMemoGas)) = false := by
+            simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
+          have h2'' : ¬ ((decide (o ≠ 0) && decide (l < da.minMemoGas)) = true) := by rw [h2']; exact Bool.false_ne_true
+          rw [ite_cond_eq_false _ _ (by simpa using h2'')]
+          have hdeb : transferDebit x.state.accounts src mode amount =
+              if debitOk sa mode amount then some (x.state.accounts.insert src (debitAcct sa mode amount))
+              else none := by
+            unfold transferDebit debitOk debitAcct
+            rw [hs]; dsimp only
+            by_cases hm : mode = 0 ∨ mode = 2 <;> simp only [hm, ↓reduceIte] <;>
+              by_cases ha : amount ≤ sa.balance <;> (try by_cases hb : amount ≤ sa.supervisorBalance) <;>
+                simp_all
+          rw [hdeb]
+          have hlow : ¬ (o ≠ 0 && decide (l < da.minMemoGas)) = true := h2''
+          cases hok : debitOk sa mode amount with
+          | false =>
+            simp only [hok, ↓reduceIte, Option.map_none, Bool.not_false]
+            have : ¬ (¬o = 0 ∧ l < da.minMemoGas) := h2
+            simp [this]
+          | true =>
+            simp only [↓reduceIte, Option.map_some, Bool.not_true, Bool.false_eq_true]
+            have hget : (transferCredit (x.state.accounts.insert src (debitAcct sa mode amount)) dst mode amount o).getD
+                src default = srcAfter sa mode amount (o = 0 && src = dst) := by
+              rw [transferCredit_eq]
+              unfold srcAfter
+              by_cases ho : o = 0
+              · by_cases hsd : src = dst
+                · subst hsd
+                  simp only [ho, ne_eq, not_true_eq_false, ↓reduceIte, decide_true, Bool.and_self]
+                  rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert_self]
+                  dsimp only
+                  rw [Std.ExtTreeMap.getD_eq_getD_getElem?, Std.ExtTreeMap.getElem?_insert_self]; rfl
+                · have hne : ¬ compare dst src = .eq := by
+                    rw [Nat.compare_eq_eq]; exact fun h => hsd h.symm
+                  simp only [ho, ne_eq, not_true_eq_false, ↓reduceIte, decide_true, Bool.true_and,
+                    decide_eq_true_eq, hsd, Bool.false_eq_true]
+                  rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert, if_neg (by
+                    rw [Nat.compare_eq_eq]; exact fun h => hsd h), ← Std.ExtTreeMap.get?_eq_getElem?, hd]
+                  dsimp only
+                  rw [Std.ExtTreeMap.getD_eq_getD_getElem?, Std.ExtTreeMap.getElem?_insert, if_neg hne,
+                    Std.ExtTreeMap.getElem?_insert_self]; rfl
+              · simp only [ho, ne_eq, not_false_eq_true, ↓reduceIte, decide_false, Bool.false_and,
+                  Bool.false_eq_true]
+                rw [Std.ExtTreeMap.getD_eq_getD_getElem?, Std.ExtTreeMap.getElem?_insert_self]; rfl
+            rw [hget]
+            unfold weight
+            have hmb : (srcAfter sa mode amount (o = 0 && src = dst)).minBalance = sa.minBalance := by
+              unfold srcAfter; split
+              · rw [minBalance_credit, minBalance_debit]
+              · rw [minBalance_debit]
+            rw [hmb]
+            unfold transferAccts
+            split <;> rfl
+
 /-! ## query -/
 
 /-- $(\varphi'_7, \varphi'_8)$ of `query` for a request history (or none). -/
