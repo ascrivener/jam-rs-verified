@@ -43,6 +43,17 @@ fn place_rejects() {
     let mut b = bases();
     b.ctx = b.code + 1; // context block inside the code
     assert!(place(&m, b).is_none());
+    let mut b = bases();
+    b.code += 2; // code base not 4-byte aligned (everything else still fine)
+    assert!(place(&m, b).is_none());
+    let mut b = bases();
+    // The region starts at context word 20: apart from words 0–19, but over the trampoline's
+    // words 20–21, which the full 22-word context block covers.
+    b.mem = b.ctx + 160;
+    assert!(place(&m, b).is_none());
+    let mut b = bases();
+    b.mem = b.ctx + 176; // just past the 22-word block: accepted
+    assert!(place(&m, b).is_some());
 }
 
 /// The native memory through the `Mem` trait: reads after writes, page modes.
@@ -113,7 +124,7 @@ fn host_loop_dispatch() {
     assert_eq!(host.calls, 1);
 }
 
-/// `place_code` relocates from the code base alone, and each of its two checks rejects on its own.
+/// `place_code` relocates from the code base alone, and each of its three checks rejects on its own.
 #[test]
 fn place_code_accepts_and_rejects() {
     use crate::place::place_code;
@@ -125,6 +136,7 @@ fn place_code_accepts_and_rejects() {
     assert!(p.entry_l == q.entry_l && p.entry_c == q.entry_c && p.djump == q.djump);
     assert!(place_code(&m, b.code, b.code).is_none()); // exit inside the code
     assert!(place_code(&m, u64::MAX - 3, 1 << 39).is_none()); // code wraps
+    assert!(place_code(&m, b.code + 2, b.exit).is_none()); // code base not 4-byte aligned
 }
 
 /// Ψ_M on the native runtime with a stand-in runtime: `install` reports the code base and exit,
