@@ -2,8 +2,9 @@
 //! small JSON reader (no dependencies), and building the codec's Rust terms from their JSON.
 
 use jam_codec::{
-    AvailabilitySpec, ExtrinsicSpec, Hash, HashDict, HashPair, HashSet, ImportSpec, RefineContext,
-    SegmentRoot, WorkDigest, WorkError, WorkItem, WorkReport, WorkResult,
+    AvailabilitySpec, EpochMark, ExtrinsicSpec, Hash, HashDict, HashPair, HashSet, Header,
+    ImportSpec, RefineContext, SegmentRoot, Ticket, ValidatorKeys, WorkDigest, WorkError, WorkItem,
+    WorkReport, WorkResult,
 };
 use std::path::PathBuf;
 
@@ -327,5 +328,48 @@ pub fn work_report(j: &Json) -> WorkReport {
         auth_trace: j.get("auth_output").bytes(),
         segment_root_lookup: HashDict::from_sorted(lookup).expect("lookup keys strictly ascending"),
         digests: arr(j.get("results")).iter().map(work_digest).collect(),
+    }
+}
+
+/// A header from its JSON.
+pub fn header(j: &Json) -> Header {
+    let sig = |k: &str| -> [u8; 96] { j.get(k).bytes().try_into().expect("96-octet signature") };
+    let epoch_mark = match j.get("epoch_mark") {
+        Json::Null => None,
+        m => Some(EpochMark {
+            entropy: m.get("entropy").hash(),
+            tickets_entropy: m.get("tickets_entropy").hash(),
+            validators: arr(m.get("validators"))
+                .iter()
+                .map(|v| ValidatorKeys {
+                    bandersnatch: v.get("bandersnatch").hash(),
+                    ed25519: v.get("ed25519").hash(),
+                })
+                .collect(),
+        }),
+    };
+    let winners_mark = match j.get("tickets_mark") {
+        Json::Null => None,
+        ts => Some(
+            arr(ts)
+                .iter()
+                .map(|t| Ticket {
+                    id: t.get("id").hash(),
+                    attempt: t.get("attempt").u64().try_into().expect("attempt fits u8"),
+                })
+                .collect(),
+        ),
+    };
+    Header {
+        parent: j.get("parent").hash(),
+        prior_state_root: j.get("parent_state_root").hash(),
+        extrinsic_hash: j.get("extrinsic_hash").hash(),
+        slot: j.get("slot").u64().try_into().expect("slot fits u32"),
+        epoch_mark,
+        winners_mark,
+        offenders_mark: arr(j.get("offenders_mark")).iter().map(Json::hash).collect(),
+        author_index: j.get("author_index").u64().try_into().expect("index fits u16"),
+        vrf_sig: sig("entropy_source"),
+        seal_sig: sig("seal"),
     }
 }

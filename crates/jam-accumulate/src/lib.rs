@@ -9,5 +9,6 @@
 
 pub mod accumulation;
 pub mod ctx;
+pub mod handler;
 pub mod host;
 pub mod invoke;

@@ -10,6 +10,9 @@ env:
   # rest, which `lean` runs. Each memory write rebuilds a 4096-entry page in the generated Lean, whose
   # arrays are lists (docs/jam-pvm.md, "Differential test counts").
   PVM_MEMORY_TAGS: psi,psim,pvm_std,pvm_xmem,pvm_mem
+  # The Bandersnatch Thin VRF cases also run in that job: the interpreted generated Lean takes about a
+  # minute per full verification (docs/jam-bandersnatch.md, "Testing").
+  BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
 
 jobs:
   rust:
@@ -97,9 +100,9 @@ jobs:
         run: lake build
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
-      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM ones)
+      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
         env:
-          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
@@ -125,9 +128,9 @@ jobs:
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
         run: lake build DiffTestLib
-      - name: Differential test (memory-heavy PVM tags)
+      - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
-          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }}
+          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
