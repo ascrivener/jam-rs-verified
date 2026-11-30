@@ -15,6 +15,9 @@ import Refines.JamBlock.StageGuarantees
 import Refines.JamBlock.StageHeader
 import Refines.JamBlock.Spine
 import Refines.JamBlock.StagesPost
+import Refines.JamBlock.StageInv
+import Refines.JamBlock.Assembly
+import Refines.JamBlock.Discharge
 import Bridge.JamBlockState
 import Bridge.JamBlockError
 import Bridge.JamBlockType
