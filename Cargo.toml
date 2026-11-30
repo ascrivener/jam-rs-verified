@@ -1,7 +1,18 @@
 [workspace]
 resolver = "2"
-members = ["crates/jam-account", "crates/jam-codec", "crates/jam-work", "crates/jam-collections", "crates/jam-crypto-field", "crates/jam-statistics", "crates/jam-ed25519", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie", "crates/jam-authorization", "crates/jam-recomp-rt", "crates/jam-assurances", "crates/jam-hash", "crates/jam-reports", "crates/jam-block"]
+members = ["crates/jam-bandersnatch", "crates/jam-account", "crates/jam-codec", "crates/jam-work", "crates/jam-collections", "crates/jam-crypto-field", "crates/jam-ed25519", "crates/jam-difftest", "crates/jam-pvm", "crates/jam-recomp-arm64", "crates/jam-shuffle", "crates/jam-vectors", "crates/jam-trie", "crates/jam-authorization", "crates/jam-recomp-rt", "crates/jam-accumulate", "crates/jam-statistics", "crates/jam-recomp-native", "crates/jam-bench", "crates/jam-assurances", "crates/jam-hash", "crates/jam-reports", "crates/jam-block"]
 
 [workspace.package]
 edition = "2021"
 license = "Apache-2.0"
+
+# The binary-proof profile (lean-isa/BinarySpike, docs/spike-binary.md "Proof profile"): the build
+# whose machine code the binary proofs are about. lean-isa/BinarySpike/build.sh and the Benchmarks
+# workflow use it. The flags a profile cannot hold are in tools/proof-rustflags.
+[profile.proof]
+inherits = "release"
+opt-level = 2
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+debug-assertions = false
