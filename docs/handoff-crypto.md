@@ -15,7 +15,7 @@ Updated: 2026-11-30 22:45 UTC.
 - `claude/safrole-instances` (d6f7366d, clean on the new pin (6889); was force-pushed c594f57, rebuilt on #145 + #129 head; no PR): instances
   via jam_hash traits; vrf/ring_refines, safrole_real, seal_valid_real (+_model), and
   vrf_refines_proved, ring_refines_proved, safrole_proved, seal_valid_proved. AxiomCheck clean
-  (6673). Open its PR (Claims) after #129 and #145 merge, merging main first.
+  (6673). Open its PR (Claims) after #129 and #145 merge, merging main first; send its statement to the parent first.
 
 - Lane status 21:56: #129 MERGED; #123, #173 still open, so #145 still waits. Next check: send_later
   trig_01FUBkoge7aYpot6vt5p45cP (22:58 UTC).
@@ -31,8 +31,7 @@ Updated: 2026-11-30 22:45 UTC.
   (README: "to be derived: |κ'| ∈ 𝕍 ⊆ [6, 3C] ...", NOT a fixed V ≤ 1023); `RhoInv ρ‡` owed by
   the spine; BsVrfRefines shared by safrole and seal stages (say so in Claims).
 - Parent 22:09: the block-import child reviews and merges #181 into its branch. The aggregator line and README rows are OK; no stage-level witnesses are needed.
-- FOLLOW-UP: when the core child's `disputes_transition_spec_rho` (Refines/JamDisputes/Main.lean) lands,
-  extend disputes_stage_spec's postcondition with `∀ o, r = .Ok o → RhoInv o.assignments.val` (the spine needs it for assurances_stage_spec's hρ).
+- #181 MERGED into block-import-fn (22:16). Parent 22:18: leave the RhoInv export alone (block-import owns the spine and discharges it); any change to disputes_stage_spec comes as a request via the parent.
 - Don't edit import.rs or the bridges; ask the block-import child via the parent.
 
 m1–m5 all done (m3 on #145 and safrole-instances).
