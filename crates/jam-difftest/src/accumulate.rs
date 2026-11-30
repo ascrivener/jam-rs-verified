@@ -418,3 +418,166 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     }
     Ok(())
 }
+
+/// The accumulate host functions on the context (`write`, `checkpoint`, `yield`):
+///
+/// `acc_ctx <fn> <pages> <writes> <regs> <gas> <id> <accounts> <status> <gas'> <regs'> <win> <hex> <digest>`
+///
+/// `accounts` is `;`-separated `<id>:<supervisor>:<sup_created>:<created>:<balance>:<sup_balance>:<gratis>=<ops>`
+/// (ops as for `acc_host`), inserted in order into $x$'s accounts; $y$ starts empty. `id` is $x_s$.
+/// `digest` summarises the context afterwards: $x$'s modified services, its yield, each account's
+/// `id.items.octets`, and $y$'s account ids and modified services.
+pub fn ctx_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
+    use jam_accumulate::ctx::{AccCtx, Implications, PartialState};
+    use jam_accumulate::host::accumulate::{host_checkpoint, host_write, host_yield};
+    use jam_collections::SortedSet;
+    let count = if crate::full_scale() { n / 4 } else { n / 40 };
+    let empty_impl = |id: u32, d: Accounts| Implications {
+        id,
+        state: PartialState {
+            accounts: d,
+            staging: Vec::new(),
+            auth_queue: Vec::new(),
+            manager: 0,
+            assigners: Vec::new(),
+            delegator: 0,
+            registrar: 0,
+            always_acc: SortedMap::empty(),
+        },
+        next_free: 0,
+        xfers: Vec::new(),
+        yield_: None,
+        provisions: Vec::new(),
+        modified: SortedSet::empty(),
+    };
+    for k in 0..count {
+        let mut pages = Vec::new();
+        let mut page_strs = Vec::new();
+        for p in 0..3u32 {
+            let perm = match below(rng, 4) {
+                0 => continue,
+                1 => Perm::Read,
+                _ => Perm::Write,
+            };
+            pages.push((BASE + p * 4096, perm));
+            page_strs.push(format!("{}:{}", BASE + p * 4096, if perm == Perm::Read { "r" } else { "w" }));
+        }
+        let mut m = Memory::empty();
+        for &(a, perm) in &pages {
+            Mem::set_page(&mut m, a, perm);
+        }
+        // accounts 0..3, with supervisors among them and small balances so FULL occurs
+        let mut d: Accounts = SortedMap::empty();
+        let mut accs = Vec::new();
+        let mut keys: Vec<Vec<u8>> = Vec::new();
+        for id in 0..below(rng, 4) as u32 + 1 {
+            let (mut a, ops, ks, _) = account(rng);
+            a.supervisor = below(rng, 4) as u32;
+            a.supervisor_created = below(rng, 2) as u32;
+            a.created = below(rng, 2) as u32;
+            a.balance = match below(rng, 3) {
+                0 => below(rng, 400),
+                1 => rng.spread(),
+                _ => 1_000_000,
+            };
+            a.supervisor_balance = below(rng, 200);
+            a.gratis = if below(rng, 4) == 0 { rng.spread() } else { 0 };
+            accs.push(format!(
+                "{id}:{}:{}:{}:{}:{}:{}={ops}",
+                a.supervisor, a.supervisor_created, a.created, a.balance, a.supervisor_balance, a.gratis
+            ));
+            keys.extend(ks);
+            d.insert(id, a);
+        }
+        let xid = below(rng, 4) as u32;
+        let mut c = AccCtx { x: empty_impl(xid, d), y: empty_impl(0, SortedMap::empty()) };
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = reg(rng);
+        }
+        let gas = match below(rng, 5) {
+            0 => below(rng, 3000),
+            1 => rng.spread(),
+            _ => 1_000_000_000,
+        };
+        let mut writes: Vec<(u32, u8)> = Vec::new();
+        let f = ["write", "write", "checkpoint", "yield"][k % 4];
+        if f == "write" || f == "yield" {
+            // a key (or 32 octets) and a value in memory, when the pages allow
+            let at = match pages.get(below(rng, pages.len() as u64 + 1) as usize) {
+                Some(&(p, _)) => p + below(rng, 4096 - 64) as u32,
+                None => BASE + below(rng, 2 * 4096) as u32,
+            };
+            let item: Vec<u8> = if f == "yield" {
+                (0..32).map(|_| rng.next() as u8).collect()
+            } else {
+                keys.get(below(rng, keys.len() as u64 + 1) as usize).cloned().unwrap_or_else(|| bytes(rng, 3))
+            };
+            let val = bytes(rng, 24);
+            for (j, &b) in item.iter().chain(val.iter()).enumerate() {
+                let a = at + j as u32;
+                m.write(a, b);
+                writes.push((a, b));
+            }
+            if below(rng, 4) != 0 {
+                if f == "yield" {
+                    regs[7] = at as u64;
+                } else {
+                    regs[7] = match below(rng, 5) {
+                        0 | 1 => u64::MAX,
+                        2 | 3 => below(rng, 5),
+                        _ => rng.spread(),
+                    };
+                    regs[8] = at as u64;
+                    regs[9] = item.len() as u64;
+                    regs[10] = (at + item.len() as u32) as u64;
+                    regs[11] = if below(rng, 5) == 0 { 0 } else { val.len() as u64 };
+                }
+            }
+        }
+        let regs0 = regs;
+        let (s, g) = match f {
+            "write" => host_write::<B, _>(gas, &mut regs, &mut m, &mut c),
+            "checkpoint" => host_checkpoint(gas, &mut regs, &mut c),
+            _ => host_yield(gas, &mut regs, &mut m, &mut c),
+        };
+        let win = BASE + below(rng, 3 * 4096 - 16) as u32;
+        let win_bytes: Vec<u8> = (0..16).map(|j| m.read(win + j)).collect();
+        let digest = ctx_digest(&c);
+        writeln!(
+            w,
+            "acc_ctx {f} {} {} {} {gas} {xid} {} {} {g} {} {win} {} {digest}",
+            join(&page_strs),
+            join(&writes.iter().map(|(a, v)| format!("{a}:{v}")).collect::<Vec<_>>()),
+            join(&regs0),
+            accs.join(";"),
+            status_str(s),
+            join(&regs),
+            hex(&win_bytes)
+        )?;
+    }
+    Ok(())
+}
+
+/// The context summary `acc_ctx` compares (see [`ctx_cases`]).
+fn ctx_digest(c: &jam_accumulate::ctx::AccCtx) -> String {
+    let xm: Vec<u32> = c.x.modified.as_slice().to_vec();
+    let accs: Vec<String> = c
+        .x
+        .state
+        .accounts
+        .as_slice()
+        .iter()
+        .map(|e| format!("{}.{}.{}", e.key, e.value.items, e.value.octets))
+        .collect();
+    let ya: Vec<u32> = c.y.state.accounts.as_slice().iter().map(|e| e.key).collect();
+    let ym: Vec<u32> = c.y.modified.as_slice().to_vec();
+    format!(
+        "m={}|y={}|a={}|Y={}|M={}",
+        join(&xm),
+        c.x.yield_.map_or("-".to_string(), |h| hex(&h)),
+        join(&accs),
+        join(&ya),
+        join(&ym)
+    )
+}

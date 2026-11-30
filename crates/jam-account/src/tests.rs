@@ -295,3 +295,18 @@ fn effective_supervisor_cases() {
     d.insert(2, u);
     assert_eq!(effective_supervisor(&d, 1), 2);
 }
+
+#[test]
+fn clone_copies_every_field() {
+    let mut a = account();
+    assert!(a.storage_write::<B>(b"k", b"v"));
+    a.preimages.insert([1; 32], vec![9]);
+    a.balance = 77;
+    a.supervisor = 3;
+    let mut c = a.clone();
+    assert_eq!(c.storage_get::<B>(b"k"), Some(&b"v".to_vec()));
+    assert_eq!(c.preimages.get(&[1; 32]), Some(&vec![9]));
+    assert_eq!((c.items, c.octets, c.balance, c.supervisor), (a.items, a.octets, 77, 3));
+    assert!(c.storage_write::<B>(b"k2", b"w"));
+    assert_eq!(a.storage_get::<B>(b"k2"), None);
+}

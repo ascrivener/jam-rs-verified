@@ -25,125 +25,105 @@ noncomputable section
 
 namespace jam_accumulate
 
-/-- [jam_accumulate::host::general::NONE]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 19:0-19:31
+/-- [jam_accumulate::ctx::{impl core::clone::Clone for jam_accumulate::ctx::PartialState}::clone]:
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 52:4-63:5
     Visibility: public -/
-@[global_simps, irreducible]
-def host.general.NONE : Std.U64 := core.num.U64.MAX
+def ctx.PartialState.Insts.CoreCloneClone.clone
+  (self : ctx.PartialState) : Result ctx.PartialState := do
+  let sm ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone self.accounts
+  let v ←
+    alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize
+      core.clone.CloneU8) self.staging
+  let v1 ←
+    alloc.vec.CloneVec.clone (core.clone.CloneallocvecVec
+      (core.clone.CloneArray 32#usize core.clone.CloneU8)) self.auth_queue
+  let v2 ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.assigners
+  let sm1 ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey core.clone.CloneU64 self.always_acc
+  ok
+    {
+      self
+        with
+        accounts := sm,
+        staging := v,
+        auth_queue := v1,
+        assigners := v2,
+        always_acc := sm1
+    }
 
-/-- [jam_accumulate::host::general::WHAT]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 21:0-21:35
-    Visibility: public -/
-@[global_simps, irreducible]
-def host.general.WHAT : Result Std.U64 := core.num.U64.MAX - 1#u64
+/-- Trait implementation: [jam_accumulate::ctx::{impl core::clone::Clone for jam_accumulate::ctx::PartialState}]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 51:0-64:1 -/
+@[reducible]
+def ctx.PartialState.Insts.CoreCloneClone : core.clone.Clone ctx.PartialState
+  := {
+  clone := ctx.PartialState.Insts.CoreCloneClone.clone
+}
 
-/-- [jam_accumulate::host::general::OOB]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 23:0-23:34
+/-- [jam_accumulate::ctx::{impl core::clone::Clone for jam_accumulate::ctx::Provision}::clone]:
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 67:4-69:5
     Visibility: public -/
-@[global_simps, irreducible]
-def host.general.OOB : Result Std.U64 := core.num.U64.MAX - 2#u64
+def ctx.Provision.Insts.CoreCloneClone.clone
+  (self : ctx.Provision) : Result ctx.Provision := do
+  let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 self.blob
+  ok { self with blob := v }
 
-/-- [jam_accumulate::host::general::WHO]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 25:0-25:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def host.general.WHO : Result Std.U64 := core.num.U64.MAX - 3#u64
+/-- Trait implementation: [jam_accumulate::ctx::{impl core::clone::Clone for jam_accumulate::ctx::Provision}]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 66:0-70:1 -/
+@[reducible]
+def ctx.Provision.Insts.CoreCloneClone : core.clone.Clone ctx.Provision := {
+  clone := ctx.Provision.Insts.CoreCloneClone.clone
+}
 
-/-- [jam_accumulate::host::general::FULL]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 27:0-27:35
+/-- [jam_accumulate::ctx::{impl core::clone::Clone for jam_accumulate::ctx::Implications}::clone]:
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 73:4-83:5
     Visibility: public -/
-@[global_simps, irreducible]
-def host.general.FULL : Result Std.U64 := core.num.U64.MAX - 4#u64
+def ctx.Implications.Insts.CoreCloneClone.clone
+  (self : ctx.Implications) : Result ctx.Implications := do
+  let ps ← ctx.PartialState.Insts.CoreCloneClone.clone self.state
+  let v ←
+    alloc.vec.CloneVec.clone jam_work.DeferredTransfer.Insts.CoreCloneClone
+      self.xfers
+  let v1 ←
+    alloc.vec.CloneVec.clone ctx.Provision.Insts.CoreCloneClone self.provisions
+  let ss ←
+    jam_collections.SortedSet.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey self.modified
+  ok { self with state := ps, xfers := v, provisions := v1, modified := ss }
 
-/-- [jam_accumulate::host::general::CORE]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 29:0-29:35
-    Visibility: public -/
-@[global_simps, irreducible]
-def host.general.CORE : Result Std.U64 := core.num.U64.MAX - 5#u64
+/-- Trait implementation: [jam_accumulate::ctx::{impl core::clone::Clone for jam_accumulate::ctx::Implications}]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 72:0-84:1 -/
+@[reducible]
+def ctx.Implications.Insts.CoreCloneClone : core.clone.Clone ctx.Implications
+  := {
+  clone := ctx.Implications.Insts.CoreCloneClone.clone
+}
 
-/-- [jam_accumulate::host::general::CASH]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 31:0-31:35
+/-- [jam_accumulate::host::accumulate::tgt]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 20:0-26:1
     Visibility: public -/
-@[global_simps, irreducible]
-def host.general.CASH : Result Std.U64 := core.num.U64.MAX - 6#u64
+def host.accumulate.tgt (w : Std.U64) (s : Std.U32) : Result Std.U64 := do
+  if w = core.num.U64.MAX
+  then ok (UScalar.cast .U64 s)
+  else ok w
 
-/-- [jam_accumulate::host::general::LOW]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 33:0-33:34
+/-- [jam_accumulate::host::accumulate::may_modify]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 31:0-33:1
     Visibility: public -/
-@[global_simps, irreducible]
-def host.general.LOW : Result Std.U64 := core.num.U64.MAX - 7#u64
-
-/-- [jam_accumulate::host::general::HUH]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 35:0-35:34
-    Visibility: public -/
-@[global_simps, irreducible]
-def host.general.HUH : Result Std.U64 := core.num.U64.MAX - 8#u64
-
-/-- [jam_accumulate::host::general::OK]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 37:0-37:22
-    Visibility: public -/
-@[global_simps, irreducible] def host.general.OK : Std.U64 := 0#u64
+def host.accumulate.may_modify
+  (x : ctx.Implications) (d : Std.U32) : Result Bool := do
+  if x.id = d
+  then ok true
+  else
+    let i ← jam_account.effective_supervisor x.state.accounts d
+    ok (x.id = i)
 
 /-- [jam_accumulate::host::general::PAGE]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 40:0-40:23 -/
 @[global_simps, irreducible] def host.general.PAGE : Std.U64 := 4096#u64
-
-/-- [jam_accumulate::host::general::ZONE]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 42:0-42:26 -/
-@[global_simps, irreducible]
-def host.general.ZONE : Result Std.U64 := 1#u64 <<< 16#i32
-
-/-- [jam_accumulate::host::general::INPUT]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 44:0-44:27 -/
-@[global_simps, irreducible]
-def host.general.INPUT : Result Std.U64 := 1#u64 <<< 24#i32
-
-/-- [jam_accumulate::host::general::mem_gas]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 53:0-61:1
-    Visibility: public -/
-def host.general.mem_gas
-  (l : Std.U64) (len : Std.U64) : Result (Option Std.U64) := do
-  let q ← len / 1024#u64
-  let i ← len % 1024#u64
-  let i1 ← l * i
-  let i2 ← i1 + 1023#u64
-  let lo ← i2 / 1024#u64
-  if l != 0#u64
-  then
-    let i3 ← core.num.U64.MAX - lo
-    let i4 ← i3 / l
-    if q > i4
-    then ok none
-    else let i5 ← l * q
-         let i6 ← i5 + lo
-         ok (some i6)
-  else let i3 ← l * q
-       let i4 ← i3 + lo
-       ok (some i4)
-
-/-- [jam_accumulate::host::general::add_gas]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 64:0-75:1 -/
-def host.general.add_gas
-  (a : Std.U64) (b : Option Std.U64) : Result (Option Std.U64) := do
-  match b with
-  | none => ok none
-  | some b1 =>
-    let i ← core.num.U64.MAX - b1
-    if a > i
-    then ok none
-    else let i1 ← a + b1
-         ok (some i1)
-
-/-- [jam_accumulate::host::general::charge]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 79:0-90:1 -/
-def host.general.charge
-  (gas : Std.U64) (g : Option Std.U64) : Result (Option Std.U64) := do
-  match g with
-  | none => ok none
-  | some g1 => if gas < g1
-               then ok none
-               else let i ← gas - g1
-                    ok (some i)
 
 /-- [jam_accumulate::host::general::range_ok]: loop 0:
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 103:4-112:1 -/
@@ -203,16 +183,6 @@ def host.general.range_readable
   := do
   host.general.range_ok jam_pvmmemMemInst m a n false
 
-/-- [jam_accumulate::host::general::range_writable]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 124:0-126:1
-    Visibility: public -/
-def host.general.range_writable
-  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (a : Std.U64)
-  (n : Std.U64) :
-  Result Bool
-  := do
-  host.general.range_ok jam_pvmmemMemInst m a n true
-
 /-- [jam_accumulate::host::general::read_mem]:
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 131:0-140:1
     Visibility: public -/
@@ -233,6 +203,305 @@ def host.general.read_mem
       ok (some out)
     else ok (some (alloc.vec.Vec.new Std.U8))
   else ok none
+
+/-- [jam_accumulate::host::general::charge]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 79:0-90:1 -/
+def host.general.charge
+  (gas : Std.U64) (g : Option Std.U64) : Result (Option Std.U64) := do
+  match g with
+  | none => ok none
+  | some g1 => if gas < g1
+               then ok none
+               else let i ← gas - g1
+                    ok (some i)
+
+/-- [jam_accumulate::host::general::add_gas]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 64:0-75:1 -/
+def host.general.add_gas
+  (a : Std.U64) (b : Option Std.U64) : Result (Option Std.U64) := do
+  match b with
+  | none => ok none
+  | some b1 =>
+    let i ← core.num.U64.MAX - b1
+    if a > i
+    then ok none
+    else let i1 ← a + b1
+         ok (some i1)
+
+/-- [jam_accumulate::host::general::mem_gas]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 53:0-61:1
+    Visibility: public -/
+def host.general.mem_gas
+  (l : Std.U64) (len : Std.U64) : Result (Option Std.U64) := do
+  let q ← len / 1024#u64
+  let i ← len % 1024#u64
+  let i1 ← l * i
+  let i2 ← i1 + 1023#u64
+  let lo ← i2 / 1024#u64
+  if l != 0#u64
+  then
+    let i3 ← core.num.U64.MAX - lo
+    let i4 ← i3 / l
+    if q > i4
+    then ok none
+    else let i5 ← l * q
+         let i6 ← i5 + lo
+         ok (some i6)
+  else let i3 ← l * q
+       let i4 ← i3 + lo
+       ok (some i4)
+
+/-- [jam_accumulate::host::general::WHO]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 25:0-25:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.WHO : Result Std.U64 := core.num.U64.MAX - 3#u64
+
+/-- [jam_accumulate::host::general::HUH]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 35:0-35:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.HUH : Result Std.U64 := core.num.U64.MAX - 8#u64
+
+/-- [jam_accumulate::host::general::FULL]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 27:0-27:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.FULL : Result Std.U64 := core.num.U64.MAX - 4#u64
+
+/-- [jam_accumulate::host::general::NONE]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 19:0-19:31
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.NONE : Std.U64 := core.num.U64.MAX
+
+/-- [jam_accumulate::host::accumulate::write_checked]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 76:0-105:1 -/
+def host.accumulate.write_checked
+  {Hs : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
+  (x : ctx.Implications) (d : Std.U32) (k : Slice Std.U8) (v : Slice Std.U8) :
+  Result (Std.U64 × ctx.Implications)
+  := do
+  let o ←
+    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey x.state.accounts
+      d
+  match o with
+  | none => let old ← host.general.WHO
+            ok (old, x)
+  | some a =>
+    let (key, counts) ←
+      jam_account.ServiceAccount.storage_write_counts jam_hashBlake2b256Inst a
+        k v
+    let o1 ←
+      jam_collections.SortedMap.get jam_account.Key27.Insts.Jam_collectionsKey
+        a.entries key
+    let old ←
+      match o1 with
+      | none => ok host.general.NONE
+      | some o2 => let i := alloc.vec.Vec.len o2
+                   ok (UScalar.cast .U64 i)
+    let i ← lift (UScalar.cast .U128 a.balance)
+    let i1 ← lift (UScalar.cast .U128 a.supervisor_balance)
+    let funds ← i + i1
+    let b ← host.accumulate.may_modify x d
+    if b
+    then
+      match counts with
+      | none => let old1 ← host.general.FULL
+                ok (old1, x)
+      | some c =>
+        let (items, octets) := c
+        let i2 ← jam_account.threshold items octets a.gratis
+        if i2 > funds
+        then let old1 ← host.general.FULL
+             ok (old1, x)
+        else
+          let (o2, get_mut_back) ←
+            jam_collections.SortedMap.get_mut jam_collections.U32.Insts.Jam_collectionsKey
+              x.state.accounts d
+          match o2 with
+          | none =>
+            let old1 ← host.general.WHO
+            let sm := get_mut_back none
+            ok (old1, { x with state := { x.state with accounts := sm } })
+          | some a1 =>
+            let a2 ←
+              jam_account.ServiceAccount.storage_commit a1 key v items octets
+            let ss ←
+              jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey
+                x.modified d
+            let sm := get_mut_back (some a2)
+            ok (old,
+              { x with state := { x.state with accounts := sm }, modified := ss
+              })
+    else let old1 ← host.general.HUH
+         ok (old1, x)
+
+/-- [jam_accumulate::host::accumulate::host_write]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 45:0-73:1
+    Visibility: public -/
+def host.accumulate.host_write
+  {Hs : Type _} {M : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M × ctx.AccCtx)
+  := do
+  let ko ← Array.index_usize regs 8#usize
+  let kz ← Array.index_usize regs 9#usize
+  let vo ← Array.index_usize regs 10#usize
+  let vz ← Array.index_usize regs 11#usize
+  let o ← host.general.mem_gas 3358#u64 kz
+  let o1 ← host.general.add_gas 2442#u64 o
+  let g ←
+    match o1 with
+    | none => ok none
+    | some g1 =>
+      do
+      let o2 ← host.general.mem_gas 216#u64 vz
+      host.general.add_gas g1 o2
+  let o2 ← host.general.charge gas g
+  match o2 with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
+  | some left =>
+    let o3 ← host.general.read_mem jam_pvmmemMemInst m ko kz
+    match o3 with
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+    | some k =>
+      let o4 ← host.general.read_mem jam_pvmmemMemInst m vo vz
+      match o4 with
+      | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+      | some v =>
+        let i ← Array.index_usize regs 7#usize
+        let d ← host.accumulate.tgt i c.x.id
+        let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+        if d > i1
+        then
+          let i2 ← host.general.WHO
+          let regs1 ← Array.update regs 7#usize i2
+          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, c)
+        else
+          let d1 ← lift (UScalar.cast .U32 d)
+          let s := alloc.vec.Vec.deref k
+          let s1 := alloc.vec.Vec.deref v
+          let (r, i2) ←
+            host.accumulate.write_checked jam_hashBlake2b256Inst c.x d1 s s1
+          let regs1 ← Array.update regs 7#usize r
+          ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+            { c with x := i2 })
+
+/-- [jam_accumulate::host::accumulate::host_checkpoint]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 110:0-119:1
+    Visibility: public -/
+def host.accumulate.host_checkpoint
+  (gas : Std.U64) (regs : Array Std.U64 13#usize) (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    ctx.AccCtx)
+  := do
+  let o ← host.general.charge gas (some 103#u64)
+  match o with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, c)
+  | some left =>
+    let i ← ctx.Implications.Insts.CoreCloneClone.clone c.x
+    let regs1 ← Array.update regs 7#usize left
+    ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, { c with y := i })
+
+/-- [jam_accumulate::host::general::OK]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 37:0-37:22
+    Visibility: public -/
+@[global_simps, irreducible] def host.general.OK : Std.U64 := 0#u64
+
+/-- [jam_accumulate::host::accumulate::host_yield]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 132:16-135:17
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.host_yield_loop
+  (hv : alloc.vec.Vec Std.U8) (h : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  if i < 32#usize
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) hv i
+    let a ← Array.update h i i1
+    let i2 ← i + 1#usize
+    host.accumulate.host_yield_loop hv a i2
+  else ok h
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::host_yield]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 124:0-142:1
+    Visibility: public -/
+def host.accumulate.host_yield
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M × ctx.AccCtx)
+  := do
+  let o ← host.general.charge gas (some 98#u64)
+  match o with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m, c)
+  | some left =>
+    let i ← Array.index_usize regs 7#usize
+    let o1 ← host.general.read_mem jam_pvmmemMemInst m i 32#u64
+    match o1 with
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m, c)
+    | some hv =>
+      let h := Array.repeat 32#usize 0#u8
+      let h1 ← host.accumulate.host_yield_loop hv h 0#usize
+      let regs1 ← Array.update regs 7#usize host.general.OK
+      ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
+        { c with x := { c.x with yield_ := (some h1) } })
+
+/-- [jam_accumulate::host::general::WHAT]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 21:0-21:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.WHAT : Result Std.U64 := core.num.U64.MAX - 1#u64
+
+/-- [jam_accumulate::host::general::OOB]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 23:0-23:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.OOB : Result Std.U64 := core.num.U64.MAX - 2#u64
+
+/-- [jam_accumulate::host::general::CORE]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 29:0-29:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.CORE : Result Std.U64 := core.num.U64.MAX - 5#u64
+
+/-- [jam_accumulate::host::general::CASH]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 31:0-31:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.CASH : Result Std.U64 := core.num.U64.MAX - 6#u64
+
+/-- [jam_accumulate::host::general::LOW]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 33:0-33:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.LOW : Result Std.U64 := core.num.U64.MAX - 7#u64
+
+/-- [jam_accumulate::host::general::ZONE]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 42:0-42:26 -/
+@[global_simps, irreducible]
+def host.general.ZONE : Result Std.U64 := 1#u64 <<< 16#i32
+
+/-- [jam_accumulate::host::general::INPUT]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 44:0-44:27 -/
+@[global_simps, irreducible]
+def host.general.INPUT : Result Std.U64 := 1#u64 <<< 24#i32
+
+/-- [jam_accumulate::host::general::range_writable]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 124:0-126:1
+    Visibility: public -/
+def host.general.range_writable
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (a : Std.U64)
+  (n : Std.U64) :
+  Result Bool
+  := do
+  host.general.range_ok jam_pvmmemMemInst m a n true
 
 /-- [jam_accumulate::host::general::write_value]:
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 148:0-178:1

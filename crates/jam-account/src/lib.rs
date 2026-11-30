@@ -87,6 +87,30 @@ pub struct ServiceAccount {
     pub parent: u32,
 }
 
+/// Cloning an account clones its dictionaries and copies its other fields (`checkpoint`'s
+/// $y' \equiv x$ copies the whole partial state).
+impl Clone for ServiceAccount {
+    fn clone(&self) -> ServiceAccount {
+        ServiceAccount {
+            entries: self.entries.clone(),
+            preimages: self.preimages.clone(),
+            items: self.items,
+            octets: self.octets,
+            gratis: self.gratis,
+            code_hash: self.code_hash,
+            balance: self.balance,
+            supervisor: self.supervisor,
+            supervisor_created: self.supervisor_created,
+            supervisor_balance: self.supervisor_balance,
+            min_acc_gas: self.min_acc_gas,
+            min_memo_gas: self.min_memo_gas,
+            created: self.created,
+            last_acc: self.last_acc,
+            parent: self.parent,
+        }
+    }
+}
+
 /// The first 27 octets of $\mathcal{H}(\mathbf{x})$ (GP §D.1, merklization eq. C).
 ///
 /// Refines `JAM.ServiceAccount.stateKeyHash x`.

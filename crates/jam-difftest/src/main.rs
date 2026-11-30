@@ -147,5 +147,6 @@ fn main() -> io::Result<()> {
     assurances::cases(&mut w, &mut rng, n)?;
     reports::cases(&mut w, &mut rng, n)?;
     accumulate::cases(&mut w, &mut rng, n)?;
+    accumulate::ctx_cases(&mut w, &mut rng, n)?;
     w.flush()
 }

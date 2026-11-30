@@ -79,7 +79,7 @@ structure DeferredTransfer where
   gas : Std.U64
 
 /-- [jam_work::AccumulateInput]
-    Source: 'crates/jam-work/src/lib.rs', lines 201:0-204:1
+    Source: 'crates/jam-work/src/lib.rs', lines 215:0-218:1
     Visibility: public -/
 @[discriminant isize]
 inductive AccumulateInput where
@@ -87,7 +87,7 @@ inductive AccumulateInput where
 | Transfer : DeferredTransfer → AccumulateInput
 
 /-- [jam_work::AccStat]
-    Source: 'crates/jam-work/src/lib.rs', lines 220:0-229:1
+    Source: 'crates/jam-work/src/lib.rs', lines 234:0-243:1
     Visibility: public -/
 structure AccStat where
   service : Std.U32
