@@ -4,6 +4,40 @@ Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF 
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
 `Bridge.Block.stateOf`.
 
+## CURRENT STATUS (2026-11-30 20:00 UTC), read this first
+
+**Merged**
+- #159 (ea47fad).
+- #172 acc-cap (f0219d6): `psiAGasOK_holds`, hP dropped, provisions via `ss_prov_le`.
+
+**Waiting**
+- **#173 `claude/block-import-stages` @ 79a4b0d** (CI green). Waits for #129, which is held by the parent.
+  When #129 lands: merge main into the branch (worktree /home/user/wt-stages), run extract.sh, `lake build Refines`, AxiomCheck, push, wait for CI green, read notifications, squash-merge, check main's CI, tell the parent.
+
+**§1, branch `claude/block-import-state` @ f30c437** (pushed; no PR yet; worktree /home/user/wt-s1)
+- Stack: main f0219d6 + #129 (5b83c0d) + #123 (5342991) + #173.
+- Parent approved the statement on 4 conditions; all four are met:
+  - one StateInvR: agreed with the core child, who maps it to their R1–R5;
+  - a 27-field table in the `Bridge/JamBlockState.lean` module doc;
+  - a width table in docs/jam-block.md;
+  - each ParamsOK conjunct names its theorem.
+- Content:
+  - `crates/jam-block/src/state.rs` (flat `State`);
+  - `Bridge.Block.stateOf`, `StateInvR` (accounts, alwaysAcc, serviceStats, disputes, rho : RhoInv, recent, ready, accumulated; keep this field order, as the core child asked), `stateOf_injective`;
+  - `Refines/JamBlock/Params.lean`: `ParamsOK` (digests, items_pos, tickets) and paramsOK_full/tiny/fuzz.
+- G_T < 2^32 was dropped from ParamsOK (no theorem takes it). This is reported to the parent and awaits their OK.
+- New jam-block deps: jam-account, jam-accumulate, jam-collections, jam-disputes, jam-history, jam-safrole.
+- Build and AxiomCheck pass (7330 theorems).
+- Open the PR once #129, #123 and #173 merge: rebase/merge main, run extract, update the README rows. The PR body needs the Claims section, the 27-field table and the width list.
+
+**Next**
+- §3 corollary after #171 and #173.
+- R3 corollary.
+- R4 after check_state_inv.
+- §2 and §2b.
+- n5, M2, OneOKJ.
+- R5 Claims.
+
 ## Branches and PRs
 
 - **#135 (jam-block step 1a): MERGED** to main as 0ebfdce (squash). Main CI on it was fully green.
