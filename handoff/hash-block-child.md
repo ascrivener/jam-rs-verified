@@ -64,3 +64,8 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 - 2026-11-30 22:10: #175 merged (cb52a3f). **#182 opened** (claude/block-extrinsic-hash @ ba18965, worktree /home/user/jrv-xh): extrinsic/block
   encoders + H_X, with the Claims as above; merge on green per the lane rule. #138 re-merged with main for #175 (jam-codec dep): ec520ba, CI running.
   #177 @ f5c5a8d: only the lean job is left; merge on green, then difftest-exe. Then the decoder statement goes to the parent.
+- 2026-11-30 22:45: **#177 merged** (260eec0). **#187 opened** (claude/difftest-exe @ 50e76d2, worktree /home/user/jrv-dt): compiled difftest;
+  local 497,854 cases/0 failures in ~10 min; per-tag counts equal the case file's. Add CI timings to its body, then merge on green.
+  #182 sample difftest passed (350/0). **Decoder statement sent to the parent** (T1 header exact; T2/T3 extrinsic/block with `.filter CoresFit`
+  because WorkReport.core is u16 while jam-lean decodes `nat`; header hfit fully derived; extrinsic hfit residue `9·n ≤ Usize.max`). Waiting
+  for answers on core (a: keep u16 + filter, recommended / b: widen to u64), the residue, and the PR split (header first, then extrinsic/block).
