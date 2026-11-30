@@ -29,6 +29,33 @@ theorem keyOfServiceHash_eq (s : Nat) (a : List UInt8) (ha : 4 ≤ a.length) : T
 theorem keyOfServiceData_eq (s : Nat) (h : List UInt8) :
     Trie.keyOfServiceData s h = Trie.keyOfServiceHash s (Blake2b.hash256 ⟨h.toArray⟩).toList := rfl
 
+/-- `keyOfServiceHash` reads only the first 27 octets of its hash. -/
+theorem keyOfServiceHash_take (s : Nat) (a : List UInt8) :
+    Trie.keyOfServiceHash s (a.take 27) = Trie.keyOfServiceHash s a := by
+  simp only [Trie.keyOfServiceHash, List.getD_eq_getElem?_getD, List.getElem?_take]
+  simp [List.drop_take, List.take_take]
+
+/-- A preimage key's hash part is the account state-key hash $\mathcal{H}(m)_{\dots 27}$. -/
+theorem keyOfServiceData_stateKeyHash (s : Nat) (m : List UInt8) :
+    Trie.keyOfServiceData s m = Trie.keyOfServiceHash s (ServiceAccount.stateKeyHash m) := by
+  rw [keyOfServiceData_eq, ServiceAccount.stateKeyHash, keyOfServiceHash_take]
+
+theorem seq_map_comp {α β : Type} (e : β → List UInt8) (f : α → β) (xs : List α) :
+    Codec.seq e (xs.map f) = Codec.seq (fun x => e (f x)) xs := by
+  simp [Codec.seq]; rfl
+
+theorem seq_append {α : Type} (e : α → List UInt8) (xs ys : List α) :
+    Codec.seq e (xs ++ ys) = Codec.seq e xs ++ Codec.seq e ys := by
+  simp [Codec.seq]
+
+theorem opt_none {α : Type} (e : α → List UInt8) : Codec.opt e none = [0] := rfl
+theorem opt_some {α : Type} (e : α → List UInt8) (x : α) : Codec.opt e (some x) = 1 :: e x := rfl
+
+theorem privileges_eq (s : State) : Serialize.privileges s =
+    Codec.fixed 4 s.manager ++ Codec.seq (Codec.fixed 4) s.assigners ++ Codec.fixed 4 s.delegator ++
+      Codec.fixed 4 s.registrar ++
+      Codec.varSeq (fun (k, g) => Codec.fixed 4 k ++ Codec.fixed 8 g) s.alwaysAcc.toList := rfl
+
 theorem keys_eq (k : List ValidatorKey) : Serialize.keys k = Codec.varSeq id k := rfl
 theorem hashSet_eq (s : OctetSet) : Serialize.hashSet s = Codec.varSeq id s.toList := rfl
 theorem avail_eq (ρ : AvailAssignments) : Serialize.avail ρ =

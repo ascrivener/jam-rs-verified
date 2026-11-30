@@ -1,5 +1,6 @@
 import Spec.BlockImport
 import Bridge.JamBlock
+import Refines.JamBlock.Serialize
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
 
