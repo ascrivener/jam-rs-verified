@@ -587,4 +587,106 @@ theorem acc_prep_loop0_spec (reports : Slice jam_codec.WorkReport) (rb : alloc.v
 termination_by reports.length - i.val
 decreasing_by all_goals assumption
 
+theorem acc_prep_loop1_spec (rq qin : alloc.vec.Vec accumulation.ReadyEntry) (j : Usize)
+    (hj : j.val ≤ rq.length) (hq : ∀ e ∈ rq.val, Bridge.Acc.ReadyInv e)
+    (hfit : qin.length + (rq.length - j.val) ≤ Usize.max) :
+    stf.acc_prep_loop1 rq qin j ⦃ w => w.val = qin.val ++ rq.val.drop j.val ⦄ := by
+  unfold stf.acc_prep_loop1
+  simp only []
+  split
+  · have hlt : j.val < rq.val.length := by scalar_tac
+    step as ⟨e, he⟩
+    step with clone_entry_spec e (he ▸ hq _ (List.getElem_mem hlt)) as ⟨e1, he1⟩
+    step as ⟨q1, hq1⟩
+    step as ⟨j1, hj1⟩
+    have hdec : rq.length - j1.val < rq.length - j.val := by scalar_tac
+    apply WP.spec_mono (acc_prep_loop1_spec rq q1 j1 (by scalar_tac) hq (by scalar_tac))
+    intro w hw
+    rw [hw, hq1, hj1, he1, he, List.drop_eq_getElem_cons hlt]
+    simp
+  · simp only [WP.spec_ok]
+    have : rq.val.length ≤ j.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by rq.length - j.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem acc_prep_loop2_spec (ord rs : alloc.vec.Vec jam_codec.WorkReport) (k : Usize)
+    (hk : k.val ≤ ord.length) (ho : ∀ w ∈ ord.val, ReportSorted w)
+    (hfit : rs.length + (ord.length - k.val) ≤ Usize.max) :
+    stf.acc_prep_loop2 ord rs k ⦃ w => w.val = rs.val ++ ord.val.drop k.val ⦄ := by
+  unfold stf.acc_prep_loop2
+  simp only []
+  split
+  · have hlt : k.val < ord.val.length := by scalar_tac
+    step as ⟨e, he⟩
+    step with clone_report_spec e (he ▸ ho _ (List.getElem_mem hlt)) as ⟨e1, he1⟩
+    step as ⟨q1, hq1⟩
+    step as ⟨k1, hk1⟩
+    have hdec : ord.length - k1.val < ord.length - k.val := by scalar_tac
+    apply WP.spec_mono (acc_prep_loop2_spec ord q1 k1 (by scalar_tac) ho (by scalar_tac))
+    intro w hw
+    rw [hw, hq1, hk1, he1, he, List.drop_eq_getElem_cons hlt]
+    simp
+  · simp only [WP.spec_ok]
+    have : ord.val.length ≤ k.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by ord.length - k.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem hcast_i128_u64 (x : U64) : (UScalar.hcast .I128 x).val = (x.val : Int) := by
+  rw [UScalar.hcast_val_eq]
+  have := x.hmax
+  simp only [IScalarTy.numBits] at *
+  rw [Int.bmod_def]
+  have h1 : (x.val : Int) % ((2 ^ 128 : Nat) : Int) = x.val :=
+    Int.emod_eq_of_lt (by omega) (by simp [UScalarTy.numBits] at this ⊢; omega)
+  rw [h1]; split <;> (simp [UScalarTy.numBits] at this; omega)
+
+theorem hcast_i128_u32 (x : U32) : (UScalar.hcast .I128 x).val = (x.val : Int) := by
+  rw [UScalar.hcast_val_eq]
+  have := x.hmax
+  simp only [IScalarTy.numBits] at *
+  rw [Int.bmod_def]
+  have h1 : (x.val : Int) % ((2 ^ 128 : Nat) : Int) = x.val :=
+    Int.emod_eq_of_lt (by omega) (by simp [UScalarTy.numBits] at this ⊢; omega)
+  rw [h1]; split <;> (simp [UScalarTy.numBits] at this; omega)
+
+theorem hcast_u128_i128 (x : I128) (h : 0 ≤ x.val) : (IScalar.hcast .U128 x).val = x.val.toNat := by
+  rw [IScalar.hcast_val_eq]
+  have := x.hmax
+  simp only [UScalarTy.numBits]
+  rw [Int.emod_eq_of_lt h (by simp [IScalarTy.numBits] at this; omega)]
+
+/-- The gas sum of an `always_acc` slice. -/
+def gasSum (f : List (jam_collections.Entry U32 U64)) : Nat := (f.map (·.value.val)).sum
+
+theorem acc_prep_loop3_spec (z : I128) (f : Slice (jam_collections.Entry U32 U64)) (l : Usize)
+    (hl : l.val ≤ f.length) (hz : 0 ≤ z.val)
+    (hfit : z.val + gasSum (f.val.drop l.val) < 2 ^ 127) :
+    stf.acc_prep_loop3 z f l ⦃ w => w.val = z.val + gasSum (f.val.drop l.val) ⦄ := by
+  unfold stf.acc_prep_loop3
+  simp only []
+  split
+  · have hlt : l.val < f.val.length := by scalar_tac
+    have hd : f.val.drop l.val = f.val[l.val] :: f.val.drop (l.val + 1) := List.drop_eq_getElem_cons hlt
+    have hs : gasSum (f.val.drop l.val) = f.val[l.val].value.val + gasSum (f.val.drop (l.val + 1)) := by
+      unfold gasSum; rw [hd, List.map_cons, List.sum_cons]
+    step as ⟨e, he⟩
+    step as ⟨i1, hi1⟩
+    have hv : (i1.val : Int) = e.value.val := by rw [hi1, hcast_i128_u64]
+    have hev : e.value.val = f.val[l.val].value.val := by rw [he]
+    step as ⟨z1, hz1⟩
+    step as ⟨l1, hl1⟩
+    have hdec : f.length - l1.val < f.length - l.val := by scalar_tac
+    apply WP.spec_mono (acc_prep_loop3_spec z1 f l1 (by scalar_tac) (by scalar_tac) (by
+      rw [hl1]; scalar_tac))
+    intro w hw
+    rw [hw, hz1, hv, hl1, hev, hs]
+    push_cast; ring
+  · simp only [WP.spec_ok]
+    have : f.val.length ≤ l.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this, gasSum]
+termination_by f.length - l.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
 end Refines.JamAccumulate.Stf
