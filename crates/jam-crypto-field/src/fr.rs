@@ -64,6 +64,12 @@ pub fn inv(a: &Fr) -> Fr {
     pow(a, &P_MINUS_2)
 }
 
+/// $x^{-1}$ as jam-lean's BLS12-381 `Fr.inv` computes it (`Field.invMod`, the extended Euclidean
+/// algorithm); 0 for 0. Equal to `inv` on every element, but proved against jam-lean's own definition.
+pub fn inv_euclid(a: &Fr) -> Fr {
+    Fr { l: mont::inv_euclid(&FR, &a.l) }
+}
+
 /// The element of value $a$, for the integer $a < p$ given as limbs.
 pub fn from_int(a: &[u64; 4]) -> Fr {
     Fr { l: mont::from_int(&FR, a) }
