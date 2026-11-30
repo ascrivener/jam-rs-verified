@@ -126,3 +126,4 @@ It must include:
 - **#160 MERGED** (3a62ceb). On #159: psiAGasOK_holds added, hP dropped (b3dce5a8). Main (with #169) merged in locally, build running. Then push, CI green, merge #159 (after main CI on 35c7834 is green).
 - acc-cap (ecbe5e24): hpar is now I·C·(E+1) < 2^32 ∧ 0 < I (C·(E+1) derived; parent OK'd). After #159 merges, merge main, drop its own hP use (psiAGasOK_holds), open the PR.
 - psiA_provisions_le is on main (no hypotheses). Use it to discharge RoundRes (5) in acc-cap.
+- 2026-11-30: #169 MERGED (35c7834). #159 now has main merged in (4d9da449, pushed). Extract shows no Generated diff, build is green, AxiomCheck 6079. Waiting for #159 CI and main CI on 35c7834, then squash-merge.
