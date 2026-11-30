@@ -10,4 +10,5 @@
 pub mod accumulation;
 pub mod ctx;
 pub mod host;
+pub mod queue;
 pub mod invoke;

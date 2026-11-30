@@ -1001,4 +1001,533 @@ def invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory : invoke.Invoke
     jam_pvmpsi_hHostPMemoryInst
 }
 
+/-- [jam_accumulate::queue::hash_lt]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1
+    Visibility: public -/
+@[rust_loop]
+def queue.hash_lt_loop
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  if i < 32#usize
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    if i1 != i2
+    then ok (i1 < i2)
+    else let i3 ← i + 1#usize
+         queue.hash_lt_loop a b i3
+  else ok false
+partial_fixpoint
+
+/-- [jam_accumulate::queue::hash_lt]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 17:0-26:1
+    Visibility: public -/
+@[reducible]
+def queue.hash_lt
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
+  queue.hash_lt_loop a b 0#usize
+
+/-- [jam_accumulate::queue::hash_eq]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 31:4-38:1
+    Visibility: public -/
+@[rust_loop]
+def queue.hash_eq_loop
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  if i < 32#usize
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    if i1 != i2
+    then ok false
+    else let i3 ← i + 1#usize
+         queue.hash_eq_loop a b i3
+  else ok true
+partial_fixpoint
+
+/-- [jam_accumulate::queue::hash_eq]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 29:0-38:1
+    Visibility: public -/
+@[reducible]
+def queue.hash_eq
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
+  queue.hash_eq_loop a b 0#usize
+
+/-- [jam_accumulate::queue::contains]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 43:4-50:1
+    Visibility: public -/
+@[rust_loop]
+def queue.contains_loop
+  (s : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let a ← Slice.index_usize s i
+    let b ← queue.hash_eq a h
+    if b
+    then ok true
+    else let i2 ← i + 1#usize
+         queue.contains_loop s h i2
+  else ok false
+partial_fixpoint
+
+/-- [jam_accumulate::queue::contains]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 41:0-50:1
+    Visibility: public -/
+@[reducible]
+def queue.contains
+  (s : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  queue.contains_loop s h 0#usize
+
+/-- [jam_accumulate::queue::insert_sorted]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 56:4-59:5
+    Visibility: public -/
+@[rust_loop]
+def queue.insert_sorted_loop0
+  (s : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize)
+  (out : alloc.vec.Vec (Array Std.U8 32#usize)) (i : Std.Usize) :
+  Result ((alloc.vec.Vec (Array Std.U8 32#usize)) × Std.Usize)
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let a ← Slice.index_usize s i
+    let b ← queue.hash_lt a h
+    if b
+    then
+      let out1 ← alloc.vec.Vec.push out a
+      let i2 ← i + 1#usize
+      queue.insert_sorted_loop0 s h out1 i2
+    else ok (out, i)
+  else ok (out, i)
+partial_fixpoint
+
+/-- [jam_accumulate::queue::insert_sorted]: loop 1:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 63:4-66:5
+    Visibility: public -/
+@[rust_loop]
+def queue.insert_sorted_loop1
+  (s : Slice (Array Std.U8 32#usize))
+  (out : alloc.vec.Vec (Array Std.U8 32#usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let a ← Slice.index_usize s i
+    let out1 ← alloc.vec.Vec.push out a
+    let i2 ← i + 1#usize
+    queue.insert_sorted_loop1 s out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::queue::insert_sorted]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 53:0-68:1
+    Visibility: public -/
+def queue.insert_sorted
+  (s : Slice (Array Std.U8 32#usize)) (h : Array Std.U8 32#usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let (out, i) ←
+    queue.insert_sorted_loop0 s h (alloc.vec.Vec.new (Array Std.U8 32#usize))
+      0#usize
+  let i1 := Slice.len s
+  let out1 ←
+    if i < i1
+    then
+      do
+      let a ← Slice.index_usize s i
+      let b ← queue.hash_eq a h
+      if b
+      then ok out
+      else alloc.vec.Vec.push out h
+    else alloc.vec.Vec.push out h
+  queue.insert_sorted_loop1 s out1 i
+
+/-- [jam_accumulate::queue::set_of]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 72:0-77:1
+    Visibility: public -/
+def queue.set_of
+  (v : alloc.vec.Vec (Array Std.U8 32#usize)) : Result jam_codec.HashSet := do
+  let o ← jam_codec.HashSet.from_sorted v
+  match o with
+  | none => jam_codec.HashSet.empty
+  | some s => ok s
+
+/-- [jam_accumulate::queue::clone_set]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 80:0-84:1
+    Visibility: public -/
+def queue.clone_set (s : jam_codec.HashSet) : Result jam_codec.HashSet := do
+  let s1 ← jam_codec.HashSet.as_slice s
+  let v ←
+    alloc.vec.Vec.extend_from_slice (core.clone.CloneArray 32#usize
+      core.clone.CloneU8) (alloc.vec.Vec.new (Array Std.U8 32#usize)) s1
+  queue.set_of v
+
+/-- [jam_accumulate::queue::set_diff]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 91:4-96:5
+    Visibility: public -/
+@[rust_loop]
+def queue.set_diff_loop
+  (b : jam_codec.HashSet) (xs : Slice (Array Std.U8 32#usize))
+  (out : alloc.vec.Vec (Array Std.U8 32#usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let s ← jam_codec.HashSet.as_slice b
+    let a ← Slice.index_usize xs i
+    let b1 ← queue.contains s a
+    let out1 ← if b1
+                 then ok out
+                 else alloc.vec.Vec.push out a
+    let i2 ← i + 1#usize
+    queue.set_diff_loop b xs out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::queue::set_diff]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 87:0-98:1
+    Visibility: public -/
+def queue.set_diff
+  (a : jam_codec.HashSet) (b : jam_codec.HashSet) :
+  Result jam_codec.HashSet
+  := do
+  let xs ← jam_codec.HashSet.as_slice a
+  let out ←
+    queue.set_diff_loop b xs (alloc.vec.Vec.new (Array Std.U8 32#usize))
+      0#usize
+  queue.set_of out
+
+/-- [jam_accumulate::queue::set_insert_keys]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 105:4-108:5
+    Visibility: public -/
+@[rust_loop]
+def queue.set_insert_keys_loop
+  (d : Slice jam_codec.HashPair) (v : alloc.vec.Vec (Array Std.U8 32#usize))
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i1 := Slice.len d
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref v
+    let hp ← Slice.index_usize d i
+    let v1 ← queue.insert_sorted s hp.key
+    let i2 ← i + 1#usize
+    queue.set_insert_keys_loop d v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::queue::set_insert_keys]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 101:0-110:1
+    Visibility: public -/
+def queue.set_insert_keys
+  (a : jam_codec.HashSet) (d : Slice jam_codec.HashPair) :
+  Result jam_codec.HashSet
+  := do
+  let s ← jam_codec.HashSet.as_slice a
+  let v ←
+    alloc.vec.Vec.extend_from_slice (core.clone.CloneArray 32#usize
+      core.clone.CloneU8) (alloc.vec.Vec.new (Array Std.U8 32#usize)) s
+  let v1 ← queue.set_insert_keys_loop d v 0#usize
+  queue.set_of v1
+
+/-- [jam_accumulate::queue::clone_dict]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 117:4-120:5
+    Visibility: public -/
+@[rust_loop]
+def queue.clone_dict_loop
+  (xs : Slice jam_codec.HashPair) (v : alloc.vec.Vec jam_codec.HashPair)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.HashPair)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let hp ← Slice.index_usize xs i
+    let v1 ← alloc.vec.Vec.push v { hp with value := hp.value }
+    let i2 ← i + 1#usize
+    queue.clone_dict_loop xs v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::queue::clone_dict]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 113:0-125:1
+    Visibility: public -/
+def queue.clone_dict (d : jam_codec.HashDict) : Result jam_codec.HashDict := do
+  let xs ← jam_codec.HashDict.as_slice d
+  let v ←
+    queue.clone_dict_loop xs (alloc.vec.Vec.new jam_codec.HashPair) 0#usize
+  let o ← jam_codec.HashDict.from_sorted v
+  match o with
+  | none => jam_codec.HashDict.empty
+  | some d1 => ok d1
+
+/-- [jam_accumulate::queue::clone_bytes]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 128:0-132:1
+    Visibility: public -/
+def queue.clone_bytes (b : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
+    b
+
+/-- [jam_accumulate::queue::clone_result]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 135:0-145:1
+    Visibility: public -/
+def queue.clone_result
+  (r : jam_codec.WorkResult) : Result jam_codec.WorkResult := do
+  match r with
+  | jam_codec.WorkResult.Ok o =>
+    let s := alloc.vec.Vec.deref o
+    let v ← queue.clone_bytes s
+    ok (jam_codec.WorkResult.Ok v)
+  | jam_codec.WorkResult.Err we =>
+    match we with
+    | jam_codec.WorkError.OutOfGas => ok r
+    | jam_codec.WorkError.Panic => ok r
+    | jam_codec.WorkError.BadExports => ok r
+    | jam_codec.WorkError.Oversize => ok r
+    | jam_codec.WorkError.Bad => ok r
+    | jam_codec.WorkError.Big => ok r
+
+/-- [jam_accumulate::queue::clone_digest]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 148:0-161:1
+    Visibility: public -/
+def queue.clone_digest
+  (d : jam_codec.WorkDigest) : Result jam_codec.WorkDigest := do
+  let wr ← queue.clone_result d.result
+  ok { d with result := wr }
+
+/-- [jam_accumulate::queue::clone_report]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 167:4-170:5
+    Visibility: public -/
+@[rust_loop]
+def queue.clone_report_loop
+  (r : jam_codec.WorkReport) (digests : alloc.vec.Vec jam_codec.WorkDigest)
+  (i : Std.Usize) :
+  Result (jam_codec.AvailabilitySpec × jam_codec.RefineContext × Std.U16 ×
+    (Array Std.U8 32#usize) × Std.U64 × (alloc.vec.Vec Std.U8) ×
+    jam_codec.HashDict × (alloc.vec.Vec jam_codec.WorkDigest))
+  := do
+  let i1 := alloc.vec.Vec.len r.digests
+  if i < i1
+  then
+    let wd ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkDigest) r.digests i
+    let wd1 ← queue.clone_digest wd
+    let digests1 ← alloc.vec.Vec.push digests wd1
+    let i2 ← i + 1#usize
+    queue.clone_report_loop r digests1 i2
+  else
+    ok (r.spec, r.context, r.core, r.authorizer_hash, r.auth_gas_used,
+      r.auth_trace, r.segment_root_lookup, digests)
+partial_fixpoint
+
+/-- [jam_accumulate::queue::clone_report]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 164:0-197:1
+    Visibility: public -/
+def queue.clone_report
+  (r : jam_codec.WorkReport) : Result jam_codec.WorkReport := do
+  let («as», rc, i, a, i1, v, hd, digests) ←
+    queue.clone_report_loop r (alloc.vec.Vec.new jam_codec.WorkDigest) 0#usize
+  let hs ← queue.clone_set rc.prerequisites
+  let s := alloc.vec.Vec.deref v
+  let v1 ← queue.clone_bytes s
+  let hd1 ← queue.clone_dict hd
+  ok
+    {
+      spec := «as»,
+      context := { rc with prerequisites := hs },
+      core := i,
+      authorizer_hash := a,
+      auth_gas_used := i1,
+      auth_trace := v1,
+      segment_root_lookup := hd1,
+      digests
+    }
+
+/-- [jam_accumulate::queue::edit_entry]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 201:0-207:1
+    Visibility: public -/
+def queue.edit_entry
+  (e : accumulation.ReadyEntry) (x : jam_codec.HashSet) :
+  Result (Option accumulation.ReadyEntry)
+  := do
+  let s ← jam_codec.HashSet.as_slice x
+  let b ← queue.contains s e.report.spec.package_hash
+  if b
+  then ok none
+  else
+    let wr ← queue.clone_report e.report
+    let hs ← queue.set_diff e.deps x
+    ok (some { report := wr, deps := hs })
+
+/-- [jam_accumulate::queue::edit_queue]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 216:4-222:5
+    Visibility: public -/
+@[rust_loop]
+def queue.edit_queue_loop
+  (r : Slice accumulation.ReadyEntry) (x : jam_codec.HashSet)
+  (out : alloc.vec.Vec accumulation.ReadyEntry) (i : Std.Usize) :
+  Result (alloc.vec.Vec accumulation.ReadyEntry)
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let re ← Slice.index_usize r i
+    let o ← queue.edit_entry re x
+    let out1 ←
+      match o with
+      | none => ok out
+      | some e => alloc.vec.Vec.push out e
+    let i2 ← i + 1#usize
+    queue.edit_queue_loop r x out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::queue::edit_queue]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 213:0-224:1
+    Visibility: public -/
+@[reducible]
+def queue.edit_queue
+  (r : Slice accumulation.ReadyEntry) (x : jam_codec.HashSet) :
+  Result (alloc.vec.Vec accumulation.ReadyEntry)
+  := do
+  queue.edit_queue_loop r x (alloc.vec.Vec.new accumulation.ReadyEntry) 0#usize
+
+/-- [jam_accumulate::queue::pkgs]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 232:4-235:5
+    Visibility: public -/
+@[rust_loop]
+def queue.pkgs_loop
+  (r : Slice jam_codec.WorkReport) (v : alloc.vec.Vec (Array Std.U8 32#usize))
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref v
+    let wr ← Slice.index_usize r i
+    let v1 ← queue.insert_sorted s wr.spec.package_hash
+    let i2 ← i + 1#usize
+    queue.pkgs_loop r v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::queue::pkgs]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 229:0-237:1
+    Visibility: public -/
+def queue.pkgs
+  (r : Slice jam_codec.WorkReport) : Result jam_codec.HashSet := do
+  let v ←
+    queue.pkgs_loop r (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
+  queue.set_of v
+
+/-- [jam_accumulate::queue::deps]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 242:0-247:1
+    Visibility: public -/
+def queue.deps
+  (r : jam_codec.WorkReport) : Result accumulation.ReadyEntry := do
+  let wr ← queue.clone_report r
+  let s ← jam_codec.HashDict.as_slice r.segment_root_lookup
+  let hs ← queue.set_insert_keys r.context.prerequisites s
+  ok { report := wr, deps := hs }
+
+/-- [jam_accumulate::queue::ready_entry]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 250:0-256:1
+    Visibility: public -/
+def queue.ready_entry
+  (e : accumulation.ReadyEntry) : Result (Option jam_codec.WorkReport) := do
+  let s ← jam_codec.HashSet.as_slice e.deps
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then let wr ← queue.clone_report e.report
+       ok (some wr)
+  else ok none
+
+/-- [jam_accumulate::queue::ready]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 262:4-268:5
+    Visibility: public -/
+@[rust_loop]
+def queue.ready_loop
+  (r : Slice accumulation.ReadyEntry)
+  (out : alloc.vec.Vec jam_codec.WorkReport) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let re ← Slice.index_usize r i
+    let o ← queue.ready_entry re
+    let out1 ←
+      match o with
+      | none => ok out
+      | some w => alloc.vec.Vec.push out w
+    let i2 ← i + 1#usize
+    queue.ready_loop r out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::queue::ready]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 259:0-270:1
+    Visibility: public -/
+@[reducible]
+def queue.ready
+  (r : Slice accumulation.ReadyEntry) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  queue.ready_loop r (alloc.vec.Vec.new jam_codec.WorkReport) 0#usize
+
+/-- [jam_accumulate::queue::ready_order]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 287:4-290:5
+    Visibility: public -/
+@[rust_loop]
+def queue.ready_order_loop
+  (out : alloc.vec.Vec jam_codec.WorkReport)
+  (rest : alloc.vec.Vec jam_codec.WorkReport) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  let i1 := alloc.vec.Vec.len rest
+  if i < i1
+  then
+    let wr ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkReport) rest i
+    let wr1 ← queue.clone_report wr
+    let out1 ← alloc.vec.Vec.push out wr1
+    let i2 ← i + 1#usize
+    queue.ready_order_loop out1 rest i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::queue::ready_order]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 277:0-292:1
+    Visibility: public -/
+def queue.ready_order
+  (r : Slice accumulation.ReadyEntry) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  let g ← queue.ready r
+  let b ← alloc.vec.Vec.is_empty g
+  if b
+  then ok (alloc.vec.Vec.new jam_codec.WorkReport)
+  else
+    let s := alloc.vec.Vec.deref g
+    let p ← queue.pkgs s
+    let q ← queue.edit_queue r p
+    let s1 := alloc.vec.Vec.deref q
+    let rest ← queue.ready_order s1
+    queue.ready_order_loop g rest 0#usize
+partial_fixpoint
+
 end jam_accumulate
