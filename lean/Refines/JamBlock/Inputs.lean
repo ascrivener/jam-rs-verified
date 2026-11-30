@@ -96,7 +96,7 @@ termination_by xs.val.length - i.val
 decreasing_by scalar_decr_tac
 
 /-- **`collect_inputs x`** is the extrinsic's projections, in order. -/
-theorem collect_inputs_spec (x : import.Extrinsic) (hs : ∀ g ∈ x.guarantees.val, ReportSorted g.report) :
+theorem collect_inputs_spec (x : jam_codec.Extrinsic) (hs : ∀ g ∈ x.guarantees.val, ReportSorted g.report) :
     import.collect_inputs x ⦃ r =>
       r.reported.val = x.guarantees.val.map repOf ∧
       r.used.val = x.guarantees.val.map usedOf ∧

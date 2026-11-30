@@ -54,23 +54,6 @@ structure anchor.Ancestry where
   entries : alloc.vec.Vec anchor.AncEntry
   own : anchor.AncEntry
 
-/-- [jam_block::import::Extrinsic]
-    Source: 'crates/jam-block/src/import.rs', lines 40:0-51:1
-    Visibility: public -/
-structure import.Extrinsic where
-  tickets : alloc.vec.Vec jam_codec.TicketProof
-  preimages : alloc.vec.Vec jam_codec.Preimage
-  guarantees : alloc.vec.Vec jam_codec.Guarantee
-  assurances : alloc.vec.Vec jam_codec.Assurance
-  disputes : jam_codec.Disputes
-
-/-- [jam_block::import::Block]
-    Source: 'crates/jam-block/src/import.rs', lines 54:0-57:1
-    Visibility: public -/
-structure import.Block where
-  header : jam_codec.Header
-  extrinsic : import.Extrinsic
-
 /-- [jam_block::HeaderCheck]
     Source: 'crates/jam-block/src/lib.rs', lines 22:0-39:1
     Visibility: public -/
@@ -86,7 +69,7 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::import::BlockError]
-    Source: 'crates/jam-block/src/import.rs', lines 62:0-71:1
+    Source: 'crates/jam-block/src/import.rs', lines 42:0-51:1
     Visibility: public -/
 @[discriminant isize]
 inductive import.BlockError where
@@ -136,7 +119,7 @@ structure state.State where
   accumulated : alloc.vec.Vec jam_codec.HashSet
 
 /-- [jam_block::import::Inputs]
-    Source: 'crates/jam-block/src/import.rs', lines 232:0-243:1
+    Source: 'crates/jam-block/src/import.rs', lines 212:0-223:1
     Visibility: public -/
 structure import.Inputs where
   reported : alloc.vec.Vec jam_history.Reported
@@ -146,7 +129,7 @@ structure import.Inputs where
   bitfields : alloc.vec.Vec (alloc.vec.Vec Bool)
 
 /-- [jam_block::import::Kept]
-    Source: 'crates/jam-block/src/import.rs', lines 426:0-442:1
+    Source: 'crates/jam-block/src/import.rs', lines 406:0-422:1
     Visibility: public -/
 structure import.Kept where
   tau : Std.U32
@@ -166,7 +149,7 @@ structure import.Kept where
   accumulated : alloc.vec.Vec jam_codec.HashSet
 
 /-- [jam_block::import::Pre]
-    Source: 'crates/jam-block/src/import.rs', lines 446:0-452:1
+    Source: 'crates/jam-block/src/import.rs', lines 426:0-432:1
     Visibility: public -/
 structure import.Pre where
   recent_dagger : alloc.vec.Vec jam_codec.RecentBlock

@@ -1,20 +1,20 @@
-import Generated.JamBlock.Funs
+import Generated.JamCodec.Types
 import Bridge.JamCodec
 import Bridge.JamAccount
 import JAM.Block
 
 /-! # The block $B = (\mathbf{H}, \mathbf{E})$: `Bridge.Block.blockOf`
 
-The Rust `jam_block::import::Block` as jam-lean's `JAM.Block`, field by field. Each field goes
+The Rust `jam_codec::Block` as jam-lean's `JAM.Block`, field by field. Each field goes
 through jam-codec's bridge for its element type, and nothing is computed. `blockOf_injective`
 holds on blocks whose guaranteed reports carry `ReportSorted` (jam-codec's order invariants, which
-its decoder establishes). Once jam-codec's `Block` lands (#175), this moves over to it unchanged. -/
+its decoder establishes). -/
 
 open Aeneas Aeneas.Std Result
 
 namespace Bridge.Block
 
-open Bridge jam_block.import
+open Bridge
 
 /-- A preimage $(s, \mathbf{d})$ of $\mathbf{E}_P$ as jam-lean's. -/
 def preimageOf (p : jam_codec.Preimage) : JAM.Preimage where
@@ -22,7 +22,7 @@ def preimageOf (p : jam_codec.Preimage) : JAM.Preimage where
   blob := vblob p.blob
 
 /-- $\mathbf{E}$, field by field. -/
-def extrinsicOf (x : Extrinsic) : JAM.Extrinsic where
+def extrinsicOf (x : jam_codec.Extrinsic) : JAM.Extrinsic where
   tickets := x.tickets.val.map ticketProof
   disputes := disputes x.disputes
   preimages := x.preimages.val.map preimageOf
@@ -30,7 +30,7 @@ def extrinsicOf (x : Extrinsic) : JAM.Extrinsic where
   guarantees := x.guarantees.val.map guarantee
 
 /-- $B$, field by field. -/
-def blockOf (b : Block) : JAM.Block where
+def blockOf (b : jam_codec.Block) : JAM.Block where
   header := header b.header
   extrinsic := extrinsicOf b.extrinsic
 
@@ -40,9 +40,9 @@ theorem preimageOf_injective : Function.Injective preimageOf := by
   rw [scalar_val_injective h.1, vblob_injective h.2]
 
 /-- Every guaranteed report of `b` carries jam-codec's order invariants. -/
-def BlockSorted (b : Block) : Prop := ∀ g ∈ b.extrinsic.guarantees.val, ReportSorted g.report
+def BlockSorted (b : jam_codec.Block) : Prop := ∀ g ∈ b.extrinsic.guarantees.val, ReportSorted g.report
 
-theorem blockOf_injective {a b : Block} (ha : BlockSorted a) (hb : BlockSorted b)
+theorem blockOf_injective {a b : jam_codec.Block} (ha : BlockSorted a) (hb : BlockSorted b)
     (h : blockOf a = blockOf b) : a = b := by
   obtain ⟨ha1, ⟨t1, p1, g1, a1, d1⟩⟩ := a
   obtain ⟨hb1, ⟨t2, p2, g2, a2, d2⟩⟩ := b

@@ -23,7 +23,7 @@ theorem header_stage_spec {H : Type} (inst : jam_hash.Blake2b256 H) (hB : HashRe
     (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
     (hanc : chain.ancestors = ancestors.val.map header)
     (hfit : ∀ g ∈ ancestors.val, (header g).encode.length ≤ Usize.max)
-    (root xh : Std.Array U8 32#usize) (s : state.State) (b : import.Block)
+    (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
     (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash) :
     import.header_stage inst ancestors root xh b.header ⦃ r =>
       Lifts (fun _ => ()) r (Spec.BlockImport.headerStage chain (stateOf s) (blockOf b)) ⦄ := by

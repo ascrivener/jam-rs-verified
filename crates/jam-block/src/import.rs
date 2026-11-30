@@ -14,7 +14,7 @@ use jam_account::Hasher;
 use jam_assurances::{AssurancesError, AssurancesInput};
 use jam_account::Accounts;
 use jam_accumulate::accumulation::ReadyEntry;
-use jam_codec::{Assurance, AvailAssignment, Disputes, Guarantee, Hash, HashSet, Header, Preimage, RecentBlock, TicketProof, ValidatorKey};
+use jam_codec::{Assurance, AvailAssignment, Block, Disputes, Extrinsic, Guarantee, Hash, HashSet, Header, Preimage, RecentBlock, TicketProof, ValidatorKey};
 use jam_collections::SortedMap;
 use jam_disputes::{DisputesOutput, DisputesState};
 use jam_history::Mmr;
@@ -35,26 +35,6 @@ use crate::anchor::{ancestry, Ancestry};
 use crate::encode::header_hash;
 use crate::state::State;
 use crate::{HeaderCheck, ImportTrace};
-
-/// $\mathbf{E}$, the extrinsic (jam-lean `Extrinsic`).
-pub struct Extrinsic {
-    /// $\mathbf{E}_T$.
-    pub tickets: Vec<TicketProof>,
-    /// $\mathbf{E}_P$.
-    pub preimages: Vec<Preimage>,
-    /// $\mathbf{E}_G$.
-    pub guarantees: Vec<Guarantee>,
-    /// $\mathbf{E}_A$.
-    pub assurances: Vec<Assurance>,
-    /// $\mathbf{E}_D$.
-    pub disputes: Disputes,
-}
-
-/// $B = (\mathbf{H}, \mathbf{E})$ (jam-lean `Block`).
-pub struct Block {
-    pub header: Header,
-    pub extrinsic: Extrinsic,
-}
 
 /// Why a block is invalid (jam-lean `BlockError`), plus `Internal`: a statistics counter left its
 /// Rust width, or a set built from an ascending set was not ascending. The theorem shows `Internal`
