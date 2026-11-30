@@ -613,4 +613,54 @@ theorem ring_root_withSelectors_spec (S : srs.Srs) (s : JamCrypto.Ring.Srs) (hS 
   rw [root_withSelectors s hS.2.2]
   exact ring_root_spec S s hS keys
 
+/-! ## A closed non-empty SRS witness
+
+`SrsRepr` holds by construction for `srsWitness`: 2048 G1 points (the point at infinity, so each
+`AffRepr` is immediate) and the two G2 encodings of the shipped SRS. It is large enough for the
+domain of 2048, so the ring root it gives goes through the column commitments (and, for ring
+verification, through G2 decoding to the KZG check), unlike the empty SRS of `srsRepr_empty`. -/
+
+/-- The G1 point at infinity, as the Rust type. -/
+def g1InfR : jam_bls12381.g1.Aff :=
+  { x := ⟨Std.Array.make 6#usize [0#u64, 0#u64, 0#u64, 0#u64, 0#u64, 0#u64]⟩,
+    y := ⟨Std.Array.make 6#usize [0#u64, 0#u64, 0#u64, 0#u64, 0#u64, 0#u64]⟩, inf := true }
+
+theorem g1InfR_repr : AffRepr g1InfR ⟨0, 0, true⟩ := by
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, rfl⟩ <;> simp [g1InfR, limbsVal, Std.Array.make, Spec.Bls12381.P_eq]
+
+set_option maxRecDepth 4000 in
+def g2Gen : Std.Array U8 192#usize :=
+  Std.Array.make 192#usize [19#u8, 224#u8, 43#u8, 96#u8, 82#u8, 113#u8, 159#u8, 96#u8, 125#u8, 172#u8, 211#u8, 160#u8, 136#u8, 39#u8, 79#u8, 101#u8, 89#u8, 107#u8, 208#u8, 208#u8, 153#u8, 32#u8, 182#u8, 26#u8, 181#u8, 218#u8, 97#u8, 187#u8, 220#u8, 127#u8, 80#u8, 73#u8, 51#u8, 76#u8, 241#u8, 18#u8, 19#u8, 148#u8, 93#u8, 87#u8, 229#u8, 172#u8, 125#u8, 5#u8, 93#u8, 4#u8, 43#u8, 126#u8, 2#u8, 74#u8, 162#u8, 178#u8, 240#u8, 143#u8, 10#u8, 145#u8, 38#u8, 8#u8, 5#u8, 39#u8, 45#u8, 197#u8, 16#u8, 81#u8, 198#u8, 228#u8, 122#u8, 212#u8, 250#u8, 64#u8, 59#u8, 2#u8, 180#u8, 81#u8, 11#u8, 100#u8, 122#u8, 227#u8, 209#u8, 119#u8, 11#u8, 172#u8, 3#u8, 38#u8, 168#u8, 5#u8, 187#u8, 239#u8, 212#u8, 128#u8, 86#u8, 200#u8, 193#u8, 33#u8, 189#u8, 184#u8, 6#u8, 6#u8, 196#u8, 160#u8, 46#u8, 167#u8, 52#u8, 204#u8, 50#u8, 172#u8, 210#u8, 176#u8, 43#u8, 194#u8, 139#u8, 153#u8, 203#u8, 62#u8, 40#u8, 126#u8, 133#u8, 167#u8, 99#u8, 175#u8, 38#u8, 116#u8, 146#u8, 171#u8, 87#u8, 46#u8, 153#u8, 171#u8, 63#u8, 55#u8, 13#u8, 39#u8, 92#u8, 236#u8, 29#u8, 161#u8, 170#u8, 169#u8, 7#u8, 95#u8, 240#u8, 95#u8, 121#u8, 190#u8, 12#u8, 229#u8, 213#u8, 39#u8, 114#u8, 125#u8, 110#u8, 17#u8, 140#u8, 201#u8, 205#u8, 198#u8, 218#u8, 46#u8, 53#u8, 26#u8, 173#u8, 253#u8, 155#u8, 170#u8, 140#u8, 189#u8, 211#u8, 167#u8, 109#u8, 66#u8, 154#u8, 105#u8, 81#u8, 96#u8, 209#u8, 44#u8, 146#u8, 58#u8, 201#u8, 204#u8, 59#u8, 172#u8, 162#u8, 137#u8, 225#u8, 147#u8, 84#u8, 134#u8, 8#u8, 184#u8, 40#u8, 1#u8]
+
+set_option maxRecDepth 4000 in
+def g2Tau : Std.Array U8 192#usize :=
+  Std.Array.make 192#usize [17#u8, 107#u8, 34#u8, 80#u8, 252#u8, 75#u8, 48#u8, 152#u8, 204#u8, 173#u8, 249#u8, 236#u8, 88#u8, 82#u8, 106#u8, 236#u8, 243#u8, 7#u8, 210#u8, 30#u8, 35#u8, 63#u8, 101#u8, 17#u8, 5#u8, 84#u8, 238#u8, 4#u8, 70#u8, 15#u8, 114#u8, 166#u8, 22#u8, 244#u8, 208#u8, 112#u8, 148#u8, 27#u8, 7#u8, 150#u8, 222#u8, 93#u8, 239#u8, 218#u8, 41#u8, 25#u8, 110#u8, 64#u8, 1#u8, 54#u8, 69#u8, 184#u8, 81#u8, 142#u8, 85#u8, 104#u8, 231#u8, 93#u8, 50#u8, 13#u8, 168#u8, 184#u8, 58#u8, 135#u8, 225#u8, 36#u8, 6#u8, 149#u8, 107#u8, 156#u8, 116#u8, 73#u8, 30#u8, 229#u8, 236#u8, 240#u8, 109#u8, 194#u8, 151#u8, 186#u8, 17#u8, 134#u8, 1#u8, 98#u8, 9#u8, 215#u8, 143#u8, 216#u8, 50#u8, 193#u8, 110#u8, 246#u8, 47#u8, 196#u8, 158#u8, 255#u8, 11#u8, 200#u8, 50#u8, 251#u8, 135#u8, 140#u8, 47#u8, 102#u8, 173#u8, 221#u8, 132#u8, 106#u8, 168#u8, 89#u8, 84#u8, 184#u8, 86#u8, 195#u8, 188#u8, 112#u8, 216#u8, 115#u8, 68#u8, 249#u8, 0#u8, 104#u8, 137#u8, 229#u8, 142#u8, 176#u8, 236#u8, 87#u8, 52#u8, 21#u8, 31#u8, 153#u8, 185#u8, 165#u8, 182#u8, 83#u8, 233#u8, 145#u8, 36#u8, 122#u8, 213#u8, 6#u8, 208#u8, 251#u8, 18#u8, 219#u8, 62#u8, 46#u8, 131#u8, 24#u8, 182#u8, 71#u8, 83#u8, 127#u8, 0#u8, 230#u8, 183#u8, 2#u8, 252#u8, 133#u8, 38#u8, 232#u8, 201#u8, 16#u8, 26#u8, 123#u8, 124#u8, 188#u8, 65#u8, 15#u8, 191#u8, 143#u8, 96#u8, 33#u8, 242#u8, 228#u8, 83#u8, 147#u8, 200#u8, 105#u8, 100#u8, 49#u8, 193#u8, 166#u8, 252#u8, 199#u8, 245#u8, 167#u8, 217#u8, 10#u8, 185#u8, 153#u8]
+
+/-- The witness SRS (Rust). -/
+def srsWitness : srs.Srs :=
+  ⟨alloc.vec.Vec.from (List.replicate 2048 g1InfR) (by rw [List.length_replicate]; scalar_tac),
+   alloc.vec.Vec.from [g2Gen, g2Tau] (by simp; scalar_tac)⟩
+
+/-- The witness SRS (jam-lean). -/
+def srsWitnessL : JamCrypto.Ring.Srs :=
+  ⟨Array.replicate 2048 ⟨0, 0, true⟩, #[byteArr g2Gen.val, byteArr g2Tau.val], []⟩
+
+theorem forall₂_replicate {α β : Type} {R : α → β → Prop} {a : α} {b : β} (h : R a b) (n : Nat) :
+    List.Forall₂ R (List.replicate n a) (List.replicate n b) := by
+  induction n with
+  | zero => exact .nil
+  | succ n ih => exact .cons h ih
+
+theorem srsRepr_witness : SrsRepr srsWitness srsWitnessL := by
+  refine ⟨?_, rfl, rfl⟩
+  simp only [srsWitness, srsWitnessL, alloc.vec.Vec.from_val, Array.toList_replicate]
+  exact forall₂_replicate g1InfR_repr 2048
+
+/-- `ring_root_spec` on the closed non-empty witness SRS. -/
+theorem ring_root_witness (keys : Slice (Std.Array U8 32#usize)) :
+    root.root srsWitness keys ⦃ out => sbytes (alloc.vec.Vec.deref out) =
+      JamCrypto.Ring.root srsWitnessL (JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081) (keys.val.map abytes)
+        (JamCrypto.Ring.Consts.v081 .vectors) ⦄ :=
+  ring_root_spec _ _ srsRepr_witness keys
+
 end Refines.JamRing
