@@ -1,6 +1,6 @@
 //! The PVM memory the native code addresses directly (docs/recompiler-runtime.md §7.1): the
 //! $2^{32}$-octet region and the page table (one permission byte per page, `permByte`: 0 = ∅,
-//! 1 = R, 2 = W), as ordinary Rust buffers. The trusted call (`NativeCall′`) hands their
+//! 1 = R, 2 = W), as ordinary Rust buffers. The trusted call (`NativeCallAt`) hands their
 //! addresses to the native code; every read and write here is proved Rust. It implements
 //! `jam_pvm::mem::Mem`, so host-call handlers written against that trait run on it unchanged;
 //! `Refines.JamRecompRt.native_memOK` proves the trait's contract (`Bridge.Pvm.MemOK`).
