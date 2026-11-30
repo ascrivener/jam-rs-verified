@@ -210,4 +210,198 @@ theorem discards_spec (params : jam_work.Params) (entropy : Std.Array U8 32#usiz
     simp only [oJ, hm, ↓reduceIte]
     rw [hs'] at h1; rw [h1]
 
+theorem n_out_spec (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)
+    (e : ctx.PartialState) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+    (f : jam_collections.SortedMap U32 U64) (raw : Slice delta.Outcome) (ns : List U32)
+    (hraw : RawOK params entropy slot e t r f ns raw.val) (he : StateInv e) (i : Usize) (hi : i.val < raw.length) :
+    delta.n_out e raw i ⦃ x =>
+      accOutOf x = accJ params entropy slot e t r f (ns.map (·.val)) (raw.val[i.val]'(by scalar_tac)).service.val ∧
+      AccOutInv x ⦄ := by
+  unfold delta.n_out
+  step as ⟨o, ho⟩
+  have hom : o ∈ raw.val := by rw [ho]; exact List.getElem_mem _
+  obtain ⟨h1, h2⟩ := hraw.2 o hom
+  have hm := mem_ns_of_raw hraw.1 o hom
+  step with discards_spec params entropy slot e t r f raw ns hraw he o.service o.out h2 as ⟨b, hb⟩
+  rw [← ho]
+  have hos : oJ params entropy slot e t r f (ns.map (·.val)) o.service.val = accOutOf o.out := by
+    simp only [oJ, hm, ↓reduceIte, h1]
+  simp only [accJ, Spec.Acc.discardIfBoth_eq, hos]
+  split
+  · rename_i hbt
+    have hc := hb.mp hbt
+    step with discard_out_spec e o.out he h2 as ⟨x, hx, hxi⟩
+    refine ⟨?_, hxi⟩
+    rw [hx, if_pos hc]
+  · rename_i hbf
+    have hc : ¬ _ := fun h => hbf (hb.mpr h)
+    step with clone_out_spec o.out as ⟨x, hx⟩
+    rw [hx]
+    exact ⟨by rw [if_neg hc], h2⟩
+
+theorem acc_outcomes_loop_spec (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)
+    (e : ctx.PartialState) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+    (f : jam_collections.SortedMap U32 U64) (raw : Slice delta.Outcome) (ns : List U32)
+    (hraw : RawOK params entropy slot e t r f ns raw.val) (he : StateInv e) :
+    ∀ (v : alloc.vec.Vec delta.Outcome) (i : Usize), i.val ≤ raw.length →
+      v.val.map (·.service) = (raw.val.take i.val).map (·.service) →
+      (∀ o ∈ v.val, accOutOf o.out = accJ params entropy slot e t r f (ns.map (·.val)) o.service.val ∧
+        AccOutInv o.out) →
+      delta.acc_outcomes_loop e raw v i ⦃ x =>
+        x.val.map (·.service) = ns ∧
+        ∀ o ∈ x.val, accOutOf o.out = accJ params entropy slot e t r f (ns.map (·.val)) o.service.val ∧
+          AccOutInv o.out ⦄ := by
+  intro v i hi hv hvo
+  unfold delta.acc_outcomes_loop
+  simp only []
+  split
+  · have hlt : i.val < raw.val.length := by scalar_tac
+    step with n_out_spec params entropy slot e t r f raw ns hraw he i (by scalar_tac) as ⟨out, hout, houti⟩
+    step as ⟨o, ho⟩
+    have hvl : v.val.length = i.val := by
+      have := congrArg List.length hv; simp at this; omega
+    step with alloc.vec.Vec.push_spec v { o with out } (by
+      have := raw.property; simp [alloc.vec.Vec.length]; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨i2, hi2⟩
+    apply acc_outcomes_loop_spec params entropy slot e t r f raw ns hraw he v1 i2 (by scalar_tac)
+    · rw [hv1, hi2, List.map_append, hv, List.take_succ_eq_append_getElem hlt, List.map_append, ← ho]; rfl
+    · intro x hx
+      rw [hv1] at hx
+      rcases List.mem_append.mp hx with h | h
+      · exact hvo x h
+      · simp at h; subst h; rw [ho]; exact ⟨hout, houti⟩
+  · simp only [WP.spec_ok]
+    refine ⟨?_, hvo⟩
+    rw [hv, List.take_of_length_le (by scalar_tac), hraw.1]
+termination_by v i => raw.length - i.val
+decreasing_by scalar_decr_tac
+
+/-! ## Reading the outcomes by service -/
+
+/-- The $N$-applied outcomes: one per needed service, each jam-lean's `accJ`. -/
+def AccsOK (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+    (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+    (ns : List U32) (accs : List delta.Outcome) : Prop :=
+  accs.map (·.service) = ns ∧
+  ∀ o ∈ accs, accOutOf o.out = accJ params entropy slot e t r f (ns.map (·.val)) o.service.val ∧ AccOutInv o.out
+
+section
+variable (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+  (ns : List U32) (accs : Slice delta.Outcome)
+
+theorem acc_ref_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.acc_ref accs s ⦃ o =>
+      (∀ x, o = some x → accOutOf x = accJ params entropy slot e t r f (ns.map (·.val)) s.val ∧ AccOutInv x) ∧
+      (o = none → accJ params entropy slot e t r f (ns.map (·.val)) s.val = Spec.Acc.noOut (partialStateOf e)) ⦄ := by
+  unfold delta.acc_ref
+  apply WP.spec_mono (find_out_spec accs s)
+  intro o ho
+  cases o with
+  | some x =>
+    obtain ⟨o', ho', hs, hx⟩ := ho
+    refine ⟨fun y hy => ?_, fun h => by cases h⟩
+    cases hy
+    obtain ⟨h1, h2⟩ := hacc.2 o' ho'
+    rw [← hx, ← hs]; exact ⟨h1, h2⟩
+  | none =>
+    refine ⟨fun y hy => (by cases hy), fun _ => ?_⟩
+    have hnm := not_mem_ns_of_raw hacc.1 s ho
+    simp [accJ, oJ, hnm, Spec.Acc.discardIfBoth_eq, Spec.Acc.noOut]
+
+theorem gas_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.gas_of accs s ⦃ g => g.val = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).gasUsed ⦄ := by
+  unfold delta.gas_of
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none => simp [h2 rfl, Spec.Acc.noOut]
+  | some x => rw [(h1 x rfl).1.symm]; simp [accOutOf]
+
+theorem yield_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.yield_of accs s ⦃ y => y.map octets32 = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).yield ⦄ := by
+  unfold delta.yield_of
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none => simp [h2 rfl, Spec.Acc.noOut]
+  | some x => rw [(h1 x rfl).1.symm]; simp [accOutOf]
+
+theorem xfers_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.xfers_of accs s ⦃ v => v.val.map transferOf = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers ⦄ := by
+  unfold delta.xfers_of
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none => simp [h2 rfl, Spec.Acc.noOut, alloc.vec.Vec.new]
+  | some x =>
+    have hc : alloc.vec.CloneVec.clone jam_work.DeferredTransfer.Insts.CoreCloneClone x.xfers = ok x.xfers :=
+      cloneId_vec cloneId_transfer x.xfers
+    simp only [hc, WP.spec_ok]
+    rw [(h1 x rfl).1.symm]; simp [accOutOf]
+
+theorem get_account_spec (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (k : U32)
+    (hd : AccountsInv d) :
+    delta.get_account d k ⦃ o => o.map accountOf = (accountsOf d).get? k.val ∧ ∀ a, o = some a → AcctInv a ⦄ := by
+  unfold delta.get_account
+  step with Refines.JamAccumulate.Outer.sortedMap_get_mem_spec _ u32Nat accountOf u32_keyRefines d k hd.1
+    as ⟨o, ho, hmem⟩
+  have hget : (accountsOf d).get? k.val = o.map accountOf := by
+    rw [Std.ExtTreeMap.get?_eq_getElem?, ho]; rfl
+  rw [hget]
+  cases o with
+  | none => simp
+  | some a =>
+    have hcl : jam_account.ServiceAccount.Insts.CoreCloneClone.clone a = ok a := cloneId_account a
+    simp only [hcl, bind_ok, WP.spec_ok]
+    obtain ⟨e', he', hea⟩ := hmem a rfl
+    refine ⟨by first | rfl | trivial, ?_⟩
+    intro b hb
+    simp only [Option.some.injEq] at hb
+    rw [← hb, ← hea]; exact hd.2 e' he'
+
+theorem account_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e) (s k : U32) :
+    delta.account_in e accs s k ⦃ o =>
+      o.map accountOf = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.accounts.get? k.val ∧
+      ∀ a, o = some a → AcctInv a ⦄ := by
+  unfold delta.account_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    rw [h2 rfl]
+    exact get_account_spec e.accounts k he.1
+  | some x =>
+    have hx := h1 x rfl
+    rw [← hx.1]
+    exact get_account_spec x.state.accounts k hx.2.1.1
+
+theorem modified_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s k : U32) :
+    delta.modified_in accs s k ⦃ b =>
+      b = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).modified.contains k.val ⦄ := by
+  unfold delta.modified_in
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none => simp [h2 rfl, Spec.Acc.noOut]
+  | some x =>
+    have hx := h1 x rfl
+    rw [← hx.1]
+    exact sortedSet_contains_spec _ u32Nat u32_keyRefines x.modified k hx.2.2.1
+
+theorem accounts_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e) (s : U32) :
+    delta.accounts_of e accs s ⦃ d =>
+      accountsOf d = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).state.accounts ∧ AccountsInv d ⦄ := by
+  unfold delta.accounts_of
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    have hcl := cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_account e.accounts
+    simp only [jam_collections.SortedMap.Insts.CoreCloneClone] at hcl
+    simp only [hcl, WP.spec_ok, h2 rfl, Spec.Acc.noOut]
+    exact ⟨by first | rfl | trivial, he.1⟩
+  | some x =>
+    have hx := h1 x rfl
+    have hcl := cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_account x.state.accounts
+    simp only [jam_collections.SortedMap.Insts.CoreCloneClone] at hcl
+    simp only [hcl, WP.spec_ok, ← hx.1]
+    exact ⟨by first | rfl | trivial, hx.2.1.1⟩
+
+end
+
 end Refines.JamAccumulate.Delta
