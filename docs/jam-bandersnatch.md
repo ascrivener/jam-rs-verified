@@ -78,6 +78,9 @@ case analysis; and `lean/Spec/Sha512.lean` (`hash_length`).
   so CI runs a reduced set of 15 cases (about 4 minutes) in the parallel difftest job with the
   memory-heavy PVM tags (`BANDERSNATCH_TAGS` in `.github/workflows/ci.yml`); the nightly
   `DIFFTEST_SCALE=full` run checks all 93.
+- Oracle (`oracle/`): the same case lines at `DIFFTEST_SCALE=oracle` (the 7 vectors and 1000 changed
+  cases), checked against jam-lean's `Thin.verify`, `Thin.vrfOutput` and `Thin.hashToCurve`,
+  natively compiled (CI job `oracle`, about 15 seconds of checking).
 
 ## What it does not prove
 

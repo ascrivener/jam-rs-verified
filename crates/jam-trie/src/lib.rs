@@ -2,17 +2,14 @@
 //! Aeneas translates. Each function is proved equal to its jam-lean definition (`JAM.Trie`) in
 //! `lean/Refines/JamTrie.lean`.
 //!
-//! The hash function is a parameter ([`Hasher`]); the theorems hold for any implementation whose
-//! translation computes the hash jam-lean's definitions use (Blake2b-256 for the trie).
+//! The hash function is a parameter ([`Blake2b256`]); the theorems hold for any implementation
+//! whose translation computes the hash jam-lean's definitions use (Blake2b-256 for the trie), such as
+//! the proved `jam_hash::Blake2b`.
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains.
 
-/// A 256-bit hash function $\mathcal{H}$ (Blake2b-256 for the trie), with the same shape as
-/// `jam_shuffle::Hasher`.
-pub trait Hasher {
-    /// $\mathcal{H}(m)$: the 32-octet hash of `m`.
-    fn hash256(m: &[u8]) -> [u8; 32];
-}
+/// The 256-bit hash $\mathcal{H}$ (Blake2b-256 for the trie), taken through `jam_hash`'s trait.
+pub use jam_hash::Blake2b256;
 
 /// A state key: 31 octets ($\mathbb{B}_{31}$, GP §D.1).
 pub type Key = [u8; 31];
@@ -42,7 +39,7 @@ pub fn branch(l: &[u8; 32], r: &[u8; 32]) -> [u8; 64] {
 /// first octet $0xc0$, then $k$, then $\mathcal{H}(v)$.
 ///
 /// Refines `JAM.Trie.leaf k v`.
-pub fn leaf<H: Hasher>(k: &Key, v: &[u8]) -> [u8; 64] {
+pub fn leaf<H: Blake2b256>(k: &Key, v: &[u8]) -> [u8; 64] {
     let mut n = [0u8; 64];
     let mut i = 0;
     while i < 31 {
@@ -91,7 +88,7 @@ pub type Entry = (Key, Vec<u8>);
 /// separate within 248 bits). The entries are passed by index so that no references are stored.
 ///
 /// Refines `JAM.Trie.merkle fuel depth [d[i] | i ← idx]`.
-pub fn merkle<H: Hasher>(fuel: usize, depth: usize, d: &[Entry], idx: &[usize]) -> [u8; 32] {
+pub fn merkle<H: Blake2b256>(fuel: usize, depth: usize, d: &[Entry], idx: &[usize]) -> [u8; 32] {
     if idx.is_empty() {
         return [0u8; 32];
     }
@@ -134,7 +131,7 @@ pub fn select(d: &[Entry], idx: &[usize], depth: usize, b: bool) -> Vec<usize> {
 /// dictionary they list.
 ///
 /// Refines `JAM.Trie.merkle 248 0 d`, hence `JAM.Trie.root` of the dictionary.
-pub fn root<H: Hasher>(d: &[Entry]) -> [u8; 32] {
+pub fn root<H: Blake2b256>(d: &[Entry]) -> [u8; 32] {
     let mut idx: Vec<usize> = Vec::new();
     let mut i = 0;
     while i < d.len() {
@@ -197,7 +194,7 @@ impl SortedEntries {
 /// $M(d)$ (GP §D.2) of a dictionary held in key order.
 ///
 /// Refines `JAM.Trie.root` of the dictionary, with no hypothesis on `d`.
-pub fn root_sorted<H: Hasher>(d: &SortedEntries) -> [u8; 32] {
+pub fn root_sorted<H: Blake2b256>(d: &SortedEntries) -> [u8; 32] {
     root::<H>(&d.0)
 }
 
@@ -208,7 +205,7 @@ mod tests {
     /// A stand-in hash for tests of the node layout: octet `j` is the wrapping sum of the input
     /// octets at positions `≡ j (mod 32)`, plus the length.
     struct ToyHash;
-    impl Hasher for ToyHash {
+    impl Blake2b256 for ToyHash {
         fn hash256(data: &[u8]) -> [u8; 32] {
             let mut d = [data.len() as u8; 32];
             for (i, b) in data.iter().enumerate() {

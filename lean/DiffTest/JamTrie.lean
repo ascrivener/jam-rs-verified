@@ -33,8 +33,8 @@ def entriesOf (es : String) : Option (Slice (Array U8 31#usize × alloc.vec.Vec 
   if h : es.length ≤ Usize.max then some (Slice.from es h) else none
 
 /-- The hash parameter of `jam_trie` on the Lean side: jam-lean's own $\mathcal{H}$
-    (`JAM.Blake2b.hash256`), so the hashing cases also check the Rust `blake2` crate against it. -/
-def blake2bInst : jam_trie.Hasher Unit where
+    (`JAM.Blake2b.hash256`), so the hashing cases also check the proved Rust `jam_hash::Blake2b` against it. -/
+def blake2bInst : jam_hash.Blake2b256 Unit where
   hash256 m :=
     let d := (JAM.Blake2b.hash256
       ⟨(m.val.map fun b => UInt8.ofNat b.val).toArray⟩).toList.map

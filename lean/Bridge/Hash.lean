@@ -1,6 +1,8 @@
 import Aeneas
 import Spec.Blake2b
 import Spec.Keccak
+import Bridge.Bytes
+import JamCrypto.RingTranscript
 
 /-! # The hash parameters: Rust 32-octet hashers ↔ jam-lean's $\mathcal{H}$ and $\mathcal{H}_K$
 
@@ -92,5 +94,11 @@ def keccakModel (m : Slice U8) : Result (Std.Array U8 32#usize) :=
 /-- `KeccakRefines` is satisfiable: the Keccak model satisfies it. -/
 theorem keccakRefines_model : KeccakRefines keccakModel := fun m =>
   ⟨_, rfl, by simp [Std.Array.make, byteArr_u8s]⟩
+
+/-- The hypothesis on a Rust SHAKE128 parameter (`jam_hash::Shake128`): on every input `m` and output
+    length `n` it returns, without panicking, the octets of jam-lean's `JamCrypto.Ring.shake128 m n`.
+    Satisfiable: the proved `jam_hash::Shake` meets it (`Refines.JamHash.Shake.shake_shake128Refines`). -/
+def Shake128Refines (f : Slice U8 → Usize → Result (alloc.vec.Vec U8)) : Prop :=
+  ∀ m n, ∃ v, f m n = ok v ∧ bytes v = JamCrypto.Ring.shake128 (sbytes m) n.val
 
 end Bridge

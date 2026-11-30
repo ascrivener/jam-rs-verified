@@ -2,3 +2,5 @@
 -- [jam_statistics]: external types, imported from the workspace dependencies' extractions.
 module
 public import Generated.JamCodec.Types
+public import Generated.JamCollections.Types
+public import Generated.JamWork.Types

@@ -22,6 +22,7 @@
 
 mod assurances;
 mod accumulate;
+mod accseq;
 mod authorization;
 mod blocks;
 mod account;
@@ -154,6 +155,7 @@ fn main() -> io::Result<()> {
     accumulate::priv_cases(&mut w, &mut rng, n)?;
     accumulate::acct_cases(&mut w, &mut rng, n)?;
     accumulate::rest_cases(&mut w, &mut rng, n)?;
+    accseq::cases(&mut w, &mut rng, n)?;
     safrole::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

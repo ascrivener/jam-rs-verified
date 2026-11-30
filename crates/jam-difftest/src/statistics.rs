@@ -9,7 +9,8 @@ use std::io::{self, Write};
 use jam_codec::{
     AvailabilitySpec, Hash, HashDict, HashSet, RefineContext, WorkDigest, WorkReport, WorkResult,
 };
-use jam_statistics::{core_stats, validator_stats, CoreRecord, Preimage, ValidatorRecord};
+use jam_statistics::{core_stats, service_stats, validator_stats, CoreRecord, Preimage, ServiceRecord, ValidatorRecord};
+use jam_work::AccStat;
 
 use crate::{hex, Lcg};
 
@@ -166,6 +167,66 @@ fn core_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     )
 }
 
+fn srec(r: &ServiceRecord) -> String {
+    format!(
+        "{}.{}.{}.{}.{}.{}.{}.{}.{}.{}.{}",
+        r.provided_count,
+        r.provided_size,
+        r.refinement_count,
+        r.refinement_gas,
+        r.imports,
+        r.xt_count,
+        r.xt_size,
+        r.exports,
+        r.acc_count,
+        r.acc_transfers,
+        r.acc_gas
+    )
+}
+
+/// `stat_svc <incoming> <preimages> <acc> <out>`: reports as their digests `s.g.i.x.z.e` joined by
+/// `;` (`.` for none), preimages `s:len`, accumulation entries `s.n.t.g`; `out` `-` for `None`, else
+/// `+` and the entries `s=record` in key order.
+fn svc_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    let svc = |rng: &mut Lcg| if rng.next() % 8 == 0 { u32::MAX - (rng.next() % 2) as u32 } else { (rng.next() % 5) as u32 };
+    let inc: Vec<WorkReport> = (0..rng.next() % 4)
+        .map(|_| {
+            let mut r = report(rng);
+            for d in r.digests.iter_mut() {
+                d.service = svc(rng);
+            }
+            r
+        })
+        .collect();
+    let pre: Vec<Preimage> = (0..rng.next() % 4).map(|_| Preimage { requester: svc(rng), blob: vec![7; (rng.next() % 4) as usize] }).collect();
+    let acc: Vec<AccStat> = (0..rng.next() % 4)
+        .map(|_| AccStat { service: svc(rng), count: rng.next() as u32, transfers: rng.next() as u32, gas: counter(rng) })
+        .collect();
+    let out = service_stats(&inc, &pre, &acc);
+    let out_s = match &out {
+        None => "-".to_string(),
+        Some(m) => format!("+{}", join(m.as_slice(), ",", |e| format!("{}={}", e.key, srec(&e.value)))),
+    };
+    let rep = |r: &WorkReport| {
+        if r.digests.is_empty() {
+            ".".to_string()
+        } else {
+            r.digests
+                .iter()
+                .map(|d| format!("{}.{}.{}.{}.{}.{}", d.service, d.gas_used, d.import_count, d.extrinsic_count, d.extrinsic_size, d.export_count))
+                .collect::<Vec<_>>()
+                .join(";")
+        }
+    };
+    writeln!(
+        w,
+        "stat_svc {} {} {} {out_s}",
+        join(&inc, ",", rep),
+        join(&pre, ",", |p| format!("{}:{}", p.requester, p.blob.len())),
+        join(&acc, ",", |a| format!("{}.{}.{}.{}", a.service, a.count, a.transfers, a.gas))
+    )
+}
+
 /// All statistics cases; `n` is the per-function case budget of `main`.
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     let alphabet: Vec<Hash> = (0..4)
@@ -182,6 +243,9 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
     }
     for _ in 0..n / 10 {
         core_case(w, rng)?;
+    }
+    for _ in 0..n / 10 {
+        svc_case(w, rng)?;
     }
     Ok(())
 }
