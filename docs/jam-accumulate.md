@@ -290,11 +290,9 @@ used only as that witness.
 
 **Not proved here:** that Ψ_A establishes `HInv` at its start (the core child's `psi_a`, from the
 block-level XCap row, `BalanceBound` and empty transfer and provision lists).
-
 ## The accumulation STF's types (early, ahead of the STF)
 
 | Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
-|---|---|---|
 | `ReadyEntry { report, deps }` | `ReadyEntry := WorkReport × OctetSet` | `readyEntryOf` (jam-codec's `workReport`, `hashSet`); `readyEntryOf_injective` under `ReadyInv` |
 | `AccState { slot, entropy, ready, accumulated, pstate }` | `AccState` | `accStateOf` (`partialStateOf` for the partial state); `accStateOf_injective` under `AccStateInv` |
 | `AccStat { digests, transfers, gas }` | `AccStat := Nat × Nat × Nat` | `accStatOf`; `accStatOf_injective` |
