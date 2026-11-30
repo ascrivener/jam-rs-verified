@@ -2440,7 +2440,7 @@ def verify.ring_proof_ok
           verify.kzg_ok a2 q q1 cl lin p zeta f2 f3 rnd
 
 /-- [jam_ring::verify::verify081]:
-    Source: 'crates/jam-ring/src/verify.rs', lines 411:0-441:1
+    Source: 'crates/jam-ring/src/verify.rs', lines 411:0-443:1
     Visibility: public -/
 def verify.verify081
   {H : Type _} {K : Type _} (jam_crypto_fieldSha512Inst :
@@ -2520,7 +2520,7 @@ def verify.verify081
                     else ok false
 
 /-- [jam_ring::verify::verify]:
-    Source: 'crates/jam-ring/src/verify.rs', lines 444:0-446:1
+    Source: 'crates/jam-ring/src/verify.rs', lines 446:0-448:1
     Visibility: public -/
 def verify.verify
   {H : Type _} {K : Type _} (jam_crypto_fieldSha512Inst :
