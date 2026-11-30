@@ -3770,18 +3770,38 @@ def psi_a.init_implications
       modified := m
     }
 
-/-- [jam_accumulate::psi_a::transfer_amount]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 87:0-92:1
+/-- [jam_accumulate::psi_a::bal_amount]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 87:0-98:1
     Visibility: public -/
-def psi_a.transfer_amount
-  (i : jam_work.AccumulateInput) : Result (Option (Std.U64 × Bool)) := do
+def psi_a.bal_amount (i : jam_work.AccumulateInput) : Result Std.U64 := do
   match i with
-  | jam_work.AccumulateInput.Operand _ => ok none
+  | jam_work.AccumulateInput.Operand _ => ok 0#u64
   | jam_work.AccumulateInput.Transfer t =>
-    ok (some (t.amount, t.dest_supervisor))
+    if t.dest_supervisor
+    then ok 0#u64
+    else ok t.amount
+
+/-- [jam_accumulate::psi_a::sup_amount]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 101:0-112:1
+    Visibility: public -/
+def psi_a.sup_amount (i : jam_work.AccumulateInput) : Result Std.U64 := do
+  match i with
+  | jam_work.AccumulateInput.Operand _ => ok 0#u64
+  | jam_work.AccumulateInput.Transfer t =>
+    if t.dest_supervisor
+    then ok t.amount
+    else ok 0#u64
+
+/-- [jam_accumulate::psi_a::is_transfer]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 115:0-120:1
+    Visibility: public -/
+def psi_a.is_transfer (i : jam_work.AccumulateInput) : Result Bool := do
+  match i with
+  | jam_work.AccumulateInput.Operand _ => ok false
+  | jam_work.AccumulateInput.Transfer _ => ok true
 
 /-- [jam_accumulate::psi_a::transfer_sums]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 101:4-114:5
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 129:4-134:5
     Visibility: public -/
 @[rust_loop]
 def psi_a.transfer_sums_loop
@@ -3793,29 +3813,20 @@ def psi_a.transfer_sums_loop
   if k < i
   then
     let ai ← Slice.index_usize inputs k
-    let o ← psi_a.transfer_amount ai
-    let (to_bal1, to_sup1, any1) ←
-      match o with
-      | none => ok (to_bal, to_sup, any)
-      | some p =>
-        do
-        let (amount, sup) := p
-        let (i1, i2) ←
-          if sup
-          then do
-               let to_sup2 ← to_sup + amount
-               ok (to_bal, to_sup2)
-          else do
-               let to_bal2 ← to_bal + amount
-               ok (to_bal2, to_sup)
-        ok (i1, i2, true)
+    let i1 ← psi_a.bal_amount ai
+    let to_bal1 ← to_bal + i1
+    let i2 ← psi_a.sup_amount ai
+    let to_sup1 ← to_sup + i2
+    let any1 ← if any
+                 then ok true
+                 else psi_a.is_transfer ai
     let k1 ← k + 1#usize
     psi_a.transfer_sums_loop inputs to_bal1 to_sup1 any1 k1
   else ok (to_bal, to_sup, any)
 partial_fixpoint
 
 /-- [jam_accumulate::psi_a::transfer_sums]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 96:0-116:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 124:0-136:1
     Visibility: public -/
 @[reducible]
 def psi_a.transfer_sums
@@ -3825,7 +3836,7 @@ def psi_a.transfer_sums
   psi_a.transfer_sums_loop inputs 0#u64 0#u64 false 0#usize
 
 /-- [jam_accumulate::psi_a::credited]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 119:0-124:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 139:0-144:1
     Visibility: public -/
 def psi_a.credited
   (a : jam_account.ServiceAccount) (to_bal : Std.U64) (to_sup : Std.U64) :
@@ -3837,13 +3848,13 @@ def psi_a.credited
   ok { a2 with balance := i, supervisor_balance := i1 }
 
 /-- [jam_accumulate::psi_a::copy_bytes]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 127:0-131:1 -/
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 147:0-151:1 -/
 def psi_a.copy_bytes (b : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
     b
 
 /-- [jam_accumulate::psi_a::code_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 134:0-139:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 154:0-159:1
     Visibility: public -/
 def psi_a.code_of
   (a : jam_account.ServiceAccount) :
@@ -3860,7 +3871,7 @@ def psi_a.code_of
     ok (some v)
 
 /-- [jam_accumulate::psi_a::code_in]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 142:0-147:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 162:0-167:1
     Visibility: public -/
 def psi_a.code_in
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -3873,7 +3884,7 @@ def psi_a.code_in
   | some a => psi_a.code_of a
 
 /-- [jam_accumulate::psi_a::credited_in]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 150:0-155:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 170:0-175:1
     Visibility: public -/
 def psi_a.credited_in
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -3887,7 +3898,7 @@ def psi_a.credited_in
               ok (some sa)
 
 /-- [jam_accumulate::psi_a::psi_a_args]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 158:0-164:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 178:0-184:1
     Visibility: public -/
 def psi_a.psi_a_args
   (slot : Std.U32) (s : Std.U32) (n : Std.Usize) :
@@ -3901,7 +3912,7 @@ def psi_a.psi_a_args
   jam_codec.encode_nat i2 args1
 
 /-- [jam_accumulate::psi_a::hash_of]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 170:4-173:5 -/
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 190:4-193:5 -/
 @[rust_loop]
 def psi_a.hash_of_loop
   (out : Slice Std.U8) (y : Array Std.U8 32#usize) (i : Std.Usize) :
@@ -3917,13 +3928,13 @@ def psi_a.hash_of_loop
 partial_fixpoint
 
 /-- [jam_accumulate::psi_a::hash_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 167:0-175:1 -/
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 187:0-195:1 -/
 def psi_a.hash_of (out : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
   let y := Array.repeat 32#usize 0#u8
   psi_a.hash_of_loop out y 0#usize
 
 /-- [jam_accumulate::psi_a::out_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 178:0-187:1 -/
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 198:0-207:1 -/
 def psi_a.out_of
   (x : ctx.Implications) (yield_ : Option (Array Std.U8 32#usize))
   (gas_used : Std.U64) :
@@ -3940,7 +3951,7 @@ def psi_a.out_of
     }
 
 /-- [jam_accumulate::psi_a::unchanged]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 190:0-194:1 -/
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 210:0-214:1 -/
 def psi_a.unchanged
   (st : ctx.PartialState) (m : jam_collections.SortedSet Std.U32) :
   Result outer.AccOut
@@ -3956,7 +3967,7 @@ def psi_a.unchanged
     }
 
 /-- [jam_accumulate::psi_a::psi_a_run]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 198:0-245:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 218:0-265:1
     Visibility: public -/
 def psi_a.psi_a_run
   {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
@@ -4014,7 +4025,7 @@ def psi_a.psi_a_run
         ok (ao, inv1)
 
 /-- [jam_accumulate::psi_a::psi_a]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 253:0-277:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 273:0-297:1
     Visibility: public -/
 def psi_a.psi_a
   {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)

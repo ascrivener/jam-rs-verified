@@ -83,11 +83,39 @@ pub fn init_implications<H: Hasher>(e: PartialState, s: u32, slot: u32, entropy:
     }
 }
 
-/// A transfer input's amount and destination-supervisor flag; `None` for an operand.
-pub fn transfer_amount(i: &AccumulateInput) -> Option<(u64, bool)> {
+/// The amount an input credits to the balance: a transfer's without the destination-supervisor flag.
+pub fn bal_amount(i: &AccumulateInput) -> u64 {
     match i {
-        AccumulateInput::Transfer(t) => Some((t.amount, t.dest_supervisor)),
-        AccumulateInput::Operand(_) => None,
+        AccumulateInput::Transfer(t) => {
+            if t.dest_supervisor {
+                0
+            } else {
+                t.amount
+            }
+        }
+        AccumulateInput::Operand(_) => 0,
+    }
+}
+
+/// The amount an input credits to the supervisor balance: a transfer's with the flag.
+pub fn sup_amount(i: &AccumulateInput) -> u64 {
+    match i {
+        AccumulateInput::Transfer(t) => {
+            if t.dest_supervisor {
+                t.amount
+            } else {
+                0
+            }
+        }
+        AccumulateInput::Operand(_) => 0,
+    }
+}
+
+/// Whether an input is a transfer.
+pub fn is_transfer(i: &AccumulateInput) -> bool {
+    match i {
+        AccumulateInput::Transfer(_) => true,
+        AccumulateInput::Operand(_) => false,
     }
 }
 
@@ -99,17 +127,9 @@ pub fn transfer_sums(inputs: &[AccumulateInput]) -> (u64, u64, bool) {
     let mut any = false;
     let mut k: usize = 0;
     while k < inputs.len() {
-        match transfer_amount(&inputs[k]) {
-            Some((amount, sup)) => {
-                if sup {
-                    to_sup = to_sup + amount;
-                } else {
-                    to_bal = to_bal + amount;
-                }
-                any = true;
-            }
-            None => {}
-        }
+        to_bal = to_bal + bal_amount(&inputs[k]);
+        to_sup = to_sup + sup_amount(&inputs[k]);
+        any = any || is_transfer(&inputs[k]);
         k += 1;
     }
     (to_bal, to_sup, any)
