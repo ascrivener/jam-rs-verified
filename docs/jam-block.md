@@ -32,9 +32,47 @@ hash hypothesis.
 **Bridges.** `Bridge.header` (`header_injective`) and `Bridge.JamCollections.octets32`
 (`octets32_injective`).
 
-**What is not proved.** That a header's `extrinsic_hash` field equals the extrinsic's hash, or its
+**What is not proved (`header_hash`).** That a header's `extrinsic_hash` field equals the extrinsic's hash, or its
 `parent` the parent's hash: those are checks of `importBlockWith`, in the assembly.
+
+## `extrinsic_hash`
+
+`extrinsic_hash<H: Blake2b256>(x: &Extrinsic) -> Hash` is $\mathbf{H}_X = \mathcal{H}(\mathcal{E}(\mathcal{H}^\#(\mathbf{a})))$
+(GP v0.8.1 eq. `extrinsichash`), with
+$\mathbf{a} = [\mathcal{E}_T(\mathbf{E}_T), \mathbf{p}, \mathbf{g}, \mathcal{E}_A(\mathbf{E}_A), \mathcal{E}_D(\mathbf{E}_D)]$ as in
+jam-lean's `Extrinsic.hashParts`. $\mathcal{E}_T$, $\mathcal{E}_A$ and $\mathcal{E}_D$ use jam-codec's proved
+encoders. `preimage_part` writes $\mathbf{p}$ (each preimage's service and the hash of its data), and
+`guarantee_part` writes $\mathbf{g}$ (each guarantee with its report replaced by the report's hash).
+Each part is hashed into a 160-octet buffer, which is hashed for the result.
+
+**`Refines.JamBlock.extrinsic_hash_spec`**: for a `Blake2b256` instance with `HashRefines`, an extrinsic
+with `ExtrinsicSorted`, and `hfit`, `extrinsic_hash` returns, without panicking,
+`octets32 r = JAM.Extrinsic.hash (extrinsic x)`. Building blocks: `preimage_part_loop_spec`,
+`preimage_part_spec`, `guarantee_part_loop_spec`, `guarantee_part_spec`, `hash_vec_spec`.
+
+**`Refines.JamBlock.extrinsic_hash_blake2b`**: the same for the proved `jam_hash::Blake2b`, with no
+hash hypothesis.
+
+**Hypotheses.**
+- `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`extrinsic_hash_blake2b`).
+- `ExtrinsicSorted x`: every guaranteed report carries `Bridge.ReportSorted`. This type invariant is
+  established by the `HashSet`/`HashDict` constructors, as for jam-codec's guarantee encoder.
+- `hfit`: the parts' lengths plus the encoding's length fit in a `usize`. It is a physical bound
+  (memory capacity) and is not discharged, as for `header_hash`. It bounds every buffer the function
+  builds. A bound on the encoding alone would not do: $\mathbf{p}$ replaces a preimage shorter than
+  32 octets by its 32-octet hash.
+
+**Spec layer.** `Spec.BlockEncode.extrinsic_hash_eq`, `hashParts_eq`, `pPart`, `gPart`.
+
+**Bridges.** `Bridge.extrinsic` (field by field; `extrinsic_injective_of_sorted`), and through it
+`ticketProof`, `preimageItem`, `guarantee`, `assurance` and `disputes`.
+
+**What is not proved (`extrinsic_hash`).** That the header's `extrinsic_hash` field equals it: that is
+a check of `importBlockWith`, in the assembly.
 
 **Tests.** Unit tests (`src/tests.rs`): the hash covers the whole encoding, seal included, and
 equals Blake2b-256 of the encoding. Difftest tag `header_hash`: random headers (as for jam-codec's
-`header` tag), checked against both the generated `header_hash` and jam-lean's `JAM.Header.hash`.
+`header` tag), checked against both the generated `header_hash` and jam-lean's `JAM.Header.hash`. Difftest tag `extrinsic`: random
+extrinsics (tickets, preimages, guarantees, assurances and disputes), whose encoding and hash are
+checked against the generated code and jam-lean's `Extrinsic.encode` / `Extrinsic.hash`. Tag `block`:
+a random header and extrinsic, whose `Block::encode` is checked against jam-lean's `Block.encode`.
