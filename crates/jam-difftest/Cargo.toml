@@ -7,14 +7,20 @@ publish = false
 
 [dependencies]
 blake2 = "=0.10.6"
+jam-assurances = { path = "../jam-assurances" }
 jam-authorization = { path = "../jam-authorization" }
 jam-account = { path = "../jam-account" }
 jam-bandersnatch = { path = "../jam-bandersnatch" }
+jam-accumulate = { path = "../jam-accumulate" }
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
+jam-ed25519 = { path = "../jam-ed25519" }
+jam-hash = { path = "../jam-hash" }
 jam-shuffle = { path = "../jam-shuffle" }
+jam-statistics = { path = "../jam-statistics" }
 jam-pvm = { path = "../jam-pvm" }
+jam-reports = { path = "../jam-reports" }
 jam-trie = { path = "../jam-trie" }
 jam-work = { path = "../jam-work" }
 
