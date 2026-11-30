@@ -393,6 +393,8 @@ theorem ofList_insAll (l : List (List UInt8 × List UInt8)) : Std.ExtTreeMap.ofL
 theorem deref_val {α : Type} (v : alloc.vec.Vec α) : (alloc.vec.Vec.deref v).val = v.val := by
   simp [alloc.vec.Vec.deref]
 
+@[simp] theorem new_val {α : Type} : (alloc.vec.Vec.new α).val = [] := rfl
+
 theorem bytes_new : bytes (alloc.vec.Vec.new U8) = [] := rfl
 theorem new_len : (alloc.vec.Vec.new U8).val.length = 0 := rfl
 
@@ -630,5 +632,79 @@ theorem serialFits_of_lt (s : jam_block.state.State)
   simp only [components, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at h
   exact ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega,
     by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
+
+/-- The all-zero hash. -/
+def zeroHash32 : Std.Array U8 32#usize := Std.Array.repeat 32#usize 0#u8
+
+/-- The empty state: every sequence, set and dictionary empty, $\eta$ four zero hashes,
+    $\gamma_S$ an empty key sequence, every scalar $0$. -/
+def emptyState : jam_block.state.State where
+  auth_pools := alloc.vec.Vec.new _
+  auth_queue := alloc.vec.Vec.new _
+  recent_history := alloc.vec.Vec.new _
+  belt := alloc.vec.Vec.new _
+  last_acc_out := alloc.vec.Vec.new _
+  pending := alloc.vec.Vec.new _
+  ring_root := alloc.vec.Vec.new _
+  seal_keys := .Keys (alloc.vec.Vec.new _)
+  accumulator := alloc.vec.Vec.new _
+  accounts := alloc.vec.Vec.new _
+  eta := Std.Array.repeat 4#usize zeroHash32
+  staging := alloc.vec.Vec.new _
+  active := alloc.vec.Vec.new _
+  prev := alloc.vec.Vec.new _
+  avail := alloc.vec.Vec.new _
+  tau := 0#u32
+  manager := 0#u32
+  assigners := alloc.vec.Vec.new _
+  delegator := 0#u32
+  registrar := 0#u32
+  always_acc := alloc.vec.Vec.new _
+  disputes := ⟨alloc.vec.Vec.new _, alloc.vec.Vec.new _, alloc.vec.Vec.new _, alloc.vec.Vec.new _⟩
+  val_stats := alloc.vec.Vec.new _
+  val_stats_last := alloc.vec.Vec.new _
+  core_stats := alloc.vec.Vec.new _
+  service_stats := alloc.vec.Vec.new _
+  ready := alloc.vec.Vec.new _
+  accumulated := alloc.vec.Vec.new _
+
+open Bridge.Block in
+theorem emptyState_inv : StateInvR emptyState := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;>
+    simp [emptyState, MapInv, SetInv, Spec.Collections.Asc, RhoInv, new_val]
+
+theorem set_toList_empty : (∅ : Std.ExtTreeSet (List UInt8) compare).toList = [] :=
+  Std.ExtTreeSet.toList_eq_nil_iff.mpr rfl
+
+theorem map_toList_empty {V : Type} : (∅ : Std.ExtTreeMap Nat V compare).toList = [] :=
+  Std.ExtTreeMap.toList_eq_nil_iff.mpr rfl
+
+theorem hashList_zero32 : (hashList zeroHash32).length = 32 := by
+  simp [hashList, zeroHash32, Std.Array.repeat]
+
+open Bridge.Block in
+theorem emptyState_fits : SerialFits emptyState := by
+  apply serialFits_of_lt
+  have n0 := Spec.Codec.length_nat_le 0
+  have hacc : (emptyState.accounts.val.map fun e => acctLoad e.value).sum = 0 := rfl
+  rw [hacc]
+  simp only [components]
+  rw [c1_eq, c2_eq, c3_eq, c4_eq, c5_eq, c6_eq emptyState (Std.Array.to_slice emptyState.eta) rfl, c7_eq, c8_eq,
+    c9_eq, c10_eq, c12_eq, c13_eq, c14_eq, c15_eq, c16_eq]
+  simp [deref_val, emptyState, gammaEnc, statsEnc,
+    serviceStatsEnc, privilegesEnc, sealEnc, Bridge.JamSafrole.sealKeys, keys_eq, Spec.Codec.varSeq_eq,
+    Spec.Codec.seq_nil, Spec.History.mmrEncode_eq, disputes_eq, hashSet_eq, avail_eq, ready_eq,
+    accumulated_eq, lastAccOut_eq, Bridge.History.mmr, Spec.Codec.length_fixed, stateOf, sortedSet, sortedMap,
+    availAssignments, Spec.Codec.seq_cons, hashList_zero32, set_toList_empty,
+    map_toList_empty]
+  have n1 := Spec.Codec.length_nat_le 1
+  omega
+
+open Bridge.Block in
+/-- Every hypothesis of `state_root_spec` holds together: the empty state, with the proved Blake2b-256. -/
+theorem state_root_empty :
+    state_root blake2bShuffle jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 emptyState ⦃ r =>
+      octets r.val = (stateOf emptyState).root ⦄ :=
+  state_root_blake2b emptyState emptyState_inv emptyState_fits
 
 end Refines.JamBlock.StateRoot
