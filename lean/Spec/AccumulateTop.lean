@@ -1,4 +1,5 @@
 import Spec.JamAccumulate.Fits
+import Spec.JamAccumulate.Accumulation
 
 /-! # jam-lean's accumulation STF in three parts
 
@@ -61,5 +62,39 @@ theorem accumulate_eq (params : Params) (pre : AccState) (slot : Nat) (reports :
   unfold accumulate accFinish Spec.Acc.accPrep rQOf statsOf
   simp only [bind, Except.bind]
   split <;> rfl
+
+/-! ## The ready queue stays bounded -/
+
+theorem editQueue_length_le (r : List ReadyEntry) (x : OctetSet) : (editQueue r x).length ≤ r.length := by
+  rw [Spec.Acc.editQueue_eq, List.length_map]; exact List.length_filter_le _ _
+
+theorem rQOf_length_le (pre : AccState) (reports : List WorkReport) : (rQOf pre reports).length ≤ reports.length := by
+  unfold rQOf
+  exact Nat.le_trans (editQueue_length_le _ _) (by rw [List.length_map]; exact List.length_filter_le _ _)
+
+/-- **Each slot of ω′ holds at most `k` entries** when each slot of ω does and the block has at most `k`
+    newly available reports. -/
+theorem accFinish_ready_bound (params : Params) (pre : AccState) (slot : Nat) (reports rStar : List WorkReport)
+    (n : Nat) (e' : PartialState) (b : List (Nat × List UInt8)) (u : List (Nat × Nat)) (t : List DeferredTransfer)
+    (k : Nat) (hrep : reports.length ≤ k) (hpre : ∀ q ∈ pre.ready, q.length ≤ k) :
+    ∀ q ∈ (accFinish params pre slot reports rStar n e' b u t).state.ready, q.length ≤ k := by
+  intro q hq
+  simp only [accFinish, List.mem_map] at hq
+  obtain ⟨idx, -, rfl⟩ := hq
+  split
+  · exact Nat.le_trans (editQueue_length_le _ _) (Nat.le_trans (rQOf_length_le _ _) hrep)
+  · split
+    · simp
+    · refine Nat.le_trans (editQueue_length_le _ _) ?_
+      rw [List.getD_eq_getElem?_getD]
+      cases h : pre.ready[idx]? with
+      | none => simp
+      | some q => exact hpre q (List.mem_of_getElem? h)
+
+/-- ω′ has exactly `E` slots. -/
+theorem accFinish_ready_length (params : Params) (pre : AccState) (slot : Nat) (reports rStar : List WorkReport)
+    (n : Nat) (e' : PartialState) (b : List (Nat × List UInt8)) (u : List (Nat × Nat)) (t : List DeferredTransfer) :
+    (accFinish params pre slot reports rStar n e' b u t).state.ready.length = params.epochLen := by
+  simp [accFinish]
 
 end Spec.AccTop
