@@ -2,6 +2,7 @@
 -- [jam_trie]: type definitions
 module
 public import Aeneas
+public import Generated.JamHash.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -20,14 +21,8 @@ set_option maxRecDepth 2048
 
 namespace jam_trie
 
-/-- Trait declaration: [jam_trie::Hasher]
-    Source: 'crates/jam-trie/src/lib.rs', lines 12:0-15:1
-    Visibility: public -/
-structure Hasher (Self : Type _) where
-  hash256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
-
 /-- [jam_trie::SortedEntries]
-    Source: 'crates/jam-trie/src/lib.rs', lines 174:0-174:37
+    Source: 'crates/jam-trie/src/lib.rs', lines 171:0-171:37
     Visibility: public -/
 @[reducible]
 def SortedEntries :=
