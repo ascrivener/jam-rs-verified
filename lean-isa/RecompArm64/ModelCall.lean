@@ -106,22 +106,22 @@ theorem not_in {x b : BitVec 64} {n : Nat} (hb : b.toNat + n ≤ 2 ^ 64)
 structure Disj where
   m : L.memBase.toNat + 2 ^ 32 ≤ 2 ^ 64
   p : L.permBase.toNat + 2 ^ 20 ≤ 2 ^ 64
-  c : L.ctxBase.toNat + 160 ≤ 2 ^ 64
+  c : L.ctxBase.toNat + 176 ≤ 2 ^ 64
   d : L.djumpBase.toNat + 8 * L.djumpTable.length ≤ 2 ^ 64
   k : L.codeBase.toNat + L.code.length ≤ 2 ^ 64
   mp : L.memBase.toNat + 2 ^ 32 ≤ L.permBase.toNat ∨ L.permBase.toNat + 2 ^ 20 ≤ L.memBase.toNat
-  mc : L.memBase.toNat + 2 ^ 32 ≤ L.ctxBase.toNat ∨ L.ctxBase.toNat + 160 ≤ L.memBase.toNat
+  mc : L.memBase.toNat + 2 ^ 32 ≤ L.ctxBase.toNat ∨ L.ctxBase.toNat + 176 ≤ L.memBase.toNat
   md : L.memBase.toNat + 2 ^ 32 ≤ L.djumpBase.toNat ∨
     L.djumpBase.toNat + 8 * L.djumpTable.length ≤ L.memBase.toNat
-  pc : L.permBase.toNat + 2 ^ 20 ≤ L.ctxBase.toNat ∨ L.ctxBase.toNat + 160 ≤ L.permBase.toNat
+  pc : L.permBase.toNat + 2 ^ 20 ≤ L.ctxBase.toNat ∨ L.ctxBase.toNat + 176 ≤ L.permBase.toNat
   pd : L.permBase.toNat + 2 ^ 20 ≤ L.djumpBase.toNat ∨
     L.djumpBase.toNat + 8 * L.djumpTable.length ≤ L.permBase.toNat
-  cd : L.ctxBase.toNat + 160 ≤ L.djumpBase.toNat ∨
+  cd : L.ctxBase.toNat + 176 ≤ L.djumpBase.toNat ∨
     L.djumpBase.toNat + 8 * L.djumpTable.length ≤ L.ctxBase.toNat
 
 theorem disj_of (hd : LayoutDisjoint L) : Disj L := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hd
-  simp only [numPages, ctxWords, List.pairwise_cons, List.mem_cons, List.mem_singleton,
+  simp only [numPages, ctxBlockWords, List.pairwise_cons, List.mem_cons, List.mem_singleton,
     forall_eq_or_imp, forall_eq, List.not_mem_nil, List.Pairwise.nil, IsEmpty.forall_iff,
     implies_true, and_true] at h6
   obtain ⟨⟨a1, a2, a3, a4⟩, ⟨b1, b2, b3⟩, ⟨c1, c2⟩, d1⟩ := h6
@@ -160,7 +160,7 @@ theorem memOf_djump (D : Disj L) (mem : native_mem.NativeMem) (ctx : host_loop.C
   unfold memOf
   rw [if_neg (not_in D.m (by rw [hx]; have := D.md; omega)),
     if_neg (not_in D.p (by rw [hx]; have := D.pd; omega)),
-    if_neg (not_in (n := 8 * ctxWords) (by simp only [ctxWords]; exact D.c)
+    if_neg (not_in (n := 8 * ctxWords) (by simp only [ctxWords]; have := D.c; omega)
       (by rw [hx]; simp only [ctxWords]; have := D.cd; omega))]
   have ho := off_self L.djumpBase (j := 8 * k + j) (by have := D.d; omega)
   simp only [ho, show 8 * k + j < 8 * L.djumpTable.length by omega, if_true,
