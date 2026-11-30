@@ -1798,7 +1798,7 @@ theorem accDigestsFit_of (hA : Spec.AccTop.ReadyBound P A) (hR : Spec.AccTop.Rep
     (hp : P.maxPackageItems * P.coreCount * (P.epochLen + 1) < 2 ^ 32) : AccDigestsFit A R :=
   Nat.lt_of_le_of_lt (Spec.AccTop.digests_le_of_bounds P A R hA hR) hp
 
-/-- **`AccGasBound`** (provisional, pending Adam): the block's accumulation gas
+/-- **`AccGasBound`** (a per-block state assumption, Adam 2026-11-30): the block's accumulation gas
     $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ is below $2^{32}$. -/
 def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 32
 
@@ -2026,7 +2026,7 @@ theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI 
     (accStatsFit_of _ _ _ _ hN hTG)
 
 /-- **`accumulate_spec` with `AccStatsFit` discharged** from the digest bound `AccDigestsFit`, the
-    handler facts `PsiAGasOK` and `AccGasBound` (provisional). -/
+    handler facts `PsiAGasOK` and the per-block state assumption `AccGasBound`. -/
 theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)

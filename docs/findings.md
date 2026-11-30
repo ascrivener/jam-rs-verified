@@ -77,8 +77,9 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
 
   *Effect here:* the Rust `AccStat` holds `(u32, u32, u64)` (`crates/jam-accumulate/src/accumulation.rs`).
   `Refines.JamAccumulate.Stf.accumulate_spec` therefore assumes `AccStatsFit` (each entry of jam-lean's
-  $\mathbf{S}$ has $N, X < 2^{32}$ and $G < 2^{64}$). The provisional plan, pending Adam, is a per-block
-  state hypothesis `AccGasBound` ($\mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z < 2^{32}$), checked by
+  $\mathbf{S}$ has $N, X < 2^{32}$ and $G < 2^{64}$). Adam (2026-11-30) adopted a per-block state
+  assumption `AccGasBound`: the block's accumulation gas
+  $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ is below $2^{32}$, checked by
   `check_state_inv`. $N$ follows from a ready-queue invariant and a parameter condition (proved:
   `Stf.accDigestsFit_of`). For $X$ and $G$, note that $G(s) \le g$ does *not* hold. `transfer`
   charges $\Omega_T + l$ to the sender (575 plus the transfer's gas), and $\Delta_+$ hands $l$ to the
