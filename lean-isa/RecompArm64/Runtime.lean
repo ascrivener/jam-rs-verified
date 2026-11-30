@@ -33,7 +33,7 @@ theorem psi_h_native_arm64 {C H : Type} (callI : host_loop.Call C) (blob : Slice
       statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).status ∧
       r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-        (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+        (regsOf regs) μ f x).pc ∧
       r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).gas.toNat ∧
       r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
@@ -82,5 +82,14 @@ theorem invokeRefines_recomp_arm64 {R : Type} (rtI : psi_m.Runtime R)
     Refines.JamAccumulate.InvokeRefines (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem rtI)
       nativeRel :=
   invokeRefines_recomp target rtI hrt (compilerOK_arm64 h64) h64
+
+/-- **`invokeRefinesInv_recomp_arm64`**: on ARM64, the recompiler over a runtime meeting
+    `NativeRuntime′` (H6) meets the invariant `Invoke` contract on the native memory. Only other
+    hypothesis: `h64`. -/
+theorem invokeRefinesInv_recomp_arm64 {R : Type} (rtI : psi_m.Runtime R)
+    (hrt : NativeRuntime' target rtI) (h64 : 2 ^ 32 < Usize.max) :
+    Refines.JamAccumulate.InvokeRefinesInv
+      (invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem rtI) nativeRel :=
+  invokeRefinesInv_recomp target rtI hrt (compilerOK_arm64 h64) h64
 
 end Recomp.Arm64
