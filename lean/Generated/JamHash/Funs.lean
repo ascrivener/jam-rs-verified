@@ -924,4 +924,241 @@ def keccak.Keccak.Insts.Jam_hashKeccak256 : Keccak256 keccak.Keccak := {
   keccak256 := keccak.Keccak.Insts.Jam_hashKeccak256.keccak256
 }
 
+/-- [jam_hash::shake::RATE]
+    Source: 'crates/jam-hash/src/shake.rs', lines 8:0-8:24 -/
+@[global_simps, irreducible] def shake.RATE : Std.Usize := 168#usize
+
+/-- [jam_hash::shake::lane]:
+    Source: 'crates/jam-hash/src/shake.rs', lines 12:0-22:1 -/
+def shake.lane
+  (block : Array Std.U8 168#usize) (i : Std.Usize) : Result Std.U64 := do
+  let o ← 8#usize * i
+  let i1 ← o + 7#usize
+  let i2 ← Array.index_usize block i1
+  let w ← lift (UScalar.cast .U64 i2)
+  let i3 ← w <<< 8#i32
+  let i4 ← o + 6#usize
+  let i5 ← Array.index_usize block i4
+  let i6 ← lift (UScalar.cast .U64 i5)
+  let w1 ← lift (i3 ||| i6)
+  let i7 ← w1 <<< 8#i32
+  let i8 ← o + 5#usize
+  let i9 ← Array.index_usize block i8
+  let i10 ← lift (UScalar.cast .U64 i9)
+  let w2 ← lift (i7 ||| i10)
+  let i11 ← w2 <<< 8#i32
+  let i12 ← o + 4#usize
+  let i13 ← Array.index_usize block i12
+  let i14 ← lift (UScalar.cast .U64 i13)
+  let w3 ← lift (i11 ||| i14)
+  let i15 ← w3 <<< 8#i32
+  let i16 ← o + 3#usize
+  let i17 ← Array.index_usize block i16
+  let i18 ← lift (UScalar.cast .U64 i17)
+  let w4 ← lift (i15 ||| i18)
+  let i19 ← w4 <<< 8#i32
+  let i20 ← o + 2#usize
+  let i21 ← Array.index_usize block i20
+  let i22 ← lift (UScalar.cast .U64 i21)
+  let w5 ← lift (i19 ||| i22)
+  let i23 ← w5 <<< 8#i32
+  let i24 ← o + 1#usize
+  let i25 ← Array.index_usize block i24
+  let i26 ← lift (UScalar.cast .U64 i25)
+  let w6 ← lift (i23 ||| i26)
+  let i27 ← w6 <<< 8#i32
+  let i28 ← Array.index_usize block o
+  let i29 ← lift (UScalar.cast .U64 i28)
+  ok (i27 ||| i29)
+
+/-- [jam_hash::shake::absorb]: loop 0:
+    Source: 'crates/jam-hash/src/shake.rs', lines 27:4-30:5 -/
+@[rust_loop]
+def shake.absorb_loop
+  (a : Array Std.U64 25#usize) (block : Array Std.U8 168#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U64 25#usize)
+  := do
+  let i1 ← shake.RATE / 8#usize
+  if i < i1
+  then
+    let i2 ← shake.lane block i
+    let i3 ← Array.index_usize a i
+    let i4 ← lift (i3 ^^^ i2)
+    let a1 ← Array.update a i i4
+    let i5 ← i + 1#usize
+    shake.absorb_loop a1 block i5
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::shake::absorb]:
+    Source: 'crates/jam-hash/src/shake.rs', lines 25:0-32:1 -/
+def shake.absorb
+  (a : Array Std.U64 25#usize) (block : Array Std.U8 168#usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  let a1 ← shake.absorb_loop a block 0#usize
+  keccak.permute a1
+
+/-- [jam_hash::shake::full_block]: loop 0:
+    Source: 'crates/jam-hash/src/shake.rs', lines 38:4-41:5 -/
+@[rust_loop]
+def shake.full_block_loop
+  (msg : Slice Std.U8) (lo : Std.Usize) (b : Array Std.U8 168#usize)
+  (j : Std.Usize) :
+  Result (Array Std.U8 168#usize)
+  := do
+  if j < shake.RATE
+  then
+    let i ← lo + j
+    let i1 ← Slice.index_usize msg i
+    let a ← Array.update b j i1
+    let j1 ← j + 1#usize
+    shake.full_block_loop msg lo a j1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::shake::full_block]:
+    Source: 'crates/jam-hash/src/shake.rs', lines 35:0-43:1 -/
+def shake.full_block
+  (msg : Slice Std.U8) (lo : Std.Usize) : Result (Array Std.U8 168#usize) := do
+  let b := Array.repeat 168#usize 0#u8
+  shake.full_block_loop msg lo b 0#usize
+
+/-- [jam_hash::shake::last_block]: loop 0:
+    Source: 'crates/jam-hash/src/shake.rs', lines 51:4-54:5 -/
+@[rust_loop]
+def shake.last_block_loop
+  (msg : Slice Std.U8) (lo : Std.Usize) (b : Array Std.U8 168#usize)
+  (rest : Std.Usize) (j : Std.Usize) :
+  Result (Array Std.U8 168#usize)
+  := do
+  if j < rest
+  then
+    let i ← lo + j
+    let i1 ← Slice.index_usize msg i
+    let a ← Array.update b j i1
+    let j1 ← j + 1#usize
+    shake.last_block_loop msg lo a rest j1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::shake::last_block]:
+    Source: 'crates/jam-hash/src/shake.rs', lines 47:0-58:1 -/
+def shake.last_block
+  (msg : Slice Std.U8) (lo : Std.Usize) : Result (Array Std.U8 168#usize) := do
+  let b := Array.repeat 168#usize 0#u8
+  let i := Slice.len msg
+  let rest ← i - lo
+  let b1 ← shake.last_block_loop msg lo b rest 0#usize
+  let b2 ← Array.update b1 rest 31#u8
+  let i1 ← shake.RATE - 1#usize
+  let i2 ← Array.index_usize b2 i1
+  let i3 ← lift (i2 ||| 128#u8)
+  Array.update b2 i1 i3
+
+/-- [jam_hash::shake::shake128]: loop 0:
+    Source: 'crates/jam-hash/src/shake.rs', lines 65:4-69:5
+    Visibility: public -/
+@[rust_loop]
+def shake.shake128_loop0
+  (msg : Slice Std.U8) (a : Array Std.U64 25#usize) (full : Std.Usize)
+  (k : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if k < full
+  then
+    let i ← shake.RATE * k
+    let b ← shake.full_block msg i
+    let a1 ← shake.absorb a b
+    let k1 ← k + 1#usize
+    shake.shake128_loop0 msg a1 full k1
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::shake::shake128]: loop 2:
+    Source: 'crates/jam-hash/src/shake.rs', lines 78:8-83:9
+    Visibility: public -/
+@[rust_loop]
+def shake.shake128_loop1_loop0
+  (n : Std.Usize) (a : Array Std.U64 25#usize) (out : alloc.vec.Vec Std.U8)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < shake.RATE
+  then
+    let i := alloc.vec.Vec.len out
+    let out1 ←
+      if i < n
+      then
+        do
+        let i1 ← k / 8#usize
+        let i2 ← Array.index_usize a i1
+        let i3 ← k % 8#usize
+        let i4 ← 8#usize * i3
+        let i5 ← i2 >>> i4
+        let i6 ← lift (UScalar.cast .U8 i5)
+        alloc.vec.Vec.push out i6
+      else ok out
+    let k1 ← k + 1#usize
+    shake.shake128_loop1_loop0 n a out1 k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_hash::shake::shake128]: loop 1:
+    Source: 'crates/jam-hash/src/shake.rs', lines 76:4-88:5
+    Visibility: public -/
+@[rust_loop]
+def shake.shake128_loop1
+  (n : Std.Usize) (a : Array Std.U64 25#usize) (blocks : Std.Usize)
+  (out : alloc.vec.Vec Std.U8) (s : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if s < blocks
+  then
+    let out1 ← shake.shake128_loop1_loop0 n a out 0#usize
+    let i := alloc.vec.Vec.len out1
+    let a1 ← if i < n
+               then keccak.permute a
+               else ok a
+    let s1 ← s + 1#usize
+    shake.shake128_loop1 n a1 blocks out1 s1
+  else ok out
+partial_fixpoint
+
+/-- [jam_hash::shake::shake128]:
+    Source: 'crates/jam-hash/src/shake.rs', lines 61:0-90:1
+    Visibility: public -/
+def shake.shake128
+  (msg : Slice Std.U8) (n : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let a := Array.repeat 25#usize 0#u64
+  let i := Slice.len msg
+  let full ← i / shake.RATE
+  let a1 ← shake.shake128_loop0 msg a full 0#usize
+  let i1 ← shake.RATE * full
+  let b ← shake.last_block msg i1
+  let a2 ← shake.absorb a1 b
+  let i2 ← n % shake.RATE
+  let blocks ←
+    if i2 = 0#usize
+    then n / shake.RATE
+    else do
+         let i3 ← n / shake.RATE
+         i3 + 1#usize
+  shake.shake128_loop1 n a2 blocks (alloc.vec.Vec.new Std.U8) 0#usize
+
+/-- [jam_hash::shake::{impl jam_hash::Shake128 for jam_hash::shake::Shake}::shake128]:
+    Source: 'crates/jam-hash/src/shake.rs', lines 96:4-98:5
+    Visibility: public -/
+def shake.Shake.Insts.Jam_hashShake128.shake128
+  (m : Slice Std.U8) (n : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  shake.shake128 m n
+
+/-- Trait implementation: [jam_hash::shake::{impl jam_hash::Shake128 for jam_hash::shake::Shake}]
+    Source: 'crates/jam-hash/src/shake.rs', lines 95:0-99:1 -/
+@[reducible]
+def shake.Shake.Insts.Jam_hashShake128 : Shake128 shake.Shake := {
+  shake128 := shake.Shake.Insts.Jam_hashShake128.shake128
+}
+
 end jam_hash
