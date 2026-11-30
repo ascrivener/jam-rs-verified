@@ -16,3 +16,4 @@ pub mod invoke;
 pub mod outer;
 pub mod psi_a;
 pub mod delta;
+pub mod seq;
