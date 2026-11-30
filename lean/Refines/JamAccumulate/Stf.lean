@@ -1116,4 +1116,135 @@ theorem acc_stats_loop2_spec (u : Slice (U32 × U64)) (svcs : alloc.vec.Vec U32)
 termination_by u.length - l.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
 
+theorem acc_stats_cnt_dig_spec (sv : U32) (n : U64) (ds : alloc.vec.Vec jam_codec.WorkDigest) (b : Usize)
+    (hb : b.val ≤ ds.length) (hfit : n.val + (ds.length - b.val) < 2 ^ 64) :
+    stf.acc_stats_loop3_loop0_loop0 sv n ds b ⦃ r =>
+      r.val = n.val + ((ds.val.drop b.val).filter (fun d => d.service = sv)).length ⦄ := by
+  unfold stf.acc_stats_loop3_loop0_loop0
+  simp only []
+  split
+  · have hlt : b.val < ds.val.length := by scalar_tac
+    have hd : ds.val.drop b.val = ds.val[b.val] :: ds.val.drop (b.val + 1) := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hdd⟩
+    apply WP.spec_bind (Pₘ := fun n1 : U64 => n1.val = n.val + if d.service = sv then 1 else 0)
+    · split
+      · step as ⟨n1, hn1⟩; rename_i h; simp [h, hn1]
+      · rename_i h; simp [h]
+    intro n1 hn1
+    step as ⟨b1, hb1⟩
+    have hdec : ds.length - b1.val < ds.length - b.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_cnt_dig_spec sv n1 ds b1 (by scalar_tac) (by
+      rw [hn1, hb1]; split <;> scalar_tac))
+    intro r hr
+    rw [hr, hn1, hb1, hd, ← hdd, List.filter_cons]
+    split <;> simp_all <;> omega
+  · simp only [WP.spec_ok]
+    have : ds.val.length ≤ b.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by ds.length - b.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem acc_stats_cnt_rep_spec (acc : Slice jam_codec.WorkReport) (sv : U32) (n : U64) (a : Usize)
+    (ha : a.val ≤ acc.length) (hfit : n.val + digCount (acc.val.drop a.val) < 2 ^ 64) :
+    stf.acc_stats_loop3_loop0 acc sv n a ⦃ r =>
+      r.val = n.val + (((acc.val.drop a.val).flatMap (·.digests.val)).filter (fun d => d.service = sv)).length ⦄ := by
+  unfold stf.acc_stats_loop3_loop0
+  simp only []
+  split
+  · have hlt : a.val < acc.val.length := by scalar_tac
+    have hd : acc.val.drop a.val = acc.val[a.val] :: acc.val.drop (a.val + 1) := List.drop_eq_getElem_cons hlt
+    have hc : digCount (acc.val.drop a.val) = acc.val[a.val].digests.val.length +
+        digCount (acc.val.drop (a.val + 1)) := by
+      unfold digCount; rw [hd, List.map_cons, List.sum_cons]
+    step as ⟨w, hw⟩
+    step with acc_stats_cnt_dig_spec sv n w.digests 0#usize (by simp)
+      (by rw [hw]; simp [alloc.vec.Vec.length]; omega) as ⟨n1, hn1⟩
+    have hf1 := List.length_filter_le (fun d : jam_codec.WorkDigest => decide (d.service = sv)) w.digests.val
+    step as ⟨a1, ha1⟩
+    have hdec : acc.length - a1.val < acc.length - a.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_cnt_rep_spec acc sv n1 a1 (by scalar_tac) (by
+      rw [hn1, ha1]; simp only [List.drop_zero]; rw [hw] at hf1 ⊢; omega))
+    intro r hr
+    rw [hr, hn1, ha1, hd, ← hw]
+    simp only [List.drop_zero, List.flatMap_cons, List.filter_append, List.length_append]
+    omega
+  · simp only [WP.spec_ok]
+    have : acc.val.length ≤ a.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by acc.length - a.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem acc_stats_cnt_xfer_spec (t : Slice jam_work.DeferredTransfer) (sv : U32) (tt : U64) (c : Usize)
+    (hc : c.val ≤ t.length) (hfit : tt.val + (t.length - c.val) < 2 ^ 64) :
+    stf.acc_stats_loop3_loop1 t sv tt c ⦃ r =>
+      r.val = tt.val + ((t.val.drop c.val).filter (fun d => d.dest = sv)).length ⦄ := by
+  unfold stf.acc_stats_loop3_loop1
+  simp only []
+  split
+  · have hlt : c.val < t.val.length := by scalar_tac
+    have hd : t.val.drop c.val = t.val[c.val] :: t.val.drop (c.val + 1) := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hdd⟩
+    apply WP.spec_bind (Pₘ := fun n1 : U64 => n1.val = tt.val + if d.dest = sv then 1 else 0)
+    · split
+      · step as ⟨n1, hn1⟩; rename_i h; simp [h, hn1]
+      · rename_i h; simp [h]
+    intro n1 hn1
+    step as ⟨c1, hc1⟩
+    have hdec : t.length - c1.val < t.length - c.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_cnt_xfer_spec t sv n1 c1 (by scalar_tac) (by
+      rw [hn1, hc1]; split <;> scalar_tac))
+    intro r hr
+    rw [hr, hn1, hc1, hd, ← hdd, List.filter_cons]
+    split <;> simp_all <;> omega
+  · simp only [WP.spec_ok]
+    have : t.val.length ≤ c.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by t.length - c.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+/-- The gas of the uses of service `sv`. -/
+def gasOf (u : List (U32 × U64)) (sv : U32) : Nat := ((u.filter (fun p => p.1 = sv)).map (·.2.val)).sum
+
+theorem gasOf_le (u : List (U32 × U64)) (sv : U32) : gasOf u sv ≤ u.length * (2 ^ 64 - 1) := by
+  unfold gasOf
+  have hb : ∀ x ∈ (u.filter (fun p => p.1 = sv)).map (·.2.val), x ≤ 2 ^ 64 - 1 := by
+    intro x hx; obtain ⟨p, _, rfl⟩ := List.mem_map.mp hx
+    have := p.2.hmax; simp [UScalarTy.numBits] at this; omega
+  have := List.sum_le_length_nsmul _ _ hb
+  simp only [List.length_map, smul_eq_mul] at this
+  exact Nat.le_trans this (Nat.mul_le_mul_right _ (List.length_filter_le _ _))
+
+theorem acc_stats_gas_spec (u : Slice (U32 × U64)) (sv : U32) (gg : U128) (d : Usize)
+    (hd : d.val ≤ u.length) (hfit : gg.val + gasOf (u.val.drop d.val) sv < 2 ^ 128) :
+    stf.acc_stats_loop3_loop2 u sv gg d ⦃ r => r.val = gg.val + gasOf (u.val.drop d.val) sv ⦄ := by
+  unfold stf.acc_stats_loop3_loop2
+  simp only []
+  split
+  · have hlt : d.val < u.val.length := by scalar_tac
+    have hdr : u.val.drop d.val = u.val[d.val] :: u.val.drop (d.val + 1) := List.drop_eq_getElem_cons hlt
+    step as ⟨p1, p2, hp⟩
+    have hg : gasOf (u.val.drop d.val) sv = (if p1 = sv then p2.val else 0) + gasOf (u.val.drop (d.val + 1)) sv := by
+      unfold gasOf; rw [hdr, ← hp, List.filter_cons]
+      by_cases h : p1 = sv
+      · simp only [h, decide_true, ↓reduceIte, List.map_cons, List.sum_cons]
+      · simp only [h, decide_false, ↓reduceIte, Bool.false_eq_true, Nat.zero_add]
+    apply WP.spec_bind (Pₘ := fun g1 : U128 => g1.val = gg.val + if p1 = sv then p2.val else 0)
+    · split
+      · rename_i h
+        step as ⟨i3, hi3⟩
+        step as ⟨g1, hg1⟩
+        rw [hg1, hi3, Refines.JamReports.cast_u128_u64]
+      · rename_i h; simp [h]
+    intro g1 hg1
+    step as ⟨d1, hd1⟩
+    have hdec : u.length - d1.val < u.length - d.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_gas_spec u sv g1 d1 (by scalar_tac) (by rw [hg1, hd1]; omega))
+    intro r hr
+    rw [hr, hg1, hd1, hg]; omega
+  · simp only [WP.spec_ok]
+    have : u.val.length ≤ d.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this, gasOf]
+termination_by u.length - d.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
 end Refines.JamAccumulate.Stf
