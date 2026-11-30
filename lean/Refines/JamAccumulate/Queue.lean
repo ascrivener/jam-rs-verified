@@ -557,4 +557,86 @@ theorem clone_report_spec (r : jam_codec.WorkReport) (hr : ReportSorted r) :
   subst this
   rfl
 
+/-! ## The sets as jam-lean's `OctetSet`s -/
+
+theorem contains_map_hashList (l : List H32) (y : List UInt8) :
+    (l.map hashList).contains y = true ↔ ∃ h ∈ l, hashList h = y := by
+  simp [List.contains_iff_mem]
+
+theorem hashSet_contains (v : alloc.vec.Vec H32) (y : List UInt8) :
+    (hashSet v).contains y = true ↔ ∃ h ∈ v.val, hashList h = y := by
+  rw [hashSet, Std.ExtTreeSet.contains_ofList, contains_map_hashList]
+
+/-- Two sets are equal when they contain the same octet sequences. -/
+theorem octetSet_ext {s t : JAM.OctetSet} (h : ∀ y, s.contains y = true ↔ t.contains y = true) : s = t :=
+  Std.ExtTreeSet.ext_contains (fun y => Bool.eq_iff_iff.mpr (h y))
+
+/-- A hash is in the set iff it is in the vector. -/
+theorem hashSet_contains_hash (v : alloc.vec.Vec H32) (h : H32) :
+    (hashSet v).contains (hashList h) = true ↔ h ∈ v.val := by
+  rw [hashSet_contains]
+  constructor
+  · rintro ⟨h', hm, e⟩; rw [← hashList_injective e]; exact hm
+  · intro hm; exact ⟨h, hm, rfl⟩
+
+/-- `set_diff`'s vector is jam-lean's difference. -/
+theorem hashSet_filter_not_mem (a b : alloc.vec.Vec H32) (r : alloc.vec.Vec H32)
+    (hr : r.val = a.val.filter (fun y => decide (y ∉ b.val))) :
+    hashSet r = (hashSet a).diff (hashSet b) := by
+  rw [Std.ExtTreeSet.diff_eq]
+  apply octetSet_ext; intro y
+  rw [Std.ExtTreeSet.contains_diff, hashSet_contains, Bool.and_eq_true, Bool.not_eq_true',
+    hashSet_contains, hr]
+  constructor
+  · rintro ⟨h, hm, rfl⟩
+    rw [List.mem_filter] at hm
+    refine ⟨⟨h, hm.1, rfl⟩, ?_⟩
+    cases hc : (hashSet b).contains (hashList h)
+    · rfl
+    · exact absurd ((hashSet_contains_hash b h).mp hc) (by simpa using hm.2)
+  · rintro ⟨⟨h, hm, rfl⟩, hn⟩
+    refine ⟨h, List.mem_filter.mpr ⟨hm, ?_⟩, rfl⟩
+    simp only [decide_eq_true_eq]
+    intro hb; rw [(hashSet_contains_hash b h).mpr hb] at hn; cases hn
+
+/-- A vector with the old elements and a dictionary's keys is jam-lean's `insertMany` of the keys. -/
+theorem hashSet_insert_keys (a r : alloc.vec.Vec H32) (d : alloc.vec.Vec jam_codec.HashPair)
+    (hd : (d.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt))
+    (hr : ∀ y, y ∈ r.val ↔ y ∈ a.val ∨ y ∈ d.val.map (·.key)) :
+    hashSet r = (hashSet a).insertMany (hashDict d).keys := by
+  have hkeys : (hashDict d).keys = d.val.map (fun p => hashList p.key) := by
+    rw [← Std.ExtTreeMap.map_fst_toList_eq_keys, hashDict, Spec.toList_ofList_of_sorted_keys _ hd]
+    simp [hashPair]
+  apply octetSet_ext; intro y
+  rw [hkeys, Std.ExtTreeSet.contains_insertMany_list, Bool.or_eq_true, hashSet_contains,
+    hashSet_contains]
+  simp only [List.contains_iff_mem, List.mem_map]
+  constructor
+  · rintro ⟨h, hm, rfl⟩
+    rcases (hr h).mp hm with ha | hk
+    · exact Or.inl ⟨h, ha, rfl⟩
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hk
+      exact Or.inr ⟨p, hp, rfl⟩
+  · rintro (⟨h, ha, rfl⟩ | ⟨p, hp, rfl⟩)
+    · exact ⟨h, (hr h).mpr (Or.inl ha), rfl⟩
+    · exact ⟨p.key, (hr p.key).mpr (Or.inr (List.mem_map_of_mem hp)), rfl⟩
+
+/-- A report's package as jam-lean reads it. -/
+theorem pkg_workReport (w : jam_codec.WorkReport) :
+    (workReport w).pkg = hashList w.spec.package_hash := rfl
+
+/-- `pkgs`'s vector is jam-lean's `pkgs`. -/
+theorem hashSet_pkgs (r : List jam_codec.WorkReport) (v : alloc.vec.Vec H32)
+    (hv : ∀ y, y ∈ v.val ↔ y ∈ r.map (·.spec.package_hash)) :
+    hashSet v = JAM.pkgs (r.map workReport) := by
+  apply octetSet_ext; intro y
+  rw [hashSet_contains, JAM.pkgs, Std.ExtTreeSet.contains_ofList, List.map_map]
+  simp only [List.contains_iff_mem, List.mem_map, Function.comp_def, pkg_workReport]
+  constructor
+  · rintro ⟨h, hm, rfl⟩
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp ((hv h).mp hm)
+    exact ⟨w, hw, rfl⟩
+  · rintro ⟨w, hw, rfl⟩
+    exact ⟨w.spec.package_hash, (hv _).mpr (List.mem_map_of_mem hw), rfl⟩
+
 end Refines.JamAccumulate.Queue
