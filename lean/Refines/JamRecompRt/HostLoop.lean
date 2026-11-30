@@ -337,8 +337,9 @@ theorem entry_spec (pl : place.Placed) (m : jam_recomp_arm64.module.Module)
 
 /-! ## One native call -/
 
-/-- **One native call** returns Ψ's result for (ı, ϱ, ϱ̃, φ, μ): status, index (mod 2^64, the
-    context word), gas, charged flag and registers, with the memory representing Ψ's. -/
+/-- **One native call** returns Ψ's result for (ı, ϱ, ϱ̃, φ, μ): status, index (Ψ's ı is at
+    most 2^25, `Spec.Pvm.PsiH.psi_pc_le`, so the context word holds it exactly), gas, charged flag
+    and registers, with the memory representing Ψ's. -/
 theorem bang_of_some {l : List U64} {w : Nat} {x : U64} (h : l[w]? = some x) : l[w]! = x := by
   have hw : w < l.length := by
     by_contra hc; rw [List.getElem?_eq_none (by omega)] at h; cases h
@@ -361,7 +362,7 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb e
     (i gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize) (hμ : nativeRel mem μ) :
     host_loop.call_once CallI pl c ctx mem i gas ch regs ⦃ r =>
       statusOf r.1.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).status ∧
-      r.1.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).pc % 2 ^ 64 ∧
+      r.1.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).pc ∧
       r.1.2.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).gas.toNat ∧
       r.1.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).charged ∧
       regsOf r.2.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) μ).regs ∧
@@ -416,7 +417,8 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb e
     · exact h
     · exact absurd hexe (hfirst n h)
   subst hkn
-  generalize hR : PVM.psi p (↑i) (UInt64.ofNat ↑gas) ch (regsOf regs) μ = R at hex ⊢
+  have hpcb := Spec.Pvm.PsiH.psi_pc_le p (↑i) (UInt64.ofNat ↑gas) ch (regsOf regs) μ
+  generalize hR : PVM.psi p (↑i) (UInt64.ofNat ↑gas) ch (regsOf regs) μ = R at hex hpcb ⊢
   have hw : ∀ w, w < 20 → (ctx1.w.val[w]!).bv = T.isa.readWord (T.isa.run k s) (L.ctxWord w) :=
     fun w h => (hBk.2.2.2.2 w h).symm
   obtain ⟨-, -, e0, e1, e2, e3, e4, eφ, eM⟩ := hex
@@ -433,7 +435,7 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb e
   have h6 : i6.bv = R.gas.toBitVec := by rw [hi6, idx_bang, hw 3 (by decide), e3]
   have h7 : i7.bv = (if R.charged then 1 else 0) := by rw [hi7, idx_bang, hw 4 (by decide), e4]
   refine ⟨hst, ?_, ?_, ?_, ?_, nativeRel_of_exit T L hBk eM, hP1⟩
-  · show i5.bv.toNat = _; rw [h5, BitVec.toNat_ofNat]
+  · show i5.bv.toNat = _; rw [h5, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   · show i6.bv.toNat = _; rw [h6, UInt64.toNat_toBitVec]
   · cases hc : R.charged <;> simp only [hc, Bool.false_eq_true, if_false, if_true] at h7 <;>
       (have e := u64_of_bv h7; subst e; rfl)
@@ -475,7 +477,7 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
         statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
           (regsOf regs) μ f x).status ∧
         r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-          (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+          (regsOf regs) μ f x).pc ∧
         r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
           (regsOf regs) μ f x).gas.toNat ∧
         r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
@@ -533,7 +535,7 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
             rw [hR] at this; exact this
           have hsz := Spec.Pvm.PsiH.parse_code_le hparse
           have hlen : P.code.length = (programOf P).code.size := by simp
-          have hpcv : pc.val = R.pc := by rw [hpc]; exact Nat.mod_eq_of_lt (by omega)
+          have hpcv : pc.val = R.pc := hpc
           have hNb : 2 ^ 32 ≤ 2 ^ UScalarTy.Usize.numBits := by
             rcases System.Platform.numBits_eq with h' | h' <;> simp [UScalarTy.Usize_numBits_eq, h']
           step as ⟨i1, hi1⟩
@@ -599,7 +601,7 @@ theorem psi_h_native_spec_inv {C H : Type} (callI : host_loop.Call C)
       statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).status ∧
       r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-        (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+        (regsOf regs) μ f x).pc ∧
       r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).gas.toNat ∧
       r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
@@ -651,8 +653,8 @@ theorem psi_h_native_spec_inv {C H : Type} (callI : host_loop.Call C)
     native call meeting the trusted `NativeCallAt` (H6) from a runtime state in its invariant, any
     host-call handler refining a jam-lean handler `f` over the native memory (`HostRefinesWith`, H7)
     that never adds gas, and native memory representing μ: `psi_h_native` returns jam-lean's
-    Ψ*_H. Status, gas, charged flag, registers and handler context are equal. The index is equal
-    modulo 2^64: the context block holds it in one word. The native memory represents Ψ*_H's memory
+    Ψ*_H. Status, index, gas, charged flag, registers and handler context are equal (the index fits
+    the context block's word: Ψ*_H's ı is at most 2^25, `Spec.Pvm.PsiH.psiHStar_pc_le`). The native memory represents Ψ*_H's memory
     (`nativeRel`, GP's equality of RAM on 2^32). -/
 theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
     (m : jam_recomp_arm64.module.Module) (cb ex : U64) (pl : place.Placed)
@@ -669,7 +671,7 @@ theorem psi_h_native_spec {C H : Type} (callI : host_loop.Call C)
       statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).status ∧
       r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-        (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+        (regsOf regs) μ f x).pc ∧
       r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).gas.toNat ∧
       r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
