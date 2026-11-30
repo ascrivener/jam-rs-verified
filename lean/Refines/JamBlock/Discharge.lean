@@ -204,4 +204,54 @@ theorem preimageCap_of (hB : BlockAccOK P c chain σ B) :
 
 end
 
+/-! ## `import_block_with_spec` -/
+
+open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollections Refines.JamBlock.Import in
+/-- **Block import, from the chain invariant** (parametric crypto). `import_block_with_spec_run` with its
+    run-level hypotheses discharged from `StateInv` (ω, ξ, ρ, χ_Z, β_B, balances, deposits),
+    `ParamsOK`, J < 2^32, the per-block `BlockAccOK` and the trusted `AcctCap` row. -/
+theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
+    (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
+    (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (hHB : HashRefines hB.hash256)
+    (rp : jam_work.Params) (ring : R) (inv : I) (c : JAM.Crypto)
+    (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
+    (hanc : chain.ancestors = ancestors.val.map header)
+    (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
+    (hsort : BlockSorted b) (hs : StateInvR s) (hk : KnownFits s) (hcap : Bridge.StateCap s.disputes)
+    (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
+    (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
+    (hHS : HashRefines hS.hash256) (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hJ : (Work.paramsOf rp).maxReportDeps < 2 ^ 32)
+    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hI : StateInv (Work.paramsOf rp) (stateOf s))
+    (hBA : BlockAccOK (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
+    (hAC : AcctCap (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
+    -- still to be discharged (pending pieces)
+    (hκ : ∀ d saf', Spec.BlockImport.disputesStage (Work.paramsOf rp) c (stateOf s) (blockOf b) = .ok d →
+      Spec.BlockImport.safroleStage (Work.paramsOf rp) c (stateOf s) (blockOf b) d = .ok saf' →
+      saf'.active.length < 2 ^ 32)
+    (hSB : Spec.BlockStats.StatsBound (Work.paramsOf rp) (stateOf s))
+    (hCR : ∀ p, throughGuarantees (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      ∀ r ∈ JAM.coreStats (Work.paramsOf rp) ((blockOf b).extrinsic.guarantees.map (·.report)) p.avail
+        ((blockOf b).extrinsic.assurances.map (·.bitfield)), CFits r)
+    (hSvR : ∀ p res, throughGuarantees (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.accumulate (Work.paramsOf rp) (accPreOf (stateOf s) p) (blockOf b).header.slot
+        p.avail = .ok res →
+      ∀ (sv : Nat) r, (JAM.serviceStats ((blockOf b).extrinsic.guarantees.map (·.report))
+        ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) res.stats)[sv]? = some r →
+        SFits r) :
+    import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
+      Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ :=
+  Assembly.import_block_with_spec_run hB hS kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
+    hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall hκ
+    (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
+    (reportsBound_of_inv hI) (prepFits_of_inv hI hP hJ) (alwaysAcc_lt_of_inv hI)
+    (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hSB hCR hSvR
+
 end Refines.JamBlock.Discharge

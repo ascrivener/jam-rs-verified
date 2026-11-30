@@ -85,7 +85,7 @@ theorem prepCap_of_fits (pre : jam_accumulate.accumulation.AccState) (reports : 
 local notation "TG" => Spec.BlockImport.throughGuarantees
 
 set_option maxHeartbeats 1000000 in
-theorem plumbing_test {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
+theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (hHB : HashRefines hB.hash256)
