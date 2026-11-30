@@ -1,4 +1,4 @@
-# Handoff: block-import child (session_01FAPLsb97hZz9MEiMibsjTF), 2026-11-30 13:35 UTC
+# Handoff: block-import child (session_01FAPLsb97hZz9MEiMibsjTF), 2026-11-30 14:40 UTC
 
 Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF top level (#159), block
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
@@ -21,7 +21,9 @@ import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust 
     - `Spec.BlockBalance.importBlockWith_balEq` (audit m3 docstring done, 8a65b42);
     - `crates/jam-block/src/inv.rs` with `Refines.JamBlock.Inv.stats_bound_ok_spec`.
   - Its PR waits for #117, #129, #132 (#121, #136 merged).
-- **MERGE HOLD** is in effect (main red on "lean/Generated is up to date" after #121/#139). Wait for the parent's all-clear before any merge.
+- **Merge hold lifted** (parent, 14:07; main green on 674a1de). One merge at a time; read notifications just before; check main after; if red, HOLD and tell parent.
+- **New rule:** a PR editing any crate's .rs re-runs scripts/extract.sh against current main (merge main first) just before merging, and commits the Generated diff.
+- #156 and #157 are merged. #159 is being retargeted to main: main merged into claude/acc-stf, conflicts resolved (re-applied my 10-file diff onto main's versions), extraction rerun, build in progress.
 - **Merge rule** (Adam turned off "require up to date"): merge when green, read notifications first, check main's next CI after each merge, and stop and report if it is red.
 
 ## #159 content (accumulate STF)
@@ -50,7 +52,7 @@ import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust 
   - `import_block_with_spec`, taking StateInv as its only state hypothesis and concluding `StateInvR s′`;
   - the closed `import_block_spec`.
 
-## Assembly statement (one message to the parent + core child, before proof work)
+## Assembly statement: drafted in docs/assembly-statement-draft.md, sent to the parent + core child for review (open Q1–Q3)
 
 It must include:
 1. `import_block_with_spec` (parametric in crypto `c`), its only state hypothesis StateInv, plus per-block AccGasBound and BlockRoom (at the actual η′₀ and available reports) and `ParamsOK params`. `ParamsOK` collects I·C·(E+1) < 2^32, G_T < 2^32 and maxBlockTickets fitting u32, with witnesses for Params.full/tiny.
