@@ -11,4 +11,3 @@ theorem header_hash_eq (h : JAM.Header) :
     JAM.Header.hash h = (JAM.Blake2b.hash256 ⟨h.encode.toArray⟩).toList := rfl
 
 end Spec.BlockEncode
--- timing probe (reverted before merge)
