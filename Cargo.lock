@@ -130,6 +130,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-block"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+]
+
+[[package]]
 name = "jam-codec"
 version = "0.0.0"
 dependencies = [
