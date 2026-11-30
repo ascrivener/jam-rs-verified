@@ -1247,4 +1247,131 @@ theorem acc_stats_gas_spec (u : Slice (U32 × U64)) (sv : U32) (gg : U128) (d : 
 termination_by u.length - d.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
 
+/-- $N(s)$, $T(s)$, $G(s)$ on the Rust values. -/
+def cntN (acc : List jam_codec.WorkReport) (sv : U32) : Nat :=
+  ((acc.flatMap (·.digests.val)).filter (fun d => d.service = sv)).length
+def cntT (t : List jam_work.DeferredTransfer) (sv : U32) : Nat := (t.filter (fun d => d.dest = sv)).length
+
+/-- One service's statistics entry, or none if all zero. -/
+def entryFor (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer) (u : List (U32 × U64))
+    (sv : U32) : Option (Nat × JAM.AccStat) :=
+  if cntN acc sv = 0 ∧ cntT t sv = 0 ∧ gasOf u sv = 0 then none
+  else some (sv.val, (cntN acc sv, cntT t sv, gasOf u sv))
+
+/-- The counts fit `AccStat`'s widths for every service with a nonzero entry. -/
+def StatsFitR (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer) (u : List (U32 × U64))
+    (svcs : List U32) : Prop :=
+  ∀ sv ∈ svcs, entryFor acc t u sv ≠ none → cntN acc sv < 2 ^ 32 ∧ cntT t sv < 2 ^ 32 ∧ gasOf u sv < 2 ^ 64
+
+theorem acc_stats_loop3_spec (acc : Slice jam_codec.WorkReport) (t : Slice jam_work.DeferredTransfer)
+    (u : Slice (U32 × U64)) (svcs : alloc.vec.Vec U32) (out : alloc.vec.Vec (U32 × accumulation.AccStat))
+    (x : Usize) (hx : x.val ≤ svcs.length)
+    (hcap : digCount acc.val + t.length + u.length < 2 ^ 64)
+    (hfitS : StatsFitR acc.val t.val u.val svcs.val)
+    (hfit : out.length + (svcs.length - x.val) < Usize.max) :
+    stf.acc_stats_loop3 acc t u svcs out x ⦃ w =>
+      w.val.map Bridge.Acc.statEntryOf = out.val.map Bridge.Acc.statEntryOf ++
+        (svcs.val.drop x.val).filterMap (entryFor acc.val t.val u.val) ⦄ := by
+  unfold stf.acc_stats_loop3
+  simp only []
+  split
+  · have hlt : x.val < svcs.val.length := by scalar_tac
+    have hd : svcs.val.drop x.val = svcs.val[x.val] :: svcs.val.drop (x.val + 1) :=
+      List.drop_eq_getElem_cons hlt
+    step as ⟨sv, hsv⟩
+    have hsvm : sv ∈ svcs.val := hsv ▸ List.getElem_mem hlt
+    have hdc : (acc.val.flatMap (·.digests.val)).length = digCount acc.val := by
+      unfold digCount; rw [List.length_flatMap]
+    step with acc_stats_cnt_rep_spec acc sv 0#u64 0#usize (by simp) (by simp; unfold digCount at hcap ⊢; omega)
+      as ⟨n, hn⟩
+    step with acc_stats_cnt_xfer_spec t sv 0#u64 0#usize (by simp) (by simp; scalar_tac) as ⟨tt, htt⟩
+    have hgle := gasOf_le u.val sv
+    have hul : u.val.length < 2 ^ 64 := by scalar_tac
+    have hglt : gasOf u.val sv < 2 ^ 128 :=
+      calc gasOf u.val sv ≤ u.val.length * (2 ^ 64 - 1) := hgle
+        _ < 2 ^ 64 * 2 ^ 64 := Nat.mul_lt_mul_of_lt_of_le hul (by omega) (by omega)
+        _ = 2 ^ 128 := by rw [← Nat.pow_add]
+    have h0 : ((0#usize : Usize).val) = 0 := by simp
+    step with acc_stats_gas_spec u sv 0#u128 0#usize (by simp) (by
+      rw [show ((0#u128 : U128).val) = 0 from rfl, h0, List.drop_zero, Nat.zero_add]; exact hglt)
+      as ⟨gg, hgg⟩
+    simp only [List.drop_zero, show ((0#u64 : U64).val) = 0 from rfl, show ((0#u128 : U128).val) = 0 from rfl,
+      Nat.zero_add] at hn htt hgg
+    have hnv : n.val = cntN acc.val sv := hn
+    have httv : tt.val = cntT t.val sv := htt
+    have hggv : gg.val = gasOf u.val sv := hgg
+    -- the next `out`
+    have key : ∀ out1 : alloc.vec.Vec (U32 × accumulation.AccStat),
+        out1.val.map Bridge.Acc.statEntryOf = out.val.map Bridge.Acc.statEntryOf ++
+          (entryFor acc.val t.val u.val sv).toList →
+        out1.length ≤ out.length + 1 →
+        (do let x1 ← x + 1#usize; stf.acc_stats_loop3 acc t u svcs out1 x1) ⦃ w =>
+          w.val.map Bridge.Acc.statEntryOf = out.val.map Bridge.Acc.statEntryOf ++
+            (svcs.val.drop x.val).filterMap (entryFor acc.val t.val u.val) ⦄ := by
+      intro out1 h1 hl1
+      step as ⟨x1, hx1⟩
+      have hdec : svcs.length - x1.val < svcs.length - x.val := by scalar_tac
+      apply WP.spec_mono (acc_stats_loop3_spec acc t u svcs out1 x1 (by scalar_tac) hcap hfitS
+        (by scalar_tac))
+      intro w hw
+      rw [hw, h1, hx1, hd, ← hsv, List.filterMap_cons]
+      cases entryFor acc.val t.val u.val sv <;> simp
+    -- the push branch
+    have hpush : entryFor acc.val t.val u.val sv ≠ none →
+        (do
+          let out1 ← (do
+            let i1 ← lift (UScalar.cast .U32 n)
+            let i2 ← lift (UScalar.cast .U32 tt)
+            let i3 ← lift (UScalar.cast .U64 gg)
+            alloc.vec.Vec.push out (sv, ({ digests := i1, transfers := i2, gas := i3 } :
+              accumulation.AccStat)))
+          let x1 ← x + 1#usize
+          stf.acc_stats_loop3 acc t u svcs out1 x1) ⦃ w =>
+          w.val.map Bridge.Acc.statEntryOf = out.val.map Bridge.Acc.statEntryOf ++
+            (svcs.val.drop x.val).filterMap (entryFor acc.val t.val u.val) ⦄ := by
+      intro hne
+      obtain ⟨b1, b2, b3⟩ := hfitS sv hsvm hne
+      try simp only [bind_assoc]
+      step as ⟨i1, hi1⟩
+      step as ⟨i2, hi2⟩
+      step as ⟨i3, hi3⟩
+      step as ⟨out1, hout1⟩
+      apply key out1 _ (by simp [alloc.vec.Vec.length, hout1])
+      have hv1 : i1.val = cntN acc.val sv := by
+        rw [hi1, UScalar.cast_val_eq, hnv]; simp only [UScalarTy.numBits]; omega
+      have hv2 : i2.val = cntT t.val sv := by
+        rw [hi2, UScalar.cast_val_eq, httv]; simp only [UScalarTy.numBits]; omega
+      have hv3 : i3.val = gasOf u.val sv := by
+        rw [hi3, UScalar.cast_val_eq, hggv]; simp only [UScalarTy.numBits]; omega
+      rw [hout1, List.map_append]
+      unfold entryFor
+      rw [if_neg (fun h => hne (by unfold entryFor; rw [if_pos h]))]
+      simp [Bridge.Acc.statEntryOf, Bridge.Acc.accStatOf, hv1, hv2, hv3]
+    have hne : ¬ (cntN acc.val sv = 0 ∧ cntT t.val sv = 0 ∧ gasOf u.val sv = 0) →
+        entryFor acc.val t.val u.val sv ≠ none := by
+      intro h; unfold entryFor; rw [if_neg h]; simp
+    split
+    · rename_i h1
+      have h1' : cntN acc.val sv = 0 := by rw [← hnv]; scalar_tac
+      split
+      · rename_i h2
+        have h2' : cntT t.val sv = 0 := by rw [← httv]; scalar_tac
+        split
+        · rename_i h3
+          have h3' : gasOf u.val sv = 0 := by rw [← hggv]; scalar_tac
+          simp only [bind_ok]
+          apply key out _ (by omega)
+          unfold entryFor; rw [if_pos ⟨h1', h2', h3'⟩]; simp
+        · rename_i h3
+          exact hpush (hne (fun h => h3 (by have := h.2.2; rw [← hggv] at this; scalar_tac)))
+      · rename_i h2
+        exact hpush (hne (fun h => h2 (by have := h.2.1; rw [← httv] at this; scalar_tac)))
+    · rename_i h1
+      exact hpush (hne (fun h => h1 (by have := h.1; rw [← hnv] at this; scalar_tac)))
+  · simp only [WP.spec_ok]
+    have : svcs.val.length ≤ x.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by svcs.length - x.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
 end Refines.JamAccumulate.Stf
