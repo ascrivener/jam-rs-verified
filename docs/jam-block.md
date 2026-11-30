@@ -82,7 +82,9 @@ is the statistics stage's.
 
 `ParamsOK` (`Refines/JamBlock/Params.lean`) collects the parameter bounds the component theorems
 take, each conjunct naming its theorem: I·C·(E+1) < 2^32 and 0 < I (`accumulate_spec_cap`'s
-`hpar`), K < 2^32 (`RecBound.lt_u64`). `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` by
+`hpar`), K < 2^32 (`RecBound.lt_u64`), C·(G_R + W_M + W_X + T + W_I + I) < 2^64 (`serviceLim`,
+`serviceStats_fits`'s `hlim`), 3C < 2^32 (`validators`, so validator-set lengths fit a `u32`), and
+2 ≤ C (`cores`, without which 𝕍 is empty). `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` by
 `decide`. G_T < 2^32 is not a conjunct: no component theorem takes it, and the per-block
 `AccGasBound` implies it.
 

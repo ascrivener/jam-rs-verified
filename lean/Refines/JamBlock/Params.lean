@@ -22,9 +22,20 @@ structure ParamsOK (p : JAM.Params) : Prop where
   /-- $\mathsf{K} < 2^{32}$: a validator's ticket count stays below $2^{64}$ over an epoch
       (`Spec.BlockStats.RecBound.lt_u64`'s `hmt`, for the statistics fit). -/
   tickets : p.maxBlockTickets < 2 ^ 32
+  /-- $\mathsf{C} \cdot (\mathsf{G}_R + \mathsf{W}_M + \mathsf{W}_X + \mathsf{T} + \mathsf{W}_I + \mathsf{I}) < 2^{64}$:
+      a service's refinement counters in π′_S stay below $2^{64}$
+      (`Refines.JamStatistics.serviceStats_fits`'s `hlim`). -/
+  serviceLim : p.coreCount * (p.packageRefGas + p.maxPackageImports + p.maxPackageExports +
+    p.maxPackageXts + p.maxInputSize + p.maxPackageItems) < 2 ^ 64
+  /-- $3\mathsf{C} < 2^{32}$: |κ|, |λ|, |ι|, |γ_P| ∈ 𝕍 ⊆ [6, 3C] (the `StateInv` length invariant, GP
+      eq. valcount and Ω_D), so each validator set's length fits a `u32` (piece A's `hκ`). -/
+  validators : 3 * p.coreCount < 2 ^ 32
+  /-- $2 \le \mathsf{C}$: 𝕍 = {3c | c ∈ ℕ_{2…C+1}} (GP eq. valcount; jam-lean `validKeyCount`) is
+      empty for C ≤ 1, so no state meets `StateInv`'s validator-length invariant then. -/
+  cores : 2 ≤ p.coreCount
 
-theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide⟩
-theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide⟩
-theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide⟩
+theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
 
 end Refines.JamBlock
