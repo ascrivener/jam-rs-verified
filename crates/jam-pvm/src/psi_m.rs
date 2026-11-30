@@ -4,6 +4,7 @@
 
 use crate::blob::standard_init;
 use crate::exec::Status;
+use crate::mem::{read_n, Mem};
 use crate::memory::{Memory, PAGE_SIZE};
 use crate::psi_h::{psi_h, Host};
 
@@ -19,8 +20,10 @@ pub enum InvOutput {
 
 /// $\mathbb{N}_{a \dots+n} \subseteq \mathbb{V}_\mu$: every octet of the range is readable, checked page by page.
 ///
+/// Generic over [`Mem`], so the recompiler's native memory uses it too.
+///
 /// Refines `PVM.Memory.rangeReadable`.
-pub fn range_readable(mem: &Memory, a: u64, n: u64) -> bool {
+pub fn range_readable<M: Mem>(mem: &M, a: u64, n: u64) -> bool {
     if n == 0 {
         return true;
     }
@@ -46,11 +49,11 @@ pub fn range_readable(mem: &Memory, a: u64, n: u64) -> bool {
 ///
 /// Refines `PVM.psiM`.
 pub fn psi_m<H: Host<Memory>>(b: &[u8], i: usize, gas: u64, a: &[u8], host: &mut H) -> (u64, InvOutput) {
-    let (p, mut regs, mut mem) = match standard_init(b, a) {
+    let (p, mut regs, mut ram) = match standard_init(b, a) {
         Some(t) => t,
         None => return (0, InvOutput::Panic),
     };
-    let (s, _pc, g, _ch) = psi_h(&p, i, gas, &mut regs, &mut mem, host);
+    let (s, _pc, g, _ch) = psi_h(&p, i, gas, &mut regs, &mut ram, host);
     // u = ϱ − ϱ′. The `else` branch is dead when the handler never adds gas (`hf`), but keeps the
     // result equal to jam-lean's truncating `Nat` subtraction for any handler.
     let u = if gas >= g { gas - g } else { 0 };
@@ -58,9 +61,9 @@ pub fn psi_m<H: Host<Memory>>(b: &[u8], i: usize, gas: u64, a: &[u8], host: &mut
         Status::Oog => (u, InvOutput::Oog),
         Status::Halt => {
             let (ad, n) = (regs[7], regs[8]);
-            if range_readable(&mem, ad, n) {
+            if range_readable(&ram, ad, n) {
                 let mut out = Vec::new();
-                mem.read_n(ad as u32, n as usize, &mut out);
+                read_n(&ram, ad as u32, n as usize, &mut out);
                 (u, InvOutput::Ok(out))
             } else {
                 (u, InvOutput::Ok(Vec::new()))

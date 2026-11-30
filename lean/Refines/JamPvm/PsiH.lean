@@ -26,11 +26,12 @@ theorem uint64_eq_ofNat {u : UInt64} {g : U64} (h : g.val = u.toNat) : UInt64.of
   apply UInt64.toNat_inj.mp; rw [uint64_ofNat_toNat]; exact h
 
 theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
-    (hf : f.GasNonIncreasing) (hhost : HostRefines inst f) (p : Slice U8) (prog : program.Program)
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f) (p : Slice U8)
+    (prog : program.Program)
     (hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog)) (hvb : (programOf prog).vBlob = true)
     (h64 : 2 ^ 32 < Usize.max) :
     ∀ (n : Nat) (i : Usize) (gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize)
-      (mem : memory.Memory) (x : H), MemInv mem →
+      (mem : memory.Memory) (x : H), InvBelow Inv x gas.val → MemInv mem →
       PVM.runMeasure (byteArray p) i.val (UInt64.ofNat gas.val) ch < n →
       psi_h.psi_h_run inst prog i gas ch regs mem x ⦃ r =>
         statusOf r.1.1 = (psiHStarOf f p i gas ch regs mem x).status ∧
@@ -40,15 +41,18 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
         regsOf r.2.1 = (psiHStarOf f p i gas ch regs mem x).regs ∧
         memoryOf r.2.2.1 = (psiHStarOf f p i gas ch regs mem x).mem ∧
         r.2.2.2 = (psiHStarOf f p i gas ch regs mem x).ctx ∧
-        MemInv r.2.2.1 ⦄ := by
+        MemInv r.2.2.1 ∧ InvBelow Inv r.2.2.2 r.1.2.2.1.val ⦄ := by
   intro n
   induction n with
   | zero => intros; omega
   | succ n ih =>
-    intro i gas ch regs mem x hinv hm
+    intro i gas ch regs mem x hx hinv hm
     rw [psi_h.psi_h_run]
     simp only [psiHStarOf]
     rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
+    have hgle := Spec.Pvm.PsiH.psi_gas_le (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+      (memoryOf mem)
+    rw [uint64_ofNat_toNat] at hgle
     step with run_spec prog (byteArray p) hparse hvb h64 regs mem hinv i gas ch
     rename_i res
     obtain ⟨s, pc, g, ch'⟩ := res
@@ -62,7 +66,8 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
       have hht : (UInt64.ofNat h.val).toNat = h.val := uint64_ofNat_toNat h
       have hRg : R.gas = UInt64.ofNat g.val := (uint64_eq_ofNat regs1_post3).symm
       rw [hht, hRg, ← regs1_post5, ← regs1_post6]
-      step with hhost x h g regs1 mem1 regs1_post
+      have hxg : Inv x g.val := hx g.val (by rw [regs1_post3]; exact hgle)
+      step with hhost x h g regs1 mem1 hxg regs1_post
       generalize hY : f h.val (UInt64.ofNat g.val) (regsOf regs1) (memoryOf mem1) x = Y at *
       rename_i res2
       obtain ⟨hs, g2⟩ := res2
@@ -90,7 +95,7 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
           rw [hR] at this
           rw [i1_post, regs1_post2, hg2, regs1_post4]
           omega
-        have key := ih i1 g2 ch' regs2 mem2 host1 host1_post5 hmeas
+        have key := ih i1 g2 ch' regs2 mem2 host1 host1_post6 host1_post5 hmeas
         simp only [psiHStarOf] at key
         rw [i1_post, regs1_post2, hg2, regs1_post4, host1_post3, host1_post4, host1_post2] at key
         rw [regs1_post4, host1_post2]
@@ -100,17 +105,84 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
         rw [hYs]
         simp only [WP.spec_ok, statusOf, Spec.Pvm.PsiH.toStatus_panic]
         exact ⟨trivial, regs1_post2, host1_post1, regs1_post4, host1_post3, host1_post4, host1_post2,
-          host1_post5⟩
+          host1_post5, host1_post6⟩
       | Oog =>
         have hYs : Y.status = .oog := by rw [← host1_post]; rfl
         rw [hYs]
         simp only [WP.spec_ok, statusOf, Spec.Pvm.PsiH.toStatus_oog]
         exact ⟨trivial, regs1_post2, host1_post1, regs1_post4, host1_post3, host1_post4, host1_post2,
-          host1_post5⟩
+          host1_post5, host1_post6⟩
     | _ =>
       rw [← regs1_post1]
       simp only [statusOf, WP.spec_ok]
-      exact ⟨trivial, regs1_post2, regs1_post3, regs1_post4, regs1_post5, regs1_post6, trivial, regs1_post⟩
+      exact ⟨trivial, regs1_post2, regs1_post3, regs1_post4, regs1_post5, regs1_post6, trivial, regs1_post,
+        hx.mono (by rw [regs1_post3]; exact hgle)⟩
+
+/-- $\Psi_H^{\ast}$ under a handler invariant: as `psi_h_star_spec`, for a handler that refines `f`
+    on states satisfying `Inv` and keeps `Inv` (`HostRefinesInv`), from a state satisfying `Inv`.
+    The final handler state satisfies `Inv` at its remaining gas and below. -/
+theorem psi_h_star_spec_inv {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f)
+    (p : Slice U8) (i : Usize) (gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize)
+    (mem : memory.Memory) (x : H) (hx : InvBelow Inv x gas.val) (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
+    psi_h.psi_h_star inst p i gas ch regs mem x ⦃ r =>
+      statusOf r.1.1 = (psiHStarOf f p i gas ch regs mem x).status ∧
+      r.1.2.1.val = (psiHStarOf f p i gas ch regs mem x).pc ∧
+      r.1.2.2.1.val = (psiHStarOf f p i gas ch regs mem x).gas.toNat ∧
+      r.1.2.2.2 = (psiHStarOf f p i gas ch regs mem x).charged ∧
+      regsOf r.2.1 = (psiHStarOf f p i gas ch regs mem x).regs ∧
+      memoryOf r.2.2.1 = (psiHStarOf f p i gas ch regs mem x).mem ∧
+      r.2.2.2 = (psiHStarOf f p i gas ch regs mem x).ctx ∧
+      MemInv r.2.2.1 ∧ InvBelow Inv r.2.2.2 r.1.2.2.1.val ⦄ := by
+  -- Without a host call (the blob fails to parse or 𝔳_blob), Ψ_H is Ψ.
+  unfold psi_h.psi_h_star
+  step with Refines.JamPvmBlob.parse_spec p as ⟨o, ho⟩
+  have fallback : (∀ P, PVM.Blob.parse? (byteArray p) = some P → P.vBlob = false) →
+      (do let (t, regs1, mem1) ← exec.psi p i gas ch regs mem
+          ok (t, regs1, mem1, x)) ⦃ r =>
+        statusOf r.1.1 = (psiHStarOf f p i gas ch regs mem x).status ∧
+        r.1.2.1.val = (psiHStarOf f p i gas ch regs mem x).pc ∧
+        r.1.2.2.1.val = (psiHStarOf f p i gas ch regs mem x).gas.toNat ∧
+        r.1.2.2.2 = (psiHStarOf f p i gas ch regs mem x).charged ∧
+        regsOf r.2.1 = (psiHStarOf f p i gas ch regs mem x).regs ∧
+        memoryOf r.2.2.1 = (psiHStarOf f p i gas ch regs mem x).mem ∧
+        r.2.2.2 = (psiHStarOf f p i gas ch regs mem x).ctx ∧
+        MemInv r.2.2.1 ∧ InvBelow Inv r.2.2.2 r.1.2.2.1.val ⦄ := by
+    intro hno
+    simp only [psiHStarOf]
+    rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
+    have hgle := Spec.Pvm.PsiH.psi_gas_le (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+      (memoryOf mem)
+    rw [uint64_ofNat_toNat] at hgle
+    step with psi_spec p i gas ch regs mem h64 hinv
+    generalize hR : PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem) = R at *
+    cases hs : R.status with
+    | host h =>
+      exfalso
+      obtain ⟨P, hP, hv⟩ := Spec.Pvm.PsiH.psi_host_parse _ _ _ _ _ _ h (Nat.lt_succ_self _) (hR ▸ hs)
+      rw [hno P hP] at hv; cases hv
+    | _ =>
+      simp only [WP.spec_ok]
+      exact ⟨t_post1.trans hs, t_post2, t_post3, t_post4, t_post5, t_post6, trivial, t_post,
+        hx.mono (by rw [t_post3]; exact hgle)⟩
+  cases o with
+  | none =>
+    simp only []
+    exact fallback (fun P hP => by rw [← ho] at hP; cases hP)
+  | some b =>
+    dsimp only
+    step with as_program_spec as ⟨prog, h1, h2, h3⟩
+    have hP := programOf_as_program prog b h1 h2 h3
+    have hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog) := by
+      rw [← ho, hP]; rfl
+    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
+    split
+    · rename_i hvb1
+      exact psi_h_run_aux inst f hf Inv hhost p prog hparse (by rw [← hvb, hvb1]) h64 _ i gas ch regs mem x
+        hx hinv (Nat.lt_succ_self _)
+    · rename_i hvb1
+      exact fallback (fun P hP' => by
+        rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1)
 
 /-- $\Psi_H^{\ast}$ (GP v0.8.1 §A.6): for a Rust handler `inst` that refines a jam-lean handler `f`
     (`hhost`) which never returns more gas than it was given (`hf`), `psi_h_star` returns without
@@ -129,57 +201,33 @@ theorem psi_h_star_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.
       regsOf r.2.1 = (psiHStarOf f p i gas ch regs mem x).regs ∧
       memoryOf r.2.2.1 = (psiHStarOf f p i gas ch regs mem x).mem ∧
       r.2.2.2 = (psiHStarOf f p i gas ch regs mem x).ctx ∧
-      MemInv r.2.2.1 ⦄ := by
-  -- Without a host call (the blob fails to parse or 𝔳_blob), Ψ_H is Ψ.
-  unfold psi_h.psi_h_star
-  step with Refines.JamPvmBlob.parse_spec p as ⟨o, ho⟩
-  have fallback : (∀ P, PVM.Blob.parse? (byteArray p) = some P → P.vBlob = false) →
-      (do let (t, regs1, mem1) ← exec.psi p i gas ch regs mem
-          ok (t, regs1, mem1, x)) ⦃ r =>
-        statusOf r.1.1 = (psiHStarOf f p i gas ch regs mem x).status ∧
-        r.1.2.1.val = (psiHStarOf f p i gas ch regs mem x).pc ∧
-        r.1.2.2.1.val = (psiHStarOf f p i gas ch regs mem x).gas.toNat ∧
-        r.1.2.2.2 = (psiHStarOf f p i gas ch regs mem x).charged ∧
-        regsOf r.2.1 = (psiHStarOf f p i gas ch regs mem x).regs ∧
-        memoryOf r.2.2.1 = (psiHStarOf f p i gas ch regs mem x).mem ∧
-        r.2.2.2 = (psiHStarOf f p i gas ch regs mem x).ctx ∧
-        MemInv r.2.2.1 ⦄ := by
-    intro hno
-    simp only [psiHStarOf]
-    rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
-    step with psi_spec p i gas ch regs mem h64 hinv
-    generalize hR : PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem) = R at *
-    cases hs : R.status with
-    | host h =>
-      exfalso
-      obtain ⟨P, hP, hv⟩ := Spec.Pvm.PsiH.psi_host_parse _ _ _ _ _ _ h (Nat.lt_succ_self _) (hR ▸ hs)
-      rw [hno P hP] at hv; cases hv
-    | _ =>
-      simp only [WP.spec_ok]
-      exact ⟨t_post1.trans hs, t_post2, t_post3, t_post4, t_post5, t_post6, trivial, t_post⟩
-  cases o with
-  | none =>
-    simp only []
-    exact fallback (fun P hP => by rw [← ho] at hP; cases hP)
-  | some b =>
-    dsimp only
-    step with as_program_spec as ⟨prog, h1, h2, h3⟩
-    have hP := programOf_as_program prog b h1 h2 h3
-    have hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog) := by
-      rw [← ho, hP]; rfl
-    step with Refines.JamPvmBlob.v_blob_spec (programOf prog) prog.code prog.mask rfl rfl as ⟨vb, hvb⟩
-    split
-    · rename_i hvb1
-      exact psi_h_run_aux inst f hf hhost p prog hparse (by rw [← hvb, hvb1]) h64 _ i gas ch regs mem x
-        hinv (Nat.lt_succ_self _)
-    · rename_i hvb1
-      exact fallback (fun P hP' => by
-        rw [hparse] at hP'; cases hP'; rw [← hvb]; simpa using hvb1)
+      MemInv r.2.2.1 ⦄ :=
+  WP.spec_mono (psi_h_star_spec_inv inst f hf (fun _ _ => True) (hostRefinesInv_true hhost) p i gas ch
+    regs mem x (fun _ _ => trivial) h64 hinv) fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.1,
+      hr.2.2.2.2.2.1, hr.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2.1⟩
 
 /-- jam-lean's $\Psi_H$ on the images of the Rust arguments. -/
 abbrev psiHOf {H : Type} (f : PVM.HostFn H) (p : Slice U8) (i : Usize) (gas : U64)
     (regs : Std.Array U64 13#usize) (mem : memory.Memory) (x : H) : PVM.HostRunResult H :=
   PVM.psiH (byteArray p) i.val (UInt64.ofNat gas.val) (regsOf regs) (memoryOf mem) f x
+
+/-- $\Psi_H$ under a handler invariant (`psi_h_star_spec_inv` from ϱ̃ = ⊥). -/
+theorem psi_h_spec_inv {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f)
+    (p : Slice U8) (i : Usize) (gas : U64) (regs : Std.Array U64 13#usize)
+    (mem : memory.Memory) (x : H) (hx : InvBelow Inv x gas.val) (h64 : 2 ^ 32 < Usize.max) (hinv : MemInv mem) :
+    psi_h.psi_h inst p i gas regs mem x ⦃ r =>
+      statusOf r.1.1 = (psiHOf f p i gas regs mem x).status ∧
+      r.1.2.1.val = (psiHOf f p i gas regs mem x).pc ∧
+      r.1.2.2.1.val = (psiHOf f p i gas regs mem x).gas.toNat ∧
+      r.1.2.2.2 = (psiHOf f p i gas regs mem x).charged ∧
+      regsOf r.2.1 = (psiHOf f p i gas regs mem x).regs ∧
+      memoryOf r.2.2.1 = (psiHOf f p i gas regs mem x).mem ∧
+      r.2.2.2 = (psiHOf f p i gas regs mem x).ctx ∧
+      MemInv r.2.2.1 ∧ InvBelow Inv r.2.2.2 r.1.2.2.1.val ⦄ := by
+  unfold psi_h.psi_h
+  simp only [psiHOf, Spec.Pvm.PsiH.psiH_eq]
+  exact psi_h_star_spec_inv inst f hf Inv hhost p i gas false regs mem x hx h64 hinv
 
 /-- $\Psi_H$ (GP v0.8.1 §A.6): `psi_h` is jam-lean's `psiH`, under the hypotheses of
     `psi_h_star_spec`. -/

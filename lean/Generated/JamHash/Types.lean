@@ -27,13 +27,19 @@ namespace jam_hash
 def blake2b.Blake2b := Unit
 
 /-- Trait declaration: [jam_hash::Blake2b256]
-    Source: 'crates/jam-hash/src/lib.rs', lines 25:0-28:1
+    Source: 'crates/jam-hash/src/lib.rs', lines 27:0-30:1
     Visibility: public -/
 structure Blake2b256 (Self : Type _) where
   hash256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
 
+/-- [jam_hash::keccak::Keccak]
+    Source: 'crates/jam-hash/src/keccak.rs', lines 198:0-198:18
+    Visibility: public -/
+@[reducible]
+def keccak.Keccak := Unit
+
 /-- Trait declaration: [jam_hash::Keccak256]
-    Source: 'crates/jam-hash/src/lib.rs', lines 32:0-35:1
+    Source: 'crates/jam-hash/src/lib.rs', lines 35:0-38:1
     Visibility: public -/
 structure Keccak256 (Self : Type _) where
   keccak256 : Slice Std.U8 → Result (Array Std.U8 32#usize)

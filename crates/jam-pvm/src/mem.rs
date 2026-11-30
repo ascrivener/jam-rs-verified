@@ -7,7 +7,7 @@
 //! The generic helpers below are built from the trait's methods only, and proved once from
 //! `MemOK` in `lean/Refines/JamPvm/Mem.lean`.
 
-use crate::memory::{Memory, Perm};
+use crate::memory::{Memory, Perm, PAGE_SIZE};
 
 /// PVM RAM as a handler sees it.
 pub trait Mem {
@@ -59,6 +59,17 @@ pub fn write_n<M: Mem>(m: &mut M, a: u32, bs: &[u8]) {
     let mut k: usize = 0;
     while k < bs.len() {
         m.write(a.wrapping_add(k as u32), bs[k]);
+        k += 1;
+    }
+}
+
+/// Sets the access mode of the pages `first, …, first + count − 1` (`(first + count) · 𝖹_P ≤ 2^32`).
+///
+/// Refines `PVM.Memory.setPages`.
+pub fn set_pages<M: Mem>(m: &mut M, first: u32, count: u32, acc: Perm) {
+    let mut k: u32 = 0;
+    while k < count {
+        m.set_page((first + k) * PAGE_SIZE, acc);
         k += 1;
     }
 }
