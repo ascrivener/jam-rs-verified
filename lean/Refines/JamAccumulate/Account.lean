@@ -356,4 +356,204 @@ theorem host_supervisor_spec (gas : U64) (regs : Std.Array U64 13#usize) (μ : P
         simp only [ctxOf] at hr2 ⊢
         rw [hr2]
 
+/-- In an accounts map with ascending keys, the bridged lookup at an entry's id is that entry. -/
+theorem accounts_id_getElem?_iff (m : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (hm : MapInv u32Nat m) (k : Nat) (v : jam_account.ServiceAccount) :
+    (sortedMap u32Nat id m)[k]? = some v ↔ ∃ e ∈ m.val, e.key.val = k ∧ e.value = v := by
+  have hdist : (m.val.map (entry u32Nat id)).Pairwise (fun a b => ¬ compare a.1 b.1 = .eq) := by
+    unfold MapInv Spec.Collections.Asc at hm
+    rw [List.pairwise_map] at hm ⊢
+    exact hm.imp (fun h => by simp only [entry] at *; rw [h]; simp)
+  constructor
+  · intro h
+    by_cases hk : ((m.val.map (entry u32Nat id)).map Prod.fst).contains k = true
+    · have hex : ∃ e ∈ m.val, u32Nat e.key = k := by
+        simp only [List.map_map, List.contains_eq_any_beq, List.any_eq_true, List.mem_map,
+          Function.comp_apply, beq_iff_eq] at hk
+        obtain ⟨a, ⟨e, he, hpe⟩, hak⟩ := hk
+        exact ⟨e, he, by simp only [entry] at hpe; omega⟩
+      obtain ⟨e, he, hek⟩ := hex
+      subst hek
+      have := Std.ExtTreeMap.getElem?_ofList_of_mem (cmp := compare) (k := u32Nat e.key) (k' := u32Nat e.key)
+        (Nat.compare_eq_eq.mpr rfl) hdist (List.mem_map.mpr ⟨e, he, rfl⟩)
+      simp only [sortedMap] at h
+      rw [this] at h
+      exact ⟨e, he, rfl, by simpa [entry] using h⟩
+    · simp only [Bool.not_eq_true] at hk
+      simp only [sortedMap] at h
+      rw [Std.ExtTreeMap.getElem?_ofList_of_contains_eq_false hk] at h
+      simp at h
+  · rintro ⟨e, he, rfl, rfl⟩
+    exact Std.ExtTreeMap.getElem?_ofList_of_mem (Nat.compare_eq_eq.mpr rfl) hdist (List.mem_map.mpr ⟨e, he, rfl⟩)
+
+/-- After `remove`, every account left was an account before. -/
+theorem accounts_remove_sub (m r : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (hm : MapInv u32Nat m) (hr : MapInv u32Nat r) (k : Nat)
+    (h : sortedMap u32Nat id r = (sortedMap u32Nat id m).erase k) :
+    ∀ e ∈ r.val, ∃ e' ∈ m.val, e'.value = e.value := by
+  intro e he
+  have h1 := (accounts_id_getElem?_iff r hr e.key.val e.value).mpr ⟨e, he, rfl, rfl⟩
+  rw [h, Std.ExtTreeMap.getElem?_erase] at h1
+  split at h1
+  · simp at h1
+  · obtain ⟨e', he', _, hv⟩ := (accounts_id_getElem?_iff m hm _ _).mp h1
+    exact ⟨e', he', hv⟩
+
+theorem eject_refused_spec (x : ctx.Implications) (d created items slot : U32) (hx : ImplInv x) :
+    host.accumulate.eject_refused x d created items slot ⦃ b =>
+      b = decide (d.val = x.id.val ∨ x.id.val ≠ JAM.effectiveSupervisor (accountsOf x.state.accounts) d.val ∨
+        created.val = slot.val ∨ items.val ≠ 0) ⦄ := by
+  unfold host.accumulate.eject_refused
+  split
+  · rename_i h; simp [h]
+  · rename_i h
+    have h' : d.val ≠ x.id.val := fun e => h (UScalar.eq_of_val_eq e)
+    step with Refines.JamAccount.effective_supervisor_spec x.state.accounts d hx.1.1.1 as ⟨es, hes⟩
+    rw [← hes]
+    split
+    · rename_i hne
+      have : x.id.val ≠ es.val := fun e => (by simpa using hne : x.id ≠ es) (UScalar.eq_of_val_eq e)
+      simp [this]
+    · rename_i heq
+      have hxe : x.id.val = es.val := by simp at heq; rw [heq]
+      split
+      · rename_i hc; simp [hc]
+      · rename_i hc
+        have : created.val ≠ slot.val := fun e => hc (UScalar.eq_of_val_eq e)
+        have hi : (items != 0#u32) = decide (items.val ≠ 0) := by
+          by_cases hz : items.val = 0
+          · have : items = 0#u32 := UScalar.eq_of_val_eq (by simpa using hz)
+            simp [this]
+          · have : items ≠ 0#u32 := fun e => hz (by rw [e]; rfl)
+            simp [this, hz]
+        rw [hi]
+        simp only [WP.spec_ok]
+        congr 1
+        apply propext
+        constructor
+        · intro hz; exact Or.inr (Or.inr (Or.inr hz))
+        · rintro (h1 | h2 | h3 | h4)
+          · exact absurd h1 h'
+          · exact absurd hxe h2
+          · exact absurd h3 this
+          · exact h4
+
+/-- After `insert k v`, every account was an account before, or is `v`. -/
+theorem accounts_insert_sub (m r : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (hm : MapInv u32Nat m) (hr : MapInv u32Nat r) (k : Nat) (v : jam_account.ServiceAccount)
+    (h : sortedMap u32Nat id r = (sortedMap u32Nat id m).insert k v) :
+    ∀ e ∈ r.val, (∃ e' ∈ m.val, e'.value = e.value) ∨ e.value = v := by
+  intro e he
+  have h1 := (accounts_id_getElem?_iff r hr e.key.val e.value).mpr ⟨e, he, rfl, rfl⟩
+  rw [h, Std.ExtTreeMap.getElem?_insert] at h1
+  split at h1
+  · right; simp at h1; exact h1.symm
+  · left
+    obtain ⟨e', he', _, hv⟩ := (accounts_id_getElem?_iff m hm _ _).mp h1
+    exact ⟨e', he', hv⟩
+
+theorem sat_add_val (a b : U64) (h : a.val + b.val < 2 ^ 64) :
+    (core.num.U64.saturating_add a b).val = a.val + b.val := by
+  simp only [core.num.U64.saturating_add, UScalar.saturating_add]
+  show (BitVec.ofNat 64 (min (UScalar.max .U64) (a.val + b.val))).toNat = _
+  simp only [BitVec.toNat_ofNat, UScalar.max, UScalarTy.numBits]
+  rw [Nat.min_eq_right (by omega)]
+  exact Nat.mod_eq_of_lt h
+
+theorem cloneTotal_account : CloneTotal jam_account.ServiceAccount.Insts.CoreCloneClone :=
+  fun a => by rw [Refines.JamAccumulate.cloneId_account a]; simp
+
+/-- `eject`'s checks and update on $x$. -/
+theorem eject_checked_spec (x : ctx.Implications) (d slot : U32) (hx : ImplInv x) (hs : SelfInv x)
+    (hbal : Spec.Acc.BalanceBound (implicationsOf x).state.accounts) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.eject_checked x d slot ⦃ r =>
+      r.1.val = (Spec.Acc.ejectStep (implicationsOf x) d.val slot.val).1 ∧
+      implicationsOf r.2 = (Spec.Acc.ejectStep (implicationsOf x) d.val slot.val).2 ∧
+      ImplInv r.2 ⦄ := by
+  unfold host.accumulate.eject_checked Spec.Acc.ejectStep
+  step with accounts_get_spec x d hx as ⟨od, hod⟩
+  rw [← hod]
+  cases od with
+  | none => step*; simp_all
+  | some da =>
+    simp only [Option.map_some]
+    step with eject_refused_spec x d da.created da.items slot hx as ⟨b, hb⟩
+    have hacc : (implicationsOf x).state.accounts = accountsOf x.state.accounts := rfl
+    have hid : (implicationsOf x).id = x.id.val := rfl
+    have hcond : (d.val = (implicationsOf x).id ∨
+        (implicationsOf x).id ≠ JAM.effectiveSupervisor (implicationsOf x).state.accounts d.val ∨
+        (accountOf da).created = slot.val ∨ (accountOf da).items ≠ 0) ↔ b = true := by
+      rw [hb, hacc, hid]; simp [accountOf]
+    split
+    · rename_i hbt
+      rw [if_pos (hcond.mpr hbt)]
+      step*
+    · rename_i hbf
+      have hbf' : b = false := by simpa using hbf
+      rw [if_neg (fun h => by rw [hcond.mp h] at hbf'; simp at hbf')]
+      unfold SelfInv at hs
+      obtain ⟨S, hS⟩ := Option.isSome_iff_exists.mp hs
+      step with WP.spec_and (accounts_get_spec x x.id hx) (sortedMap_get_mem_u32 x.state.accounts x.id hx.1.1.1)
+        as ⟨om, hom, hmem⟩
+      cases om with
+      | none => rw [hS] at hom; simp at hom
+      | some a =>
+        simp only [Option.map_some, Option.some.injEq] at hom
+        dsimp only
+        have hcl : jam_account.ServiceAccount.Insts.CoreCloneClone.clone a = ok a :=
+          Refines.JamAccumulate.cloneId_account a
+        step with (show jam_account.ServiceAccount.Insts.CoreCloneClone.clone a ⦃ r => r = a ⦄ from by
+          rw [hcl]; simp) as ⟨me, hme⟩
+        subst hme
+        have hne : d.val ≠ x.id.val := by
+          intro h; apply hbf; rw [← hcond]; exact Or.inl (by rw [hid]; exact h)
+        have hdget : (implicationsOf x).state.accounts.get? d.val = some (accountOf da) := by
+          rw [← hod]; rfl
+        have hle := Spec.Acc.eject_credit_le (implicationsOf x) d.val S (accountOf da)
+          (by rw [hid]; exact hne) (by rw [hid]; exact hS) hdget
+        unfold Spec.Acc.BalanceBound at hbal
+        have hSa : S = accountOf me := by rw [hS] at hom; simpa using hom.symm
+        rw [hSa] at hle
+        simp only [accountOf] at hle
+        have hs1 := sat_add_val me.balance da.balance (by omega)
+        have hs2 := sat_add_val (core.num.U64.saturating_add me.balance da.balance) da.supervisor_balance
+          (by rw [hs1]; omega)
+        simp only [lift]
+        generalize hi1 : core.num.U64.saturating_add (core.num.U64.saturating_add me.balance da.balance)
+          da.supervisor_balance = i1
+        have hi1v : i1.val = me.balance.val + da.balance.val + da.supervisor_balance.val := by
+          rw [← hi1, hs2, hs1]
+        step with WP.spec_and
+          (sortedMap_remove_spec _ u32Nat accountOf u32_keyRefines _ cloneTotal_account x.state.accounts d hx.1.1.1)
+          (sortedMap_remove_spec _ u32Nat id u32_keyRefines _ cloneTotal_account x.state.accounts d hx.1.1.1)
+          as ⟨rb, sm, _, hsm, hsmi, _, hsm', _⟩
+        have hsub := accounts_remove_sub x.state.accounts sm hx.1.1.1 hsmi _ hsm'
+        have hcap : sm.val.length < Usize.max := Nat.lt_of_le_of_lt (sortedMap_u32_length sm hsmi) h64
+        rw [hi1]
+        step with WP.spec_and
+          (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines sm x.id { me with balance := i1 } hsmi hcap)
+          (sortedMap_insert_spec _ u32Nat id u32_keyRefines sm x.id { me with balance := i1 } hsmi hcap)
+          as ⟨sm1, hsm1, hsm1i, hsm1', _⟩
+        have hsub1 := accounts_insert_sub sm sm1 hsmi hsm1i _ _ hsm1'
+        step with sortedSet_insert_spec _ u32Nat u32_keyRefines x.modified d hx.2.2 (modified_cap x hx h64)
+          as ⟨ss, hss, hssi⟩
+        step with sortedSet_insert_spec _ u32Nat u32_keyRefines ss x.id hssi
+          (Nat.lt_of_le_of_lt (sortedSet_u32_length ss hssi) h64) as ⟨ss1, hss1, hss1i⟩
+        have hA : AcctInv me := by
+          obtain ⟨e, he, hev⟩ := hmem me rfl
+          exact hev ▸ hx.1.1.2 e he
+        refine ⟨by simp [Spec.Acc.OK_eq, host.general.OK], ?_, ?_⟩
+        · have hself : (implicationsOf x).self = accountOf me := by
+            rw [Spec.Acc.self_eq, Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hid, hS, hSa]
+            rfl
+          simp only [hself]
+          simp only [implicationsOf, partialStateOf, accountsOf, hsm1, hsm, hss1, hss]
+          simp [accountOf, hi1v, u32Nat]
+        · refine ⟨⟨⟨hsm1i, ?_⟩, hx.1.2⟩, hx.2.1, hss1i⟩
+          intro e he
+          rcases hsub1 e he with ⟨e', he', hv⟩ | hv
+          · obtain ⟨e'', he'', hv'⟩ := hsub e' he'
+            rw [← hv, ← hv']; exact hx.1.1.2 e'' he''
+          · rw [hv]; exact hA
+
 end Refines.JamAccumulate

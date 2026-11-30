@@ -1,4 +1,5 @@
 import Spec.JamAccumulate.Privileged
+import Spec.JamAccumulate.Balance
 
 /-! # Characterisations of jam-lean's account host functions (GP v0.8.1 Appendix B)
 
@@ -172,5 +173,52 @@ theorem new_eq (env : AccEnv) (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx)
         simp only [r7, updX]
         repeat' split
         all_goals first | rfl | simp_all
+
+/-- `eject` moves balance and creates none: with $x_s$ an account, the total is unchanged. -/
+theorem ejectStep_total (X : Implications) (D slot : Nat) (s : ServiceAccount)
+    (hs : X.state.accounts.get? X.id = some s) :
+    total (ejectStep X D slot).2.state.accounts = total X.state.accounts := by
+  unfold ejectStep
+  cases hd : X.state.accounts.get? D with
+  | none => rfl
+  | some da =>
+    dsimp only
+    split
+    · rfl
+    · rename_i hok
+      have hne : D ≠ X.id := fun h => hok (Or.inl h)
+      have hself : X.self = s := by
+        rw [self_eq, Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hs]; rfl
+      have he : (X.state.accounts.erase D).get? X.id = some s := by
+        rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_erase]
+        have : compare D X.id ≠ .eq := fun h => hne (Nat.compare_eq_eq.mp h)
+        simp only [this, ↓reduceIte, ← Std.ExtTreeMap.get?_eq_getElem?, hs]
+      have h1 := total_insert (X.state.accounts.erase D) X.id
+        { X.self with balance := X.self.balance + da.balance + da.supervisorBalance }
+      have h2 := total_erase X.state.accounts D
+      rw [he] at h1; rw [hd] at h2
+      simp only [weight, hself] at h1 h2 ⊢
+      omega
+
+/-- `eject`'s credit fits: $x_s$'s and $d$'s weights are at most the total. -/
+theorem eject_credit_le (X : Implications) (D : Nat) (s da : ServiceAccount) (hne : D ≠ X.id)
+    (hs : X.state.accounts.get? X.id = some s) (hd : X.state.accounts.get? D = some da) :
+    s.balance + da.balance + da.supervisorBalance ≤ total X.state.accounts := by
+  have := weight_two_le_total _ _ _ _ _ (Ne.symm hne) hs hd
+  simp only [weight] at this; omega
+
+/-- `eject` keeps $x$'s id, and $x_s$ stays an account. -/
+theorem ejectStep_self (X : Implications) (D slot : Nat) (h : (X.state.accounts.get? X.id).isSome) :
+    (ejectStep X D slot).2.id = X.id ∧
+      ((ejectStep X D slot).2.state.accounts.get? (ejectStep X D slot).2.id).isSome := by
+  unfold ejectStep
+  cases X.state.accounts.get? D with
+  | none => exact ⟨rfl, h⟩
+  | some da =>
+    dsimp only
+    split
+    · exact ⟨rfl, h⟩
+    · refine ⟨rfl, ?_⟩
+      simp [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
 
 end Spec.Acc
