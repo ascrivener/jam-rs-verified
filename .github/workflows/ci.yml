@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 # A newer push to a PR branch cancels that PR's superseded run; runs on main are never cancelled
-# (each main push is its own group).
+# (each push to main is its own group).
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
