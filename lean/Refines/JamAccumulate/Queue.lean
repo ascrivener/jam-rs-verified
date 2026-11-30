@@ -835,4 +835,82 @@ theorem ready_spec (r : Slice accumulation.ReadyEntry) (hr : ∀ e ∈ r.val, Re
   rintro v ⟨h1, h2, h3⟩
   exact ⟨by simpa using h1, h2 (by simp), by simpa using h3⟩
 
+theorem ready_order_loop_spec (out rest : alloc.vec.Vec jam_codec.WorkReport) (i : Usize)
+    (hi : i.val ≤ rest.length) (hrest : ∀ w ∈ rest.val, ReportSorted w)
+    (hfit : out.length + (rest.length - i.val) ≤ Usize.max) :
+    queue.ready_order_loop out rest i ⦃ v => v.val = out.val ++ rest.val.drop i.val ⦄ := by
+  unfold queue.ready_order_loop
+  simp only []
+  split
+  · step as ⟨wr, hwr⟩
+    have hlt : i.val < rest.val.length := by scalar_tac
+    step with clone_report_spec wr (hrest wr (by rw [hwr]; exact List.getElem_mem hlt)) as ⟨wr1, hwr1⟩
+    subst hwr1
+    step with alloc.vec.Vec.push_spec out wr1 (by scalar_tac) as ⟨out1, hout1⟩
+    step as ⟨i2, hi2⟩
+    apply WP.spec_mono (ready_order_loop_spec out1 rest i2 (by scalar_tac) hrest
+      (by simp [alloc.vec.Vec.length, hout1] at hfit ⊢; scalar_tac))
+    intro v hv
+    rw [hv, hout1, hi2, List.drop_eq_getElem_cons hlt, ← hwr]; simp
+  · simp only [WP.spec_ok]
+    have : rest.val.length ≤ i.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by rest.length - i.val
+decreasing_by scalar_decr_tac
+
+open Bridge.Acc in
+/-- $Q(\mathbf{r})$: `ready_order` is jam-lean's `readyOrder`, no longer than the queue. -/
+theorem ready_order_spec : ∀ (n : Nat) (r : Slice accumulation.ReadyEntry), r.length < n →
+    (∀ e ∈ r.val, ReadyInv e) → r.length < Usize.max →
+    queue.ready_order r ⦃ v => v.val.map workReport = JAM.readyOrder (r.val.map readyEntryOf) ∧
+      (∀ w ∈ v.val, ReportSorted w) ∧ v.length ≤ r.length ⦄ := by
+  intro n
+  induction n with
+  | zero => intro r h; omega
+  | succ n ih =>
+    intro r hn hr hfit
+    unfold queue.ready_order
+    rw [Spec.Acc.readyOrder_eq]
+    step with ready_spec r hr as ⟨g, hg1, hg2, hg3⟩
+    step as ⟨b, hb⟩
+    split
+    · rename_i hbt
+      have hg0 : g.val = [] := by
+        have := hb ▸ hbt; simpa [alloc.vec.Vec.length] using this
+      rw [← hg1, hg0]
+      simp
+    · rename_i hbf
+      have hgne : g.val ≠ [] := by
+        intro h0; apply hbf; rw [hb]; simp [alloc.vec.Vec.length, h0]
+      step with pkgs_spec (alloc.vec.Vec.deref g) (by simp [alloc.vec.Vec.deref, Slice.length]; scalar_tac)
+        as ⟨p, hp1, hp2⟩
+      step with edit_queue_spec r p hr as ⟨q, hq1, hq2⟩
+      have hP : hashSet p = JAM.pkgs (g.val.map workReport) :=
+        hashSet_pkgs g.val p (fun y => by simpa [alloc.vec.Vec.deref] using hp2 y)
+      have hlen := Spec.Acc.editQueue_ready_length (r.val.map readyEntryOf)
+      rw [← hg1, ← hP, ← hq1] at hlen
+      simp only [List.length_map] at hlen
+      step with ih (alloc.vec.Vec.deref q)
+        (by simp [alloc.vec.Vec.deref, Slice.length]; have := List.length_pos_of_ne_nil hgne; scalar_tac)
+        (by simpa [alloc.vec.Vec.deref] using hq2)
+        (by simp [alloc.vec.Vec.deref, Slice.length]; scalar_tac) as ⟨rest, hr1, hr2, hr3⟩
+      step with ready_order_loop_spec g rest 0#usize (by simp) hr2
+        (by simp [alloc.vec.Vec.length, alloc.vec.Vec.deref, Slice.length] at hr3 ⊢; scalar_tac) as ⟨v, hv⟩
+      have hgmap : g.val.map workReport ≠ [] := by simpa using hgne
+      refine ⟨?_, ?_, ?_⟩
+      · rw [hv]; simp only [List.drop_zero, List.map_append]
+        rw [← hg1]
+        cases hgm : g.val.map workReport with
+        | nil => exact absurd hgm hgmap
+        | cons w ws =>
+          simp only []
+          rw [← hgm, hr1, ← hP, ← hq1]
+          simp [alloc.vec.Vec.deref]
+      · intro w hw
+        rw [hv] at hw
+        rcases List.mem_append.mp hw with h | h
+        · exact hg2 w h
+        · exact hr2 w (by simpa using h)
+      · simp [alloc.vec.Vec.length, alloc.vec.Vec.deref, Slice.length, hv] at hr3 ⊢; scalar_tac
+
 end Refines.JamAccumulate.Queue

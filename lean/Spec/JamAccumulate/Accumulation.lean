@@ -54,4 +54,37 @@ theorem accSeq_zero (params : Params) (entropy : List UInt8) (slot : Nat) (g : I
     (t : List DeferredTransfer) (r : List WorkReport) (e : PartialState) (f : Std.ExtTreeMap Nat Nat) :
     accSeq params entropy slot 0 g t r e f = .error .fuelExhausted := rfl
 
+/-- The ready reports are as many as the entries with no dependencies. -/
+theorem ready_length (r : List ReadyEntry) : (ready r).length = r.countP (fun e => e.2.isEmpty) := by
+  induction r with
+  | nil => rfl
+  | cons e r ih =>
+    obtain ⟨w, d⟩ := e
+    have hc : ready ((w, d) :: r) = (if d.isEmpty then [w] else []) ++ ready r := by
+      unfold ready; rw [List.filterMap_cons]
+      by_cases h : d.isEmpty = true <;> simp only [h, if_true, if_false, Bool.false_eq_true] <;> rfl
+    rw [hc, List.length_append, ih, List.countP_cons]
+    by_cases h : d.isEmpty = true
+    · simp only [h, if_true, List.length_singleton]; omega
+    · simp only [h, Bool.false_eq_true, if_false, List.length_nil]; omega
+
+/-- One round of $Q$ removes at least its ready entries: the edited queue and the ready reports
+    together are no longer than the queue. -/
+theorem editQueue_ready_length (r : List ReadyEntry) :
+    (editQueue r (pkgs (ready r))).length + (ready r).length ≤ r.length := by
+  rw [editQueue_eq, List.length_map, ← List.countP_eq_length_filter, ready_length,
+    List.length_eq_countP_add_countP (fun e : ReadyEntry => e.2.isEmpty) (l := r), Nat.add_comm]
+  apply Nat.add_le_add_left
+  apply List.countP_mono_left
+  rintro ⟨w, d⟩ he hc
+  cases hd : d.isEmpty
+  · simp
+  · exfalso
+    have hw : w ∈ ready r := by
+      unfold ready; rw [List.mem_filterMap]; exact ⟨(w, d), he, by simp [hd]⟩
+    have : (pkgs (ready r)).contains w.pkg = true := by
+      unfold pkgs; rw [Std.ExtTreeSet.contains_ofList]
+      exact List.elem_iff.mpr (List.mem_map_of_mem hw)
+    simp [this] at hc
+
 end Spec.Acc
