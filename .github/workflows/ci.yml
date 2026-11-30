@@ -23,6 +23,19 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y llvm
       - run: cargo test --workspace --locked
 
+  native-arm64:
+    # The trusted crate (crates/jam-recomp-native) run for real on ARM64: the recompiler on the
+    # mmap'd-code runtime against the proved interpreter over a generated corpus of standard
+    # programs (status, pc, gas, registers, memory), plus trap, out-of-gas and reinstall cases.
+    name: native recompiler vs interpreter (arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trusted crate tests on ARM64
+        env:
+          NATIVE_CORPUS: "2000"
+        run: cargo test --locked -p jam-recomp-native
+
   extract:
     name: lean/Generated is up to date
     runs-on: ubuntu-latest

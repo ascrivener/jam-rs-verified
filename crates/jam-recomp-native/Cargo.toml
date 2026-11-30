@@ -19,3 +19,4 @@ proved_in = ["lean-isa/BinarySpike/Trampoline.lean", "lean-isa/BinarySpike/ExecB
 
 [dev-dependencies]
 jam-pvm = { path = "../jam-pvm" }
+jam-recomp-arm64 = { path = "../jam-recomp-arm64" }
