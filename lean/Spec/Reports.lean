@@ -564,4 +564,90 @@ theorem guarantees_ok_shape (params : Params) (crypto : Crypto) (i : ReportsInpu
   · rename_i rep hrep
     exact firstPass_ok_shape _ _ _ _ _ _ _ _ hrep
 
+/-! ## The work-package limits of an accepted block (STF audit M2) -/
+
+/-- The bounds `checkReportLoad` enforces on one report (GP v0.8.1 eq. `reportrefineload`). -/
+def LoadOK (params : Params) (r : WorkReport) : Prop :=
+  (r.digests.map (·.gasUsed)).sum ≤ params.packageRefGas ∧
+  (r.digests.map (·.importCount)).sum ≤ params.maxPackageImports ∧
+  (r.digests.map (·.exportCount)).sum ≤ params.maxPackageExports ∧
+  (r.digests.map (·.extrinsicCount)).sum ≤ params.maxPackageXts ∧
+  (r.digests.map fun d => d.extrinsicSize + d.importCount * Constants.Csegmentfootprint).sum ≤
+    params.maxInputSize ∧
+  r.spec.bundleLength ≤ Constants.Cmaxbundlesize
+
+theorem checkReportLoad_ok (params : Params) (r : WorkReport) (h : checkReportLoad params r = .ok ()) :
+    LoadOK params r := by
+  rw [checkReportLoad_eq] at h
+  dsimp only at h
+  unfold LoadOK
+  by_cases h1 : (r.digests.map (·.gasUsed)).sum ≤ params.packageRefGas
+  · simp only [h1, not_true_eq_false, ↓reduceIte] at h
+    by_cases h2 : (r.digests.map (·.importCount)).sum ≤ params.maxPackageImports
+    · simp only [h2, not_true_eq_false, ↓reduceIte] at h
+      by_cases h3 : r.spec.segmentCount = (r.digests.map (·.exportCount)).sum
+      · simp only [h3, not_true_eq_false, ↓reduceIte] at h
+        by_cases h4 : (r.digests.map (·.exportCount)).sum ≤ params.maxPackageExports
+        · simp only [h4, not_true_eq_false, ↓reduceIte] at h
+          by_cases h5 : (r.digests.map (·.extrinsicCount)).sum ≤ params.maxPackageXts
+          · simp only [h5, not_true_eq_false, ↓reduceIte] at h
+            by_cases h6 : (r.digests.map (fun d => d.extrinsicSize + d.importCount *
+                Constants.Csegmentfootprint)).sum ≤ params.maxInputSize
+            · simp only [h6, not_true_eq_false, ↓reduceIte] at h
+              by_cases h7 : r.spec.bundleLength ≤ Constants.Cmaxbundlesize
+              · exact ⟨h1, h2, h4, h5, h6, h7⟩
+              · simp only [h7, not_false_eq_true, ↓reduceIte] at h; cases h
+            · simp only [h6, not_false_eq_true, ↓reduceIte] at h; cases h
+          · simp only [h5, not_false_eq_true, ↓reduceIte] at h; cases h
+        · simp only [h4, not_false_eq_true, ↓reduceIte] at h; cases h
+      · simp only [h3, not_false_eq_true, ↓reduceIte] at h; cases h
+    · simp only [h2, not_false_eq_true, ↓reduceIte] at h; cases h
+  · simp only [h1, not_false_eq_true, ↓reduceIte] at h; cases h
+
+theorem guaranteeStep_ok_load (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep rep' : OctetSet) (g : Guarantee)
+    (h : guaranteeStep params crypto i δ ρ rep g = .ok rep') : LoadOK params g.report := by
+  rw [guaranteeStep_eq] at h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h
+  · cases h
+  · rename_i hl; exact checkReportLoad_ok _ _ hl
+
+theorem firstPass_ok_load (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep rep' : OctetSet) (xs : List Guarantee)
+    (h : firstPass params crypto i δ ρ rep xs = .ok rep') : ∀ g ∈ xs, LoadOK params g.report := by
+  induction xs generalizing rep with
+  | nil => simp
+  | cons g gs ih =>
+    simp only [firstPass] at h
+    split at h
+    · cases h
+    · rename_i r hr
+      intro g' hg'
+      rcases List.mem_cons.mp hg' with rfl | hg'
+      · exact guaranteeStep_ok_load _ _ _ _ _ _ _ _ hr
+      · exact ih r h g' hg'
+
+/-- **An accepted guarantees extrinsic respects the work-package limits**: on success, the
+    guarantees are strictly ascending by core (so each core has at most one incoming report), and
+    every report satisfies `LoadOK` (the sums `checkReportLoad` bounds). -/
+theorem guarantees_ok_load (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (xs : List Guarantee) (o : ReportsOutput)
+    (h : guarantees params crypto i δ ρ xs = .ok o) :
+    orderedUniqByNat (·.report.core) xs = true ∧ ∀ g ∈ xs, LoadOK params g.report := by
+  rw [guarantees_eq] at h
+  split at h; · cases h
+  rename_i h0
+  refine ⟨by simpa using h0, ?_⟩
+  split at h
+  · cases h
+  · rename_i rep hrep
+    exact firstPass_ok_load _ _ _ _ _ _ _ _ hrep
+
 end Spec.Reports
