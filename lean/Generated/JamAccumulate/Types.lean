@@ -27,6 +27,13 @@ set_option maxRecDepth 2048
 
 namespace jam_accumulate
 
+/-- [core::marker::PhantomData]
+    Source: '/rustc/library/core/src/marker.rs', lines 812:0-812:39
+    Name pattern: [core::marker::PhantomData]
+    Visibility: public -/
+@[reducible, rust_type "core::marker::PhantomData"]
+def core.marker.PhantomData (T : Type _) := Unit
+
 /-- [jam_accumulate::accumulation::ReadyEntry]
     Source: 'crates/jam-accumulate/src/accumulation.rs', lines 11:0-14:1
     Visibility: public -/
@@ -106,6 +113,24 @@ structure ctx.Implications where
 structure ctx.AccCtx where
   x : ctx.Implications
   y : ctx.Implications
+
+/-- [jam_accumulate::handler::AccEnv]
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 21:0-27:1
+    Visibility: public -/
+structure handler.AccEnv where
+  params : jam_work.Params
+  slot : Std.U32
+  entropy : Array Std.U8 32#usize
+  inputs : alloc.vec.Vec jam_work.AccumulateInput
+  code : alloc.vec.Vec Std.U8
+
+/-- [jam_accumulate::handler::AccHandler]
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 30:0-34:1
+    Visibility: public -/
+structure handler.AccHandler (Hs : Type _) where
+  env : handler.AccEnv
+  ctx : ctx.AccCtx
+  hasher : core.marker.PhantomData Hs
 
 /-- Trait declaration: [jam_accumulate::invoke::Invoke]
     Source: 'crates/jam-accumulate/src/invoke.rs', lines 17:0-19:1

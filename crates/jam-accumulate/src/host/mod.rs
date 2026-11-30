@@ -9,3 +9,7 @@ mod tests;
 mod acc_tests;
 #[cfg(test)]
 mod priv_tests;
+#[cfg(test)]
+mod acct_tests;
+#[cfg(test)]
+mod rest_tests;

@@ -184,6 +184,112 @@ above). The capacity bounds the reads need come from the gas charge and `h64`.
 - Each case rebuilds memory pages in the generated Lean, and `designate`'s keys are at least 2016
   octets. So CI runs 125 cases (the nightly full run 1250). The keys are zero except 4 octets each,
   and are placed in a quarter of `designate`'s cases.
+
+## The account functions `new`, `upgrade`, `supervisor`, `eject` (PR5)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean | Theorem (`lean/Refines/JamAccumulate/Account.lean`) |
+|---|---|---|
+| `host_upgrade` | `AccHost.upgrade` ($\Omega_U$) | `host_upgrade_spec`; with the invariants `host_upgrade_keeps` |
+| `host_supervisor` | `AccHost.supervisor` ($\Omega_V$) | `host_supervisor_spec`; `host_supervisor_keeps` |
+| `host_new` | `AccHost.new` ($\Omega_N$) | `host_new_spec` (witness `host_new_model`, any environment `host_new_env`); `host_new_keeps` |
+| `host_eject` | `AccHost.eject` ($\Omega_J$) | `host_eject_spec` (assumes and returns `SelfInv`, `BalanceBound`) |
+| `check_id`, `new_pay`, `new_ids`, `new_refused`, `eject_refused` | `checkId`, `new`'s and `eject`'s checks | `check_id_loop_spec`, `new_pay_spec`, `new_ids_spec`, `new_refused_spec`, `eject_refused_spec` |
+
+The Spec restatements are in `lean/Spec/JamAccumulate/Account.lean` (`upgradeStep`, `supervisorStep`,
+`newStep`, `ejectStep`).
+
+**`BalanceBound`** (`lean/Spec/JamAccumulate/Balance.lean`, Adam's D2) is the total of every
+account's balance and supervisor balance below $2^{64}$. `total_insert`, `total_erase` and
+`weight_two_le_total` relate the total to map updates. On jam-lean's side:
+- `ejectStep_total`: `eject` keeps the total;
+- `upgradeStep_inv`, `supervisorStep_inv`: the total is unchanged;
+- `newStep_inv`: the total does not increase. It falls only in the unreachable case `findings.md` F7.
+
+The `*_keeps` theorems (and `host_eject_spec`) return `BalanceBound` of the result. The conservation
+theorem after Ψ_A will compose them.
+
+**`SelfInv`** ($x_s$ is an account; `Bridge.Acc.SelfInv`) is a type invariant of the context. Ψ_A
+establishes it: `psiARun` runs the code only when $s$ is an account. Every host function preserves
+it. Only `eject` assumes it. jam-lean's fallback account for an absent $x_s$ has an empty code hash,
+which a 32-octet array cannot represent. With `SelfInv`, `eject` never reaches that fallback.
+
+**Capacity.** No capacity hypothesis is needed. A strictly ascending map or set keyed by `u32` has
+at most $2^{32}$ entries (`sortedMap_u32_length`, `sortedSet_u32_length`), which is below
+`usize::MAX` under `h64`.
+
+**`new`** reproduces jam-lean step by step:
+- the account is built with `request_set`, so `host_new_spec` takes `HashRefines` (witness `host_new_model`);
+- the payer's test is in `u128`;
+- `check_id` runs `|d| + 1` steps, as jam-lean's fuel does;
+- the new account is inserted before the payer's debited account, as jam-lean does (F7).
+
+**Not proved here:**
+- `transfer`, `query`, `solicit`, `forget` and `provide`;
+- the combined handler and Ψ_A, which will establish `SelfInv` and discharge `BalanceBound`.
+
+**Difftest** (`acc_acct`, 250 cases in CI): `new`, `upgrade`, `supervisor` and `eject` run on up to
+four accounts. The accumulating service is often the others' supervisor, some accounts have no
+items, and the payer, the registrar's chosen id and the next free id vary. Each case compares the
+exit reason, gas, registers, every account's fields, the next free id and the modified services.
+
+## `transfer`, `query`, `solicit`, `forget`, `provide` (PR6)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean | Theorem |
+|---|---|---|
+| `host_transfer` | `AccHost.transfer` ($\Omega_T$) | `host_transfer_spec` (witness `host_transfer_model`); `host_transfer_keeps` (`Transfer.lean`) |
+| `host_query` | `AccHost.query` ($\Omega_Q$) | `host_query_spec` (witness `host_query_model`); `host_query_keeps` (`Requests.lean`) |
+| `host_solicit` | `AccHost.solicit` ($\Omega_S$) | `host_solicit_spec` (witness `host_solicit_model`); `host_solicit_keeps` (`Requests.lean`) |
+| `host_forget` | `AccHost.forget` ($\Omega_F$) | `host_forget_spec` (witness `host_forget_model`); `host_forget_keeps` (`Requests.lean`) |
+| `host_provide` | `AccHost.provide` ($\Omega_{\text{♈}}$) | `host_provide_spec` (witness `host_provide_model`); `host_provide_keeps` (`Provide.lean`) |
+| `transfer_check`, `transfer_cash`, `transfer_commit`, `debit`, `credit` | `transferCode`, its CASH test, $\mathbf{d}'$ | `transfer_check_spec`, `transfer_cash_spec`, `transfer_commit_spec`, `debit_spec`, `credit_spec` |
+| `prov_lt`, `prov_find`, sorted insert | jam-lean's order on $\mathbb{N}_S \times \mathbb{B}$, `insert` | `prov_lt_spec`, `prov_find_spec`, `prov_insert` |
+
+The Spec restatements are in `lean/Spec/JamAccumulate/Rest.lean`:
+- `transfer_eq` and `transferCode_eq` give the checks in order, with CASH read on the source's balances (`debitOk`, `srcAfter`);
+- `queryRegs`, `solicitStep`, `forgetStep`, `provideStep` and their `_eq` lemmas;
+- `transferAccts_total`: a committed transfer keeps the total for $o = 0$, and lowers it by the amount (now in the deferred transfer) otherwise;
+- `transfer_keeps`, and in `RestInv.lean` / `ProvideInv.lean` the other `_keeps` facts.
+
+**Hypotheses:**
+- **`transfer`** takes `hbal : BalanceBound`, and returns it. The credit is a saturating `u64` add, where jam-lean adds in `Nat`. Under `hbal` it never saturates: with $s \neq d$ the source covers the amount, so $d$'s balance plus the amount is at most the two weights together (`weight_two_le_total`). The two therefore agree exactly. The debit is checked (CASH) before it is made.
+- **`query`** takes `hself : SelfInv c.x`. jam-lean reads $\varphi_7 = 2^{64} - 1$ as `x.self`, falling back to its default account. The Rust reads $\mathbf{d}[x_s]$, which is the same thing under `SelfInv`; this is the same fix as `eject`.
+- **`solicit`** takes `hcap : XCap c.x`. A new request inserts a storage key, and `SortedMap::insert` needs the dictionary below `usize::MAX`. This is the physical-capacity hypothesis `write` already has. `forget` needs none: it only writes keys that are present (`request_set_present_spec`).
+- **`transfer`** takes `hxf` (the deferred-transfer vector below `usize::MAX`), and **`provide`** takes `hpv` (the provisions likewise). These will be discharged by a gas-indexed handler invariant in Ψ_A. Each push costs at least 575 or 3980 gas, and Ψ_A starts with empty vectors.
+- `HashRefines` is needed by query, solicit, forget and provide. `henv` names the environment's slot, memo size and expunge period.
+
+**Not proved here:** the combined handler and Ψ_A, which will establish `SelfInv` and discharge `hxf`/`hpv`, nor the conservation theorem that discharges `BalanceBound`.
+
+**Difftest** (`acc_rest`, 250 cases in CI and 1250 at full scale) covers the following on two to four accounts:
+- **Setup.** Accounts carry request histories of every length, sometimes with the preimage. The call often targets an account holding the request for the hash or blob in memory.
+- **Transfers.** Immediate transfers ($o = 0$, including $s = d$) and deferred ones with an 8-octet memo, in modes 0–4. Outcomes reached: WHO, HUH ($p_s$, $p_d$), LOW, CASH, OK, panic and out of gas.
+- **Requests.** Query reads histories of length 0–3. Solicit runs new requests and re-solicits of $[p, q]$, with HUH and FULL. Forget runs every history shape around $t - \mathsf{D}$, including the preimage drop.
+- **Provide.** OK into existing provisions (order kept), HUH (already provided, or request not $[]$) and WHO.
+
+Each case compares the exit reason, gas, registers, and for every account its balance, supervisor balance, items, octets, entry count and preimage count. It also compares the modified services, the deferred transfers and the provisions.
+
+## The host-call handler $F$ (`AccHandler`)
+
+| Rust (`crates/jam-accumulate/src/handler.rs`) | jam-lean | Theorem |
+|---|---|---|
+| `AccEnv` | `AccEnv` | bridge `Bridge.Acc.envOf` (field by field, `envOf_injective`); `EnvInv` |
+| `dispatch` | `AccHost.dispatch` | `Refines.JamAccumulate.dispatch_spec` (every host-call id, under `DPre`) |
+| `impl Host<M> for AccHandler<Hs>` | `accHostFn env` | `acc_handler_refines` (`HostRefinesWithInv … (HInv env) (accHandlerFn env)`), `acc_handler_step`, `accHandlerFn_gasNonIncreasing`, witness `acc_handler_model` |
+
+`dispatch` mirrors `AccHost.dispatch` case by case; lookup, read and info read $x_s$ as
+$\mathbf{d}[x_s]$, present by `SelfInv`. `accHandlerFn env` is jam-lean's `accHostFn env` on Rust handler
+states: its next state is the unique one with the same environment whose context bridges to jam-lean's
+(unique by `ctxOf_injective` under `CtxInv`; chosen with `Classical.choose`). Its existence is shown by
+running the Rust handler on `ghostMem`, a memory instance on jam-lean's own memory with relation `=`,
+used only as that witness.
+
+**`HInv env h g`** (downward-closed in `g`): the environment is `env` with `EnvInv`; `CtxInv`, `SelfInv`,
+`BalanceBound` of x and y; `575·|xfers| + 3980·|provisions| + g ≤ 2^64 − 1`; and every account of x has
+`|entries| + g/2193 < usize::MAX`. Each call keeps it (`Spec.Acc.dispatch_keeps`, `dispatch_y`,
+`dispatch_lists`, `dispatch_entries`), and it gives the host functions' preconditions (`dpre_of_hinv`:
+`hxf`, `hpv`, `XCap`).
+
+**Not proved here:** that Ψ_A establishes `HInv` at its start (the core child's `psi_a`, from the
+block-level XCap row, `BalanceBound` and empty transfer and provision lists).
 ## The accumulation STF's types (early, ahead of the STF)
 
 | Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
