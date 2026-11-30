@@ -3,8 +3,9 @@ import Spec.StateInv.Rho
 import Spec.StateInv.Disputes
 import Spec.StateInv.History
 import Spec.StateInv.Privileged
+import Spec.AccumulateTop
 
-/-! # The chain invariant `StateInv` (S4 `ready` and S5 `stats` pending) and its checker
+/-! # The chain invariant `StateInv` (S5 `stats` pending) and its checker
 
 `StateInv params σ` collects the semantic bounds on jam-lean's `State` that block import keeps
 (docs/chain-invariant-handoff.md). `checkStateInv` decides it (`checkStateInv_iff`), using only core
@@ -18,8 +19,8 @@ example, a ψ set larger than 16τ (possible only if it was not reached block by
 state, e.g. a hand-made genesis with τ = 0 and a non-empty ψ) fails `StateInv` and
 `checkStateInv` returns `false` on it.
 
-**Not yet fields** (added when their predicates reach main): S4 `ReadyBound` (#159) and S5
-`StatsBound` (block-import-stages). -/
+**Not yet a field** (added when its predicate reaches main): S5 `StatsBound`
+(block-import-stages). Until then `StateInv` is incomplete. -/
 
 namespace Spec.StateInv
 
@@ -36,8 +37,19 @@ def ReadyDeps (params : Params) (ω : List (List ReadyEntry)) : Prop :=
 def AccumulatedBound (params : Params) (ξ : List OctetSet) : Prop :=
   ξ.length = params.epochLen ∧ ∀ x ∈ ξ, x.size ≤ params.coreCount * (params.epochLen + 1)
 
-/-- **The chain invariant** on jam-lean's state (semantic bounds), **incomplete**: S4 `ReadyBound`
-    and S5 `StatsBound` are not fields yet (see the module docstring). -/
+/-- σ's ready queue and ξ seen as an accumulation state, so that #159's `ReadyBound` (which reads
+    only `ready`) applies to σ. Logic-free: a field-by-field copy. -/
+def accView (σ : JAM.State) : AccState :=
+  { slot := σ.tau, entropy := [], ready := σ.ready, accumulated := σ.accumulated, pstate := σ.partialState }
+
+/-- `ReadyBound` reads only the ready queue: it holds of any accumulation state with σ's queue iff it
+    holds of `accView σ` (e.g. of block import's accumulation pre-state). -/
+theorem readyBound_accView_iff (params : Params) (σ : JAM.State) (A : AccState) (h : A.ready = σ.ready) :
+    Spec.AccTop.ReadyBound params A ↔ Spec.AccTop.ReadyBound params (accView σ) := by
+  unfold Spec.AccTop.ReadyBound; rw [h]; rfl
+
+/-- **The chain invariant** on jam-lean's state (semantic bounds), **incomplete**: S5 `StatsBound`
+    is not a field yet (see the module docstring). -/
 structure StateInv (params : Params) (σ : JAM.State) : Prop where
   /-- S1: |ρ| = C and every pending report has ≤ I digests and ≤ J dependencies. -/
   rho : RhoBound params σ.avail
@@ -45,6 +57,9 @@ structure StateInv (params : Params) (σ : JAM.State) : Prop where
   psi : PsiBound σ.disputes σ.tau
   /-- S3: the MMR belt has at most τ + 1 peaks. -/
   belt : BeltBound σ.recent.belt σ.tau
+  /-- S4: ω has `E` slots, each with at most `C` entries whose reports have at most `I` digests
+      (#159's `ReadyBound`). -/
+  ready : Spec.AccTop.ReadyBound params (accView σ)
   /-- S4a. -/
   readyDeps : ReadyDeps params σ.ready
   /-- S4b. -/
@@ -74,6 +89,11 @@ def checkPsi (ψ : DisputesState) (tau : Nat) : Bool :=
   decide (ψ.good.size ≤ 16 * tau) && decide (ψ.bad.size ≤ 16 * tau) &&
     decide (ψ.wonky.size ≤ 16 * tau) && decide (ψ.offenders.size ≤ 32 * tau)
 
+def checkReady (params : Params) (ω : List (List ReadyEntry)) : Bool :=
+  decide (ω.length = params.epochLen) &&
+    ω.all fun q => decide (q.length ≤ params.coreCount) &&
+      q.all fun e => decide (e.1.digests.length ≤ params.maxPackageItems)
+
 def checkReadyDeps (params : Params) (ω : List (List ReadyEntry)) : Bool :=
   ω.all fun q => q.all fun e => decide (e.2.size ≤ params.maxReportDeps)
 
@@ -90,7 +110,8 @@ def checkAccounts (d : Accounts) : Bool :=
 /-- **The checker**: decides `StateInv params σ` (`checkStateInv_iff`). -/
 def checkStateInv (params : Params) (σ : JAM.State) : Bool :=
   checkRho params σ.avail && checkPsi σ.disputes σ.tau &&
-    decide (σ.recent.belt.length ≤ σ.tau + 1) && checkReadyDeps params σ.ready &&
+    decide (σ.recent.belt.length ≤ σ.tau + 1) && checkReady params σ.ready &&
+    checkReadyDeps params σ.ready &&
     checkAccumulated params σ.accumulated && checkAccounts σ.accounts &&
     decide (σ.alwaysAcc.size ≤ aaMax)
 
@@ -115,6 +136,11 @@ theorem checkRho_iff (params : Params) (ρ : AvailAssignments) :
 theorem checkPsi_iff (ψ : DisputesState) (tau : Nat) : checkPsi ψ tau = true ↔ PsiBound ψ tau := by
   unfold checkPsi PsiBound
   simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+
+theorem checkReady_iff (params : Params) (σ : JAM.State) :
+    checkReady params σ.ready = true ↔ Spec.AccTop.ReadyBound params (accView σ) := by
+  unfold checkReady Spec.AccTop.ReadyBound accView
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
 
 theorem checkReadyDeps_iff (params : Params) (ω : List (List ReadyEntry)) :
     checkReadyDeps params ω = true ↔ ReadyDeps params ω := by
@@ -146,13 +172,13 @@ theorem checkAccounts_iff (d : Accounts) : checkAccounts d = true ↔
 theorem checkStateInv_iff (params : Params) (σ : JAM.State) :
     checkStateInv params σ = true ↔ StateInv params σ := by
   unfold checkStateInv
-  simp only [Bool.and_eq_true, decide_eq_true_eq, checkRho_iff, checkPsi_iff, checkReadyDeps_iff,
+  simp only [Bool.and_eq_true, decide_eq_true_eq, checkRho_iff, checkPsi_iff, checkReady_iff, checkReadyDeps_iff,
     checkAccumulated_iff, checkAccounts_iff]
   constructor
-  · rintro ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
-    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
-    exact ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
+  · rintro ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
+    exact ⟨h1, h2, h3, h0, h4, h5, h6, h7, h8, h9⟩
+  · rintro ⟨h1, h2, h3, h0, h4, h5, h6, h7, h8, h9⟩
+    exact ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
 
 theorem stateInv_of_check {params : Params} {σ : State} (h : checkStateInv params σ = true) :
     StateInv params σ := (checkStateInv_iff params σ).1 h
@@ -165,14 +191,14 @@ open JAM
 
 /-! ## Satisfiability: a state meeting `StateInv` for any parameters -/
 
-/-- A minimal state: ρ has `C` empty cores, ξ has `E` empty entries, and everything else is empty
+/-- A minimal state: ρ has `C` empty cores, ω and ξ have `E` empty entries, and everything else is empty
     or zero. -/
 def minimalState (params : Params) : State :=
   { authPools := [], authQueue := [], recent := { history := [], belt := [] }, lastAccOut := [],
     pending := [], ringRoot := [], sealKeys := .keys [], accumulator := [], accounts := ∅, eta := [],
     staging := [], active := [], prev := [], avail := List.replicate params.coreCount none, tau := 0,
     manager := 0, assigners := [], delegator := 0, registrar := 0, alwaysAcc := ∅, disputes := {},
-    valStats := [], valStatsLast := [], coreStats := [], serviceStats := ∅, ready := [],
+    valStats := [], valStatsLast := [], coreStats := [], serviceStats := ∅, ready := List.replicate params.epochLen [],
     accumulated := List.replicate params.epochLen ∅ }
 
 /-- **`StateInv` is satisfiable** for every parameter set. -/
@@ -181,7 +207,10 @@ theorem stateInv_minimal (params : Params) : StateInv params (minimalState param
     rw [List.eq_of_mem_replicate ho] at hoa; cases hoa⟩
   psi := psiBound_empty 0
   belt := by unfold BeltBound; simp [minimalState]
-  readyDeps := fun q hq => by simp [minimalState] at hq
+  ready := ⟨List.length_replicate .., fun q hq => by
+    simp only [accView, minimalState] at hq; rw [List.eq_of_mem_replicate hq]; simp⟩
+  readyDeps := fun q hq e he => by
+    simp only [minimalState] at hq; rw [List.eq_of_mem_replicate hq] at he; cases he
   accumulated := ⟨List.length_replicate .., fun x hx => by
     rw [List.eq_of_mem_replicate hx]; simp⟩
   balance := by

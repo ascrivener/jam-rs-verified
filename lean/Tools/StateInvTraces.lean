@@ -18,6 +18,8 @@ def failing (p : Params) (σ : State) : List String :=
   (if checkPsi σ.disputes σ.tau then [] else
     [s!"S2 psi (τ={σ.tau}, |G|={σ.disputes.good.size}, |B|={σ.disputes.bad.size}, |W|={σ.disputes.wonky.size}, |O|={σ.disputes.offenders.size})"]) ++
   (if decide (σ.recent.belt.length ≤ σ.tau + 1) then [] else [s!"S3 belt (τ={σ.tau}, |belt|={σ.recent.belt.length})"]) ++
+  (if checkReady p σ.ready then [] else
+    [s!"S4 ready (|ω|={σ.ready.length}, max |q|={(σ.ready.map (·.length)).foldl max 0})"]) ++
   (if checkReadyDeps p σ.ready then [] else ["S4a readyDeps"]) ++
   (if checkAccumulated p σ.accumulated then [] else
     [s!"S4b accumulated (|ξ|={σ.accumulated.length}, max={(σ.accumulated.map (·.size)).foldl max 0})"]) ++
