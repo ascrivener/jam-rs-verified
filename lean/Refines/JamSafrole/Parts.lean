@@ -297,7 +297,8 @@ theorem bad_proof_loop_spec {R : Type} (rinst : BsRing R) (ring : R) (c : JAM.Cr
     step as ⟨v, hv, hvl⟩
     step as ⟨s1, hs1⟩
     step as ⟨s2, hs2⟩
-    step with hR.2.1 root (alloc.vec.Vec.deref v) s1 s2 as ⟨b, hb⟩
+    step with hR.2.1 root (alloc.vec.Vec.deref v) s1 s2 (by rw [deref_val, hvl]; exact fits300 (by decide))
+      (by rw [hs1]; exact fits300 (by simp)) as ⟨b, hb⟩
     rw [List.drop_eq_getElem_cons (i := i.val) (by scalar_tac), List.map_cons, List.any_cons, ← htp]
     have hb' : b = c.bsRingVerify (sbytes root) (JAM.ticketContext (alist eta2) (ticketProof tp).attempt) []
         (ticketProof tp).proof.toList := by

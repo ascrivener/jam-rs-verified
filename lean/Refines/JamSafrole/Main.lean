@@ -348,7 +348,8 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
     (params : JAM.Params) (p : Params) (hp : params.epochLen = p.epoch_len.val) (sk : SealKeys)
     (eta3 author : Std.Array U8 32#usize) (slot : U32) (unsigned : Slice U8)
     (seal_sig vrf_sig : Std.Array U8 96#usize) (h : JAM.Header) (hs : h.slot = slot.val)
-    (hu : h.encodeUnsigned = sbytes unsigned) (hss : h.sealSig = ablob seal_sig) (hvs : h.vrfSig = ablob vrf_sig) :
+    (hu : h.encodeUnsigned = sbytes unsigned) (hss : h.sealSig = ablob seal_sig) (hvs : h.vrfSig = ablob vrf_sig)
+    (hlen : unsigned.val.length + 300 ≤ Usize.max) :
     seal_valid vinst p sk eta3 author slot unsigned seal_sig vrf_sig ⦃ b =>
       b = JAM.sealValid params c (sealKeys sk) (alist eta3) (alist author) h ⦄ := by
   rw [sealValid_eq, hs, hu, hss, hvs]
@@ -388,7 +389,8 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
       step with concat_spec s1 s3 (by rw [hs1, hs3]; simp; scalar_tac) as ⟨v, hv⟩
       step as ⟨s5, hs5⟩
       step as ⟨s6, hs6⟩
-      step with hV.1 s0 (alloc.vec.Vec.deref v) s5 s6 as ⟨b, hb⟩
+      step with hV.1 s0 (alloc.vec.Vec.deref v) s5 s6
+        (by rw [deref_val, hv, hs1, hs3]; exact fits300 (by simp)) (by rw [hs5]; exact fits300 (by simp)) as ⟨b, hb⟩
       rw [hb, hs0, hs5, hs6, sbytes_empty, sbytes_to_slice]
       congr 1
       rw [sbytes, deref_val, hv, hs1, hs3, List.map_append, ← sbytes, ← sbytes, sbytes_to_slice,
@@ -418,7 +420,7 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
           step as ⟨s1, hs1⟩
           step as ⟨v, hv, hvl⟩
           step as ⟨s3, hs3⟩
-          step with hV.1 s1 (alloc.vec.Vec.deref v) unsigned s3 as ⟨r, hr⟩
+          step with hV.1 s1 (alloc.vec.Vec.deref v) unsigned s3 (by rw [deref_val, hvl]; exact fits300 (by decide)) hlen as ⟨r, hr⟩
           rw [hr, ← hb', hbt, hs1, hs3, sbytes_to_slice]
           simp only [Bool.true_and]
           congr 1
@@ -452,7 +454,8 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
           step as ⟨s2, hs2⟩
           step with concat_spec s1 s2 (by rw [hs1, hs2]; simp; scalar_tac) as ⟨v, hv⟩
           step as ⟨s4, hs4⟩
-          step with hV.1 s0 (alloc.vec.Vec.deref v) unsigned s4 as ⟨r, hr⟩
+          step with hV.1 s0 (alloc.vec.Vec.deref v) unsigned s4
+            (by rw [deref_val, hv, hs1, hs2]; exact fits300 (by simp)) hlen as ⟨r, hr⟩
           rw [hr, ← hb, hbt, hs0, hs4, sbytes_to_slice]
           simp only [Bool.true_and]
           congr 1
@@ -490,11 +493,11 @@ theorem seal_valid_model (c : JAM.Crypto) (hc : BsShape c) (params : JAM.Params)
     (hp : params.epochLen = p.epoch_len.val) (sk : SealKeys) (eta3 author : Std.Array U8 32#usize)
     (slot : U32) (unsigned : Slice U8) (seal_sig vrf_sig : Std.Array U8 96#usize) (h : JAM.Header)
     (hs : h.slot = slot.val) (hu : h.encodeUnsigned = sbytes unsigned) (hss : h.sealSig = ablob seal_sig)
-    (hvs : h.vrfSig = ablob vrf_sig) :
+    (hvs : h.vrfSig = ablob vrf_sig) (hlen : unsigned.val.length + 300 ≤ Usize.max) :
     seal_valid (modelVrf c) p sk eta3 author slot unsigned seal_sig vrf_sig ⦃ b =>
       b = JAM.sealValid params c (sealKeys sk) (alist eta3) (alist author) h ⦄ :=
   seal_valid_spec _ c (bsVrfRefines_model c hc) params p hp sk eta3 author slot unsigned seal_sig vrf_sig h
-    hs hu hss hvs
+    hs hu hss hvs hlen
 
 /-- `safrole_spec` with Blake2b discharged by theorem: at jam-hash's proved `Blake2b`
     (`Refines.JamHash.Blake2b.blake2b_hashRefines`), only the ring hypothesis and `ParamsAgree`

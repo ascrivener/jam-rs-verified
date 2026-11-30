@@ -51,7 +51,8 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
   - `ParamsAgree params p`: the three constants are those of `params`;
   - `HashRefines` (Blake2b);
   - `BsRingRefines rinst ring c`: the ring instance value returns `c`'s ring root, verification and output on
-    the same octets.
+    the same octets. Verification is required only for a context and message with 300 octets to
+    spare below `usize::MAX`; the ticket proofs (48-octet context, empty message) discharge this.
   - No state invariant: η is an array of four, and jam-lean's `getD` agrees.
 - **Bridges** (`lean/Bridge/JamSafrole.lean`):
   - `state`, `input`, `output`, `error`, `result` and `sealKeys`, field by field, each proved
@@ -66,7 +67,11 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
 **`seal_valid_spec`**.
 - **What it proves:** `seal_valid` equals `JAM.sealValid params c` of the bridged γ′_S, η′_3 and
   author key, for every header with that timeslot, unsigned encoding, seal and VRF signature.
-- **Hypotheses:** `BsVrfRefines vinst c`.
+- **Hypotheses:**
+  - `BsVrfRefines vinst c`, whose verification is guarded on the context and message having 300 octets to
+    spare below `usize::MAX`. The contexts (at most 49 octets) and the entropy VRF's empty message
+    discharge the guard;
+  - `hlen : unsigned.length + 300 ≤ Usize.max`, a physical capacity bound for the seal's message.
 - **Does not prove:**
   - the Thin VRF, which is a hypothesis;
   - that the author key is κ′ at H_I.

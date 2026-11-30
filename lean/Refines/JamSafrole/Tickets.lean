@@ -31,6 +31,11 @@ theorem X_FALLBACK_bytes : (X_FALLBACK.val.map fun b => UInt8.ofNat b.val) = JAM
 theorem X_ENTROPY_bytes : (X_ENTROPY.val.map fun b => UInt8.ofNat b.val) = JAM.Xentropy := by
   rw [Xentropy_eq]; unfold X_ENTROPY; simp [Std.Array.make]
 
+/-- A short context or message leaves the Bandersnatch verifiers' 300 octets of room (the guard of
+    `BsVrfRefines`/`BsRingRefines`). -/
+theorem fits300 {n : Nat} (h : n ≤ 1000) : n + 300 ≤ Usize.max := by
+  rcases Usize.bounds_eq with e | e <;> simp [e, U32.max, U64.max, U32.numBits, U64.numBits] <;> omega
+
 @[step] theorem ticket_context_spec (eta : Std.Array U8 32#usize) (a : U8) :
     ticket_context eta a ⦃ m => bytes m = JAM.ticketContext (alist eta) a.val ∧ m.val.length = 48 ⦄ := by
   unfold ticket_context

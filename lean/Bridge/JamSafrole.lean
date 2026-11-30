@@ -11,7 +11,9 @@ The bridges map `crates/jam-safrole`'s types to `JAM.SafroleState`, `JAM.Safrole
 
 The Bandersnatch primitives enter through the traits `BsVrf` and `BsRing`. `BsVrfRefines V c` and
 `BsRingRefines R c` are the hypotheses on an instance: each method returns, without panicking,
-jam-lean's corresponding `JAM.Crypto` field on the same octets. Since Rust returns 32-octet outputs,
+jam-lean's corresponding `JAM.Crypto` field on the same octets. Verification is required only for a
+context and message with 300 octets to spare below `usize::MAX` (a real verifier builds vectors
+`|ctx| + 156` and `|msg| + 300` long); every call site discharges this guard. Since Rust returns 32-octet outputs,
 an instance can satisfy them only for a `c` whose outputs are 32 octets (`BsShape c`);
 `bsVrfRefines_model` and `bsRingRefines_model` show both hypotheses satisfiable for every such `c`. -/
 
@@ -35,7 +37,7 @@ theorem alist_eq_hashList (h : Std.Array Std.U8 32#usize) : alist h = hashList h
 /-- The hypothesis on a Rust `BsVrf` instance: verification and output are `c.bsVerify` and `c.bsOut`
     on the same octets, and never panic. -/
 def BsVrfRefines {T : Type} (V : jam_safrole.BsVrf T) (c : JAM.Crypto) : Prop :=
-  (∀ k x m s : Slice U8,
+  (∀ k x m s : Slice U8, x.val.length + 300 ≤ Usize.max → m.val.length + 300 ≤ Usize.max →
     V.bs_verify k x m s ⦃ b => b = c.bsVerify (sbytes k) (sbytes x) (sbytes m) (sbytes s) ⦄) ∧
   (∀ s : Slice U8, V.bs_output s ⦃ o => alist o = c.bsOut (sbytes s) ⦄)
 
@@ -45,7 +47,7 @@ def BsVrfRefines {T : Type} (V : jam_safrole.BsVrf T) (c : JAM.Crypto) : Prop :=
 def BsRingRefines {T : Type} (R : jam_safrole.BsRing T) (ring : T) (c : JAM.Crypto) : Prop :=
   (∀ ks : Slice (Std.Array U8 32#usize),
     R.ring_root ring ks ⦃ r => bytes r = c.bsRingRoot (ks.val.map alist) ⦄) ∧
-  (∀ r x m p : Slice U8,
+  (∀ r x m p : Slice U8, x.val.length + 300 ≤ Usize.max → m.val.length + 300 ≤ Usize.max →
     R.ring_verify ring r x m p ⦃ b => b = c.bsRingVerify (sbytes r) (sbytes x) (sbytes m) (sbytes p) ⦄) ∧
   (∀ p : Slice U8, R.ring_output ring p ⦃ o => alist o = c.bsRingOut (sbytes p) ⦄)
 
@@ -90,11 +92,11 @@ def modelRing (c : JAM.Crypto) : jam_safrole.BsRing Unit where
 
 /-- `BsVrfRefines` is satisfiable: for every crypto parameter of the right shape, the model. -/
 theorem bsVrfRefines_model (c : JAM.Crypto) (hc : BsShape c) : BsVrfRefines (modelVrf c) c :=
-  ⟨fun _ _ _ _ => by simp [modelVrf, WP.spec_ok], fun s => out32_spec _ (hc.1 _)⟩
+  ⟨fun _ _ _ _ _ _ => by simp [modelVrf, WP.spec_ok], fun s => out32_spec _ (hc.1 _)⟩
 
 /-- `BsRingRefines` is satisfiable: for every crypto parameter of the right shape, the model. -/
 theorem bsRingRefines_model (c : JAM.Crypto) (hc : BsShape c) : BsRingRefines (modelRing c) () c := by
-  refine ⟨fun ks => ?_, fun _ _ _ _ => by simp [modelRing, WP.spec_ok], fun p => out32_spec _ (hc.2.1 _)⟩
+  refine ⟨fun ks => ?_, fun _ _ _ _ _ _ => by simp [modelRing, WP.spec_ok], fun p => out32_spec _ (hc.2.1 _)⟩
   have h : (u8l (c.bsRingRoot (ks.val.map alist))).length ≤ Usize.max := by
     simpa [u8l] using hc.2.2 _
   simp only [modelRing, h, _root_.dite_true, WP.spec_ok]
