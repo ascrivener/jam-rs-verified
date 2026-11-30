@@ -1256,7 +1256,7 @@ fn forget_checked<Hs: Hasher>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32
 
 /// $(s, \mathbf{i}) < (s', \mathbf{i}')$: by service, then lexicographically by blob (jam-lean's order on
 /// $\mathbb{N}_S \times \mathbb{B}$).
-fn prov_lt(s: u32, b: &[u8], s2: u32, b2: &[u8]) -> bool {
+pub fn prov_lt(s: u32, b: &[u8], s2: u32, b2: &[u8]) -> bool {
     if s != s2 {
         return s < s2;
     }
@@ -1273,7 +1273,7 @@ fn prov_lt(s: u32, b: &[u8], s2: u32, b2: &[u8]) -> bool {
 
 /// The position of $(s, \mathbf{i})$ in the strictly ascending provisions: whether it is present, and
 /// the index of the first element not below it.
-fn prov_find(p: &[Provision], s: u32, b: &[u8]) -> (bool, usize) {
+pub fn prov_find(p: &[Provision], s: u32, b: &[u8]) -> (bool, usize) {
     let mut i = 0;
     while i < p.len() {
         if !prov_lt(p[i].service, &p[i].blob, s, b) {
