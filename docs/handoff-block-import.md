@@ -93,3 +93,12 @@ It must include:
 - R5: the Claims section lists what is not proved: the schemes' soundness, the shipped SRS, FootprintInv/AcctCap, per-block BlockAccOK, and the τ-indexed checker.
 - Q1: do (c) wherever block limits or StateInv bound the count; send the parent the EXACT residue (each conjunct and why it is unbounded). Do NOT add PhysCap. Adam's option B covers the preimage count only.
 - Names: `StateInv.balance` (S6a), `StateInvR.rho : StateInvR s → Bridge.RhoInv s.avail`, then assurances_rhoInv.
+
+## Q1 classification, sent to the parent at 14:35 (proofs of the (c) items pending)
+- (c), mine: counts of digests/reports/transfers, GasFit and the post-round sums, run outputs, depLen (J=8), OneOKJ (W_R / LoadOK).
+- From StateInv: totalLen ξ, readyLen ω, EntriesFit.
+- Residue:
+  - R-a: RoundOK(6) preimages.size. Probably Adam's option B; asked the parent to confirm.
+  - R-b: |provisions| ≤ gas. Needs `psiA_provisions_le`; proposed for the accumulation child.
+  - R-c: |χ_Z| < 2^32/12. Proposed as a StateInv conjunct (core child).
+- Asked the parent who owns the jam-lean pin bump for `JAM.cryptoFor`/`ringDomainOf` (absent at the pin), which the closed §2 needs.
