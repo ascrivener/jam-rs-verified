@@ -6403,4 +6403,803 @@ def seq.acc_seq
       | core.result.Result.Err err => ok (core.result.Result.Err err, inv1)
 partial_fixpoint
 
+/-- [jam_accumulate::stf::GAS_T]
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 18:0-18:24 -/
+@[global_simps, irreducible] def stf.GAS_T : Std.I128 := 575#i128
+
+/-- [jam_accumulate::stf::clone_entry]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 21:0-23:1
+    Visibility: public -/
+def stf.clone_entry
+  (e : accumulation.ReadyEntry) : Result accumulation.ReadyEntry := do
+  let wr ← queue.clone_report e.report
+  let hs ← queue.clone_set e.deps
+  ok { report := wr, deps := hs }
+
+/-- [jam_accumulate::stf::union_all]: loop 1:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 32:8-35:9
+    Visibility: public -/
+@[rust_loop]
+def stf.union_all_loop0_loop0
+  (v : alloc.vec.Vec (Array Std.U8 32#usize))
+  (s : Slice (Array Std.U8 32#usize)) (j : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i := Slice.len s
+  if j < i
+  then
+    let s1 := alloc.vec.Vec.deref v
+    let a ← Slice.index_usize s j
+    let v1 ← queue.insert_sorted s1 a
+    let j1 ← j + 1#usize
+    stf.union_all_loop0_loop0 v1 s j1
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::stf::union_all]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 29:4-37:5
+    Visibility: public -/
+@[rust_loop]
+def stf.union_all_loop0
+  (xs : Slice jam_codec.HashSet) (v : alloc.vec.Vec (Array Std.U8 32#usize))
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let hs ← Slice.index_usize xs i
+    let s ← jam_codec.HashSet.as_slice hs
+    let v1 ← stf.union_all_loop0_loop0 v s 0#usize
+    let i2 ← i + 1#usize
+    stf.union_all_loop0 xs v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::stf::union_all]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 26:0-39:1
+    Visibility: public -/
+def stf.union_all
+  (xs : Slice jam_codec.HashSet) : Result jam_codec.HashSet := do
+  let v ←
+    stf.union_all_loop0 xs (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
+  queue.set_of v
+
+/-- [jam_accumulate::stf::no_deps]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 42:0-44:1
+    Visibility: public -/
+def stf.no_deps (r : jam_codec.WorkReport) : Result Bool := do
+  let s ← jam_codec.HashSet.as_slice r.context.prerequisites
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then
+    let s1 ← jam_codec.HashDict.as_slice r.segment_root_lookup
+    core.slice.Slice.is_empty s1
+  else ok false
+
+/-- [jam_accumulate::stf::push_flat]: loop 1:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 52:8-55:9
+    Visibility: public -/
+@[rust_loop]
+def stf.push_flat_loop0_loop0
+  (out : alloc.vec.Vec accumulation.ReadyEntry)
+  (q : alloc.vec.Vec accumulation.ReadyEntry) (j : Std.Usize) :
+  Result (alloc.vec.Vec accumulation.ReadyEntry)
+  := do
+  let i := alloc.vec.Vec.len q
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        accumulation.ReadyEntry) q j
+    let re1 ← stf.clone_entry re
+    let out1 ← alloc.vec.Vec.push out re1
+    let j1 ← j + 1#usize
+    stf.push_flat_loop0_loop0 out1 q j1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::stf::push_flat]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 49:4-57:5
+    Visibility: public -/
+@[rust_loop]
+def stf.push_flat_loop0
+  (out : alloc.vec.Vec accumulation.ReadyEntry)
+  (qs : Slice (alloc.vec.Vec accumulation.ReadyEntry)) («to» : Std.Usize)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec accumulation.ReadyEntry)
+  := do
+  if i < «to»
+  then
+    let q ← Slice.index_usize qs i
+    let out1 ← stf.push_flat_loop0_loop0 out q 0#usize
+    let i1 ← i + 1#usize
+    stf.push_flat_loop0 out1 qs «to» i1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::stf::push_flat]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 47:0-58:1
+    Visibility: public -/
+@[reducible]
+def stf.push_flat
+  (out : alloc.vec.Vec accumulation.ReadyEntry)
+  (qs : Slice (alloc.vec.Vec accumulation.ReadyEntry)) («from» : Std.Usize)
+  («to» : Std.Usize) :
+  Result (alloc.vec.Vec accumulation.ReadyEntry)
+  := do
+  stf.push_flat_loop0 out qs «to» «from»
+
+/-- [jam_accumulate::stf::acc_prep]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 74:4-81:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_prep_loop0
+  (reports : Slice jam_codec.WorkReport)
+  (r_bang : alloc.vec.Vec jam_codec.WorkReport)
+  (with_deps : alloc.vec.Vec accumulation.ReadyEntry) (i : Std.Usize) :
+  Result ((alloc.vec.Vec jam_codec.WorkReport) × (alloc.vec.Vec
+    accumulation.ReadyEntry))
+  := do
+  let i1 := Slice.len reports
+  if i < i1
+  then
+    let wr ← Slice.index_usize reports i
+    let b ← stf.no_deps wr
+    let (r_bang1, with_deps1) ←
+      if b
+      then
+        do
+        let wr1 ← queue.clone_report wr
+        let r_bang2 ← alloc.vec.Vec.push r_bang wr1
+        ok (r_bang2, with_deps)
+      else
+        do
+        let re ← queue.deps wr
+        let with_deps2 ← alloc.vec.Vec.push with_deps re
+        ok (r_bang, with_deps2)
+    let i2 ← i + 1#usize
+    stf.acc_prep_loop0 reports r_bang1 with_deps1 i2
+  else ok (r_bang, with_deps)
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_prep]: loop 1:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 90:4-93:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_prep_loop1
+  (r_q : alloc.vec.Vec accumulation.ReadyEntry)
+  (q_in : alloc.vec.Vec accumulation.ReadyEntry) (j : Std.Usize) :
+  Result (alloc.vec.Vec accumulation.ReadyEntry)
+  := do
+  let i := alloc.vec.Vec.len r_q
+  if j < i
+  then
+    let re ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        accumulation.ReadyEntry) r_q j
+    let re1 ← stf.clone_entry re
+    let q_in1 ← alloc.vec.Vec.push q_in re1
+    let j1 ← j + 1#usize
+    stf.acc_prep_loop1 r_q q_in1 j1
+  else ok q_in
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_prep]: loop 2:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 98:4-101:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_prep_loop2
+  (ordered : alloc.vec.Vec jam_codec.WorkReport)
+  (r_star : alloc.vec.Vec jam_codec.WorkReport) (k : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  let i := alloc.vec.Vec.len ordered
+  if k < i
+  then
+    let wr ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkReport) ordered k
+    let wr1 ← queue.clone_report wr
+    let r_star1 ← alloc.vec.Vec.push r_star wr1
+    let k1 ← k + 1#usize
+    stf.acc_prep_loop2 ordered r_star1 k1
+  else ok r_star
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_prep]: loop 3:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 105:4-108:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_prep_loop3
+  (z : Std.I128) (f : Slice (jam_collections.Entry Std.U32 Std.U64))
+  (l : Std.Usize) :
+  Result Std.I128
+  := do
+  let i := Slice.len f
+  if l < i
+  then
+    let e ← Slice.index_usize f l
+    let i1 ← lift (UScalar.hcast .I128 e.value)
+    let z1 ← z + i1
+    let l1 ← l + 1#usize
+    stf.acc_prep_loop3 z1 f l1
+  else ok z
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_prep]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 62:0-114:1
+    Visibility: public -/
+def stf.acc_prep
+  (params : jam_work.Params) (pre : accumulation.AccState) (slot : Std.U32)
+  (reports : Slice jam_codec.WorkReport) :
+  Result ((alloc.vec.Vec jam_codec.WorkReport) × (alloc.vec.Vec
+    accumulation.ReadyEntry) × Std.I128 × Std.U128)
+  := do
+  let m ←
+    if params.epoch_len = 0#u32
+    then ok slot
+    else slot % params.epoch_len
+  let s := alloc.vec.Vec.deref pre.accumulated
+  let accumulated_all ← stf.union_all s
+  let (r_bang, with_deps) ←
+    stf.acc_prep_loop0 reports (alloc.vec.Vec.new jam_codec.WorkReport)
+      (alloc.vec.Vec.new accumulation.ReadyEntry) 0#usize
+  let s1 := alloc.vec.Vec.deref with_deps
+  let r_q ← queue.edit_queue s1 accumulated_all
+  let n := alloc.vec.Vec.len pre.ready
+  let i ← lift (UScalar.cast .Usize m)
+  let mm ← if i < n
+             then ok (UScalar.cast .Usize m)
+             else ok n
+  let s2 := alloc.vec.Vec.deref pre.ready
+  let q_in ←
+    stf.push_flat (alloc.vec.Vec.new accumulation.ReadyEntry) s2 mm n
+  let s3 := alloc.vec.Vec.deref pre.ready
+  let q_in1 ← stf.push_flat q_in s3 0#usize mm
+  let q_in2 ← stf.acc_prep_loop1 r_q q_in1 0#usize
+  let s4 := alloc.vec.Vec.deref q_in2
+  let s5 := alloc.vec.Vec.deref r_bang
+  let hs ← queue.pkgs s5
+  let q ← queue.edit_queue s4 hs
+  let s6 := alloc.vec.Vec.deref q
+  let ordered ← queue.ready_order s6
+  let r_star ← stf.acc_prep_loop2 ordered r_bang 0#usize
+  let f ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey
+      pre.pstate.always_acc
+  let z ← stf.acc_prep_loop3 0#i128 f 0#usize
+  let i1 ← lift (UScalar.hcast .I128 params.report_acc_gas)
+  let i2 ← lift (UScalar.hcast .I128 params.core_count)
+  let i3 ← i1 * i2
+  let a ← i3 + z
+  let b ← lift (UScalar.hcast .I128 params.block_acc_gas)
+  let g ← if b >= a
+            then ok b
+            else ok a
+  let i4 := alloc.vec.Vec.len r_star
+  let i5 ← lift (UScalar.cast .U128 i4)
+  let i6 ← g / stf.GAS_T
+  let i7 ← lift (IScalar.hcast .U128 i6)
+  let i8 ← i5 + i7
+  let rounds ← i8 + 2#u128
+  ok (r_star, r_q, g, rounds)
+
+/-- [jam_accumulate::stf::out_lt]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 117:0-119:1
+    Visibility: public -/
+def stf.out_lt
+  (a : (Std.U32 × (Array Std.U8 32#usize)))
+  (b : (Std.U32 × (Array Std.U8 32#usize))) :
+  Result Bool
+  := do
+  let (i, a1) := a
+  let (i1, a2) := b
+  if i < i1
+  then ok true
+  else if i = i1
+       then queue.hash_lt a1 a2
+       else ok false
+
+/-- [jam_accumulate::stf::sort_outputs]: loop 1:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 128:8-130:9
+    Visibility: public -/
+@[rust_loop]
+def stf.sort_outputs_loop0_loop0
+  (out : alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize)))
+  (x : (Std.U32 × (Array Std.U8 32#usize))) (p : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i := alloc.vec.Vec.len out
+  if p < i
+  then
+    let p1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        (Array Std.U8 32#usize))) out p
+    let b ← stf.out_lt p1 x
+    if b
+    then let p2 ← p + 1#usize
+         stf.sort_outputs_loop0_loop0 out x p2
+    else ok p
+  else ok p
+partial_fixpoint
+
+/-- [jam_accumulate::stf::sort_outputs]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 125:4-137:5
+    Visibility: public -/
+@[rust_loop]
+def stf.sort_outputs_loop0
+  (b : Slice (Std.U32 × (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize))) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize)))
+  := do
+  let i1 := Slice.len b
+  if i < i1
+  then
+    let x ← Slice.index_usize b i
+    let p ← stf.sort_outputs_loop0_loop0 out x 0#usize
+    let i2 := alloc.vec.Vec.len out
+    let out1 ←
+      if p = i2
+      then alloc.vec.Vec.push out x
+      else
+        do
+        let p1 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32
+            × (Array Std.U8 32#usize))) out p
+        let b1 ← stf.out_lt x p1
+        if b1
+        then alloc.vec.Vec.insert out p x
+        else ok out
+    let i3 ← i + 1#usize
+    stf.sort_outputs_loop0 b out1 i3
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::stf::sort_outputs]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 122:0-139:1
+    Visibility: public -/
+@[reducible]
+def stf.sort_outputs
+  (b : Slice (Std.U32 × (Array Std.U8 32#usize))) :
+  Result (alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize)))
+  := do
+  stf.sort_outputs_loop0 b (alloc.vec.Vec.new (Std.U32 × (Array Std.U8
+    32#usize))) 0#usize
+
+/-- [jam_accumulate::stf::insert_u32]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 144:4-146:5
+    Visibility: public -/
+@[rust_loop]
+def stf.insert_u32_loop
+  (v : alloc.vec.Vec Std.U32) (s : Std.U32) (p : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i := alloc.vec.Vec.len v
+  if p < i
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v p
+    if i1 < s
+    then let p1 ← p + 1#usize
+         stf.insert_u32_loop v s p1
+    else ok p
+  else ok p
+partial_fixpoint
+
+/-- [jam_accumulate::stf::insert_u32]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 142:0-152:1
+    Visibility: public -/
+def stf.insert_u32
+  (v : alloc.vec.Vec Std.U32) (s : Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let p ← stf.insert_u32_loop v s 0#usize
+  let i := alloc.vec.Vec.len v
+  if p = i
+  then alloc.vec.Vec.push v s
+  else
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v p
+    if i1 != s
+    then alloc.vec.Vec.insert v p s
+    else ok v
+
+/-- [jam_accumulate::stf::acc_stats]: loop 1:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 166:8-169:9
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop0_loop0
+  (svcs : alloc.vec.Vec Std.U32) (ds : alloc.vec.Vec jam_codec.WorkDigest)
+  (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let i := alloc.vec.Vec.len ds
+  if j < i
+  then
+    let wd ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkDigest) ds j
+    let svcs1 ← stf.insert_u32 svcs wd.service
+    let j1 ← j + 1#usize
+    stf.acc_stats_loop0_loop0 svcs1 ds j1
+  else ok svcs
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 163:4-171:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop0
+  (accounted : Slice jam_codec.WorkReport) (svcs : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let i1 := Slice.len accounted
+  if i < i1
+  then
+    let wr ← Slice.index_usize accounted i
+    let svcs1 ← stf.acc_stats_loop0_loop0 svcs wr.digests 0#usize
+    let i2 ← i + 1#usize
+    stf.acc_stats_loop0 accounted svcs1 i2
+  else ok svcs
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 2:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 173:4-176:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop1
+  (t : Slice jam_work.DeferredTransfer) (svcs : alloc.vec.Vec Std.U32)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let i := Slice.len t
+  if k < i
+  then
+    let dt ← Slice.index_usize t k
+    let svcs1 ← stf.insert_u32 svcs dt.dest
+    let k1 ← k + 1#usize
+    stf.acc_stats_loop1 t svcs1 k1
+  else ok svcs
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 3:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 178:4-181:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop2
+  (u : Slice (Std.U32 × Std.U64)) (svcs : alloc.vec.Vec Std.U32)
+  (l : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let i := Slice.len u
+  if l < i
+  then
+    let (i1, _) ← Slice.index_usize u l
+    let svcs1 ← stf.insert_u32 svcs i1
+    let l1 ← l + 1#usize
+    stf.acc_stats_loop2 u svcs1 l1
+  else ok svcs
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 6:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 191:12-196:13
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop3_loop0_loop0
+  (s : Std.U32) (n : Std.U64) (ds : alloc.vec.Vec jam_codec.WorkDigest)
+  (b : Std.Usize) :
+  Result Std.U64
+  := do
+  let i := alloc.vec.Vec.len ds
+  if b < i
+  then
+    let wd ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkDigest) ds b
+    let n1 ← if wd.service = s
+               then n + 1#u64
+               else ok n
+    let b1 ← b + 1#usize
+    stf.acc_stats_loop3_loop0_loop0 s n1 ds b1
+  else ok n
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 5:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 188:8-198:9
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop3_loop0
+  (accounted : Slice jam_codec.WorkReport) (s : Std.U32) (n : Std.U64)
+  (a : Std.Usize) :
+  Result Std.U64
+  := do
+  let i := Slice.len accounted
+  if a < i
+  then
+    let wr ← Slice.index_usize accounted a
+    let n1 ← stf.acc_stats_loop3_loop0_loop0 s n wr.digests 0#usize
+    let a1 ← a + 1#usize
+    stf.acc_stats_loop3_loop0 accounted s n1 a1
+  else ok n
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 7:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 201:8-206:9
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop3_loop1
+  (t : Slice jam_work.DeferredTransfer) (s : Std.U32) (tt : Std.U64)
+  (c : Std.Usize) :
+  Result Std.U64
+  := do
+  let i := Slice.len t
+  if c < i
+  then
+    let dt ← Slice.index_usize t c
+    let tt1 ← if dt.dest = s
+                then tt + 1#u64
+                else ok tt
+    let c1 ← c + 1#usize
+    stf.acc_stats_loop3_loop1 t s tt1 c1
+  else ok tt
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 8:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 209:8-214:9
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop3_loop2
+  (u : Slice (Std.U32 × Std.U64)) (s : Std.U32) (gg : Std.U128)
+  (d : Std.Usize) :
+  Result Std.U128
+  := do
+  let i := Slice.len u
+  if d < i
+  then
+    let (i1, i2) ← Slice.index_usize u d
+    let gg1 ←
+      if i1 = s
+      then do
+           let i3 ← lift (UScalar.cast .U128 i2)
+           gg + i3
+      else ok gg
+    let d1 ← d + 1#usize
+    stf.acc_stats_loop3_loop2 u s gg1 d1
+  else ok gg
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]: loop 4:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 184:4-219:5
+    Visibility: public -/
+@[rust_loop]
+def stf.acc_stats_loop3
+  (accounted : Slice jam_codec.WorkReport)
+  (t : Slice jam_work.DeferredTransfer) (u : Slice (Std.U32 × Std.U64))
+  (svcs : alloc.vec.Vec Std.U32)
+  (out : alloc.vec.Vec (Std.U32 × accumulation.AccStat)) (x : Std.Usize) :
+  Result (alloc.vec.Vec (Std.U32 × accumulation.AccStat))
+  := do
+  let i := alloc.vec.Vec.len svcs
+  if x < i
+  then
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) svcs
+        x
+    let n ← stf.acc_stats_loop3_loop0 accounted s 0#u64 0#usize
+    let tt ← stf.acc_stats_loop3_loop1 t s 0#u64 0#usize
+    let gg ← stf.acc_stats_loop3_loop2 u s 0#u128 0#usize
+    let out1 ←
+      if n = 0#u64
+      then
+        if tt = 0#u64
+        then
+          if gg = 0#u128
+          then ok out
+          else
+            do
+            let i1 ← lift (UScalar.cast .U32 n)
+            let i2 ← lift (UScalar.cast .U32 tt)
+            let i3 ← lift (UScalar.cast .U64 gg)
+            alloc.vec.Vec.push out (s,
+              ({ digests := i1, transfers := i2, gas := i3 } :
+              accumulation.AccStat))
+        else
+          do
+          let i1 ← lift (UScalar.cast .U32 n)
+          let i2 ← lift (UScalar.cast .U32 tt)
+          let i3 ← lift (UScalar.cast .U64 gg)
+          alloc.vec.Vec.push out (s,
+            ({ digests := i1, transfers := i2, gas := i3 } :
+            accumulation.AccStat))
+      else
+        do
+        let i1 ← lift (UScalar.cast .U32 n)
+        let i2 ← lift (UScalar.cast .U32 tt)
+        let i3 ← lift (UScalar.cast .U64 gg)
+        alloc.vec.Vec.push out (s,
+          ({ digests := i1, transfers := i2, gas := i3 } :
+          accumulation.AccStat))
+    let x1 ← x + 1#usize
+    stf.acc_stats_loop3 accounted t u svcs out1 x1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::stf::acc_stats]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 156:0-221:1
+    Visibility: public -/
+def stf.acc_stats
+  (accounted : Slice jam_codec.WorkReport)
+  (t : Slice jam_work.DeferredTransfer) (u : Slice (Std.U32 × Std.U64)) :
+  Result (alloc.vec.Vec (Std.U32 × accumulation.AccStat))
+  := do
+  let svcs ←
+    stf.acc_stats_loop0 accounted (alloc.vec.Vec.new Std.U32) 0#usize
+  let svcs1 ← stf.acc_stats_loop1 t svcs 0#usize
+  let svcs2 ← stf.acc_stats_loop2 u svcs1 0#usize
+  stf.acc_stats_loop3 accounted t u svcs2 (alloc.vec.Vec.new (Std.U32 ×
+    accumulation.AccStat)) 0#usize
+
+/-- [jam_accumulate::stf::accumulate]: loop 0:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 245:4-251:5
+    Visibility: public -/
+@[rust_loop]
+def stf.accumulate_loop0
+  (slot : Std.U32) (stats : alloc.vec.Vec (Std.U32 × accumulation.AccStat))
+  (e2 : ctx.PartialState) (i : Std.Usize) :
+  Result ctx.PartialState
+  := do
+  let i1 := alloc.vec.Vec.len stats
+  if i < i1
+  then
+    let (i2, _) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
+        accumulation.AccStat)) stats i
+    let (o, get_mut_back) ←
+      jam_collections.SortedMap.get_mut jam_collections.U32.Insts.Jam_collectionsKey
+        e2.accounts i2
+    let sm ←
+      match o with
+      | none => ok (get_mut_back none)
+      | some a => ok (get_mut_back (some { a with last_acc := slot }))
+    let i3 ← i + 1#usize
+    stf.accumulate_loop0 slot stats { e2 with accounts := sm } i3
+  else ok e2
+partial_fixpoint
+
+/-- [jam_accumulate::stf::accumulate]: loop 1:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 255:4-258:5
+    Visibility: public -/
+@[rust_loop]
+def stf.accumulate_loop1
+  (pre_acc : alloc.vec.Vec jam_codec.HashSet)
+  (accumulated : alloc.vec.Vec jam_codec.HashSet) (j : Std.Usize) :
+  Result (alloc.vec.Vec jam_codec.HashSet)
+  := do
+  let i := alloc.vec.Vec.len pre_acc
+  if j < i
+  then
+    let hs ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.HashSet) pre_acc j
+    let hs1 ← queue.clone_set hs
+    let accumulated1 ← alloc.vec.Vec.push accumulated hs1
+    let j1 ← j + 1#usize
+    stf.accumulate_loop1 pre_acc accumulated1 j1
+  else ok accumulated
+partial_fixpoint
+
+/-- [jam_accumulate::stf::accumulate]: loop 2:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 264:4-277:5
+    Visibility: public -/
+@[rust_loop]
+def stf.accumulate_loop2
+  (r_q : alloc.vec.Vec accumulation.ReadyEntry)
+  (pre_ready : alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry))
+  (new_acc : jam_codec.HashSet) (ep : Std.U32) (m : Std.U32)
+  (elapsed : Std.U32)
+  (ready : alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry))
+  (idx : Std.U32) :
+  Result (alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry))
+  := do
+  if idx < ep
+  then
+    let i ← lift (UScalar.cast .U64 m)
+    let i1 ← lift (UScalar.cast .U64 ep)
+    let i2 ← i + i1
+    let i3 ← lift (UScalar.cast .U64 idx)
+    let i4 ← i2 - i3
+    let i5 ← lift (UScalar.cast .U64 ep)
+    let i6 ← i4 % i5
+    let k ← lift (UScalar.cast .U32 i6)
+    let ready1 ←
+      if k = 0#u32
+      then
+        do
+        let s := alloc.vec.Vec.deref r_q
+        let v ← queue.edit_queue s new_acc
+        alloc.vec.Vec.push ready v
+      else
+        if k < elapsed
+        then
+          alloc.vec.Vec.push ready (alloc.vec.Vec.new accumulation.ReadyEntry)
+        else
+          do
+          let i7 ← lift (UScalar.cast .Usize idx)
+          let i8 := alloc.vec.Vec.len pre_ready
+          if i7 < i8
+          then
+            let i9 ← lift (UScalar.cast .Usize idx)
+            let v ←
+              alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+                (alloc.vec.Vec accumulation.ReadyEntry)) pre_ready i9
+            let s := alloc.vec.Vec.deref v
+            let v1 ← queue.edit_queue s new_acc
+            alloc.vec.Vec.push ready v1
+          else
+            alloc.vec.Vec.push ready (alloc.vec.Vec.new
+              accumulation.ReadyEntry)
+    let idx1 ← idx + 1#u32
+    stf.accumulate_loop2 r_q pre_ready new_acc ep m elapsed ready1 idx1
+  else ok ready
+partial_fixpoint
+
+/-- [jam_accumulate::stf::accumulate]:
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 227:0-285:1
+    Visibility: public -/
+def stf.accumulate
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (pre : accumulation.AccState) (slot : Std.U32)
+  (reports : Slice jam_codec.WorkReport) :
+  Result ((core.result.Result accumulation.AccResult
+    accumulation.AccumulationError) × I)
+  := do
+  let (r_star, r_q, g, rounds) ← stf.acc_prep params pre slot reports
+  let f ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey core.clone.CloneU64 pre.pstate.always_acc
+  let s ← lift (Array.to_slice (Std.Array.empty jam_work.DeferredTransfer))
+  let s1 := alloc.vec.Vec.deref r_star
+  let (r, inv1) ←
+    seq.acc_seq invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst inv
+      params pre.entropy slot rounds g s s1 pre.pstate f
+  match r with
+  | core.result.Result.Ok x =>
+    let (n, e1, b, u, t) := x
+    let accounted ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice
+        jam_codec.WorkReport) r_star { start := 0#usize, «end» := n }
+    let s2 := alloc.vec.Vec.deref t
+    let s3 := alloc.vec.Vec.deref u
+    let stats ← stf.acc_stats accounted s2 s3
+    let e2 ← stf.accumulate_loop0 slot stats e1 0#usize
+    let new_acc ← queue.pkgs accounted
+    let accumulated ←
+      stf.accumulate_loop1 pre.accumulated (alloc.vec.Vec.new
+        jam_codec.HashSet) 1#usize
+    let m ←
+      if params.epoch_len = 0#u32
+      then ok slot
+      else slot % params.epoch_len
+    let elapsed ← if slot >= pre.slot
+                    then slot - pre.slot
+                    else ok 0#u32
+    let ready ←
+      stf.accumulate_loop2 r_q pre.ready new_acc params.epoch_len m elapsed
+        (alloc.vec.Vec.new (alloc.vec.Vec accumulation.ReadyEntry)) 0#u32
+    let accumulated1 ← alloc.vec.Vec.push accumulated new_acc
+    let s4 := alloc.vec.Vec.deref b
+    let outputs ← stf.sort_outputs s4
+    ok (core.result.Result.Ok
+      {
+        state :=
+          { pre with slot, ready, accumulated := accumulated1, pstate := e2 },
+        stats,
+        outputs
+      }, inv1)
+  | core.result.Result.Err err => ok (core.result.Result.Err err, inv1)
+
 end jam_accumulate
