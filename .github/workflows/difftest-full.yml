@@ -3,7 +3,8 @@ name: Differential test (full counts)
 # The CI differential test runs the memory-heavy PVM tags (psi, psim, pvm_std, pvm_xmem) at reduced
 # counts, because every memory write rebuilds a 4096-entry page in the generated Lean, whose arrays
 # are lists (docs/jam-pvm.md, "Differential test counts"). This workflow runs every tag at its full
-# count (DIFFTEST_SCALE=full), nightly and on demand. It takes about an hour.
+# count (DIFFTEST_SCALE=full), nightly and on demand. It takes about an hour and a half (the full
+# Bandersnatch Thin VRF set adds about 30 minutes).
 
 on:
   workflow_dispatch:
