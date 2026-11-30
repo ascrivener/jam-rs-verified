@@ -53,6 +53,7 @@ import Refines.JamAuthorization
 import Refines.JamStatistics
 import Refines.JamStatisticsService
 import Refines.JamStatisticsFits
+import Refines.JamStatisticsServiceFits
 import Refines.JamHistory
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
