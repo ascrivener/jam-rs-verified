@@ -647,4 +647,127 @@ decreasing_by scalar_decr_tac
 
 end
 
+/-! ## $\mathbf{m}$, $\mathbf{n}$ and the merge -/
+
+section
+variable (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+  (ns : List U32) (accs : Slice delta.Outcome)
+
+/-- $M(s)$ on jam-lean's side, from the `accJ` outcomes. -/
+abbrev MJ (s : Nat) : Option JAM.ServiceAccount :=
+  if (accJ params entropy slot e t r f (ns.map (·.val)) s).modified.contains s then
+    (accJ params entropy slot e t r f (ns.map (·.val)) s).state.accounts.get? s
+  else (accJ params entropy slot e t r f (ns.map (·.val))
+    (JAM.effectiveSupervisor (accountsOf e.accounts) s)).state.accounts.get? s
+
+theorem m_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e) (s : U32) :
+    delta.m_of e accs s ⦃ o => o.map accountOf = MJ params entropy slot e t r f ns s.val ∧
+      ∀ a, o = some a → AcctInv a ⦄ := by
+  unfold delta.m_of
+  step with modified_in_spec params entropy slot e t r f ns accs hacc s s as ⟨b, hb⟩
+  split
+  · rename_i hbt
+    rw [hbt] at hb
+    simp only [MJ, ← hb, ↓reduceIte]
+    exact account_in_spec params entropy slot e t r f ns accs hacc he s s
+  · rename_i hbf
+    have hbf' : b = false := by simpa using hbf
+    rw [hbf'] at hb
+    simp only [MJ, ← hb, Bool.false_eq_true, ↓reduceIte]
+    step with Refines.JamAccount.effective_supervisor_spec e.accounts s he.1.1 as ⟨u, hu⟩
+    rw [← hu]
+    exact account_in_spec params entropy slot e t r f ns accs hacc he u s
+
+/-- One step of $\mathbf{m}$'s fold. -/
+abbrev mStep (mm : JAM.Accounts) (s : Nat) : JAM.Accounts :=
+  match MJ params entropy slot e t r f ns s with
+  | some a => mm.insert s a
+  | none => mm
+
+theorem m_map_loop_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e)
+    (h64 : 2 ^ 32 < Usize.max)
+    (ds : Slice (jam_collections.Entry U32 jam_account.ServiceAccount)) :
+    ∀ (m : jam_collections.SortedMap U32 jam_account.ServiceAccount) (k : Usize), k.val ≤ ds.length →
+      AccountsInv m →
+      delta.m_map_loop e.accounts e.staging e.auth_queue e.manager e.assigners e.delegator e.registrar
+        e.always_acc accs ds m k ⦃ x =>
+        accountsOf x = ((ds.val.drop k.val).map (·.key.val)).foldl
+          (mStep params entropy slot e t r f ns) (accountsOf m) ∧ AccountsInv x ⦄ := by
+  intro m k hk hm
+  have heq : ctx.PartialState.mk e.accounts e.staging e.auth_queue e.manager e.assigners e.delegator
+      e.registrar e.always_acc = e := rfl
+  unfold delta.m_map_loop
+  simp only [heq]
+  split
+  · have hlt : k.val < ds.val.length := by scalar_tac
+    step as ⟨en, hen⟩
+    have hdrop : (ds.val.drop k.val).map (·.key.val) = en.key.val :: (ds.val.drop (k.val + 1)).map (·.key.val) := by
+      rw [List.drop_eq_getElem_cons hlt, ← hen]; rfl
+    rw [hdrop, List.foldl_cons]
+    step with m_of_spec params entropy slot e t r f ns accs hacc he en.key as ⟨o, ho, hoi⟩
+    cases o with
+    | none =>
+      simp only [bind_ok]
+      step as ⟨k1, hk1⟩
+      apply WP.spec_mono (m_map_loop_spec hacc he h64 ds m k1 (by scalar_tac) hm)
+      intro x hx
+      rw [hk1] at hx
+      have : mStep params entropy slot e t r f ns (accountsOf m) en.key.val = accountsOf m := by
+        simp only [mStep, ← ho, Option.map_none]
+      rw [this]; exact hx
+    | some a =>
+      simp only []
+      have hcapM : m.val.length < Usize.max := by
+        have := Refines.JamAccumulate.Outer.mapInv_u32_length m hm.1; omega
+      have hins := WP.spec_and
+        (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines m en.key a hm.1 hcapM)
+        (Refines.JamAccumulate.Outer.sortedMap_insert_vals_spec _ u32Nat u32_keyRefines m en.key a hm.1 hcapM)
+      step with hins as ⟨m1, hm1, hm1i, hvals⟩
+      step as ⟨k1, hk1⟩
+      have hm1inv : AccountsInv m1 := ⟨hm1i, fun x hx => by
+        rcases hvals x hx with h | h
+        · exact hm.2 x h
+        · rw [h]; exact hoi a rfl⟩
+      apply WP.spec_mono (m_map_loop_spec hacc he h64 ds m1 k1 (by scalar_tac) hm1inv)
+      intro x hx
+      rw [hk1] at hx
+      have : mStep params entropy slot e t r f ns (accountsOf m) en.key.val = accountsOf m1 := by
+        simp only [mStep, ← ho, Option.map_some]
+        exact hm1.symm
+      rw [this]; exact hx
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show ds.val.length ≤ k.val by scalar_tac), hm]
+termination_by m k => ds.length - k.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem m_map_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e)
+    (h64 : 2 ^ 32 < Usize.max) :
+    delta.m_map e accs ⦃ x =>
+      accountsOf x = (accountsOf e.accounts).keys.foldl (mStep params entropy slot e t r f ns) ∅ ∧
+      AccountsInv x ⦄ := by
+  unfold delta.m_map
+  simp only [jam_collections.SortedMap.as_slice, bind_ok]
+  step with sortedMap_empty_spec _ u32Nat accountOf as ⟨m, hm, hmi⟩
+  have hm0 : m.val = [] := by
+    have := sortedMap_toList u32Nat accountOf m hmi
+    rw [hm] at this
+    have hl := congrArg List.length this
+    simp only [List.length_map, Std.ExtTreeMap.length_toList, Std.ExtTreeMap.size_empty] at hl
+    exact List.eq_nil_of_length_eq_zero hl.symm
+  apply WP.spec_mono (m_map_loop_spec params entropy slot e t r f ns accs hacc he h64 _ m 0#usize (by simp)
+    ⟨hmi, by simp [hm0]⟩)
+  intro x hx
+  refine ⟨?_, hx.2⟩
+  rw [hx.1, show accountsOf m = ∅ from hm]
+  have hk : (accountsOf e.accounts).keys = e.accounts.val.map (·.key.val) := by
+    rw [← Std.ExtTreeMap.map_fst_toList_eq_keys,
+      show (accountsOf e.accounts).toList = e.accounts.val.map (entry u32Nat accountOf) from
+        sortedMap_toList u32Nat accountOf e.accounts he.1.1]
+    simp [entry, u32Nat]
+  rw [hk]
+  simp [alloc.vec.Vec.deref]
+
+end
+
 end Refines.JamAccumulate.Delta
