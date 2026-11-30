@@ -31,3 +31,6 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
   /home/user/jrv-skip (branch claude/ci-path-skip on top of claude/ci-incremental). The auto-mode classifier denied the
   commit and push (Undermining Oversight), so I'm waiting for Adam's direct permission. The design is in my message to
   the parent: a `changes` job, scripts/ci-changes.py, fail-open conditions on lean, difftest-pvm and lean-isa.
+- 2026-11-30 18:10: #170's cold run is green (lean job 64 min: lake build 14 min, interpreted difftest 49 min); the cache
+  saved 214 MB. The no-op probe 4e09212 was pushed; the one-file probe comes next, then a revert. #117 merged; Extrinsic
+  still waits on #123 and #129. Proposed to the parent: compile DiffTest as a lean_exe (waiting for an OK).
