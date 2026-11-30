@@ -47,3 +47,14 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
   a sum bound that holds only for an existing account (it comes from `BalanceBound` of the credited
   state), which exposed the order. The Rust now checks the account first, as jam-lean does. No
   disagreement between jam-lean and the paper.
+
+- **R2 (2026-11-30, model/GP observation).** jam-lean keeps an account's storage $\mathbf{s}$ and
+  requests $\mathbf{l}$ in one dictionary keyed by 27 octets of $\mathcal{H}$ (GP §D.1), and carries
+  $a_i = 2|\mathbf{l}| + |\mathbf{s}|$ through `storageWrite`, `requestSet` and `requestErase`. If a
+  storage key and a request key collide and the stored value decodes as a slot list, `forget`
+  (`requestErase`) removes an entry that contributed 1 to $a_i$ while taking 2 from it, so $a_i$ no
+  longer bounds the number of entries (`FootprintInv`). The paper silently assumes no such collision.
+  Every other account operation keeps `entries.size ≤ items` (`Spec.Acc.storageWrite_footprint`,
+  `requestSet_footprint`, `requestErase_footprint` under `entries.size < items`), so the storage-entry
+  cap (`AcctCap` row) assumes `FootprintInv` at every round's state as a trusted crypto row.
+  Tagging entries by kind in jam-lean would remove the assumption (flagged to Adam). Not filed upstream.

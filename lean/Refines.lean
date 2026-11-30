@@ -11,6 +11,7 @@ import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.Fits
 import Bridge.JamAccOut
 import Refines.JamAccumulate.SeqOK
+import Spec.JamAccumulate.Deposit
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.AccPar
 import Refines.JamAccumulate.Seq

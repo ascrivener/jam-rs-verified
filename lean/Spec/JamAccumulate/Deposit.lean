@@ -932,4 +932,77 @@ theorem requestErase_footprint (a : ServiceAccount) (h' : List UInt8) (z : Nat) 
     omega
   · omega
 
+/-! ## Combining per-round facts -/
+
+section
+variable (params : Params) (entropy : List UInt8) (slot : Nat)
+
+theorem allRounds_and {P Q : PartialState → Prop} : ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer)
+    (r : List WorkReport) (e : PartialState) (f : Std.ExtTreeMap Nat Nat),
+    AllRounds params entropy slot P fuel g t r e f → AllRounds params entropy slot Q fuel g t r e f →
+    AllRounds params entropy slot (fun e => P e ∧ Q e) fuel g t r e f
+  | 0, _, _, _, _, _, _, _ => trivial
+  | fuel + 1, g, t, r, e, f, ⟨hp, hp'⟩, ⟨hq, hq'⟩ => by
+    refine ⟨⟨hp, hq⟩, ?_⟩
+    dsimp only at hp' hq' ⊢
+    rcases hp' with h0 | hp'
+    · exact Or.inl h0
+    · rcases hq' with h0 | hq'
+      · exact Or.inl h0
+      · refine Or.inr ?_
+        split
+        · rename_i eStar tStar b uStar hpar
+          rw [hpar] at hp' hq'
+          exact allRounds_and fuel _ _ _ eStar ∅ hp' hq'
+        · trivial
+
+theorem allRounds_mono {P Q : PartialState → Prop} (hPQ : ∀ e, P e → Q e) : ∀ (fuel : Nat) (g : Int)
+    (t : List DeferredTransfer) (r : List WorkReport) (e : PartialState) (f : Std.ExtTreeMap Nat Nat),
+    AllRounds params entropy slot P fuel g t r e f → AllRounds params entropy slot Q fuel g t r e f
+  | 0, _, _, _, _, _, _ => trivial
+  | fuel + 1, g, t, r, e, f, ⟨hp, hp'⟩ => by
+    refine ⟨hPQ e hp, ?_⟩
+    dsimp only at hp' ⊢
+    rcases hp' with h0 | hp'
+    · exact Or.inl h0
+    · refine Or.inr ?_
+      split
+      · rename_i eStar tStar b uStar hpar
+        rw [hpar] at hp'
+        exact allRounds_mono hPQ fuel _ _ _ eStar ∅ hp'
+      · trivial
+
+/-- `SeqFits` gives `BalanceBound` at every round's state (the total is at most the supply). -/
+theorem allRounds_of_seqFits : ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport)
+    (e : PartialState) (f : Std.ExtTreeMap Nat Nat), SeqFits params entropy slot fuel g t r e f →
+    AllRounds params entropy slot (fun e => BalanceBound e.accounts) fuel g t r e f
+  | 0, _, _, _, _, _, _ => trivial
+  | fuel + 1, g, t, r, e, f, ⟨hs, hs'⟩ => by
+    refine ⟨by unfold BalanceBound; unfold supply at hs; omega, ?_⟩
+    dsimp only at hs' ⊢
+    rcases hs' with h0 | hs'
+    · exact Or.inl h0
+    · refine Or.inr ?_
+      split
+      · rename_i eStar tStar b uStar hpar
+        rw [hpar] at hs'
+        exact allRounds_of_seqFits fuel _ _ _ eStar ∅ hs'
+      · trivial
+
+/-- **The storage-entry cap at every round's state**: from `DepositOK` of the first state (kept, by
+    `allRounds_dep`), `FootprintInv` at every round's state (the trusted row: it can fail only by a
+    `forget` after a storage/request key collision) and `SeqFits` (`BalanceBound` at every round). -/
+theorem allRounds_acctCap (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport)
+    (e : PartialState) (f : Std.ExtTreeMap Nat Nat) (hd : DepositOK e.accounts)
+    (hfp : AllRounds params entropy slot (fun e => FootprintInv e.accounts) fuel g t r e f)
+    (hfits : SeqFits params entropy slot fuel g t r e f) :
+    AllRounds params entropy slot
+      (fun e => ∀ k a, e.accounts.get? k = some a → a.entries.size + (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1)
+      fuel g t r e f := by
+  have h1 := allRounds_and params entropy slot fuel g t r e f (allRounds_dep params entropy slot fuel g t r e f hd) hfp
+  have h2 := allRounds_and params entropy slot fuel g t r e f h1 (allRounds_of_seqFits params entropy slot fuel g t r e f hfits)
+  exact allRounds_mono params entropy slot (fun e ⟨⟨a, b⟩, c⟩ => acctCap_of e.accounts a b c) fuel g t r e f h2
+
+end
+
 end Spec.Acc
