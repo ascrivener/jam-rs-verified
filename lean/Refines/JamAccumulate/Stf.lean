@@ -1,4 +1,6 @@
 import Refines.JamAccumulate.Queue
+import Refines.JamAccumulate.Seq
+import Refines.JamReports.Checks
 
 /-! # The accumulation STF (`crates/jam-accumulate/src/stf.rs`) equals jam-lean's `JAM.accumulate`
 
@@ -688,5 +690,143 @@ theorem acc_prep_loop3_spec (z : I128) (f : Slice (jam_collections.Entry U32 U64
     simp [List.drop_eq_nil_of_le this, gasSum]
 termination_by f.length - l.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem contains_foldl_union (l : List JAM.OctetSet) (s : JAM.OctetSet) (y : List UInt8) :
+    (l.foldl (· ∪ ·) s).contains y = true ↔ s.contains y = true ∨ ∃ t ∈ l, t.contains y = true := by
+  induction l generalizing s with
+  | nil => simp
+  | cons t l ih =>
+    rw [List.foldl_cons, ih, Std.ExtTreeSet.contains_union]
+    simp only [Bool.or_eq_true, List.mem_cons, exists_eq_or_imp]
+    tauto
+
+/-- `union_all`'s vector is jam-lean's union of the accumulated history. -/
+theorem hashSet_union_all (xs : List jam_codec.HashSet) (v : alloc.vec.Vec H32)
+    (hv : ∀ y, y ∈ v.val ↔ ∃ x ∈ xs, y ∈ x.val) :
+    hashSet v = (xs.map hashSet).foldl (· ∪ ·) ∅ := by
+  apply octetSet_ext; intro y
+  rw [hashSet_contains, contains_foldl_union]
+  simp only [Std.ExtTreeSet.contains_empty, Bool.false_eq_true, false_or, List.mem_map,
+    exists_exists_and_eq_and, hashSet_contains]
+  constructor
+  · rintro ⟨h, hm, rfl⟩
+    obtain ⟨x, hx, hhx⟩ := (hv h).mp hm
+    exact ⟨x, hx, h, hhx, rfl⟩
+  · rintro ⟨x, hx, h, hhx, rfl⟩
+    exact ⟨h, (hv h).mpr ⟨x, hx, hhx⟩, rfl⟩
+
+theorem flatRange_total (qs : List (alloc.vec.Vec accumulation.ReadyEntry)) (mm : Nat)
+    (h : mm ≤ qs.length) :
+    (flatRange qs mm qs.length).length + (flatRange qs 0 mm).length = (qs.map (·.val.length)).sum := by
+  unfold flatRange
+  rw [List.take_of_length_le (by simp), List.drop_zero, Nat.sub_zero, List.length_flatMap,
+    List.length_flatMap, Nat.add_comm, ← List.sum_append, ← List.map_append, List.take_append_drop]
+
+/-- jam-lean's $\mathbf{R}^Q$ (the `let rQ` of `JAM.accumulate`). -/
+def jRQ (A : JAM.AccState) (R : List JAM.WorkReport) : List JAM.ReadyEntry :=
+  JAM.editQueue ((R.filter fun r => !(r.context.prerequisites.isEmpty ∧ r.segmentRootLookup.isEmpty)).map
+    JAM.deps) (A.accumulated.foldl .union ∅)
+
+/-- The ready queue's entries in all. -/
+def readyLen (pre : accumulation.AccState) : Nat := (pre.ready.val.map (·.val.length)).sum
+
+/-- **Physical capacity** for the setup: the accumulated history, the ready queue, the reports and each
+    report's dependencies fit vectors. -/
+def PrepCap (pre : accumulation.AccState) (reports : Slice jam_codec.WorkReport) : Prop :=
+  totalLen pre.accumulated.val + 1 ≤ Usize.max ∧ (∀ r ∈ reports.val, depLen r + 1 ≤ Usize.max) ∧
+    readyLen pre + 2 * reports.length + 2 < Usize.max
+
+theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (slot : U32)
+    (reports : Slice jam_codec.WorkReport) (hpre : Bridge.Acc.AccStateInv pre)
+    (hrep : ∀ r ∈ reports.val, ReportSorted r) (hcap : PrepCap pre reports) :
+    stf.acc_prep params pre slot reports ⦃ x =>
+      Spec.Acc.accPrep (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+          (reports.val.map workReport) = (x.1.val.map workReport, x.2.2.1.val.toNat, x.2.2.2.val) ∧
+      0 ≤ x.2.2.1.val ∧
+      x.2.1.val.map Bridge.Acc.readyEntryOf = jRQ (Bridge.Acc.accStateOf pre) (reports.val.map workReport) ∧
+      (∀ w ∈ x.1.val, ReportSorted w) ∧ (∀ e ∈ x.2.1.val, Bridge.Acc.ReadyInv e) ⦄ := by
+  obtain ⟨hc1, hc2, hc3⟩ := hcap
+  unfold stf.acc_prep
+  apply WP.spec_bind (Pₘ := fun m : U32 => m.val = slot.val % params.epoch_len.val)
+  · split
+    · rename_i h0
+      simp only [WP.spec_ok]
+      have : params.epoch_len.val = 0 := by rw [h0]; rfl
+      rw [this, Nat.mod_zero]
+    · step as ⟨m, hm⟩
+      exact hm
+  intro m hm
+  step with union_all_spec (alloc.vec.Vec.deref pre.accumulated)
+    (by simpa [alloc.vec.Vec.deref] using hc1) as ⟨aa, haa1, haa2⟩
+  have haaJ : hashSet aa = (Bridge.Acc.accStateOf pre).accumulated.foldl .union ∅ :=
+    hashSet_union_all pre.accumulated.val aa (by simpa [alloc.vec.Vec.deref] using haa2)
+  step with acc_prep_loop0_spec reports (alloc.vec.Vec.new _) (alloc.vec.Vec.new _) 0#usize (by simp)
+    hrep hc2 (by simp; scalar_tac) as ⟨rb, wd, hrb, hwd, hwdi⟩
+  have hnew1 : (alloc.vec.Vec.new jam_codec.WorkReport).val = [] := rfl
+  have hnew2 : (alloc.vec.Vec.new accumulation.ReadyEntry).val = [] := rfl
+  rw [hnew1, List.nil_append, List.drop_zero] at hrb
+  rw [hnew2, List.map_nil, List.nil_append, List.drop_zero] at hwd
+  have hwdi' : ∀ e ∈ wd.val, Bridge.Acc.ReadyInv e := fun e he =>
+    (hwdi e he).resolve_left (by rw [hnew2]; simp)
+  have hdw : (alloc.vec.Vec.deref wd).val = wd.val := by simp [alloc.vec.Vec.deref]
+  step with edit_queue_spec (alloc.vec.Vec.deref wd) aa (by rw [hdw]; exact hwdi')
+    as ⟨rq, hrq1, hrq2⟩
+  -- R^Q is jam-lean's
+  have hpred : ∀ r : jam_codec.WorkReport,
+      (!decide ((workReport r).context.prerequisites.isEmpty ∧ (workReport r).segmentRootLookup.isEmpty)) =
+        !nd r := by
+    intro r; rw [noDeps_bridge]; rfl
+  have hrqJ : rq.val.map Bridge.Acc.readyEntryOf =
+      jRQ (Bridge.Acc.accStateOf pre) (reports.val.map workReport) := by
+    rw [hrq1, haaJ, jRQ, hdw, hwd, List.filter_map, List.map_map]
+    congr 2
+    apply List.filter_congr; intro r _
+    simp only [Function.comp_apply]
+    exact (hpred r).symm
+  have hreadyI : ∀ q ∈ pre.ready.val, ∀ e ∈ q.val, Bridge.Acc.ReadyInv e := hpre.1
+  have hdr : (alloc.vec.Vec.deref pre.ready).val = pre.ready.val := by simp [alloc.vec.Vec.deref]
+  -- mm = min m |ω|
+  step as ⟨i, hi⟩
+  apply WP.spec_bind (Pₘ := fun mm : Usize => mm.val = min m.val pre.ready.length)
+  have hiv : i.val = m.val := by rw [hi, Refines.JamReports.cast_usize_u32]
+  · split
+    · rename_i h
+      simp only [WP.spec_ok, Refines.JamReports.cast_usize_u32]
+      have : i.val < pre.ready.length := by scalar_tac
+      omega
+    · rename_i h
+      simp only [WP.spec_ok]
+      have : ¬ i.val < pre.ready.length := by scalar_tac
+      simp [alloc.vec.Vec.len, alloc.vec.Vec.length] at *; omega
+  intro mm hmm
+  have hlenR : (alloc.vec.Vec.deref pre.ready).length = pre.ready.length := by
+    simp [alloc.vec.Vec.deref, Slice.length, alloc.vec.Vec.length]
+  have hmmle : mm.val ≤ pre.ready.val.length := by rw [hmm]; simp [alloc.vec.Vec.length]
+  have htot := flatRange_total pre.ready.val mm.val hmmle
+  have hlenv : pre.ready.len.val = pre.ready.val.length := by simp [alloc.vec.Vec.len, alloc.vec.Vec.length]
+  step with push_flat_outer_spec (alloc.vec.Vec.new _) (alloc.vec.Vec.deref pre.ready) pre.ready.len mm
+    (by scalar_tac) (by scalar_tac) (by rw [hdr]; exact hreadyI)
+    (by rw [hdr, hlenv]; simp [alloc.vec.Vec.length]; unfold readyLen at hc3; scalar_tac) as ⟨q0, hq0⟩
+  rw [hdr, hlenv, hnew2, List.nil_append] at hq0
+  step with push_flat_outer_spec q0 (alloc.vec.Vec.deref pre.ready) mm 0#usize
+    (by simp) (by scalar_tac) (by rw [hdr]; exact hreadyI)
+    (by rw [hdr]; simp [alloc.vec.Vec.length, hq0]; unfold readyLen at hc3; scalar_tac) as ⟨q1, hq1⟩
+  rw [hdr, hq0] at hq1
+  have hrql : rq.val.length ≤ reports.val.length := by
+    have h1 := congrArg List.length hrq1
+    rw [List.length_map, Spec.Acc.editQueue_eq, List.length_map, hdw] at h1
+    have h2 := congrArg List.length hwd
+    rw [List.length_map, List.length_map] at h2
+    have h3 := List.length_filter_le (fun r => !nd r) reports.val
+    have h4 : rq.val.length ≤ (wd.val.map Bridge.Acc.readyEntryOf).length :=
+      h1 ▸ List.length_filter_le _ _
+    rw [List.length_map] at h4
+    omega
+  have hrbl : rb.val.length ≤ reports.val.length := by rw [hrb]; exact List.length_filter_le _ _
+  step with acc_prep_loop1_spec rq q1 0#usize (by simp) hrq2
+    (by simp only [alloc.vec.Vec.length, hq1, List.length_append]; unfold readyLen at hc3
+        simp [Slice.length] at hc3; scalar_tac) as ⟨q2, hq2⟩
+  rw [hq1, List.drop_zero] at hq2
+  sorry
 
 end Refines.JamAccumulate.Stf
