@@ -126,35 +126,35 @@ def inv.stats_bound_ok
   else ok false
 
 /-- [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}::clone]:
-    Source: 'crates/jam-block/src/lib.rs', lines 18:9-18:14
+    Source: 'crates/jam-block/src/lib.rs', lines 19:9-19:14
     Visibility: public -/
 def HeaderCheck.Insts.CoreCloneClone.clone
   (self : HeaderCheck) : Result HeaderCheck := do
   ok self
 
 /-- Trait implementation: [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 18:9-18:14 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 19:9-19:14 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCloneClone : core.clone.Clone HeaderCheck := {
   clone := HeaderCheck.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_block::{impl core::marker::Copy for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 18:16-18:20 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 19:16-19:20 -/
 @[reducible]
 def HeaderCheck.Insts.CoreMarkerCopy : core.marker.Copy HeaderCheck := {
   cloneInst := HeaderCheck.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_block::{impl core::marker::StructuralPartialEq for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 19:22-19:31 -/
 @[reducible]
 def HeaderCheck.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq HeaderCheck := {
 }
 
 /-- [jam_block::{impl core::cmp::PartialEq<jam_block::HeaderCheck> for jam_block::HeaderCheck}::eq]:
-    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31
+    Source: 'crates/jam-block/src/lib.rs', lines 19:22-19:31
     Visibility: public -/
 def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck.eq
   (self : HeaderCheck) (other : HeaderCheck) : Result Bool := do
@@ -163,7 +163,7 @@ def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [jam_block::{impl core::cmp::PartialEq<jam_block::HeaderCheck> for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 19:22-19:31 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck : core.cmp.PartialEq
   HeaderCheck HeaderCheck := {
@@ -171,7 +171,7 @@ def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [jam_block::{impl core::cmp::Eq for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 18:33-18:35 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 19:33-19:35 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCmpEq : core.cmp.Eq HeaderCheck := {
   partialEqInst := HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck

@@ -133,8 +133,14 @@ dependencies = [
 name = "jam-block"
 version = "0.0.0"
 dependencies = [
+ "jam-account",
+ "jam-accumulate",
  "jam-codec",
+ "jam-collections",
+ "jam-disputes",
  "jam-hash",
+ "jam-history",
+ "jam-safrole",
  "jam-statistics",
 ]
 

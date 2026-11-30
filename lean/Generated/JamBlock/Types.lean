@@ -2,8 +2,12 @@
 -- [jam_block]: type definitions
 module
 public import Aeneas
+public import Generated.JamAccount.Types
 public import Generated.JamCodec.Types
+public import Generated.JamAccumulate.Types
+public import Generated.JamDisputes.Types
 public import Generated.JamHash.Types
+public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
 public import Generated.JamBlock.TypesExternal
 @[expose] public section
@@ -25,7 +29,7 @@ set_option maxRecDepth 2048
 namespace jam_block
 
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 19:0-36:1
+    Source: 'crates/jam-block/src/lib.rs', lines 20:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -39,10 +43,44 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 39:0-44:1
+    Source: 'crates/jam-block/src/lib.rs', lines 40:0-45:1
     Visibility: public -/
 structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport
   acc_root : Array Std.U8 32#usize
+
+/-- [jam_block::state::State]
+    Source: 'crates/jam-block/src/state.rs', lines 22:0-79:1
+    Visibility: public -/
+structure state.State where
+  auth_pools : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
+  auth_queue : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
+  recent_history : alloc.vec.Vec jam_codec.RecentBlock
+  belt : alloc.vec.Vec (Option (Array Std.U8 32#usize))
+  last_acc_out : alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize))
+  pending : alloc.vec.Vec (Array Std.U8 336#usize)
+  ring_root : alloc.vec.Vec Std.U8
+  seal_keys : jam_safrole.SealKeys
+  accumulator : alloc.vec.Vec jam_codec.Ticket
+  accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount
+  eta : Array (Array Std.U8 32#usize) 4#usize
+  staging : alloc.vec.Vec (Array Std.U8 336#usize)
+  active : alloc.vec.Vec (Array Std.U8 336#usize)
+  prev : alloc.vec.Vec (Array Std.U8 336#usize)
+  avail : alloc.vec.Vec (Option jam_codec.AvailAssignment)
+  tau : Std.U32
+  manager : Std.U32
+  assigners : alloc.vec.Vec Std.U32
+  delegator : Std.U32
+  registrar : Std.U32
+  always_acc : jam_collections.SortedMap Std.U32 Std.U64
+  disputes : jam_disputes.DisputesState
+  val_stats : alloc.vec.Vec jam_statistics.ValidatorRecord
+  val_stats_last : alloc.vec.Vec jam_statistics.ValidatorRecord
+  core_stats : alloc.vec.Vec jam_statistics.CoreRecord
+  service_stats : jam_collections.SortedMap Std.U32
+    jam_statistics.ServiceRecord
+  ready : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry)
+  accumulated : alloc.vec.Vec jam_codec.HashSet
 
 end jam_block
