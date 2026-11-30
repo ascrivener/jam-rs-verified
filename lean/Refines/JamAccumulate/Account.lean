@@ -1159,4 +1159,79 @@ theorem host_new_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefin
         rw [hr2]
       · simp at hoe
 
+/-- From the bridged context agreeing with jam-lean's, `KeepsX` gives `SelfInv` and `BalanceBound`. -/
+theorem keeps_of_agree (c c' : ctx.AccCtx) (X' : JAM.Implications) (h : ctxOf c' = (X', (ctxOf c).2) ∨ (ctxOf c').1 = X')
+    (hk : Spec.Acc.KeepsX (ctxOf c).1 X') (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts) :
+    SelfInv c'.x ∧ Spec.Acc.BalanceBound (ctxOf c').1.state.accounts := by
+  have h1 : implicationsOf c'.x = X' := by
+    rcases h with h | h
+    · exact congrArg Prod.fst h
+    · exact h
+  obtain ⟨hid, hs, ht⟩ := hk
+  refine ⟨?_, ?_⟩
+  · unfold SelfInv
+    have : (implicationsOf c'.x).id = c'.x.id.val := rfl
+    rw [← this, h1]; exact hs
+  · unfold Spec.Acc.BalanceBound at hbal ⊢
+    show Spec.Acc.total (implicationsOf c'.x).state.accounts < 2 ^ 64
+    rw [h1]; exact Nat.lt_of_le_of_lt ht hbal
+
+/-- `upgrade` returns `SelfInv` and `BalanceBound`. -/
+theorem host_upgrade_keeps {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (c : ctx.AccCtx) (hc : CtxInv c) (hself : SelfInv c.x)
+    (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_upgrade inst gas regs m c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.upgrade gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ∧
+      SelfInv r.2.2.2.x ∧ Spec.Acc.BalanceBound (ctxOf r.2.2.2).1.state.accounts ⦄ := by
+  apply WP.spec_mono (host_upgrade_spec inst R hok gas regs m μ hR c hc h64)
+  rintro r ⟨hA, hC⟩
+  refine ⟨hA, hC, keeps_of_agree c r.2.2.2 _ (Or.inr (congrArg Prod.fst hA.2.2.2.2)) ?_ hbal⟩
+  exact Spec.Acc.upgrade_keeps gas.val (regsOf regs) μ (ctxOf c) hself
+
+/-- `new` returns `SelfInv` and `BalanceBound`. -/
+theorem host_new_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
+    (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
+    (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c) (hself : SelfInv c.x)
+    (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_new hs inst gas regs m slot c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.new env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ∧
+      SelfInv r.2.2.2.x ∧ Spec.Acc.BalanceBound (ctxOf r.2.2.2).1.state.accounts ⦄ := by
+  apply WP.spec_mono (host_new_spec hs hH inst R hok gas regs m μ hR slot env henv c hc h64)
+  rintro r ⟨hA, hC⟩
+  refine ⟨hA, hC, keeps_of_agree c r.2.2.2 _ (Or.inr (congrArg Prod.fst hA.2.2.2.2)) ?_ hbal⟩
+  exact Spec.Acc.new_keeps env gas.val (regsOf regs) μ (ctxOf c) hself
+
+/-- `supervisor` returns `SelfInv` and `BalanceBound`. -/
+theorem host_supervisor_keeps (gas : U64) (regs : Std.Array U64 13#usize) (μ : PVM.Memory)
+    (c : ctx.AccCtx) (hc : CtxInv c) (hself : SelfInv c.x)
+    (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_supervisor gas regs c ⦃ r =>
+      ctxOf r.2.2 = (JAM.AccHost.supervisor gas.val (regsOf regs) μ (ctxOf c)).ctx ∧ CtxInv r.2.2 ∧
+      SelfInv r.2.2.x ∧ Spec.Acc.BalanceBound (ctxOf r.2.2).1.state.accounts ⦄ := by
+  apply WP.spec_mono (host_supervisor_spec gas regs μ c hc h64)
+  rintro r ⟨_, _, _, _, hctx, hC⟩
+  refine ⟨hctx, hC, keeps_of_agree c r.2.2 _ (Or.inr (congrArg Prod.fst hctx)) ?_ hbal⟩
+  exact Spec.Acc.supervisor_keeps gas.val (regsOf regs) μ (ctxOf c) hself
+
+/-- `host_new_spec` at the model hash on the page memory: its parameter hypotheses are satisfiable. -/
+theorem host_new_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (slot : U32) (env : JAM.AccEnv) (henv : env.slot = slot.val)
+    (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_new Refines.JamAccount.modelHasher jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+      gas regs m slot c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.new env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_new_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot env henv c hc h64
+
+/-- `henv` only names the environment: every environment with that slot meets it. -/
+theorem host_new_env {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
+    (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
+    (e : JAM.AccEnv) (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_new hs inst gas regs m slot c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.new { e with slot := slot.val } gas.val (regsOf regs) μ (ctxOf c)) ∧
+        CtxInv r.2.2.2 ⦄ :=
+  host_new_spec hs hH inst R hok gas regs m μ hR slot _ rfl c hc h64
+
 end Refines.JamAccumulate

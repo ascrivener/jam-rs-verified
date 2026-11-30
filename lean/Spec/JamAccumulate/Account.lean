@@ -326,4 +326,40 @@ theorem newStep_inv (X : Implications) (slot s i mode : Nat) (e : List UInt8)
     simp_all
     omega
 
+/-- The invariants a host function on the context keeps for $x$: its id, $x_s$ an account, and a
+    total balance no larger. -/
+def KeepsX (X X' : Implications) : Prop :=
+  X'.id = X.id ∧ (X'.state.accounts.get? X'.id).isSome ∧ total X'.state.accounts ≤ total X.state.accounts
+
+theorem keepsX_refl (X : Implications) (hs : (X.state.accounts.get? X.id).isSome) : KeepsX X X :=
+  ⟨rfl, hs, Nat.le_refl _⟩
+
+theorem upgrade_keeps (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx)
+    (hs : (c.1.state.accounts.get? c.1.id).isSome) : KeepsX c.1 (upgrade gas ω μ c).ctx.1 := by
+  rw [upgrade_eq]; unfold charged
+  split
+  · exact keepsX_refl _ hs
+  · cases readMem μ (reg ω 8) 32 with
+    | none => exact keepsX_refl _ hs
+    | some h =>
+      obtain ⟨h1, h2, h3⟩ := upgradeStep_inv c.1 (tgt (reg ω 7) c.1.id) h (reg ω 9) (reg ω 10) hs
+      exact ⟨h1, h2, Nat.le_of_eq h3⟩
+
+theorem supervisor_keeps (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx)
+    (hs : (c.1.state.accounts.get? c.1.id).isSome) : KeepsX c.1 (supervisor gas ω μ c).ctx.1 := by
+  rw [supervisor_eq]; unfold charged
+  split
+  · exact keepsX_refl _ hs
+  · obtain ⟨h1, h2, h3⟩ := supervisorStep_inv c.1 (tgt (reg ω 7) c.1.id) (tgt (reg ω 8) c.1.id) hs
+    exact ⟨h1, h2, Nat.le_of_eq h3⟩
+
+theorem new_keeps (env : AccEnv) (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx)
+    (hs : (c.1.state.accounts.get? c.1.id).isSome) : KeepsX c.1 (new env gas ω μ c).ctx.1 := by
+  rw [new_eq]; unfold charged
+  split
+  · exact keepsX_refl _ hs
+  · cases readMem μ (reg ω 10) 60 with
+    | none => exact keepsX_refl _ hs
+    | some e => exact newStep_inv c.1 env.slot (tgt (reg ω 7) c.1.id) (reg ω 8) (reg ω 9) e hs
+
 end Spec.Acc
