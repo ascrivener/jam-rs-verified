@@ -953,4 +953,39 @@ theorem acc_inputs_spec (t : Slice jam_work.DeferredTransfer) (r : Slice jam_cod
     List.drop_zero, List.append_assoc]
   rfl
 
+/-! ## Δ₁ -/
+
+/-- **`acc_one` refines `JAM.accOne`** ($\Delta_1$, GP v0.8.1 eq. `accone`): `psi_a_spec` with the
+    inputs `Spec.Acc.accInputs` and the gas $\min(\text{accGas}, 2^{64} - 1)$ (`Spec.Acc.psiA_min`).
+    Hypotheses beyond `psi_a_spec`'s: `hf` (the free-gas map ascending) and `hlen` (the transfers and
+    digests fit a vector). -/
+theorem acc_one_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max)
+    (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)
+    (e : ctx.PartialState) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+    (f : jam_collections.SortedMap U32 U64) (s : U32)
+    (he : StateInv e) (hf : MapInv u32Nat f) (hlen : t.length + digestCount r.val ≤ Usize.max)
+    (hfit : ∀ a, (accountsOf e.accounts).get? s.val = some a →
+      Spec.Acc.BalanceBound (Spec.Acc.creditedState (partialStateOf e) s.val a
+        (Spec.Acc.accInputs (t.val.map transferOf) (r.val.map workReport) s.val)).accounts)
+    (henv : (JAM.Codec.varSeq JAM.AccumulateInput.encode
+      (Spec.Acc.accInputs (t.val.map transferOf) (r.val.map workReport) s.val)).length ≤ Usize.max)
+    (hcap : ∀ k a, (accountsOf e.accounts).get? k = some a →
+      a.entries.size + min (Spec.Acc.accGas (t.val.map transferOf) (r.val.map workReport)
+        (sortedMap u32Nat (·.val) f) s.val) (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1) :
+    psi_a.acc_one invI memI inst inv params entropy slot e t r f s ⦃ x =>
+      accOutOf x.1 = JAM.accOne (paramsOf params) (octets32 entropy) slot.val (partialStateOf e)
+        (t.val.map transferOf) (r.val.map workReport) (sortedMap u32Nat (·.val) f) s.val ∧
+      AccOutInv x.1 ⦄ := by
+  unfold psi_a.acc_one
+  step with acc_inputs_spec t r s hlen as ⟨v, hv⟩
+  step with acc_gas_spec t r f s hf as ⟨g, hg⟩
+  apply WP.spec_mono (psi_a_spec invI memI inst R hinv hok hH h64 inv params entropy e slot s g v he
+    (by rw [hv]; exact hfit) (by rw [hv]; exact henv) (by rw [hg]; exact hcap))
+  intro x hx
+  refine ⟨?_, hx.2⟩
+  rw [hx.1, hv, hg, Spec.Acc.psiA_min, Spec.Acc.accOne_eq]
+
 end Refines.JamAccumulate.PsiA
