@@ -1,4 +1,5 @@
 import JAM.Accumulation
+import Spec.JamAccumulate.Balance
 
 /-! # Balances fit in 64 bits along jam-lean's accumulation (`AccFits`)
 
@@ -19,12 +20,6 @@ and proved equal (`accSeq_succ_eq`, `accumulate_eq`). -/
 namespace Spec.Acc
 
 open JAM
-
-/-- The total balance $\sum_{a \in \mathbf{d}} (a_b + a_{b'})$ (balance and supervisor balance). -/
-def total (d : Accounts) : Nat := d.foldl (fun n _ a => n + a.balance + a.supervisorBalance) 0
-
-/-- The total balance is below 2^64, so every balance fits `u64`. -/
-def BalanceBound (d : Accounts) : Prop := total d < 2 ^ 64
 
 /-- The supply: the total balance plus the amounts of the pending deferred transfers. -/
 def supply (d : Accounts) (t : List DeferredTransfer) : Nat := total d + (t.map (·.amount)).sum
