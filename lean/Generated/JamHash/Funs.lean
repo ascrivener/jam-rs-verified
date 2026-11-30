@@ -478,4 +478,450 @@ def blake2b.Blake2b.Insts.Jam_hashBlake2b256 : Blake2b256 blake2b.Blake2b := {
   hash256 := blake2b.Blake2b.Insts.Jam_hashBlake2b256.hash256
 }
 
+/-- [jam_hash::keccak::RC]
+    Source: 'crates/jam-hash/src/keccak.rs', lines 10:0-35:2 -/
+@[global_simps, irreducible]
+def keccak.RC : Array Std.U64 24#usize :=
+  Array.make 24#usize [
+    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
+    32907#u64, 2147483649#u64, 9223372039002292353#u64,
+    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
+    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
+    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
+    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
+    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
+    ]
+
+/-- [jam_hash::keccak::ROTATIONS]
+    Source: 'crates/jam-hash/src/keccak.rs', lines 38:0-40:2 -/
+@[global_simps, irreducible]
+def keccak.ROTATIONS : Array Std.U32 25#usize :=
+  Array.make 25#usize [
+    0#u32, 1#u32, 62#u32, 28#u32, 27#u32, 36#u32, 44#u32, 6#u32, 55#u32,
+    20#u32, 3#u32, 10#u32, 43#u32, 25#u32, 39#u32, 41#u32, 45#u32, 15#u32,
+    21#u32, 8#u32, 18#u32, 2#u32, 61#u32, 56#u32, 14#u32
+    ]
+
+/-- [jam_hash::keccak::RATE]
+    Source: 'crates/jam-hash/src/keccak.rs', lines 43:0-43:24 -/
+@[global_simps, irreducible] def keccak.RATE : Std.Usize := 136#usize
+
+/-- [jam_hash::keccak::rotl]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 46:0-52:1 -/
+def keccak.rotl (x : Std.U64) (n : Std.U32) : Result Std.U64 := do
+  if n = 0#u32
+  then ok x
+  else
+    let i ← x <<< n
+    let i1 ← 64#u32 - n
+    let i2 ← x >>> i1
+    ok (i ||| i2)
+
+/-- [jam_hash::keccak::theta]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 58:4-61:5 -/
+@[rust_loop]
+def keccak.theta_loop0
+  (a : Array Std.U64 25#usize) (c : Array Std.U64 5#usize) (x : Std.Usize) :
+  Result (Array Std.U64 5#usize)
+  := do
+  if x < 5#usize
+  then
+    let i ← Array.index_usize a x
+    let i1 ← x + 5#usize
+    let i2 ← Array.index_usize a i1
+    let i3 ← lift (i ^^^ i2)
+    let i4 ← x + 10#usize
+    let i5 ← Array.index_usize a i4
+    let i6 ← lift (i3 ^^^ i5)
+    let i7 ← x + 15#usize
+    let i8 ← Array.index_usize a i7
+    let i9 ← lift (i6 ^^^ i8)
+    let i10 ← x + 20#usize
+    let i11 ← Array.index_usize a i10
+    let i12 ← lift (i9 ^^^ i11)
+    let a1 ← Array.update c x i12
+    let x1 ← x + 1#usize
+    keccak.theta_loop0 a a1 x1
+  else ok c
+partial_fixpoint
+
+/-- [jam_hash::keccak::theta]: loop 1:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 64:4-67:5 -/
+@[rust_loop]
+def keccak.theta_loop1
+  (c : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize) :
+  Result (Array Std.U64 5#usize)
+  := do
+  if x < 5#usize
+  then
+    let i ← x + 4#usize
+    let i1 ← i % 5#usize
+    let i2 ← Array.index_usize c i1
+    let i3 ← x + 1#usize
+    let i4 ← i3 % 5#usize
+    let i5 ← Array.index_usize c i4
+    let i6 ← keccak.rotl i5 1#u32
+    let i7 ← lift (i2 ^^^ i6)
+    let a ← Array.update d x i7
+    keccak.theta_loop1 c a i3
+  else ok d
+partial_fixpoint
+
+/-- [jam_hash::keccak::theta]: loop 2:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 69:4-72:5 -/
+@[rust_loop]
+def keccak.theta_loop2
+  (a : Array Std.U64 25#usize) (d : Array Std.U64 5#usize) (i : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if i < 25#usize
+  then
+    let i1 ← i % 5#usize
+    let i2 ← Array.index_usize d i1
+    let i3 ← Array.index_usize a i
+    let i4 ← lift (i3 ^^^ i2)
+    let a1 ← Array.update a i i4
+    let i5 ← i + 1#usize
+    keccak.theta_loop2 a1 d i5
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::keccak::theta]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 55:0-73:1 -/
+def keccak.theta
+  (a : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
+  let c := Array.repeat 5#usize 0#u64
+  let c1 ← keccak.theta_loop0 a c 0#usize
+  let d := Array.repeat 5#usize 0#u64
+  let d1 ← keccak.theta_loop1 c1 d 0#usize
+  keccak.theta_loop2 a d1 0#usize
+
+/-- [jam_hash::keccak::rho_pi]: loop 1:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 81:8-84:9 -/
+@[rust_loop]
+def keccak.rho_pi_loop0_loop0
+  (a : Array Std.U64 25#usize) (b : Array Std.U64 25#usize) (x : Std.Usize)
+  (y : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if y < 5#usize
+  then
+    let i ← 5#usize * y
+    let i1 ← x + i
+    let i2 ← Array.index_usize a i1
+    let i3 ← x + i
+    let i4 ← Array.index_usize keccak.ROTATIONS i3
+    let i5 ← keccak.rotl i2 i4
+    let i6 ← 2#usize * x
+    let i7 ← 3#usize * y
+    let i8 ← i6 + i7
+    let i9 ← i8 % 5#usize
+    let i10 ← 5#usize * i9
+    let i11 ← y + i10
+    let a1 ← Array.update b i11 i5
+    let y1 ← y + 1#usize
+    keccak.rho_pi_loop0_loop0 a a1 x y1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::keccak::rho_pi]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 79:4-86:5 -/
+@[rust_loop]
+def keccak.rho_pi_loop0
+  (a : Array Std.U64 25#usize) (b : Array Std.U64 25#usize) (x : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if x < 5#usize
+  then
+    let b1 ← keccak.rho_pi_loop0_loop0 a b x 0#usize
+    let x1 ← x + 1#usize
+    keccak.rho_pi_loop0 a b1 x1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::keccak::rho_pi]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 76:0-88:1 -/
+def keccak.rho_pi
+  (a : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
+  let b := Array.repeat 25#usize 0#u64
+  keccak.rho_pi_loop0 a b 0#usize
+
+/-- [jam_hash::keccak::chi]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 94:4-99:5 -/
+@[rust_loop]
+def keccak.chi_loop
+  (b : Array Std.U64 25#usize) (a : Array Std.U64 25#usize) (i : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if i < 25#usize
+  then
+    let x ← i % 5#usize
+    let y ← i / 5#usize
+    let i1 ← Array.index_usize b i
+    let i2 ← x + 1#usize
+    let i3 ← i2 % 5#usize
+    let i4 ← 5#usize * y
+    let i5 ← i3 + i4
+    let i6 ← Array.index_usize b i5
+    let i7 ← lift (~~~ i6)
+    let i8 ← x + 2#usize
+    let i9 ← i8 % 5#usize
+    let i10 ← i9 + i4
+    let i11 ← Array.index_usize b i10
+    let i12 ← lift (i7 &&& i11)
+    let i13 ← lift (i1 ^^^ i12)
+    let a1 ← Array.update a i i13
+    let i14 ← i + 1#usize
+    keccak.chi_loop b a1 i14
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::keccak::chi]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 91:0-101:1 -/
+def keccak.chi
+  (b : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
+  let a := Array.repeat 25#usize 0#u64
+  keccak.chi_loop b a 0#usize
+
+/-- [jam_hash::keccak::round]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 104:0-109:1 -/
+def keccak.round
+  (a : Array Std.U64 25#usize) (r : Std.U64) :
+  Result (Array Std.U64 25#usize)
+  := do
+  let a1 ← keccak.theta a
+  let b ← keccak.rho_pi a1
+  let a2 ← keccak.chi b
+  let i ← Array.index_usize a2 0#usize
+  let i1 ← lift (i ^^^ r)
+  Array.update a2 0#usize i1
+
+/-- [jam_hash::keccak::permute]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 114:4-117:5 -/
+@[rust_loop]
+def keccak.permute_loop
+  (a : Array Std.U64 25#usize) (i : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if i < 24#usize
+  then
+    let i1 ← Array.index_usize keccak.RC i
+    let a1 ← keccak.round a i1
+    let i2 ← i + 1#usize
+    keccak.permute_loop a1 i2
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::keccak::permute]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 112:0-118:1 -/
+@[reducible]
+def keccak.permute
+  (a : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
+  keccak.permute_loop a 0#usize
+
+/-- [jam_hash::keccak::lane]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 122:0-132:1 -/
+def keccak.lane
+  (block : Array Std.U8 136#usize) (i : Std.Usize) : Result Std.U64 := do
+  let o ← 8#usize * i
+  let i1 ← o + 7#usize
+  let i2 ← Array.index_usize block i1
+  let w ← lift (UScalar.cast .U64 i2)
+  let i3 ← w <<< 8#i32
+  let i4 ← o + 6#usize
+  let i5 ← Array.index_usize block i4
+  let i6 ← lift (UScalar.cast .U64 i5)
+  let w1 ← lift (i3 ||| i6)
+  let i7 ← w1 <<< 8#i32
+  let i8 ← o + 5#usize
+  let i9 ← Array.index_usize block i8
+  let i10 ← lift (UScalar.cast .U64 i9)
+  let w2 ← lift (i7 ||| i10)
+  let i11 ← w2 <<< 8#i32
+  let i12 ← o + 4#usize
+  let i13 ← Array.index_usize block i12
+  let i14 ← lift (UScalar.cast .U64 i13)
+  let w3 ← lift (i11 ||| i14)
+  let i15 ← w3 <<< 8#i32
+  let i16 ← o + 3#usize
+  let i17 ← Array.index_usize block i16
+  let i18 ← lift (UScalar.cast .U64 i17)
+  let w4 ← lift (i15 ||| i18)
+  let i19 ← w4 <<< 8#i32
+  let i20 ← o + 2#usize
+  let i21 ← Array.index_usize block i20
+  let i22 ← lift (UScalar.cast .U64 i21)
+  let w5 ← lift (i19 ||| i22)
+  let i23 ← w5 <<< 8#i32
+  let i24 ← o + 1#usize
+  let i25 ← Array.index_usize block i24
+  let i26 ← lift (UScalar.cast .U64 i25)
+  let w6 ← lift (i23 ||| i26)
+  let i27 ← w6 <<< 8#i32
+  let i28 ← Array.index_usize block o
+  let i29 ← lift (UScalar.cast .U64 i28)
+  ok (i27 ||| i29)
+
+/-- [jam_hash::keccak::absorb]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 137:4-140:5 -/
+@[rust_loop]
+def keccak.absorb_loop
+  (a : Array Std.U64 25#usize) (block : Array Std.U8 136#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U64 25#usize)
+  := do
+  let i1 ← keccak.RATE / 8#usize
+  if i < i1
+  then
+    let i2 ← keccak.lane block i
+    let i3 ← Array.index_usize a i
+    let i4 ← lift (i3 ^^^ i2)
+    let a1 ← Array.update a i i4
+    let i5 ← i + 1#usize
+    keccak.absorb_loop a1 block i5
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::keccak::absorb]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 135:0-142:1 -/
+def keccak.absorb
+  (a : Array Std.U64 25#usize) (block : Array Std.U8 136#usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  let a1 ← keccak.absorb_loop a block 0#usize
+  keccak.permute a1
+
+/-- [jam_hash::keccak::full_block]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 148:4-151:5 -/
+@[rust_loop]
+def keccak.full_block_loop
+  (msg : Slice Std.U8) (lo : Std.Usize) (b : Array Std.U8 136#usize)
+  (j : Std.Usize) :
+  Result (Array Std.U8 136#usize)
+  := do
+  if j < keccak.RATE
+  then
+    let i ← lo + j
+    let i1 ← Slice.index_usize msg i
+    let a ← Array.update b j i1
+    let j1 ← j + 1#usize
+    keccak.full_block_loop msg lo a j1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::keccak::full_block]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 145:0-153:1 -/
+def keccak.full_block
+  (msg : Slice Std.U8) (lo : Std.Usize) : Result (Array Std.U8 136#usize) := do
+  let b := Array.repeat 136#usize 0#u8
+  keccak.full_block_loop msg lo b 0#usize
+
+/-- [jam_hash::keccak::last_block]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 161:4-164:5 -/
+@[rust_loop]
+def keccak.last_block_loop
+  (msg : Slice Std.U8) (lo : Std.Usize) (b : Array Std.U8 136#usize)
+  (rest : Std.Usize) (j : Std.Usize) :
+  Result (Array Std.U8 136#usize)
+  := do
+  if j < rest
+  then
+    let i ← lo + j
+    let i1 ← Slice.index_usize msg i
+    let a ← Array.update b j i1
+    let j1 ← j + 1#usize
+    keccak.last_block_loop msg lo a rest j1
+  else ok b
+partial_fixpoint
+
+/-- [jam_hash::keccak::last_block]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 157:0-168:1 -/
+def keccak.last_block
+  (msg : Slice Std.U8) (lo : Std.Usize) (domain : Std.U8) :
+  Result (Array Std.U8 136#usize)
+  := do
+  let b := Array.repeat 136#usize 0#u8
+  let i := Slice.len msg
+  let rest ← i - lo
+  let b1 ← keccak.last_block_loop msg lo b rest 0#usize
+  let b2 ← Array.update b1 rest domain
+  let i1 ← keccak.RATE - 1#usize
+  let i2 ← Array.index_usize b2 i1
+  let i3 ← lift (i2 ||| 128#u8)
+  Array.update b2 i1 i3
+
+/-- [jam_hash::keccak::sponge256]: loop 0:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 176:4-180:5 -/
+@[rust_loop]
+def keccak.sponge256_loop0
+  (msg : Slice Std.U8) (a : Array Std.U64 25#usize) (full : Std.Usize)
+  (k : Std.Usize) :
+  Result (Array Std.U64 25#usize)
+  := do
+  if k < full
+  then
+    let i ← keccak.RATE * k
+    let b ← keccak.full_block msg i
+    let a1 ← keccak.absorb a b
+    let k1 ← k + 1#usize
+    keccak.sponge256_loop0 msg a1 full k1
+  else ok a
+partial_fixpoint
+
+/-- [jam_hash::keccak::sponge256]: loop 1:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 185:4-188:5 -/
+@[rust_loop]
+def keccak.sponge256_loop1
+  (a : Array Std.U64 25#usize) (out : Array Std.U8 32#usize) (j : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  if j < 32#usize
+  then
+    let i ← j / 8#usize
+    let i1 ← Array.index_usize a i
+    let i2 ← j % 8#usize
+    let i3 ← 8#usize * i2
+    let i4 ← i1 >>> i3
+    let i5 ← lift (UScalar.cast .U8 i4)
+    let a1 ← Array.update out j i5
+    let j1 ← j + 1#usize
+    keccak.sponge256_loop1 a a1 j1
+  else ok out
+partial_fixpoint
+
+/-- [jam_hash::keccak::sponge256]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 172:0-190:1 -/
+def keccak.sponge256
+  (domain : Std.U8) (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
+  let a := Array.repeat 25#usize 0#u64
+  let i := Slice.len msg
+  let full ← i / keccak.RATE
+  let a1 ← keccak.sponge256_loop0 msg a full 0#usize
+  let i1 ← keccak.RATE * full
+  let b ← keccak.last_block msg i1 domain
+  let a2 ← keccak.absorb a1 b
+  let out := Array.repeat 32#usize 0#u8
+  keccak.sponge256_loop1 a2 out 0#usize
+
+/-- [jam_hash::keccak::keccak256]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 193:0-195:1
+    Visibility: public -/
+def keccak.keccak256
+  (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
+  keccak.sponge256 1#u8 msg
+
+/-- [jam_hash::keccak::{impl jam_hash::Keccak256 for jam_hash::keccak::Keccak}::keccak256]:
+    Source: 'crates/jam-hash/src/keccak.rs', lines 201:4-203:5
+    Visibility: public -/
+def keccak.Keccak.Insts.Jam_hashKeccak256.keccak256
+  (m : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
+  keccak.keccak256 m
+
+/-- Trait implementation: [jam_hash::keccak::{impl jam_hash::Keccak256 for jam_hash::keccak::Keccak}]
+    Source: 'crates/jam-hash/src/keccak.rs', lines 200:0-204:1 -/
+@[reducible]
+def keccak.Keccak.Insts.Jam_hashKeccak256 : Keccak256 keccak.Keccak := {
+  keccak256 := keccak.Keccak.Insts.Jam_hashKeccak256.keccak256
+}
+
 end jam_hash
