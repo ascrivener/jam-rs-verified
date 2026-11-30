@@ -901,6 +901,68 @@ theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (
   rw [List.drop_zero] at hrs
   simp only [jam_collections.SortedMap.as_slice, bind_ok]
   have hf : MapInv u32Nat pre.pstate.always_acc := hpre.2.2.2
-  sorry
+  have hda : (alloc.vec.Vec.deref pre.pstate.always_acc).val = pre.pstate.always_acc.val := by
+    simp [alloc.vec.Vec.deref]
+  have hgs := gasSum_lt pre.pstate.always_acc hf
+  step with acc_prep_loop3_spec 0#i128 (alloc.vec.Vec.deref pre.pstate.always_acc) 0#usize (by simp)
+    (by simp) (by
+      have h0 : ((0#usize : Usize).val) = 0 := by simp
+      rw [show (0#i128 : I128).val = 0 from rfl, hda, h0, List.drop_zero]; omega) as ⟨z, hz⟩
+  simp only [hda, List.drop_zero, zero_add] at hz
+  step as ⟨i1, hi1⟩
+  step as ⟨i2, hi2⟩
+  have hi1v : i1.val = (params.report_acc_gas.val : Int) := by rw [hi1, hcast_i128_u64]
+  have hi2v : i2.val = (params.core_count.val : Int) := by rw [hi2, hcast_i128_u32]
+  have hr64 := params.report_acc_gas.hmax
+  have hc32 := params.core_count.hmax
+  simp only [UScalarTy.numBits] at hr64 hc32
+  have hprod : params.report_acc_gas.val * params.core_count.val < 2 ^ 96 := by
+    calc _ ≤ (2 ^ 64 - 1) * (2 ^ 32 - 1) := Nat.mul_le_mul (by simp at hr64; omega) (by simp at hc32; omega)
+      _ < 2 ^ 96 := by decide
+  step as ⟨i3, hi3⟩
+  step as ⟨a, ha⟩
+  step as ⟨b, hb⟩
+  have hbv : b.val = (params.block_acc_gas.val : Int) := by rw [hb, hcast_i128_u64]
+  have hav : a.val = (params.report_acc_gas.val * params.core_count.val : Nat) +
+      (gasSum pre.pstate.always_acc.val : Nat) := by
+    rw [ha, hi3, hi1v, hi2v, hz]; push_cast; ring
+  apply WP.spec_bind (Pₘ := fun g : I128 => g.val = max b.val a.val)
+  · split
+    · rename_i h; simp only [WP.spec_ok]; have : a.val ≤ b.val := by scalar_tac
+      omega
+    · rename_i h; simp only [WP.spec_ok]; have : ¬ a.val ≤ b.val := by scalar_tac
+      omega
+  intro g hg
+  have hg0 : 0 ≤ g.val := by rw [hg, hbv]; omega
+  have hb64 := params.block_acc_gas.hmax
+  simp only [UScalarTy.numBits] at hb64
+  have hglt : g.val < 2 ^ 97 := by
+    rw [hg, hav, hbv]; simp at hb64; omega
+  step as ⟨i5, hi5⟩
+  simp only [stf.GAS_T]
+  step as ⟨i6, hi6⟩
+  have hi6v : i6.val = ((g.val.toNat / 575 : Nat) : Int) := by
+    rw [hi6, Int.tdiv_eq_ediv_of_nonneg hg0]; omega
+  step as ⟨i7, hi7⟩
+  have hi7v : i7.val = g.val.toNat / 575 := by
+    rw [hi7, hcast_u128_i128 _ (by rw [hi6v]; omega), hi6v]; simp only [Int.toNat_natCast]
+  have hrsl : rs.val.length ≤ readyLen pre + 2 * reports.val.length := by
+    rw [hrs, List.length_append]; simp [alloc.vec.Vec.length, Slice.length, hdq] at hord3; omega
+  have hi5v : i5.val = rs.val.length := by
+    rw [hi5, Refines.JamReports.cast_u128_usize]; simp [alloc.vec.Vec.len, alloc.vec.Vec.length]
+  have hus := Refines.JamReports.usize_max_le
+  have hsum1 : i5.val + i7.val + 2 < 2 ^ 128 := by
+    rw [hi5v, hi7v]
+    have : g.val.toNat < 2 ^ 97 := by omega
+    have : rs.val.length < 2 ^ 64 := by simp [Slice.length] at hc3; omega
+    omega
+  step as ⟨i8, hi8⟩
+  step as ⟨rounds, hrounds⟩
+  refine ⟨?_, hg0, hrqJ, ?_, hrq2⟩
+  · sorry
+  · intro w hw; rw [hrs] at hw
+    rcases List.mem_append.mp hw with h | h
+    · exact hrbI w h
+    · exact hord2 w h
 
 end Refines.JamAccumulate.Stf
