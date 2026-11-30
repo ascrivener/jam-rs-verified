@@ -266,3 +266,18 @@ The Spec restatements are in `lean/Spec/JamAccumulate/Rest.lean`:
 - **Provide.** OK into existing provisions (order kept), HUH (already provided, or request not $[]$) and WHO.
 
 Each case compares the exit reason, gas, registers, and for every account its balance, supervisor balance, items, octets, entry count and preimage count. It also compares the modified services, the deferred transfers and the provisions.
+## The accumulation STF's types (early, ahead of the STF)
+
+| Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
+| `ReadyEntry { report, deps }` | `ReadyEntry := WorkReport × OctetSet` | `readyEntryOf` (jam-codec's `workReport`, `hashSet`); `readyEntryOf_injective` under `ReadyInv` |
+| `AccState { slot, entropy, ready, accumulated, pstate }` | `AccState` | `accStateOf` (`partialStateOf` for the partial state); `accStateOf_injective` under `AccStateInv` |
+| `AccStat { digests, transfers, gas }` | `AccStat := Nat × Nat × Nat` | `accStatOf`; `accStatOf_injective` |
+| `AccResult { state, stats, outputs }` (outputs are $\theta'$) | `AccResult` | `accResultOf`, `statEntryOf`, `outputOf`; `accResultOf_injective` under `AccStateInv` of the state |
+| `AccumulationError` | `AccumulationError` | `accErrorOf`; `accErrorOf_injective` |
+
+These types are here so block import can build its state before the STF lands. Every bridge is
+field by field. The ready entries' dependency sets and the accumulated history are jam-codec
+`HashSet`s, read through `hashSet` (ofList) under the ascending invariant that
+`HashSet::from_sorted` establishes. `ReadyInv` and `AccStateInv` are not discharged yet: the
+accumulation STF will return them for its result. When it lands, its theorem will also prove that
+the `u32` counts and `u64` gas in the statistics do not wrap. The bridges stay `.val`.

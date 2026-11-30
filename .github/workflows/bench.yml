@@ -1,7 +1,7 @@
 # Timing benchmarks (docs/bench.md) on GitHub's ARM64 runner: the recompiler targets ARM64.
 # Run by hand (Actions → Benchmarks). Two builds of crates/jam-bench:
-#   proof profile: the pinned nightly with lean-isa/BinarySpike/build.sh's flags (the code the
-#                  binary proofs are about);
+#   proof profile: the pinned nightly, `[profile.proof]` and tools/proof-rustflags, as
+#                  lean-isa/BinarySpike/build.sh (the code the binary proofs are about);
 #   release:       stable `cargo --release` defaults, for contrast.
 # The tables go to the run summary and the `bench-results` artifact.
 name: Benchmarks
@@ -30,11 +30,13 @@ jobs:
           mkdir -p bench-results
           { uname -a; nproc; lscpu; } | tee bench-results/machine.txt
       - name: Proof profile
+        # The same profile as lean-isa/BinarySpike/build.sh: `[profile.proof]` in Cargo.toml plus
+        # tools/proof-rustflags.
         env:
-          RUSTFLAGS: "-C codegen-units=1 -C panic=abort -C overflow-checks=on -C debug-assertions=off -C no-vectorize-loops -C no-vectorize-slp -Zcross-crate-inline-threshold=never"
           QUICK: ${{ inputs.quick && '--quick' || '' }}
         run: |
-          cargo "+$RUST_NIGHTLY" run --release --locked -p jam-bench -- $QUICK | tee bench-results/proof-profile.md
+          source tools/proof-rustflags
+          RUSTFLAGS="$PROOF_RUSTFLAGS" cargo "+$RUST_NIGHTLY" run --profile proof --locked -p jam-bench -- $QUICK | tee bench-results/proof-profile.md
       - name: Release defaults
         env:
           QUICK: ${{ inputs.quick && '--quick' || '' }}
