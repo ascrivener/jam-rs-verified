@@ -6,9 +6,14 @@ import Aeneas
 /-! # The outer accumulation's hypotheses on jam-lean's run
 
 `acc_par_spec` (Δ*) and `acc_seq_spec` (Δ+) assume these, stated on jam-lean's own values (as
-`Spec.Acc.AccFits` is): physical capacity (vectors and dictionaries below `usize::MAX`), the fetch
-encoding bound, balances below $2^{64}$ at each Ψ_A (`BalanceBound` of the credited state) and gas
-arithmetic within `i128`. `SeqOK` follows `accSeq`'s recursion round by round, like `SeqFits`. -/
+`Spec.Acc.AccFits` is). Each conjunct's docstring names its discharge, one of:
+- **physical capacity**: vectors and dictionaries below `usize::MAX` (undischarged; a 64-bit machine);
+- **block limits**: gas arithmetic within `i128`, from the block's gas and report limits;
+- **the `AcctCap` row**: the deposit-threshold route (`EntriesFit`).
+Balances are not assumed here: `acc_par_spec` takes the round's supply bound, which `SeqFits` (so
+`AccFits`, discharged by conservation) carries, and `balanceBound_credited` turns it into
+`BalanceBound` at each Ψ_A entry. `SeqOK` follows `accSeq`'s recursion round by round, like
+`SeqFits`. -/
 
 open Aeneas.Std
 
@@ -16,36 +21,52 @@ namespace Refines.JamAccumulate.Seq
 
 open JAM Spec.Acc
 
-/-- `acc_one_spec`'s hypotheses for service `s` of a round. -/
-def OneOKJ (E : PartialState) (T : List DeferredTransfer) (Rr : List WorkReport) (F : Std.ExtTreeMap Nat Nat)
-    (s : Nat) : Prop :=
-  (∀ a, E.accounts.get? s = some a →
-    BalanceBound (creditedState E s a (accInputs T Rr s)).accounts) ∧
-  (Codec.varSeq AccumulateInput.encode (accInputs T Rr s)).length ≤ Usize.max ∧
-  (∀ k a, E.accounts.get? k = some a →
-    a.entries.size + min (accGas T Rr F s) (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1)
+/-- `acc_one_spec`'s remaining hypothesis for service `s` of a round: its accumulation inputs' fetch
+    encoding fits a vector. **Discharge:** physical capacity, undischarged; planned from block bounds
+    (the inputs are at most the round's transfers plus its digests). (`BalanceBound` of the credited
+    state is not assumed: `balanceBound_credited` derives it from the round's supply bound, which
+    `SeqFits` carries.) -/
+def OneOKJ (T : List DeferredTransfer) (Rr : List WorkReport) (s : Nat) : Prop :=
+  (Codec.varSeq AccumulateInput.encode (accInputs T Rr s)).length ≤ Usize.max
 
-/-- **`RoundOK`**: `acc_par_spec`'s hypotheses on jam-lean's round $\Delta_*(E, T, R, F)$:
-    the transfers and digests fit a vector, each needed service's Ψ_A hypotheses (`OneOKJ`), the
-    round's transfers $\mathbf{t}'$ fit a vector, and the merged accounts have room for the provisions. -/
+/-- Every account of `E` has room for the storage-footprint arithmetic: `entries.size` plus any
+    round's per-gas term (at most $(2^{64}-1)/2193$) stays below $2^{64}-1$. A state bound, independent
+    of the round's gas. **Discharge:** the deposit-threshold route (`AcctCap` row: the threshold invariant
+    with `BalanceBound` bounds every account's entries, and accumulation preserves it); undischarged
+    until that lands. -/
+def EntriesFit (E : PartialState) : Prop :=
+  ∀ k a, E.accounts.get? k = some a → a.entries.size + (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1
+
+/-- **`RoundOK`**: `acc_par_spec`'s hypotheses on jam-lean's round $\Delta_*(E, T, R, F)$, each with its
+    discharge:
+    1. the transfers and digests fit a vector: physical capacity;
+    2. each needed service's inputs encoding fits (`OneOKJ`): physical capacity (see `OneOKJ`);
+    3. `EntriesFit E`: the deposit-threshold route (`AcctCap` row);
+    4. the round's transfers $\mathbf{t}'$ fit a vector: physical capacity;
+    5. the accumulated services' provisions number below `usize::MAX`: physical capacity;
+    6. the merged accounts' request and preimage dictionaries have room for the provisions:
+       physical capacity. -/
 def RoundOK (params : Params) (entropy : List UInt8) (slot : Nat) (E : PartialState) (T : List DeferredTransfer)
     (Rr : List WorkReport) (F : Std.ExtTreeMap Nat Nat) : Prop :=
   T.length + (Rr.map (·.digests.length)).sum ≤ Usize.max ∧
-  (∀ s ∈ neededOf E (ssOf T Rr F), OneOKJ E T Rr F s) ∧
+  (∀ s ∈ neededOf E (ssOf T Rr F), OneOKJ T Rr s) ∧
+  EntriesFit E ∧
   ((ssOf T Rr F).flatMap fun s => (accOf params entropy slot E T Rr F s).xfers).length ≤ Usize.max ∧
   ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).provisions.size).sum < Usize.max ∧
   ∀ n, collectNew E.accounts ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).state.accounts) = .ok n →
     ∀ k a, (mergedOf params entropy slot E T Rr F n).get? k = some a →
       a.entries.size < Usize.max ∧ a.preimages.size + (provsOf params entropy slot E T Rr F).size < Usize.max
 
-/-- The gas arithmetic of a round fits `i128`. -/
+/-- The gas arithmetic of a round fits `i128`. **Discharge:** block limits (the gas $g$ is at most
+    `max(G_T, G_A·C + Σ χ_Z)` and every gas term is a `u64`), undischarged. -/
 def GasFit (g : Int) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) : Prop :=
   g.natAbs + (t.map (·.gas)).sum + f.values.sum +
     (r.flatMap fun w => w.digests.map (·.gasLimit)).sum < 2 ^ 126
 
-/-- **`SeqOK`**: along jam-lean's `accSeq` run from these arguments, every round satisfies `RoundOK`,
-    its gas arithmetic fits `i128` (`GasFit`), the round's vectors fit (`svcs`, the next transfers),
-    and the run's outputs fit vectors. -/
+/-- **`SeqOK`**: along jam-lean's `accSeq` run from these arguments, every round satisfies `RoundOK`
+    (discharges listed there), its gas arithmetic fits `i128` (`GasFit`, and the post-round sum: block
+    limits), and the round's vectors (`svcs`, the next transfers) and the run's outputs fit vectors
+    (physical capacity). -/
 def SeqOK (params : Params) (entropy : List UInt8) (slot : Nat) :
     Nat → Int → List DeferredTransfer → List WorkReport → PartialState → Std.ExtTreeMap Nat Nat → Prop
   | 0, _, _, _, _, _ => True

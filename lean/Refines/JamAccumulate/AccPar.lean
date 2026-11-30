@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.SeqOK
+import Spec.JamAccumulate.Credit
 
 /-! # Δ* refines jam-lean's `accPar` (GP v0.8.1 eq. `accpar`)
 
@@ -27,7 +28,8 @@ theorem accJ_eq (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (sl
   rfl
 
 /-- **Δ\* refines jam-lean's `accPar`.** Given the invoker, memory and hasher refinements, the state and
-    free-gas invariants, and `RoundOK` on jam-lean's round, `acc_par` returns jam-lean's
+    free-gas invariants, the round's supply below $2^{64}$ (`SeqFits`'s per-round conjunct, over the
+    round's transfers) and `RoundOK` on jam-lean's round, `acc_par` returns jam-lean's
     `accPar` result: the post-state, $\mathbf{t}'$, $\mathbf{b}$ and $\mathbf{u}$ through the bridges, or
     the same conflict. The post-state satisfies `StateInv`. -/
 theorem acc_par_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
@@ -37,6 +39,7 @@ theorem acc_par_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
     (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)
     (e : ctx.PartialState) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
     (f : jam_collections.SortedMap U32 U64) (he : StateInv e) (hf : MapInv u32Nat f)
+    (hsup : Spec.Acc.supply (accountsOf e.accounts) (t.val.map transferOf) < 2 ^ 64)
     (hround : RoundOK (paramsOf params) (octets32 entropy) slot.val (partialStateOf e) (t.val.map transferOf)
       (r.val.map workReport) (sortedMap u32Nat (·.val) f)) :
     delta.acc_par invI memI inst inv params entropy slot e t r f ⦃ x =>
@@ -50,7 +53,7 @@ theorem acc_par_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
         JAM.accPar (paramsOf params) (octets32 entropy) slot.val (partialStateOf e) (t.val.map transferOf)
             (r.val.map workReport) (sortedMap u32Nat (·.val) f) = .error (accErrorOf err) ⦄ := by
   unfold RoundOK at hround
-  obtain ⟨hlen0, hone, hxf, hpc, hcap⟩ := hround
+  obtain ⟨hlen0, hone, hent, hxf, hpc, hcap⟩ := hround
   unfold delta.acc_par
   step with services_spec h64 t r f hf as ⟨ss, hss, hssOf⟩
   simp only [jam_collections.SortedSet.as_slice, bind_ok]
@@ -63,7 +66,12 @@ theorem acc_par_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
   have hok1 : ∀ s ∈ (alloc.vec.Vec.deref nset).val, OneOK e t r f s.val := by
     intro s hs
     rw [hnv] at hs
-    exact hone s.val ((hnm s.val).mp (List.mem_map_of_mem hs))
+    have hm := (hnm s.val).mp (List.mem_map_of_mem hs)
+    refine ⟨fun a ha => Spec.Acc.balanceBound_credited _ _ _ _ a ha hsup, hone s.val hm, fun k a ha => ?_⟩
+    have h1 := hent k a ha
+    have h2 : min (Spec.Acc.accGas (t.val.map transferOf) (r.val.map workReport) (sortedMap u32Nat (·.val) f)
+        s.val) (2 ^ 64 - 1) / 2193 ≤ (2 ^ 64 - 1) / 2193 := Nat.div_le_div_right (Nat.min_le_right _ _)
+    omega
   have hv0 : (alloc.vec.Vec.new delta.Outcome).val = [] := rfl
   unfold delta.run_needed
   step with run_needed_loop_spec invI memI inst R hinv hok hH h64 params entropy slot e t r f _ he hf hlen hok1
