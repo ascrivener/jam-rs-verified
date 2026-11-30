@@ -3,6 +3,8 @@
 module
 public import Aeneas
 public import Generated.JamAccount.Types
+public import Generated.JamCollections.Types
+public import Generated.JamShuffle.Types
 public import Generated.JamCodec.Types
 public import Generated.JamAccumulate.Types
 public import Generated.JamDisputes.Types
@@ -29,7 +31,7 @@ set_option maxRecDepth 2048
 namespace jam_block
 
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 20:0-37:1
+    Source: 'crates/jam-block/src/lib.rs', lines 21:0-38:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -43,11 +45,23 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 40:0-45:1
+    Source: 'crates/jam-block/src/lib.rs', lines 41:0-46:1
     Visibility: public -/
 structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport
   acc_root : Array Std.U8 32#usize
+
+/-- [jam_block::serialize::Key31]
+    Source: 'crates/jam-block/src/serialize.rs', lines 22:0-22:36
+    Visibility: public -/
+@[reducible]
+def serialize.Key31 := Array Std.U8 31#usize
+
+/-- Trait declaration: [jam_block::serialize::Component]
+    Source: 'crates/jam-block/src/serialize.rs', lines 92:0-94:1
+    Visibility: public -/
+structure serialize.Component (Self : Type _) where
+  put : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
 
 /-- [jam_block::state::State]
     Source: 'crates/jam-block/src/state.rs', lines 22:0-79:1

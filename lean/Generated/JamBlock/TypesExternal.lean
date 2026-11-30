@@ -10,3 +10,4 @@ public import Generated.JamHash.Types
 public import Generated.JamHistory.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
+public import Generated.JamTrie.Types

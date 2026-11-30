@@ -15,3 +15,4 @@ jam-hash = { path = "../jam-hash" }
 jam-history = { path = "../jam-history" }
 jam-safrole = { path = "../jam-safrole" }
 jam-statistics = { path = "../jam-statistics" }
+jam-trie = { path = "../jam-trie" }
