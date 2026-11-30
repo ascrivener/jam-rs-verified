@@ -1,6 +1,8 @@
 import Spec.BlockImport
 import Spec.BlockStats
 import Spec.BlockBalance
+import Spec.BlockImportAssembly
+import Spec.BlockImportClosed
 import Bridge.JamBlock
 import Refines.JamBlock.Inv
 import Refines.JamBlock.Encode
