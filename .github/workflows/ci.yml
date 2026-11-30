@@ -131,8 +131,13 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with:
-          path: lean/.lake/packages
-          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean/.lake/packages
+            !lean/.lake/packages/mathlib/.lake/build
+          key: v2-lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
       # Our own build outputs (and jam-lean's and Aeneas's), saved per commit by the `lean` job. A run
       # restores the newest save from its branch or main, so it rebuilds only what changed: Lake checks
       # each module's trace hash, so a stale restore is rebuilt, never trusted.
@@ -185,8 +190,13 @@ jobs:
       # Restore only: the `lean` job, which builds everything, saves these.
       - uses: actions/cache/restore@v4
         with:
-          path: lean/.lake/packages
-          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean/.lake/packages
+            !lean/.lake/packages/mathlib/.lake/build
+          key: v2-lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
       # Our own build outputs (and jam-lean's and Aeneas's), saved per commit by the `lean` job. A run
       # restores the newest save from its branch or main, so it rebuilds only what changed: Lake checks
       # each module's trace hash, so a stale restore is rebuilt, never trusted.
@@ -232,8 +242,13 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with:
-          path: lean-isa/.lake/packages
-          key: lake-isa-packages-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean-isa/.lake/packages
+            !lean-isa/.lake/packages/mathlib/.lake/build
+          key: v2-lake-isa-packages-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}
       # As in the `lean` job: this job's own build outputs, including lean/'s (built here as a path
       # dependency), saved per commit and restored from the newest save on this branch or main.
       - name: Restore the lean-isa build cache
