@@ -86,18 +86,50 @@ model. It proves their rustc-compiled ARM64 against the trusted contract via LNS
 the cost per function and LNSym's coverage of rustc output. Before that, the core child studies how
 far the trusted part can shrink (Adam: "minimize further first").
 
-## Assignments as of 2026-11-29 21:10
+## State as of 2026-11-30 01:10
 
-- Recompiler runtime: core child (host loop in draft #122; then the trusted crate and Ψ_M).
-- Binary-proof spike: three functions proved; Phase 2 targets the runtime's trusted crate.
-- Crypto: Bandersnatch Thin VRF (#115), BLS12-381 tower, G1/G2, pairing, msm and encodings proved; ring root then ring verify.
-- Ed25519, assurances, reports: proved (#101, #111, #118).
-- Accumulation: accounts, work types and the general host functions proved; accumulate host families in progress; the conservation theorem for BalanceBound follows Ψ_A.
-- Smaller transitions: authorization, statistics, history, disputes, preimages proved; Safrole transition in progress.
-- Hashes and block: Blake2b/Keccak/SHA-512 proved; block encoders (jam-block); then state serialisation; SHAKE128.
-- Unassigned: importBlockWith assembly (jam-block), audits (recompiler first).
-- Entry point (Adam, 2026-11-29): the binary takes a decoded block. Decoding raw block bytes is a
-  possible later addition, not scheduled.
+Merge process: merges are sequential. The parent pings each owner when the previous PR lands;
+the owner merges main in, waits for all required checks, merges and reports. Main is
+branch-protected (Adam, 2026-11-29). A GitHub merge queue (needs `merge_group:` in ci.yml) is
+suggested to Adam but not set up.
+
+Assignments (children, all tagged jam-lean):
+- Core: outer accumulation Ψ_A (Δ1 via `Invoke`, Δ*, Δ+, ready queue, STF top level),
+  `psiM_sim`; open PRs #141 (exact ı), #147 (`HostRefinesWithInv`/`InvokeRefinesInv`, both
+  instances). Ψ_M on the native runtime is on main (#134).
+- Accumulation: host calls PR6 (transfer, query, solicit, forget, provide), then `AccHandler`
+  plus `acc_handler_sim` (unblocks Ψ_A), then the conservation theorem discharging `AccFits`
+  from `BalanceBound`. Open: #119, #133 (types), #128, #142.
+- Binary spike: #137 (benchmarks), #148 (native runtime plus the arm64 differential CI job),
+  then the audit's trusted-runtime hardening (M1, M2, m1-m6), then the PolkaJam black-box
+  timing comparison after assembly (Adam: compare with PolkaJam; binary only, no source).
+- Crypto: #115, #143 (oracle), #144 (BLS12-381 + ring root), #145 (ring verify, proved); then
+  `jam_hash::{Sha512, Shake128}` corollaries, then the real BsVrf/BsRing instances in a new
+  jam-safrole module (`BsRing` takes `&self`).
+- Block import (ex-reports): #135; State/Chain/BlockError as components land;
+  `StateOrderInv ∧ BalanceBound`; staged prefix lemma; StateInv preservation; genesis lemma;
+  `StatsBound` preservation; final block-level trace vectors.
+- Small STFs: #117, #121, #129, #132, #123, #146 (audit fixes), vectors PRs; `State.serialize`
+  (about half proved). Ran the independent recompiler audit
+  (`docs/audits/recompiler-2026-11-30.md` via #146).
+- Hash: #126, #138 (Blake2b sweep), #139 (SHA-512), #140 (SHAKE128), #136 (header codec),
+  then `Header::hash` / `Extrinsic::hash` in jam-block.
+
+Decisions since 2026-11-29 21:10 (Adam may overturn any):
+- Entry point takes a decoded block (Adam). Raw-bytes decoding is a possible later addition.
+- Recompiler trusted clause: `NativeCallAt` (state-indexed, data bases existential per call,
+  `CalledCtx`, djump and call-address premises, `ModOK`) and `NativeRuntime′` (install returns
+  code base and exit). The trampoline saves SP in ctx word 20. OS facts: (a) region non-overlap,
+  (b) the trampoline frame disjoint from the writable region. install aborts on mmap failure.
+- Audit fixes adopted: `BasesOK` narrowed to the full 22-word ctx and `codeBase % 4 = 0`; CI
+  regeneration and diff of the proved machine words before any binary-level claim.
+- `BalanceBound` = total balance below 2^64, in `lean/Spec/JamAccumulate/Balance.lean`, one
+  definition. `SelfInv` (caller's account exists) is established by Ψ_A and preserved by every
+  host call. `AccFits` (supply recursion over jam-lean's run) is discharged by conservation.
+- `StatsBound` is part of StateInv, and must be preserved by import, not time-limited.
+- Crates proved outside Aeneas declare `extract = false` plus a checked `proved_in`.
+- Benchmarks: jam-bench (harness), run on the free arm64 runner. First numbers (x86, rough):
+  interpreter about 18 Mgas/s against the 4.7 Ggas/s GP sizes for; Ed25519 0.6-1.7 s per block.
 
 ## Open items noted
 
