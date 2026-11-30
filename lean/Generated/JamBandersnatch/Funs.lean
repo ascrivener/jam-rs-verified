@@ -556,7 +556,7 @@ partial_fixpoint
     Visibility: public -/
 @[rust_loop]
 def h2c.expand_message_xmd_loop1
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
   (dst_prime : alloc.vec.Vec Std.U8) (ell : Std.Usize)
   (b0 : Array Std.U8 64#usize) (prev : Array Std.U8 64#usize)
   (out : alloc.vec.Vec Std.U8) (k : Std.Usize) :
@@ -574,12 +574,12 @@ def h2c.expand_message_xmd_loop1
     let s := alloc.vec.Vec.deref dst_prime
     let mk2 ← bytes.push_all mk1 s
     let s1 := alloc.vec.Vec.deref mk2
-    let prev1 ← jam_hashSha512Inst.sha512 s1
+    let prev1 ← jam_crypto_fieldSha512Inst.sha512 s1
     let s2 ← lift (Array.to_slice prev1)
     let out1 ← bytes.push_all out s2
     let k1 ← k + 1#usize
-    h2c.expand_message_xmd_loop1 jam_hashSha512Inst dst_prime ell b0 prev1 out1
-      k1
+    h2c.expand_message_xmd_loop1 jam_crypto_fieldSha512Inst dst_prime ell b0
+      prev1 out1 k1
   else ok out
 partial_fixpoint
 
@@ -611,8 +611,9 @@ partial_fixpoint
     Source: 'crates/jam-bandersnatch/src/h2c.rs', lines 20:0-65:1
     Visibility: public -/
 def h2c.expand_message_xmd
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (zpad : Std.Usize)
-  (dst : Slice Std.U8) (msg : Slice Std.U8) (len : Std.Usize) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (zpad : Std.Usize) (dst : Slice Std.U8) (msg : Slice Std.U8)
+  (len : Std.Usize) :
   Result (alloc.vec.Vec Std.U8)
   := do
   let dst_prime ← bytes.push_all (alloc.vec.Vec.new Std.U8) dst
@@ -636,19 +637,19 @@ def h2c.expand_message_xmd
   let s := alloc.vec.Vec.deref dst_prime1
   let m05 ← bytes.push_all m04 s
   let s1 := alloc.vec.Vec.deref m05
-  let b0 ← jam_hashSha512Inst.sha512 s1
+  let b0 ← jam_crypto_fieldSha512Inst.sha512 s1
   let s2 ← lift (Array.to_slice b0)
   let m1 ← bytes.push_all (alloc.vec.Vec.new Std.U8) s2
   let m11 ← alloc.vec.Vec.push m1 1#u8
   let s3 := alloc.vec.Vec.deref dst_prime1
   let m12 ← bytes.push_all m11 s3
   let s4 := alloc.vec.Vec.deref m12
-  let prev ← jam_hashSha512Inst.sha512 s4
+  let prev ← jam_crypto_fieldSha512Inst.sha512 s4
   let s5 ← lift (Array.to_slice prev)
   let out ← bytes.push_all (alloc.vec.Vec.new Std.U8) s5
   let out1 ←
-    h2c.expand_message_xmd_loop1 jam_hashSha512Inst dst_prime1 ell b0 prev out
-      2#usize
+    h2c.expand_message_xmd_loop1 jam_crypto_fieldSha512Inst dst_prime1 ell b0
+      prev out 2#usize
   h2c.expand_message_xmd_loop2 len out1 (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [jam_bandersnatch::h2c::TWO_256]
@@ -838,7 +839,8 @@ def transcript.SUITE_ID : Array Std.U8 27#usize :=
     Source: 'crates/jam-bandersnatch/src/h2c.rs', lines 131:0-150:1
     Visibility: public -/
 def h2c.hash_to_curve
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (data : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (data : Slice Std.U8) :
   Result (Option edwards.Point)
   := do
   let s ← lift (Array.to_slice transcript.SUITE_ID)
@@ -846,7 +848,8 @@ def h2c.hash_to_curve
   let dst1 ← alloc.vec.Vec.push dst transcript.TAG_HASH_TO_CURVE
   let s1 := alloc.vec.Vec.deref dst1
   let u ←
-    h2c.expand_message_xmd jam_hashSha512Inst h2c.Z_PAD s1 data 96#usize
+    h2c.expand_message_xmd jam_crypto_fieldSha512Inst h2c.Z_PAD s1 data
+      96#usize
   let s2 := alloc.vec.Vec.deref u
   let f ← h2c.field_from_be48 s2 0#usize
   let o ← h2c.elligator2 f
@@ -904,7 +907,7 @@ def thin.vrf_transcript
     Visibility: public -/
 @[rust_loop]
 def transcript.squeeze_loop0
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
   (seed : Array Std.U8 64#usize) (blocks : Std.Usize)
   (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
   Result (alloc.vec.Vec Std.U8)
@@ -916,11 +919,11 @@ def transcript.squeeze_loop0
     let i1 ← lift (UScalar.cast .U64 i)
     let mi1 ← bytes.push_u64_le mi i1
     let s1 := alloc.vec.Vec.deref mi1
-    let h ← jam_hashSha512Inst.sha512 s1
+    let h ← jam_crypto_fieldSha512Inst.sha512 s1
     let s2 ← lift (Array.to_slice h)
     let out1 ← bytes.push_all out s2
     let i2 ← i + 1#usize
-    transcript.squeeze_loop0 jam_hashSha512Inst seed blocks out1 i2
+    transcript.squeeze_loop0 jam_crypto_fieldSha512Inst seed blocks out1 i2
   else ok out
 partial_fixpoint
 
@@ -952,7 +955,7 @@ partial_fixpoint
     Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 19:0-42:1
     Visibility: public -/
 def transcript.squeeze
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
   (absorbed : Slice Std.U8) (n : Std.Usize) :
   Result (alloc.vec.Vec Std.U8)
   := do
@@ -960,12 +963,12 @@ def transcript.squeeze
   let m ← bytes.push_all (alloc.vec.Vec.new Std.U8) s
   let m1 ← bytes.push_all m absorbed
   let s1 := alloc.vec.Vec.deref m1
-  let seed ← jam_hashSha512Inst.sha512 s1
+  let seed ← jam_crypto_fieldSha512Inst.sha512 s1
   let i ← n + 63#usize
   let blocks ← i / 64#usize
   let out ←
-    transcript.squeeze_loop0 jam_hashSha512Inst seed blocks (alloc.vec.Vec.new
-      Std.U8) 0#usize
+    transcript.squeeze_loop0 jam_crypto_fieldSha512Inst seed blocks
+      (alloc.vec.Vec.new Std.U8) 0#usize
   transcript.squeeze_loop1 n out (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [jam_bandersnatch::transcript::TAG_DELINEARIZE]
@@ -976,13 +979,14 @@ def transcript.squeeze
 /-- [jam_bandersnatch::thin::delinearize]:
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 27:0-33:1 -/
 def thin.delinearize
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (t : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (t : Slice Std.U8) :
   Result (Array Std.U64 4#usize)
   := do
   let tz ← bytes.push_all (alloc.vec.Vec.new Std.U8) t
   let tz1 ← alloc.vec.Vec.push tz transcript.TAG_DELINEARIZE
   let s := alloc.vec.Vec.deref tz1
-  let h ← transcript.squeeze jam_hashSha512Inst s 16#usize
+  let h ← transcript.squeeze jam_crypto_fieldSha512Inst s 16#usize
   let s1 := alloc.vec.Vec.deref h
   codec.decode_scalar16_at s1 0#usize
 
@@ -994,8 +998,8 @@ def thin.delinearize
 /-- [jam_bandersnatch::thin::challenge]:
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 36:0-43:1 -/
 def thin.challenge
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (r : edwards.Point)
-  (t : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (r : edwards.Point) (t : Slice Std.U8) :
   Result (Array Std.U64 4#usize)
   := do
   let tc ← bytes.push_all (alloc.vec.Vec.new Std.U8) t
@@ -1004,7 +1008,7 @@ def thin.challenge
   let s ← lift (Array.to_slice a)
   let tc2 ← bytes.push_all tc1 s
   let s1 := alloc.vec.Vec.deref tc2
-  let h ← transcript.squeeze jam_hashSha512Inst s1 16#usize
+  let h ← transcript.squeeze jam_crypto_fieldSha512Inst s1 16#usize
   let s2 := alloc.vec.Vec.deref h
   codec.decode_scalar16_at s2 0#usize
 
@@ -1035,20 +1039,20 @@ def thin.thin_decode
 /-- [jam_bandersnatch::thin::check]:
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 66:0-78:1 -/
 def thin.check
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (y : edwards.Point)
-  (i : edwards.Point) (o : edwards.Point) (r : edwards.Point)
-  (s : Array Std.U64 4#usize) (msg : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (y : edwards.Point) (i : edwards.Point) (o : edwards.Point)
+  (r : edwards.Point) (s : Array Std.U64 4#usize) (msg : Slice Std.U8) :
   Result Bool
   := do
   let t ← thin.vrf_transcript y i o msg
   let s1 := alloc.vec.Vec.deref t
-  let z ← thin.delinearize jam_hashSha512Inst s1
+  let z ← thin.delinearize jam_crypto_fieldSha512Inst s1
   let p ← edwards.smul z i
   let im ← edwards.add edwards.G p
   let p1 ← edwards.smul z o
   let om ← edwards.add y p1
   let s2 := alloc.vec.Vec.deref t
-  let c ← thin.challenge jam_hashSha512Inst r s2
+  let c ← thin.challenge jam_crypto_fieldSha512Inst r s2
   let lhs ← edwards.smul s im
   let p2 ← edwards.smul c om
   let rhs ← edwards.add r p2
@@ -1064,8 +1068,9 @@ def thin.check
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 83:0-103:1
     Visibility: public -/
 def thin.verify
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (key : Slice Std.U8)
-  (ctx : Slice Std.U8) (msg : Slice Std.U8) (sig : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (key : Slice Std.U8) (ctx : Slice Std.U8) (msg : Slice Std.U8)
+  (sig : Slice Std.U8) :
   Result Bool
   := do
   let i := Slice.len key
@@ -1081,7 +1086,7 @@ def thin.verify
       | none => ok false
       | some d =>
         let (o2, r, s) := d
-        let o3 ← h2c.hash_to_curve jam_hashSha512Inst ctx
+        let o3 ← h2c.hash_to_curve jam_crypto_fieldSha512Inst ctx
         match o3 with
         | none => ok false
         | some i1 =>
@@ -1096,7 +1101,7 @@ def thin.verify
               let b2 ← edwards.is_zero o2
               if b2
               then ok false
-              else thin.check jam_hashSha512Inst y i1 o2 r s msg
+              else thin.check jam_crypto_fieldSha512Inst y i1 o2 r s msg
 
 /-- [jam_bandersnatch::transcript::TAG_POINT_TO_HASH]
     Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 13:0-13:39
@@ -1123,14 +1128,15 @@ partial_fixpoint
 /-- [jam_bandersnatch::thin::output_of_octets]:
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 107:0-119:1 -/
 def thin.output_of_octets
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (enc : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (enc : Slice Std.U8) :
   Result (Array Std.U8 32#usize)
   := do
   let t ←
     alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) transcript.TAG_POINT_TO_HASH
   let t1 ← bytes.push_all t enc
   let s := alloc.vec.Vec.deref t1
-  let h ← transcript.squeeze jam_hashSha512Inst s 32#usize
+  let h ← transcript.squeeze jam_crypto_fieldSha512Inst s 32#usize
   let out := Array.repeat 32#usize 0#u8
   thin.output_of_octets_loop h out 0#usize
 
@@ -1156,7 +1162,8 @@ partial_fixpoint
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 124:0-136:1
     Visibility: public -/
 def thin.output
-  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (sig : Slice Std.U8) :
+  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
+  (sig : Slice Std.U8) :
   Result (Array Std.U8 32#usize)
   := do
   let i := Slice.len sig
@@ -1169,10 +1176,10 @@ def thin.output
   match o with
   | none =>
     let s1 := alloc.vec.Vec.deref head
-    thin.output_of_octets jam_hashSha512Inst s1
+    thin.output_of_octets jam_crypto_fieldSha512Inst s1
   | some o1 =>
     let a ← codec.encode o1
     let s1 ← lift (Array.to_slice a)
-    thin.output_of_octets jam_hashSha512Inst s1
+    thin.output_of_octets jam_crypto_fieldSha512Inst s1
 
 end jam_bandersnatch
