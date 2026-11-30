@@ -78,3 +78,9 @@ It must include:
 - Repo rules: statement first; every hypothesis in the README preconditions table with a witness; Claims section in PRs; never force-push.
 - `gh api` REST only (no GitHub MCP, no GraphQL porcelain).
 - Main CI takes about 50 min; `scripts/extract.sh` regenerates all crates (about 10 min); `lake env lean AxiomCheck.lean` runs the axiom check.
+
+## Core child's answers (14:13)
+- Q1: the capacity items (AccFits/SeqFits/SeqOK/GasFit/AccRunCap) are mine, as per-block conditions. They prove the projections PrepCap (from S1/S4/S4a/S4b), AccFits (from S6a + BlockRoom) and EntriesFit (from S6a–c). The rest needs the parent's decision: a 64-bit argument or a per-block hypothesis.
+- Q2: S6a = BalanceBound σ.accounts. Its preservation lands after #162.
+- Q3: use assurances_rhoInv (claude/stf-audit-fixes, Refines/JamAssurances/Inv.lean:160) directly.
+- TODO in the stages PR: delete the duplicate Bridge/JamBlock.lean ReportSorted (identical to Bridge/JamCodec.lean:312) and use Bridge.ReportSorted.
