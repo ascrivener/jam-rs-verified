@@ -24,3 +24,6 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
   merging, then commit any Generated diff. If main goes red: HOLD and tell the parent.
 - 2026-11-30 15:17: #169 merged (35c7834) and bumped the jam-lean pin to de9fc64. On resuming Extrinsic or #138, merge main
   first; lake refetches jam-lean, so run the full build and AxiomCheck, plus extract.sh for .rs changes.
+- 2026-11-30 16:45: **#170 CI incremental** (claude/ci-incremental, worktree /home/user/jrv-ci). Plan: let the cold run
+  finish, push a no-op commit (non-Lean), measure, push a one-file Lean comment change, measure, revert it, put the numbers
+  in the PR body, merge on green, report to the parent.
