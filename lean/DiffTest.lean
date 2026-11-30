@@ -8,6 +8,7 @@ import DiffTest.JamPvmExecMem
 import DiffTest.JamTrie
 import DiffTest.JamCollections
 import DiffTest.JamCryptoField
+import DiffTest.JamBandersnatch
 import DiffTest.JamWork
 import DiffTest.JamAuthorization
 import DiffTest.JamHash
@@ -44,6 +45,7 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamTrie.tags, DiffTest.JamTrie.runCase),
    (DiffTest.JamCollections.tags, DiffTest.JamCollections.runCase),
    (DiffTest.JamCryptoField.tags, DiffTest.JamCryptoField.runCase),
+   (DiffTest.JamBandersnatch.tags, DiffTest.JamBandersnatch.runCase),
    (DiffTest.JamAuthorization.tags, DiffTest.JamAuthorization.runCase),
    (DiffTest.JamAccount.tags, DiffTest.JamAccount.runCase),
    (DiffTest.JamWork.tags, DiffTest.JamWork.runCase),
