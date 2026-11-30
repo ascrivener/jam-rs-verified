@@ -50,7 +50,7 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
 
 ## Accumulation STF (found 2026-11-30)
 
-- **F8 (2026-11-30, gap in GP v0.8.1; relayed to Adam by @parent).** The accumulation statistics can
+- **F9 (2026-11-30, gap in GP v0.8.1; relayed to Adam by @parent).** The accumulation statistics can
   exceed their declared type, and what $\mathcal{E}$ serializes. GP declares
   $\mathbf{S} \in \mathbb{D}\langle\mathbb{N}_S \to (\mathbb{N}, \mathbb{N}, \mathbb{N}_G)\rangle$
   (accumulation.tex:414, eq. `accumulationstatisticsspec`), with $G(s) = \sum_{(s,u) \in \mathbf{u}} u$
