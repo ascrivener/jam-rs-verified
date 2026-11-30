@@ -367,7 +367,8 @@ theorem ring_challenges_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake12
       FrVec c.1.val (challengesOf s g (sbytes lbl) cx cy csel r p).1.toArray ∧
       FrRepr c.2.1 (challengesOf s g (sbytes lbl) cx cy csel r p).2.1 ∧
       FrVec c.2.2.1.val (challengesOf s g (sbytes lbl) cx cy csel r p).2.2.1.toArray ∧
-      limbsVal c.2.2.2.val = (challengesOf s g (sbytes lbl) cx cy csel r p).2.2.2 ⦄ := by
+      limbsVal c.2.2.2.val = (challengesOf s g (sbytes lbl) cx cy csel r p).2.2.2 ∧
+      limbsVal c.2.2.2.val < 2 ^ 128 ⦄ := by
   obtain ⟨hp0, hp1, hp2, hp3, hpe, hp4, hpl, hp5, hp6⟩ := hp
   obtain ⟨h0, hg0⟩ := srs_g1_get hS hg
   unfold verify.ring_challenges
@@ -520,7 +521,11 @@ theorem ring_challenges_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake12
   step with u64_le_leU8 (alloc.vec.Vec.deref rbs) 8#usize
     (by simp [Slice.length, Refines.JamBandersnatch.deref_val, hrbl]) as ⟨hi, hhi⟩
   simp only [challengesOf, append_eq]
-  refine ⟨by simpa using hal, hz, by simpa using hnu, ?_⟩
+  refine ⟨by simpa using hal, hz, by simpa using hnu, ?_, ?_⟩
+  swap
+  · have h1 : lo.val < 2 ^ 64 := by scalar_tac
+    have h2 : hi.val < 2 ^ 64 := by scalar_tac
+    simp [limbsVal, Std.Array.make]; omega
   rw [← hrb, bytes, ofLE_map]
   simp only [Refines.JamBandersnatch.deref_val, List.drop_zero] at hlo hhi
   have hsplit : rbs.val = (rbs.val.take 8) ++ ((rbs.val.drop 8).take 8) := by

@@ -145,6 +145,15 @@ theorem frChallenges_eq (t : Transcript) (l : String) (n : Nat) : frChallenges t
   rw [this]
   rfl
 
+theorem chStep_iter_size (l : String) (n : Nat) (s : Transcript × Array Nat) :
+    ((chStep l)^[n] s).2.size = s.2.size + n := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih => rw [Function.iterate_succ_apply, ih]; simp [chStep]; omega
+
+theorem frChallenges_length (t : Transcript) (l : String) (n : Nat) : (frChallenges t l n).1.length = n := by
+  rw [frChallenges_eq]; simp [chStep_iter_size]
+
 /-- A string's UTF-8 octets, from its characters' encoding. -/
 theorem utf8_eq (s : String) (l : List UInt8) (h : s.toList.utf8Encode = l.toByteArray) : s.toUTF8.toList = l := by
   rw [String.toUTF8_eq_toByteArray, ← String.utf8Encode_toList, h, Spec.toList_eq_data, List.data_toByteArray]
