@@ -234,3 +234,40 @@ fn sort_agrees_with_std() {
         assert_eq!(SortedSet::from_vec(&v).as_slice(), want.as_slice());
     }
 }
+
+#[test]
+fn get_mut_changes_only_the_value() {
+    let mut m: SortedMap<u32, u64> = SortedMap::empty();
+    m.insert(3, 30);
+    m.insert(1, 10);
+    *m.get_mut(&3).unwrap() = 33;
+    assert_eq!(m.get(&3), Some(&33));
+    assert_eq!(m.get(&1), Some(&10));
+    assert_eq!(map_keys(&m), vec![1, 3]);
+}
+
+/// Rejection: no value at the key.
+#[test]
+fn get_mut_absent_is_none() {
+    let mut m: SortedMap<u32, u64> = SortedMap::empty();
+    m.insert(1, 10);
+    assert!(m.get_mut(&2).is_none());
+    assert_eq!(map_keys(&m), vec![1]);
+}
+
+#[test]
+fn clone_is_equal_and_independent() {
+    let mut m: SortedMap<u32, Vec<u8>> = SortedMap::empty();
+    m.insert(2, vec![2]);
+    m.insert(1, vec![1]);
+    let mut c = m.clone();
+    assert_eq!(map_keys(&c), vec![1, 2]);
+    assert_eq!(c.get(&2), Some(&vec![2]));
+    c.insert(3, vec![3]);
+    assert!(m.get(&3).is_none());
+    let s = SortedSet::from_vec(&[5u32, 1, 3]);
+    let mut t = s.clone();
+    assert_eq!(t.as_slice(), &[1, 3, 5]);
+    t.insert(2);
+    assert_eq!(s.as_slice(), &[1, 3, 5]);
+}
