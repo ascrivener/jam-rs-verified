@@ -102,4 +102,48 @@ theorem accountInfo_eq (a : ServiceAccount) : Serialize.accountInfo a =
       Codec.fixed 4 a.parent := by
   simp [Serialize.accountInfo, List.append_assoc]
 
+/-- $\gamma_S$'s part of $C(4)$. -/
+def sealEnc : SealKeys → List UInt8
+  | .tickets t => Codec.nat 0 ++ Codec.seq Ticket.encode t
+  | .keys k => Codec.nat 1 ++ Codec.seq id k
+
+theorem gamma_eq (s : State) : Serialize.gamma s =
+    Serialize.keys s.pending ++ s.ringRoot ++ sealEnc s.sealKeys ++
+      Codec.varSeq Ticket.encode s.accumulator := by
+  unfold Serialize.gamma sealEnc
+  cases s.sealKeys <;> rfl
+
+theorem serviceRecord_eq (r : ServiceRecord) : Serialize.serviceRecord r =
+    Codec.nat r.provided.1 ++ Codec.nat r.provided.2 ++ Codec.nat r.refinement.1 ++
+      Codec.nat r.refinement.2 ++ Codec.nat r.imports ++ Codec.nat r.xtCount ++ Codec.nat r.xtSize ++
+      Codec.nat r.exports ++ Codec.nat r.accumulation.1 ++ Codec.nat r.accumulation.2.1 ++
+      Codec.nat r.accumulation.2.2 := by
+  simp [Serialize.serviceRecord, List.append_assoc]
+
+/-- $T(\sigma)$ as `ofList` of its pair list. -/
+theorem serialize_eq (s : State) : s.serialize = Std.ExtTreeMap.ofList s.serializeList := rfl
+
+/-- The pair list of $T(\sigma)$: the sixteen components, then each account's pairs. -/
+theorem serializeList_eq (s : State) : s.serializeList =
+    [(Trie.keyOfIndex 1, Codec.seq (Codec.varSeq id) s.authPools),
+     (Trie.keyOfIndex 2, Codec.seq (Codec.seq id) s.authQueue),
+     (Trie.keyOfIndex 3, Serialize.recent s.recent),
+     (Trie.keyOfIndex 4, Serialize.gamma s),
+     (Trie.keyOfIndex 5, Serialize.disputes s.disputes),
+     (Trie.keyOfIndex 6, Codec.seq id s.eta),
+     (Trie.keyOfIndex 7, Serialize.keys s.staging),
+     (Trie.keyOfIndex 8, Serialize.keys s.active),
+     (Trie.keyOfIndex 9, Serialize.keys s.prev),
+     (Trie.keyOfIndex 10, Serialize.avail s.avail),
+     (Trie.keyOfIndex 11, Codec.fixed 4 s.tau),
+     (Trie.keyOfIndex 12, Serialize.privileges s),
+     (Trie.keyOfIndex 13, Serialize.stats s),
+     (Trie.keyOfIndex 14, Serialize.ready s.ready),
+     (Trie.keyOfIndex 15, Serialize.accumulated s.accumulated),
+     (Trie.keyOfIndex 16, Serialize.lastAccOut s.lastAccOut)] ++
+    s.accounts.toList.flatMap (fun (i, a) => Serialize.account i a) := rfl
+
+/-- $M_\sigma(\sigma) = M(T(\sigma))$. -/
+theorem root_eq (s : State) : s.root = Trie.root s.serialize := rfl
+
 end Spec.StateSerialize
