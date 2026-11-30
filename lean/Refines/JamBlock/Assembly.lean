@@ -43,6 +43,45 @@ theorem reportBound_le (rp : jam_work.Params) (h64 : 2 ^ 32 < Usize.max) :
   simp only [UScalarTy.numBits] at h1 h2 h3
   omega
 
+/-- **Accumulation-setup capacity**, on jam-lean's values: ξ's total size, each report's dependency
+    count, and ω's total length plus twice the report count fit a 64-bit vector length. -/
+def PrepFits (A : JAM.AccState) (R : List JAM.WorkReport) : Prop :=
+  (A.accumulated.map (·.size)).sum + 1 ≤ 2 ^ 64 - 1 ∧
+    (∀ r ∈ R, r.context.prerequisites.size + r.segmentRootLookup.size + 1 ≤ 2 ^ 64 - 1) ∧
+    (A.ready.map (·.length)).sum + 2 * R.length + 2 < 2 ^ 64 - 1
+
+/-- `PrepFits` on the bridged values gives the Rust setup's `PrepCap` (under the order invariants, a
+    bridged set has as many entries as the Rust vector). -/
+theorem prepCap_of_fits (pre : jam_accumulate.accumulation.AccState) (reports : Slice jam_codec.WorkReport)
+    (hinv : Bridge.Acc.AccStateInv pre) (hrs : ∀ r ∈ reports.val, ReportSorted r)
+    (h64 : 2 ^ 32 < Usize.max)
+    (h : PrepFits (Bridge.Acc.accStateOf pre) (reports.val.map workReport)) :
+    Refines.JamAccumulate.Stf.PrepCap pre reports := by
+  unfold Refines.JamAccumulate.Stf.PrepCap
+  rw [Refines.JamAccumulate.SeqCap.usize_max_eq h64]
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨?_, ?_, ?_⟩
+  · have : Refines.JamAccumulate.Stf.totalLen pre.accumulated.val =
+        ((Bridge.Acc.accStateOf pre).accumulated.map (·.size)).sum := by
+      simp only [Refines.JamAccumulate.Stf.totalLen, Bridge.Acc.accStateOf, List.map_map]
+      congr 1
+      apply List.map_congr_left
+      intro a ha
+      simp only [Function.comp_apply]
+      rw [Refines.JamReports.hashSet_size a (hinv.2.1 a ha)]
+    omega
+  · intro r hr
+    have := h2 (workReport r) (List.mem_map_of_mem hr)
+    simp only [workReport, refineContext] at this
+    rw [Refines.JamReports.hashSet_size _ (hrs r hr).1, Refines.JamReports.hashDict_size _ (hrs r hr).2]
+      at this
+    simp only [Refines.JamAccumulate.Stf.depLen]
+    omega
+  · have : Refines.JamAccumulate.Stf.readyLen pre = ((Bridge.Acc.accStateOf pre).ready.map (·.length)).sum := by
+      simp [Refines.JamAccumulate.Stf.readyLen, Bridge.Acc.accStateOf, List.map_map, Function.comp_def]
+    have hl : reports.length = (reports.val.map workReport).length := by simp
+    omega
+
 local notation "TG" => Spec.BlockImport.throughGuarantees
 
 set_option maxHeartbeats 1000000 in
@@ -76,6 +115,8 @@ theorem plumbing_test {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : 
       Spec.AccTop.ReadyBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p))
     (hRR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       Spec.AccTop.ReportsBound (Work.paramsOf rp) p.avail)
+    (hprepR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      PrepFits (Spec.StateInv.accPreOf (stateOf s) p) p.avail)
     (hfree : (stateOf s).alwaysAcc.size < 2 ^ 32)
     (hresR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       let P := Work.paramsOf rp; let A := Spec.StateInv.accPreOf (stateOf s) p
@@ -151,6 +192,7 @@ theorem plumbing_test {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : 
     rw [hzr]
     exact hs.recent z (hv ▸ hz)
   have hρdd : RhoInv rho_dd.val := sorry
+  have hav : ∀ r ∈ avail.val, ReportSorted r := sorry
   step with WP.spec_and
     (StageGuarantees.guarantees_stage_spec hB hS hHB hHS einst c hE rp chain ancestors s b hanc hfit
       r2 r1.state (disputesOutput r1) rfl (hψ1 r1 rfl).2.2.2 (alloc.vec.Vec.deref rd) hrdA hrdB known hkn hki
@@ -195,6 +237,7 @@ theorem plumbing_test {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : 
   have hg' := hgR _ hTG; rw [hA0] at hg'
   have hA' := hAR _ hTG; rw [hA0] at hA'
   have hR' := hRR _ hTG
+  have hprep' := hprepR _ hTG; rw [hA0] at hprep'
   have hres' := hresR _ hTG; rw [hA0] at hres'
   have hpc' := fun res => hpcR _ res hTG; simp only [hA0] at hpc'
   have hC' := hCR _ hTG
@@ -209,8 +252,10 @@ theorem plumbing_test {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : 
       dOut := disputesOutput r1, saf' := JamSafrole.state r2, avail := List.map workReport avail.val,
       rhoDD := availAssignments rho_dd.val, gOut := reportsOutput r7 }
     hp1 rfl rfl rfl rfl
-    (hψ1 r1 rfl) hro7 hrep7 hrdC sorry hst.1 (by simpa [blockOf, extrinsicOf] using hst.2)
-    (hfit _ (List.mem_append_right _ (List.mem_singleton_self _))) hbelt hfit' sorry hg' hA' hR' hfree
+    (hψ1 r1 rfl) hro7 hrep7 hrdC hav hst.1 (by simpa [blockOf, extrinsicOf] using hst.2)
+    (hfit _ (List.mem_append_right _ (List.mem_singleton_self _))) hbelt hfit'
+    (prepCap_of_fits _ _ ⟨hs.ready, hs.accumulated, hs.accounts, hs.alwaysAcc⟩
+      (by simpa [alloc.vec.Vec.deref] using hav) h64 (by simpa [alloc.vec.Vec.deref] using hprep')) hg' hA' hR' hfree
     hres' (fun res h => hpc' res h) hSB (by simpa [blockOf, extrinsicOf, List.map_map, Function.comp_def, guarantee, assurance] using hC')
     (fun res h => by
       have hxp : ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) =
