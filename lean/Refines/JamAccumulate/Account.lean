@@ -1105,4 +1105,58 @@ theorem new_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefi
                       · rw [← hv, hv']; exact hAa
                     · rw [hv]; exact hAsa
 
+/-- `new` (Ω_N) on the context, at the timeslot `slot`. -/
+theorem host_new_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
+    (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
+    (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_new hs inst gas regs m slot c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.new env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ := by
+  unfold host.accumulate.host_new
+  step as ⟨i, hi⟩
+  step as ⟨mode, hmode⟩
+  step as ⟨o, ho⟩
+  step with charge_spec gas (some 3855#u64) 3855 (by simp [GasIs]) as ⟨cg, hcg⟩
+  rw [Spec.Acc.new_eq, charged_of_charge hcg]
+  cases cg with
+  | none => simp [AgreesAcc, hostStatusOf, hR, hc]
+  | some left =>
+    dsimp only
+    rw [reg10, ← ho]
+    step with read_mem_spec inst R hok m μ hR o 60#u64 h64 as ⟨oe, hoe⟩
+    rw [Spec.Acc.readMem_eq] at hoe
+    rw [Spec.Acc.accReadMem_eq]
+    cases oe with
+    | none =>
+      simp only [Option.map_none] at hoe
+      split at hoe
+      · simp at hoe
+      · rename_i hnr
+        simp [hnr, Spec.Acc.panic_eq, AgreesAcc, hostStatusOf, hR, hc]
+    | some ev =>
+      simp only [Option.map_some] at hoe
+      split at hoe
+      · rename_i hrd
+        simp only [Option.some.injEq] at hoe
+        simp only [hrd, ↓reduceIte]
+        step as ⟨w, hw⟩
+        step with tgt_spec w c.x.id as ⟨ss, hss⟩
+        rw [reg7, reg8, reg9, ← hw, ← hi, ← hmode, henv]
+        have hid : (ctxOf c).1.id = c.x.id.val := rfl
+        rw [hid, ← hss]
+        have hel : (alloc.vec.Vec.deref ev).val.length = 60 := by
+          have hl := congrArg List.length hoe
+          simp only [bytes, List.length_map, Spec.Pvm.length_readN] at hl
+          simp [alloc.vec.Vec.deref]; omega
+        step with new_checked_spec hs hH c.x ss i mode (alloc.vec.Vec.deref ev) slot hc.1 hel h64
+          as ⟨r1, x', hr1, hr2, hr3⟩
+        rw [Refines.JamAccount.sbytes_deref, hoe] at hr1 hr2
+        step as ⟨regs1, hregs1⟩
+        simp only [AgreesAcc, hostStatusOf, true_and]
+        refine ⟨⟨by rw [hregs1, regsOf_set7, hr1]; rfl, hR, ?_⟩, ⟨hr3, hc.2⟩⟩
+        simp only [ctxOf] at hr2 ⊢
+        rw [hr2]
+      · simp at hoe
+
 end Refines.JamAccumulate
