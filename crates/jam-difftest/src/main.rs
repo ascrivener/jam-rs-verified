@@ -42,6 +42,7 @@ mod pvm_gas;
 mod pvm_exec_mem;
 mod ring;
 mod reports;
+mod safrole;
 mod shuffle;
 mod statistics;
 mod trie;
@@ -163,5 +164,6 @@ fn main() -> io::Result<()> {
     block::cases(&mut w, &mut rng, n)?;
     disputes::cases(&mut w, &mut rng, n)?;
     history::cases(&mut w, &mut rng, n)?;
+    safrole::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
