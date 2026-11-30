@@ -175,4 +175,12 @@ theorem requestGet_some_lt (a : ServiceAccount) (h : List UInt8) (z : Nat) (l : 
   · rename_i hz; exact hz
   · cases hg
 
+/-- $\Psi_A$ runs $\Psi_M$ with $\min(g, 2^{64} - 1)$ gas, so it depends on $g$ only through that
+    minimum. -/
+theorem psiA_min (params : Params) (entropy : List UInt8) (e : PartialState) (t s g : Nat)
+    (inputs : List AccumulateInput) :
+    psiA params entropy e t s (min g (2 ^ 64 - 1)) inputs = psiA params entropy e t s g inputs := by
+  unfold psiA psiARun
+  simp only [Nat.min_assoc, Nat.min_self]
+
 end Spec.Acc
