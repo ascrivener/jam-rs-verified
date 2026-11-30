@@ -199,6 +199,46 @@ pub fn install(slot: &mut Option<ExecBuf>, code: &[u8]) -> (u64, u64) {
     }
 }
 
+/// The runtime the host loop and `Ψ_M` run on (`jam_recomp_rt::host_loop::Call`,
+/// `jam_recomp_rt::psi_m::Runtime`; their contracts are `NativeCallAt` and `NativeRuntime′`). It
+/// holds the installed code; installing again replaces (and unmaps) the previous code.
+#[cfg(target_arch = "aarch64")]
+#[derive(Default)]
+pub struct NativeRuntime {
+    code: Option<ExecBuf>,
+}
+
+#[cfg(target_arch = "aarch64")]
+impl jam_recomp_rt::host_loop::Call for NativeRuntime {
+    /// The bases are the buffers' actual addresses, `[region, page table, djump table, context]`,
+    /// and `call_addr` is the entry stub (`Placed::call`).
+    fn call(
+        &mut self,
+        mem: &mut jam_recomp_rt::native_mem::NativeMem,
+        ctx: &mut jam_recomp_rt::host_loop::Ctx,
+        dj: &[u64],
+        call_addr: u64,
+    ) {
+        let bases = [
+            ptr_u64(mem.region.as_ptr()),
+            ptr_u64(mem.perms.as_ptr()),
+            ptr_u64(dj.as_ptr()),
+            ptr_u64(ctx.w.as_ptr()),
+        ];
+        // SAFETY: `call_addr` is the entry stub of the code `install` mapped into `self.code`,
+        // placed against these buffers by the proved `place`; the buffers are borrowed for the
+        // call, and the context block has 22 words (word 20 is the trampoline's).
+        unsafe { call(&bases, call_addr) }
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+impl jam_recomp_rt::psi_m::Runtime for NativeRuntime {
+    fn install(&mut self, code: &[u8]) -> (u64, u64) {
+        install(&mut self.code, code)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

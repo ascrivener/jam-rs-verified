@@ -159,6 +159,8 @@ dependencies = [
 name = "jam-recomp-native"
 version = "0.0.0"
 dependencies = [
+ "jam-pvm",
+ "jam-recomp-rt",
  "libc",
 ]
 
