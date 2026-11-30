@@ -55,14 +55,23 @@ No JAM or PVM implementation other than jam-lean was consulted.
 
 ### Proof profile
 
-`lean-isa/BinarySpike/build.sh` compiles a workspace crate to an object file:
+The profile is defined once and used by everything that builds the proved code:
+`lean-isa/BinarySpike/build.sh`, CI's regeneration check (`regen.sh`) and the Benchmarks workflow.
 - rustc: the Aeneas-pinned nightly (`tools/aeneas-pin`: `nightly-2026-11-25` =
   `rustc 1.102.0-nightly (739adecd4 2026-11-24)`);
-- target: `aarch64-unknown-linux-gnu`, `--release` (opt-level 2);
-- flags: `-C codegen-units=1 -C panic=abort -C overflow-checks=on -C debug-assertions=off
-  -C no-vectorize-loops -C no-vectorize-slp -Zcross-crate-inline-threshold=never`. The two
-  no-vectorise flags were adopted after the measurements in §4 (Adam, 2026-11-29); the three
-  functions' code is byte-identical with and without them.
+- target: `aarch64-unknown-linux-gnu`;
+- `[profile.proof]` in Cargo.toml: opt-level 2, codegen-units 1, panic = abort, overflow checks on,
+  debug assertions off;
+- `tools/proof-rustflags`, for the flags a Cargo profile cannot hold: `-C no-vectorize-loops
+  -C no-vectorize-slp -Zcross-crate-inline-threshold=never`. The two no-vectorise flags were adopted
+  after the measurements in §4 (Adam, 2026-11-29); the three functions' code is byte-identical with
+  and without them.
+
+**Proved words = shipped code.** CI rebuilds every proved function under this profile. It
+regenerates `lean-isa/BinarySpike/Code/*.lean` from each file's own header (symbol, object, byte
+limit) and fails on any difference. It also checks the trampoline's `EXIT_OFFSET` against the
+`adr x24` in the assembled object. The headers record symbols without Rust's crate-hash
+disambiguator, which depends on the build path, not on the code.
 
 The flags and the rustc version are written next to the objects.
 
@@ -405,7 +414,8 @@ LNSym instructions.
 
 | File | Contents |
 |---|---|
-| `build.sh` | the proof profile |
+| `build.sh` | builds the proved crates under the proof profile (`[profile.proof]` in Cargo.toml + `tools/proof-rustflags`) |
+| `regen.sh` | rebuilds and regenerates every `Code/*.lean` from its header, and checks `EXIT_OFFSET` against the object; CI fails on any diff |
 | `extract.py`, `gencode.py` | code by symbol, and the generated `Code/*.lean` |
 | `coverage.py` | LNSym coverage measurement |
 | `Basic.lean` | the theorem shape (`WordsAt`, `Reaches`, `Returns`, `Panics`, `Outcome`) |
