@@ -161,7 +161,7 @@ theorem digestGas_bridged (pre : accumulation.AccState) (reports : Slice jam_cod
     of `hcap` and `hN` discharged: the Rust `accumulate` returns jam-lean's `accumulate` when, besides
     `accumulate_spec`'s state hypotheses (`hpre`, `hrep`, `hfit`, `PrepCap`) and the handler facts
     (`hP`), the block's gas is below $2^{32}$ (`hg`), ω and the reports meet their slot and core
-    bounds (`hA`, `hR`), $I \cdot C \cdot (E+1)$ and $C \cdot (E+1)$ are below $2^{32}$ (`hpar`), χ_Z has
+    bounds (`hA`, `hR`), $I \cdot C \cdot (E+1) < 2^{32}$ with $I > 0$ (`hpar`), χ_Z has
     fewer than $2^{32}$ entries (`hfree`), and every round meets `RoundRes` (`hres`: the conditions
     block limits do not bound). -/
 theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
@@ -181,7 +181,7 @@ theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
     (hR : Spec.AccTop.ReportsBound (Bridge.Work.paramsOf params) (reports.val.map workReport))
     (hpar : (Bridge.Work.paramsOf params).maxPackageItems * (Bridge.Work.paramsOf params).coreCount *
         ((Bridge.Work.paramsOf params).epochLen + 1) < 2 ^ 32 ∧
-      (Bridge.Work.paramsOf params).coreCount * ((Bridge.Work.paramsOf params).epochLen + 1) < 2 ^ 32)
+      0 < (Bridge.Work.paramsOf params).maxPackageItems)
     (hfree : (Bridge.Acc.accStateOf pre).pstate.alwaysAcc.size < 2 ^ 32)
     (hres : SeqCap.AllRes (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre).entropy slot.val
       (Spec.Acc.accPrep (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
@@ -198,7 +198,8 @@ theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
           Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
       | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
-  have hL : Limits _ _ _ _ := ⟨hg, hA, hR, hpar, digestGas_bridged pre reports, hfree⟩
+  have hL : Limits _ _ _ _ := ⟨hg, hA, hR, ⟨hpar.1, Nat.lt_of_le_of_lt
+    (by rw [Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ hpar.2) hpar.1⟩, digestGas_bridged pre reports, hfree⟩
   accumulate_spec_gas invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit
     (accSeqOK_of _ _ _ _ h64 hP hL hres) ⟨hprep, accRunCap_of _ _ _ _ h64 hP hL⟩
     (accDigestsFit_of _ _ _ hA hR hpar.1) hP hg
