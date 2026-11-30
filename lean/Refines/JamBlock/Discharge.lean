@@ -7,8 +7,8 @@ Each lemma derives one run-level hypothesis of `Refines.JamBlock.Assembly.import
 from jam-lean's `Spec.StateInv.StateInv` and `ParamsOK`:
 * `readyBound_of_inv` (ω, S4), `reportsBound_of_inv` (**R**, from S1 through disputes and assurances),
   `alwaysAcc_lt_of_inv` (R-c);
-* `prepFits_of_inv` (ξ from S4b, ω from S4, **R** and its dependency counts from S1), which also takes
-  $\mathsf{J} < 2^{32}$. -/
+* `prepFits_of_inv` (ξ from S4b, ω from S4, **R** and its dependency counts from S1, with
+  `ParamsOK.reportDeps`). -/
 
 namespace Refines.JamBlock.Discharge
 
@@ -39,9 +39,10 @@ theorem sum_le_mul {α : Type} (f : α → Nat) (k : Nat) :
     rw [Nat.succ_mul]; omega
 
 theorem prepFits_of_inv {P : Params} {c : Crypto} {chain : Chain} {σ : State} {B : Block}
-    (hI : StateInv P σ) (hP : ParamsOK P) (hJ : P.maxReportDeps < 2 ^ 32) :
+    (hI : StateInv P σ) (hP : ParamsOK P) :
     ∀ p, throughGuarantees P c chain σ B = .ok p → Assembly.PrepFits (accPreOf σ p) p.avail := by
   intro p hp
+  have hJ := hP.reportDeps
   obtain ⟨hl, hok⟩ := Spec.BlockImportAssembly.throughGuarantees_avail hp hI.rho
   have hd := hP.digests
   have hi := hP.items_pos
@@ -209,7 +210,7 @@ end
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollections Refines.JamBlock.Import in
 /-- **Block import, from the chain invariant** (parametric crypto). `import_block_with_spec_run` with its
     run-level hypotheses discharged from `StateInv` (ω, ξ, ρ, χ_Z, β_B, balances, deposits),
-    `ParamsOK`, J < 2^32, the per-block `BlockAccOK` and the trusted `AcctCap` row. -/
+    `ParamsOK`, the per-block `BlockAccOK` and the trusted `AcctCap` row. -/
 theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
@@ -226,7 +227,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (hHS : HashRefines hS.hash256) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
-    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hJ : (Work.paramsOf rp).maxReportDeps < 2 ^ 32)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
     (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
     (hI : StateInv (Work.paramsOf rp) (stateOf s))
     (hBA : BlockAccOK (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
@@ -251,7 +252,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
   Assembly.import_block_with_spec_run hB hS kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
     hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall hκ
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
-    (reportsBound_of_inv hI) (prepFits_of_inv hI hP hJ) (alwaysAcc_lt_of_inv hI)
+    (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
     (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hSB hCR hSvR
 
 end Refines.JamBlock.Discharge
