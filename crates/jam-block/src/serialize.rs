@@ -8,7 +8,9 @@
 use core::cmp::Ordering;
 use jam_account::{state_key_hash, Hasher, Key27, ServiceAccount};
 use jam_codec::{encode_fixed, encode_hash, encode_nat, encode_seq, AvailAssignment, Encode, Hash, HashSet};
-use jam_collections::{Key, SortedMap};
+use jam_codec::RecentBlock;
+use jam_collections::{Key, SortedMap, SortedSet};
+use jam_statistics::{CoreRecord, ValidatorRecord};
 
 /// A state key $\mathbb{B}_{31}$ (jam-trie's `Key`), ordered lexicographically.
 #[derive(Clone, Copy)]
@@ -152,7 +154,7 @@ pub fn encode_auth_queue(q: &[Vec<Hash>], out: &mut Vec<u8>) {
     }
 }
 
-// `HashSet` and `Entry<u32, u64>` get plain functions/loops, not `Component` impls: scripts/strip-dep-types.py
+// `HashSet`, `SortedSet`, `Entry`, `RecentBlock` and the statistics records get plain functions/loops, not `Component` impls: scripts/strip-dep-types.py
 // rejects an impl of a local trait on a dependency's type (see scripts/extract.sh).
 
 /// $C(12)$: $\chi$. Refines `Serialize.privileges`.
@@ -188,6 +190,92 @@ pub fn encode_accumulated(x: &[HashSet], out: &mut Vec<u8>) {
     let mut i = 0;
     while i < x.len() {
         encode_hash_set(&x[i], out);
+        i += 1;
+    }
+}
+
+/// $\mathcal{E}(\updownarrow s)$ of a sorted set of hashes (jam-collections), ascending.
+pub fn encode_sorted_hashes(s: &SortedSet<Hash>, out: &mut Vec<u8>) {
+    put_var_seq(s.as_slice(), out);
+}
+
+/// $C(5)$: $\psi$, the four sets in order $G, B, W, O$. Refines `Serialize.disputes`.
+pub fn encode_disputes(
+    good: &SortedSet<Hash>,
+    bad: &SortedSet<Hash>,
+    wonky: &SortedSet<Hash>,
+    offenders: &SortedSet<Hash>,
+    out: &mut Vec<u8>,
+) {
+    encode_sorted_hashes(good, out);
+    encode_sorted_hashes(bad, out);
+    encode_sorted_hashes(wonky, out);
+    encode_sorted_hashes(offenders, out);
+}
+
+/// One entry of $\beta_H$: $h, b, s, \mathcal{E}_4(t), \updownarrow \mathbf{p}$ (the dictionary ascending by key).
+pub fn encode_recent_block(b: &RecentBlock, out: &mut Vec<u8>) {
+    encode_hash(&b.header_hash, out);
+    encode_hash(&b.acc_root, out);
+    encode_hash(&b.state_root, out);
+    encode_fixed(4, b.slot as u64, out);
+    let p = b.reported.as_slice();
+    encode_nat(p.len() as u64, out);
+    let mut i = 0;
+    while i < p.len() {
+        encode_hash(&p[i].key, out);
+        encode_hash(&p[i].value, out);
+        i += 1;
+    }
+}
+
+/// $C(3)$'s first part: $\updownarrow \beta_H$. (The second, $\mathcal{E}_M(\beta_B)$, is jam-history's `encode_mmr`.)
+pub fn encode_recent_history(h: &[RecentBlock], out: &mut Vec<u8>) {
+    encode_nat(h.len() as u64, out);
+    let mut i = 0;
+    while i < h.len() {
+        encode_recent_block(&h[i], out);
+        i += 1;
+    }
+}
+
+/// A validator record: its six counters as naturals. Refines `Serialize.valRecord`.
+pub fn encode_val_record(r: &ValidatorRecord, out: &mut Vec<u8>) {
+    encode_nat(r.blocks, out);
+    encode_nat(r.tickets, out);
+    encode_nat(r.preimages, out);
+    encode_nat(r.preimages_size, out);
+    encode_nat(r.guarantees, out);
+    encode_nat(r.assurances, out);
+}
+
+/// $\updownarrow \pi_V$ or $\updownarrow \pi_L$.
+pub fn encode_val_records(rs: &[ValidatorRecord], out: &mut Vec<u8>) {
+    encode_nat(rs.len() as u64, out);
+    let mut i = 0;
+    while i < rs.len() {
+        encode_val_record(&rs[i], out);
+        i += 1;
+    }
+}
+
+/// A core record: its eight naturals. Refines `Serialize.coreRecord`.
+pub fn encode_core_record(r: &CoreRecord, out: &mut Vec<u8>) {
+    encode_nat(r.da_load, out);
+    encode_nat(r.popularity, out);
+    encode_nat(r.imports, out);
+    encode_nat(r.xt_count, out);
+    encode_nat(r.xt_size, out);
+    encode_nat(r.exports, out);
+    encode_nat(r.bundle_len, out);
+    encode_nat(r.gas_used, out);
+}
+
+/// $\pi_C$, without count.
+pub fn encode_core_records(rs: &[CoreRecord], out: &mut Vec<u8>) {
+    let mut i = 0;
+    while i < rs.len() {
+        encode_core_record(&rs[i], out);
         i += 1;
     }
 }

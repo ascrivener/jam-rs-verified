@@ -78,14 +78,14 @@ def HeaderCheck.Insts.CoreCmpEq : core.cmp.Eq HeaderCheck := {
 }
 
 /-- [jam_block::serialize::{impl core::clone::Clone for jam_block::serialize::Key31}::clone]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 14:9-14:14
+    Source: 'crates/jam-block/src/serialize.rs', lines 16:9-16:14
     Visibility: public -/
 def serialize.Key31.Insts.CoreCloneClone.clone
   (self : serialize.Key31) : Result serialize.Key31 := do
   ok self
 
 /-- Trait implementation: [jam_block::serialize::{impl core::clone::Clone for jam_block::serialize::Key31}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 14:9-14:14 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 16:9-16:14 -/
 @[reducible]
 def serialize.Key31.Insts.CoreCloneClone : core.clone.Clone serialize.Key31
   := {
@@ -93,7 +93,7 @@ def serialize.Key31.Insts.CoreCloneClone : core.clone.Clone serialize.Key31
 }
 
 /-- Trait implementation: [jam_block::serialize::{impl core::marker::Copy for jam_block::serialize::Key31}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 14:16-14:20 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 16:16-16:20 -/
 @[reducible]
 def serialize.Key31.Insts.CoreMarkerCopy : core.marker.Copy serialize.Key31
   := {
@@ -101,7 +101,7 @@ def serialize.Key31.Insts.CoreMarkerCopy : core.marker.Copy serialize.Key31
 }
 
 /-- [jam_block::serialize::{impl jam_collections::Key for jam_block::serialize::Key31}::key_cmp]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 20:8-31:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 22:8-33:5
     Visibility: public -/
 @[rust_loop]
 def serialize.Key31.Insts.Jam_collectionsKey.key_cmp_loop
@@ -123,7 +123,7 @@ def serialize.Key31.Insts.Jam_collectionsKey.key_cmp_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::{impl jam_collections::Key for jam_block::serialize::Key31}::key_cmp]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 18:4-31:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 20:4-33:5
     Visibility: public -/
 @[reducible]
 def serialize.Key31.Insts.Jam_collectionsKey.key_cmp
@@ -131,7 +131,7 @@ def serialize.Key31.Insts.Jam_collectionsKey.key_cmp
   serialize.Key31.Insts.Jam_collectionsKey.key_cmp_loop self other 0#usize
 
 /-- Trait implementation: [jam_block::serialize::{impl jam_collections::Key for jam_block::serialize::Key31}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 17:0-32:1 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 19:0-34:1 -/
 @[reducible]
 def serialize.Key31.Insts.Jam_collectionsKey : jam_collections.Key
   serialize.Key31 := {
@@ -140,7 +140,7 @@ def serialize.Key31.Insts.Jam_collectionsKey : jam_collections.Key
 }
 
 /-- [jam_block::serialize::key_of_index]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 35:0-39:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 37:0-41:1
     Visibility: public -/
 def serialize.key_of_index (i : Std.U8) : Result serialize.Key31 := do
   let k := Array.repeat 31#usize 0#u8
@@ -148,7 +148,7 @@ def serialize.key_of_index (i : Std.U8) : Result serialize.Key31 := do
   ok k1
 
 /-- [jam_block::serialize::key_of_service]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 43:0-51:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 45:0-53:1
     Visibility: public -/
 def serialize.key_of_service
   (i : Std.U8) (s : Std.U32) : Result serialize.Key31 := do
@@ -172,7 +172,7 @@ def serialize.key_of_service
   ok k5
 
 /-- [jam_block::serialize::key_of_service_hash]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 66:4-69:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 68:4-71:5
     Visibility: public -/
 @[rust_loop]
 def serialize.key_of_service_hash_loop
@@ -190,7 +190,7 @@ def serialize.key_of_service_hash_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::key_of_service_hash]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 55:0-71:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 57:0-73:1
     Visibility: public -/
 def serialize.key_of_service_hash
   (s : Std.U32) (a : jam_account.Key27) : Result serialize.Key31 := do
@@ -222,7 +222,7 @@ def serialize.key_of_service_hash
   ok k8
 
 /-- [jam_block::serialize::key_of_preimage]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 75:0-80:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 77:0-82:1
     Visibility: public -/
 def serialize.key_of_preimage
   {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H) (s : Std.U32)
@@ -238,7 +238,7 @@ def serialize.key_of_preimage
   serialize.key_of_service_hash s k
 
 /-- [jam_block::serialize::put_seq]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 92:4-95:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 94:4-97:5
     Visibility: public -/
 @[rust_loop]
 def serialize.put_seq_loop
@@ -257,7 +257,7 @@ def serialize.put_seq_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::put_seq]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 90:0-96:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 92:0-98:1
     Visibility: public -/
 @[reducible]
 def serialize.put_seq
@@ -268,7 +268,7 @@ def serialize.put_seq
   serialize.put_seq_loop ComponentInst xs out 0#usize
 
 /-- [jam_block::serialize::put_var_seq]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 99:0-102:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 101:0-104:1
     Visibility: public -/
 def serialize.put_var_seq
   {T : Type _} (ComponentInst : serialize.Component T) (xs : Slice T)
@@ -281,7 +281,7 @@ def serialize.put_var_seq
   serialize.put_seq ComponentInst xs out1
 
 /-- [jam_block::serialize::{impl jam_block::serialize::Component for [u8; 32usize]}::put]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 106:4-108:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 108:4-110:5
     Visibility: public -/
 def ArrayU832.Insts.Jam_blockSerializeComponent.put
   (self : Array Std.U8 32#usize) (out : alloc.vec.Vec Std.U8) :
@@ -290,7 +290,7 @@ def ArrayU832.Insts.Jam_blockSerializeComponent.put
   jam_codec.encode_hash self out
 
 /-- Trait implementation: [jam_block::serialize::{impl jam_block::serialize::Component for [u8; 32usize]}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 105:0-109:1 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 107:0-111:1 -/
 @[reducible]
 def ArrayU832.Insts.Jam_blockSerializeComponent : serialize.Component (Array
   Std.U8 32#usize) := {
@@ -298,7 +298,7 @@ def ArrayU832.Insts.Jam_blockSerializeComponent : serialize.Component (Array
 }
 
 /-- [jam_block::serialize::{impl jam_block::serialize::Component for [u8; 336usize]}::put]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 113:4-115:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 115:4-117:5
     Visibility: public -/
 def ArrayU8336.Insts.Jam_blockSerializeComponent.put
   (self : Array Std.U8 336#usize) (out : alloc.vec.Vec Std.U8) :
@@ -308,7 +308,7 @@ def ArrayU8336.Insts.Jam_blockSerializeComponent.put
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
 
 /-- Trait implementation: [jam_block::serialize::{impl jam_block::serialize::Component for [u8; 336usize]}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 112:0-116:1 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 114:0-118:1 -/
 @[reducible]
 def ArrayU8336.Insts.Jam_blockSerializeComponent : serialize.Component (Array
   Std.U8 336#usize) := {
@@ -316,7 +316,7 @@ def ArrayU8336.Insts.Jam_blockSerializeComponent : serialize.Component (Array
 }
 
 /-- [jam_block::serialize::{impl jam_block::serialize::Component for alloc::vec::Vec<[u8; 32usize]>}::put]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 120:4-122:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 122:4-124:5
     Visibility: public -/
 def alloc.vec.VecArrayU832.Insts.Jam_blockSerializeComponent.put
   (self : alloc.vec.Vec (Array Std.U8 32#usize)) (out : alloc.vec.Vec Std.U8) :
@@ -326,7 +326,7 @@ def alloc.vec.VecArrayU832.Insts.Jam_blockSerializeComponent.put
   serialize.put_var_seq ArrayU832.Insts.Jam_blockSerializeComponent s out
 
 /-- Trait implementation: [jam_block::serialize::{impl jam_block::serialize::Component for alloc::vec::Vec<[u8; 32usize]>}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 119:0-123:1 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 121:0-125:1 -/
 @[reducible]
 def alloc.vec.VecArrayU832.Insts.Jam_blockSerializeComponent :
   serialize.Component (alloc.vec.Vec (Array Std.U8 32#usize)) := {
@@ -334,7 +334,7 @@ def alloc.vec.VecArrayU832.Insts.Jam_blockSerializeComponent :
 }
 
 /-- [jam_block::serialize::{impl jam_block::serialize::Component for core::option::Option<jam_codec::AvailAssignment>}::put]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 127:4-135:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 129:4-137:5
     Visibility: public -/
 def core.option.OptionAvailAssignment.Insts.Jam_blockSerializeComponent.put
   (self : Option jam_codec.AvailAssignment) (out : alloc.vec.Vec Std.U8) :
@@ -347,7 +347,7 @@ def core.option.OptionAvailAssignment.Insts.Jam_blockSerializeComponent.put
     jam_codec.AvailAssignment.Insts.Jam_codecEncode.encode a out1
 
 /-- Trait implementation: [jam_block::serialize::{impl jam_block::serialize::Component for core::option::Option<jam_codec::AvailAssignment>}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 126:0-136:1 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 128:0-138:1 -/
 @[reducible]
 def core.option.OptionAvailAssignment.Insts.Jam_blockSerializeComponent :
   serialize.Component (Option jam_codec.AvailAssignment) := {
@@ -356,7 +356,7 @@ def core.option.OptionAvailAssignment.Insts.Jam_blockSerializeComponent :
 }
 
 /-- [jam_block::serialize::{impl jam_block::serialize::Component for (u32, [u8; 32usize])}::put]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 140:4-143:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 142:4-145:5
     Visibility: public -/
 def PairU32ArrayU832.Insts.Jam_blockSerializeComponent.put
   (self : (Std.U32 × (Array Std.U8 32#usize))) (out : alloc.vec.Vec Std.U8) :
@@ -368,7 +368,7 @@ def PairU32ArrayU832.Insts.Jam_blockSerializeComponent.put
   jam_codec.encode_hash a out1
 
 /-- Trait implementation: [jam_block::serialize::{impl jam_block::serialize::Component for (u32, [u8; 32usize])}]
-    Source: 'crates/jam-block/src/serialize.rs', lines 139:0-144:1 -/
+    Source: 'crates/jam-block/src/serialize.rs', lines 141:0-146:1 -/
 @[reducible]
 def PairU32ArrayU832.Insts.Jam_blockSerializeComponent : serialize.Component
   (Std.U32 × (Array Std.U8 32#usize)) := {
@@ -376,7 +376,7 @@ def PairU32ArrayU832.Insts.Jam_blockSerializeComponent : serialize.Component
 }
 
 /-- [jam_block::serialize::encode_auth_queue]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 149:4-152:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 151:4-154:5
     Visibility: public -/
 @[rust_loop]
 def serialize.encode_auth_queue_loop
@@ -397,7 +397,7 @@ def serialize.encode_auth_queue_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::encode_auth_queue]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 147:0-153:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 149:0-155:1
     Visibility: public -/
 @[reducible]
 def serialize.encode_auth_queue
@@ -408,7 +408,7 @@ def serialize.encode_auth_queue
   serialize.encode_auth_queue_loop q out 0#usize
 
 /-- [jam_block::serialize::encode_privileges]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 174:4-178:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 176:4-180:5
     Visibility: public -/
 @[rust_loop]
 def serialize.encode_privileges_loop
@@ -429,7 +429,7 @@ def serialize.encode_privileges_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::encode_privileges]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 159:0-179:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 161:0-181:1
     Visibility: public -/
 def serialize.encode_privileges
   (manager : Std.U32) (assigners : Slice Std.U32) (delegator : Std.U32)
@@ -453,7 +453,7 @@ def serialize.encode_privileges
   serialize.encode_privileges_loop out5 z 0#usize
 
 /-- [jam_block::serialize::encode_hash_set]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 182:0-184:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 184:0-186:1
     Visibility: public -/
 def serialize.encode_hash_set
   (s : jam_codec.HashSet) (out : alloc.vec.Vec Std.U8) :
@@ -463,7 +463,7 @@ def serialize.encode_hash_set
   serialize.put_var_seq ArrayU832.Insts.Jam_blockSerializeComponent s1 out
 
 /-- [jam_block::serialize::encode_accumulated]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 189:4-192:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 191:4-194:5
     Visibility: public -/
 @[rust_loop]
 def serialize.encode_accumulated_loop
@@ -481,7 +481,7 @@ def serialize.encode_accumulated_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::encode_accumulated]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 187:0-193:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 189:0-195:1
     Visibility: public -/
 @[reducible]
 def serialize.encode_accumulated
@@ -490,8 +490,198 @@ def serialize.encode_accumulated
   := do
   serialize.encode_accumulated_loop x out 0#usize
 
+/-- [jam_block::serialize::encode_sorted_hashes]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 198:0-200:1
+    Visibility: public -/
+def serialize.encode_sorted_hashes
+  (s : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s1 ←
+    jam_collections.SortedSet.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey s
+  serialize.put_var_seq ArrayU832.Insts.Jam_blockSerializeComponent s1 out
+
+/-- [jam_block::serialize::encode_disputes]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 203:0-214:1
+    Visibility: public -/
+def serialize.encode_disputes
+  (good : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (bad : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (wonky : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (offenders : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← serialize.encode_sorted_hashes good out
+  let out2 ← serialize.encode_sorted_hashes bad out1
+  let out3 ← serialize.encode_sorted_hashes wonky out2
+  serialize.encode_sorted_hashes offenders out3
+
+/-- [jam_block::serialize::encode_recent_block]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 225:4-229:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_recent_block_loop
+  (out : alloc.vec.Vec Std.U8)
+  (p : Slice (jam_collections.Entry (Array Std.U8 32#usize) (Array Std.U8
+  32#usize))) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len p
+  if i < i1
+  then
+    let e ← Slice.index_usize p i
+    let out1 ← jam_codec.encode_hash e.key out
+    let out2 ← jam_codec.encode_hash e.value out1
+    let i2 ← i + 1#usize
+    serialize.encode_recent_block_loop out2 p i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_recent_block]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 217:0-230:1
+    Visibility: public -/
+def serialize.encode_recent_block
+  (b : jam_codec.RecentBlock) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← jam_codec.encode_hash b.header_hash out
+  let out2 ← jam_codec.encode_hash b.acc_root out1
+  let out3 ← jam_codec.encode_hash b.state_root out2
+  let i ← lift (UScalar.cast .U64 b.slot)
+  let out4 ← jam_codec.encode_fixed 4#usize i out3
+  let p ←
+    jam_collections.SortedMap.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey
+      b.reported
+  let i1 := Slice.len p
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let out5 ← jam_codec.encode_nat i2 out4
+  serialize.encode_recent_block_loop out5 p 0#usize
+
+/-- [jam_block::serialize::encode_recent_history]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 236:4-239:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_recent_history_loop
+  (h : Slice jam_codec.RecentBlock) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len h
+  if i < i1
+  then
+    let rb ← Slice.index_usize h i
+    let out1 ← serialize.encode_recent_block rb out
+    let i2 ← i + 1#usize
+    serialize.encode_recent_history_loop h out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_recent_history]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 233:0-240:1
+    Visibility: public -/
+def serialize.encode_recent_history
+  (h : Slice jam_codec.RecentBlock) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len h
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  serialize.encode_recent_history_loop h out1 0#usize
+
+/-- [jam_block::serialize::encode_val_record]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 243:0-250:1
+    Visibility: public -/
+def serialize.encode_val_record
+  (r : jam_statistics.ValidatorRecord) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← jam_codec.encode_nat r.blocks out
+  let out2 ← jam_codec.encode_nat r.tickets out1
+  let out3 ← jam_codec.encode_nat r.preimages out2
+  let out4 ← jam_codec.encode_nat r.preimages_size out3
+  let out5 ← jam_codec.encode_nat r.guarantees out4
+  jam_codec.encode_nat r.assurances out5
+
+/-- [jam_block::serialize::encode_val_records]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 256:4-259:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_val_records_loop
+  (rs : Slice jam_statistics.ValidatorRecord) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len rs
+  if i < i1
+  then
+    let vr ← Slice.index_usize rs i
+    let out1 ← serialize.encode_val_record vr out
+    let i2 ← i + 1#usize
+    serialize.encode_val_records_loop rs out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_val_records]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 253:0-260:1
+    Visibility: public -/
+def serialize.encode_val_records
+  (rs : Slice jam_statistics.ValidatorRecord) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len rs
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  serialize.encode_val_records_loop rs out1 0#usize
+
+/-- [jam_block::serialize::encode_core_record]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 263:0-272:1
+    Visibility: public -/
+def serialize.encode_core_record
+  (r : jam_statistics.CoreRecord) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← jam_codec.encode_nat r.da_load out
+  let out2 ← jam_codec.encode_nat r.popularity out1
+  let out3 ← jam_codec.encode_nat r.imports out2
+  let out4 ← jam_codec.encode_nat r.xt_count out3
+  let out5 ← jam_codec.encode_nat r.xt_size out4
+  let out6 ← jam_codec.encode_nat r.exports out5
+  let out7 ← jam_codec.encode_nat r.bundle_len out6
+  jam_codec.encode_nat r.gas_used out7
+
+/-- [jam_block::serialize::encode_core_records]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 277:4-280:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_core_records_loop
+  (rs : Slice jam_statistics.CoreRecord) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len rs
+  if i < i1
+  then
+    let cr ← Slice.index_usize rs i
+    let out1 ← serialize.encode_core_record cr out
+    let i2 ← i + 1#usize
+    serialize.encode_core_records_loop rs out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_core_records]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 275:0-281:1
+    Visibility: public -/
+@[reducible]
+def serialize.encode_core_records
+  (rs : Slice jam_statistics.CoreRecord) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  serialize.encode_core_records_loop rs out 0#usize
+
 /-- [jam_block::serialize::account_info]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 196:0-213:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 284:0-301:1
     Visibility: public -/
 def serialize.account_info
   (a : jam_account.ServiceAccount) : Result (alloc.vec.Vec Std.U8) := do

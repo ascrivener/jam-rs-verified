@@ -84,6 +84,7 @@ dependencies = [
  "jam-account",
  "jam-codec",
  "jam-collections",
+ "jam-statistics",
  "jam-trie",
 ]
 

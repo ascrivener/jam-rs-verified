@@ -56,6 +56,29 @@ theorem privileges_eq (s : State) : Serialize.privileges s =
       Codec.fixed 4 s.registrar ++
       Codec.varSeq (fun (k, g) => Codec.fixed 4 k ++ Codec.fixed 8 g) s.alwaysAcc.toList := rfl
 
+theorem valRecord_eq (r : ValidatorRecord) : Serialize.valRecord r =
+    Codec.nat r.blocks ++ Codec.nat r.tickets ++ Codec.nat r.preimages ++ Codec.nat r.preimagesSize ++
+      Codec.nat r.guarantees ++ Codec.nat r.assurances := by
+  simp [Serialize.valRecord, List.append_assoc]
+
+theorem coreRecord_eq (r : CoreRecord) : Serialize.coreRecord r =
+    Codec.nat r.daLoad ++ Codec.nat r.popularity ++ Codec.nat r.imports ++ Codec.nat r.xtCount ++
+      Codec.nat r.xtSize ++ Codec.nat r.exports ++ Codec.nat r.bundleLen ++ Codec.nat r.gasUsed := by
+  simp [Serialize.coreRecord, List.append_assoc]
+
+theorem recent_eq (r : Recent) : Serialize.recent r =
+    Codec.varSeq (fun (b : RecentBlock) => b.headerHash ++ b.accRoot ++ b.stateRoot ++ Codec.fixed 4 b.slot ++
+      Codec.varHashDict b.reported) r.history ++ MMR.encode r.belt := rfl
+
+theorem disputes_eq (d : DisputesState) : Serialize.disputes d =
+    Serialize.hashSet d.good ++ Serialize.hashSet d.bad ++ Serialize.hashSet d.wonky ++
+      Serialize.hashSet d.offenders := rfl
+
+theorem stats_eq (s : State) : Serialize.stats s =
+    Codec.varSeq Serialize.valRecord s.valStats ++ Codec.varSeq Serialize.valRecord s.valStatsLast ++
+      Codec.seq Serialize.coreRecord s.coreStats ++
+      Codec.varSeq (fun (k, r) => Codec.fixed 4 k ++ Serialize.serviceRecord r) s.serviceStats.toList := rfl
+
 theorem keys_eq (k : List ValidatorKey) : Serialize.keys k = Codec.varSeq id k := rfl
 theorem hashSet_eq (s : OctetSet) : Serialize.hashSet s = Codec.varSeq id s.toList := rfl
 theorem avail_eq (ρ : AvailAssignments) : Serialize.avail ρ =

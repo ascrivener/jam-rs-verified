@@ -9,4 +9,5 @@ publish = false
 jam-account = { path = "../jam-account" }
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
+jam-statistics = { path = "../jam-statistics" }
 jam-trie = { path = "../jam-trie" }

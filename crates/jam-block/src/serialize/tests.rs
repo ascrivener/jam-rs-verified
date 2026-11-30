@@ -49,3 +49,28 @@ fn privileges_layout() {
     assert_eq!(out[..20], [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0, 5, 0, 0, 0]);
     assert_eq!(out[20..], [1, 7, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0]);
 }
+
+#[test]
+fn recent_and_records_layout() {
+    let mut reported: SortedMap<Hash, Hash> = SortedMap::empty();
+    reported.insert([4; 32], [5; 32]);
+    let b = RecentBlock { header_hash: [1; 32], state_root: [3; 32], acc_root: [2; 32], slot: 9, reported };
+    let mut out = Vec::new();
+    encode_recent_history(&[b], &mut out);
+    assert_eq!(out.len(), 1 + 96 + 4 + 1 + 64);
+    assert_eq!((out[0], out[1], out[33], out[65], out[97], out[101], out[102], out[134]), (1, 1, 2, 3, 9, 1, 4, 5));
+    let r = ValidatorRecord { blocks: 1, tickets: 2, preimages: 3, preimages_size: 4, guarantees: 5, assurances: 6 };
+    let mut out = Vec::new();
+    encode_val_records(&[r], &mut out);
+    assert_eq!(out, vec![1, 1, 2, 3, 4, 5, 6]);
+    let c = CoreRecord { da_load: 1, popularity: 2, imports: 3, xt_count: 4, xt_size: 5, exports: 6, bundle_len: 7, gas_used: 200 };
+    let mut out = Vec::new();
+    encode_core_records(&[c], &mut out);
+    assert_eq!(out, vec![1, 2, 3, 4, 5, 6, 7, 0x80, 200]);
+    let mut s: SortedSet<Hash> = SortedSet::empty();
+    s.insert([7; 32]);
+    let e: SortedSet<Hash> = SortedSet::empty();
+    let mut out = Vec::new();
+    encode_disputes(&e, &s, &e, &e, &mut out);
+    assert_eq!((out.len(), out[0], out[1], out[2], out[34]), (36, 0, 1, 7, 0));
+}

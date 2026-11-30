@@ -6,6 +6,7 @@ public import Generated.JamAccount.Types
 public import Generated.JamShuffle.Types
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
+public import Generated.JamStatistics.Types
 public import Generated.JamBlock.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -47,13 +48,13 @@ structure ImportTrace where
   acc_root : Array Std.U8 32#usize
 
 /-- [jam_block::serialize::Key31]
-    Source: 'crates/jam-block/src/serialize.rs', lines 15:0-15:36
+    Source: 'crates/jam-block/src/serialize.rs', lines 17:0-17:36
     Visibility: public -/
 @[reducible]
 def serialize.Key31 := Array Std.U8 31#usize
 
 /-- Trait declaration: [jam_block::serialize::Component]
-    Source: 'crates/jam-block/src/serialize.rs', lines 85:0-87:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 87:0-89:1
     Visibility: public -/
 structure serialize.Component (Self : Type _) where
   put : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)

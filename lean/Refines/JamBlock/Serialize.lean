@@ -5,6 +5,7 @@ import Refines.JamCodec
 import Refines.JamAccount
 import Refines.JamCollections
 import Bridge.JamAssurances
+import Bridge.JamStatistics
 
 /-! # State serialization $T(\sigma)$ (`crates/jam-block/src/serialize.rs`): the components
 
@@ -547,5 +548,331 @@ theorem encode_privileges_spec (m : Std.U32) (a : Slice Std.U32) (d r : Std.U32)
   step with h6 as ⟨o6, h6p⟩
   rw [h6p, h5p, h4, h3, h2p, h1, hnv, e0, e1, e2]
   simp [hdz, List.append_assoc]
+
+/-! ## $C(3)$, $C(5)$, $C(13)$: recent history, disputes, statistics records -/
+
+theorem valRecord_vrec (r : jam_statistics.ValidatorRecord) : JAM.Serialize.valRecord (vrec r) =
+    JAM.Codec.nat r.blocks.val ++ JAM.Codec.nat r.tickets.val ++ JAM.Codec.nat r.preimages.val ++
+      JAM.Codec.nat r.preimages_size.val ++ JAM.Codec.nat r.guarantees.val ++ JAM.Codec.nat r.assurances.val := by
+  simp [valRecord_eq, vrec, List.append_assoc]
+
+theorem coreRecord_crec (r : jam_statistics.CoreRecord) : JAM.Serialize.coreRecord (crec r) =
+    JAM.Codec.nat r.da_load.val ++ JAM.Codec.nat r.popularity.val ++ JAM.Codec.nat r.imports.val ++
+      JAM.Codec.nat r.xt_count.val ++ JAM.Codec.nat r.xt_size.val ++ JAM.Codec.nat r.exports.val ++
+      JAM.Codec.nat r.bundle_len.val ++ JAM.Codec.nat r.gas_used.val := by
+  simp [coreRecord_eq, crec, List.append_assoc]
+
+/-- A validator record. -/
+@[step] theorem encode_val_record_spec (r : jam_statistics.ValidatorRecord) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Serialize.valRecord (vrec r)).length ≤ Usize.max) :
+    encode_val_record r out ⦃ out' => bytes out' = bytes out ++ JAM.Serialize.valRecord (vrec r) ⦄ := by
+  unfold encode_val_record
+  simp only [valRecord_vrec, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.length_append] at hlen ⊢
+  have h1 := Refines.JamCodec.encode_nat_spec_fit r.blocks out (by omega)
+  step with h1 as ⟨o1, p1⟩
+  have l1 := Refines.JamCodec.bytes_length_of p1
+  have h2 := Refines.JamCodec.encode_nat_spec_fit r.tickets o1 (by simp only [l1]; omega)
+  step with h2 as ⟨o2, p2⟩
+  have l2 := Refines.JamCodec.bytes_length_of p2
+  have h3 := Refines.JamCodec.encode_nat_spec_fit r.preimages o2 (by simp only [l2]; omega)
+  step with h3 as ⟨o3, p3⟩
+  have l3 := Refines.JamCodec.bytes_length_of p3
+  have h4 := Refines.JamCodec.encode_nat_spec_fit r.preimages_size o3 (by simp only [l3]; omega)
+  step with h4 as ⟨o4, p4⟩
+  have l4 := Refines.JamCodec.bytes_length_of p4
+  have h5 := Refines.JamCodec.encode_nat_spec_fit r.guarantees o4 (by simp only [l4]; omega)
+  step with h5 as ⟨o5, p5⟩
+  have l5 := Refines.JamCodec.bytes_length_of p5
+  have h6 := Refines.JamCodec.encode_nat_spec_fit r.assurances o5 (by simp only [l5]; omega)
+  step with h6 as ⟨o6, p6⟩
+  have l6 := Refines.JamCodec.bytes_length_of p6
+  rw [p6, p5, p4, p3, p2, p1]
+  simp [List.append_assoc]
+
+/-- A core record. -/
+@[step] theorem encode_core_record_spec (r : jam_statistics.CoreRecord) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Serialize.coreRecord (crec r)).length ≤ Usize.max) :
+    encode_core_record r out ⦃ out' => bytes out' = bytes out ++ JAM.Serialize.coreRecord (crec r) ⦄ := by
+  unfold encode_core_record
+  simp only [coreRecord_crec, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.length_append] at hlen ⊢
+  have h1 := Refines.JamCodec.encode_nat_spec_fit r.da_load out (by omega)
+  step with h1 as ⟨o1, p1⟩
+  have l1 := Refines.JamCodec.bytes_length_of p1
+  have h2 := Refines.JamCodec.encode_nat_spec_fit r.popularity o1 (by simp only [l1]; omega)
+  step with h2 as ⟨o2, p2⟩
+  have l2 := Refines.JamCodec.bytes_length_of p2
+  have h3 := Refines.JamCodec.encode_nat_spec_fit r.imports o2 (by simp only [l2]; omega)
+  step with h3 as ⟨o3, p3⟩
+  have l3 := Refines.JamCodec.bytes_length_of p3
+  have h4 := Refines.JamCodec.encode_nat_spec_fit r.xt_count o3 (by simp only [l3]; omega)
+  step with h4 as ⟨o4, p4⟩
+  have l4 := Refines.JamCodec.bytes_length_of p4
+  have h5 := Refines.JamCodec.encode_nat_spec_fit r.xt_size o4 (by simp only [l4]; omega)
+  step with h5 as ⟨o5, p5⟩
+  have l5 := Refines.JamCodec.bytes_length_of p5
+  have h6 := Refines.JamCodec.encode_nat_spec_fit r.exports o5 (by simp only [l5]; omega)
+  step with h6 as ⟨o6, p6⟩
+  have l6 := Refines.JamCodec.bytes_length_of p6
+  have h7 := Refines.JamCodec.encode_nat_spec_fit r.bundle_len o6 (by simp only [l6]; omega)
+  step with h7 as ⟨o7, p7⟩
+  have l7 := Refines.JamCodec.bytes_length_of p7
+  have h8 := Refines.JamCodec.encode_nat_spec_fit r.gas_used o7 (by simp only [l7]; omega)
+  step with h8 as ⟨o8, p8⟩
+  have l8 := Refines.JamCodec.bytes_length_of p8
+  rw [p8, p7, p6, p5, p4, p3, p2, p1]
+  simp [List.append_assoc]
+
+theorem val_records_loop_spec (rs : Slice jam_statistics.ValidatorRecord) (out : alloc.vec.Vec U8) (i : Usize)
+    (hlen : out.val.length + (JAM.Codec.seq (fun r => JAM.Serialize.valRecord (vrec r)) (rs.val.drop i.val)).length ≤ Usize.max) :
+    encode_val_records_loop rs out i ⦃ out' => bytes out' = bytes out ++ JAM.Codec.seq (fun r => JAM.Serialize.valRecord (vrec r)) (rs.val.drop i.val) ⦄ := by
+  unfold encode_val_records_loop
+  dsimp only
+  split
+  · have hi : i.val < rs.val.length := by scalar_tac
+    have hd : rs.val.drop i.val = rs.val[i.val] :: rs.val.drop (i.val + 1) := List.drop_eq_getElem_cons hi
+    rw [hd, seq_length_cons] at hlen
+    rw [hd, Spec.Codec.seq_cons]
+    step as ⟨v, hv⟩
+    simp only [← hv] at hlen ⊢
+    step with encode_val_record_spec v out (by omega) as ⟨out1, h1p⟩
+    have l1 := Refines.JamCodec.bytes_length_of h1p
+    step as ⟨i2, hi2⟩
+    have h2 := val_records_loop_spec rs out1 i2 (by rw [hi2]; omega)
+    step with h2 as ⟨out2, h2p⟩
+    rw [h2p, h1p, hi2, List.append_assoc]
+  · have : rs.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Codec.seq_nil]
+termination_by rs.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- $\updownarrow \pi_V$, $\updownarrow \pi_L$. -/
+theorem encode_val_records_spec (rs : Slice jam_statistics.ValidatorRecord) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.varSeq JAM.Serialize.valRecord (rs.val.map vrec)).length ≤ Usize.max) :
+    encode_val_records rs out ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.varSeq JAM.Serialize.valRecord (rs.val.map vrec) ⦄ := by
+  unfold encode_val_records
+  rw [Spec.Codec.varSeq_map_comp, Spec.Codec.varSeq_eq] at hlen ⊢
+  simp only [List.length_append] at hlen
+  step as ⟨i1, i1_post⟩
+  have hi1 : i1.val = rs.val.length := by
+    rw [i1_post, UScalar.cast_val_eq, Slice.len_val]
+    exact Nat.mod_eq_of_lt (by simpa [UScalarTy.numBits] using Refines.JamCodec.slice_len_lt rs)
+  have h1 := Refines.JamCodec.encode_nat_spec_fit i1 out (by rw [hi1]; omega)
+  step with h1 as ⟨out1, h1post⟩
+  rw [hi1] at h1post
+  have hl1 := Refines.JamCodec.bytes_length_of h1post
+  have h2 := val_records_loop_spec rs out1 0#usize (by simpa using (show _ ≤ _ by omega))
+  step with h2 as ⟨out2, h2post⟩
+  rw [h2post, h1post, List.append_assoc]
+  simp
+
+theorem core_records_loop_spec (rs : Slice jam_statistics.CoreRecord) (out : alloc.vec.Vec U8) (i : Usize)
+    (hlen : out.val.length + (JAM.Codec.seq (fun r => JAM.Serialize.coreRecord (crec r)) (rs.val.drop i.val)).length ≤ Usize.max) :
+    encode_core_records_loop rs out i ⦃ out' => bytes out' = bytes out ++ JAM.Codec.seq (fun r => JAM.Serialize.coreRecord (crec r)) (rs.val.drop i.val) ⦄ := by
+  unfold encode_core_records_loop
+  dsimp only
+  split
+  · have hi : i.val < rs.val.length := by scalar_tac
+    have hd : rs.val.drop i.val = rs.val[i.val] :: rs.val.drop (i.val + 1) := List.drop_eq_getElem_cons hi
+    rw [hd, seq_length_cons] at hlen
+    rw [hd, Spec.Codec.seq_cons]
+    step as ⟨v, hv⟩
+    simp only [← hv] at hlen ⊢
+    step with encode_core_record_spec v out (by omega) as ⟨out1, h1p⟩
+    have l1 := Refines.JamCodec.bytes_length_of h1p
+    step as ⟨i2, hi2⟩
+    have h2 := core_records_loop_spec rs out1 i2 (by rw [hi2]; omega)
+    step with h2 as ⟨out2, h2p⟩
+    rw [h2p, h1p, hi2, List.append_assoc]
+  · have : rs.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Codec.seq_nil]
+termination_by rs.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- $\pi_C$. -/
+theorem encode_core_records_spec (rs : Slice jam_statistics.CoreRecord) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.seq JAM.Serialize.coreRecord (rs.val.map crec)).length ≤ Usize.max) :
+    encode_core_records rs out ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.seq JAM.Serialize.coreRecord (rs.val.map crec) ⦄ := by
+  rw [seq_map_comp] at hlen ⊢
+  have := core_records_loop_spec rs out 0#usize (by simpa using hlen)
+  simpa [encode_core_records] using this
+
+/-- $\mathcal{E}(\updownarrow s)$ of a jam-collections set of hashes. -/
+@[step] theorem encode_sorted_hashes_spec (s : jam_collections.SortedSet (Std.Array U8 32#usize))
+    (hs : SetInv octets32 s) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Serialize.hashSet (sortedSet octets32 s)).length ≤ Usize.max) :
+    encode_sorted_hashes s out ⦃ out' => bytes out' = bytes out ++ JAM.Serialize.hashSet (sortedSet octets32 s) ⦄ := by
+  unfold encode_sorted_hashes
+  step with Refines.JamCollections.sortedSet_as_slice_spec _ octets32 s hs as ⟨sl, hsl⟩
+  have hh : sl.val.map hashList = sl.val.map octets32 := by simp [hashList, octets32]
+  rw [hashSet_eq, ← hsl, ← hh, Spec.Codec.varSeq_map] at hlen ⊢
+  exact put_var_seq_spec _ _ _ hash_comp sl out (fun _ _ => trivial) hlen
+
+/-- $C(5)$: $\psi$. -/
+theorem encode_disputes_spec (g b w o : jam_collections.SortedSet (Std.Array U8 32#usize))
+    (hg : SetInv octets32 g) (hb : SetInv octets32 b) (hw : SetInv octets32 w) (ho : SetInv octets32 o)
+    (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Serialize.disputes ⟨sortedSet octets32 g, sortedSet octets32 b,
+      sortedSet octets32 w, sortedSet octets32 o⟩).length ≤ Usize.max) :
+    encode_disputes g b w o out ⦃ out' => bytes out' = bytes out ++
+      JAM.Serialize.disputes ⟨sortedSet octets32 g, sortedSet octets32 b, sortedSet octets32 w,
+        sortedSet octets32 o⟩ ⦄ := by
+  unfold encode_disputes
+  rw [disputes_eq] at hlen ⊢
+  simp only [List.length_append] at hlen
+  step with encode_sorted_hashes_spec g hg out (by omega) as ⟨o1, p1⟩
+  have l1 := Refines.JamCodec.bytes_length_of p1
+  step with encode_sorted_hashes_spec b hb o1 (by omega) as ⟨o2, p2⟩
+  have l2 := Refines.JamCodec.bytes_length_of p2
+  step with encode_sorted_hashes_spec w hw o2 (by omega) as ⟨o3, p3⟩
+  have l3 := Refines.JamCodec.bytes_length_of p3
+  step with encode_sorted_hashes_spec o ho o3 (by omega) as ⟨o4, p4⟩
+  rw [p4, p3, p2, p1]
+  simp [List.append_assoc]
+
+/-- One entry of $\beta_H$'s encoding (jam-lean `Serialize.recent`'s element encoder). -/
+def recentEnc (b : JAM.RecentBlock) : List UInt8 :=
+  b.headerHash ++ b.accRoot ++ b.stateRoot ++ JAM.Codec.fixed 4 b.slot ++ JAM.Codec.varHashDict b.reported
+
+/-- A reported-package pair's encoding. -/
+def pairEnc (e : jam_collections.Entry (Std.Array U8 32#usize) (Std.Array U8 32#usize)) : List UInt8 :=
+  hashList e.key ++ hashList e.value
+
+theorem recent_block_loop_spec (out : alloc.vec.Vec U8)
+    (z : Slice (jam_collections.Entry (Std.Array U8 32#usize) (Std.Array U8 32#usize))) (j : Usize)
+    (hlen : out.val.length + (JAM.Codec.seq pairEnc (z.val.drop j.val)).length ≤ Usize.max) :
+    encode_recent_block_loop out z j ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.seq pairEnc (z.val.drop j.val) ⦄ := by
+  unfold encode_recent_block_loop
+  dsimp only
+  split
+  · have hi : j.val < z.val.length := by scalar_tac
+    have hd : z.val.drop j.val = z.val[j.val] :: z.val.drop (j.val + 1) := List.drop_eq_getElem_cons hi
+    rw [hd, seq_length_cons] at hlen
+    rw [hd, Spec.Codec.seq_cons]
+    step as ⟨e, he⟩
+    simp only [← he] at hlen ⊢
+    simp only [pairEnc, List.length_append, hashList, ablob_toList, List.length_map] at hlen
+    have k1 : e.key.val.length = 32 := by simp
+    have k2 : e.value.val.length = 32 := by simp
+    step with Refines.JamCodec.encode_hash_spec e.key out (by omega) as ⟨o1, h1⟩
+    have l1 := Refines.JamCodec.bytes_length_of h1
+    rw [Refines.JamCodec.blob_ablob_length] at l1
+    step with Refines.JamCodec.encode_hash_spec e.value o1 (by omega) as ⟨o2, h2⟩
+    have l2 := Refines.JamCodec.bytes_length_of h2
+    rw [Refines.JamCodec.blob_ablob_length] at l2
+    step as ⟨j1, hj1⟩
+    have h3 := recent_block_loop_spec o2 z j1 (by rw [hj1]; omega)
+    step with h3 as ⟨o3, h3p⟩
+    rw [h3p, h2, h1, hj1]
+    simp [pairEnc, Spec.Codec.blob_eq, hashList, List.append_assoc]
+  · have : z.val.drop j.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Codec.seq_nil]
+termination_by z.val.length - j.val
+decreasing_by scalar_decr_tac
+
+/-- One entry of $\beta_H$. -/
+@[step] theorem encode_recent_block_spec (b : jam_codec.RecentBlock) (hb : MapInv octets32 b.reported)
+    (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (recentEnc (recentBlock b)).length ≤ Usize.max) :
+    encode_recent_block b out ⦃ out' => bytes out' = bytes out ++ recentEnc (recentBlock b) ⦄ := by
+  unfold encode_recent_block
+  have hzl : (sortedMap octets32 octets32 b.reported).toList = b.reported.val.map (entry octets32 octets32) :=
+    sortedMap_toList _ _ _ hb
+  have hv : JAM.Codec.varHashDict (sortedMap octets32 octets32 b.reported) =
+      JAM.Codec.nat b.reported.val.length ++ JAM.Codec.seq pairEnc b.reported.val := by
+    rw [JAM.Codec.varHashDict, hzl, Spec.Codec.varSeq_map_comp, Spec.Codec.varSeq_eq]
+    congr 2
+    funext x
+    simp [pairEnc, entry, hashList, octets32]
+  have h32 : ∀ h : Std.Array U8 32#usize, (hashList h).length = 32 := fun h => by simp [hashList]
+  simp only [recentEnc, recentBlock, hv, List.length_append, Spec.Codec.length_fixed, h32] at hlen ⊢
+  step with Refines.JamCodec.encode_hash_spec b.header_hash out (by omega) as ⟨o1, h1⟩
+  have l1 := Refines.JamCodec.bytes_length_of h1
+  rw [Refines.JamCodec.blob_ablob_length] at l1
+  step with Refines.JamCodec.encode_hash_spec b.acc_root o1 (by omega) as ⟨o2, h2⟩
+  have l2 := Refines.JamCodec.bytes_length_of h2
+  rw [Refines.JamCodec.blob_ablob_length] at l2
+  step with Refines.JamCodec.encode_hash_spec b.state_root o2 (by omega) as ⟨o3, h3⟩
+  have l3 := Refines.JamCodec.bytes_length_of h3
+  rw [Refines.JamCodec.blob_ablob_length] at l3
+  step as ⟨c, hc⟩
+  have ec : c.val = b.slot.val := by rw [hc]; exact Refines.JamCodec.cast_u64_val _ (by decide)
+  step with Refines.JamCodec.encode_fixed_spec 4#usize c o3 (by simp; omega) as ⟨o4, h4⟩
+  have l4 := Refines.JamCodec.bytes_length_of h4
+  rw [Spec.Codec.length_fixed] at l4
+  have has : jam_collections.SortedMap.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey b.reported =
+      ok (alloc.vec.Vec.deref b.reported) := rfl
+  have hdz : (alloc.vec.Vec.deref b.reported).val = b.reported.val := by simp [alloc.vec.Vec.deref]
+  simp only [has, bind_ok]
+  step as ⟨n, hn⟩
+  have hnv : n.val = b.reported.val.length := by
+    have hlt : b.reported.val.length < 2 ^ 64 := by
+      have := Refines.JamCodec.slice_len_lt (alloc.vec.Vec.deref b.reported); rwa [hdz] at this
+    rw [hn, UScalar.cast_val_eq, Slice.len_val]
+    show (alloc.vec.Vec.deref b.reported).val.length % _ = _
+    rw [hdz]
+    exact Nat.mod_eq_of_lt (by simpa [UScalarTy.numBits] using hlt)
+  have h5 := Refines.JamCodec.encode_nat_spec_fit n o4 (by rw [hnv]; omega)
+  step with h5 as ⟨o5, h5p⟩
+  have l5 := Refines.JamCodec.bytes_length_of h5p
+  have h6 := recent_block_loop_spec o5 (alloc.vec.Vec.deref b.reported) 0#usize
+    (by have h0 : (0#usize).val = 0 := rfl; rw [h0, List.drop_zero, hdz]; rw [hnv] at l5; omega)
+  step with h6 as ⟨o6, h6p⟩
+  rw [h6p, h5p, h4, h3, h2, h1, hnv, ec]
+  simp [hdz, Spec.Codec.blob_eq, hashList, List.append_assoc]
+
+/-- The map invariant of a recent block's reported packages. -/
+def RecentOk (b : jam_codec.RecentBlock) : Prop := MapInv octets32 b.reported
+
+theorem recent_history_loop_spec (h : Slice jam_codec.RecentBlock) (hP : ∀ x ∈ h.val, RecentOk x)
+    (out : alloc.vec.Vec U8) (i : Usize)
+    (hlen : out.val.length + (JAM.Codec.seq (fun b => recentEnc (recentBlock b)) (h.val.drop i.val)).length ≤
+      Usize.max) :
+    encode_recent_history_loop h out i ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.seq (fun b => recentEnc (recentBlock b)) (h.val.drop i.val) ⦄ := by
+  unfold encode_recent_history_loop
+  dsimp only
+  split
+  · have hi : i.val < h.val.length := by scalar_tac
+    have hd : h.val.drop i.val = h.val[i.val] :: h.val.drop (i.val + 1) := List.drop_eq_getElem_cons hi
+    rw [hd, seq_length_cons] at hlen
+    rw [hd, Spec.Codec.seq_cons]
+    step as ⟨v, hv⟩
+    simp only [← hv] at hlen ⊢
+    have hpx : RecentOk v := by rw [hv]; exact hP _ (List.getElem_mem _)
+    step with encode_recent_block_spec v hpx out (by omega) as ⟨out1, h1p⟩
+    have l1 := Refines.JamCodec.bytes_length_of h1p
+    step as ⟨i2, hi2⟩
+    have h2 := recent_history_loop_spec h hP out1 i2 (by rw [hi2]; omega)
+    step with h2 as ⟨out2, h2p⟩
+    rw [h2p, h1p, hi2, List.append_assoc]
+  · have : h.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, Spec.Codec.seq_nil]
+termination_by h.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- $C(3)$'s first part, $\updownarrow \beta_H$. -/
+theorem encode_recent_history_spec (h : Slice jam_codec.RecentBlock) (hP : ∀ x ∈ h.val, RecentOk x)
+    (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + (JAM.Codec.varSeq recentEnc (h.val.map recentBlock)).length ≤ Usize.max) :
+    encode_recent_history h out ⦃ out' =>
+      bytes out' = bytes out ++ JAM.Codec.varSeq recentEnc (h.val.map recentBlock) ⦄ := by
+  unfold encode_recent_history
+  rw [Spec.Codec.varSeq_map_comp, Spec.Codec.varSeq_eq] at hlen ⊢
+  simp only [List.length_append] at hlen
+  step as ⟨i1, i1_post⟩
+  have hi1 : i1.val = h.val.length := by
+    rw [i1_post, UScalar.cast_val_eq, Slice.len_val]
+    exact Nat.mod_eq_of_lt (by simpa [UScalarTy.numBits] using Refines.JamCodec.slice_len_lt h)
+  have h1 := Refines.JamCodec.encode_nat_spec_fit i1 out (by rw [hi1]; omega)
+  step with h1 as ⟨out1, h1post⟩
+  rw [hi1] at h1post
+  have hl1 := Refines.JamCodec.bytes_length_of h1post
+  have h2 := recent_history_loop_spec h hP out1 0#usize (by simpa using (show _ ≤ _ by omega))
+  step with h2 as ⟨out2, h2post⟩
+  rw [h2post, h1post, List.append_assoc]
+  simp
 
 end Refines.JamBlock.Serialize

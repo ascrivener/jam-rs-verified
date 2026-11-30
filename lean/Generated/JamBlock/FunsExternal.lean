@@ -4,4 +4,5 @@ module
 public import Generated.JamAccount.Funs
 public import Generated.JamCodec.Funs
 public import Generated.JamCollections.Funs
+public import Generated.JamStatistics.Funs
 public import Generated.JamTrie.Funs
