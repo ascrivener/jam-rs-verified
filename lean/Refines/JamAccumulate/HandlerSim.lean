@@ -260,4 +260,10 @@ theorem acc_handler_step {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefi
     rw [hctx]
     exact HInv_mono hI (Nat.le_trans hg' hgas)
 
+/-- The handler at the model hasher and the page memory (a witness: `hH` and `MemOK` are met). -/
+theorem acc_handler_model (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
+    HostRefinesWithInv (handler.AccHandler.Insts.Jam_pvmPsi_hHost Refines.JamAccount.modelHasher
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem) memRel (HInv env) (accHandlerFn env) :=
+  acc_handler_refines _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK env h64
+
 end Refines.JamAccumulate
