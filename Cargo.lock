@@ -134,6 +134,7 @@ name = "jam-block"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-hash",
 ]
 
 [[package]]
@@ -150,6 +151,9 @@ version = "0.0.0"
 [[package]]
 name = "jam-crypto-field"
 version = "0.0.0"
+dependencies = [
+ "jam-hash",
+]
 
 [[package]]
 name = "jam-difftest"
@@ -161,6 +165,7 @@ dependencies = [
  "jam-assurances",
  "jam-authorization",
  "jam-bandersnatch",
+ "jam-block",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
@@ -245,6 +250,8 @@ name = "jam-statistics"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-collections",
+ "jam-work",
 ]
 
 [[package]]
