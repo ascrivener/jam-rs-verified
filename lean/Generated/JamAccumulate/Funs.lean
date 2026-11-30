@@ -1001,6 +1001,157 @@ def invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory : invoke.Invoke
     jam_pvmpsi_hHostPMemoryInst
 }
 
+/-- [jam_accumulate::outer::has]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 11:4-18:1
+    Visibility: public -/
+@[rust_loop]
+def outer.has_loop
+  (s : Slice Std.U32) (x : Std.U32) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let i2 ← Slice.index_usize s i
+    if i2 = x
+    then ok true
+    else let i3 ← i + 1#usize
+         outer.has_loop s x i3
+  else ok false
+partial_fixpoint
+
+/-- [jam_accumulate::outer::has]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 9:0-18:1
+    Visibility: public -/
+@[reducible]
+def outer.has (s : Slice Std.U32) (x : Std.U32) : Result Bool := do
+  outer.has_loop s x 0#usize
+
+/-- [jam_accumulate::outer::supervises_one]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 23:4-30:1
+    Visibility: public -/
+@[rust_loop]
+def outer.supervises_one_loop
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (i : Slice Std.U32) (dest : Std.U32) (k : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len i
+  if k < i1
+  then
+    let i2 ← Slice.index_usize i k
+    if i2 != dest
+    then
+      let i3 ← jam_account.effective_supervisor d i2
+      if i3 = dest
+      then ok true
+      else let k1 ← k + 1#usize
+           outer.supervises_one_loop d i dest k1
+    else let k1 ← k + 1#usize
+         outer.supervises_one_loop d i dest k1
+  else ok false
+partial_fixpoint
+
+/-- [jam_accumulate::outer::supervises_one]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 21:0-30:1
+    Visibility: public -/
+@[reducible]
+def outer.supervises_one
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (i : Slice Std.U32) (dest : Std.U32) :
+  Result Bool
+  := do
+  outer.supervises_one_loop d i dest 0#usize
+
+/-- [jam_accumulate::outer::waits]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 35:0-39:1
+    Visibility: public -/
+def outer.waits
+  (s : Slice Std.U32)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (i : Slice Std.U32) (dest : Std.U32) :
+  Result Bool
+  := do
+  let e ← jam_account.effective_supervisor d dest
+  let b ←
+    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d dest
+  let a ←
+    if b
+    then
+      do
+      let b1 ← outer.has s e
+      if b1
+      then ok (e != dest)
+      else let b2 ← outer.has i e
+           if b2
+           then ok (e != dest)
+           else ok false
+    else ok false
+  if a
+  then ok true
+  else outer.supervises_one d i dest
+
+/-- [jam_accumulate::outer::partition_xfers]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 54:4-66:5
+    Visibility: public -/
+@[rust_loop]
+def outer.partition_xfers_loop
+  (s : Slice Std.U32)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (t : Slice jam_work.DeferredTransfer)
+  (bang : alloc.vec.Vec jam_work.DeferredTransfer)
+  (wait : alloc.vec.Vec jam_work.DeferredTransfer) (i : alloc.vec.Vec Std.U32)
+  (k : Std.Usize) :
+  Result ((alloc.vec.Vec jam_work.DeferredTransfer) × (alloc.vec.Vec
+    jam_work.DeferredTransfer))
+  := do
+  let i1 := Slice.len t
+  if k < i1
+  then
+    let dt ← Slice.index_usize t k
+    let s1 := alloc.vec.Vec.deref i
+    let q ← outer.waits s d s1 dt.dest
+    let i2 ←
+      if q
+      then ok i
+      else
+        do
+        let b ←
+          jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d
+            dt.dest
+        if b
+        then alloc.vec.Vec.push i dt.dest
+        else ok i
+    let (bang1, wait1) ←
+      if q
+      then
+        do
+        let dt1 ← jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt
+        let wait2 ← alloc.vec.Vec.push wait dt1
+        ok (bang, wait2)
+      else
+        do
+        let dt1 ← jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt
+        let bang2 ← alloc.vec.Vec.push bang dt1
+        ok (bang2, wait)
+    let k1 ← k + 1#usize
+    outer.partition_xfers_loop s d t bang1 wait1 i2 k1
+  else ok (bang, wait)
+partial_fixpoint
+
+/-- [jam_accumulate::outer::partition_xfers]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 45:0-68:1
+    Visibility: public -/
+@[reducible]
+def outer.partition_xfers
+  (s : Slice Std.U32)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (t : Slice jam_work.DeferredTransfer) :
+  Result ((alloc.vec.Vec jam_work.DeferredTransfer) × (alloc.vec.Vec
+    jam_work.DeferredTransfer))
+  := do
+  outer.partition_xfers_loop s d t (alloc.vec.Vec.new
+    jam_work.DeferredTransfer) (alloc.vec.Vec.new jam_work.DeferredTransfer)
+    (alloc.vec.Vec.new Std.U32) 0#usize
+
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1
     Visibility: public -/

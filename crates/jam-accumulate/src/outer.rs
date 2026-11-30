@@ -1,0 +1,68 @@
+//! The outer accumulation of GP v0.8.1 §12.2 as jam-lean's `JAM/Accumulation.lean` defines it:
+//! the transfer partition $T$ (`partition_xfers`) so far; $\Delta_1$, $\Delta_*$, $\Delta_+$ and the
+//! accumulation STF come next. Proved equal to jam-lean in `lean/Refines/JamAccumulate/Outer.lean`.
+
+use jam_account::{effective_supervisor, Accounts};
+use jam_work::DeferredTransfer;
+
+/// $x \in s$ for a slice of service ids.
+pub fn has(s: &[u32], x: u32) -> bool {
+    let mut i: usize = 0;
+    while i < s.len() {
+        if s[i] == x {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether some service in `i` other than `dest` has `dest` as its effective supervisor.
+pub fn supervises_one(d: &Accounts, i: &[u32], dest: u32) -> bool {
+    let mut k: usize = 0;
+    while k < i.len() {
+        if i[k] != dest && effective_supervisor(d, i[k]) == dest {
+            return true;
+        }
+        k += 1;
+    }
+    false
+}
+
+/// Whether transfer `t` waits for a later round (jam-lean `partitionXfers`'s `q`): its destination's
+/// effective supervisor is accumulated (in `s`) or already receives a transfer (in `i`) and differs
+/// from it, or it is itself the effective supervisor of another service in `i`.
+pub fn waits(s: &[u32], d: &Accounts, i: &[u32], dest: u32) -> bool {
+    let e = effective_supervisor(d, dest);
+    let a = d.contains(&dest) && (has(s, e) || has(i, e)) && e != dest;
+    a || supervises_one(d, i, dest)
+}
+
+/// $T(\mathbf{t}, \mathbf{s}, \mathbf{d})$ (GP v0.8.1 eq. `accseq`): the transfers accumulated in this
+/// round ($\mathbf{t}^!$) and those deferred ($\mathbf{t}^Q$), each in their original order.
+///
+/// Refines `JAM.partitionXfers s d t []`.
+pub fn partition_xfers(
+    s: &[u32],
+    d: &Accounts,
+    t: &[DeferredTransfer],
+) -> (Vec<DeferredTransfer>, Vec<DeferredTransfer>) {
+    let mut bang: Vec<DeferredTransfer> = Vec::new();
+    let mut wait: Vec<DeferredTransfer> = Vec::new();
+    let mut i: Vec<u32> = Vec::new();
+    let mut k: usize = 0;
+    while k < t.len() {
+        let dest = t[k].dest;
+        let q = waits(s, d, &i, dest);
+        if !q && d.contains(&dest) {
+            i.push(dest);
+        }
+        if q {
+            wait.push(t[k].clone());
+        } else {
+            bang.push(t[k].clone());
+        }
+        k += 1;
+    }
+    (bang, wait)
+}
