@@ -88,14 +88,14 @@ theorem limits_digcount (hL : Limits P A slot R) : digcount (accPrep P A slot R)
 
 /-- **`AccSeqOK` from block limits**, leaving only `AllRes` (the per-round conditions block limits do
     not bound). -/
-theorem accSeqOK_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK P A.entropy slot) (hL : Limits P A slot R)
+theorem accSeqOK_of (h64 : 2 ^ 32 < Usize.max) (hL : Limits P A slot R)
     (hres : AllRes P A.entropy slot (accPrep P A slot R).2.2 (accPrep P A slot R).2.1 []
       (accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc) :
     AccSeqOK P A slot R := by
   have hg := hL.gas
   simp only [AccGasBound] at hg
   have hf := alwaysAcc_le_g P A slot R
-  refine seqOK_of P A.entropy slot h64 hP ((accPrep P A slot R).2.1 / 575) (by omega) _ _ _ _ _ _
+  refine seqOK_of P A.entropy slot h64 ((accPrep P A slot R).2.1 / 575) (by omega) _ _ _ _ _ _
     (by exact_mod_cast hg) ?_ ?_ ?_ (limits_digcount P A slot R hL) ?_ hL.free hres
   · simp only [tgas, List.map_nil, List.sum_nil, Nat.zero_add]; exact_mod_cast hf
   · simp
@@ -105,7 +105,7 @@ theorem accSeqOK_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK P A.entropy slot)
   · intro w hw; exact hL.digestGas w (mem_rStar P A slot R hw)
 
 /-- **`AccRunCap` from block limits.** -/
-theorem accRunCap_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK P A.entropy slot) (hL : Limits P A slot R) :
+theorem accRunCap_of (h64 : 2 ^ 32 < Usize.max) (hL : Limits P A slot R) :
     AccRunCap P A slot R := by
   have hU := usize_max_eq h64
   have hg := hL.gas
@@ -114,7 +114,7 @@ theorem accRunCap_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK P A.entropy slot
   have hdc := limits_digcount P A slot R hL
   intro res hres
   obtain ⟨h1, h2⟩ := accSeq_out_len P A.entropy slot _ _ _ _ _ _ res hres
-  obtain ⟨c, hc1, hc2, -⟩ := accSeq_gas P A.entropy slot (roundGasOK_of P A.entropy slot hP) _ _ _ _ _ _ res
+  obtain ⟨c, hc1, hc2, -⟩ := accSeq_gas P A.entropy slot (roundGasOK_of P A.entropy slot (Spec.AccGas.psiAGasOK_holds _ _ _)) _ _ _ _ _ _ res
     hres (by simp only [tgas, List.map_nil, List.sum_nil, Nat.zero_add]; exact_mod_cast hf)
   have htake : (((accPrep P A slot R).1.take res.1).map (·.digests.length)).sum ≤ digcount (accPrep P A slot R).1 := by
     rw [← digcount_eq_sum]
@@ -159,8 +159,7 @@ theorem digestGas_bridged (pre : accumulation.AccState) (reports : Slice jam_cod
 
 /-- **`accumulate_spec` under block limits.** `accumulate_spec_gas` with `hseq`, the `AccRunCap` half
     of `hcap` and `hN` discharged: the Rust `accumulate` returns jam-lean's `accumulate` when, besides
-    `accumulate_spec`'s state hypotheses (`hpre`, `hrep`, `hfit`, `PrepCap`) and the handler facts
-    (`hP`), the block's gas is below $2^{32}$ (`hg`), ω and the reports meet their slot and core
+    `accumulate_spec`'s state hypotheses (`hpre`, `hrep`, `hfit`, `PrepCap`), the block's gas is below $2^{32}$ (`hg`), ω and the reports meet their slot and core
     bounds (`hA`, `hR`), $I \cdot C \cdot (E+1) < 2^{32}$ with $I > 0$ (`hpar`), χ_Z has
     fewer than $2^{32}$ entries (`hfree`), and every round meets `RoundRes` (`hres`: the conditions
     block limits do not bound). -/
@@ -174,7 +173,6 @@ theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
     (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport))
     (hprep : PrepCap pre reports)
-    (hP : Spec.AccGas.PsiAGasOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre).entropy slot.val)
     (hg : AccGasBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport))
     (hA : Spec.AccTop.ReadyBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre))
@@ -201,7 +199,7 @@ theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
   have hL : Limits _ _ _ _ := ⟨hg, hA, hR, ⟨hpar.1, Nat.lt_of_le_of_lt
     (by rw [Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ hpar.2) hpar.1⟩, digestGas_bridged pre reports, hfree⟩
   accumulate_spec_gas invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit
-    (accSeqOK_of _ _ _ _ h64 hP hL hres) ⟨hprep, accRunCap_of _ _ _ _ h64 hP hL⟩
-    (accDigestsFit_of _ _ _ hA hR hpar.1) hP hg
+    (accSeqOK_of _ _ _ _ h64 hL hres) ⟨hprep, accRunCap_of _ _ _ _ h64 hL⟩
+    (accDigestsFit_of _ _ _ hA hR hpar.1) hg
 
 end Refines.JamAccumulate.StfCap

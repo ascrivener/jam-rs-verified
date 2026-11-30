@@ -2026,7 +2026,8 @@ theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI 
     (accStatsFit_of _ _ _ _ hN hTG)
 
 /-- **`accumulate_spec` with `AccStatsFit` discharged** from the digest bound `AccDigestsFit`, the
-    handler facts `PsiAGasOK` and the per-block state assumption `AccGasBound`. -/
+    handler facts (`Spec.AccGas.psiAGasOK_holds`, proved) and the per-block state assumption
+    `AccGasBound`. -/
 theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
@@ -2041,7 +2042,6 @@ theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
     (hcap : PrepCap pre reports ∧ AccRunCap (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport))
     (hN : AccDigestsFit (Bridge.Acc.accStateOf pre) (reports.val.map workReport))
-    (hP : Spec.AccGas.PsiAGasOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre).entropy slot.val)
     (hg : AccGasBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport)) :
     stf.accumulate invI memI inst inv params pre slot reports ⦃ x =>
@@ -2052,6 +2052,6 @@ theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
       | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
   accumulate_spec_digests invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit hseq hcap
-    hN (accStatsFitTG_of _ _ _ _ hP hg)
+    hN (accStatsFitTG_of _ _ _ _ (Spec.AccGas.psiAGasOK_holds _ _ _) hg)
 
 end Refines.JamAccumulate.Stf

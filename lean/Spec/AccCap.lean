@@ -97,6 +97,32 @@ theorem ss_xfers_le (hP : PsiAGasOK params entropy slot) (e : PartialState) (t :
   rw [xferCost_eq] at hc
   omega
 
+/-- Each service's outcome provides at most as many preimages as the gas it used
+    (`Spec.Acc.psiA_provisions_le`: each `provide` charges at least one unit). -/
+theorem accOf_prov (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport)
+    (f : Std.ExtTreeMap Nat Nat) (s : Nat) :
+    (accOf params entropy slot e t r f s).provisions.size ≤ (accOf params entropy slot e t r f s).gasUsed := by
+  have hp : ∀ e s g inputs, (psiA params entropy e slot s g inputs).provisions.size ≤
+      (psiA params entropy e slot s g inputs).gasUsed :=
+    fun e s g inputs => Spec.Acc.psiA_provisions_le params entropy e slot s g inputs
+  have ho : (oOf params entropy slot e t r f s).provisions.size ≤ (oOf params entropy slot e t r f s).gasUsed := by
+    rw [oOf_eq]
+    split
+    · exact hp _ _ _ _
+    · simp [noOut]
+  simp only [accOf, discardIfBoth]
+  split
+  · simpa using ho
+  · exact ho
+
+/-- **The round's provisions**: their number is at most the gas the round hands out. -/
+theorem ss_prov_le (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport)
+    (f : Std.ExtTreeMap Nat Nat) :
+    ((ssOf t r f).map fun s => (accOf params entropy slot e t r f s).provisions.size).sum ≤
+      f.values.sum + tgas t + dgas r :=
+  Nat.le_trans (sum_map_le _ _ (gOf t r f) fun s _ => Nat.le_trans (accOf_prov params entropy slot e t r f s)
+    (accOf_gas params entropy slot (psiAGasOK_holds params entropy slot) e t r f s).1) (ss_gOf_le t r f)
+
 /-- **The outputs of $\Delta_+$**: its yields and its gas uses each number at most the reports'
     digests, plus the free-gas services, plus the transfers it processes. -/
 theorem accSeq_out_len :

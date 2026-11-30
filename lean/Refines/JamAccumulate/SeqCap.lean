@@ -6,7 +6,8 @@ import Spec.AccCap
 `acc_seq_spec`'s hypothesis `SeqOK` collects, round by round, the conditions under which the Rust run's
 arithmetic and vectors fit. Most are bounded by the block: the gas $g < 2^{32}$ (`AccGasBound`), the
 reports and their digests (fewer than $2^{32}$), every digest's gas limit a `u64`, and the transfers,
-which each cost at least 575 of the gas (`Spec.AccCap.ss_xfers_le`). `seqOK_of` proves those parts
+which each cost at least 575 of the gas (`Spec.AccCap.ss_xfers_le`), and the provisions, each charged
+gas (`Spec.AccCap.ss_prov_le`). `seqOK_of` proves those parts
 on a 64-bit target, leaving only `RoundRes`: the conditions that block limits do not bound. -/
 
 open Aeneas.Std
@@ -28,13 +29,13 @@ variable (params : Params) (entropy : List UInt8) (slot : Nat)
 
 /-- **`RoundRes`**: the parts of `RoundOK` on a round $\Delta_*(E, \mathbf{t}, \mathbf{r}, \mathbf{f})$ that
     block limits do not bound: (2) each needed service's inputs encoding fits (`OneOKJ`); (3)
-    `EntriesFit E` (the `AcctCap` row); (5) the provisions number below `usize::MAX`; (6) the merged
-    accounts' dictionaries have room for the provisions (the preimage count, option B). -/
+    `EntriesFit E` (the `AcctCap` row); (6) the merged accounts' dictionaries have room for the
+    provisions (the preimage count, option B). `RoundOK`'s (5), the provisions number, is bounded by the
+    round's gas (`Spec.AccCap.ss_prov_le`) and proved in `seqOK_of`. -/
 def RoundRes (E : PartialState) (T : List DeferredTransfer) (Rr : List WorkReport) (F : Std.ExtTreeMap Nat Nat) :
     Prop :=
   (∀ s ∈ neededOf E (ssOf T Rr F), OneOKJ T Rr s) ∧
   EntriesFit E ∧
-  ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).provisions.size).sum < Usize.max ∧
   ∀ n, collectNew E.accounts ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).state.accounts) = .ok n →
     ∀ k a, (mergedOf params entropy slot E T Rr F n).get? k = some a →
       a.entries.size < Usize.max ∧ a.preimages.size + (provsOf params entropy slot E T Rr F).size < Usize.max
@@ -74,7 +75,7 @@ theorem dgas_le (r : List WorkReport) (h : ∀ w ∈ r, ∀ d ∈ w.digests, d.g
     that covers the pending transfers and the free gas, with $|\mathbf{t}| + \lfloor g/575 \rfloor \le K
     < 2^{32}$, fewer than $2^{32}$ reports and digests, every digest's gas limit a `u64` and fewer than
     $2^{32}$ free-gas services: every `SeqOK` conjunct except `RoundRes` holds. -/
-theorem seqOK_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK params entropy slot) (K : Nat) (hK : K < 2 ^ 32) :
+theorem seqOK_of (h64 : 2 ^ 32 < Usize.max) (K : Nat) (hK : K < 2 ^ 32) :
     ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport) (e : PartialState)
       (f : Std.ExtTreeMap Nat Nat),
       g < 2 ^ 32 → ((tgas t + f.values.sum : Nat) : Int) ≤ g → t.length + g.toNat / 575 ≤ K →
@@ -83,6 +84,7 @@ theorem seqOK_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK params entropy slot)
       AllRes params entropy slot fuel g t r e f →
       SeqOK params entropy slot fuel g t r e f := by
   have hU := usize_max_eq h64
+  have hP := Spec.AccGas.psiAGasOK_holds params entropy slot
   have hR := roundGasOK_of params entropy slot hP
   intro fuel
   induction fuel with
@@ -114,13 +116,15 @@ theorem seqOK_of (h64 : 2 ^ 32 < Usize.max) (hP : PsiAGasOK params entropy slot)
       obtain ⟨i, tB, tQ, n⟩ := q
       obtain ⟨hfit, hpg, hpl⟩ := roundSplit_gas g t r e f i tB tQ n hrs hinv
       simp only [] at hres ⊢
-      rcases hres with hn | ⟨⟨h2, h3, h5, h6⟩, hrest⟩
+      rcases hres with hn | ⟨⟨h2, h3, h6⟩, hrest⟩
       · exact Or.inl hn
       right
       have hdci := digcount_take_drop r i
       have hX := ss_xfers_le params entropy slot hP e tB (r.take i) f
-      refine ⟨⟨?_, h2, h3, ?_, h5, h6⟩, ?_⟩
+      have hPv := ss_prov_le params entropy slot e tB (r.take i) f
+      refine ⟨⟨?_, h2, h3, ?_, ?_, h6⟩, ?_⟩
       · rw [← digcount_eq_sum, hU]; omega
+      · rw [hU]; omega
       · rw [hU]; omega
       · cases hpar : accPar params entropy slot e tB (r.take i) f with
         | error err => trivial
