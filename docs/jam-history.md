@@ -4,6 +4,7 @@
 |---|---|---|
 | `mmr_append` | `JAM.MMR.append keccak256` ($\mathcal{A}$, eq. `mmrappend`) | `mmr_append_spec` (witness `mmr_append_model`) |
 | `super_peak` | `JAM.MMR.superPeak` ($\mathcal{M}_R$) | `super_peak_spec` (witness `super_peak_model`) |
+| `encode_mmr` | `JAM.MMR.encode` ($\mathcal{E}_M$, eq. E.9; used by $T(\sigma)$'s $C(3)$) | `encode_mmr_spec` |
 | `merkle_node` | `JAM.Merkle.node keccak256` ($N$, eq. `merklenode`) | `merkle_node_spec` |
 | `merkle_root` | `JAM.Merkle.root keccak256` ($\mathcal{M}_B$, eq. `simplemerkleroot`) | `merkle_root_spec` (witness `merkle_root_model`) |
 | `acc_output_item`, `acc_out_root` | $\mathcal{E}_4(s) \frown h$; `JAM.accOutRoot` (eq. `accoutbeltdef`) | `acc_output_item_spec`, `acc_out_root_spec` (witness `acc_out_root_model`) |
@@ -58,6 +59,6 @@ capacity bound is discharged inside the proof.
 
 **Tests.**
 - The unit tests compare against recursive transcriptions of the paper, using a toy hash.
-- The differential test (`hist_append`, `hist_super`, `hist_root`, `hist_acc`) uses the same toy hash
+- The differential test (`hist_append`, `hist_super`, `hist_root`, `hist_acc`, `hist_mmr_enc`) uses the same toy hash
   on both sides; Keccak is a parameter.
 - The transition has no rejection paths.

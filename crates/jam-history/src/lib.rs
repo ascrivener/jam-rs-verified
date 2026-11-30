@@ -10,7 +10,7 @@
 
 #![forbid(unsafe_code)]
 
-use jam_codec::{Hash, RecentBlock};
+use jam_codec::{encode_hash, encode_nat, Hash, RecentBlock};
 use jam_collections::SortedMap;
 
 pub use jam_hash::Keccak256;
@@ -54,6 +54,25 @@ pub fn mmr_append<K: Keccak256>(mut r: Mmr, l: Hash) -> Mmr {
     }
     r.push(Some(carry));
     r
+}
+
+/// $\mathcal{E}_M(b)$ (GP eq. E.9): the belt as a length-prefixed sequence of optional hashes, each
+/// $0$ for none or $1 \frown h$. Appends to `out`.
+///
+/// Refines `JAM.MMR.encode`.
+pub fn encode_mmr(b: &[Option<Hash>], out: &mut Vec<u8>) {
+    encode_nat(b.len() as u64, out);
+    let mut i = 0;
+    while i < b.len() {
+        match &b[i] {
+            None => out.push(0),
+            Some(h) => {
+                out.push(1);
+                encode_hash(h, out);
+            }
+        }
+        i += 1;
+    }
 }
 
 /// The peak's hash (the zero hash for an absent peak, which `mmr_append` never reads).

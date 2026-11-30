@@ -25,21 +25,21 @@ set_option maxRecDepth 2048
 namespace jam_history
 
 /-- [jam_history::AccOutput]
-    Source: 'crates/jam-history/src/lib.rs', lines 182:0-185:1
+    Source: 'crates/jam-history/src/lib.rs', lines 201:0-204:1
     Visibility: public -/
 structure AccOutput where
   service : Std.U32
   hash : Array Std.U8 32#usize
 
 /-- [jam_history::Reported]
-    Source: 'crates/jam-history/src/lib.rs', lines 227:0-230:1
+    Source: 'crates/jam-history/src/lib.rs', lines 246:0-249:1
     Visibility: public -/
 structure Reported where
   package : Array Std.U8 32#usize
   segment_root : Array Std.U8 32#usize
 
 /-- [jam_history::HistoryInput]
-    Source: 'crates/jam-history/src/lib.rs', lines 233:0-244:1
+    Source: 'crates/jam-history/src/lib.rs', lines 252:0-263:1
     Visibility: public -/
 structure HistoryInput where
   header_hash : Array Std.U8 32#usize

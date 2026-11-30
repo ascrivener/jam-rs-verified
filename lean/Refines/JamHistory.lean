@@ -2,6 +2,7 @@ import Generated.JamHistory.Funs
 import Spec.JamHistory
 import Bridge.JamHistory
 import Refines.JamCollections
+import Refines.JamCodec
 
 /-! # The Rust recent history refines jam-lean's (GP v0.8.1 §7, Appendix E)
 
@@ -750,6 +751,59 @@ theorem recent_history_of_spec {K : Type} (params : JAM.Params) (inst : jam_hash
     rcases this with hx | rfl
     · exact hall x hx
     · exact hinv
+
+/-! ## The belt's encoding $\mathcal{E}_M$ -/
+
+theorem encode_mmr_loop_spec (b : Slice (Option (Std.Array U8 32#usize))) (out : alloc.vec.Vec U8)
+    (i : Usize) (hi : i.val ≤ b.val.length)
+    (hlen : out.val.length + 33 * (b.val.length - i.val) ≤ Usize.max) :
+    encode_mmr_loop b out i ⦃ out' => bytes out' =
+      bytes out ++ (((b.val.drop i.val).map (Option.map hashList)).map (JAM.Codec.opt id)).flatten ⦄ := by
+  unfold encode_mmr_loop
+  dsimp only
+  split
+  · rename_i hlt
+    step as ⟨o, ho⟩
+    have hd : b.val.drop i.val = o :: b.val.drop (i.val + 1) := by
+      rw [List.drop_eq_getElem_cons (by scalar_tac), ho]
+    rw [hd]
+    cases o with
+    | none =>
+      step as ⟨out1, hout1⟩
+      step as ⟨i2, hi2⟩
+      step with encode_mmr_loop_spec b out1 i2 (by scalar_tac) (by simp [hout1]; scalar_tac) as ⟨r, hr⟩
+      rw [hr, hi2]
+      simp [Spec.History.opt_none, bytes, hout1]
+    | some h =>
+      step as ⟨out2, hout2⟩
+      step with Refines.JamCodec.encode_hash_spec h out2 (by simp [hout2]; scalar_tac) as ⟨out1, hout1⟩
+      step as ⟨i2, hi2⟩
+      have hl : out1.val.length = out.val.length + 33 := by
+        have := congrArg List.length hout1
+        simp [bytes, hout2, Spec.Codec.blob_eq] at this; omega
+      step with encode_mmr_loop_spec b out1 i2 (by scalar_tac) (by rw [hl]; scalar_tac) as ⟨r, hr⟩
+      rw [hr, hout1, hi2]
+      simp [Spec.History.opt_some, bytes, hout2, Spec.Codec.blob_eq, hashList]
+  · simp only [WP.spec_ok]
+    rw [List.drop_eq_nil_of_le (by scalar_tac)]; simp
+termination_by b.val.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- `encode_mmr` appends $\mathcal{E}_M$ of the bridged belt (jam-lean `MMR.encode`). -/
+@[step] theorem encode_mmr_spec (b : Slice (Option (Std.Array U8 32#usize))) (out : alloc.vec.Vec U8)
+    (hlen : out.val.length + 9 + 33 * b.val.length ≤ Usize.max) :
+    encode_mmr b out ⦃ out' => bytes out' = bytes out ++ JAM.MMR.encode (mmr b.val) ⦄ := by
+  unfold encode_mmr
+  step as ⟨n, hn⟩
+  step with Refines.JamCodec.encode_nat_spec n out (by scalar_tac) as ⟨out1, hout1⟩
+  have hl : out1.val.length ≤ out.val.length + 9 := by
+    have := congrArg List.length hout1
+    have h9 := Spec.Codec.length_nat_le n.val
+    simp [bytes] at this; omega
+  step with encode_mmr_loop_spec b out1 0#usize (by simp) (by simp; omega) as ⟨r, hr⟩
+  rw [hr, hout1, Spec.History.mmrEncode_eq, mmr, List.length_map]
+  have : n.val = b.val.length := by rw [hn]; simp
+  simp [this]
 
 /-! ## The hypotheses are satisfiable
 

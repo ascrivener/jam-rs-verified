@@ -8,7 +8,9 @@
 use std::io::{self, Write};
 
 use jam_codec::Hash;
-use jam_history::{acc_out_root, merkle_root, mmr_append, super_peak, AccOutput, Keccak256};
+use jam_history::{
+    acc_out_root, encode_mmr, merkle_root, mmr_append, super_peak, AccOutput, Keccak256,
+};
 
 use crate::{hex, Lcg};
 
@@ -39,12 +41,23 @@ fn belt_s(b: &[Option<Hash>]) -> String {
     if b.is_empty() {
         "-".to_string()
     } else {
-        b.iter().map(|p| p.map_or("_".to_string(), |h| hex(&h))).collect::<Vec<_>>().join(",")
+        b.iter()
+            .map(|p| p.map_or("_".to_string(), |h| hex(&h)))
+            .collect::<Vec<_>>()
+            .join(",")
     }
 }
 
 fn gen_belt(rng: &mut Lcg, alphabet: &[Hash]) -> Vec<Option<Hash>> {
-    (0..rng.next() % 7).map(|_| if rng.next() % 2 == 0 { Some(hash(rng, alphabet)) } else { None }).collect()
+    (0..rng.next() % 7)
+        .map(|_| {
+            if rng.next() % 2 == 0 {
+                Some(hash(rng, alphabet))
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// `hist_append <belt> <l> <out>`.
@@ -58,7 +71,12 @@ fn append_case(w: &mut impl Write, rng: &mut Lcg, alphabet: &[Hash]) -> io::Resu
 /// `hist_super <belt> <out>`.
 fn super_case(w: &mut impl Write, rng: &mut Lcg, alphabet: &[Hash]) -> io::Result<()> {
     let b = gen_belt(rng, alphabet);
-    writeln!(w, "hist_super {} {}", belt_s(&b), hex(&super_peak::<Toy>(&b)))
+    writeln!(
+        w,
+        "hist_super {} {}",
+        belt_s(&b),
+        hex(&super_peak::<Toy>(&b))
+    )
 }
 
 /// `hist_root <items> <out>`: items as hex (`.` for an empty item), comma-separated, `-` for none.
@@ -69,7 +87,17 @@ fn root_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     let s = if items.is_empty() {
         "-".to_string()
     } else {
-        items.iter().map(|x| if x.is_empty() { ".".to_string() } else { hex(x) }).collect::<Vec<_>>().join(",")
+        items
+            .iter()
+            .map(|x| {
+                if x.is_empty() {
+                    ".".to_string()
+                } else {
+                    hex(x)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(",")
     };
     writeln!(w, "hist_root {s} {}", hex(&merkle_root::<Toy>(&items)))
 }
@@ -78,16 +106,32 @@ fn root_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
 fn acc_case(w: &mut impl Write, rng: &mut Lcg, alphabet: &[Hash]) -> io::Result<()> {
     let theta: Vec<AccOutput> = (0..rng.next() % 9)
         .map(|_| AccOutput {
-            service: if rng.next() % 4 == 0 { u32::MAX } else { rng.next() as u32 },
+            service: if rng.next() % 4 == 0 {
+                u32::MAX
+            } else {
+                rng.next() as u32
+            },
             hash: hash(rng, alphabet),
         })
         .collect();
     let s = if theta.is_empty() {
         "-".to_string()
     } else {
-        theta.iter().map(|o| format!("{}:{}", o.service, hex(&o.hash))).collect::<Vec<_>>().join(",")
+        theta
+            .iter()
+            .map(|o| format!("{}:{}", o.service, hex(&o.hash)))
+            .collect::<Vec<_>>()
+            .join(",")
     };
     writeln!(w, "hist_acc {s} {}", hex(&acc_out_root::<Toy>(&theta)))
+}
+
+/// `hist_mmr_enc <belt> <out>`: $\mathcal{E}_M$ of the belt, appended to one prefix octet.
+fn mmr_enc_case(w: &mut impl Write, rng: &mut Lcg, alphabet: &[Hash]) -> io::Result<()> {
+    let b = gen_belt(rng, alphabet);
+    let mut out = vec![7u8];
+    encode_mmr(&b, &mut out);
+    writeln!(w, "hist_mmr_enc {} {}", belt_s(&b), hex(&out))
 }
 
 /// All history cases; `n` is the per-function case budget of `main`.
@@ -106,6 +150,9 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         super_case(w, rng, &alphabet)?;
         root_case(w, rng)?;
         acc_case(w, rng, &alphabet)?;
+    }
+    for _ in 0..n / 20 {
+        mmr_enc_case(w, rng, &alphabet)?;
     }
     Ok(())
 }

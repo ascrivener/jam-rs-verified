@@ -148,4 +148,11 @@ theorem recentHistoryOf_eq (params : Params) (dagger : List RecentBlock) (beltPr
       let h := dagger ++ [entry]
       { history := h.drop (h.length - params.recentHistoryLen), belt } := rfl
 
+/-- $\mathcal{E}_M$ (GP eq. E.9), restated: the length, then each peak as $0$ or $1 \frown h$. -/
+theorem mmrEncode_eq (b : JAM.MMR) :
+    JAM.MMR.encode b = JAM.Codec.nat b.length ++ (b.map (JAM.Codec.opt id)).flatten := rfl
+
+theorem opt_none : JAM.Codec.opt (id : List UInt8 → List UInt8) none = [0] := rfl
+theorem opt_some (h : List UInt8) : JAM.Codec.opt id (some h) = 1 :: h := rfl
+
 end Spec.History

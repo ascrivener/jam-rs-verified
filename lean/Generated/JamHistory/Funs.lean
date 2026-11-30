@@ -67,7 +67,7 @@ def concat2
   concat2_loop1 b m 0#usize
 
 /-- [jam_history::peak_or_zero]:
-    Source: 'crates/jam-history/src/lib.rs', lines 60:0-65:1
+    Source: 'crates/jam-history/src/lib.rs', lines 79:0-84:1
     Visibility: public -/
 def peak_or_zero
   (x : Option (Array Std.U8 32#usize)) : Result (Array Std.U8 32#usize) := do
@@ -124,15 +124,52 @@ def mmr_append
   := do
   mmr_append_loop jam_hashKeccak256Inst r l 0#usize
 
+/-- [jam_history::encode_mmr]: loop 0:
+    Source: 'crates/jam-history/src/lib.rs', lines 66:4-75:5
+    Visibility: public -/
+@[rust_loop]
+def encode_mmr_loop
+  (b : Slice (Option (Array Std.U8 32#usize))) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len b
+  if i < i1
+  then
+    let o ← Slice.index_usize b i
+    let out1 ←
+      match o with
+      | none => alloc.vec.Vec.push out 0#u8
+      | some h =>
+        do
+        let out2 ← alloc.vec.Vec.push out 1#u8
+        jam_codec.encode_hash h out2
+    let i2 ← i + 1#usize
+    encode_mmr_loop b out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_history::encode_mmr]:
+    Source: 'crates/jam-history/src/lib.rs', lines 63:0-76:1
+    Visibility: public -/
+def encode_mmr
+  (b : Slice (Option (Array Std.U8 32#usize))) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len b
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  encode_mmr_loop b out1 0#usize
+
 /-- [jam_history::PEAK]
-    Source: 'crates/jam-history/src/lib.rs', lines 68:0-68:51
+    Source: 'crates/jam-history/src/lib.rs', lines 87:0-87:51
     Visibility: public -/
 @[global_simps, irreducible]
 def PEAK : Array Std.U8 4#usize :=
   Array.make 4#usize [ 112#u8, 101#u8, 97#u8, 107#u8 ]
 
 /-- [jam_history::peak_hash]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 74:4-77:5 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 93:4-96:5 -/
 @[rust_loop]
 def peak_hash_loop0
   (m : alloc.vec.Vec Std.U8) (k : Std.Usize) :
@@ -148,7 +185,7 @@ def peak_hash_loop0
 partial_fixpoint
 
 /-- [jam_history::peak_hash]: loop 1:
-    Source: 'crates/jam-history/src/lib.rs', lines 80:4-83:5 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 99:4-102:5 -/
 @[rust_loop]
 def peak_hash_loop1
   (m : alloc.vec.Vec Std.U8) (ab : alloc.vec.Vec Std.U8) (i : Std.Usize) :
@@ -166,7 +203,7 @@ def peak_hash_loop1
 partial_fixpoint
 
 /-- [jam_history::peak_hash]:
-    Source: 'crates/jam-history/src/lib.rs', lines 71:0-85:1 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 90:0-104:1 -/
 def peak_hash
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K)
   (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) :
@@ -179,7 +216,7 @@ def peak_hash
   jam_hashKeccak256Inst.keccak256 s
 
 /-- [jam_history::fold_peak]:
-    Source: 'crates/jam-history/src/lib.rs', lines 108:0-119:1
+    Source: 'crates/jam-history/src/lib.rs', lines 127:0-138:1
     Visibility: public -/
 def fold_peak
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K) (seen : Bool)
@@ -195,7 +232,7 @@ def fold_peak
     else ok (true, h)
 
 /-- [jam_history::super_peak]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 97:4-102:5
+    Source: 'crates/jam-history/src/lib.rs', lines 116:4-121:5
     Visibility: public -/
 @[rust_loop]
 def super_peak_loop
@@ -215,7 +252,7 @@ def super_peak_loop
 partial_fixpoint
 
 /-- [jam_history::super_peak]:
-    Source: 'crates/jam-history/src/lib.rs', lines 92:0-104:1
+    Source: 'crates/jam-history/src/lib.rs', lines 111:0-123:1
     Visibility: public -/
 def super_peak
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K)
@@ -226,14 +263,14 @@ def super_peak
   super_peak_loop jam_hashKeccak256Inst b false acc 0#usize
 
 /-- [jam_history::NODE]
-    Source: 'crates/jam-history/src/lib.rs', lines 122:0-122:51
+    Source: 'crates/jam-history/src/lib.rs', lines 141:0-141:51
     Visibility: public -/
 @[global_simps, irreducible]
 def NODE : Array Std.U8 4#usize :=
   Array.make 4#usize [ 110#u8, 111#u8, 100#u8, 101#u8 ]
 
 /-- [jam_history::append_all]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 127:4-130:5 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 146:4-149:5 -/
 @[rust_loop]
 def append_all_loop
   (out : alloc.vec.Vec Std.U8) (src : Slice Std.U8) (i : Std.Usize) :
@@ -250,7 +287,7 @@ def append_all_loop
 partial_fixpoint
 
 /-- [jam_history::append_all]:
-    Source: 'crates/jam-history/src/lib.rs', lines 125:0-131:1 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 144:0-150:1 -/
 @[reducible]
 def append_all
   (out : alloc.vec.Vec Std.U8) (src : Slice Std.U8) :
@@ -259,7 +296,7 @@ def append_all
   append_all_loop out src 0#usize
 
 /-- [jam_history::merkle_node]:
-    Source: 'crates/jam-history/src/lib.rs', lines 139:0-156:1
+    Source: 'crates/jam-history/src/lib.rs', lines 158:0-175:1
     Visibility: public -/
 def merkle_node
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K)
@@ -305,7 +342,7 @@ def merkle_node
 partial_fixpoint
 
 /-- [jam_history::merkle_root]:
-    Source: 'crates/jam-history/src/lib.rs', lines 164:0-178:1
+    Source: 'crates/jam-history/src/lib.rs', lines 183:0-197:1
     Visibility: public -/
 def merkle_root
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K)
@@ -338,28 +375,28 @@ def merkle_root
       jam_hashKeccak256Inst.keccak256 s3
 
 /-- [jam_history::{impl core::clone::Clone for jam_history::AccOutput}::clone]:
-    Source: 'crates/jam-history/src/lib.rs', lines 181:9-181:14
+    Source: 'crates/jam-history/src/lib.rs', lines 200:9-200:14
     Visibility: public -/
 def AccOutput.Insts.CoreCloneClone.clone
   (self : AccOutput) : Result AccOutput := do
   ok self
 
 /-- Trait implementation: [jam_history::{impl core::clone::Clone for jam_history::AccOutput}]
-    Source: 'crates/jam-history/src/lib.rs', lines 181:9-181:14 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 200:9-200:14 -/
 @[reducible]
 def AccOutput.Insts.CoreCloneClone : core.clone.Clone AccOutput := {
   clone := AccOutput.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_history::{impl core::marker::Copy for jam_history::AccOutput}]
-    Source: 'crates/jam-history/src/lib.rs', lines 181:16-181:20 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 200:16-200:20 -/
 @[reducible]
 def AccOutput.Insts.CoreMarkerCopy : core.marker.Copy AccOutput := {
   cloneInst := AccOutput.Insts.CoreCloneClone
 }
 
 /-- [jam_history::acc_output_item]:
-    Source: 'crates/jam-history/src/lib.rs', lines 188:0-197:1
+    Source: 'crates/jam-history/src/lib.rs', lines 207:0-216:1
     Visibility: public -/
 def acc_output_item (o : AccOutput) : Result (alloc.vec.Vec Std.U8) := do
   let i ← o.service % 256#u32
@@ -381,7 +418,7 @@ def acc_output_item (o : AccOutput) : Result (alloc.vec.Vec Std.U8) := do
   append_all m3 s
 
 /-- [jam_history::acc_out_root]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 206:4-209:5
+    Source: 'crates/jam-history/src/lib.rs', lines 225:4-228:5
     Visibility: public -/
 @[rust_loop]
 def acc_out_root_loop
@@ -401,7 +438,7 @@ def acc_out_root_loop
 partial_fixpoint
 
 /-- [jam_history::acc_out_root]:
-    Source: 'crates/jam-history/src/lib.rs', lines 203:0-211:1
+    Source: 'crates/jam-history/src/lib.rs', lines 222:0-230:1
     Visibility: public -/
 def acc_out_root
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K)
@@ -414,7 +451,7 @@ def acc_out_root
   merkle_root jam_hashKeccak256Inst s
 
 /-- [jam_history::with_parent_root]:
-    Source: 'crates/jam-history/src/lib.rs', lines 217:0-223:1
+    Source: 'crates/jam-history/src/lib.rs', lines 236:0-242:1
     Visibility: public -/
 def with_parent_root
   (h : alloc.vec.Vec jam_codec.RecentBlock)
@@ -432,28 +469,28 @@ def with_parent_root
   else ok h
 
 /-- [jam_history::{impl core::clone::Clone for jam_history::Reported}::clone]:
-    Source: 'crates/jam-history/src/lib.rs', lines 226:9-226:14
+    Source: 'crates/jam-history/src/lib.rs', lines 245:9-245:14
     Visibility: public -/
 def Reported.Insts.CoreCloneClone.clone
   (self : Reported) : Result Reported := do
   ok self
 
 /-- Trait implementation: [jam_history::{impl core::clone::Clone for jam_history::Reported}]
-    Source: 'crates/jam-history/src/lib.rs', lines 226:9-226:14 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 245:9-245:14 -/
 @[reducible]
 def Reported.Insts.CoreCloneClone : core.clone.Clone Reported := {
   clone := Reported.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_history::{impl core::marker::Copy for jam_history::Reported}]
-    Source: 'crates/jam-history/src/lib.rs', lines 226:16-226:20 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 245:16-245:20 -/
 @[reducible]
 def Reported.Insts.CoreMarkerCopy : core.marker.Copy Reported := {
   cloneInst := Reported.Insts.CoreCloneClone
 }
 
 /-- [jam_history::reported_map]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 251:4-254:5
+    Source: 'crates/jam-history/src/lib.rs', lines 270:4-273:5
     Visibility: public -/
 @[rust_loop]
 def reported_map_loop
@@ -476,7 +513,7 @@ def reported_map_loop
 partial_fixpoint
 
 /-- [jam_history::reported_map]:
-    Source: 'crates/jam-history/src/lib.rs', lines 248:0-256:1
+    Source: 'crates/jam-history/src/lib.rs', lines 267:0-275:1
     Visibility: public -/
 def reported_map
   (r : Slice Reported) :
@@ -489,7 +526,7 @@ def reported_map
   reported_map_loop r m 0#usize
 
 /-- [jam_history::placeholder]:
-    Source: 'crates/jam-history/src/lib.rs', lines 259:0-261:1 -/
+    Source: 'crates/jam-history/src/lib.rs', lines 278:0-280:1 -/
 def placeholder : Result jam_codec.RecentBlock := do
   let a := Array.repeat 32#usize 0#u8
   let a1 := Array.repeat 32#usize 0#u8
@@ -507,7 +544,7 @@ def placeholder : Result jam_codec.RecentBlock := do
     }
 
 /-- [jam_history::keep_last]: loop 0:
-    Source: 'crates/jam-history/src/lib.rs', lines 272:4-275:5
+    Source: 'crates/jam-history/src/lib.rs', lines 291:4-294:5
     Visibility: public -/
 @[rust_loop]
 def keep_last_loop
@@ -531,7 +568,7 @@ def keep_last_loop
 partial_fixpoint
 
 /-- [jam_history::keep_last]:
-    Source: 'crates/jam-history/src/lib.rs', lines 264:0-278:1
+    Source: 'crates/jam-history/src/lib.rs', lines 283:0-297:1
     Visibility: public -/
 def keep_last
   (h : alloc.vec.Vec jam_codec.RecentBlock) (e : jam_codec.RecentBlock)
@@ -551,7 +588,7 @@ def keep_last
     alloc.vec.Vec.push out e
 
 /-- [jam_history::recent_history_of]:
-    Source: 'crates/jam-history/src/lib.rs', lines 286:0-301:1
+    Source: 'crates/jam-history/src/lib.rs', lines 305:0-320:1
     Visibility: public -/
 def recent_history_of
   {K : Type _} (jam_hashKeccak256Inst : jam_hash.Keccak256 K)

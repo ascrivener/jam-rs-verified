@@ -12,7 +12,7 @@ namespace DiffTest.JamHistory
 open DiffTest jam_history
 
 /-- The case tags this module checks. -/
-def tags : List String := ["hist_append", "hist_super", "hist_root", "hist_acc"]
+def tags : List String := ["hist_append", "hist_super", "hist_root", "hist_acc", "hist_mmr_enc"]
 
 /-- The toy hash of `crates/jam-difftest/src/history.rs`, on octet values. -/
 def toyNat (m : List Nat) : List Nat :=
@@ -84,6 +84,10 @@ def runCase (ws : List String) : Option Bool :=
       pure ({ service := ⟨BitVec.ofNat 32 s⟩, hash := ← hashOf h } : AccOutput)
     let r := acc_out_root toy (← toSlice os)
     pure ((okv r).map arrStr == some out)
+  | ["hist_mmr_enc", b, out] => do
+    let r := encode_mmr (← toSlice (← beltOf b)) (← toVec [⟨BitVec.ofNat 8 7⟩])
+    let bs ← parseHex out
+    pure ((okv r).map (fun v => v.val.map (·.val)) == some bs)
   | _ => none
 
 end DiffTest.JamHistory

@@ -170,3 +170,16 @@ fn recent_history_entry() {
     assert_eq!((e.header_hash, e.state_root, e.acc_root, e.slot), (th(5), [0; 32], ref_super(&belt), 9));
     assert_eq!(e.reported.as_slice().len(), 1);
 }
+
+#[test]
+fn encode_mmr_layout() {
+    let mut out = vec![9u8];
+    encode_mmr(&[None, Some([3u8; 32]), None], &mut out);
+    let mut want = vec![9u8, 3, 0, 1];
+    want.extend_from_slice(&[3u8; 32]);
+    want.push(0);
+    assert_eq!(out, want);
+    let mut e = Vec::new();
+    encode_mmr(&[], &mut e);
+    assert_eq!(e, vec![0]);
+}
