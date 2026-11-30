@@ -998,4 +998,123 @@ theorem key31_keyRefines : Refines.JamCollections.KeyRefines Key31.Insts.Jam_col
   have := key31_key_cmp_loop_spec a b 0#usize (by simp)
   simpa [Key31.Insts.Jam_collectionsKey, Key31.Insts.Jam_collectionsKey.key_cmp] using this
 
+/-! ## Inserting an account's pairs -/
+
+/-- Inserting a list of pairs, in order, into a dictionary (what `ofList` does from the empty one). -/
+def insAll (m : Std.ExtTreeMap (List UInt8) (List UInt8) compare) (l : List (List UInt8 × List UInt8)) :
+    Std.ExtTreeMap (List UInt8) (List UInt8) compare :=
+  l.foldl (fun m p => m.insert p.1 p.2) m
+
+theorem insAll_nil (m : Std.ExtTreeMap (List UInt8) (List UInt8) compare) : insAll m [] = m := rfl
+theorem insAll_cons (m : Std.ExtTreeMap (List UInt8) (List UInt8) compare) (p) (l) :
+    insAll m (p :: l) = insAll (m.insert p.1 p.2) l := rfl
+theorem insAll_append (m : Std.ExtTreeMap (List UInt8) (List UInt8) compare) (l l') :
+    insAll m (l ++ l') = insAll (insAll m l) l' := by simp [insAll, List.foldl_append]
+
+/-- A state dictionary's length is the size of the jam-lean dictionary it reads as. -/
+theorem dict_len (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (hd : MapInv key31 d) :
+    d.val.length = (sortedMap key31 bytes d).size := by
+  rw [← Std.ExtTreeMap.length_toList, sortedMap_toList _ _ d hd, List.length_map]
+
+/-- One insertion into a state dictionary. -/
+theorem dict_insert_spec (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (k : Key31)
+    (v : alloc.vec.Vec U8) (hd : MapInv key31 d) (hcap : d.val.length < Usize.max) :
+    jam_collections.SortedMap.insert Key31.Insts.Jam_collectionsKey d k v ⦃ d' =>
+      sortedMap key31 bytes d' = (sortedMap key31 bytes d).insert (key31 k) (bytes v) ∧ MapInv key31 d' ∧
+      d'.val.length ≤ d.val.length + 1 ⦄ := by
+  have h := Refines.JamCollections.sortedMap_insert_spec _ key31 bytes key31_keyRefines d k v hd hcap
+  apply WP.spec_mono h
+  rintro d' ⟨h1, h2⟩
+  refine ⟨h1, h2, ?_⟩
+  rw [dict_len d' h2, dict_len d hd, h1]
+  exact Std.ExtTreeMap.size_insert_le
+
+theorem put_account_loop0_spec (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (s : U32)
+    (e : Slice (jam_collections.Entry jam_account.Key27 (alloc.vec.Vec U8))) (i : Usize)
+    (hd : MapInv key31 d) (hcap : d.val.length + (e.val.length - i.val) ≤ Usize.max) :
+    put_account_loop0 d s e i ⦃ d' => MapInv key31 d' ∧
+      sortedMap key31 bytes d' = insAll (sortedMap key31 bytes d)
+        ((e.val.drop i.val).map fun x => (JAM.Trie.keyOfServiceHash s.val (key27 x.key), bytes x.value)) ∧
+      d'.val.length ≤ d.val.length + (e.val.length - i.val) ⦄ := by
+  unfold put_account_loop0
+  dsimp only
+  split
+  · have hi : i.val < e.val.length := by scalar_tac
+    step as ⟨x, hx⟩
+    step with key_of_service_hash_spec s x.key as ⟨k, hk⟩
+    step with vec_u8_clone_spec x.value as ⟨v, hv⟩
+    step with dict_insert_spec d k v hd (by omega) as ⟨d1, h1, h1i, h1l⟩
+    step as ⟨i2, hi2⟩
+    have h2 := put_account_loop0_spec d1 s e i2 h1i (by rw [hi2]; omega)
+    step with h2 as ⟨d2, h2i, h2e, h2l⟩
+    refine ⟨h2i, ?_, by rw [hi2] at h2l; omega⟩
+    rw [h2e, h1, hi2, List.drop_eq_getElem_cons hi, List.map_cons, insAll_cons, hk, hv, ← hx]
+  · have : e.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, insAll_nil, hd]
+termination_by e.val.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem put_account_loop1_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (s : U32)
+    (p : Slice (jam_collections.Entry (Std.Array U8 32#usize) (alloc.vec.Vec U8))) (j : Usize)
+    (hd : MapInv key31 d) (hcap : d.val.length + (p.val.length - j.val) ≤ Usize.max) :
+    put_account_loop1 inst d s p j ⦃ d' => MapInv key31 d' ∧
+      sortedMap key31 bytes d' = insAll (sortedMap key31 bytes d)
+        ((p.val.drop j.val).map fun x =>
+          (JAM.Trie.keyOfServiceData s.val (JAM.Codec.fixed 4 (2 ^ 32 - 2) ++ octets32 x.key), bytes x.value)) ∧
+      d'.val.length ≤ d.val.length + (p.val.length - j.val) ⦄ := by
+  unfold put_account_loop1
+  dsimp only
+  split
+  · have hj : j.val < p.val.length := by scalar_tac
+    step as ⟨x, hx⟩
+    step with key_of_preimage_spec inst hH s x.key as ⟨k, hk⟩
+    step with vec_u8_clone_spec x.value as ⟨v, hv⟩
+    step with dict_insert_spec d k v hd (by omega) as ⟨d1, h1, h1i, h1l⟩
+    step as ⟨j2, hj2⟩
+    have h2 := put_account_loop1_spec inst hH d1 s p j2 h1i (by rw [hj2]; omega)
+    step with h2 as ⟨d2, h2i, h2e, h2l⟩
+    refine ⟨h2i, ?_, by rw [hj2] at h2l; omega⟩
+    rw [h2e, h1, hj2, List.drop_eq_getElem_cons hj, List.map_cons, insAll_cons, hk, hv, ← hx]
+  · have : p.val.drop j.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, insAll_nil, hd]
+termination_by p.val.length - j.val
+decreasing_by scalar_decr_tac
+
+/-- One account's pairs, inserted into a state dictionary: jam-lean's `Serialize.account`, in order. -/
+theorem put_account_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (s : U32) (a : jam_account.ServiceAccount)
+    (hd : MapInv key31 d) (ha : AcctInv a)
+    (hcap : d.val.length + 1 + a.entries.val.length + a.preimages.val.length ≤ Usize.max) :
+    put_account inst d s a ⦃ d' => MapInv key31 d' ∧
+      sortedMap key31 bytes d' = insAll (sortedMap key31 bytes d) (JAM.Serialize.account s.val (accountOf a)) ∧
+      d'.val.length ≤ d.val.length + 1 + a.entries.val.length + a.preimages.val.length ⦄ := by
+  unfold put_account
+  step with key_of_service_spec 255#u8 s as ⟨k, hk⟩
+  step with account_info_spec a as ⟨v, hv⟩
+  step with dict_insert_spec d k v hd (by omega) as ⟨d1, h1, h1i, h1l⟩
+  have hase : jam_collections.SortedMap.as_slice jam_account.Key27.Insts.Jam_collectionsKey a.entries =
+      ok (alloc.vec.Vec.deref a.entries) := rfl
+  have hasp : jam_collections.SortedMap.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey a.preimages =
+      ok (alloc.vec.Vec.deref a.preimages) := rfl
+  have hde : (alloc.vec.Vec.deref a.entries).val = a.entries.val := by simp [alloc.vec.Vec.deref]
+  have hdp : (alloc.vec.Vec.deref a.preimages).val = a.preimages.val := by simp [alloc.vec.Vec.deref]
+  simp only [hase, hasp, bind_ok]
+  have h2 := put_account_loop0_spec d1 s (alloc.vec.Vec.deref a.entries) 0#usize h1i
+    (by simp only [hde]; simp; omega)
+  step with h2 as ⟨d2, h2i, h2e, h2l⟩
+  have h3 := put_account_loop1_spec inst hH d2 s (alloc.vec.Vec.deref a.preimages) 0#usize h2i
+    (by simp only [hde, hdp] at h2l ⊢; simp at h2l ⊢; omega)
+  step with h3 as ⟨d3, h3i, h3e, h3l⟩
+  refine ⟨h3i, ?_, by simp only [hde, hdp] at h2l h3l; simp at h2l h3l; omega⟩
+  rw [h3e, h2e, h1, account_eq, insAll_cons, insAll_append, hk, hv]
+  have h0 : (0#usize).val = 0 := rfl
+  simp only [hde, hdp, h0, List.drop_zero]
+  have he : (accountOf a).entries.toList = a.entries.val.map (entry key27 bytes) :=
+    sortedMap_toList _ _ _ ha.1
+  have hp : (accountOf a).preimages.toList = a.preimages.val.map (entry octets32 bytes) :=
+    sortedMap_toList _ _ _ ha.2
+  rw [he, hp]
+  simp [List.map_map, Function.comp_def, entry]
+
 end Refines.JamBlock.Serialize

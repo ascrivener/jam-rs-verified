@@ -85,3 +85,42 @@ fn dict_entries_in_key_order() {
     assert_eq!((e[0].0[0], e[0].1.clone()), (1, vec![1, 1]));
     assert_eq!((e[1].0[0], e[1].1.clone()), (3, vec![3]));
 }
+
+#[test]
+fn put_account_inserts_info_entries_preimages() {
+    struct Toy;
+    impl Hasher for Toy {
+        fn hash256(data: &[u8]) -> [u8; 32] {
+            let mut h = [data.len() as u8; 32];
+            for (i, b) in data.iter().enumerate() {
+                h[i % 32] = h[i % 32].wrapping_add(*b);
+            }
+            h
+        }
+    }
+    let mut a = ServiceAccount {
+        entries: SortedMap::empty(),
+        preimages: SortedMap::empty(),
+        items: 0,
+        octets: 0,
+        gratis: 0,
+        code_hash: [0; 32],
+        balance: 0,
+        supervisor: 0,
+        supervisor_created: 0,
+        supervisor_balance: 0,
+        min_acc_gas: 0,
+        min_memo_gas: 0,
+        created: 0,
+        last_acc: 0,
+        parent: 0,
+    };
+    a.entries.insert(Key27([9; 27]), vec![1, 2]);
+    a.preimages.insert([5; 32], vec![3]);
+    let mut d: SortedMap<Key31, Vec<u8>> = SortedMap::empty();
+    put_account::<Toy>(&mut d, 7, &a);
+    assert_eq!(d.len(), 3);
+    assert_eq!(d.get(&key_of_service(255, 7)).map(|v| v.len()), Some(account_info(&a).len()));
+    assert_eq!(d.get(&key_of_service_hash(7, &Key27([9; 27]))), Some(&vec![1, 2]));
+    assert_eq!(d.get(&key_of_preimage::<Toy>(7, &[5; 32])), Some(&vec![3]));
+}

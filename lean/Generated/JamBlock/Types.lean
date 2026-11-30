@@ -3,9 +3,9 @@
 module
 public import Aeneas
 public import Generated.JamAccount.Types
+public import Generated.JamCollections.Types
 public import Generated.JamShuffle.Types
 public import Generated.JamCodec.Types
-public import Generated.JamCollections.Types
 public import Generated.JamStatistics.Types
 public import Generated.JamTrie.Types
 public import Generated.JamBlock.TypesExternal

@@ -300,6 +300,25 @@ pub fn account_info(a: &ServiceAccount) -> Vec<u8> {
     out
 }
 
+/// Adds one account's key-value pairs to a serialized state (jam-lean `Serialize.account`): $C(255, s)$ with
+/// the account information, every storage and request entry under its 27-octet hash part, and every
+/// preimage under $C(s, \mathcal{E}_4(2^{32} - 2) \frown h)$, inserted in that order.
+pub fn put_account<H: Hasher>(d: &mut SortedMap<Key31, Vec<u8>>, s: u32, a: &ServiceAccount) {
+    d.insert(key_of_service(255, s), account_info(a));
+    let e = a.entries.as_slice();
+    let mut i = 0;
+    while i < e.len() {
+        d.insert(key_of_service_hash(s, &e[i].key), e[i].value.clone());
+        i += 1;
+    }
+    let p = a.preimages.as_slice();
+    let mut j = 0;
+    while j < p.len() {
+        d.insert(key_of_preimage::<H>(s, &p[j].key), p[j].value.clone());
+        j += 1;
+    }
+}
+
 /// The entries of a serialized state $T(\sigma)$, ascending by key, as jam-trie's `(key, value)` pairs.
 pub fn dict_entries(d: &SortedMap<Key31, Vec<u8>>) -> Vec<jam_trie::Entry> {
     let s = d.as_slice();
