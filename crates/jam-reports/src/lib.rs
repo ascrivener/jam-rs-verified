@@ -28,7 +28,7 @@ pub use jam_codec::RecentBlock;
 /// The ancestor-set condition on a lookup anchor (GP v0.8.1 eq. 11.38), a parameter as in jam-lean
 /// (`ReportsInput.lookupAnchorKnown`).
 pub trait LookupAnchor {
-    fn known(x: &RefineContext) -> bool;
+    fn known(&self, x: &RefineContext) -> bool;
 }
 
 /// What the transition reads besides $\rho$, $\mathbf{E}_G$ and the accounts (jam-lean `ReportsInput`).
@@ -409,6 +409,7 @@ fn code_hashes_ok(delta: &SortedMap<u32, ServiceAccount>, ds: &[WorkDigest]) -> 
 /// The second pass over the reports (jam-lean's second loop of `guarantees`).
 fn second_pass<A: LookupAnchor>(
     params: &Params,
+    anchor: &A,
     i: &ReportsInput,
     delta: &SortedMap<u32, ServiceAccount>,
     p: &SortedMap<Hash, Hash>,
@@ -424,7 +425,7 @@ fn second_pass<A: LookupAnchor>(
         if (r.context.lookup_anchor_slot as u64) + (params.max_lookup_anchor_age as u64) < i.slot as u64 {
             return Err(ReportsError::LookupAnchorNotRecent);
         }
-        if !A::known(&r.context) {
+        if !anchor.known(&r.context) {
             return Err(ReportsError::LookupAnchorNotRecent);
         }
         if i.known.contains(&r.spec.package_hash) {
@@ -509,6 +510,7 @@ fn post_rho(rho: Vec<Option<AvailAssignment>>, xs: Vec<Guarantee>, slot: u32) ->
 /// The guarantees transition (jam-lean `guarantees`), conditions in jam-lean's order.
 pub fn guarantees<H: Hasher, E: EdVerify, A: LookupAnchor>(
     params: &Params,
+    anchor: &A,
     i: &ReportsInput,
     delta: &SortedMap<u32, ServiceAccount>,
     rho: Vec<Option<AvailAssignment>>,
@@ -525,7 +527,7 @@ pub fn guarantees<H: Hasher, E: EdVerify, A: LookupAnchor>(
     if p.len() != xs.len() {
         return Err(ReportsError::DuplicatePackage);
     }
-    match second_pass::<A>(params, i, delta, &p, &xs) {
+    match second_pass::<A>(params, anchor, i, delta, &p, &xs) {
         Ok(()) => {}
         Err(e) => return Err(e),
     }

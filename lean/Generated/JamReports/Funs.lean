@@ -1133,11 +1133,11 @@ def code_hashes_ok
   code_hashes_ok_loop delta ds 0#usize
 
 /-- [jam_reports::second_pass]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-445:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 1:0-446:1 -/
 @[rust_loop]
 def second_pass_loop
   {A : Type _} (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params)
-  (i : ReportsInput)
+  (anchor : A) (i : ReportsInput)
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (p : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
   32#usize)) (xs : Slice jam_codec.Guarantee) (j : Std.Usize) :
@@ -1158,7 +1158,7 @@ def second_pass_loop
       if i4 < i5
       then ok (core.result.Result.Err ReportsError.LookupAnchorNotRecent)
       else
-        let b ← LookupAnchorInst.known g.report.context
+        let b ← LookupAnchorInst.known anchor g.report.context
         if b
         then
           let b1 ←
@@ -1184,7 +1184,8 @@ def second_pass_loop
                 if b4
                 then
                   let j1 ← j + 1#usize
-                  second_pass_loop LookupAnchorInst params i delta p xs j1
+                  second_pass_loop LookupAnchorInst params anchor i delta p xs
+                    j1
                 else ok (core.result.Result.Err ReportsError.BadCodeHash)
               else ok (core.result.Result.Err ReportsError.DependencyMissing)
             else
@@ -1195,20 +1196,20 @@ def second_pass_loop
 partial_fixpoint
 
 /-- [jam_reports::second_pass]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 410:0-445:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 410:0-446:1 -/
 @[reducible]
 def second_pass
   {A : Type _} (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params)
-  (i : ReportsInput)
+  (anchor : A) (i : ReportsInput)
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (p : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
   32#usize)) (xs : Slice jam_codec.Guarantee) :
   Result (core.result.Result Unit ReportsError)
   := do
-  second_pass_loop LookupAnchorInst params i delta p xs 0#usize
+  second_pass_loop LookupAnchorInst params anchor i delta p xs 0#usize
 
 /-- [jam_reports::reported_packages]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 451:4-454:5 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 452:4-455:5 -/
 @[rust_loop]
 def reported_packages_loop
   (xs : Slice jam_codec.Guarantee)
@@ -1230,7 +1231,7 @@ def reported_packages_loop
 partial_fixpoint
 
 /-- [jam_reports::reported_packages]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 448:0-456:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 449:0-457:1 -/
 def reported_packages
   (xs : Slice jam_codec.Guarantee) :
   Result (jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
@@ -1242,7 +1243,7 @@ def reported_packages
   reported_packages_loop xs p 0#usize
 
 /-- [jam_reports::placeholder]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 459:0-490:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 460:0-491:1 -/
 def placeholder : Result jam_codec.Guarantee := do
   let a := Array.repeat 32#usize 0#u8
   let a1 := Array.repeat 32#usize 0#u8
@@ -1291,7 +1292,7 @@ def placeholder : Result jam_codec.Guarantee := do
     }
 
 /-- [jam_reports::post_rho]: loop 0:
-    Source: 'crates/jam-reports/src/lib.rs', lines 498:4-505:5 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 499:4-506:5 -/
 @[rust_loop]
 def post_rho_loop
   (slot : Std.U32) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -1328,7 +1329,7 @@ def post_rho_loop
 partial_fixpoint
 
 /-- [jam_reports::post_rho]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 494:0-507:1 -/
+    Source: 'crates/jam-reports/src/lib.rs', lines 495:0-508:1 -/
 @[reducible]
 def post_rho
   (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -1338,12 +1339,12 @@ def post_rho
   post_rho_loop slot rho xs 0#usize
 
 /-- [jam_reports::guarantees]:
-    Source: 'crates/jam-reports/src/lib.rs', lines 510:0-534:1
+    Source: 'crates/jam-reports/src/lib.rs', lines 511:0-536:1
     Visibility: public -/
 def guarantees
   {H : Type _} {E : Type _} {A : Type _} (jam_shuffleHasherInst :
   jam_shuffle.Hasher H) (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
-  (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params)
+  (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params) (anchor : A)
   (i : ReportsInput)
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -1370,7 +1371,7 @@ def guarantees
       then ok (core.result.Result.Err ReportsError.DuplicatePackage)
       else
         let s4 := alloc.vec.Vec.deref xs
-        let r2 ← second_pass LookupAnchorInst params i delta p s4
+        let r2 ← second_pass LookupAnchorInst params anchor i delta p s4
         match r2 with
         | core.result.Result.Ok _ =>
           let assignments ← post_rho rho xs i.slot
