@@ -64,9 +64,10 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
     (accumulation.tex:386–388);
   - each $\chi_Z$ value lies in $\mathbb{N}_G$, and there can be up to $2^{32}$ such services, so
     $g$ can reach about $2^{96}$ (sibling of F1);
-  - a single always-accumulate service blessed with $2^{64}-1$ gas, plus one other of nonzero gas,
-    already lets one service's $\Delta_1$ receive $g \ge 2^{64}$ (A61), so $G(s) \ge 2^{64}$ is not
-    excluded.
+  - $G(s)$ also sums a service's gas use over every round of $\Delta_+$, and one service's
+    $\Delta_1$ gas is itself unbounded in $\mathbb{N}_G$ (A61). So nothing in the paper excludes
+    $G(s) \ge 2^{64}$, for example from a service blessed with $2^{64}-1$ gas in $\chi_Z$ that also
+    accumulates digests or receives transfers in later rounds.
 
   $N(s)$ and $X(s)$ are counts of digests and transfers in one block. They are bounded by the block's
   contents and the transfers' minimum cost, but the paper states no bound either.
