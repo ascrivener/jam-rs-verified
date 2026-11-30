@@ -999,4 +999,121 @@ theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (
     · exact hrbI w h
     · exact hord2 w h
 
+/-! ## The statistics $\mathbf{S}$ -/
+
+/-- The services of a report's digests. -/
+def digSvcs (w : jam_codec.WorkReport) : List U32 := w.digests.val.map (·.service)
+
+theorem acc_stats_loop0_loop0_spec (svcs : alloc.vec.Vec U32) (ds : alloc.vec.Vec jam_codec.WorkDigest)
+    (j : Usize) (hj : j.val ≤ ds.length) (hs : AscN svcs.val)
+    (hfit : svcs.length + (ds.length - j.val) < Usize.max) :
+    stf.acc_stats_loop0_loop0 svcs ds j ⦃ w => AscN w.val ∧
+      (∀ y, y ∈ w.val ↔ y ∈ svcs.val ∨ y ∈ (ds.val.drop j.val).map (·.service)) ∧
+      w.length ≤ svcs.length + (ds.length - j.val) ⦄ := by
+  unfold stf.acc_stats_loop0_loop0
+  simp only []
+  split
+  · have hlt : j.val < ds.val.length := by scalar_tac
+    step as ⟨d, hd⟩
+    step with insert_u32_spec svcs d.service hs (by scalar_tac) as ⟨v1, ha1, hm1, hl1⟩
+    step as ⟨j1, hj1⟩
+    have hdec : ds.length - j1.val < ds.length - j.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_loop0_loop0_spec v1 ds j1 (by scalar_tac) ha1 (by scalar_tac))
+    rintro w ⟨haw, hmw, hlw⟩
+    refine ⟨haw, fun y => ?_, by scalar_tac⟩
+    rw [hmw, hm1, hj1, List.drop_eq_getElem_cons hlt, ← hd]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    have : ds.val.length ≤ j.val := by scalar_tac
+    exact ⟨hs, fun y => by simp [List.drop_eq_nil_of_le this], by scalar_tac⟩
+termination_by ds.length - j.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+/-- The digests of some reports, in all. -/
+def digCount (rs : List jam_codec.WorkReport) : Nat := (rs.map (·.digests.val.length)).sum
+
+theorem acc_stats_loop0_spec (acc : Slice jam_codec.WorkReport) (svcs : alloc.vec.Vec U32) (i : Usize)
+    (hi : i.val ≤ acc.length) (hs : AscN svcs.val)
+    (hfit : svcs.length + digCount (acc.val.drop i.val) < Usize.max) :
+    stf.acc_stats_loop0 acc svcs i ⦃ w => AscN w.val ∧
+      (∀ y, y ∈ w.val ↔ y ∈ svcs.val ∨ y ∈ (acc.val.drop i.val).flatMap digSvcs) ∧
+      w.length ≤ svcs.length + digCount (acc.val.drop i.val) ⦄ := by
+  unfold stf.acc_stats_loop0
+  simp only []
+  split
+  · have hlt : i.val < acc.val.length := by scalar_tac
+    have hd : acc.val.drop i.val = acc.val[i.val] :: acc.val.drop (i.val + 1) := List.drop_eq_getElem_cons hlt
+    have hc : digCount (acc.val.drop i.val) = acc.val[i.val].digests.val.length +
+        digCount (acc.val.drop (i.val + 1)) := by
+      unfold digCount; rw [hd, List.map_cons, List.sum_cons]
+    step as ⟨w0, hw0⟩
+    step with acc_stats_loop0_loop0_spec svcs w0.digests 0#usize (by simp) hs
+      (by rw [hw0]; simp [alloc.vec.Vec.length]; scalar_tac) as ⟨v1, ha1, hm1, hl1⟩
+    step as ⟨i2, hi2⟩
+    have hdec : acc.length - i2.val < acc.length - i.val := by scalar_tac
+    have hl1' : v1.length ≤ svcs.length + acc.val[i.val].digests.val.length := by
+      rw [hw0] at hl1; simpa [alloc.vec.Vec.length] using hl1
+    apply WP.spec_mono (acc_stats_loop0_spec acc v1 i2 (by scalar_tac) ha1 (by rw [hi2]; scalar_tac))
+    rintro w ⟨haw, hmw, hlw⟩
+    refine ⟨haw, fun y => ?_, by rw [hi2] at hlw; scalar_tac⟩
+    rw [hmw, hm1, hi2, hd, ← hw0]
+    simp only [List.drop_zero, List.flatMap_cons, List.mem_append, digSvcs]
+    tauto
+  · simp only [WP.spec_ok]
+    have : acc.val.length ≤ i.val := by scalar_tac
+    exact ⟨hs, fun y => by simp [List.drop_eq_nil_of_le this], by scalar_tac⟩
+termination_by acc.length - i.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem acc_stats_loop1_spec (t : Slice jam_work.DeferredTransfer) (svcs : alloc.vec.Vec U32) (k : Usize)
+    (hk : k.val ≤ t.length) (hs : AscN svcs.val) (hfit : svcs.length + (t.length - k.val) < Usize.max) :
+    stf.acc_stats_loop1 t svcs k ⦃ w => AscN w.val ∧
+      (∀ y, y ∈ w.val ↔ y ∈ svcs.val ∨ y ∈ (t.val.drop k.val).map (·.dest)) ∧
+      w.length ≤ svcs.length + (t.length - k.val) ⦄ := by
+  unfold stf.acc_stats_loop1
+  simp only []
+  split
+  · have hlt : k.val < t.val.length := by scalar_tac
+    step as ⟨d, hd⟩
+    step with insert_u32_spec svcs d.dest hs (by scalar_tac) as ⟨v1, ha1, hm1, hl1⟩
+    step as ⟨k1, hk1⟩
+    have hdec : t.length - k1.val < t.length - k.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_loop1_spec t v1 k1 (by scalar_tac) ha1 (by scalar_tac))
+    rintro w ⟨haw, hmw, hlw⟩
+    refine ⟨haw, fun y => ?_, by scalar_tac⟩
+    rw [hmw, hm1, hk1, List.drop_eq_getElem_cons hlt, ← hd]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    have : t.val.length ≤ k.val := by scalar_tac
+    exact ⟨hs, fun y => by simp [List.drop_eq_nil_of_le this], by scalar_tac⟩
+termination_by t.length - k.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+theorem acc_stats_loop2_spec (u : Slice (U32 × U64)) (svcs : alloc.vec.Vec U32) (l : Usize)
+    (hl : l.val ≤ u.length) (hs : AscN svcs.val) (hfit : svcs.length + (u.length - l.val) < Usize.max) :
+    stf.acc_stats_loop2 u svcs l ⦃ w => AscN w.val ∧
+      (∀ y, y ∈ w.val ↔ y ∈ svcs.val ∨ y ∈ (u.val.drop l.val).map (·.1)) ∧
+      w.length ≤ svcs.length + (u.length - l.val) ⦄ := by
+  unfold stf.acc_stats_loop2
+  simp only []
+  split
+  · have hlt : l.val < u.val.length := by scalar_tac
+    step as ⟨d1, d2, hd⟩
+    step with insert_u32_spec svcs d1 hs (by scalar_tac) as ⟨v1, ha1, hm1, hl1⟩
+    step as ⟨l1, hl1'⟩
+    have hdec : u.length - l1.val < u.length - l.val := by scalar_tac
+    apply WP.spec_mono (acc_stats_loop2_spec u v1 l1 (by scalar_tac) ha1 (by scalar_tac))
+    rintro w ⟨haw, hmw, hlw⟩
+    refine ⟨haw, fun y => ?_, by scalar_tac⟩
+    rw [hmw, hm1, hl1', List.drop_eq_getElem_cons hlt, ← hd]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    have : u.val.length ≤ l.val := by scalar_tac
+    exact ⟨hs, fun y => by simp [List.drop_eq_nil_of_le this], by scalar_tac⟩
+termination_by u.length - l.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
 end Refines.JamAccumulate.Stf
