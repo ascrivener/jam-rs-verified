@@ -297,12 +297,13 @@ abbrev collectF (d n : JAM.Accounts) : JAM.Accounts → Nat × JAM.ServiceAccoun
 theorem collect_step_loop_spec (d n out : jam_collections.SortedMap U32 jam_account.ServiceAccount)
     (xs : Slice (jam_collections.Entry U32 jam_account.ServiceAccount)) (i : Usize)
     (hd : MapInv u32Nat d) (hn : MapInv u32Nat n) (hout : MapInv u32Nat out)
+    (hxs : ∀ x ∈ xs.val, AcctInv x.value) (houtv : ∀ x ∈ out.val, AcctInv x.value)
     (h64 : 2 ^ 32 < Usize.max) :
     outer.collect_step_loop d n out xs i ⦃ r =>
       match r with
       | .Ok o => ((xs.val.drop i.val).map (entry u32Nat accountOf)).foldlM
           (collectF (accountsOf d) (accountsOf n)) (accountsOf out) = .ok (accountsOf o) ∧
-          MapInv u32Nat o
+          MapInv u32Nat o ∧ ∀ x ∈ o.val, AcctInv x.value
       | .Err e => ((xs.val.drop i.val).map (entry u32Nat accountOf)).foldlM
           (collectF (accountsOf d) (accountsOf n)) (accountsOf out) = .error (Bridge.Acc.accErrorOf e) ⦄ := by
   unfold outer.collect_step_loop
@@ -310,6 +311,7 @@ theorem collect_step_loop_spec (d n out : jam_collections.SortedMap U32 jam_acco
   split
   · have hlt : i.val < xs.val.length := by scalar_tac
     step as ⟨e, he⟩
+    have hem : e ∈ xs.val := by rw [he]; exact List.getElem_mem hlt
     have hdrop : (xs.val.drop i.val).map (entry u32Nat accountOf) =
         (e.key.val, accountOf e.value) :: (xs.val.drop (i.val + 1)).map (entry u32Nat accountOf) := by
       rw [List.drop_eq_getElem_cons hlt, ← he]; rfl
@@ -319,7 +321,7 @@ theorem collect_step_loop_spec (d n out : jam_collections.SortedMap U32 jam_acco
     split
     · rename_i hbt
       step as ⟨i2, hi2⟩
-      apply WP.spec_mono (collect_step_loop_spec d n out xs i2 hd hn hout h64)
+      apply WP.spec_mono (collect_step_loop_spec d n out xs i2 hd hn hout hxs houtv h64)
       intro r hr
       simp only [collectF, ← hb', hbt, ↓reduceIte, hi2] at hr ⊢
       exact hr
@@ -335,10 +337,17 @@ theorem collect_step_loop_spec (d n out : jam_collections.SortedMap U32 jam_acco
         have hcl : jam_account.ServiceAccount.Insts.CoreCloneClone.clone e.value = ok e.value :=
           cloneId_account e.value
         rw [hcl]; simp only [bind_ok]
-        step with sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines out e.key e.value hout
-          (by have := mapInv_u32_length out hout; omega) as ⟨out1, hout1, hinv1⟩
+        have hcapM : out.val.length < Usize.max := by have := mapInv_u32_length out hout; omega
+        have hins := WP.spec_and
+          (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines out e.key e.value hout hcapM)
+          (sortedMap_insert_vals_spec _ u32Nat u32_keyRefines out e.key e.value hout hcapM)
+        step with hins as ⟨out1, hout1, hinv1, hvals1⟩
         step as ⟨i2, hi2⟩
-        apply WP.spec_mono (collect_step_loop_spec d n out1 xs i2 hd hn hinv1 h64)
+        have houtv1 : ∀ x ∈ out1.val, AcctInv x.value := fun x hx => by
+          rcases hvals1 x hx with h | h
+          · exact houtv x h
+          · rw [h]; exact hxs e hem
+        apply WP.spec_mono (collect_step_loop_spec d n out1 xs i2 hd hn hinv1 hxs houtv1 h64)
         intro r hr
         simp only [collectF, ← hb', ← hb1', hbf, hb1f, ↓reduceIte, Bool.false_eq_true, hi2] at hr ⊢
         simp only [Except.bind, Bind.bind]
@@ -347,20 +356,20 @@ theorem collect_step_loop_spec (d n out : jam_collections.SortedMap U32 jam_acco
         rw [hout1']
         exact hr
   · simp only [WP.spec_ok]
-    simp [List.drop_eq_nil_of_le (show xs.val.length ≤ i.val by scalar_tac), pure, Except.pure, hout]
+    refine ⟨by simp [List.drop_eq_nil_of_le (show xs.val.length ≤ i.val by scalar_tac), pure, Except.pure], hout, houtv⟩
 termination_by xs.length - i.val
 decreasing_by all_goals scalar_decr_tac
 
 /-- **`collect_step` refines `Spec.Acc.collectStep`** (one service's step of `JAM.collectNew`,
     GP v0.8.1 eq. `accpar`): `Ok` with jam-lean's new accounts, or `Err` with jam-lean's conflict. The
-    result keeps `MapInv`. -/
+    result keeps `AccountsInv`. -/
 theorem collect_step_spec (d n acc : jam_collections.SortedMap U32 jam_account.ServiceAccount)
-    (hd : MapInv u32Nat d) (hn : MapInv u32Nat n) (hacc : MapInv u32Nat acc)
+    (hd : MapInv u32Nat d) (hn : AccountsInv n) (hacc : AccountsInv acc)
     (h64 : 2 ^ 32 < Usize.max) :
     outer.collect_step d n acc ⦃ r =>
       match r with
       | .Ok o => Spec.Acc.collectStep (accountsOf d) (accountsOf n) (accountsOf acc) =
-          .ok (accountsOf o) ∧ MapInv u32Nat o
+          .ok (accountsOf o) ∧ AccountsInv o
       | .Err e => Spec.Acc.collectStep (accountsOf d) (accountsOf n) (accountsOf acc) =
           .error (Bridge.Acc.accErrorOf e) ⦄ := by
   unfold outer.collect_step
@@ -368,14 +377,19 @@ theorem collect_step_spec (d n acc : jam_collections.SortedMap U32 jam_account.S
       jam_account.ServiceAccount.Insts.CoreCloneClone n = ok n :=
     cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_account n
   rw [hcl]; simp only [bind_ok]
-  step with sortedMap_as_slice_spec _ u32Nat accountOf acc hacc as ⟨xs, hxs⟩
-  apply WP.spec_mono (collect_step_loop_spec d n n xs 0#usize hd hn hn h64)
+  simp only [jam_collections.SortedMap.as_slice, bind_ok]
+  have hxsv : (alloc.vec.Vec.deref acc).val = acc.val := by simp [alloc.vec.Vec.deref]
+  apply WP.spec_mono (collect_step_loop_spec d n n (alloc.vec.Vec.deref acc) 0#usize hd hn.1 hn.1
+    (fun x hx => hacc.2 x (by rw [← hxsv]; exact hx)) hn.2 h64)
   intro r hr
   unfold Spec.Acc.collectStep
-  have hl : (accountsOf acc).toList = xs.val.map (entry u32Nat accountOf) := hxs.symm
+  have hl : (accountsOf acc).toList = (alloc.vec.Vec.deref acc).val.map (entry u32Nat accountOf) := by
+    rw [hxsv]; exact sortedMap_toList u32Nat accountOf acc hacc.1
   rw [hl]
   simp only [UScalar.ofNatCore_val_eq, List.drop_zero] at hr
-  exact hr
+  cases r with
+  | Ok o => exact ⟨hr.1, hr.2.1, hr.2.2⟩
+  | Err e => exact hr
 
 /-! ## $R$ and $N$ -/
 
