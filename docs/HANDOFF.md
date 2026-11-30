@@ -86,50 +86,53 @@ model. It proves their rustc-compiled ARM64 against the trusted contract via LNS
 the cost per function and LNSym's coverage of rustc output. Before that, the core child studies how
 far the trusted part can shrink (Adam: "minimize further first").
 
-## State as of 2026-11-30 01:10
+## State as of 2026-11-30 05:10
 
-Merge process: merges are sequential. The parent pings each owner when the previous PR lands;
-the owner merges main in, waits for all required checks, merges and reports. Main is
-branch-protected (Adam, 2026-11-29). A GitHub merge queue (needs `merge_group:` in ci.yml) is
-suggested to Adam but not set up.
+Merge process: sequential. The parent pings each owner when the previous PR lands; the owner
+merges main in, waits for all required checks, merges and reports. Main is branch-protected (Adam).
+
+Merged overnight: the recompiler end to end on the Aeneas path (#122, #134, #141, #147: Ψ_M on the
+native runtime, exact ı, gas-indexed `InvokeRefinesInv`), the trusted runtime proved at binary level
+and hardened after the audit (#131, #148, #152, #154), benchmarks (#137, #150), Keccak (#127),
+`Invoke` (#125), accumulation host calls (#116, #119).
 
 Assignments (children, all tagged jam-lean):
-- Core: outer accumulation Ψ_A (Δ1 via `Invoke`, Δ*, Δ+, ready queue, STF top level),
-  `psiM_sim`; open PRs #141 (exact ı), #147 (`HostRefinesWithInv`/`InvokeRefinesInv`, both
-  instances). Ψ_M on the native runtime is on main (#134).
-- Accumulation: host calls PR6 (transfer, query, solicit, forget, provide), then `AccHandler`
-  plus `acc_handler_sim` (unblocks Ψ_A), then the conservation theorem discharging `AccFits`
-  from `BalanceBound`. Open: #119, #133 (types), #128, #142.
-- Binary spike: #137 (benchmarks), #148 (native runtime plus the arm64 differential CI job),
-  then the audit's trusted-runtime hardening (M1, M2, m1-m6), then the PolkaJam black-box
-  timing comparison after assembly (Adam: compare with PolkaJam; binary only, no source).
-- Crypto: #115, #143 (oracle), #144 (BLS12-381 + ring root), #145 (ring verify, proved); then
-  `jam_hash::{Sha512, Shake128}` corollaries, then the real BsVrf/BsRing instances in a new
-  jam-safrole module (`BsRing` takes `&self`).
-- Block import (ex-reports): #135; State/Chain/BlockError as components land;
-  `StateOrderInv ∧ BalanceBound`; staged prefix lemma; StateInv preservation; genesis lemma;
-  `StatsBound` preservation; final block-level trace vectors.
-- Small STFs: #117, #121, #129, #132, #123, #146 (audit fixes), vectors PRs; `State.serialize`
-  (about half proved). Ran the independent recompiler audit
-  (`docs/audits/recompiler-2026-11-30.md` via #146).
-- Hash: #126, #138 (Blake2b sweep), #139 (SHA-512), #140 (SHAKE128), #136 (header codec),
-  then `Header::hash` / `Extrinsic::hash` in jam-block.
+- Core: outer accumulation. psi_a, acc_one, acc_par proved; acc_seq in progress (fuel u128). Audit
+  fixes M1 (BalanceBound derived from SeqFits), M2 (EntriesFit state bound), m1-m3 applied.
+- Accumulation: #133, #128, #142, #151, #153 (host calls and AccHandler, proved); conservation
+  (merge half proved; per-run half blocked on the decision below); then the deposit-threshold route
+  (ThresholdInv + FootprintInv + itemDeposit >= 2 bound per-account entries; required before any
+  end-to-end claim).
+- Block import: #135; staged prefix, StatsBound, no-other-stage-moves-balances proved; owns the
+  accumulate STF top level (statement approved; AccStatsFit to discharge before the claim);
+  check_state_inv; genesis.
+- Small STFs: #117, #121, #129, #132, #146, #123, vectors PRs; State.serialize about half proved.
+- Hash: #126, #138 (Blake2b sweep), #139 (SHA-512), #140 (SHAKE128), #136 (header codec);
+  Header::hash and Extrinsic proved locally.
+- Crypto: #115, #143, #144, #145 (ring verify proved); real BsVrf/BsRing instances proved locally
+  against `JAM.crypto s` (safrole_real, seal_valid_real).
+- Binary spike: #155 (PolkaJam probe, black box; accumulation audit report); audits.
 
-Decisions since 2026-11-29 21:10 (Adam may overturn any):
-- Entry point takes a decoded block (Adam). Raw-bytes decoding is a possible later addition.
-- Recompiler trusted clause: `NativeCallAt` (state-indexed, data bases existential per call,
-  `CalledCtx`, djump and call-address premises, `ModOK`) and `NativeRuntime′` (install returns
-  code base and exit). The trampoline saves SP in ctx word 20. OS facts: (a) region non-overlap,
-  (b) the trampoline frame disjoint from the writable region. install aborts on mmap failure.
-- Audit fixes adopted: `BasesOK` narrowed to the full 22-word ctx and `codeBase % 4 = 0`; CI
-  regeneration and diff of the proved machine words before any binary-level claim.
-- `BalanceBound` = total balance below 2^64, in `lean/Spec/JamAccumulate/Balance.lean`, one
-  definition. `SelfInv` (caller's account exists) is established by Ψ_A and preserved by every
-  host call. `AccFits` (supply recursion over jam-lean's run) is discharged by conservation.
-- `StatsBound` is part of StateInv, and must be preserved by import, not time-limited.
-- Crates proved outside Aeneas declare `extract = false` plus a checked `proved_in`.
-- Benchmarks: jam-bench (harness), run on the free arm64 runner. First numbers (x86, rough):
-  interpreter about 18 Mgas/s against the 4.7 Ggas/s GP sizes for; Ed25519 0.6-1.7 s per block.
+Open decisions for Adam:
+- jam-lean's `checkId` fuel lets `new` overwrite an existing account once about 2^32 ids are
+  taken, and with it supply can rise (a concrete counterexample; GP's unbounded check is fine).
+  Options: (a) fix jam-lean's `new` to refuse when no free id is found; (b) a named hypothesis
+  "no `new` in the round exhausts checkId's fuel". Recommended: (b) now, (a) as the fix.
+- Make "native recompiler vs interpreter (arm64)" a required check.
+
+Decisions since 2026-11-30 01:10 (Adam may overturn any):
+- BsVrfRefines/BsRingRefines guarded by input-length bounds (unsatisfiable otherwise); seal_valid
+  gains one physical bound.
+- Gas-indexed handler invariant (#147); hxf/hpv discharged by gas in HInv; XCap kept as physical
+  capacity (entries < 2^63 per account at each Ψ_A start), to be discharged by the deposit route.
+- BalanceBound = total issuance < 2^64 is an economic assumption on the genesis/pre-state.
+- i128 gas and u128 fuel in Δ+ (jam-lean's Int and unbounded round count).
+- Recompiler audit (docs/audits/recompiler-2026-11-30.md) and accumulation audit
+  (docs/audits/accumulation-2026-11-30.md): no soundness or vacuity defects; fixes applied or routed.
+- Benchmarks (arm64): recompiler 7-17 Ggas/s; accumulation at G_T 1.0-2.3 s (16-39% of the slot);
+  Ed25519 0.66-1.33 s per block; the interpreter is about 150x too slow.
+- Findings recorded internally: F8 (jam-lean checkId fuel artifact), R1 (Rust credit-sum order,
+  caught by the psi_a proof).
 
 ## Open items noted
 
