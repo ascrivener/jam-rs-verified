@@ -7,8 +7,8 @@
 use crate::ctx::{PartialState, Provision};
 use crate::invoke::Invoke;
 use crate::accumulation::AccumulationError;
-use crate::host::accumulate::get_or_zero;
-use crate::outer::{collect_step, discarded, pick, AccOut};
+use crate::host::accumulate::{get_or_zero, prov_find};
+use crate::outer::{collect_step, discarded, integrate_provisions, pick, AccOut};
 use crate::psi_a::acc_one;
 use jam_account::{effective_supervisor, Accounts, Hasher};
 use jam_codec::WorkReport;
@@ -417,4 +417,85 @@ pub fn privileged_state(e: &PartialState, accs: &[Outcome], accounts: Accounts) 
         registrar: pick(e.registrar, r_star, r_r),
         always_acc: always_in(e, accs, e.manager),
     }
+}
+
+/// `p` (strictly ascending) with `x` inserted in order, unless present.
+pub fn prov_insert_one(p: Vec<Provision>, x: &Provision) -> Vec<Provision> {
+    let mut p = p;
+    let (found, k) = prov_find(&p, x.service, &x.blob);
+    if !found {
+        let y = x.clone();
+        if k == p.len() {
+            p.push(y);
+        } else {
+            p.insert(k, y);
+        }
+    }
+    p
+}
+
+/// `p ∪ q` for strictly ascending provisions.
+pub fn prov_union(p: Vec<Provision>, q: &[Provision]) -> Vec<Provision> {
+    let mut p = p;
+    let mut k: usize = 0;
+    while k < q.len() {
+        p = prov_insert_one(p, &q[k]);
+        k += 1;
+    }
+    p
+}
+
+/// Service `s`'s outcome's provisions (none for an absent outcome).
+pub fn provisions_of(accs: &[Outcome], s: u32) -> Vec<Provision> {
+    match acc_ref(accs, s) {
+        Some(o) => o.provisions.clone(),
+        None => Vec::new(),
+    }
+}
+
+/// The union of the accumulated services' provisions, strictly ascending.
+pub fn provisions_union(accs: &[Outcome], ss: &[u32]) -> Vec<Provision> {
+    let mut p: Vec<Provision> = Vec::new();
+    let mut i: usize = 0;
+    while i < ss.len() {
+        let q = provisions_of(accs, ss[i]);
+        p = prov_union(p, &q);
+        i += 1;
+    }
+    p
+}
+
+/// $\Delta_*(\mathbf{e}, \mathbf{t}, \mathbf{r}, \mathbf{f})$ (GP v0.8.1 eq. `accpar`): accumulate every service
+/// with work, free gas or incoming transfers, and merge the results: the post-state, the transfers
+/// $\mathbf{t}'$, the yields $\mathbf{b}$ and the gas uses $\mathbf{u}$; or the new-service conflict.
+///
+/// Refines `JAM.accPar params entropy slot e t r f`.
+pub fn acc_par<I: Invoke<M>, M: Mem, H: Hasher>(
+    inv: &mut I,
+    params: &Params,
+    entropy: &[u8; 32],
+    slot: u32,
+    e: &PartialState,
+    t: &[DeferredTransfer],
+    r: &[WorkReport],
+    f: &SortedMap<u32, u64>,
+) -> Result<(PartialState, Vec<DeferredTransfer>, Vec<(u32, [u8; 32])>, Vec<(u32, u64)>), AccumulationError> {
+    let ss_set = services(t, r, f);
+    let ns_set = needed(e, ss_set.as_slice());
+    let raw = run_needed::<I, M, H>(inv, params, entropy, slot, e, t, r, f, ns_set.as_slice());
+    let accs = acc_outcomes(e, &raw);
+    let ss = ss_set.as_slice();
+    let u = gas_list(&accs, ss);
+    let b = yields(&accs, ss);
+    let t2 = xfers_out(&accs, ss);
+    let m = m_map(e, &accs);
+    let n = match new_accounts(e, &accs, ss) {
+        Ok(n) => n,
+        Err(err) => return Err(err),
+    };
+    let merged = merge_new(m, &n);
+    let p = provisions_union(&accs, ss);
+    let accounts = integrate_provisions::<H>(&merged, slot, &p);
+    let st = privileged_state(e, &accs, accounts);
+    Ok((st, t2, b, u))
 }

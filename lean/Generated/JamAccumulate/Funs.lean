@@ -5040,6 +5040,239 @@ def delta.privileged_state
       always_acc := sm2
     }
 
+/-- [jam_accumulate::delta::prov_insert_one]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 423:0-435:1
+    Visibility: public -/
+def delta.prov_insert_one
+  (p : alloc.vec.Vec ctx.Provision) (x : ctx.Provision) :
+  Result (alloc.vec.Vec ctx.Provision)
+  := do
+  let s := alloc.vec.Vec.deref p
+  let s1 := alloc.vec.Vec.deref x.blob
+  let (found, k) ← host.accumulate.prov_find s x.service s1
+  if found
+  then ok p
+  else
+    let y ← ctx.Provision.Insts.CoreCloneClone.clone x
+    let i := alloc.vec.Vec.len p
+    if k = i
+    then alloc.vec.Vec.push p y
+    else alloc.vec.Vec.insert p k y
+
+/-- [jam_accumulate::delta::prov_union]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 441:4-444:5
+    Visibility: public -/
+@[rust_loop]
+def delta.prov_union_loop
+  (q : Slice ctx.Provision) (p : alloc.vec.Vec ctx.Provision) (k : Std.Usize) :
+  Result (alloc.vec.Vec ctx.Provision)
+  := do
+  let i := Slice.len q
+  if k < i
+  then
+    let p1 ← Slice.index_usize q k
+    let p2 ← delta.prov_insert_one p p1
+    let k1 ← k + 1#usize
+    delta.prov_union_loop q p2 k1
+  else ok p
+partial_fixpoint
+
+/-- [jam_accumulate::delta::prov_union]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 438:0-446:1
+    Visibility: public -/
+@[reducible]
+def delta.prov_union
+  (p : alloc.vec.Vec ctx.Provision) (q : Slice ctx.Provision) :
+  Result (alloc.vec.Vec ctx.Provision)
+  := do
+  delta.prov_union_loop q p 0#usize
+
+/-- [jam_accumulate::delta::provisions_of]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 449:0-454:1
+    Visibility: public -/
+def delta.provisions_of
+  (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (alloc.vec.Vec ctx.Provision)
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => ok (alloc.vec.Vec.new ctx.Provision)
+  | some o1 =>
+    alloc.vec.CloneVec.clone ctx.Provision.Insts.CoreCloneClone o1.provisions
+
+/-- [jam_accumulate::delta::provisions_union]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 460:4-464:5
+    Visibility: public -/
+@[rust_loop]
+def delta.provisions_union_loop
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32)
+  (p : alloc.vec.Vec ctx.Provision) (i : Std.Usize) :
+  Result (alloc.vec.Vec ctx.Provision)
+  := do
+  let i1 := Slice.len ss
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ss i
+    let q ← delta.provisions_of accs i2
+    let s := alloc.vec.Vec.deref q
+    let p1 ← delta.prov_union p s
+    let i3 ← i + 1#usize
+    delta.provisions_union_loop accs ss p1 i3
+  else ok p
+partial_fixpoint
+
+/-- [jam_accumulate::delta::provisions_union]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 457:0-466:1
+    Visibility: public -/
+@[reducible]
+def delta.provisions_union
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32) :
+  Result (alloc.vec.Vec ctx.Provision)
+  := do
+  delta.provisions_union_loop accs ss (alloc.vec.Vec.new ctx.Provision) 0#usize
+
+/-- [jam_accumulate::outer::provided]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 128:0-146:1
+    Visibility: public -/
+def outer.provided
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (a : jam_account.ServiceAccount) (slot : Std.U32) (h : Array Std.U8 32#usize)
+  (blob : Slice Std.U8) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let i := Slice.len blob
+  let z ← lift (UScalar.cast .U64 i)
+  let o ← jam_account.ServiceAccount.request_get jam_shuffleHasherInst a h z
+  match o with
+  | none => ok none
+  | some t =>
+    let b ← alloc.vec.Vec.is_empty t
+    if b
+    then
+      let a2 ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone a
+      let i1 ← lift (UScalar.cast .U32 z)
+      let s ← lift (Array.to_slice (Array.make 1#usize [ slot ]))
+      let (_, a21) ←
+        jam_account.ServiceAccount.request_set jam_shuffleHasherInst a2 h i1 s
+      let b1 ←
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+          Std.U8) blob
+      let sm ←
+        jam_collections.SortedMap.insert jam_collections.ArrayU832.Insts.Jam_collectionsKey
+          a21.preimages h b1
+      ok (some { a21 with preimages := sm })
+    else ok none
+
+/-- [jam_accumulate::outer::provided_in]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 150:0-156:1
+    Visibility: public -/
+def outer.provided_in
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (slot : Std.U32) (p : ctx.Provision) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let s := alloc.vec.Vec.deref p.blob
+  let h ← jam_shuffleHasherInst.hash256 s
+  let o ←
+    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d p.service
+  match o with
+  | none => ok none
+  | some a =>
+    let s1 := alloc.vec.Vec.deref p.blob
+    outer.provided jam_shuffleHasherInst a slot h s1
+
+/-- [jam_accumulate::outer::integrate_provisions]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 165:4-172:5
+    Visibility: public -/
+@[rust_loop]
+def outer.integrate_provisions_loop
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H) (slot : Std.U32)
+  (p : Slice ctx.Provision)
+  (out : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (k : Std.Usize) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let i := Slice.len p
+  if k < i
+  then
+    let p1 ← Slice.index_usize p k
+    let o ← outer.provided_in jam_shuffleHasherInst out slot p1
+    let out1 ←
+      match o with
+      | none => ok out
+      | some a2 =>
+        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey out
+          p1.service a2
+    let k1 ← k + 1#usize
+    outer.integrate_provisions_loop jam_shuffleHasherInst slot p out1 k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::outer::integrate_provisions]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 162:0-174:1
+    Visibility: public -/
+def outer.integrate_provisions
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (slot : Std.U32) (p : Slice ctx.Provision) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let out ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone d
+  outer.integrate_provisions_loop jam_shuffleHasherInst slot p out 0#usize
+
+/-- [jam_accumulate::delta::acc_par]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 473:0-501:1
+    Visibility: public -/
+def delta.acc_par
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64) :
+  Result ((core.result.Result (ctx.PartialState × (alloc.vec.Vec
+    jam_work.DeferredTransfer) × (alloc.vec.Vec (Std.U32 × (Array Std.U8
+    32#usize))) × (alloc.vec.Vec (Std.U32 × Std.U64)))
+    accumulation.AccumulationError) × I)
+  := do
+  let ss_set ← delta.services t r f
+  let s ←
+    jam_collections.SortedSet.as_slice jam_collections.U32.Insts.Jam_collectionsKey ss_set
+  let ns_set ← delta.needed e s
+  let s1 ←
+    jam_collections.SortedSet.as_slice jam_collections.U32.Insts.Jam_collectionsKey ns_set
+  let (raw, inv1) ←
+    delta.run_needed invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst
+      inv params entropy slot e t r f s1
+  let s2 := alloc.vec.Vec.deref raw
+  let accs ← delta.acc_outcomes e s2
+  let s3 := alloc.vec.Vec.deref accs
+  let u ← delta.gas_list s3 s
+  let s4 := alloc.vec.Vec.deref accs
+  let b ← delta.yields s4 s
+  let s5 := alloc.vec.Vec.deref accs
+  let t2 ← delta.xfers_out s5 s
+  let s6 := alloc.vec.Vec.deref accs
+  let m ← delta.m_map e s6
+  let s7 := alloc.vec.Vec.deref accs
+  let r1 ← delta.new_accounts e s7 s
+  match r1 with
+  | core.result.Result.Ok n =>
+    let merged ← delta.merge_new m n
+    let s8 := alloc.vec.Vec.deref accs
+    let p ← delta.provisions_union s8 s
+    let s9 := alloc.vec.Vec.deref p
+    let accounts ←
+      outer.integrate_provisions jam_shuffleHasherInst merged slot s9
+    let s10 := alloc.vec.Vec.deref accs
+    let st ← delta.privileged_state e s10 accounts
+    ok (core.result.Result.Ok (st, t2, b, u), inv1)
+  | core.result.Result.Err err => ok (core.result.Result.Err err, inv1)
+
 /-- [jam_accumulate::host::general::OOB]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 22:0-22:34
     Visibility: public -/
@@ -5221,99 +5454,6 @@ def outer.partition_xfers
   outer.partition_xfers_loop s d t (alloc.vec.Vec.new
     jam_work.DeferredTransfer) (alloc.vec.Vec.new jam_work.DeferredTransfer)
     (alloc.vec.Vec.new Std.U32) 0#usize
-
-/-- [jam_accumulate::outer::provided]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 128:0-146:1
-    Visibility: public -/
-def outer.provided
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
-  (a : jam_account.ServiceAccount) (slot : Std.U32) (h : Array Std.U8 32#usize)
-  (blob : Slice Std.U8) :
-  Result (Option jam_account.ServiceAccount)
-  := do
-  let i := Slice.len blob
-  let z ← lift (UScalar.cast .U64 i)
-  let o ← jam_account.ServiceAccount.request_get jam_shuffleHasherInst a h z
-  match o with
-  | none => ok none
-  | some t =>
-    let b ← alloc.vec.Vec.is_empty t
-    if b
-    then
-      let a2 ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone a
-      let i1 ← lift (UScalar.cast .U32 z)
-      let s ← lift (Array.to_slice (Array.make 1#usize [ slot ]))
-      let (_, a21) ←
-        jam_account.ServiceAccount.request_set jam_shuffleHasherInst a2 h i1 s
-      let b1 ←
-        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-          Std.U8) blob
-      let sm ←
-        jam_collections.SortedMap.insert jam_collections.ArrayU832.Insts.Jam_collectionsKey
-          a21.preimages h b1
-      ok (some { a21 with preimages := sm })
-    else ok none
-
-/-- [jam_accumulate::outer::provided_in]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 150:0-156:1
-    Visibility: public -/
-def outer.provided_in
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (slot : Std.U32) (p : ctx.Provision) :
-  Result (Option jam_account.ServiceAccount)
-  := do
-  let s := alloc.vec.Vec.deref p.blob
-  let h ← jam_shuffleHasherInst.hash256 s
-  let o ←
-    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d p.service
-  match o with
-  | none => ok none
-  | some a =>
-    let s1 := alloc.vec.Vec.deref p.blob
-    outer.provided jam_shuffleHasherInst a slot h s1
-
-/-- [jam_accumulate::outer::integrate_provisions]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 165:4-172:5
-    Visibility: public -/
-@[rust_loop]
-def outer.integrate_provisions_loop
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H) (slot : Std.U32)
-  (p : Slice ctx.Provision)
-  (out : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (k : Std.Usize) :
-  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  := do
-  let i := Slice.len p
-  if k < i
-  then
-    let p1 ← Slice.index_usize p k
-    let o ← outer.provided_in jam_shuffleHasherInst out slot p1
-    let out1 ←
-      match o with
-      | none => ok out
-      | some a2 =>
-        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey out
-          p1.service a2
-    let k1 ← k + 1#usize
-    outer.integrate_provisions_loop jam_shuffleHasherInst slot p out1 k1
-  else ok out
-partial_fixpoint
-
-/-- [jam_accumulate::outer::integrate_provisions]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 162:0-174:1
-    Visibility: public -/
-def outer.integrate_provisions
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (slot : Std.U32) (p : Slice ctx.Provision) :
-  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  := do
-  let out ←
-    jam_collections.SortedMap.Insts.CoreCloneClone.clone
-      jam_collections.U32.Insts.Jam_collectionsKey
-      jam_account.ServiceAccount.Insts.CoreCloneClone d
-  outer.integrate_provisions_loop jam_shuffleHasherInst slot p out 0#usize
 
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1
