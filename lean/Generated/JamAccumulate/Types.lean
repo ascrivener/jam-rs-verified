@@ -66,4 +66,19 @@ structure ctx.AccCtx where
   x : ctx.Implications
   y : ctx.Implications
 
+/-- Trait declaration: [jam_accumulate::invoke::Invoke]
+    Source: 'crates/jam-accumulate/src/invoke.rs', lines 17:0-19:1
+    Visibility: public -/
+structure invoke.Invoke (Self : Type _) (M : Type _) where
+  jam_pvmmemMemInst : jam_pvm.mem.Mem M
+  invoke : forall {H : Type} (jam_pvmpsi_hHostInst : jam_pvm.psi_h.Host H M),
+    Self → Slice Std.U8 → Std.Usize → Std.U64 → Slice Std.U8 → H →
+    Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × Self × H)
+
+/-- [jam_accumulate::invoke::Interp]
+    Source: 'crates/jam-accumulate/src/invoke.rs', lines 22:0-22:18
+    Visibility: public -/
+@[reducible]
+def invoke.Interp := Unit
+
 end jam_accumulate
