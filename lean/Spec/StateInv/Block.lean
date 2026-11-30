@@ -3,7 +3,7 @@ import Spec.StateInv.Privileged
 import Spec.StateInv.Accounts
 import Spec.JamAccumulate.Conservation.Block
 
-/-! # The chain invariant at block level (S5 `stats` pending)
+/-! # The chain invariant at block level
 
 `importBlockWith_acc`: a successful block import runs a successful accumulation from σ's
 partial state, and σ′'s always-accumulate map, ready queue and accumulated history are that run's.
