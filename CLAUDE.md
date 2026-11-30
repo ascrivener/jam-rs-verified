@@ -27,6 +27,9 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
 - `tools/aeneas-pin`: the Aeneas nightly sha, the Charon sha and the rustc nightly, in one file.
 - `scripts/extract.sh`: runs Charon then Aeneas. CI fails if regenerated `lean/Generated` differs
   from what is committed.
+- CI skipping (Adam, 2026-11-30): on pull requests only, a docs-only change (`*.md`, `docs/**`) skips the
+  Lean jobs, and lean-isa runs only when one of its inputs changes (`scripts/ci-changes.py --isa-inputs`).
+  Pushes to `main` and `workflow_dispatch` run every job; if the decision fails, every job runs.
 
 ## Rules (Adam, 2026-11-28)
 - **Source.** The Rust is written from the Gray Paper v0.8.1 and jam-lean's model. Do not copy or
