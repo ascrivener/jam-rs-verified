@@ -152,6 +152,9 @@ pub fn encode_auth_queue(q: &[Vec<Hash>], out: &mut Vec<u8>) {
     }
 }
 
+// `HashSet` and `Entry<u32, u64>` get plain functions/loops, not `Component` impls: scripts/strip-dep-types.py
+// rejects an impl of a local trait on a dependency's type (see scripts/extract.sh).
+
 /// $C(12)$: $\chi$. Refines `Serialize.privileges`.
 pub fn encode_privileges(
     manager: u32,

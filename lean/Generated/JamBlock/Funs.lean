@@ -408,7 +408,7 @@ def serialize.encode_auth_queue
   serialize.encode_auth_queue_loop q out 0#usize
 
 /-- [jam_block::serialize::encode_privileges]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 171:4-175:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 174:4-178:5
     Visibility: public -/
 @[rust_loop]
 def serialize.encode_privileges_loop
@@ -429,7 +429,7 @@ def serialize.encode_privileges_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::encode_privileges]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 156:0-176:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 159:0-179:1
     Visibility: public -/
 def serialize.encode_privileges
   (manager : Std.U32) (assigners : Slice Std.U32) (delegator : Std.U32)
@@ -453,7 +453,7 @@ def serialize.encode_privileges
   serialize.encode_privileges_loop out5 z 0#usize
 
 /-- [jam_block::serialize::encode_hash_set]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 179:0-181:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 182:0-184:1
     Visibility: public -/
 def serialize.encode_hash_set
   (s : jam_codec.HashSet) (out : alloc.vec.Vec Std.U8) :
@@ -463,7 +463,7 @@ def serialize.encode_hash_set
   serialize.put_var_seq ArrayU832.Insts.Jam_blockSerializeComponent s1 out
 
 /-- [jam_block::serialize::encode_accumulated]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 186:4-189:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 189:4-192:5
     Visibility: public -/
 @[rust_loop]
 def serialize.encode_accumulated_loop
@@ -481,7 +481,7 @@ def serialize.encode_accumulated_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::encode_accumulated]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 184:0-190:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 187:0-193:1
     Visibility: public -/
 @[reducible]
 def serialize.encode_accumulated
@@ -491,7 +491,7 @@ def serialize.encode_accumulated
   serialize.encode_accumulated_loop x out 0#usize
 
 /-- [jam_block::serialize::account_info]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 193:0-210:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 196:0-213:1
     Visibility: public -/
 def serialize.account_info
   (a : jam_account.ServiceAccount) : Result (alloc.vec.Vec Std.U8) := do
