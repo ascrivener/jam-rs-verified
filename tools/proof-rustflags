@@ -1,0 +1,7 @@
+# The binary-proof profile's rustc flags that a Cargo profile cannot hold (the rest is
+# `[profile.proof]` in Cargo.toml). Sourced by lean-isa/BinarySpike/build.sh and the Benchmarks
+# workflow, so both build exactly the same code.
+#   -C no-vectorize-loops -C no-vectorize-slp : no LLVM auto-vectorisation, so no NEON data
+#     processing (Adam, 2026-11-29)
+#   -Zcross-crate-inline-threshold=never : keeps small `pub fn`s as their own symbols
+PROOF_RUSTFLAGS="-C no-vectorize-loops -C no-vectorize-slp -Zcross-crate-inline-threshold=never"
