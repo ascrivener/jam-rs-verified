@@ -38,6 +38,7 @@ mod pvm_memory;
 mod pvm_gas;
 mod pvm_exec_mem;
 mod reports;
+mod safrole;
 mod shuffle;
 mod statistics;
 mod trie;
@@ -150,6 +151,7 @@ fn main() -> io::Result<()> {
     reports::cases(&mut w, &mut rng, n)?;
     accumulate::cases(&mut w, &mut rng, n)?;
     disputes::cases(&mut w, &mut rng, n)?;
+    safrole::cases(&mut w, &mut rng, n)?;
     block::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

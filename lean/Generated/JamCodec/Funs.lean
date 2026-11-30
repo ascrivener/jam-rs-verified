@@ -828,8 +828,29 @@ def AvailAssignment.Insts.Jam_codecEncode : Encode AvailAssignment := {
   encode := AvailAssignment.Insts.Jam_codecEncode.encode
 }
 
+/-- [jam_codec::{impl core::clone::Clone for jam_codec::ValidatorKeys}::clone]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 641:9-641:14
+    Visibility: public -/
+def ValidatorKeys.Insts.CoreCloneClone.clone
+  (self : ValidatorKeys) : Result ValidatorKeys := do
+  ok self
+
+/-- Trait implementation: [jam_codec::{impl core::clone::Clone for jam_codec::ValidatorKeys}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 641:9-641:14 -/
+@[reducible]
+def ValidatorKeys.Insts.CoreCloneClone : core.clone.Clone ValidatorKeys := {
+  clone := ValidatorKeys.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_codec::{impl core::marker::Copy for jam_codec::ValidatorKeys}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 641:16-641:20 -/
+@[reducible]
+def ValidatorKeys.Insts.CoreMarkerCopy : core.marker.Copy ValidatorKeys := {
+  cloneInst := ValidatorKeys.Insts.CoreCloneClone
+}
+
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::ValidatorKeys}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 648:4-651:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 649:4-652:5
     Visibility: public -/
 def ValidatorKeys.Insts.Jam_codecEncode.encode
   (self : ValidatorKeys) (out : alloc.vec.Vec Std.U8) :
@@ -839,34 +860,34 @@ def ValidatorKeys.Insts.Jam_codecEncode.encode
   encode_hash self.ed25519 out1
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::ValidatorKeys}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 646:0-652:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 647:0-653:1 -/
 @[reducible]
 def ValidatorKeys.Insts.Jam_codecEncode : Encode ValidatorKeys := {
   encode := ValidatorKeys.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::{impl core::clone::Clone for jam_codec::Ticket}::clone]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 665:9-665:14
+    Source: 'crates/jam-codec/src/lib.rs', lines 666:9-666:14
     Visibility: public -/
 def Ticket.Insts.CoreCloneClone.clone (self : Ticket) : Result Ticket := do
   ok self
 
 /-- Trait implementation: [jam_codec::{impl core::clone::Clone for jam_codec::Ticket}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 665:9-665:14 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 666:9-666:14 -/
 @[reducible]
 def Ticket.Insts.CoreCloneClone : core.clone.Clone Ticket := {
   clone := Ticket.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_codec::{impl core::marker::Copy for jam_codec::Ticket}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 665:16-665:20 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 666:16-666:20 -/
 @[reducible]
 def Ticket.Insts.CoreMarkerCopy : core.marker.Copy Ticket := {
   cloneInst := Ticket.Insts.CoreCloneClone
 }
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::Ticket}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 675:4-678:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 676:4-679:5
     Visibility: public -/
 def Ticket.Insts.Jam_codecEncode.encode
   (self : Ticket) (out : alloc.vec.Vec Std.U8) :
@@ -877,14 +898,14 @@ def Ticket.Insts.Jam_codecEncode.encode
   encode_fixed 1#usize i out1
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Ticket}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 673:0-679:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 674:0-680:1 -/
 @[reducible]
 def Ticket.Insts.Jam_codecEncode : Encode Ticket := {
   encode := Ticket.Insts.Jam_codecEncode.encode
 }
 
 /-- [jam_codec::encode_epoch_mark]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 710:0-720:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 723:0-733:1
     Visibility: public -/
 def encode_epoch_mark
   (m : Option EpochMark) (out : alloc.vec.Vec Std.U8) :
@@ -900,7 +921,7 @@ def encode_epoch_mark
     encode_var_seq ValidatorKeys.Insts.Jam_codecEncode s out3
 
 /-- [jam_codec::encode_winners_mark]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 723:0-731:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 736:0-744:1
     Visibility: public -/
 def encode_winners_mark
   (w : Option (alloc.vec.Vec Ticket)) (out : alloc.vec.Vec Std.U8) :
@@ -914,7 +935,7 @@ def encode_winners_mark
     encode_seq Ticket.Insts.Jam_codecEncode s out1
 
 /-- [jam_codec::{jam_codec::Header}::encode_unsigned]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 735:4-745:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 748:4-758:5
     Visibility: public -/
 def Header.encode_unsigned
   (self : Header) (out : alloc.vec.Vec Std.U8) :
@@ -935,7 +956,7 @@ def Header.encode_unsigned
   encode_var_seq ArrayU832.Insts.Jam_codecEncode s1 out8
 
 /-- [jam_codec::{impl jam_codec::Encode for jam_codec::Header}::encode]:
-    Source: 'crates/jam-codec/src/lib.rs', lines 750:4-753:5
+    Source: 'crates/jam-codec/src/lib.rs', lines 763:4-766:5
     Visibility: public -/
 def Header.Insts.Jam_codecEncode.encode
   (self : Header) (out : alloc.vec.Vec Std.U8) :
@@ -946,7 +967,7 @@ def Header.Insts.Jam_codecEncode.encode
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out1 s
 
 /-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Header}]
-    Source: 'crates/jam-codec/src/lib.rs', lines 748:0-754:1 -/
+    Source: 'crates/jam-codec/src/lib.rs', lines 761:0-767:1 -/
 @[reducible]
 def Header.Insts.Jam_codecEncode : Encode Header := {
   encode := Header.Insts.Jam_codecEncode.encode

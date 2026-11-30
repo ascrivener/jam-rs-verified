@@ -131,6 +131,7 @@ dependencies = [
  "jam-hash",
  "jam-pvm",
  "jam-reports",
+ "jam-safrole",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
@@ -194,6 +195,14 @@ dependencies = [
  "jam-ed25519",
  "jam-shuffle",
  "jam-work",
+]
+
+[[package]]
+name = "jam-safrole"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-hash",
 ]
 
 [[package]]

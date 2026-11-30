@@ -20,3 +20,4 @@ import Refines.JamRecompArm64
 import Refines.JamRecompRt
 import Refines.JamHash
 import Refines.JamBlock
+import Refines.JamSafrole

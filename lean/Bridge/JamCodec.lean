@@ -2,6 +2,7 @@ import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
 import JAM.Disputes
+import JAM.Block
 import Spec.Sets
 import JAM.Block
 import JAM.History
@@ -179,6 +180,11 @@ def disputes (x : jam_codec.Disputes) : JAM.Disputes where
 
 /-- A pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$. -/
 def preimage (p : jam_codec.Preimage) : Nat × List UInt8 := (p.requester.val, bytes p.blob)
+
+/-- A tickets-extrinsic entry: the entry index and the ring proof's octets. -/
+def ticketProof (p : jam_codec.TicketProof) : JAM.TicketProof where
+  attempt := p.attempt.val
+  proof := ablob p.proof
 
 /-! ## The bridges lose nothing
 
@@ -474,6 +480,13 @@ theorem header_injective : Function.Injective header := by
   have ho : o = o' := alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ablob_injective h7)
   rw [ablob_injective h1, ablob_injective h2, ablob_injective h3, scalar_val_injective h4, he, hw, ho,
     scalar_val_injective h8, ablob_injective h9, ablob_injective h10]
+
+/-- `ticketProof` is injective. -/
+theorem ticketProof_injective : Function.Injective ticketProof := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [ticketProof, JAM.TicketProof.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2]
 
 /-! ## Recent blocks -/
 
