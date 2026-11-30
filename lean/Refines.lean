@@ -47,6 +47,7 @@ import Refines.JamBls12381
 import Refines.JamAuthorization
 import Refines.JamStatistics
 import Refines.JamStatisticsService
+import Refines.JamHistory
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
 import Refines.JamRing
@@ -60,3 +61,5 @@ import Refines.JamAccumulate.HandlerSim
 import Refines.JamBlock
 import Refines.JamAccumulate.StfModel
 import Spec.AccGas
+import Refines.JamAccumulate.StfCap
+import Refines.JamSafrole

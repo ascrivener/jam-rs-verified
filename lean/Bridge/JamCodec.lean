@@ -2,6 +2,7 @@ import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
 import JAM.Disputes
+import JAM.Block
 import Spec.Sets
 import JAM.Block
 import JAM.History
@@ -145,6 +146,11 @@ def assurance (a : jam_codec.Assurance) : JAM.Assurance where
 def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
   guarantee := guarantee a.guarantee
   time := a.time.val
+
+/-- A tickets-extrinsic entry: the entry index and the ring proof's octets. -/
+def ticketProof (p : jam_codec.TicketProof) : JAM.TicketProof where
+  attempt := p.attempt.val
+  proof := ablob p.proof
 
 /-- A Rust `Judgment` as jam-lean's. -/
 def judgment (j : jam_codec.Judgment) : JAM.Judgment where
@@ -463,6 +469,13 @@ theorem header_injective : Function.Injective header := by
   have ho : o = o' := alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ablob_injective h7)
   rw [ablob_injective h1, ablob_injective h2, ablob_injective h3, scalar_val_injective h4, he, hw, ho,
     scalar_val_injective h8, ablob_injective h9, ablob_injective h10]
+
+/-- `ticketProof` is injective. -/
+theorem ticketProof_injective : Function.Injective ticketProof := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [ticketProof, JAM.TicketProof.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2]
 
 /-! ## Recent blocks -/
 
