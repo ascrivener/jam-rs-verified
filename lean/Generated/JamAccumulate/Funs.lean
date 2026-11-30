@@ -1002,7 +1002,7 @@ def invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory : invoke.Invoke
 }
 
 /-- [jam_accumulate::outer::has]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 11:4-18:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 12:4-19:1
     Visibility: public -/
 @[rust_loop]
 def outer.has_loop
@@ -1019,14 +1019,14 @@ def outer.has_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::has]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 9:0-18:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 10:0-19:1
     Visibility: public -/
 @[reducible]
 def outer.has (s : Slice Std.U32) (x : Std.U32) : Result Bool := do
   outer.has_loop s x 0#usize
 
 /-- [jam_accumulate::outer::supervises_one]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 23:4-30:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 24:4-31:1
     Visibility: public -/
 @[rust_loop]
 def outer.supervises_one_loop
@@ -1051,7 +1051,7 @@ def outer.supervises_one_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::supervises_one]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 21:0-30:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 22:0-31:1
     Visibility: public -/
 @[reducible]
 def outer.supervises_one
@@ -1062,7 +1062,7 @@ def outer.supervises_one
   outer.supervises_one_loop d i dest 0#usize
 
 /-- [jam_accumulate::outer::waits]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 35:0-39:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 36:0-40:1
     Visibility: public -/
 def outer.waits
   (s : Slice Std.U32)
@@ -1090,7 +1090,7 @@ def outer.waits
   else outer.supervises_one d i dest
 
 /-- [jam_accumulate::outer::partition_xfers]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 54:4-66:5
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 55:4-67:5
     Visibility: public -/
 @[rust_loop]
 def outer.partition_xfers_loop
@@ -1138,7 +1138,7 @@ def outer.partition_xfers_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::partition_xfers]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 45:0-68:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 46:0-69:1
     Visibility: public -/
 @[reducible]
 def outer.partition_xfers
@@ -1151,6 +1151,64 @@ def outer.partition_xfers
   outer.partition_xfers_loop s d t (alloc.vec.Vec.new
     jam_work.DeferredTransfer) (alloc.vec.Vec.new jam_work.DeferredTransfer)
     (alloc.vec.Vec.new Std.U32) 0#usize
+
+/-- [jam_accumulate::outer::collect_step]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 80:4-91:1
+    Visibility: public -/
+@[rust_loop]
+def outer.collect_step_loop
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (out : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (xs : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
+  (i : Std.Usize) :
+  Result (core.result.Result (jam_collections.SortedMap Std.U32
+    jam_account.ServiceAccount) accumulation.AccumulationError)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let e ← Slice.index_usize xs i
+    let b ←
+      jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d e.key
+    if b
+    then let i2 ← i + 1#usize
+         outer.collect_step_loop d n out xs i2
+    else
+      let b1 ←
+        jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey n e.key
+      if b1
+      then
+        ok (core.result.Result.Err
+          (accumulation.AccumulationError.NewServiceConflict e.key))
+      else
+        let sa ←
+          jam_account.ServiceAccount.Insts.CoreCloneClone.clone e.value
+        let out1 ←
+          jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey out
+            e.key sa
+        let i2 ← i + 1#usize
+        outer.collect_step_loop d n out1 xs i2
+  else ok (core.result.Result.Ok out)
+partial_fixpoint
+
+/-- [jam_accumulate::outer::collect_step]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 76:0-91:1
+    Visibility: public -/
+def outer.collect_step
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (acc : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result (core.result.Result (jam_collections.SortedMap Std.U32
+    jam_account.ServiceAccount) accumulation.AccumulationError)
+  := do
+  let out ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone n
+  let xs ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey acc
+  outer.collect_step_loop d n out xs 0#usize
 
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1

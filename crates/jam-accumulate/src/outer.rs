@@ -2,6 +2,7 @@
 //! the transfer partition $T$ (`partition_xfers`) so far; $\Delta_1$, $\Delta_*$, $\Delta_+$ and the
 //! accumulation STF come next. Proved equal to jam-lean in `lean/Refines/JamAccumulate/Outer.lean`.
 
+use crate::accumulation::AccumulationError;
 use jam_account::{effective_supervisor, Accounts};
 use jam_work::DeferredTransfer;
 
@@ -65,4 +66,26 @@ pub fn partition_xfers(
         k += 1;
     }
     (bang, wait)
+}
+
+/// One service's step of $\mathbf{n}$ (GP v0.8.1 eq. `accpar`): add the accounts of `acc` (a service's
+/// post-state accounts) that are not in $\mathcal{K}(\mathbf{d})$ to `n`; a key already in `n`, created
+/// by another service, is a conflict and the block is invalid.
+///
+/// Refines `Spec.Acc.collectStep`, the step of `JAM.collectNew`.
+pub fn collect_step(d: &Accounts, n: &Accounts, acc: &Accounts) -> Result<Accounts, AccumulationError> {
+    let mut out = n.clone();
+    let xs = acc.as_slice();
+    let mut i: usize = 0;
+    while i < xs.len() {
+        let k = xs[i].key;
+        if !d.contains(&k) {
+            if n.contains(&k) {
+                return Err(AccumulationError::NewServiceConflict(k));
+            }
+            out.insert(k, xs[i].value.clone());
+        }
+        i += 1;
+    }
+    Ok(out)
 }

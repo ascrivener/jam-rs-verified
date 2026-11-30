@@ -87,4 +87,21 @@ theorem editQueue_ready_length (r : List ReadyEntry) :
       exact List.elem_iff.mpr (List.mem_map_of_mem hw)
     simp [this] at hc
 
+/-- One service's step of $\mathbf{n}$ (GP v0.8.1 eq. `accpar`): its post-state accounts `acc`, in
+    order, added to `n'` (starting from `n`) when not in $\mathcal{K}(\mathbf{d})$; a key already in
+    `n` (another service's new account) is a conflict. -/
+def collectStep (d n acc : Accounts) : Except AccumulationError Accounts :=
+  acc.toList.foldlM (fun (n' : Accounts) (p : Nat × ServiceAccount) =>
+    if d.contains p.1 then .ok n'
+    else if n.contains p.1 then .error (.newServiceConflict p.1)
+    else .ok (n'.insert p.1 p.2)) n
+
+/-- $\mathbf{n}$, service by service (`collectStep`). -/
+theorem collectNew_eq (d : Accounts) (outs : List Accounts) :
+    collectNew d outs = outs.foldlM (fun n acc => collectStep d n acc) ∅ := by
+  unfold collectNew collectStep
+  congr 1
+  funext n acc
+  rw [Std.ExtTreeMap.foldlM_eq_foldlM_toList]
+
 end Spec.Acc
