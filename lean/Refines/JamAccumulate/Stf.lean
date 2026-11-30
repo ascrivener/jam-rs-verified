@@ -1778,6 +1778,58 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
           Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
       | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ := by
-  sorry
+  obtain ⟨hpc, hrc⟩ := hcap
+  unfold stf.accumulate
+  step with acc_prep_spec params pre slot reports hpre hrep hpc as ⟨rs, rq, g, rounds, hprep, hg0, hrqJ, hrsI, hrqI⟩
+  have hclone := cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_u64
+    pre.pstate.always_acc
+  simp only [jam_collections.SortedMap.Insts.CoreCloneClone] at hclone
+  rw [hclone]
+  simp only [bind_ok]
+  step as ⟨s0, hs0⟩
+  have hs0v : s0.val = [] := by rw [hs0]; rfl
+  have hent : (Bridge.Acc.accStateOf pre).entropy = octets32 pre.entropy := rfl
+  have hps : (Bridge.Acc.accStateOf pre).pstate = Bridge.Acc.partialStateOf pre.pstate := rfl
+  have haa : (Bridge.Acc.partialStateOf pre.pstate).alwaysAcc = sortedMap u32Nat (·.val) pre.pstate.always_acc := rfl
+  have hdrs : (alloc.vec.Vec.deref rs).val = rs.val := by simp [alloc.vec.Vec.deref]
+  have hgI : ((g.val.toNat : Nat) : Int) = g.val := Int.toNat_of_nonneg hg0
+  have hfitS : Spec.Acc.SeqFits (Bridge.Work.paramsOf params) (octets32 pre.entropy) slot.val rounds.val g.val
+      ((s0.val).map Bridge.Work.transferOf) ((alloc.vec.Vec.deref rs).val.map workReport)
+      (Bridge.Acc.partialStateOf pre.pstate) (sortedMap u32Nat (·.val) pre.pstate.always_acc) := by
+    unfold Spec.Acc.AccFits at hfit
+    rw [hprep] at hfit
+    rw [hs0v, hdrs, ← hgI, ← haa, ← hps, ← hent]
+    exact hfit
+  have hseqS : Refines.JamAccumulate.Seq.SeqOK (Bridge.Work.paramsOf params) (octets32 pre.entropy) slot.val
+      rounds.val g.val ((s0.val).map Bridge.Work.transferOf) ((alloc.vec.Vec.deref rs).val.map workReport)
+      (Bridge.Acc.partialStateOf pre.pstate) (sortedMap u32Nat (·.val) pre.pstate.always_acc) := by
+    unfold AccSeqOK at hseq
+    rw [hprep] at hseq
+    rw [hs0v, hdrs, ← hgI, ← haa, ← hps, ← hent]
+    exact hseq
+  step with Refines.JamAccumulate.SeqR.acc_seq_spec invI memI inst Rm hinv hok hH h64 params pre.entropy slot
+    rounds inv g s0 (alloc.vec.Vec.deref rs) pre.pstate pre.pstate.always_acc hpre.2.2 hpre.2.2.2 hfitS hseqS
+    as ⟨r, inv1, hr⟩
+  -- jam-lean's accumulate through its parts, at the setup's values
+  have hacc : JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport) =
+      (JAM.accSeq (Bridge.Work.paramsOf params) (octets32 pre.entropy) slot.val rounds.val g.val
+          ((s0.val).map Bridge.Work.transferOf) ((alloc.vec.Vec.deref rs).val.map workReport)
+          (Bridge.Acc.partialStateOf pre.pstate) (sortedMap u32Nat (·.val) pre.pstate.always_acc)).bind fun x =>
+        .ok (Spec.AccTop.accFinish (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+          (reports.val.map workReport) (rs.val.map workReport) x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) := by
+    rw [Spec.AccTop.accumulate_eq, hprep, hs0v, hdrs, ← hgI, ← haa, ← hps, ← hent]
+    rfl
+  cases r with
+  | Err err =>
+    simp only [WP.spec_ok]
+    simp only at hr
+    rw [hacc, hr]; rfl
+  | Ok x =>
+    obtain ⟨n, e1, b, u, t⟩ := x
+    simp only at hr
+    obtain ⟨hseqEq, he1, hnl⟩ := hr
+    simp only []
+    sorry
 
 end Refines.JamAccumulate.Stf
