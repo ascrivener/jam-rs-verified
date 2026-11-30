@@ -149,6 +149,16 @@ impl<K: Key, V> SortedMap<K, V> {
         found
     }
 
+    /// The value at `k`, mutably, if any. Changing the value keeps the keys, so the order holds.
+    pub fn get_mut(&mut self, k: &K) -> Option<&mut V> {
+        let (found, i) = self.find(k);
+        if found {
+            Some(&mut self.0[i].value)
+        } else {
+            None
+        }
+    }
+
     /// Sets `k` to `v`, replacing any value it had.
     pub fn insert(&mut self, k: K, v: V) {
         let (found, i) = self.find(&k);
@@ -205,6 +215,13 @@ impl<K: Key, V: Clone> SortedMap<K, V> {
 // SortedSet
 // ---------------------------------------------------------------------------------------------
 
+/// Cloning a dictionary clones its entries, in order.
+impl<K: Key, V: Clone> Clone for SortedMap<K, V> {
+    fn clone(&self) -> SortedMap<K, V> {
+        SortedMap(self.0.clone())
+    }
+}
+
 /// A set of keys, held in strictly ascending order. The field is private: a set is built only by
 /// [`SortedSet::empty`], [`SortedSet::from_sorted`] (which checks the order) or
 /// [`SortedSet::from_vec`] (which sorts and deduplicates).
@@ -220,6 +237,13 @@ fn strictly_ascending<K: Key>(v: &[K]) -> bool {
         i += 1;
     }
     true
+}
+
+/// Cloning a set copies its keys, in order.
+impl<K: Key> Clone for SortedSet<K> {
+    fn clone(&self) -> SortedSet<K> {
+        SortedSet(self.0.clone())
+    }
 }
 
 impl<K: Key> SortedSet<K> {

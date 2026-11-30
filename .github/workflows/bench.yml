@@ -1,0 +1,55 @@
+# Timing benchmarks (docs/bench.md) on GitHub's ARM64 runner: the recompiler targets ARM64.
+# Run by hand (Actions → Benchmarks). Two builds of crates/jam-bench:
+#   proof profile: the pinned nightly, `[profile.proof]` and tools/proof-rustflags, as
+#                  lean-isa/BinarySpike/build.sh (the code the binary proofs are about);
+#   release:       stable `cargo --release` defaults, for contrast.
+# The tables go to the run summary and the `bench-results` artifact.
+name: Benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: "Smoke test with small inputs"
+        type: boolean
+        default: false
+
+jobs:
+  bench:
+    name: jam-bench (ARM64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned nightly
+        run: |
+          source tools/aeneas-pin
+          rustup toolchain install "$RUST_NIGHTLY" --profile minimal
+          echo "RUST_NIGHTLY=$RUST_NIGHTLY" >> "$GITHUB_ENV"
+      - name: Machine
+        run: |
+          mkdir -p bench-results
+          { uname -a; nproc; lscpu; } | tee bench-results/machine.txt
+      - name: Proof profile
+        # The same profile as lean-isa/BinarySpike/build.sh: `[profile.proof]` in Cargo.toml plus
+        # tools/proof-rustflags.
+        env:
+          QUICK: ${{ inputs.quick && '--quick' || '' }}
+        run: |
+          source tools/proof-rustflags
+          RUSTFLAGS="$PROOF_RUSTFLAGS" cargo "+$RUST_NIGHTLY" run --profile proof --locked -p jam-bench -- $QUICK | tee bench-results/proof-profile.md
+      - name: Release defaults
+        env:
+          QUICK: ${{ inputs.quick && '--quick' || '' }}
+        run: |
+          cargo run --release --locked -p jam-bench -- $QUICK | tee bench-results/release.md
+      - name: Summary
+        run: |
+          {
+            echo "## Machine"; echo '```'; head -3 bench-results/machine.txt; grep -E 'Model name|^CPU\(s\)' bench-results/machine.txt; echo '```'
+            echo "## Proof profile (pinned nightly, build.sh flags)"; cat bench-results/proof-profile.md
+            echo "## Release defaults (stable)"; cat bench-results/release.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench-results/

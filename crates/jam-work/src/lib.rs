@@ -181,6 +181,20 @@ pub struct DeferredTransfer {
     pub gas: u64,
 }
 
+/// Cloning a transfer clones its memo (`checkpoint`'s $y' \equiv x$ copies the transfers).
+impl Clone for DeferredTransfer {
+    fn clone(&self) -> DeferredTransfer {
+        DeferredTransfer {
+            source: self.source,
+            dest: self.dest,
+            dest_supervisor: self.dest_supervisor,
+            amount: self.amount,
+            memo: self.memo.clone(),
+            gas: self.gas,
+        }
+    }
+}
+
 impl Encode for DeferredTransfer {
     /// $\mathcal{E}(1, \mathcal{E}_4(s), \mathcal{E}_4(d), x_u, \mathcal{E}_8(a), m, \mathcal{E}_8(g))$ (GP v0.8.1 Appendix C).
     ///

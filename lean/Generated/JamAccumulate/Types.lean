@@ -3,9 +3,9 @@
 module
 public import Aeneas
 public import Generated.JamAccount.Types
+public import Generated.JamCollections.Types
 public import Generated.JamShuffle.Types
 public import Generated.JamCodec.Types
-public import Generated.JamCollections.Types
 public import Generated.JamPvm.Types
 public import Generated.JamWork.Types
 public import Generated.JamAccumulate.TypesExternal
@@ -26,6 +26,111 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
 
 namespace jam_accumulate
+
+/-- [core::marker::PhantomData]
+    Source: '/rustc/library/core/src/marker.rs', lines 812:0-812:39
+    Name pattern: [core::marker::PhantomData]
+    Visibility: public -/
+@[reducible, rust_type "core::marker::PhantomData"]
+def core.marker.PhantomData (T : Type _) := Unit
+
+/-- [jam_accumulate::accumulation::ReadyEntry]
+    Source: 'crates/jam-accumulate/src/accumulation.rs', lines 11:0-14:1
+    Visibility: public -/
+structure accumulation.ReadyEntry where
+  report : jam_codec.WorkReport
+  deps : jam_codec.HashSet
+
+/-- [jam_accumulate::ctx::PartialState]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 14:0-23:1
+    Visibility: public -/
+structure ctx.PartialState where
+  accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount
+  staging : alloc.vec.Vec (Array Std.U8 336#usize)
+  auth_queue : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
+  manager : Std.U32
+  assigners : alloc.vec.Vec Std.U32
+  delegator : Std.U32
+  registrar : Std.U32
+  always_acc : jam_collections.SortedMap Std.U32 Std.U64
+
+/-- [jam_accumulate::accumulation::AccState]
+    Source: 'crates/jam-accumulate/src/accumulation.rs', lines 18:0-24:1
+    Visibility: public -/
+structure accumulation.AccState where
+  slot : Std.U32
+  entropy : Array Std.U8 32#usize
+  ready : alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry)
+  accumulated : alloc.vec.Vec jam_codec.HashSet
+  pstate : ctx.PartialState
+
+/-- [jam_accumulate::accumulation::AccStat]
+    Source: 'crates/jam-accumulate/src/accumulation.rs', lines 28:0-32:1
+    Visibility: public -/
+structure accumulation.AccStat where
+  digests : Std.U32
+  transfers : Std.U32
+  gas : Std.U64
+
+/-- [jam_accumulate::accumulation::AccResult]
+    Source: 'crates/jam-accumulate/src/accumulation.rs', lines 36:0-40:1
+    Visibility: public -/
+structure accumulation.AccResult where
+  state : accumulation.AccState
+  stats : alloc.vec.Vec (Std.U32 × accumulation.AccStat)
+  outputs : alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize))
+
+/-- [jam_accumulate::accumulation::AccumulationError]
+    Source: 'crates/jam-accumulate/src/accumulation.rs', lines 43:0-48:1
+    Visibility: public -/
+@[discriminant isize]
+inductive accumulation.AccumulationError where
+| NewServiceConflict : Std.U32 → accumulation.AccumulationError
+| FuelExhausted : accumulation.AccumulationError
+
+/-- [jam_accumulate::ctx::Provision]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 26:0-29:1
+    Visibility: public -/
+structure ctx.Provision where
+  service : Std.U32
+  blob : alloc.vec.Vec Std.U8
+
+/-- [jam_accumulate::ctx::Implications]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 34:0-42:1
+    Visibility: public -/
+structure ctx.Implications where
+  id : Std.U32
+  state : ctx.PartialState
+  next_free : Std.U32
+  xfers : alloc.vec.Vec jam_work.DeferredTransfer
+  yield_ : Option (Array Std.U8 32#usize)
+  provisions : alloc.vec.Vec ctx.Provision
+  modified : jam_collections.SortedSet Std.U32
+
+/-- [jam_accumulate::ctx::AccCtx]
+    Source: 'crates/jam-accumulate/src/ctx.rs', lines 45:0-48:1
+    Visibility: public -/
+structure ctx.AccCtx where
+  x : ctx.Implications
+  y : ctx.Implications
+
+/-- [jam_accumulate::handler::AccEnv]
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 21:0-27:1
+    Visibility: public -/
+structure handler.AccEnv where
+  params : jam_work.Params
+  slot : Std.U32
+  entropy : Array Std.U8 32#usize
+  inputs : alloc.vec.Vec jam_work.AccumulateInput
+  code : alloc.vec.Vec Std.U8
+
+/-- [jam_accumulate::handler::AccHandler]
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 30:0-34:1
+    Visibility: public -/
+structure handler.AccHandler (Hs : Type _) where
+  env : handler.AccEnv
+  ctx : ctx.AccCtx
+  hasher : core.marker.PhantomData Hs
 
 /-- Trait declaration: [jam_accumulate::invoke::Invoke]
     Source: 'crates/jam-accumulate/src/invoke.rs', lines 17:0-19:1

@@ -54,10 +54,10 @@ def place (m : ModuleL) (b : Bases) : Layout where
   exitAddr := b.exitAddr
   callAddr := abs b m.stubs.call
 
-/-- The runtime's checked constructor accepts `b` for `m` only when the regions are disjoint and
-    the return address is outside the code. -/
+/-- The runtime's checked constructor accepts `b` for `m` only when the regions are disjoint, the
+    return address is outside the code, and the code base is 4-byte aligned (instruction fetch). -/
 def BasesOK (m : ModuleL) (b : Bases) : Prop :=
-  LayoutDisjoint (place m b) ∧ ExitOutsideCode (place m b)
+  LayoutDisjoint (place m b) ∧ ExitOutsideCode (place m b) ∧ b.codeBase.toNat % 4 = 0
 
 /-! ## The backend -/
 
