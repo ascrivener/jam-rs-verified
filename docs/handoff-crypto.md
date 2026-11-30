@@ -1,7 +1,7 @@
 # Handoff: crypto child (ring VRF chain)
 
 Session: https://claude.ai/code/session_01FAPLsawXC5VgqRRuztgyLq (child of the project parent).
-Updated: 2026-11-30 20:25 UTC.
+Updated: 2026-11-30 22:20 UTC.
 
 ## PR chain (merge in order; current merge rule: merge on green on own head, read notifications first)
 - #115 `claude/crypto-bandersnatch`: MERGED.
@@ -17,7 +17,21 @@ Updated: 2026-11-30 20:25 UTC.
   vrf_refines_proved, ring_refines_proved, safrole_proved, seal_valid_proved. AxiomCheck clean
   (6673). Open its PR (Claims) after #129 and #145 merge, merging main first.
 
-## Audit items (crypto)
+- Lane status 21:56: #129 MERGED; #123, #173 still open, so #145 still waits. Next check: send_later
+  trig_01FUBkoge7aYpot6vt5p45cP (22:58 UTC).
+
+## Piece A: block-import stages before guarantees (parent assignment, 2026-11-30)
+- Branch `claude/block-stages-pre` (worktree /home/user/pr1), from `claude/block-import-fn` 37018c93.
+  PR goes against block-import-fn (or main once that lands), with a Claims section.
+- New files: `lean/Spec/BlockImportStages.lean` (`state_safrole`, by rfl; parent approved, option (a)),
+  `lean/Refines/JamBlock/StagesPre.lean`: `disputes_stage_spec`, `safrole_stage_spec`,
+  `seal_stage_spec`, `assurances_stage_spec`, all compiling. Plus one import line in
+  `Refines/JamBlock.lean` (coverage), and README rows.
+- Statements approved by parent: seal `hu` (seal_valid's hlen restated); assurances `hκ : |κ'| < 2^32`
+  (README: "to be derived: |κ'| ∈ 𝕍 ⊆ [6, 3C] ...", NOT a fixed V ≤ 1023); `RhoInv ρ‡` owed by
+  the spine; BsVrfRefines shared by safrole and seal stages (say so in Claims).
+- Don't edit import.rs or the bridges; ask the block-import child via the parent.
+
 m1–m5 all done (m3 on #145 and safrole-instances).
 n1/n2/n4 docstrings went to the Safrole child (#129).
 
