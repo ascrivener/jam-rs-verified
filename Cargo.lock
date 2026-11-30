@@ -135,6 +135,7 @@ version = "0.0.0"
 dependencies = [
  "jam-codec",
  "jam-hash",
+ "jam-statistics",
 ]
 
 [[package]]
