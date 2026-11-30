@@ -19,11 +19,12 @@ use jam_hash::{Blake2b256, Keccak256};
 use jam_history::{AccOutput, HistoryInput, Reported};
 use jam_preimages::PreimageError;
 use jam_pvm::mem::Mem;
-use jam_reports::{LookupAnchor, ReportsError, ReportsInput};
+use jam_reports::{ReportsError, ReportsInput};
 use jam_statistics::hash_eq;
 use jam_safrole::{BsRing, BsVrf, SafroleError, SafroleInput, SafroleState};
 use jam_work::Params;
 
+use crate::anchor::{ancestry, Ancestry};
 use crate::encode::header_hash;
 use crate::state::State;
 use crate::{HeaderCheck, ImportTrace};
@@ -228,7 +229,6 @@ pub fn import_block_with<
     E: jam_ed25519::EdVerify,
     V: BsVrf,
     R: BsRing,
-    A: LookupAnchor,
     I: Invoke<M>,
     M: Mem,
 >(
@@ -379,7 +379,8 @@ pub fn import_block_with<
         auth_pools: s.auth_pools.clone(),
         known,
     };
-    let g_out = match jam_reports::guarantees::<H, E, A>(params, &r_in, &s.accounts, rho_dd, x.guarantees) {
+    let anc = ancestry::<H>(ancestors, h);
+    let g_out = match jam_reports::guarantees::<H, E, Ancestry>(params, &anc, &r_in, &s.accounts, rho_dd, x.guarantees) {
         Ok(o) => o,
         Err(e) => return Err(BlockError::Reports(e)),
     };

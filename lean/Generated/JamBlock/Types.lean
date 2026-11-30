@@ -38,8 +38,24 @@ set_option maxRecDepth 2048
 
 namespace jam_block
 
+/-- [jam_block::anchor::AncEntry]
+    Source: 'crates/jam-block/src/anchor.rs', lines 18:0-27:1
+    Visibility: public -/
+structure anchor.AncEntry where
+  slot : Std.U32
+  hash : Array Std.U8 32#usize
+  parent : Array Std.U8 32#usize
+  prior_state_root : Array Std.U8 32#usize
+
+/-- [jam_block::anchor::Ancestry]
+    Source: 'crates/jam-block/src/anchor.rs', lines 30:0-33:1
+    Visibility: public -/
+structure anchor.Ancestry where
+  entries : alloc.vec.Vec anchor.AncEntry
+  own : anchor.AncEntry
+
 /-- [jam_block::import::Extrinsic]
-    Source: 'crates/jam-block/src/import.rs', lines 32:0-43:1
+    Source: 'crates/jam-block/src/import.rs', lines 33:0-44:1
     Visibility: public -/
 structure import.Extrinsic where
   tickets : alloc.vec.Vec jam_codec.TicketProof
@@ -49,14 +65,14 @@ structure import.Extrinsic where
   guarantees : alloc.vec.Vec jam_codec.Guarantee
 
 /-- [jam_block::import::Block]
-    Source: 'crates/jam-block/src/import.rs', lines 46:0-49:1
+    Source: 'crates/jam-block/src/import.rs', lines 47:0-50:1
     Visibility: public -/
 structure import.Block where
   header : jam_codec.Header
   extrinsic : import.Extrinsic
 
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 21:0-38:1
+    Source: 'crates/jam-block/src/lib.rs', lines 22:0-39:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -70,7 +86,7 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::import::BlockError]
-    Source: 'crates/jam-block/src/import.rs', lines 54:0-63:1
+    Source: 'crates/jam-block/src/import.rs', lines 55:0-64:1
     Visibility: public -/
 @[discriminant isize]
 inductive import.BlockError where
@@ -120,7 +136,7 @@ structure state.State where
   accumulated : alloc.vec.Vec jam_codec.HashSet
 
 /-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 41:0-46:1
+    Source: 'crates/jam-block/src/lib.rs', lines 42:0-47:1
     Visibility: public -/
 structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport
