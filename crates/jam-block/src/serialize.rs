@@ -319,6 +319,16 @@ pub fn put_account<H: Hasher>(d: &mut SortedMap<Key31, Vec<u8>>, s: u32, a: &Ser
     }
 }
 
+/// Adds every account's pairs, in ascending service order (jam-lean's `flatMap` over $\delta$).
+pub fn put_accounts<H: Hasher>(d: &mut SortedMap<Key31, Vec<u8>>, accounts: &SortedMap<u32, ServiceAccount>) {
+    let s = accounts.as_slice();
+    let mut i = 0;
+    while i < s.len() {
+        put_account::<H>(d, s[i].key, &s[i].value);
+        i += 1;
+    }
+}
+
 /// The entries of a serialized state $T(\sigma)$, ascending by key, as jam-trie's `(key, value)` pairs.
 pub fn dict_entries(d: &SortedMap<Key31, Vec<u8>>) -> Vec<jam_trie::Entry> {
     let s = d.as_slice();

@@ -780,8 +780,42 @@ def serialize.put_account
       a.preimages
   serialize.put_account_loop1 jam_shuffleHasherInst d2 s p 0#usize
 
+/-- [jam_block::serialize::put_accounts]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 326:4-329:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.put_accounts_loop
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (d : jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8))
+  (s : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
+  (i : Std.Usize) :
+  Result (jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8))
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let e ← Slice.index_usize s i
+    let d1 ← serialize.put_account jam_shuffleHasherInst d e.key e.value
+    let i2 ← i + 1#usize
+    serialize.put_accounts_loop jam_shuffleHasherInst d1 s i2
+  else ok d
+partial_fixpoint
+
+/-- [jam_block::serialize::put_accounts]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 323:0-330:1
+    Visibility: public -/
+def serialize.put_accounts
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (d : jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8))
+  (accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result (jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8))
+  := do
+  let s ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey accounts
+  serialize.put_accounts_loop jam_shuffleHasherInst d s 0#usize
+
 /-- [jam_block::serialize::dict_entries]: loop 0:
-    Source: 'crates/jam-block/src/serialize.rs', lines 327:4-330:5
+    Source: 'crates/jam-block/src/serialize.rs', lines 337:4-340:5
     Visibility: public -/
 @[rust_loop]
 def serialize.dict_entries_loop
@@ -803,7 +837,7 @@ def serialize.dict_entries_loop
 partial_fixpoint
 
 /-- [jam_block::serialize::dict_entries]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 323:0-332:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 333:0-342:1
     Visibility: public -/
 def serialize.dict_entries
   (d : jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8)) :
@@ -816,7 +850,7 @@ def serialize.dict_entries
     (alloc.vec.Vec Std.U8))) 0#usize
 
 /-- [jam_block::serialize::dict_root]:
-    Source: 'crates/jam-block/src/serialize.rs', lines 335:0-337:1
+    Source: 'crates/jam-block/src/serialize.rs', lines 345:0-347:1
     Visibility: public -/
 def serialize.dict_root
   {H : Type _} (jam_trieHasherInst : jam_trie.Hasher H)

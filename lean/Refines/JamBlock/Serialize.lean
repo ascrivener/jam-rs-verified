@@ -1117,4 +1117,73 @@ theorem put_account_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefi
   rw [he, hp]
   simp [List.map_map, Function.comp_def, entry]
 
+/-- The number of pairs one account contributes to $T(\sigma)$ (at most). -/
+def acctLoad (a : jam_account.ServiceAccount) : Nat := 1 + a.entries.val.length + a.preimages.val.length
+
+/-- The pairs the accounts contribute, in order. -/
+def acctsPairs (l : List (jam_collections.Entry Std.U32 jam_account.ServiceAccount)) :
+    List (List UInt8 × List UInt8) :=
+  l.flatMap fun e => JAM.Serialize.account e.key.val (accountOf e.value)
+
+theorem put_accounts_loop_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8))
+    (s : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount)) (i : Usize)
+    (hd : MapInv key31 d) (hs : ∀ e ∈ s.val, AcctInv e.value)
+    (hcap : d.val.length + ((s.val.drop i.val).map fun e => acctLoad e.value).sum ≤ Usize.max) :
+    put_accounts_loop inst d s i ⦃ d' => MapInv key31 d' ∧
+      sortedMap key31 bytes d' = insAll (sortedMap key31 bytes d) (acctsPairs (s.val.drop i.val)) ∧
+      d'.val.length ≤ d.val.length + ((s.val.drop i.val).map fun e => acctLoad e.value).sum ⦄ := by
+  unfold put_accounts_loop
+  dsimp only
+  split
+  · have hi : i.val < s.val.length := by scalar_tac
+    have hd' := List.drop_eq_getElem_cons hi
+    rw [hd'] at hcap ⊢
+    simp only [List.map_cons, List.sum_cons, acctLoad] at hcap
+    step as ⟨e, he⟩
+    simp only [← he] at hcap ⊢
+    have hae : AcctInv e.value := by rw [he]; exact hs _ (List.getElem_mem _)
+    step with put_account_spec inst hH d e.key e.value hd hae (by omega) as ⟨d1, h1i, h1e, h1l⟩
+    step as ⟨i2, hi2⟩
+    have h2 := put_accounts_loop_spec inst hH d1 s i2 h1i hs (by rw [hi2]; simp only [acctLoad]; omega)
+    step with h2 as ⟨d2, h2i, h2e, h2l⟩
+    refine ⟨h2i, ?_, ?_⟩
+    · rw [h2e, h1e, hi2, acctsPairs, acctsPairs, List.flatMap_cons, insAll_append]
+    · rw [hi2] at h2l
+      simp only [List.map_cons, List.sum_cons, acctLoad] at h2l ⊢
+      omega
+  · have : s.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this, insAll_nil, hd, acctsPairs]
+termination_by s.val.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- All accounts' pairs, inserted in ascending service order: jam-lean's
+    `s.accounts.toList.flatMap fun (i, a) => Serialize.account i a`, for an accounts dictionary
+    satisfying `AccountsInv`. -/
+theorem put_accounts_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8))
+    (accts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+    (hd : MapInv key31 d) (ha : AccountsInv accts)
+    (hcap : d.val.length + (accts.val.map fun e => acctLoad e.value).sum ≤ Usize.max) :
+    put_accounts inst d accts ⦃ d' => MapInv key31 d' ∧
+      sortedMap key31 bytes d' = insAll (sortedMap key31 bytes d)
+        ((accountsOf accts).toList.flatMap fun (i, a) => JAM.Serialize.account i a) ∧
+      d'.val.length ≤ d.val.length + (accts.val.map fun e => acctLoad e.value).sum ⦄ := by
+  unfold put_accounts
+  have has : jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey accts =
+      ok (alloc.vec.Vec.deref accts) := rfl
+  have hdz : (alloc.vec.Vec.deref accts).val = accts.val := by simp [alloc.vec.Vec.deref]
+  simp only [has, bind_ok]
+  have h0 : (0#usize).val = 0 := rfl
+  have h := put_accounts_loop_spec inst hH d (alloc.vec.Vec.deref accts) 0#usize hd
+    (by rw [hdz]; exact ha.2) (by rw [h0, List.drop_zero, hdz]; exact hcap)
+  rw [h0, List.drop_zero, hdz] at h
+  apply WP.spec_mono h
+  rintro d' ⟨h1, h2, h3⟩
+  refine ⟨h1, ?_, h3⟩
+  rw [h2]
+  congr 1
+  rw [accountsOf, sortedMap_toList _ _ _ ha.1, acctsPairs, List.flatMap_map]
+  rfl
+
 end Refines.JamBlock.Serialize
