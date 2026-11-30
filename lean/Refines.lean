@@ -23,6 +23,7 @@ import Spec.StateInv.Rho
 import Spec.StateInv.Accounts
 import Spec.StateInv.History
 import Spec.StateInv.Disputes
+import Spec.StateInv.Privileged
 import Refines.JamAccumulate.PsiA
 import Refines.JamAccumulate.Accumulate
 import Refines.JamAccumulate.Privileged

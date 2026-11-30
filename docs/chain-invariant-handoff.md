@@ -3,10 +3,11 @@
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
 
-**Current status (2026-11-30):** PR #164 (S1/S2/S3/S6b-c lemmas) is green locally with main merged in
-(db784e9), on HOLD per the parent until main's "lean/Generated is up to date" check is fixed. On the
-all-clear: merge main, wait for green, read notifications, squash-merge, check main's next CI run.
-`stateInv_preserved` comes in a later PR, after #117, #159, #162 and block-import-stages land.
+<<<<<<< HEAD
+**Current status (2026-11-30, 17:00):** #164 merged (b28f21a). Branch `claude/chain-inv-2` (for the
+stateInv_preserved PR): R-c is proved on jam-lean's side through `accumulate` (`Spec/StateInv/Privileged.lean`,
+`accumulate_aa`). Still to do: lift it to `importBlockWith`, then S4/S6a (after #159/#162), the disputes wrapper
+(after #117), the `StateInv` structure, and `stateInv_preserved`.
 
 ## What it delivers
 1. `StateInv params σ` on jam-lean's `State` (semantic bounds) and `stateInv_preserved`:
@@ -30,6 +31,10 @@ The block-import child owns the Rust `State` type, `Bridge.Block.stateOf`, the s
 | S5 `StatsBound` | block-import-stages | `statsBound_preserved` | exists (block-import-stages) |
 | S6a `BalanceBound` | total < 2^64 | #162 `accumulate_total_le` + `importBlockWith_balEq` | pending #162 |
 | S6b `DepositOK`, S6c `FootprintInv` | deposits, entries ≤ items | `Spec/StateInv/Accounts.lean`: `preimages_dep`, `preimages_footprint`; accumulation: `accumulate_dep` (#157), (A′) row | preimages done |
+<<<<<<< HEAD
+=======
+| R-c `alwaysAccSize` (new, parent-approved via the block-import child, 2026-11-30) | \|χ_Z\| ≤ ⌊2^32/12⌋ = 357913941 (accumulate_spec's SeqOK needs f = χ_Z to fit usize; zero-gas entries mean gas gives no bound) | `Spec/StateInv/Privileged.lean`: `bless_aa`, `dispatch_aa`, `psiA_aa`, `accPar_aa`, `accumulate_aa` (bless reads 12n bytes, so 12n ≤ 2^32 and ≤ n keys; accPar's merge takes the manager's χ_Z or keeps the prior one); field `StateInv.alwaysAccSize`; also in check_state_inv | done through `accumulate`; the `importBlockWith` step is to do |
+>>>>>>> origin/claude/handoff-chain-inv
 | S6d `PreimageReq` | preimages have requests | — | **dropped** (Adam, 2026-11-30, option B): preimages' `Cap post 256` is an undischarged physical-capacity precondition; (A′) is unchanged |
 | R1–R5 | sortedness, RhoInv | stage specs; new `disputes_rhoInv` (audit M1) | not started; disputes is on #117 |
 
