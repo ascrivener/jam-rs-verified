@@ -21,7 +21,9 @@ The findings are overclaims and gaps in the README and in the stated trusted fac
 - M1, M2 and m1–m6 go to the binary-spike / trusted-runtime work.
 - Since the audit, #131 (the trusted crate's trampoline and `ExecBuf` proofs) and #148 (`NativeRuntime`
   implementing `Call`/`Runtime`) have landed. M1 is partly overtaken by them; the binary-spike child is
-  re-checking M1, M2 and m1–m6 against them. #141 has since made ı exact in `psi_h_native_spec` (the
+  re-checking M1, M2 and m1–m6 against them. #152 and #154 (trusted runtime hardening) then
+  addressed M1, M2 and m1–m6: a CI check that the proved words are the shipped code, the completed
+  trusted base, all 22 context words in `LayoutDisjoint`, and a 4-aligned code base in `BasesOK`/`CodeOK`. #141 has since made ı exact in `psi_h_native_spec` (the
   first note below).
 
 ## Major
