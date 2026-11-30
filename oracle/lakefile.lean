@@ -12,7 +12,7 @@ counts (and, later, the ring VRF's pairings).
 jam-lean is pinned at the same commit as in `../lean/lakefile.lean` (CI checks they agree). -/
 
 require «jam-lean» from git
-  "https://github.com/ascrivener/jam-lean" @ "224d892090f64a14f425bc58638a0eb3844e960d"
+  "https://github.com/ascrivener/jam-lean" @ "de9fc64afcac6c9ab4605949f3118048f2285a73"
 
 package oracle where
   leanOptions := #[⟨`autoImplicit, false⟩]
