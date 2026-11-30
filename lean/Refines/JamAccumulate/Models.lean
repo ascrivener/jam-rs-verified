@@ -76,7 +76,7 @@ theorem acc_par_model (h64 : 2 ^ 32 < Usize.max) (inv : _) (params : jam_work.Pa
 
 /-- `acc_seq_spec` at the interpreter, the page memory and the model hasher. -/
 theorem acc_seq_model (h64 : 2 ^ 32 < Usize.max) (params : jam_work.Params) (entropy : Std.Array U8 32#usize)
-    (slot : U32) (fuel : U64) (inv : _) (g : I128) (t : Slice jam_work.DeferredTransfer)
+    (slot : U32) (fuel : U128) (inv : _) (g : I128) (t : Slice jam_work.DeferredTransfer)
     (r : Slice jam_codec.WorkReport) (e : ctx.PartialState) (f : jam_collections.SortedMap U32 U64)
     (he : StateInv e) (hf : MapInv u32Nat f)
     (hfits : Spec.Acc.SeqFits (paramsOf params) (octets32 entropy) slot.val fuel.val g.val (t.val.map transferOf)

@@ -1,6 +1,7 @@
 //! $\Delta_+$, the sequential accumulation (GP v0.8.1 eq. `accseq`), as jam-lean's `JAM.accSeq` defines
 //! it: accumulate as many reports as fit in the gas, with the transfers $T$ lets through, then recurse
-//! with the deferred ones and those this round produced. `fuel` bounds the rounds (jam-lean note A47).
+//! with the deferred ones and those this round produced. `fuel` bounds the rounds (jam-lean note A47);
+//! it is `u128` because jam-lean's round count $|R^*| + g/575 + 2$ can exceed $2^{64}$.
 //! Gas is `i128`: jam-lean's is an `Int`, and the block's gas can exceed $2^{64}$ (finding F1).
 //! Proved equal to jam-lean in `lean/Refines/JamAccumulate/Seq.lean`.
 
@@ -161,7 +162,7 @@ pub fn acc_seq<I: Invoke<M>, M: Mem, H: Hasher>(
     params: &Params,
     entropy: &[u8; 32],
     slot: u32,
-    fuel: u64,
+    fuel: u128,
     g: i128,
     t: &[DeferredTransfer],
     r: &[WorkReport],

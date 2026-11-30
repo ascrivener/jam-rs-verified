@@ -5959,7 +5959,7 @@ def queue.ready_order
 partial_fixpoint
 
 /-- [jam_accumulate::seq::fixed_gas]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 22:4-25:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 23:4-26:5
     Visibility: public -/
 @[rust_loop]
 def seq.fixed_gas_loop0
@@ -5978,7 +5978,7 @@ def seq.fixed_gas_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::seq::fixed_gas]: loop 1:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 28:4-31:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 29:4-32:5
     Visibility: public -/
 @[rust_loop]
 def seq.fixed_gas_loop1
@@ -5998,7 +5998,7 @@ def seq.fixed_gas_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::seq::fixed_gas]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 19:0-33:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 20:0-34:1
     Visibility: public -/
 def seq.fixed_gas
   (t : Slice jam_work.DeferredTransfer)
@@ -6010,7 +6010,7 @@ def seq.fixed_gas
   seq.fixed_gas_loop1 g fs 0#usize
 
 /-- [jam_accumulate::seq::report_gas_limit]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 39:4-42:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 40:4-43:5
     Visibility: public -/
 @[rust_loop]
 def seq.report_gas_limit_loop
@@ -6031,14 +6031,14 @@ def seq.report_gas_limit_loop
 partial_fixpoint
 
 /-- [jam_accumulate::seq::report_gas_limit]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 36:0-44:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 37:0-45:1
     Visibility: public -/
 @[reducible]
 def seq.report_gas_limit (w : jam_codec.WorkReport) : Result Std.I128 := do
   seq.report_gas_limit_loop w 0#i128 0#usize
 
 /-- [jam_accumulate::seq::fit_or]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 61:0-67:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 62:0-68:1
     Visibility: public -/
 def seq.fit_or
   (pre : Std.I128) (fixed : Std.I128) (g : Std.I128) (k : Std.Usize)
@@ -6051,7 +6051,7 @@ def seq.fit_or
   else ok best
 
 /-- [jam_accumulate::seq::reports_that_fit]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 52:4-56:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 53:4-57:5
     Visibility: public -/
 @[rust_loop]
 def seq.reports_that_fit_loop
@@ -6072,7 +6072,7 @@ def seq.reports_that_fit_loop
 partial_fixpoint
 
 /-- [jam_accumulate::seq::reports_that_fit]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 48:0-58:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 49:0-59:1
     Visibility: public -/
 def seq.reports_that_fit
   (r : Slice jam_codec.WorkReport) (fixed : Std.I128) (g : Std.I128) :
@@ -6084,7 +6084,7 @@ def seq.reports_that_fit
   seq.fit_or pre fixed g i best
 
 /-- [jam_accumulate::seq::push_report_services]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 90:4-93:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 91:4-94:5
     Visibility: public -/
 @[rust_loop]
 def seq.push_report_services_loop
@@ -6104,7 +6104,7 @@ def seq.push_report_services_loop
 partial_fixpoint
 
 /-- [jam_accumulate::seq::push_report_services]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 87:0-95:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 88:0-96:1
     Visibility: public -/
 @[reducible]
 def seq.push_report_services
@@ -6114,7 +6114,7 @@ def seq.push_report_services
   seq.push_report_services_loop w v 0#usize
 
 /-- [jam_accumulate::seq::round_services]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 73:4-76:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 74:4-77:5
     Visibility: public -/
 @[rust_loop]
 def seq.round_services_loop0
@@ -6132,7 +6132,7 @@ def seq.round_services_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::seq::round_services]: loop 1:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 79:4-82:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 80:4-83:5
     Visibility: public -/
 @[rust_loop]
 def seq.round_services_loop1
@@ -6151,7 +6151,7 @@ def seq.round_services_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::seq::round_services]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 70:0-84:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 71:0-85:1
     Visibility: public -/
 def seq.round_services
   (r : Slice jam_codec.WorkReport) (i : Std.Usize)
@@ -6163,7 +6163,7 @@ def seq.round_services
   seq.round_services_loop1 v fs 0#usize
 
 /-- [jam_accumulate::seq::gas_after]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 101:4-104:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 102:4-105:5
     Visibility: public -/
 @[rust_loop]
 def seq.gas_after_loop0
@@ -6182,7 +6182,7 @@ def seq.gas_after_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::seq::gas_after]: loop 1:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 106:4-109:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 107:4-110:5
     Visibility: public -/
 @[rust_loop]
 def seq.gas_after_loop1
@@ -6201,7 +6201,7 @@ def seq.gas_after_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::seq::gas_after]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 98:0-111:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 99:0-112:1
     Visibility: public -/
 def seq.gas_after
   (g : Std.I128) (t : Slice jam_work.DeferredTransfer)
@@ -6212,7 +6212,7 @@ def seq.gas_after
   seq.gas_after_loop1 u x 0#usize
 
 /-- [jam_accumulate::seq::concat_xfers]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 117:4-120:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 118:4-121:5
     Visibility: public -/
 @[rust_loop]
 def seq.concat_xfers_loop0
@@ -6232,7 +6232,7 @@ def seq.concat_xfers_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::seq::concat_xfers]: loop 1:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 122:4-125:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 123:4-126:5
     Visibility: public -/
 @[rust_loop]
 def seq.concat_xfers_loop1
@@ -6252,7 +6252,7 @@ def seq.concat_xfers_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::seq::concat_xfers]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 114:0-127:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 115:0-128:1
     Visibility: public -/
 def seq.concat_xfers
   (a : Slice jam_work.DeferredTransfer) (b : Slice jam_work.DeferredTransfer) :
@@ -6264,7 +6264,7 @@ def seq.concat_xfers
   seq.concat_xfers_loop1 b v 0#usize
 
 /-- [jam_accumulate::seq::append_yields]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 133:4-136:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 134:4-137:5
     Visibility: public -/
 @[rust_loop]
 def seq.append_yields_loop
@@ -6283,7 +6283,7 @@ def seq.append_yields_loop
 partial_fixpoint
 
 /-- [jam_accumulate::seq::append_yields]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 130:0-138:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 131:0-139:1
     Visibility: public -/
 @[reducible]
 def seq.append_yields
@@ -6294,7 +6294,7 @@ def seq.append_yields
   seq.append_yields_loop b a 0#usize
 
 /-- [jam_accumulate::seq::append_gas]: loop 0:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 144:4-147:5
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 145:4-148:5
     Visibility: public -/
 @[rust_loop]
 def seq.append_gas_loop
@@ -6313,7 +6313,7 @@ def seq.append_gas_loop
 partial_fixpoint
 
 /-- [jam_accumulate::seq::append_gas]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 141:0-149:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 142:0-150:1
     Visibility: public -/
 @[reducible]
 def seq.append_gas
@@ -6323,13 +6323,13 @@ def seq.append_gas
   seq.append_gas_loop b a 0#usize
 
 /-- [jam_accumulate::seq::acc_seq]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 159:0-198:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 160:0-199:1
     Visibility: public -/
 def seq.acc_seq
   {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
   (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
   jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
-  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (fuel : Std.U64)
+  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (fuel : Std.U128)
   (g : Std.I128) (t : Slice jam_work.DeferredTransfer)
   (r : Slice jam_codec.WorkReport) (e : ctx.PartialState)
   (f : jam_collections.SortedMap Std.U32 Std.U64) :
@@ -6338,7 +6338,7 @@ def seq.acc_seq
     Std.U64)) × (alloc.vec.Vec jam_work.DeferredTransfer))
     accumulation.AccumulationError) × I)
   := do
-  if fuel = 0#u64
+  if fuel = 0#u128
   then
     ok (core.result.Result.Err accumulation.AccumulationError.FuelExhausted,
       inv)
@@ -6377,7 +6377,7 @@ def seq.acc_seq
         let t_next ← seq.concat_xfers s5 s6
         let empty ←
           jam_collections.SortedMap.empty Std.U64 jam_collections.U32.Insts.Jam_collectionsKey
-        let i4 ← fuel - 1#u64
+        let i4 ← fuel - 1#u128
         let s7 := alloc.vec.Vec.deref t_next
         let i5 := Slice.len r
         let s8 ←
