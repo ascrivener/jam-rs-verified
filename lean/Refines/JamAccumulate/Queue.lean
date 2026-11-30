@@ -219,4 +219,156 @@ theorem insert_sorted_spec (s : Slice H32) (k : H32) (hfit : s.length + 1 ≤ Us
       rintro ⟨hj, _⟩; exact ‹¬ _› (by scalar_tac)
     rw [hv, hout1, h3, if_neg hnex]
 
+/-- The result of an ordered insertion into a strictly ascending list is strictly ascending, with
+    exactly the old elements and `k`. -/
+theorem insert_asc (l : List H32) (k : H32) (n : Nat) (hn : n ≤ l.length) (hl : Asc l)
+    (hlt : ∀ j (hj : j < l.length), j < n → compare (hashList l[j]) (hashList k) = .lt)
+    (hge : ∀ hj : n < l.length, compare (hashList l[n]) (hashList k) ≠ .lt) :
+    Asc (l.take n ++ (if ∃ hj : n < l.length, l[n] = k then [] else [k]) ++ l.drop n) ∧
+    ∀ y, y ∈ l.take n ++ (if ∃ hj : n < l.length, l[n] = k then [] else [k]) ++ l.drop n ↔
+      y ∈ l ∨ y = k := by
+  split
+  · rename_i hex
+    obtain ⟨hj, e⟩ := hex
+    simp only [List.append_nil, List.take_append_drop]
+    refine ⟨hl, fun y => ⟨Or.inl, ?_⟩⟩
+    rintro (h | rfl)
+    · exact h
+    · rw [← e]; exact List.getElem_mem hj
+  · rename_i hnex
+    have hl' := hl
+    unfold Asc at hl' ⊢
+    rw [← List.take_append_drop n l, List.map_append, List.pairwise_append] at hl'
+    obtain ⟨htake, hdrop, hcross⟩ := hl'
+    -- k is below every element of the rest
+    have hk : ∀ y ∈ l.drop n, compare (hashList k) (hashList y) = .lt := by
+      intro y hy
+      have hnl : n < l.length := by
+        by_contra hc; simp [List.drop_eq_nil_of_le (by omega : l.length ≤ n)] at hy
+      have hkn : compare (hashList k) (hashList l[n]) = .lt := by
+        rcases compare_tri (hashList l[n]) (hashList k) with h | h | h
+        · exact absurd h (hge hnl)
+        · exact absurd ⟨hnl, hashList_injective h⟩ hnex
+        · exact h
+      rw [List.drop_eq_getElem_cons hnl, List.mem_cons] at hy
+      rcases hy with rfl | hy
+      · exact hkn
+      · rw [List.drop_eq_getElem_cons hnl, List.map_cons, List.pairwise_cons] at hdrop
+        exact Spec.compare_lt_trans hkn (hdrop.1 _ (List.mem_map_of_mem hy))
+    refine ⟨?_, fun y => ?_⟩
+    · rw [List.append_assoc, List.singleton_append, List.map_append, List.map_cons,
+        List.pairwise_append, List.pairwise_cons]
+      refine ⟨htake, ⟨?_, hdrop⟩, ?_⟩
+      · intro b hb
+        obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hb
+        exact hk y hy
+      · intro a ha b hb
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
+        rw [List.mem_cons] at hb
+        rcases hb with rfl | hb
+        · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hx
+          simp only [List.getElem_take]
+          exact hlt j (by simp at hj; omega) (by simp at hj; omega)
+        · exact hcross _ (List.mem_map_of_mem hx) _ hb
+    · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+      constructor
+      · rintro ((h | rfl) | h)
+        · exact Or.inl (List.mem_of_mem_take h)
+        · exact Or.inr rfl
+        · exact Or.inl (List.mem_of_mem_drop h)
+      · rintro (h | rfl)
+        · rw [← List.take_append_drop n l, List.mem_append] at h
+          rcases h with h | h
+          · exact Or.inl (Or.inl h)
+          · exact Or.inr h
+        · exact Or.inl (Or.inr rfl)
+
+/-! ## Sets -/
+
+theorem spec_eq_ok {α : Type} {m : Result α} {p : α → Prop} (h : m ⦃ p ⦄) : ∃ v, m = ok v ∧ p v := by
+  cases m using Result.cases with
+  | ret r => exact ⟨r, rfl, (WP.spec_ok r).mp h⟩
+  | vis i k => exact ((WP.spec_vis i k).mp h).elim
+  | div => exact (WP.spec_div.mp h).elim
+
+theorem extend_hashes_spec (v : alloc.vec.Vec H32) (s : Slice H32)
+    (h : v.val.length + s.val.length ≤ Usize.max) :
+    alloc.vec.Vec.extend_from_slice (core.clone.CloneArray 32#usize core.clone.CloneU8) v s ⦃ v' =>
+      v'.val = v.val ++ s.val ⦄ := by
+  unfold alloc.vec.Vec.extend_from_slice
+  simp only [alloc.vec.Vec.length, Slice.length, h, _root_.dite_true]
+  step*
+  intro x _
+  obtain ⟨a', ha', e⟩ := spec_eq_ok (core.array.CloneArray.clone_spec core.clone.CloneU8 x
+    (fun _ _ => rfl))
+  rw [ha', ← e]
+
+/-- `set_of v` is `v`, for a strictly ascending `v`. -/
+theorem set_of_spec (v : alloc.vec.Vec H32) (hv : Asc v.val) : queue.set_of v ⦃ r => r = v ⦄ := by
+  unfold queue.set_of
+  step with Refines.JamCodec.hashSet_from_sorted_spec v as ⟨o, ho1, ho2⟩
+  cases o with
+  | none => exact absurd hv (ho2 rfl)
+  | some t => simp only [WP.spec_ok]; exact (ho1 t rfl).1
+
+/-- A set's elements, in order (`as_slice`), are its vector. -/
+theorem as_slice_val (a : jam_codec.HashSet) : jam_codec.HashSet.as_slice a = ok (alloc.vec.Vec.deref a) := rfl
+
+theorem clone_set_spec (a : jam_codec.HashSet) (ha : Asc a.val) : queue.clone_set a ⦃ r => r = a ⦄ := by
+  unfold queue.clone_set
+  rw [as_slice_val]
+  simp only [bind_ok]
+  step with extend_hashes_spec (alloc.vec.Vec.new H32) (alloc.vec.Vec.deref a)
+    (by simp [alloc.vec.Vec.deref]) as ⟨v, hv⟩
+  have e : v = a := by
+    apply alloc.vec.Vec.ext; rw [hv]; simp [alloc.vec.Vec.deref]
+  subst e
+  exact set_of_spec v ha
+
+theorem set_diff_loop_spec (b : jam_codec.HashSet) (xs : Slice H32) (out : alloc.vec.Vec H32)
+    (i : Usize) (hi : i.val ≤ xs.length) (hfit : out.length + (xs.length - i.val) ≤ Usize.max) :
+    queue.set_diff_loop b xs out i ⦃ r =>
+      r.val = out.val ++ (xs.val.drop i.val).filter (fun y => decide (y ∉ b.val)) ⦄ := by
+  unfold queue.set_diff_loop
+  simp only []
+  split
+  · rw [as_slice_val]; simp only [bind_ok]
+    step as ⟨a, ha⟩
+    step with contains_spec (alloc.vec.Vec.deref b) a as ⟨c, hc⟩
+    have hlt : i.val < xs.val.length := by scalar_tac
+    have hc' : c = true ↔ a ∈ b.val := by simpa [alloc.vec.Vec.deref] using hc
+    split
+    · step as ⟨i2, hi2⟩
+      apply WP.spec_mono (set_diff_loop_spec b xs out i2 (by scalar_tac) (by scalar_tac))
+      intro r hr
+      rw [hr, hi2, List.drop_eq_getElem_cons hlt, ← ha, List.filter_cons]
+      simp [hc'.mp ‹_›]
+    · step with alloc.vec.Vec.push_spec out a (by scalar_tac) as ⟨out1, hout1⟩
+      step as ⟨i2, hi2⟩
+      apply WP.spec_mono (set_diff_loop_spec b xs out1 i2 (by scalar_tac) (by scalar_tac))
+      intro r hr
+      have hn : a ∉ b.val := fun h => ‹¬ c = true› (hc'.mpr h)
+      rw [hr, hout1, hi2, List.drop_eq_getElem_cons hlt, ← ha, List.filter_cons]
+      simp [hn]
+  · simp only [WP.spec_ok]
+    have : xs.val.length ≤ i.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by xs.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- $a \setminus b$: `a`'s elements not in `b`, in order. -/
+theorem set_diff_spec (a b : jam_codec.HashSet) (ha : Asc a.val) :
+    queue.set_diff a b ⦃ r => r.val = a.val.filter (fun y => decide (y ∉ b.val)) ∧ Asc r.val ⦄ := by
+  unfold queue.set_diff
+  rw [as_slice_val]; simp only [bind_ok]
+  step with set_diff_loop_spec b (alloc.vec.Vec.deref a) (alloc.vec.Vec.new H32) 0#usize
+    (by simp) (by simp [alloc.vec.Vec.deref]) as ⟨out, hout⟩
+  have hv : out.val = a.val.filter (fun y => decide (y ∉ b.val)) := by
+    simpa [alloc.vec.Vec.deref] using hout
+  have hasc : Asc out.val := by
+    unfold Asc at *; rw [hv]
+    exact ha.sublist ((List.filter_sublist).map _)
+  step with set_of_spec out hasc as ⟨r, hr⟩
+  subst hr; exact ⟨hv, hasc⟩
+
 end Refines.JamAccumulate.Queue
