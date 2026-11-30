@@ -12,6 +12,7 @@ jam-authorization = { path = "../jam-authorization" }
 jam-account = { path = "../jam-account" }
 jam-bandersnatch = { path = "../jam-bandersnatch" }
 jam-accumulate = { path = "../jam-accumulate" }
+jam-block = { path = "../jam-block" }
 jam-codec = { path = "../jam-codec" }
 jam-history = { path = "../jam-history" }
 jam-collections = { path = "../jam-collections" }

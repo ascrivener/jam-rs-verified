@@ -40,3 +40,8 @@ pub struct ImportTrace {
     /// The accumulation output root.
     pub acc_root: Hash,
 }
+
+pub mod encode;
+
+#[cfg(test)]
+mod tests;
