@@ -92,7 +92,7 @@ def availabilitySpecOf : List String → Option jam_codec.AvailabilitySpec
   | _ => none
 
 /-- An Aeneas `u8` array of length 96 (a signature) holding `bs`, if `bs` has 96 octets. -/
-def sigOf (bs : List Nat) : Option (Std.Array U8 96#usize) :=
+def bsSigOf (bs : List Nat) : Option (Std.Array U8 96#usize) :=
   let l := bs.map (fun b => (⟨BitVec.ofNat 8 b⟩ : U8))
   if h : l.length = (96#usize).val then some (.from l h) else none
 
@@ -199,7 +199,7 @@ def runCase (ws : List String) : Option Bool :=
       extrinsic_hash := ← hashOf (← parseHex x), slot := ⟨BitVec.ofNat _ (← slot.toNat?)⟩,
       epoch_mark := ← epochMarkOf e, winners_mark := ← winnersOf wm,
       offenders_mark := ← hashVecOf o, author_index := ⟨BitVec.ofNat _ (← a.toNat?)⟩,
-      vrf_sig := ← sigOf (← parseHex v), seal_sig := ← sigOf (← parseHex sl) }
+      vrf_sig := ← bsSigOf (← parseHex v), seal_sig := ← bsSigOf (← parseHex sl) }
     pure (okBytes (jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new U8)) ==
       some (← parseHex out))
   | _ => none
