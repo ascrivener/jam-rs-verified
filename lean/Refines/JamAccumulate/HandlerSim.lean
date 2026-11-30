@@ -88,4 +88,100 @@ theorem accHandlerFn_ctx {Hs : Type} (env : JAM.AccEnv) (n : Nat) (gas : UInt64)
   obtain ⟨e1, e2, e3⟩ := Classical.choose_spec hex
   exact handler_ext _ _ (e1.trans he.symm) e3 hi (e2.trans hc.symm)
 
+/-- An entry of an ascending map is what the bridged map holds at its key. -/
+theorem sortedMap_getElem?_of_mem {V V' : Type} (bv : V → V') (m : jam_collections.SortedMap U32 V)
+    (hm : MapInv u32Nat m) (e : jam_collections.Entry U32 V) (he : e ∈ m.val) :
+    (sortedMap u32Nat bv m)[e.key.val]? = some (bv e.value) := by
+  have hdist : (m.val.map (entry u32Nat bv)).Pairwise (fun a b => ¬ compare a.1 b.1 = .eq) := by
+    unfold MapInv Spec.Collections.Asc at hm
+    rw [List.pairwise_map] at hm ⊢
+    exact hm.imp (fun h => by simp only [entry] at *; rw [h]; simp)
+  have := Std.ExtTreeMap.getElem?_ofList_of_mem (cmp := compare) (k := u32Nat e.key) (k' := u32Nat e.key)
+    (Nat.compare_eq_eq.mpr rfl) hdist (List.mem_map.mpr ⟨e, he, rfl⟩)
+  simp only [sortedMap]
+  rw [show e.key.val = u32Nat e.key from rfl, this]
+
+/-- The handler invariant gives the host functions' preconditions. -/
+theorem dpre_of_hinv {Hs : Type} (env : JAM.AccEnv) (h : handler.AccHandler Hs) (g : Nat)
+    (hi : HInv env h g) (h64 : 2 ^ 32 < Usize.max) : DPre h.env h.ctx := by
+  obtain ⟨_, hei, hc, hself, hbal, _, hl, hent⟩ := hi
+  have hU := usize_max_64 h64
+  refine ⟨hei, hc, hself, hbal, ⟨?_, modified_cap h.ctx.x hc.1 h64⟩, ?_, ?_⟩
+  · intro e he
+    have hg := sortedMap_getElem?_of_mem accountOf h.ctx.x.state.accounts hc.1.1.1.1 e he
+    have hk := hent e.key.val (accountOf e.value) (by
+      rw [Std.ExtTreeMap.get?_eq_getElem?]; exact hg)
+    have hai : AcctInv e.value := hc.1.1.1.2 e he
+    have hsz : (accountOf e.value).entries.size = e.value.entries.val.length :=
+      sortedMap_size key27 bytes e.value.entries hai.1
+    omega
+  · have : (ctxOf h.ctx).1.xfers.length = h.ctx.x.xfers.val.length := by
+      simp [ctxOf, implicationsOf]
+    omega
+  · have : (ctxOf h.ctx).1.provisions.size = h.ctx.x.provisions.val.length :=
+      sortedSet_size provOf h.ctx.x.provisions hc.1.2.1
+    omega
+
+/-- **The Rust accumulate handler refines `accHandlerFn env` under `HInv env`** (the contract
+    `HostRefinesWithInv` of #147, for any memory meeting `MemOK`). -/
+theorem acc_handler_refines {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R)
+    (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
+    HostRefinesWithInv (handler.AccHandler.Insts.Jam_pvmPsi_hHost hs inst) R (HInv env) (accHandlerFn env) := by
+  intro x n g regs m μ hx hR
+  have hd := dpre_of_hinv env x g.val hx h64
+  obtain ⟨henv, hei, hc, hself, hbal, hbaly, hl, hent⟩ := hx
+  simp only [handler.AccHandler.Insts.Jam_pvmPsi_hHost, handler.AccHandler.Insts.Jam_pvmPsi_hHost.call]
+  step with dispatch_spec hs hH inst R hok x.env x.ctx hd n g regs m μ hR h64 as ⟨p, c', regs', m', hD, hc'⟩
+  obtain ⟨d1, d2, d3, d4, d5⟩ := hD
+  have hg : (UInt64.ofNat g.val).toNat = g.val := by
+    rw [UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by scalar_tac)
+  generalize ho : JAM.AccHost.dispatch (envOf x.env) n.val g.val (regsOf regs) μ (ctxOf x.ctx) = o at d1 d2 d3 d4 d5
+  have hf : JAM.accHostFn env n.val (UInt64.ofNat g.val) (regsOf regs) μ (ctxOf x.ctx) =
+      ⟨o.status, UInt64.ofNat o.gas, o.regs, o.mem, o.ctx⟩ := by
+    rw [Spec.Acc.accHostFn_eq, hg, ← henv, ho]
+  have hog : o.gas ≤ g.val := by
+    rw [← ho]; exact Spec.Acc.dispatch_gas_le _ _ _ _ _ _
+  have hgo : (UInt64.ofNat o.gas).toNat = o.gas := by
+    rw [UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by scalar_tac)
+  have hfx : ∀ q, accHandlerFn (Hs := Hs) env n.val (UInt64.ofNat g.val) (regsOf regs) μ x = q →
+      q.status = o.status ∧ q.gas = UInt64.ofNat o.gas ∧ q.regs = o.regs ∧ q.mem = o.mem := by
+    rintro q rfl; simp [accHandlerFn, hf]
+  obtain ⟨f1, f2, f3, f4⟩ := hfx _ rfl
+  have hctx : (accHandlerFn (Hs := Hs) env n.val (UInt64.ofNat g.val) (regsOf regs) μ x).ctx = { x with ctx := c' } :=
+    accHandlerFn_ctx env n.val _ _ μ x { x with ctx := c' } rfl (by rw [hf]; exact d3) hc'
+  refine ⟨by rw [f1]; exact d1, by rw [f2, hgo]; exact d2, hctx.symm, by rw [f3]; exact d4,
+    by rw [f4]; exact d5, ?_⟩
+  -- the invariant at every gas up to the remaining gas
+  intro g' hg'
+  have hs0 : ((ctxOf x.ctx).1.state.accounts.get? (ctxOf x.ctx).1.id).isSome := hself
+  have hk := Spec.Acc.dispatch_keeps (envOf x.env) n.val g.val (regsOf regs) μ (ctxOf x.ctx) hs0
+  have hy := Spec.Acc.dispatch_y (envOf x.env) n.val g.val (regsOf regs) μ (ctxOf x.ctx)
+  have hls := Spec.Acc.dispatch_lists (envOf x.env) n.val g.val (regsOf regs) μ (ctxOf x.ctx)
+  rw [ho] at hk hy hls
+  have hc1 : (ctxOf c').1 = o.ctx.1 := congrArg Prod.fst d3
+  have hc2 : (ctxOf c').2 = o.ctx.2 := congrArg Prod.snd d3
+  obtain ⟨hsx, hbx⟩ := keeps_of_agree x.ctx c' o.ctx.1 (Or.inr hc1) hk hbal
+  have hgp : g' ≤ o.gas := by rw [← d2]; exact hg'
+  refine ⟨henv, hei, hc', hsx, hbx, ?_, ?_, ?_⟩
+  · show Spec.Acc.BalanceBound (ctxOf c').2.state.accounts
+    rw [hc2]
+    rcases hy with h | h <;> rw [h]
+    · exact hbaly
+    · exact hbal
+  · show 575 * (ctxOf c').1.xfers.length + 3980 * (ctxOf c').1.provisions.size + g' ≤ 2 ^ 64 - 1
+    rw [hc1]; omega
+  · intro k a' hka
+    show a'.entries.size + g' / 2193 < 2 ^ 64 - 1
+    have hka' : o.ctx.1.state.accounts.get? k = some a' := by rw [← hc1]; exact hka
+    have he := Spec.Acc.dispatch_entries (envOf x.env) n.val g.val (regsOf regs) μ (ctxOf x.ctx) k a'
+      (by rw [ho]; exact hka')
+    rw [ho] at he
+    have hdiv : g' / 2193 ≤ o.gas / 2193 := Nat.div_le_div_right hgp
+    have hgv : g.val < 2 ^ 64 := by scalar_tac
+    revert he
+    cases hprev : (ctxOf x.ctx).1.state.accounts.get? k with
+    | none => intro he; dsimp only at he; omega
+    | some a => intro he; dsimp only at he; have := hent k a hprev; omega
+
 end Refines.JamAccumulate
