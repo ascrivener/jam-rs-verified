@@ -83,6 +83,21 @@ trust items are:
 - **the shipped SRS** (README preconditions row, crypto audit n3);
 - the schemes' cryptographic soundness (not proved).
 
+### 2b. `Refines.JamBlock.import_block_spec_interp` (parent, 2026-11-30)
+
+This is the same closed statement, but with Ψ_M given by jam-pvm's interpreter
+(`invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory`) instead of the recompiler. Its contract,
+`Refines.JamAccumulate.invokeRefinesInv_interp` (built on `psi_m_spec_inv`), is the same
+`InvokeRefinesInv … memRel` that §1 consumes, and its only hypothesis is h64, which §1 already carries.
+So it is a second instantiation of §1, at about the cost of §2's own instantiation.
+
+It drops these trust items relative to §2:
+- LNSym (the arm64 ISA semantics);
+- the recompiler's native-call assumption (NativeCall′, H6);
+- the binary-level proof of `jam-recomp-native`.
+
+Remaining trust: the shipped SRS and the schemes' soundness, as in §2. It gets its own README row.
+
 ## 3. Refined `Spec.BlockBalance.importBlockWith_balEq`
 
 It names η′₀ and 𝐑 via `ReachesAcc`, so #162's `accumulate_total_le` needs `BlockRoom` only at those values.
