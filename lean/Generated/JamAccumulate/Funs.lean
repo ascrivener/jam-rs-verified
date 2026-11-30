@@ -1754,6 +1754,58 @@ def host.accumulate.transfer_pd
            else ok (src != dst)
     else ok false
 
+/-- [jam_accumulate::host::accumulate::transfer_cash]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 873:0-895:1 -/
+def host.accumulate.transfer_cash
+  (sb : Std.U64) (ssb : Std.U64) (smin : Std.U128) (mode : Std.U64)
+  (amount : Std.U64) (credit_self : Bool) :
+  Result Bool
+  := do
+  let b ← host.accumulate.debits_balance mode
+  if b
+  then
+    if amount > sb
+    then ok true
+    else
+      let b1 ← sb - amount
+      let (b2, s) ←
+        if credit_self
+        then
+          do
+          let b3 ← host.accumulate.credits_supervisor mode
+          if b3
+          then
+            let i ← lift (core.num.U64.saturating_add ssb amount)
+            ok (b1, i)
+          else
+            let i ← lift (core.num.U64.saturating_add b1 amount)
+            ok (i, ssb)
+        else ok (b1, ssb)
+      let i ← lift (UScalar.cast .U128 b2)
+      let i1 ← lift (UScalar.cast .U128 s)
+      let i2 ← i + i1
+      ok (i2 < smin)
+  else
+    if amount > ssb
+    then ok true
+    else
+      let s ← ssb - amount
+      let (b1, s1) ←
+        if credit_self
+        then
+          do
+          let b2 ← host.accumulate.credits_supervisor mode
+          if b2
+          then let i ← lift (core.num.U64.saturating_add s amount)
+               ok (sb, i)
+          else let i ← lift (core.num.U64.saturating_add sb amount)
+               ok (i, s)
+        else ok (sb, s)
+      let i ← lift (UScalar.cast .U128 b1)
+      let i1 ← lift (UScalar.cast .U128 s1)
+      let i2 ← i + i1
+      ok (i2 < smin)
+
 /-- [jam_accumulate::host::general::LOW]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 32:0-32:34
     Visibility: public -/
@@ -1761,7 +1813,7 @@ def host.accumulate.transfer_pd
 def host.general.LOW : Result Std.U64 := core.num.U64.MAX - 7#u64
 
 /-- [jam_accumulate::host::accumulate::transfer_check]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 874:0-917:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 900:0-925:1 -/
 def host.accumulate.transfer_check
   (x : ctx.Implications) (src : Std.U64) (dst : Std.U64) (mode : Std.U64)
   (amount : Std.U64) (l : Std.U64) (o : Std.U64) :
@@ -1799,143 +1851,28 @@ def host.accumulate.transfer_check
               let b1 ← host.accumulate.transfer_pd x src1 dst1 mode o
               if b1
               then
-                if o != 0#u64
-                then
-                  if l < da.min_memo_gas
-                  then host.general.LOW
-                  else
-                    let b2 ← host.accumulate.debits_balance mode
-                    if b2
-                    then
-                      if amount > sa.balance
-                      then host.general.CASH
-                      else
-                        let b3 ← sa.balance - amount
-                        let (b4, s) ←
-                          if o = 0#u64
-                          then
-                            if src1 = dst1
-                            then
-                              do
-                              let b5 ←
-                                host.accumulate.credits_supervisor mode
-                              if b5
-                              then
-                                let i2 ←
-                                  lift (core.num.U64.saturating_add
-                                    sa.supervisor_balance amount)
-                                ok (b3, i2)
-                              else
-                                let i2 ←
-                                  lift (core.num.U64.saturating_add b3 amount)
-                                ok (i2, sa.supervisor_balance)
-                            else ok (b3, sa.supervisor_balance)
-                          else ok (b3, sa.supervisor_balance)
-                        let i2 ← lift (UScalar.cast .U128 b4)
-                        let i3 ← lift (UScalar.cast .U128 s)
-                        let i4 ← i2 + i3
-                        if i4 < smin
-                        then host.general.CASH
-                        else ok host.general.OK
-                    else
-                      if amount > sa.supervisor_balance
-                      then host.general.CASH
-                      else
-                        let s ← sa.supervisor_balance - amount
-                        let (b3, s1) ←
-                          if o = 0#u64
-                          then
-                            if src1 = dst1
-                            then
-                              do
-                              let b4 ←
-                                host.accumulate.credits_supervisor mode
-                              if b4
-                              then
-                                let i2 ←
-                                  lift (core.num.U64.saturating_add s amount)
-                                ok (sa.balance, i2)
-                              else
-                                let i2 ←
-                                  lift (core.num.U64.saturating_add sa.balance
-                                    amount)
-                                ok (i2, s)
-                            else ok (sa.balance, s)
-                          else ok (sa.balance, s)
-                        let i2 ← lift (UScalar.cast .U128 b3)
-                        let i3 ← lift (UScalar.cast .U128 s1)
-                        let i4 ← i2 + i3
-                        if i4 < smin
-                        then host.general.CASH
-                        else ok host.general.OK
+                let low ←
+                  if o != 0#u64
+                  then ok (l < da.min_memo_gas)
+                  else ok false
+                if low
+                then host.general.LOW
                 else
-                  let b2 ← host.accumulate.debits_balance mode
+                  let credit_self ←
+                    if o = 0#u64
+                    then ok (src1 = dst1)
+                    else ok false
+                  let b2 ←
+                    host.accumulate.transfer_cash sa.balance
+                      sa.supervisor_balance smin mode amount credit_self
                   if b2
-                  then
-                    if amount > sa.balance
-                    then host.general.CASH
-                    else
-                      let b3 ← sa.balance - amount
-                      let (b4, s) ←
-                        if o = 0#u64
-                        then
-                          if src1 = dst1
-                          then
-                            do
-                            let b5 ← host.accumulate.credits_supervisor mode
-                            if b5
-                            then
-                              let i2 ←
-                                lift (core.num.U64.saturating_add
-                                  sa.supervisor_balance amount)
-                              ok (b3, i2)
-                            else
-                              let i2 ←
-                                lift (core.num.U64.saturating_add b3 amount)
-                              ok (i2, sa.supervisor_balance)
-                          else ok (b3, sa.supervisor_balance)
-                        else ok (b3, sa.supervisor_balance)
-                      let i2 ← lift (UScalar.cast .U128 b4)
-                      let i3 ← lift (UScalar.cast .U128 s)
-                      let i4 ← i2 + i3
-                      if i4 < smin
-                      then host.general.CASH
-                      else ok host.general.OK
-                  else
-                    if amount > sa.supervisor_balance
-                    then host.general.CASH
-                    else
-                      let s ← sa.supervisor_balance - amount
-                      let (b3, s1) ←
-                        if o = 0#u64
-                        then
-                          if src1 = dst1
-                          then
-                            do
-                            let b4 ← host.accumulate.credits_supervisor mode
-                            if b4
-                            then
-                              let i2 ←
-                                lift (core.num.U64.saturating_add s amount)
-                              ok (sa.balance, i2)
-                            else
-                              let i2 ←
-                                lift (core.num.U64.saturating_add sa.balance
-                                  amount)
-                              ok (i2, s)
-                          else ok (sa.balance, s)
-                        else ok (sa.balance, s)
-                      let i2 ← lift (UScalar.cast .U128 b3)
-                      let i3 ← lift (UScalar.cast .U128 s1)
-                      let i4 ← i2 + i3
-                      if i4 < smin
-                      then host.general.CASH
-                      else ok host.general.OK
+                  then host.general.CASH
+                  else ok host.general.OK
               else host.general.HUH
             else host.general.HUH
 
 /-- [jam_accumulate::host::accumulate::transfer_commit]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 923:0-952:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 931:0-960:1 -/
 def host.accumulate.transfer_commit
   (x : ctx.Implications) (src : Std.U32) (dst : Std.U32) (mode : Std.U64)
   (amount : Std.U64) (l : Std.U64) (o : Std.U64) (memo : alloc.vec.Vec Std.U8)
@@ -2005,7 +1942,7 @@ def host.accumulate.transfer_commit
       }
 
 /-- [jam_accumulate::host::accumulate::host_transfer]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 961:0-986:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 969:0-994:1
     Visibility: public -/
 def host.accumulate.host_transfer
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
@@ -2060,7 +1997,7 @@ def host.accumulate.host_transfer
       ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m, { c with x := i2 })
 
 /-- [jam_accumulate::host::accumulate::query_regs]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1029:0-1047:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1037:0-1055:1 -/
 def host.accumulate.query_regs
   (t : Option (alloc.vec.Vec Std.U32)) : Result (Std.U64 × Std.U64) := do
   match t with
@@ -2116,7 +2053,7 @@ def host.accumulate.query_regs
           else ok (host.general.NONE, 0#u64)
 
 /-- [jam_accumulate::host::accumulate::query_lookup]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1020:0-1025:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1028:0-1033:1 -/
 def host.accumulate.query_lookup
   {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (accts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -2133,7 +2070,7 @@ def host.accumulate.query_lookup
     host.accumulate.query_regs o1
 
 /-- [jam_accumulate::host::accumulate::host_query]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 996:0-1016:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1004:0-1024:1
     Visibility: public -/
 def host.accumulate.host_query
   {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
@@ -2182,14 +2119,14 @@ def host.accumulate.host_query
           { c with x := { c.x with state := ps } })
 
 /-- [jam_accumulate::host::accumulate::pair]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1050:0-1055:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1058:0-1063:1 -/
 def host.accumulate.pair
   (a : Std.U32) (b : Std.U32) : Result (alloc.vec.Vec Std.U32) := do
   let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) a
   alloc.vec.Vec.push v b
 
 /-- [jam_accumulate::host::accumulate::triple]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1058:0-1062:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1066:0-1070:1 -/
 def host.accumulate.triple
   (a : Std.U32) (b : Std.U32) (c : Std.U32) :
   Result (alloc.vec.Vec Std.U32)
@@ -2198,7 +2135,7 @@ def host.accumulate.triple
   alloc.vec.Vec.push v c
 
 /-- [jam_accumulate::host::accumulate::solicit_history]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1065:0-1076:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1073:0-1084:1 -/
 def host.accumulate.solicit_history
   (t : Option (alloc.vec.Vec Std.U32)) (slot : Std.U32) :
   Result (Option (alloc.vec.Vec Std.U32))
@@ -2220,7 +2157,7 @@ def host.accumulate.solicit_history
     else ok none
 
 /-- [jam_accumulate::host::accumulate::solicit_checked]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1106:0-1135:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1114:0-1143:1 -/
 def host.accumulate.solicit_checked
   {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (x : ctx.Implications) (d : Std.U32) (h : Array Std.U8 32#usize)
@@ -2286,7 +2223,7 @@ def host.accumulate.solicit_checked
            ok (i3, x)
 
 /-- [jam_accumulate::host::accumulate::host_solicit]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1085:0-1103:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1093:0-1111:1
     Visibility: public -/
 def host.accumulate.host_solicit
   {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
@@ -2335,7 +2272,7 @@ def host.accumulate.host_solicit
           { c with x := i3 })
 
 /-- [jam_accumulate::host::accumulate::expired]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1138:0-1140:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1146:0-1148:1 -/
 def host.accumulate.expired
   (y : Std.U32) (slot : Std.U32) (d : Std.U32) : Result Bool := do
   let i ← lift (UScalar.hcast .I64 y)
@@ -2345,7 +2282,7 @@ def host.accumulate.expired
   ok (i < i3)
 
 /-- [jam_accumulate::host::accumulate::forget_action]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1144:0-1170:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1152:0-1178:1 -/
 def host.accumulate.forget_action
   (t : Option (alloc.vec.Vec Std.U32)) (slot : Std.U32) (d : Std.U32) :
   Result (Std.U8 × (alloc.vec.Vec Std.U32))
@@ -2392,7 +2329,7 @@ def host.accumulate.forget_action
           else ok (3#u8, alloc.vec.Vec.new Std.U32)
 
 /-- [jam_accumulate::host::accumulate::forget_checked]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1210:0-1236:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1218:0-1244:1 -/
 def host.accumulate.forget_checked
   {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (x : ctx.Implications) (d : Std.U32) (h : Array Std.U8 32#usize)
@@ -2459,7 +2396,7 @@ def host.accumulate.forget_checked
            ok (i1, x)
 
 /-- [jam_accumulate::host::accumulate::host_forget]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1178:0-1207:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1186:0-1215:1
     Visibility: public -/
 def host.accumulate.host_forget
   {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
@@ -2509,7 +2446,7 @@ def host.accumulate.host_forget
           { c with x := i3 })
 
 /-- [jam_accumulate::host::accumulate::prov_lt]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1246:4-1253:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1254:4-1261:1 -/
 @[rust_loop]
 def host.accumulate.prov_lt_loop
   (b : Slice Std.U8) (b2 : Slice Std.U8) (n : Std.Usize) (i : Std.Usize) :
@@ -2529,7 +2466,7 @@ def host.accumulate.prov_lt_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::accumulate::prov_lt]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1240:0-1253:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1248:0-1261:1 -/
 def host.accumulate.prov_lt
   (s : Std.U32) (b : Slice Std.U8) (s2 : Std.U32) (b2 : Slice Std.U8) :
   Result Bool
@@ -2545,7 +2482,7 @@ def host.accumulate.prov_lt
     host.accumulate.prov_lt_loop b b2 n 0#usize
 
 /-- [jam_accumulate::host::accumulate::prov_find]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1259:4-1267:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1267:4-1275:1 -/
 @[rust_loop]
 def host.accumulate.prov_find_loop
   (p : Slice ctx.Provision) (s : Std.U32) (b : Slice Std.U8) (i : Std.Usize) :
@@ -2569,7 +2506,7 @@ def host.accumulate.prov_find_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::accumulate::prov_find]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1257:0-1267:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1265:0-1275:1 -/
 @[reducible]
 def host.accumulate.prov_find
   (p : Slice ctx.Provision) (s : Std.U32) (b : Slice Std.U8) :
@@ -2578,7 +2515,7 @@ def host.accumulate.prov_find
   host.accumulate.prov_find_loop p s b 0#usize
 
 /-- [jam_accumulate::host::accumulate::provide_checked]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1297:0-1320:1 -/
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1305:0-1328:1 -/
 def host.accumulate.provide_checked
   {Hs : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
   (x : ctx.Implications) (s : Std.U32) (i : alloc.vec.Vec Std.U8) (z : Std.U64)
@@ -2626,7 +2563,7 @@ def host.accumulate.provide_checked
          ok (i1, x)
 
 /-- [jam_accumulate::host::accumulate::host_provide]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1276:0-1294:1
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 1284:0-1302:1
     Visibility: public -/
 def host.accumulate.host_provide
   {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)

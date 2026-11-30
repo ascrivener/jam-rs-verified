@@ -868,6 +868,32 @@ fn transfer_pd(x: &Implications, src: u32, dst: u32, mode: u64, o: u64) -> bool 
     o != 0 || (may_modify(x, dst) && (mode == 1 || mode == 2 || src != dst))
 }
 
+/// CASH for the source's balances $(b, b')$ and threshold $a_t$: the debit exceeds the debited balance,
+/// or $b + b' < a_t$ after the debit and, when $s = d$ with $o = 0$ (`credit_self`), the credit.
+fn transfer_cash(sb: u64, ssb: u64, smin: u128, mode: u64, amount: u64, credit_self: bool) -> bool {
+    let (b, s) = if debits_balance(mode) {
+        if amount > sb {
+            return true;
+        }
+        (sb - amount, ssb)
+    } else {
+        if amount > ssb {
+            return true;
+        }
+        (sb, ssb - amount)
+    };
+    let (b, s) = if credit_self {
+        if credits_supervisor(mode) {
+            (b, s.saturating_add(amount))
+        } else {
+            (b.saturating_add(amount), s)
+        }
+    } else {
+        (b, s)
+    };
+    (b as u128) + (s as u128) < smin
+}
+
 /// $\Omega_T$'s checks, without changing anything: WHO, HUH, LOW, CASH, or OK when the transfer
 /// commits. CASH is computed on the source's balances after the debit and, for $o = 0$ and $s = d$,
 /// the credit, exactly as jam-lean's `transferCode` reads $\mathbf{d}'[s]$.
@@ -887,30 +913,12 @@ fn transfer_check(x: &Implications, src: u64, dst: u64, mode: u64, amount: u64, 
     if mode > 3 || !transfer_ps(x, src, mode) || !transfer_pd(x, src, dst, mode, o) {
         return HUH;
     }
-    if o != 0 && l < dmemo {
+    let low = o != 0 && l < dmemo;
+    if low {
         return LOW;
     }
-    let (b, s) = if debits_balance(mode) {
-        if amount > sb {
-            return CASH;
-        }
-        (sb - amount, ssb)
-    } else {
-        if amount > ssb {
-            return CASH;
-        }
-        (sb, ssb - amount)
-    };
-    let (b, s) = if o == 0 && src == dst {
-        if credits_supervisor(mode) {
-            (b, s.saturating_add(amount))
-        } else {
-            (b.saturating_add(amount), s)
-        }
-    } else {
-        (b, s)
-    };
-    if (b as u128) + (s as u128) < smin {
+    let credit_self = o == 0 && src == dst;
+    if transfer_cash(sb, ssb, smin, mode, amount, credit_self) {
         return CASH;
     }
     OK
