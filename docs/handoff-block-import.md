@@ -127,3 +127,11 @@ It must include:
 - acc-cap (ecbe5e24): hpar is now I·C·(E+1) < 2^32 ∧ 0 < I (C·(E+1) derived; parent OK'd). After #159 merges, merge main, drop its own hP use (psiAGasOK_holds), open the PR.
 - psiA_provisions_le is on main (no hypotheses). Use it to discharge RoundRes (5) in acc-cap.
 - 2026-11-30: #169 MERGED (35c7834). #159 now has main merged in (4d9da449, pushed). Extract shows no Generated diff, build is green, AxiomCheck 6079. Waiting for #159 CI and main CI on 35c7834, then squash-merge.
+- 2026-11-30 later:
+  - #164 merged into main.
+  - #159 has main re-merged (8c1870fa, pushed); waiting for CI.
+  - Parent's NEW MERGE RULE: lanes merge in parallel, each once its own CI is green on a head that contains current main.
+  - acc-cap @ 3beae319 (pushed): acc-stf merged in, hP dropped, RoundRes (5) discharged (accOf_prov, ss_prov_le). AxiomCheck 6148. PR body drafted in scratchpad/cap-pr.md; open the PR after #159 merges (merge main first).
+  - Parent asked for import_block_spec_interp (Ψ_M through the interpreter, invokeRefinesInv_interp). It is near-free; it is §2b of the draft.
+  - Core child, claude/chain-inv-2 (Spec/StateInv/Block.lean): importBlockWith_acc, alwaysAccSize_preserved, balanceBound_preserved. BlockAccOK now takes their form, `∀ pre, throughGuarantees … = .ok pre → … (accPreOf σ pre) B.header.slot pre.avail`.
+  - Core child, claude/chain-inv-3 (Spec/StateInv/Def.lean): structure StateInv with fields rho, psi, belt, readyDeps, accumulated, balance, deposit, footprint, alwaysAccSize; ready and stats are added later. The checker is checkStateInv, with checkStateInv_iff.
