@@ -4,18 +4,30 @@ Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF 
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
 `Bridge.Block.stateOf`.
 
-## CURRENT STATUS (2026-11-30 21:50 UTC), read this first
+## CURRENT STATUS (2026-11-30 22:30 UTC), read this first
 
-**Merged:** #159, #172, #129 (740d351f).
+**Merged:** #159, #172, #129, #175 (jam_codec Extrinsic/Block).
 
 **Open PRs (mine):**
-- **#174 `claude/reports-anchor` @ 60f0144d** (worktree /home/user/wt-anchor): LookupAnchor as an instance trait. Main is merged in. CI: everything is green except the lake-build job, which is still running.
-- **#173 `claude/block-import-stages` @ 7508a8d7** (worktree /home/user/wt-stages): main is merged in. CI: the lake-build, LNSym and memory-heavy difftest jobs are still running.
-- **#179 `claude/block-import-state` @ 3c94b331** (worktree /home/user/wt-state): State, stateOf, StateInvR and ParamsOK. It contains #173 and #123, so it merges only after both. #176 (state_root, small-STF child) is stacked on it. Parallel lane.
-- For every merge: read notifications, squash-merge on green, check main's CI, tell the parent. Lane rule: don't merge main into a green PR unless there is a conflict or a dependency changed.
+- **#174 `claude/reports-anchor` @ 60f0144d** (worktree /home/user/wt-anchor): waiting on the lake-build job.
+- **#173 `claude/block-import-stages` @ bf1b5c70** (worktree /home/user/wt-stages): main merged in after #175 (the parent asked; no Generated diff). CI running.
+- **#179 `claude/block-import-state` @ 3c94b331**: merges only after #173 and #123. #176 is stacked on it.
+- For every merge: read notifications, squash-merge on green, check main's CI, tell the parent.
 
-**`claude/block-import-fn` @ 760d1d8f** (worktree /home/user/wt-s1; stacked on block-import-state + reports-anchor; no PR yet). AxiomCheck: 7425 theorems.
-- **Stage split (approved by the parent):** `import.rs` now has `collect_inputs`, `header_stage`, `disputes_stage`, `safrole_stage`, `seal_stage`, `assurances_stage`, `guarantees_stage` and `after_guarantees` (with input structs `Kept` and `Pre`). `import_block_with` chains them. Interface doc: `docs/block-import-stages.md`.
+**`claude/block-import-fn` @ 6124aee8** (worktree /home/user/wt-s1; no PR yet). AxiomCheck: 7493 theorems.
+- Main (with #175) merged in; local Extrinsic/Block dropped, everything uses `jam_codec.Block`.
+- **Pieces A (#181, StagesPre) and B (#180, StagesPost) are merged into it.** `safrole_stateOf` dropped; A's `Spec.BlockImportStages.state_safrole` / `StagesPre.stateOf_safrole` replace it.
+- **Revised statement APPROVED by the parent (21:50):**
+  - parametric `import_block_with_spec`;
+  - closed `import_block_spec` (recompiler) and `import_block_spec_interp` (interpreter), both at `cryptoFor srs (ringDomainOf (paramsOf rp))`;
+  - `ringDomainOf p = domainSize (3 * p.coreCount)`, which must match jam-lean-target's JamTarget/Session.lean:44–52 exactly (`validatorsOf p = 3 * p.coreCount`); witnesses tiny/fuzz 512, full 2048, plus full ↔ `crypto srs`;
+  - hacc = BlockAccOK + OneOKJ + AcctCap on the run; audit B's accumulation hypotheses (hfit, hprep, hg, hA, hR, hfree, hres, hpc, hSv) against #172 and list leftovers for the parent;
+  - no stand-ins in the closed theorems.
+- **Assembly TODO:**
+  - RhoInv ρ‡ via the core child's `disputes_transition_spec_rho`;
+  - the witness corollary must instantiate EVERY hypothesis (incl. B's hC, hSv, hpc, hSB);
+  - the import_block wrapper (state_root #176 + extrinsic_hash);
+  - tell the parent BEFORE opening the assembly PR (fresh audit child, target repo).
 - **Bridges (approved):**
   - `Bridge/JamBlockError.lean`: `blockErrorOf` (Internal ↦ none, injective), `Lifts`, `Lifts.not_internal`;
   - `Bridge/JamBlockType.lean`: `blockOf`, `extrinsicOf`, `preimageOf`, `blockOf_injective` under `BlockSorted`.
