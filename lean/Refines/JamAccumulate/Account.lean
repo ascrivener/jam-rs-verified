@@ -556,4 +556,61 @@ theorem eject_checked_spec (x : ctx.Implications) (d slot : U32) (hx : ImplInv x
             rw [← hv, ← hv']; exact hx.1.1.2 e'' he''
           · rw [hv]; exact hA
 
+/-- `eject` (Ω_J) on the context, at the timeslot `slot`. Besides agreeing with jam-lean, it keeps
+    $x_s$ an account (`SelfInv`) and the total balance (`BalanceBound`). -/
+theorem host_eject_spec (gas : U64) (regs : Std.Array U64 13#usize) (μ : PVM.Memory) (slot : U32)
+    (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c)
+    (hself : SelfInv c.x) (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_eject gas regs slot c ⦃ r =>
+      hostStatusOf r.1.1 = (JAM.AccHost.eject env gas.val (regsOf regs) μ (ctxOf c)).status ∧
+      r.1.2.val = (JAM.AccHost.eject env gas.val (regsOf regs) μ (ctxOf c)).gas ∧
+      regsOf r.2.1 = (JAM.AccHost.eject env gas.val (regsOf regs) μ (ctxOf c)).regs ∧
+      (JAM.AccHost.eject env gas.val (regsOf regs) μ (ctxOf c)).mem = μ ∧
+      ctxOf r.2.2 = (JAM.AccHost.eject env gas.val (regsOf regs) μ (ctxOf c)).ctx ∧ CtxInv r.2.2 ∧
+      SelfInv r.2.2.x ∧ Spec.Acc.BalanceBound (ctxOf r.2.2).1.state.accounts ⦄ := by
+  unfold host.accumulate.host_eject
+  step with charge_spec gas (some 458#u64) 458 (by simp [GasIs]) as ⟨cg, hcg⟩
+  rw [Spec.Acc.eject_eq, charged_of_charge hcg]
+  cases cg with
+  | none => simp [hostStatusOf, hc, hself, hbal]
+  | some left =>
+    dsimp only
+    step as ⟨d, hd⟩
+    rw [reg7, ← hd, henv]
+    step as ⟨i, hi⟩
+    have hiv : i.val = 2 ^ 32 - 1 := by
+      rw [hi, UScalar.cast_val_eq]; simp [core.num.U32.MAX, U32.rMax]
+    have hacc : (ctxOf c).1.state.accounts = accountsOf c.x.state.accounts := rfl
+    split
+    · rename_i hgt
+      have hD : 2 ^ 32 ≤ d.val := by scalar_tac
+      have hs : Spec.Acc.ejectStep (ctxOf c).1 d.val slot.val = (JAM.Result.WHO, (ctxOf c).1) := by
+        unfold Spec.Acc.ejectStep; rw [hacc, accounts_get_large _ _ hD]
+      rw [hs]
+      step*
+      simp_all [regsOf_set7, hostStatusOf]
+    · rename_i hle
+      step as ⟨d1, hd1⟩
+      have hd1v : d1.val = d.val := by
+        rw [hd1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+      step with eject_checked_spec c.x d1 slot hc.1 hself hbal h64 as ⟨rr, hr1, hr2, hr3⟩
+      rw [hd1v] at hr1 hr2
+      obtain ⟨r1, x'⟩ := rr
+      simp only at hr1 hr2 hr3 ⊢
+      step as ⟨regs1, hregs1⟩
+      have hself' := Spec.Acc.ejectStep_self (implicationsOf c.x) d.val slot.val hself
+      have htot := Spec.Acc.ejectStep_total (implicationsOf c.x) d.val slot.val
+        ((implicationsOf c.x).state.accounts.get? c.x.id.val |>.get hself) (Option.some_get hself).symm
+      rw [← hr2] at hself' htot
+      refine ⟨rfl, by rw [hregs1, regsOf_set7, hr1]; rfl, ?_, ⟨hr3, hc.2⟩, ?_, ?_⟩
+      · simp only [ctxOf] at hr2 ⊢
+        rw [hr2]
+      · unfold SelfInv
+        have hid : (implicationsOf x').id = x'.id.val := rfl
+        rw [← hid]; exact hself'.2
+      · unfold Spec.Acc.BalanceBound at hbal ⊢
+        simp only [ctxOf] at hbal ⊢
+        rw [htot]; exact hbal
+
 end Refines.JamAccumulate
