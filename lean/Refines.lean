@@ -6,6 +6,7 @@ import Refines.JamAccumulate.Accumulate
 import Refines.JamAccumulate.Privileged
 import Refines.JamAccumulate.Account
 import Refines.JamAccumulate.Transfer
+import Refines.JamAccumulate.Requests
 import Refines.JamCodec
 import Refines.JamShuffle
 import Refines.JamPvm
