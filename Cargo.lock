@@ -82,6 +82,7 @@ name = "jam-block"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-statistics",
 ]
 
 [[package]]

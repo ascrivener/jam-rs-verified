@@ -2,3 +2,4 @@
 -- [jam_block]: external types, imported from the workspace dependencies' extractions.
 module
 public import Generated.JamCodec.Types
+public import Generated.JamStatistics.Types

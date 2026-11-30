@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamCodec.Types
+public import Generated.JamStatistics.Types
 public import Generated.JamBlock.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -23,7 +24,7 @@ set_option maxRecDepth 2048
 namespace jam_block
 
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 17:0-34:1
+    Source: 'crates/jam-block/src/lib.rs', lines 19:0-36:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -37,7 +38,7 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 37:0-42:1
+    Source: 'crates/jam-block/src/lib.rs', lines 39:0-44:1
     Visibility: public -/
 structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport

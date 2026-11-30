@@ -2,6 +2,7 @@ import Spec.BlockImport
 import Spec.BlockStats
 import Spec.BlockBalance
 import Bridge.JamBlock
+import Refines.JamBlock.Inv
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
 
