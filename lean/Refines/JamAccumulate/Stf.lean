@@ -1780,6 +1780,23 @@ def AccStatsFit : Prop :=
     ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep P A slot R).1.take res.1) res.2.2.2.2 res.2.2.2.1,
       x.2.1 < 2 ^ 32 ∧ x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
 
+/-- **`AccDigestsFit`**: the block's reports and the reports queued in ω carry fewer than $2^{32}$ digests
+    in all. It bounds every statistics entry's $N$ (`accStatsFit_of`). -/
+def AccDigestsFit : Prop :=
+  Spec.AccTop.wsum (·.digests.length) R + Spec.AccTop.wsum (·.digests.length) (A.ready.flatten.map (·.1)) < 2 ^ 32
+
+/-- **`AccStatsFitTG`**: the $T$ and $G$ parts of `AccStatsFit`. -/
+def AccStatsFitTG : Prop :=
+  ∀ res, JAM.accSeq P A.entropy slot (Spec.Acc.accPrep P A slot R).2.2 (Spec.Acc.accPrep P A slot R).2.1 []
+      (Spec.Acc.accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc = .ok res →
+    ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep P A slot R).1.take res.1) res.2.2.2.2 res.2.2.2.1,
+      x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
+
+/-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $T$, $G$ parts.** -/
+theorem accStatsFit_of (hN : AccDigestsFit A R) (hTG : AccStatsFitTG P A slot R) : AccStatsFit P A slot R := by
+  intro res hres x hx
+  exact ⟨Nat.lt_of_le_of_lt (Spec.AccTop.stats_N_le P A slot R res.1 _ _ x hx) hN, hTG res hres x hx⟩
+
 end
 
 /-- **The accumulation STF equals jam-lean's `JAM.accumulate`.** -/
@@ -1957,5 +1974,33 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
       rcases List.mem_append.mp ha with h | h
       · exact hpaI a (List.mem_of_mem_drop h)
       · rw [List.mem_singleton.mp h]; exact hna1
+
+/-- **`accumulate_spec` with `AccStatsFit` split**: its $N$ part is the digest bound `AccDigestsFit` on the
+    block's reports and the prior ready queue; its $T$ and $G$ parts remain as `AccStatsFitTG`. -/
+theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
+    (slot : U32) (reports : Slice jam_codec.WorkReport)
+    (hpre : Bridge.Acc.AccStateInv pre) (hrep : ∀ r ∈ reports.val, ReportSorted r)
+    (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hseq : AccSeqOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hcap : PrepCap pre reports ∧ AccRunCap (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hN : AccDigestsFit (Bridge.Acc.accStateOf pre) (reports.val.map workReport))
+    (hTG : AccStatsFitTG (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport)) :
+    stf.accumulate invI memI inst inv params pre slot reports ⦃ x =>
+      match x.1 with
+      | .Ok res => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+            (reports.val.map workReport) = .ok (Bridge.Acc.accResultOf res) ∧
+          Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
+      | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+            (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
+  accumulate_spec invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit hseq hcap
+    (accStatsFit_of _ _ _ _ hN hTG)
 
 end Refines.JamAccumulate.Stf

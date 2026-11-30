@@ -97,4 +97,133 @@ theorem accFinish_ready_length (params : Params) (pre : AccState) (slot : Nat) (
     (accFinish params pre slot reports rStar n e' b u t).state.ready.length = params.epochLen := by
   simp [accFinish]
 
+/-! ## The statistics' digest counts are bounded by the reports and the ready queue -/
+
+/-- The total weight `f` of a list of reports. -/
+def wsum (f : WorkReport → Nat) (l : List WorkReport) : Nat := (l.map f).sum
+
+theorem wsum_append (f : WorkReport → Nat) (a b : List WorkReport) : wsum f (a ++ b) = wsum f a + wsum f b := by
+  simp [wsum]
+
+theorem wsum_filter_add (f : WorkReport → Nat) (p : WorkReport → Bool) (l : List WorkReport) :
+    wsum f (l.filter p) + wsum f (l.filter fun x => !p x) = wsum f l := by
+  induction l with
+  | nil => simp [wsum]
+  | cons a l ih =>
+    simp only [wsum] at ih ⊢
+    by_cases h : p a <;> simp [h] <;> omega
+
+theorem wsum_sublist (f : WorkReport → Nat) {a b : List WorkReport} (h : a.Sublist b) : wsum f a ≤ wsum f b := by
+  induction h with
+  | slnil => exact Nat.le_refl _
+  | cons x _ ih => simp only [wsum, List.map_cons, List.sum_cons] at ih ⊢; omega
+  | cons_cons x _ ih => simp only [wsum, List.map_cons, List.sum_cons] at ih ⊢; omega
+
+theorem editQueue_wsum_le (f : WorkReport → Nat) (r : List ReadyEntry) (x : OctetSet) :
+    wsum f ((editQueue r x).map (·.1)) ≤ wsum f (r.map (·.1)) := by
+  rw [Spec.Acc.editQueue_eq, List.map_map]
+  have hm : ((fun x : ReadyEntry => x.1) ∘ fun e : ReadyEntry => (e.1, e.2.diff x)) = fun e => e.1 := rfl
+  refine Nat.le_trans (Nat.le_of_eq ?_) (wsum_sublist f ((List.filter_sublist (p := fun e : ReadyEntry =>
+    !x.contains e.1.pkg) (l := r)).map (·.1)))
+  rfl
+
+/-- The ready reports and what `editQueue` keeps, by a set containing every ready report's package,
+    together weigh at most the queue. -/
+theorem ready_edit_wsum_le (f : WorkReport → Nat) (S : OctetSet) (r : List ReadyEntry)
+    (hS : ∀ e ∈ r, e.2.isEmpty = true → S.contains e.1.pkg = true) :
+    wsum f (r.filterMap fun (w, d) => if d.isEmpty then some w else none) +
+      wsum f ((editQueue r S).map (·.1)) ≤ wsum f (r.map (·.1)) := by
+  rw [Spec.Acc.editQueue_eq, List.map_map]
+  induction r with
+  | nil => simp [wsum]
+  | cons e r ih =>
+    have ih := ih (fun e' he' => hS e' (List.mem_cons_of_mem _ he'))
+    obtain ⟨w, d⟩ := e
+    simp only [wsum, List.filterMap_cons, List.filter_cons, List.map_cons, List.sum_cons] at ih ⊢
+    by_cases hd : d.isEmpty = true
+    · have hc := hS (w, d) List.mem_cons_self hd
+      simp only [hd, hc, ite_true, Bool.not_true, Bool.false_eq_true, ite_false, List.map_cons,
+        List.sum_cons] at ih ⊢
+      omega
+    · simp only [hd, Bool.false_eq_true, ite_false] at ih ⊢
+      split <;> (try simp only [List.map_cons, List.sum_cons, Function.comp_apply] at ih ⊢) <;> omega
+
+/-- **$Q$ emits no more weight than its queue holds.** -/
+theorem readyOrder_wsum_le (f : WorkReport → Nat) (r : List ReadyEntry) :
+    wsum f (readyOrder r) ≤ wsum f (r.map (·.1)) := by
+  induction h : r.length using Nat.strongRecOn generalizing r with
+  | _ n ih =>
+    rw [readyOrder]
+    split
+    · simp [wsum]
+    · rename_i w ws hg
+      have hlt := editQueue_length_lt r (w :: ws) hg (List.cons_ne_nil w ws)
+      have hrec := ih _ (h ▸ hlt) (editQueue r (pkgs (w :: ws))) rfl
+      have hS : ∀ e ∈ r, e.2.isEmpty = true → (pkgs (w :: ws)).contains e.1.pkg = true := by
+        intro e he hd
+        simp only [pkgs, Std.ExtTreeSet.contains_ofList]
+        refine List.elem_iff.mpr (List.mem_map_of_mem ?_)
+        rw [← hg, List.mem_filterMap]
+        exact ⟨e, he, by obtain ⟨w', d'⟩ := e; simp_all⟩
+      have hre := ready_edit_wsum_le f (pkgs (w :: ws)) r hS
+      rw [hg] at hre
+      rw [wsum_append]
+      omega
+
+theorem rStar_wsum_le (f : WorkReport → Nat) (p : WorkReport → Bool) (m : Nat) (ready : List (List ReadyEntry))
+    (A : OctetSet) (reports : List WorkReport) :
+    wsum f (reports.filter p ++ readyOrder (editQueue ((ready.drop m).flatten ++ (ready.take m).flatten ++
+      editQueue ((reports.filter fun r => !p r).map deps) A) (pkgs (reports.filter p)))) ≤
+      wsum f reports + wsum f (ready.flatten.map (·.1)) := by
+  have h1 := readyOrder_wsum_le f (editQueue ((ready.drop m).flatten ++ (ready.take m).flatten ++
+    editQueue ((reports.filter fun r => !p r).map deps) A) (pkgs (reports.filter p)))
+  have h2 := editQueue_wsum_le f ((ready.drop m).flatten ++ (ready.take m).flatten ++
+    editQueue ((reports.filter fun r => !p r).map deps) A) (pkgs (reports.filter p))
+  have h3 := editQueue_wsum_le f ((reports.filter fun r => !p r).map deps) A
+  have h4 := wsum_filter_add f p reports
+  have h5 : wsum f ((ready.drop m).flatten.map (·.1)) + wsum f ((ready.take m).flatten.map (·.1)) =
+      wsum f (ready.flatten.map (·.1)) := by
+    conv => rhs; rw [← List.take_append_drop m ready]
+    rw [List.flatten_append, List.map_append, wsum_append]; omega
+  have hdeps : ((reports.filter fun r => !p r).map deps).map (·.1) = reports.filter fun r => !p r := by
+    rw [List.map_map]; exact List.map_id'' (fun _ => rfl) _
+  rw [hdeps] at h3
+  simp only [List.map_append, wsum_append] at h1 h2 ⊢
+  omega
+
+/-- **$\mathbf{R}^\ast$ weighs at most the block's reports plus the prior ready queue.** -/
+theorem accPrep_wsum_le (f : WorkReport → Nat) (params : Params) (pre : AccState) (slot : Nat)
+    (reports : List WorkReport) :
+    wsum f (Spec.Acc.accPrep params pre slot reports).1 ≤
+      wsum f reports + wsum f (pre.ready.flatten.map (·.1)) :=
+  rStar_wsum_le f _ _ pre.ready _ reports
+
+/-- Each statistics entry's $N$ is at most the accounted reports' total digest count. -/
+theorem statsOf_N_le (acc : List WorkReport) (t : List DeferredTransfer) (u : List (Nat × Nat)) :
+    ∀ x ∈ statsOf acc t u, x.2.1 ≤ wsum (·.digests.length) acc := by
+  intro x hx
+  simp only [statsOf, List.mem_filterMap] at hx
+  obtain ⟨s, -, hs⟩ := hx
+  split at hs
+  · simp at hs
+  · rename_i hne
+    cases hs
+    clear hne
+    simp only [wsum]
+    induction acc with
+    | nil => simp
+    | cons a l ih =>
+      simp only [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons]
+      exact Nat.add_le_add (List.length_filter_le _ _) ih
+
+/-- **The $N$ part of `AccStatsFit`**: every statistics entry of jam-lean's accumulation has
+    $N \le$ the digests of the block's reports plus those queued in ω. -/
+theorem stats_N_le (params : Params) (pre : AccState) (slot : Nat) (reports : List WorkReport) (n : Nat)
+    (t : List DeferredTransfer) (u : List (Nat × Nat)) :
+    ∀ x ∈ statsOf ((Spec.Acc.accPrep params pre slot reports).1.take n) t u,
+      x.2.1 ≤ wsum (·.digests.length) reports + wsum (·.digests.length) (pre.ready.flatten.map (·.1)) := by
+  intro x hx
+  refine Nat.le_trans (statsOf_N_le _ t u x hx) (Nat.le_trans ?_ (accPrep_wsum_le _ params pre slot reports))
+  exact wsum_sublist _ (List.take_sublist _ _)
+
 end Spec.AccTop
