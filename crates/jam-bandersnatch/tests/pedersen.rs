@@ -59,9 +59,25 @@ fn rejections() {
         *b = 0xff;
     }
     assert!(pedersen::proof_decode(&q).is_none());
-    // pk_com not on the curve / not in the subgroup: decoding fails
+    // s_b not below r: decoding fails
     let mut q = p.clone();
-    q[0] ^= 1;
-    q[31] ^= 0x40;
-    assert!(pedersen::proof_decode(&q).is_none() || !check(f, &ad, &q));
+    for b in &mut q[128..160] {
+        *b = 0xff;
+    }
+    assert!(pedersen::proof_decode(&q).is_none());
+    // each point off the curve, alone: decoding fails
+    let mut bad = [0u8; 32];
+    let mut y = 2u8;
+    loop {
+        bad[0] = y;
+        if codec::decode_on_curve(&bad).is_none() {
+            break;
+        }
+        y += 1;
+    }
+    for (part, off) in [("pk_com", 0usize), ("R", 32), ("Ok", 64)] {
+        let mut q = p.clone();
+        q[off..off + 32].copy_from_slice(&bad);
+        assert!(pedersen::proof_decode(&q).is_none(), "{part} off the curve");
+    }
 }

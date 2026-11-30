@@ -87,7 +87,7 @@ restates `Srs.parse` with a copy of it, and `parse_alt` proves the two equal by 
   jam-bandersnatch; satisfiable (`Bridge.sha512Refines_model`).
 - Length bounds (verification): $\lvert ctx\rvert + 156$ and $\lvert msg\rvert + 300 \le$
   `usize::MAX` so the octet vectors fit a `usize`; for `verify081_spec`, `ringSize + 257 ≤ 2^30`.
-  Safrole's ticket context is 47 octets and its message empty.
+  Safrole's ticket context is 48 octets and its message empty.
 - Keys are 32 octets (the Rust type `[[u8; 32]]`, not a hypothesis): JAM's Bandersnatch keys are
   the first 32 octets of a validator key; jam-lean's `Ring.root` also accepts other lengths, which
   these theorems do not cover.

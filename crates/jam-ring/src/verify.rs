@@ -432,6 +432,8 @@ pub fn verify081<H: Sha512, K: Shake128>(
     if !pedersen::verify::<H>(&input, &output, msg, &pk, &r, &ok, &s, &sb) {
         return false;
     }
+    // The same octets decoded as Pedersen's pk_com above (on the curve, in the prime subgroup), so
+    // this decode cannot fail; it reads them into the ring code's curve type, as jam-lean does.
     let pk_com = match curve::decode(&arr32(proof, 32)) { Some(p) => p, None => return false };
     let dom = root::domain_size(ring_size);
     if srs.g1.len() < dom {

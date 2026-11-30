@@ -76,6 +76,42 @@ fn rejections() {
     let mut c2 = Case { ctx: c.ctx.clone(), ..Case { size: c.size, root: c.root.clone(), ctx: vec![], msg: c.msg.clone(), sig: vec![], valid: false, out: vec![] } };
     c2.ctx.push(0);
     assert!(!v(&s, &c2, &c.sig));
+    // a point that is not on the curve, for the Bandersnatch fields
+    let mut offc = [0u8; 32];
+    let mut y = 2u8;
+    loop {
+        offc[0] = y;
+        if jam_bandersnatch::codec::decode_on_curve(&offc).is_none() {
+            break;
+        }
+        y += 1;
+    }
+    // the output point O does not decode
+    let mut sig = c.sig.clone();
+    sig[..32].copy_from_slice(&offc);
+    assert!(!v(&s, c, &sig), "O decode");
+    // the Pedersen proof does not decode (Ok off the curve; pk_com is checked again later, but
+    // Pedersen decoding rejects it first)
+    let mut sig = c.sig.clone();
+    sig[96..128].copy_from_slice(&offc);
+    assert!(!v(&s, c, &sig), "Pedersen decode");
+    // a ring-proof G1 point does not decompress (compression flag cleared on c_bits)
+    let mut sig = c.sig.clone();
+    sig[192] &= 0x7f;
+    assert!(!v(&s, c, &sig), "ring proof G1 decode");
+    // only the KZG check fails: an evaluation changed (still below r), every decode and the
+    // Pedersen proof unchanged
+    let mut sig = c.sig.clone();
+    sig[192 + 192] ^= 1;
+    assert!(verify::decode_ring_proof(&sig[192..]).is_some());
+    assert!(!v(&s, c, &sig), "KZG check");
+    // the SRS's G2 points: fewer than two, or one that does not decode
+    let one_g2 = srs::Srs { g1: s.g1.clone(), g2: s.g2[..1].to_vec() };
+    assert!(!v(&one_g2, c, &c.sig), "one G2 point");
+    let mut bad_g2 = srs::Srs { g1: s.g1.clone(), g2: s.g2.clone() };
+    bad_g2.g2[0][100] ^= 1;
+    assert!(jam_bls12381::pairing::g2_decode(&bad_g2.g2[0]).is_none());
+    assert!(!v(&bad_g2, c, &c.sig), "G2 decode");
     // an SRS too small for the domain
     let small = srs::Srs { g1: s.g1[..511].to_vec(), g2: s.g2.clone() };
     assert!(!v(&small, c, &c.sig));

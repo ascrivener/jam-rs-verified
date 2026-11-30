@@ -635,4 +635,14 @@ theorem ring_verify_model {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S
         (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ :=
   ring_verify_spec Bridge.sha512Refines_model Bridge.shake128Refines_model hS root ctx msg proof hc hm
 
+/-- `ring_verify_spec` on the closed 2048-point witness SRS (`srsRepr_witness`), whose G2 points are
+the shipped SRS's: verification gets past the domain-size check and G2 decoding to the KZG check. -/
+theorem ring_verify_witness {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+    (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128) (root ctx msg proof : Slice U8)
+    (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
+    verify.verify ih ik srsWitness root ctx msg proof ⦃ b =>
+      b = JamCrypto.Ring.verify081 srsWitnessL (JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081)
+        (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ :=
+  ring_verify_spec hH hK srsRepr_witness root ctx msg proof hc hm
+
 end Refines.JamRing
