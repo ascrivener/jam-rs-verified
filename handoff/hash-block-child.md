@@ -1,13 +1,10 @@
 # Handoff: hash / header / block child (session_01FAPLsdjJKCH76bTWHrVZtu)
 
-Updated 2026-11-30 13:52 UTC. This branch holds the note only. It is not meant to be merged.
+Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant to be merged.
 
 ## State
-- Merged: #126 (jam-trie → jam_hash), #136 (codec header), #139 (SHA-512 trait), #140 (SHAKE128).
-- **#167 open** (claude/block-header-hash-v2 @ 5a251c8): `header_hash<H: Blake2b256>`, `header_hash_spec`,
-  `header_hash_blake2b`, difftest tag `header_hash`. It also carries the one-line Generated/JamCodec/Types.lean
-  Preimage line regen (the main-red fix). Local checks: build OK, AxiomCheck OK, 4000 difftest cases, 0 failures.
-  Merge HOLD: wait for the parent's all-clear and all 7 required checks green.
+- Merged: #167, #126 (jam-trie → jam_hash), #136 (codec header), #139 (SHA-512 trait), #140 (SHAKE128).
+- **#167 merged** as 674a1de (Header::hash, plus the Generated fix). Main CI on it was being watched.
 - **#138 Blake2b sweep** (claude/hash-blake2b-sweep @ 278d6c7). Option A, approved by the parent: after #159 merges,
   rebase onto main and migrate EVERY remaining jam_shuffle/jam_account Hasher use to the jam_hash::Blake2b256 trait
   path only, with statements otherwise unchanged, and add *_blake2b corollaries where a model witness exists.
