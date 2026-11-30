@@ -24,7 +24,7 @@ comparison. They are not our code and not in any proof.
 | Thin VRF verify, ring VRF verify | — | added when #115 and the BLS12-381/ring branch merge |
 | Trie root (10^3 to 10^5 entries) | `jam_trie::root` (proved) | measured |
 | PVM ALU loop, interpreter | `jam_pvm::exec::psi` (proved) | measured |
-| PVM ALU loop, recompiler | — | added when #134 and the native `impl Runtime` land |
+| PVM ALU loop, recompiler | `jam_recomp_rt::host_loop::psi_h_native` on `jam_recomp_native::NativeRuntime` (execution only; compile + install timed separately; gas checked equal to the interpreter's) | measured on ARM64 |
 
 **Per-block estimate** (full size, worst case):
 - 2046 Ed25519 verifies (assurances, V = 1023; guarantees, 3 × C = 1023);
