@@ -400,7 +400,9 @@ theorem chMod_dispatch (env : AccEnv) (n gas : Nat) (ω : Regs) (μ : Memory) (c
 /-! ## The results -/
 
 /-- Every host call marks each account it changes, unless the account is new, in $x$'s modified set
-    (given that $x$'s next free id is free, which `new` relies on). -/
+    (given `hfresh`, that $x$'s next free id is not an account, which `new` relies on: it inserts there
+    without marking the id modified). `hfresh` is discharged by `RunInv2.fresh` under `IdRoom`, which
+    excludes the case GP leaves undefined (id range full; findings F8). -/
 theorem dispatch_changed_modified (env : AccEnv) (n gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx) (k : Nat)
     (hfresh : c.1.state.accounts.contains c.1.nextFree = false)
     (hk : (dispatch env n gas ω μ c).ctx.1.state.accounts.get? k ≠ c.1.state.accounts.get? k) :
@@ -408,7 +410,8 @@ theorem dispatch_changed_modified (env : AccEnv) (n gas : Nat) (ω : Regs) (μ :
   chMod_dispatch env n gas ω μ c hfresh k hk
 
 /-- In particular a host call that lowers an existing account's balance or supervisor balance marks it
-    modified (the fact conservation's merge relies on through `discardIfBoth`). -/
+    modified (the fact conservation's merge relies on through `discardIfBoth`). `hfresh` as in
+    `dispatch_changed_modified`: discharged by `RunInv2.fresh` under `IdRoom` (findings F8). -/
 theorem dispatch_debit_modified (env : AccEnv) (n gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx) (k : Nat)
     (hfresh : c.1.state.accounts.contains c.1.nextFree = false)
     (a a' : ServiceAccount) (ha : c.1.state.accounts.get? k = some a)
