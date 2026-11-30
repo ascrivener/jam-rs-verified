@@ -135,3 +135,11 @@ It must include:
   - Parent asked for import_block_spec_interp (Ψ_M through the interpreter, invokeRefinesInv_interp). It is near-free; it is §2b of the draft.
   - Core child, claude/chain-inv-2 (Spec/StateInv/Block.lean): importBlockWith_acc, alwaysAccSize_preserved, balanceBound_preserved. BlockAccOK now takes their form, `∀ pre, throughGuarantees … = .ok pre → … (accPreOf σ pre) B.header.slot pre.avail`.
   - Core child, claude/chain-inv-3 (Spec/StateInv/Def.lean): structure StateInv with fields rho, psi, belt, readyDeps, accumulated, balance, deposit, footprint, alwaysAccSize; ready and stats are added later. The checker is checkStateInv, with checkStateInv_iff.
+- 2026-11-30 18:40:
+  - **#159 MERGED** (ea47fad).
+  - **#172 opened** (claude/acc-cap, worktree /home/user/wt-cap).
+  - **#173 opened**: stages, claude/block-import-stages, worktree /home/user/wt-stages, includes the ReportSorted dedupe and README/docs rows.
+  - Both are subscribed; merge each on green CI once its head contains current main (re-merge if main moves; parallel lanes).
+  - Parent held #129 until #159; that hold is now released.
+  - Next work: block import §1 (State type and stateOf, ParamsOK, import_block_with_spec), R3, R4, §2/§2b, §3, n5, M2, OneOKJ.
+  - Worktrees share the main checkout's .lake/packages via symlink; build copied; tools/bin symlinked.
