@@ -1,0 +1,163 @@
+import Refines.JamAccumulate.Privileged
+import Spec.JamAccumulate.Account
+
+open Aeneas Aeneas.Std Result
+
+namespace Refines.JamAccumulate
+
+/-- A strictly ascending list of naturals, all in `[lo, N)`, has at most `N - lo` entries. -/
+theorem length_le_of_asc_nat : ∀ (l : List Nat) (lo N : Nat),
+    l.Pairwise (· < ·) → (∀ x ∈ l, lo ≤ x ∧ x < N) → l.length ≤ N - lo
+  | [], _, _, _, _ => Nat.zero_le _
+  | x :: xs, lo, N, hp, hb => by
+    rw [List.pairwise_cons] at hp
+    have hx := hb x (by simp)
+    have ih := length_le_of_asc_nat xs (x + 1) N hp.2 (fun y hy =>
+      ⟨hp.1 y hy, (hb y (by simp [hy])).2⟩)
+    simp only [List.length_cons]; omega
+
+/-- A `SortedSet` of `u32`s (strictly ascending) has at most $2^{32}$ entries. -/
+theorem sortedSet_u32_length (s : jam_collections.SortedSet Std.U32)
+    (h : Bridge.JamCollections.SetInv Bridge.JamCollections.u32Nat s) : s.val.length ≤ 2 ^ 32 := by
+  have := length_le_of_asc_nat (s.val.map Bridge.JamCollections.u32Nat) 0 (2 ^ 32)
+    (by
+      unfold Bridge.JamCollections.SetInv Spec.Collections.Asc at h
+      exact h.imp (fun hab => by simpa [Nat.compare_eq_lt] using hab))
+    (by
+      intro x hx; simp only [List.mem_map] at hx
+      obtain ⟨y, _, rfl⟩ := hx
+      exact ⟨Nat.zero_le _, by have := y.hBounds; simpa [Bridge.JamCollections.u32Nat, UScalarTy.numBits] using this⟩)
+  simpa using this
+
+/-- A `SortedMap` keyed by `u32` (strictly ascending keys) has at most $2^{32}$ entries. -/
+theorem sortedMap_u32_length {V : Type} (m : jam_collections.SortedMap Std.U32 V)
+    (h : Bridge.JamCollections.MapInv Bridge.JamCollections.u32Nat m) : m.val.length ≤ 2 ^ 32 := by
+  have := length_le_of_asc_nat (m.val.map (fun e => Bridge.JamCollections.u32Nat e.key)) 0 (2 ^ 32)
+    (by
+      unfold Bridge.JamCollections.MapInv Spec.Collections.Asc at h
+      exact h.imp (fun hab => by simpa [Nat.compare_eq_lt] using hab))
+    (by
+      intro x hx; simp only [List.mem_map] at hx
+      obtain ⟨y, _, rfl⟩ := hx
+      exact ⟨Nat.zero_le _, by have := y.key.hBounds; simpa [Bridge.JamCollections.u32Nat, UScalarTy.numBits] using this⟩)
+  simpa using this
+
+open jam_accumulate Bridge Bridge.Pvm Bridge.Acc Bridge.JamCollections Refines.JamCollections Bridge.Account
+
+theorem hash32_loop_spec (b : Slice U8) (k : Std.Array U8 32#usize) (j : Usize)
+    (hb : 32 ≤ b.val.length) (hj : j.val ≤ 32) :
+    host.accumulate.hash32_loop b k j ⦃ r => r.val = k.val.take j.val ++ (b.val.take 32).drop j.val ⦄ := by
+  unfold host.accumulate.hash32_loop
+  split
+  · step*
+    rw [r_post, j1_post, a_post]
+    apply List.ext_getElem
+    · simp; omega
+    · intro x h1 h2
+      simp only [Std.Array.set_val_eq, List.getElem_append, List.length_take, List.length_set,
+        List.getElem_take, List.getElem_set, List.getElem_drop, i_post]
+      simp at h1 h2 ⊢
+      split <;> split <;> (try split) <;> first | rfl | omega | (congr 1; omega)
+  · have : j.val = 32 := by scalar_tac
+    simp [this]
+termination_by 32 - j.val
+decreasing_by scalar_tac
+
+/-- `hash32`: the first 32 octets of `b`, as an array. -/
+@[step] theorem hash32_spec (b : Slice U8) (hb : 32 ≤ b.val.length) :
+    host.accumulate.hash32 b ⦃ r => r.val = b.val.take 32 ⦄ := by
+  unfold host.accumulate.hash32
+  step with hash32_loop_spec b _ 0#usize hb (by simp) as ⟨r, hr⟩
+  simpa using hr
+
+/-- `contains` on the accounts, read through the bridge. -/
+theorem accounts_contains_spec (x : ctx.Implications) (d : U32) (hx : ImplInv x) :
+    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey x.state.accounts d ⦃ b =>
+      b = ((implicationsOf x).state.accounts.get? d.val).isSome ⦄ := by
+  step with sortedMap_contains_spec _ u32Nat accountOf u32_keyRefines x.state.accounts d hx.1.1.1 as ⟨b, hb⟩
+  rw [hb]
+  simp only [implicationsOf, partialStateOf, accountsOf, Std.ExtTreeMap.get?_eq_getElem?, u32Nat,
+    Std.ExtTreeMap.isSome_getElem?_eq_contains]
+
+/-- The modified set can take one more service: a strictly ascending set of `u32`s has at most
+    $2^{32}$ entries, below `usize::MAX` on a 64-bit target. -/
+theorem modified_cap (x : ctx.Implications) (hx : ImplInv x) (h64 : 2 ^ 32 < Usize.max) :
+    x.modified.val.length < Usize.max :=
+  Nat.lt_of_le_of_lt (sortedSet_u32_length x.modified hx.2.2) h64
+
+/-- Updating an existing account through `get_mut` and marking it modified: the bridged result is
+    `putAcct` of the bridged update, and the invariants hold. -/
+theorem put_account_spec (x : ctx.Implications) (d : U32) (hx : ImplInv x) (h64 : 2 ^ 32 < Usize.max)
+    (f : jam_account.ServiceAccount → jam_account.ServiceAccount)
+    (hf : ∀ a, AcctInv a → AcctInv (f a)) (A : JAM.ServiceAccount)
+    (hA : (implicationsOf x).state.accounts.get? d.val = some A) :
+    (do
+      let (o, back) ← jam_collections.SortedMap.get_mut jam_collections.U32.Insts.Jam_collectionsKey
+        x.state.accounts d
+      match o with
+      | none => do
+        let i ← host.general.WHO
+        ok (i, { x with state := { x.state with accounts := back none } })
+      | some a => do
+        let ss ← jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey x.modified d
+        ok (host.general.OK, { x with state := { x.state with accounts := back (some (f a)) }, modified := ss }))
+    ⦃ r => r.1 = host.general.OK ∧ (∃ a, accountOf a = A ∧ AcctInv a ∧
+        implicationsOf r.2 = JAM.AccHost.putAcct (implicationsOf x) d.val (accountOf (f a))) ∧ ImplInv r.2 ⦄ := by
+  step with sortedMap_get_mut_spec _ u32Nat accountOf u32_keyRefines x.state.accounts d hx.1.1.1
+    as ⟨o, back, hg1, hg2, hg3, hg4⟩
+  have hget : (implicationsOf x).state.accounts.get? d.val = (sortedMap u32Nat accountOf x.state.accounts)[u32Nat d]? := by
+    simp [implicationsOf, partialStateOf, accountsOf, Std.ExtTreeMap.get?_eq_getElem?, u32Nat]
+  cases o with
+  | none => rw [hget, ← hg1] at hA; simp at hA
+  | some a =>
+    obtain ⟨e, he, hea⟩ := hg2 a rfl
+    have hAi : AcctInv a := hea ▸ hx.1.1.2 e he
+    dsimp only
+    step with sortedSet_insert_spec _ u32Nat u32_keyRefines x.modified d hx.2.2 (modified_cap x hx h64)
+      as ⟨ss, hss, hssi⟩
+    obtain ⟨hmap, hminv, hmem2⟩ := hg3 (f a) rfl
+    refine ⟨⟨a, ?_, hAi, ?_⟩, ?_⟩
+    · rw [hget, ← hg1] at hA; simpa using hA
+    · rw [Spec.Acc.putAcct_eq]
+      simp only [implicationsOf, partialStateOf, accountsOf, hss, hmap]
+      rfl
+    · refine ⟨⟨⟨hminv, ?_⟩, hx.1.2⟩, hx.2.1, hssi⟩
+      intro e' he'
+      rcases hmem2 e' he' with hm | hv
+      · exact hx.1.1.2 e' hm
+      · rw [hv]; exact hf a hAi
+
+/-- `upgrade`'s checks and update on $x$. -/
+theorem upgrade_checked_spec (x : ctx.Implications) (d : U32) (h : Std.Array U8 32#usize) (g mg : U64)
+    (hx : ImplInv x) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.upgrade_checked x d h g mg ⦃ r =>
+      r.1.val = (Spec.Acc.upgradeStep (implicationsOf x) d.val (octets32 h) g.val mg.val).1 ∧
+      implicationsOf r.2 = (Spec.Acc.upgradeStep (implicationsOf x) d.val (octets32 h) g.val mg.val).2 ∧
+      ImplInv r.2 ⦄ := by
+  unfold host.accumulate.upgrade_checked Spec.Acc.upgradeStep
+  step with accounts_contains_spec x d hx as ⟨b, hb⟩
+  cases hA : (implicationsOf x).state.accounts.get? d.val with
+  | none =>
+    rw [hA] at hb; simp only [Option.isSome_none] at hb
+    simp only [hb, Bool.false_eq_true, ↓reduceIte]
+    step*
+  | some A =>
+    rw [hA] at hb; simp only [Option.isSome_some] at hb
+    simp only [hb, ↓reduceIte]
+    step with may_modify_spec x d hx as ⟨b1, hb1⟩
+    rw [← hb1]
+    split
+    · rename_i hbt
+      simp only [hbt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      apply WP.spec_mono (put_account_spec x d hx h64
+        (fun a => { a with code_hash := h, min_acc_gas := g, min_memo_gas := mg })
+        (fun a ha => ha) A hA)
+      rintro r ⟨hr1, ⟨a, haA, _, hr2⟩, hr3⟩
+      refine ⟨by rw [hr1, Spec.Acc.OK_eq]; simp [host.general.OK], ?_, hr3⟩
+      rw [hr2, ← haA]; rfl
+    · rename_i hbf
+      have : b1 = false := by simpa using hbf
+      simp only [this, Bool.not_false, ↓reduceIte]
+      step*
+
+end Refines.JamAccumulate
