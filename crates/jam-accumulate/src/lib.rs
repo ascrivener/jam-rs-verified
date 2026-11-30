@@ -17,3 +17,6 @@ pub mod outer;
 pub mod psi_a;
 pub mod delta;
 pub mod seq;
+
+#[cfg(test)]
+mod outer_tests;
