@@ -35,6 +35,7 @@ import Refines.JamEd25519
 import Refines.JamAssurances
 import Refines.JamReports
 import Bridge.Sha512
+import Refines.JamBandersnatch
 import Refines.JamAuthorization
 import Refines.JamStatistics
 import Refines.JamRecompArm64

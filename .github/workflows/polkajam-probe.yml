@@ -2,7 +2,7 @@
 # aarch64 binary and print ONLY its command-line help, to learn whether it can import a given block
 # or trace, or speaks the fuzzer protocol. Black box: no source, no design documents, no README.
 # The archive's file names are listed (to find the executables); no file in it is opened except
-# by running the executables with `--help` / `help <subcommand>`.
+# by running the executables with `--help` / `help <subcommand>`, and the REPL with its own `help`.
 # Run by hand (Actions → PolkaJam probe). The help text goes to the run summary.
 name: PolkaJam probe
 
@@ -84,6 +84,28 @@ jobs:
           done
           cat "$out"
           cat "$out" >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the REPL's own interactive help
+        # Still black box: the REPL is run and only its own `help` output is read (approved by the
+        # parent session, 2026-11-30). Commands go to stdin; each run has a 20 s timeout.
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/pj"
+          repl=$(find x -type f -name polkajam-repl | head -1)
+          if [ -z "$repl" ]; then echo "no polkajam-repl in the archive" | tee -a help.md; exit 0; fi
+          ask() { printf '%s\n' "$@" | timeout 20 "$repl" --parameters full 2>&1 | head -300; }
+          top=$(ask help)
+          {
+            echo "### \`polkajam-repl\` interactive \`help\`"; echo '```'; echo "$top"; echo '```'
+          } > repl.md
+          # Words that look like command names at the start of an indented help line.
+          cmds=$(printf '%s\n' "$top" | sed -nE 's/^ {0,6}([a-z][a-z0-9_-]+)( {2,}|\t| - |: ).*/\1/p' \
+            | grep -vxE 'help|exit|quit' | sort -u | head -40 || true)
+          for c in $cmds; do
+            { echo "#### \`help $c\`"; echo '```'; ask "help $c"; echo '```'; } >> repl.md
+          done
+          cat repl.md
+          cat repl.md >> help.md
+          cat repl.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: polkajam-help
