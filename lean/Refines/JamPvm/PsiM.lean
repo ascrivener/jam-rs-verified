@@ -17,18 +17,20 @@ open jam_pvm Bridge.Pvm
 theorem page_size_u64 : (UScalar.cast .U64 memory.PAGE_SIZE).val = 4096 := by
   simp [memory.PAGE_SIZE, UScalar.cast_val_eq]
 
-/-- The page loop of `range_readable`: pages `k … last` are all readable. -/
-theorem range_readable_loop_spec (mem : memory.Memory) (hinv : MemInv mem) (page last k : U64)
+/-- The page loop of `range_readable`: pages `k … last` are all readable. Over any memory meeting
+    the `Mem` contract (`MemOK`) through `R`. -/
+theorem range_readable_loop_spec {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (m : M) (μ : PVM.Memory) (hR : R m μ) (page last k : U64)
     (hp : page.val = 4096) (hlast : last.val < 2 ^ 20) :
-    psi_m.range_readable_loop mem page last k ⦃ r =>
+    psi_m.range_readable_loop inst m page last k ⦃ r =>
       r = (List.range (last.val + 1 - k.val)).all
-        (fun j => (memoryOf mem).readable ((k.val + j) * 4096)) ⦄ := by
+        (fun j => μ.readable ((k.val + j) * 4096)) ⦄ := by
   unfold psi_m.range_readable_loop
   split
   · rename_i hk
     step as ⟨i, hi⟩
     step as ⟨i1, hi1⟩
-    step with readable_spec mem i1 hinv as ⟨b, hb⟩
+    step with hok.2.1 m μ i1 hR as ⟨b, hb⟩
     have hi1v : i1.val = k.val * 4096 := by
       rw [hi1, UScalar.cast_val_eq, hi, hp]; simp only [UScalarTy.numBits]
       apply Nat.mod_eq_of_lt; scalar_tac
@@ -38,8 +40,8 @@ theorem range_readable_loop_spec (mem : memory.Memory) (hinv : MemInv mem) (page
     split
     · rename_i hb1
       step as ⟨k1, hk1⟩
-      have := range_readable_loop_spec mem hinv page last k1 hp hlast
-      have hread : (memoryOf mem).readable (k.val * 4096) = true := by rw [← hi1v, ← hb, hb1]
+      have := range_readable_loop_spec inst R hok m μ hR page last k1 hp hlast
+      have hread : μ.readable (k.val * 4096) = true := by rw [← hi1v, ← hb, hb1]
       rw [hread, Bool.true_and]
       refine WP.spec_mono this ?_
       intro r hr
@@ -50,7 +52,7 @@ theorem range_readable_loop_spec (mem : memory.Memory) (hinv : MemInv mem) (page
       rw [show k.val + 1 + j = k.val + j.succ by omega]
     · rename_i hb1
       simp only [WP.spec_ok]
-      have hread : (memoryOf mem).readable (k.val * 4096) = false := by
+      have hread : μ.readable (k.val * 4096) = false := by
         rw [← hi1v, ← hb]; simpa using hb1
       rw [hread, Bool.false_and]
   · rename_i hk
@@ -60,9 +62,10 @@ theorem range_readable_loop_spec (mem : memory.Memory) (hinv : MemInv mem) (page
 termination_by last.val + 1 - k.val
 decreasing_by scalar_decr_tac
 
-/-- $\mathbb{N}_{a \dots+n} \subseteq \mathbb{V}_\mu$. -/
-theorem range_readable_spec (mem : memory.Memory) (hinv : MemInv mem) (a n : U64) :
-    psi_m.range_readable mem a n ⦃ r => r = (memoryOf mem).rangeReadable a.val n.val ⦄ := by
+/-- $\mathbb{N}_{a \dots+n} \subseteq \mathbb{V}_\mu$, over any memory meeting `MemOK` through `R`. -/
+theorem range_readable_spec {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (m : M) (μ : PVM.Memory) (hR : R m μ) (a n : U64) :
+    psi_m.range_readable inst m a n ⦃ r => r = μ.rangeReadable a.val n.val ⦄ := by
   unfold psi_m.range_readable
   rw [Spec.Pvm.PsiM.rangeReadable_eq]
   split
@@ -99,7 +102,7 @@ theorem range_readable_spec (mem : memory.Memory) (hinv : MemInv mem) (a n : U64
         have hl : last.val = (a.val + n.val - 1) / 4096 := by rw [hlast, hi3, hi2, hp]
         have hkv : k.val = a.val / 4096 := by rw [hk, hp]
         have hl20 : last.val < 2 ^ 20 := by rw [hl]; omega
-        refine WP.spec_mono (range_readable_loop_spec mem hinv page last k hp hl20) ?_
+        refine WP.spec_mono (range_readable_loop_spec inst R hok m μ hR page last k hp hl20) ?_
         intro r hr
         rw [hr, hl, hkv]
 
@@ -161,7 +164,8 @@ theorem psi_m_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostF
       have had' : (R.regs.get 7).toNat = ad.val := by rw [← r_post4, hreg 7, had]; rfl
       have hn' : (R.regs.get 8).toNat = n.val := by rw [← r_post4, hreg 8, hn]; rfl
       rw [had', hn', ← r_post5]
-      step with range_readable_spec mem1 hinv1 ad n as ⟨b1, hb1⟩
+      step with range_readable_spec _ memRel memory_memOK mem1 (memoryOf mem1) ⟨hinv1, rfl⟩ ad n
+        as ⟨b1, hb1⟩
       split
       · rename_i hb2
         have hrr : (memoryOf mem1).rangeReadable ad.val n.val = true := by rw [← hb1, hb2]
@@ -174,7 +178,8 @@ theorem psi_m_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostF
         have hnU : n.val ≤ Usize.max := by rcases hcase with h | h <;> omega
         step as ⟨i1, hi1⟩
         step with UScalar.cast_inBounds_spec as ⟨i2, hi2⟩
-        step with read_n_spec mem1 i1 i2 (alloc.vec.Vec.new U8) hinv1 (by simp; omega) as ⟨out, hout⟩
+        step with mem_read_n_spec _ memRel memory_memOK mem1 (memoryOf mem1) ⟨hinv1, rfl⟩ i1 i2
+          (alloc.vec.Vec.new U8) (by simp; omega) as ⟨out, hout⟩
         refine ⟨hgas.symm, ?_, hctx⟩
         have hread : (memoryOf mem1).readN i1.val i2.val = (memoryOf mem1).readN ad.val n.val := by
           by_cases hn0 : n.val = 0
