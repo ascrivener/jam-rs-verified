@@ -3,10 +3,11 @@
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
 
-**Current status (2026-11-30, 17:00):** #164 merged (b28f21a). Branch `claude/chain-inv-2` (for the
+**Current status (2026-11-30, 17:30):** #164 merged (b28f21a). Branch `claude/chain-inv-2` (for the
 stateInv_preserved PR): R-c is proved through block import (`Spec/StateInv/Block.lean`: `alwaysAccSize_preserved`, via
-`importBlockWith_acc`, which also gives σ′'s ω and ξ from the accumulation run). Still to do: S4/S6a (after #159/#162), the disputes wrapper
-(after #117), the `StateInv` structure, and `stateInv_preserved`.
+`importBlockWith_acc`, which also gives σ′'s ω and ξ from the accumulation run). S6a is proved too (`balanceBound_preserved`, given BlockRoom).
+Still to do: S4 (after #159), the disputes wrapper (after #117), S1/S2/S3 block-level wrappers, the
+`StateInv` structure, and `stateInv_preserved`.
 
 ## What it delivers
 1. `StateInv params σ` on jam-lean's `State` (semantic bounds) and `stateInv_preserved`:
