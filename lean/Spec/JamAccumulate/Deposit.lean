@@ -856,4 +856,80 @@ theorem accumulate_dep (params : Params) (pre : AccState) (slot : Nat) (reports 
         | some a => exact depositOK_insert hd q.1 (acctOK_mono (hd q.1 a hq) (Nat.le_refl _) (Nat.le_refl _) rfl (Nat.le_refl _))
     exact key _ _ he'
 
+/-! ## `FootprintInv` across the account operations
+
+Every operation keeps `entries.size ≤ items` except `requestErase` on an account with
+`entries.size = items`: that needs an entry that contributed only 1 to `items`, i.e. a storage entry
+whose 27-octet key collides with a request key (and whose value decodes as a slot list). -/
+
+theorem contains_of_get {m : Std.ExtTreeMap (List UInt8) (List UInt8) compare} {k : List UInt8}
+    {v : List UInt8} (h : m.get? k = some v) : m.contains k = true := by
+  rw [← Std.ExtTreeMap.isSome_getElem?_eq_contains, ← Std.ExtTreeMap.get?_eq_getElem?, h]; rfl
+
+theorem not_contains_of_get {m : Std.ExtTreeMap (List UInt8) (List UInt8) compare} {k : List UInt8}
+    (h : m.get? k = none) : m.contains k = false := by
+  rw [← Std.ExtTreeMap.isSome_getElem?_eq_contains, ← Std.ExtTreeMap.get?_eq_getElem?, h]; rfl
+
+theorem storageWrite_footprint (a : ServiceAccount) (k v : List UInt8) (h : a.entries.size ≤ a.items) :
+    (a.storageWrite k v).entries.size ≤ (a.storageWrite k v).items := by
+  unfold ServiceAccount.storageWrite ServiceAccount.storageGet
+  cases hk : a.entries.get? (ServiceAccount.storageKey k) with
+  | some old =>
+    have hc := contains_of_get hk
+    have hpos : 1 ≤ a.entries.size := by
+      rcases Nat.eq_zero_or_pos a.entries.size with h0 | h0
+      · have he := (Std.ExtTreeMap.eq_empty_iff_size_eq_zero).mpr h0; rw [he] at hc; simp at hc
+      · exact h0
+    dsimp only
+    split
+    · simp only [Std.ExtTreeMap.size_erase, hc, ↓reduceIte]; omega
+    · simp only [Std.ExtTreeMap.size_insert, hc, ↓reduceIte]; omega
+  | none =>
+    have hc := not_contains_of_get hk
+    dsimp only
+    split
+    · simp only [Std.ExtTreeMap.size_erase, hc]; simpa using h
+    · simp only [Std.ExtTreeMap.size_insert, hc]; simp; omega
+
+theorem requestSet_footprint (a : ServiceAccount) (h' : List UInt8) (z : Nat) (t : List Nat)
+    (h : a.entries.size ≤ a.items) : (a.requestSet h' z t).entries.size ≤ (a.requestSet h' z t).items := by
+  unfold ServiceAccount.requestSet
+  cases hq : a.requestGet h' z with
+  | some l =>
+    dsimp only
+    have hk : (a.entries.get? (ServiceAccount.requestKey h' z)).isSome := by
+      unfold ServiceAccount.requestGet at hq
+      split at hq
+      · cases hg : a.entries.get? (ServiceAccount.requestKey h' z) with
+        | none => rw [hg] at hq; cases hq
+        | some _ => rfl
+      · cases hq
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hk
+    simp only [Std.ExtTreeMap.size_insert, contains_of_get hv, ↓reduceIte]; exact h
+  | none =>
+    dsimp only
+    have := Std.ExtTreeMap.size_insert_le (t := a.entries) (k := ServiceAccount.requestKey h' z) (v := ServiceAccount.encodeSlots t)
+    omega
+
+/-- `requestErase` keeps `FootprintInv` when the account has fewer entries than items (true whenever
+    `items` counts requests twice and no storage key collides with a request key). -/
+theorem requestErase_footprint (a : ServiceAccount) (h' : List UInt8) (z : Nat) (h : a.entries.size < a.items) :
+    (a.requestErase h' z).entries.size ≤ (a.requestErase h' z).items := by
+  unfold ServiceAccount.requestErase
+  split
+  · rename_i l hq
+    dsimp only
+    have hk : (a.entries.get? (ServiceAccount.requestKey h' z)).isSome := by
+      unfold ServiceAccount.requestGet at hq
+      split at hq
+      · cases hg : a.entries.get? (ServiceAccount.requestKey h' z) with
+        | none => rw [hg] at hq; cases hq
+        | some _ => rfl
+      · cases hq
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hk
+    rw [Std.ExtTreeMap.size_erase, contains_of_get hv]
+    simp only [↓reduceIte]
+    omega
+  · omega
+
 end Spec.Acc
