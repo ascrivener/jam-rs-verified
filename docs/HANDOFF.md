@@ -200,6 +200,7 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
   - D5: the trusted-base additions in the README.
 - **The interpreter is kept,** fully proved.
 - **Parallel sessions:** at most 7 children.
+- **Compaction** (Adam, 2026-11-30): the cloud environment sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000`, so new sessions auto-compact around 400k tokens without a handoff step. Every session keeps its handoff note current as it works, not only before compacting.
 - **Announcements:** none until the import-block proof, crypto included, is done (Adam).
 
 ## Where things are
