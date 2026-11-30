@@ -459,4 +459,102 @@ theorem pkgs_spec (r : Slice jam_codec.WorkReport) (hfit : r.length + 1 ≤ Usiz
   subst hw
   exact ⟨ha, fun y => by simpa using hm y⟩
 
+/-! ## Clones: each returns its argument -/
+
+theorem clone_bytes_spec (b : Slice U8) : queue.clone_bytes b ⦃ r => r.val = b.val ⦄ := by
+  unfold queue.clone_bytes
+  apply WP.spec_mono (Bridge.extend_from_slice_u8_spec (alloc.vec.Vec.new U8) b (by simp))
+  intro r hr; simpa using hr
+
+theorem clone_result_spec (r : jam_codec.WorkResult) : queue.clone_result r ⦃ r' => r' = r ⦄ := by
+  unfold queue.clone_result
+  rcases r with o | e
+  · simp only []
+    step with clone_bytes_spec (alloc.vec.Vec.deref o) as ⟨v, hv⟩
+    have : v = o := by apply alloc.vec.Vec.ext; rw [hv]; simp [alloc.vec.Vec.deref]
+    subst this; rfl
+  · cases e <;> simp
+
+theorem clone_digest_spec (d : jam_codec.WorkDigest) : queue.clone_digest d ⦃ d' => d' = d ⦄ := by
+  unfold queue.clone_digest
+  step with clone_result_spec d.result as ⟨wr, hwr⟩
+  subst hwr; rfl
+
+theorem clone_report_loop_spec (r : jam_codec.WorkReport) (digests : alloc.vec.Vec jam_codec.WorkDigest)
+    (i : Usize) (hi : i.val ≤ r.digests.length) (hd : digests.val = r.digests.val.take i.val) :
+    queue.clone_report_loop r digests i ⦃ t =>
+      t = (r.spec, r.context, r.core, r.authorizer_hash, r.auth_gas_used, r.auth_trace,
+        r.segment_root_lookup, r.digests) ⦄ := by
+  unfold queue.clone_report_loop
+  simp only []
+  split
+  · step as ⟨wd, hwd⟩
+    step with clone_digest_spec wd as ⟨wd1, hwd1⟩
+    have hl : digests.val.length = i.val := by rw [hd]; simp; scalar_tac
+    step with alloc.vec.Vec.push_spec digests wd1 (by scalar_tac)
+      as ⟨d1, hd1⟩
+    step as ⟨i2, hi2⟩
+    apply clone_report_loop_spec r d1 i2 (by scalar_tac)
+    have hlt : i.val < r.digests.val.length := by scalar_tac
+    rw [hd1, hd, hi2, List.take_succ_eq_append_getElem hlt, hwd1, hwd]
+  · simp only [WP.spec_ok]
+    have hle : r.digests.val.length ≤ i.val := by scalar_tac
+    have : digests = r.digests := by
+      apply alloc.vec.Vec.ext; rw [hd, List.take_of_length_le hle]
+    rw [this]
+termination_by r.digests.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem dict_as_slice_val (d : jam_codec.HashDict) : jam_codec.HashDict.as_slice d = ok (alloc.vec.Vec.deref d) := rfl
+
+theorem clone_dict_loop_spec (xs : Slice jam_codec.HashPair) (v : alloc.vec.Vec jam_codec.HashPair)
+    (i : Usize) (hi : i.val ≤ xs.length) (hv : v.val = xs.val.take i.val) :
+    queue.clone_dict_loop xs v i ⦃ r => r.val = xs.val ⦄ := by
+  unfold queue.clone_dict_loop
+  simp only []
+  split
+  · step as ⟨hp, hhp⟩
+    have hl : v.val.length = i.val := by rw [hv]; simp; scalar_tac
+    step with alloc.vec.Vec.push_spec v { hp with value := hp.value } (by scalar_tac)
+      as ⟨v1, hv1⟩
+    step as ⟨i2, hi2⟩
+    apply clone_dict_loop_spec xs v1 i2 (by scalar_tac)
+    have hlt : i.val < xs.val.length := by scalar_tac
+    rw [hv1, hv, hi2, List.take_succ_eq_append_getElem hlt, hhp]
+  · simp only [WP.spec_ok]
+    have hle : xs.val.length ≤ i.val := by scalar_tac
+    rw [hv, List.take_of_length_le hle]
+termination_by xs.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem clone_dict_spec (d : jam_codec.HashDict)
+    (hd : (d.val.map hashPair).Pairwise (fun a b => compare a.1 b.1 = .lt)) :
+    queue.clone_dict d ⦃ r => r = d ⦄ := by
+  unfold queue.clone_dict
+  rw [dict_as_slice_val]; simp only [bind_ok]
+  step with clone_dict_loop_spec (alloc.vec.Vec.deref d) (alloc.vec.Vec.new jam_codec.HashPair) 0#usize
+    (by simp) (by simp) as ⟨v, hv⟩
+  have e : v = d := by apply alloc.vec.Vec.ext; rw [hv]; simp [alloc.vec.Vec.deref]
+  subst e
+  step with Refines.JamCodec.hashDict_from_sorted_spec v as ⟨o, ho1, ho2⟩
+  cases o with
+  | none => exact absurd hd (ho2 rfl)
+  | some t => simp only [WP.spec_ok]; exact (ho1 t rfl).1
+
+/-- `clone_report` returns the report itself, for a report with its order invariants. -/
+theorem clone_report_spec (r : jam_codec.WorkReport) (hr : ReportSorted r) :
+    queue.clone_report r ⦃ r' => r' = r ⦄ := by
+  unfold queue.clone_report
+  obtain ⟨t, h1, h2⟩ := spec_eq_ok
+    (clone_report_loop_spec r (alloc.vec.Vec.new jam_codec.WorkDigest) 0#usize (by simp) (by simp))
+  rw [h1, h2]
+  simp only [bind_ok]
+  step with clone_set_spec r.context.prerequisites hr.1 as ⟨hs, hhs⟩
+  step with clone_bytes_spec (alloc.vec.Vec.deref r.auth_trace) as ⟨v1, hv1⟩
+  step with clone_dict_spec r.segment_root_lookup hr.2 as ⟨hd1, hhd1⟩
+  subst hhs hhd1
+  have : v1 = r.auth_trace := by apply alloc.vec.Vec.ext; rw [hv1]; simp [alloc.vec.Vec.deref]
+  subst this
+  rfl
+
 end Refines.JamAccumulate.Queue
