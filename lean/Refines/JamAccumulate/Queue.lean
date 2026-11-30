@@ -639,4 +639,96 @@ theorem hashSet_pkgs (r : List jam_codec.WorkReport) (v : alloc.vec.Vec H32)
   · rintro ⟨w, hw, rfl⟩
     exact ⟨w.spec.package_hash, (hv _).mpr (List.mem_map_of_mem hw), rfl⟩
 
+/-! ## The queue functions -/
+
+open Bridge.Acc in
+theorem edit_entry_spec (e : accumulation.ReadyEntry) (he : ReadyInv e) (x : jam_codec.HashSet) :
+    queue.edit_entry e x ⦃ o => match o with
+      | none => (hashSet x).contains (workReport e.report).pkg = true
+      | some e' => (hashSet x).contains (workReport e.report).pkg = false ∧
+          readyEntryOf e' = (workReport e.report, (hashSet e.deps).diff (hashSet x)) ∧ ReadyInv e' ⦄ := by
+  unfold queue.edit_entry
+  rw [as_slice_val]; simp only [bind_ok]
+  step with contains_spec (alloc.vec.Vec.deref x) e.report.spec.package_hash as ⟨b, hb⟩
+  have hb' : b = true ↔ e.report.spec.package_hash ∈ x.val := by simpa [alloc.vec.Vec.deref] using hb
+  rw [pkg_workReport]
+  split
+  · simp only [WP.spec_ok]; exact (hashSet_contains_hash x _).mpr (hb'.mp ‹_›)
+  · step with clone_report_spec e.report he.1 as ⟨wr, hwr⟩
+    step with set_diff_spec e.deps x he.2 as ⟨hs, hhs1, hhs2⟩
+    subst hwr
+    refine ⟨?_, ?_, he.1, hhs2⟩
+    · cases hc : (hashSet x).contains (hashList e.report.spec.package_hash)
+      · rfl
+      · exact absurd (hb'.mpr ((hashSet_contains_hash x _).mp hc)) ‹_›
+    · simp only [readyEntryOf, Prod.mk.injEq, true_and]
+      exact hashSet_filter_not_mem e.deps x hs hhs1
+
+/-- `editQueue` one entry at a time. -/
+theorem editQueue_cons (w : JAM.WorkReport) (d : JAM.OctetSet) (r : List JAM.ReadyEntry) (x : JAM.OctetSet) :
+    JAM.editQueue ((w, d) :: r) x =
+      if x.contains w.pkg then JAM.editQueue r x else (w, d.diff x) :: JAM.editQueue r x := by
+  simp only [Spec.Acc.editQueue_eq, List.filter_cons]
+  split <;> simp_all
+
+open Bridge.Acc in
+theorem edit_queue_loop_spec (r : Slice accumulation.ReadyEntry) (x : jam_codec.HashSet)
+    (out : alloc.vec.Vec accumulation.ReadyEntry) (i : Usize) (hi : i.val ≤ r.length)
+    (hr : ∀ e ∈ r.val, ReadyInv e) (hout : out.length ≤ i.val) :
+    queue.edit_queue_loop r x out i ⦃ v =>
+      v.val.map readyEntryOf = out.val.map readyEntryOf ++
+        JAM.editQueue ((r.val.drop i.val).map readyEntryOf) (hashSet x) ∧
+      ((∀ e ∈ out.val, ReadyInv e) → ∀ e ∈ v.val, ReadyInv e) ⦄ := by
+  unfold queue.edit_queue_loop
+  simp only []
+  split
+  · step as ⟨re, hre⟩
+    have hlt : i.val < r.val.length := by scalar_tac
+    have hinv : ReadyInv re := hr re (by rw [hre]; exact List.getElem_mem hlt)
+    step with edit_entry_spec re hinv x as ⟨o, ho⟩
+    have hdrop : (r.val.drop i.val).map readyEntryOf =
+        (workReport re.report, hashSet re.deps) :: (r.val.drop (i.val + 1)).map readyEntryOf := by
+      rw [List.drop_eq_getElem_cons hlt, ← hre]; rfl
+    cases o with
+    | none =>
+      simp only [bind_ok]
+      step as ⟨i2, hi2⟩
+      apply WP.spec_mono (edit_queue_loop_spec r x out i2 (by scalar_tac) hr (by scalar_tac))
+      rintro v ⟨h1, h2⟩
+      refine ⟨?_, h2⟩
+      rw [h1, hdrop, editQueue_cons, if_pos ho, hi2]
+    | some e' =>
+      obtain ⟨hc, he', hinv'⟩ := ho
+      simp only []
+      step with alloc.vec.Vec.push_spec out e' (by scalar_tac) as ⟨out1, hout1⟩
+      step as ⟨i2, hi2⟩
+      apply WP.spec_mono (edit_queue_loop_spec r x out1 i2 (by scalar_tac) hr (by simp [alloc.vec.Vec.length, hout1]; scalar_tac))
+      rintro v ⟨h1, h2⟩
+      refine ⟨?_, fun hall => h2 (fun e he => ?_)⟩
+      · rw [h1, hout1, hdrop, editQueue_cons, if_neg (by simp [hc]), hi2]
+        simp [he']
+      · rw [hout1] at he
+        rcases List.mem_append.mp he with h | h
+        · exact hall e h
+        · simp at h; subst h; exact hinv'
+  · simp only [WP.spec_ok]
+    have : r.val.length ≤ i.val := by scalar_tac
+    refine ⟨?_, id⟩
+    simp [List.drop_eq_nil_of_le this, Spec.Acc.editQueue_eq]
+termination_by r.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+open Bridge.Acc in
+/-- $E(\mathbf{r}, \mathbf{x})$: `edit_queue` is jam-lean's `editQueue`, and keeps the entries'
+    invariants. -/
+theorem edit_queue_spec (r : Slice accumulation.ReadyEntry) (x : jam_codec.HashSet)
+    (hr : ∀ e ∈ r.val, ReadyInv e) :
+    queue.edit_queue r x ⦃ v =>
+      v.val.map readyEntryOf = JAM.editQueue (r.val.map readyEntryOf) (hashSet x) ∧
+      ∀ e ∈ v.val, ReadyInv e ⦄ := by
+  unfold queue.edit_queue
+  apply WP.spec_mono (edit_queue_loop_spec r x (alloc.vec.Vec.new _) 0#usize (by simp) hr (by simp))
+  rintro v ⟨h1, h2⟩
+  exact ⟨by simpa using h1, h2 (by simp)⟩
+
 end Refines.JamAccumulate.Queue
