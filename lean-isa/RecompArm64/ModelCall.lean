@@ -372,7 +372,7 @@ theorem model_basesOK (M : ModuleL) (hM : ModOK M) :
   have e4 : (8589934592#u64).val = 8589934592 := rfl
   have e5 : (4611686035607257088#u64).val = 4611686035607257088 := rfl
   have e6 : (17179869180#u64).val = 17179869180 := rfl
-  simp only [BasesProp, e1, e2, e3, e4, e5, e6]
+  simp only [BasesProp, e1, e2, e3, e4, e5, e6, and_true]
   omega
 
 /-- Two layouts agree on everything but the entry tables, which neither `Fixed`, `BufsAt` nor
