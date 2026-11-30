@@ -134,7 +134,15 @@ name = "jam-block"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-hash",
  "jam-statistics",
+]
+
+[[package]]
+name = "jam-bls12381"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
 ]
 
 [[package]]
@@ -151,6 +159,9 @@ version = "0.0.0"
 [[package]]
 name = "jam-crypto-field"
 version = "0.0.0"
+dependencies = [
+ "jam-hash",
+]
 
 [[package]]
 name = "jam-difftest"
@@ -162,17 +173,30 @@ dependencies = [
  "jam-assurances",
  "jam-authorization",
  "jam-bandersnatch",
+ "jam-block",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-disputes",
  "jam-ed25519",
  "jam-hash",
  "jam-pvm",
  "jam-reports",
+ "jam-ring",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
  "jam-work",
+]
+
+[[package]]
+name = "jam-disputes"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-collections",
+ "jam-ed25519",
+ "jam-hash",
 ]
 
 [[package]]
@@ -235,6 +259,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-ring"
+version = "0.0.0"
+dependencies = [
+ "jam-bls12381",
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
@@ -246,6 +278,8 @@ name = "jam-statistics"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-collections",
+ "jam-work",
 ]
 
 [[package]]

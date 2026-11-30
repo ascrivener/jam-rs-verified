@@ -125,6 +125,18 @@ def winnersOf (s : String) : Option (Option (alloc.vec.Vec jam_codec.Ticket)) :=
     if h : ts.length ≤ Usize.max then some (some (alloc.vec.Vec.from ts h)) else none
   | _ => none
 
+/-- A header from its ten text fields, as `crates/jam-difftest/src/codec.rs` writes them
+    (`gen_header`). Shared with `DiffTest.JamBlock`. -/
+def headerOf : List String → Option jam_codec.Header
+  | [p, r, x, slot, e, wm, o, a, v, sl] => do
+    pure {
+      parent := ← hashOf (← parseHex p), prior_state_root := ← hashOf (← parseHex r),
+      extrinsic_hash := ← hashOf (← parseHex x), slot := ⟨BitVec.ofNat _ (← slot.toNat?)⟩,
+      epoch_mark := ← epochMarkOf e, winners_mark := ← winnersOf wm,
+      offenders_mark := ← hashVecOf o, author_index := ⟨BitVec.ofNat _ (← a.toNat?)⟩,
+      vrf_sig := ← bsSigOf (← parseHex v), seal_sig := ← bsSigOf (← parseHex sl) }
+  | _ => none
+
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (ws : List String) : Option Bool :=
   match ws with
@@ -194,12 +206,7 @@ def runCase (ws : List String) : Option Bool :=
     pure (okBytes (jam_codec.WorkItem.Insts.Jam_codecEncode.encode w (alloc.vec.Vec.new U8)) ==
       some out)
   | ["header", p, r, x, slot, e, wm, o, a, v, sl, out] => do
-    let h : jam_codec.Header := {
-      parent := ← hashOf (← parseHex p), prior_state_root := ← hashOf (← parseHex r),
-      extrinsic_hash := ← hashOf (← parseHex x), slot := ⟨BitVec.ofNat _ (← slot.toNat?)⟩,
-      epoch_mark := ← epochMarkOf e, winners_mark := ← winnersOf wm,
-      offenders_mark := ← hashVecOf o, author_index := ⟨BitVec.ofNat _ (← a.toNat?)⟩,
-      vrf_sig := ← bsSigOf (← parseHex v), seal_sig := ← bsSigOf (← parseHex sl) }
+    let h ← headerOf [p, r, x, slot, e, wm, o, a, v, sl]
     pure (okBytes (jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new U8)) ==
       some (← parseHex out))
   | _ => none

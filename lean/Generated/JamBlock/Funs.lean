@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamBlock.Types
+public import Generated.JamBlock.FunsExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -23,6 +24,19 @@ set_option maxRecDepth 2048
 noncomputable section
 
 namespace jam_block
+
+/-- [jam_block::encode::header_hash]:
+    Source: 'crates/jam-block/src/encode.rs', lines 10:0-14:1
+    Visibility: public -/
+def encode.header_hash
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (h : jam_codec.Header) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let out ←
+    jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new Std.U8)
+  let s := alloc.vec.Vec.deref out
+  jam_hashBlake2b256Inst.hash256 s
 
 /-- [jam_block::inv::rec_bound_ok]:
     Source: 'crates/jam-block/src/inv.rs', lines 11:0-18:1

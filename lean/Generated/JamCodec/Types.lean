@@ -183,15 +183,56 @@ structure AvailAssignment where
   guarantee : Guarantee
   time : Std.U32
 
+/-- [jam_codec::Judgment]
+    Source: 'crates/jam-codec/src/lib.rs', lines 642:0-646:1
+    Visibility: public -/
+structure Judgment where
+  valid : Bool
+  index : Std.U16
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Verdict]
+    Source: 'crates/jam-codec/src/lib.rs', lines 649:0-653:1
+    Visibility: public -/
+structure Verdict where
+  target : Array Std.U8 32#usize
+  age : Std.U32
+  votes : alloc.vec.Vec Judgment
+
+/-- [jam_codec::Culprit]
+    Source: 'crates/jam-codec/src/lib.rs', lines 656:0-660:1
+    Visibility: public -/
+structure Culprit where
+  target : Array Std.U8 32#usize
+  key : Array Std.U8 32#usize
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Fault]
+    Source: 'crates/jam-codec/src/lib.rs', lines 663:0-668:1
+    Visibility: public -/
+structure Fault where
+  target : Array Std.U8 32#usize
+  valid : Bool
+  key : Array Std.U8 32#usize
+  signature : Array Std.U8 64#usize
+
+/-- [jam_codec::Disputes]
+    Source: 'crates/jam-codec/src/lib.rs', lines 671:0-675:1
+    Visibility: public -/
+structure Disputes where
+  verdicts : alloc.vec.Vec Verdict
+  culprits : alloc.vec.Vec Culprit
+  faults : alloc.vec.Vec Fault
+
 /-- [jam_codec::ValidatorKeys]
-    Source: 'crates/jam-codec/src/lib.rs', lines 641:0-644:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 678:0-681:1
     Visibility: public -/
 structure ValidatorKeys where
   bandersnatch : Array Std.U8 32#usize
   ed25519 : Array Std.U8 32#usize
 
 /-- [jam_codec::EpochMark]
-    Source: 'crates/jam-codec/src/lib.rs', lines 655:0-662:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 692:0-699:1
     Visibility: public -/
 structure EpochMark where
   entropy : Array Std.U8 32#usize
@@ -199,14 +240,14 @@ structure EpochMark where
   validators : alloc.vec.Vec ValidatorKeys
 
 /-- [jam_codec::Ticket]
-    Source: 'crates/jam-codec/src/lib.rs', lines 666:0-671:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 703:0-708:1
     Visibility: public -/
 structure Ticket where
   id : Array Std.U8 32#usize
   attempt : Std.U8
 
 /-- [jam_codec::Header]
-    Source: 'crates/jam-codec/src/lib.rs', lines 685:0-706:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 722:0-743:1
     Visibility: public -/
 structure Header where
   parent : Array Std.U8 32#usize
@@ -221,7 +262,7 @@ structure Header where
   seal_sig : Array Std.U8 96#usize
 
 /-- [jam_codec::RecentBlock]
-    Source: 'crates/jam-codec/src/lib.rs', lines 763:0-769:1
+    Source: 'crates/jam-codec/src/lib.rs', lines 800:0-806:1
     Visibility: public -/
 structure RecentBlock where
   header_hash : Array Std.U8 32#usize
@@ -230,5 +271,12 @@ structure RecentBlock where
   slot : Std.U32
   reported : jam_collections.SortedMap (Array Std.U8 32#usize) (Array Std.U8
     32#usize)
+
+/-- [jam_codec::Preimage]
+    Source: 'crates/jam-codec/src/lib.rs', lines 810:0-815:1
+    Visibility: public -/
+structure Preimage where
+  requester : Std.U32
+  blob : alloc.vec.Vec Std.U8
 
 end jam_codec
