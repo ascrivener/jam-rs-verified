@@ -352,7 +352,9 @@ functions on boundary and pseudo-random inputs, and `lean/DiffTest.lean` runs th
 Aeneas generated from them on the same inputs (one module per crate on each side:
 `crates/jam-difftest/src/<crate>.rs`, `lean/DiffTest/<Crate>.lean`). CI fails on any difference. This guards rustc, Charon,
 Aeneas and its standard-library models empirically, on the tested inputs only; it is evidence, not
-proof.
+proof. The checker runs as compiled Lean (`lake exe difftest`, the `lean_exe` built from
+`lean/DiffTest.lean`, cases split across parallel tasks), so Lean's compiler and the C toolchain
+join the difftest's trusted base; the proofs are unaffected (they are checked by the kernel, not run).
 
 **Mutation testing.** `.github/workflows/mutants.yml` runs `cargo mutants` on each crate nightly
 and on demand (Actions → Mutation testing). Each crate's surviving mutants are in the run summary and
