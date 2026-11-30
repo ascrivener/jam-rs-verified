@@ -11,7 +11,7 @@ open Aeneas Aeneas.Std Result
 
 namespace Refines.JamAccumulate.Stf
 
-open jam_accumulate Bridge Bridge.JamCollections Refines.JamAccumulate.Queue
+open jam_accumulate Bridge Bridge.JamCollections Refines.JamCollections Refines.JamAccumulate.Queue
 
 theorem union_all_inner_spec (v : alloc.vec.Vec H32) (s : Slice H32) (j : Usize)
     (hj : j.val ≤ s.length) (hv : Asc v.val) (hfit : v.length + (s.length - j.val) + 1 ≤ Usize.max) :
@@ -1494,4 +1494,75 @@ theorem stats_bridge (acc : List jam_codec.WorkReport) (t : List jam_work.Deferr
   rw [← hsvJ, List.filterMap_map]
   apply List.filterMap_congr; intro y _
   simp only [Function.comp_apply, cntN_bridge, cntT_bridge, gasOf_bridge, entryFor]
+/-! ## The accounts' last-accumulation slots -/
+
+/-- jam-lean's update of $a_a$ for the accumulated services (the `let accounts` of `JAM.accumulate`). -/
+def jLastAcc (slot : Nat) (stats : List (Nat × JAM.AccStat)) (d : JAM.Accounts) : JAM.Accounts :=
+  stats.foldl (fun (d : JAM.Accounts) (s, _) =>
+    match d.get? s with
+    | some a => d.insert s { a with lastAcc := slot }
+    | none => d) d
+
+theorem acc_lastacc_spec (slot : U32) (stats : alloc.vec.Vec (U32 × accumulation.AccStat))
+    (e : ctx.PartialState) (i : Usize) (hi : i.val ≤ stats.length) (he : Bridge.Acc.StateInv e) :
+    stf.accumulate_loop0 slot stats e i ⦃ e' =>
+      Bridge.Acc.partialStateOf e' = { Bridge.Acc.partialStateOf e with
+        accounts := jLastAcc slot.val ((stats.val.drop i.val).map Bridge.Acc.statEntryOf)
+          (Bridge.Acc.partialStateOf e).accounts } ∧ Bridge.Acc.StateInv e' ⦄ := by
+  unfold stf.accumulate_loop0
+  simp only []
+  split
+  · have hlt : i.val < stats.val.length := by scalar_tac
+    have hd : stats.val.drop i.val = stats.val[i.val] :: stats.val.drop (i.val + 1) :=
+      List.drop_eq_getElem_cons hlt
+    step as ⟨sv, st, hst⟩
+    step with sortedMap_get_mut_spec _ u32Nat Bridge.Account.accountOf u32_keyRefines e.accounts sv he.1.1
+      as ⟨o, back, hg1, hg2, hg3, hg4⟩
+    have hget : (Bridge.Acc.partialStateOf e).accounts.get? sv.val =
+        (sortedMap u32Nat Bridge.Account.accountOf e.accounts)[u32Nat sv]? := by
+      simp [Bridge.Acc.partialStateOf, Bridge.Account.accountsOf, Std.ExtTreeMap.get?_eq_getElem?, u32Nat]
+    -- the new state, with its bridge
+    have key : ∀ sm : jam_collections.SortedMap U32 jam_account.ServiceAccount,
+        Bridge.Acc.StateInv { e with accounts := sm } →
+        Bridge.Acc.partialStateOf { e with accounts := sm } = { Bridge.Acc.partialStateOf e with accounts :=
+          (match (Bridge.Acc.partialStateOf e).accounts.get? sv.val with
+          | some a => (Bridge.Acc.partialStateOf e).accounts.insert sv.val { a with lastAcc := slot.val }
+          | none => (Bridge.Acc.partialStateOf e).accounts) } →
+        (do let i3 ← i + 1#usize; stf.accumulate_loop0 slot stats { e with accounts := sm } i3) ⦃ e' =>
+          Bridge.Acc.partialStateOf e' = { Bridge.Acc.partialStateOf e with
+            accounts := jLastAcc slot.val ((stats.val.drop i.val).map Bridge.Acc.statEntryOf)
+              (Bridge.Acc.partialStateOf e).accounts } ∧ Bridge.Acc.StateInv e' ⦄ := by
+      intro sm hinv hbr
+      step as ⟨i3, hi3⟩
+      have hdec : stats.length - i3.val < stats.length - i.val := by scalar_tac
+      apply WP.spec_mono (acc_lastacc_spec slot stats _ i3 (by scalar_tac) hinv)
+      rintro e' ⟨h1, h2⟩
+      refine ⟨?_, h2⟩
+      rw [h1, hbr, hi3, hd, ← hst]
+      simp only [List.map_cons, Bridge.Acc.statEntryOf, jLastAcc, List.foldl_cons]
+    cases o with
+    | none =>
+      simp only [bind_ok]
+      rw [hg4 rfl]
+      apply key e.accounts (by simpa using he) _
+      rw [hget, ← hg1]; rfl
+    | some a =>
+      simp only [bind_ok]
+      obtain ⟨hmap, hminv, hmem⟩ := hg3 { a with last_acc := slot } rfl
+      obtain ⟨ea, hea, heav⟩ := hg2 a rfl
+      apply key _ ?_ ?_
+      · refine ⟨⟨hminv, fun e' he' => ?_⟩, he.2⟩
+        rcases hmem e' he' with h | h
+        · exact he.1.2 e' h
+        · rw [h]; have := he.1.2 ea hea; rw [heav] at this; exact this
+      · rw [hget, ← hg1]
+        simp only [Option.map_some, Bridge.Acc.partialStateOf, Bridge.Account.accountsOf, hmap]
+        rfl
+  · simp only [WP.spec_ok]
+    have : stats.val.length ≤ i.val := by scalar_tac
+    refine ⟨?_, he⟩
+    simp [List.drop_eq_nil_of_le this, jLastAcc]
+termination_by stats.length - i.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
 end Refines.JamAccumulate.Stf
