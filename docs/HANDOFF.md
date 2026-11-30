@@ -163,4 +163,5 @@ Branches and PRs in flight are listed in each child's handoff note:
 - core: §10 of `docs/recompiler-core.md`;
 - ALU: `docs/recomp-alu-handoff.md`;
 - page memory: a comment on #72;
-- LNSym: `PVMDiff/HANDOFF.md` on the fork's `diff-sail` branch.
+- LNSym: `PVMDiff/HANDOFF.md` on the fork's `diff-sail` branch;
+- outer accumulation (Ψ_A, Δ*, Δ+) and the deposit route: `docs/outer-accumulation-handoff.md`.
