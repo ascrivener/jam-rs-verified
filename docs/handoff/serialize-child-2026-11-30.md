@@ -1,9 +1,9 @@
-# Handoff: the safrole / disputes / history / serialize child (2026-11-30, updated 17:50 UTC)
+# Handoff: the safrole / disputes / history / serialize child (2026-11-30, updated 19:20 UTC)
 
 Session `session_01FAPLsdpHi9zLB6aFuJQTt2`, a child of the parent session `session_01FAPLsdKXq86WuSpB5fCYVg`.
 
 ## Merge rules (the parent, Adam; as of 16:21 UTC)
-- **HOLD #129 until #159 (block-import) merges** (parent, 17:31): #159 depends on jam-codec. Keep #129 green; merge it right after #159, re-merging main first.
+- **Codec lane order (parent, 18:34):** #129 (go; #159 merged) → #173 (block-import stages) → #123 → #145. **HOLD #123 until #173 merges**; keep it refreshed and green.
 - **Lanes.** The codec lane is serial: #117 (merged 7ec9f50) → #129 → #123 (#123 also after #159, which touches jam-accumulate) → then crypto's #145. #132 (history) is in the parallel lane and merges as soon as it is green on a head with current main.
 - Before each merge: merge current main in, re-run `scripts/extract.sh`, get CI green on that head, read notifications, then merge. Check main's CI afterwards; if main goes red, HOLD and tell the parent.
 - Resolve `Cargo.toml` as a sorted union.
@@ -13,10 +13,9 @@ Session `session_01FAPLsdpHi9zLB6aFuJQTt2`, a child of the parent session `sessi
 ## My open PRs (heads as of this note)
 | PR | Branch | Head | State |
 |---|---|---|---|
-| #132 history (+E_M, Keccak corollary) | claude/stf-history | b39d773 | main 7ec9f50 merged in; CI running; merge when green (parallel lane) |
-| #129 safrole (+BsVrf/BsRing +300 guard, hlen, #136 types reconciled) | claude/stf-safrole | 0e377a4 | main 7ec9f50 merged in (codec conflicts with #117 resolved by keeping both sides); CI running; HOLD until #159 |
-| #123 preimages | claude/stf-preimages-acc | 5b4a4c7 | after the Blake2b sweep switches jam-account: change the bound to `jam_hash::Blake2b256` and add `preimages_blake2b`. jam_codec::Preimage and Bridge.preimage are now on main (from #121), so drop #123's copies |
-Merged today: #117 (disputes, 7ec9f50), #146 (recompiler audit fixes, cb2373e) and #121 (service stats, caaaaf6). #166 was closed as a duplicate of #165; main was fixed by #167 instead.
+| #129 safrole (+BsVrf/BsRing +300 guard, hlen, #136 types reconciled) | claude/stf-safrole | 5b83c0d | main 3f03f5e merged in; CI running; merge when green |
+| #123 preimages | claude/stf-preimages-acc | 5342991 | rebuilt as main 3f03f5e + only the 4 jam-preimages commits (merge commit, no force-push); dup Preimage/Bridge.preimage dropped; body updated. HOLD until #173. Then: Blake2b sweep change (bound → jam_hash::Blake2b256, add preimages_blake2b) once jam-account switches |
+Merged today: #132 (history, 3f03f5e), #117 (disputes, 7ec9f50), #146 (recompiler audit fixes, cb2373e) and #121 (service stats, caaaaf6). #166 was closed as a duplicate of #165; main was fixed by #167 instead.
 
 **To refresh a branch:** `scratchpad/refresh.sh <branch…>` (scratchpad = /tmp/claude-0/-home-user-jam-rs-verified/648521e0-f867-5ca0-b0c0-c4509ac8b128/scratchpad). It merges origin/main and auto-resolves `Cargo.toml` (sorted union), `jam-difftest/src/main.rs`, `lean/DiffTest.lean`, top-level `lean/*.lean` import lists and README rows (`resolve.py`). It then re-extracts, builds, runs AxiomCheck, commits and pushes. A scratchpad can be lost; the logic is simple to rewrite.
 
