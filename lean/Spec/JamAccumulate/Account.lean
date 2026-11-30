@@ -221,4 +221,109 @@ theorem ejectStep_self (X : Implications) (D slot : Nat) (h : (X.state.accounts.
     · refine ⟨rfl, ?_⟩
       simp [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
 
+theorem putAcct_get (X : Implications) (D : Nat) (a : ServiceAccount) (k : Nat) :
+    (putAcct X D a).state.accounts.get? k = if D = k then some a else X.state.accounts.get? k := by
+  rw [putAcct_eq]
+  simp only [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
+  by_cases h : D = k
+  · subst h; simp
+  · have : compare D k ≠ .eq := fun e => h (Nat.compare_eq_eq.mp e)
+    simp [this, h]
+
+theorem putAcct_total (X : Implications) (D : Nat) (a old : ServiceAccount)
+    (h : X.state.accounts.get? D = some old) :
+    total (putAcct X D a).state.accounts + weight old = total X.state.accounts + weight a := by
+  rw [putAcct_eq]
+  have := total_insert X.state.accounts D a
+  rw [h] at this; exact this
+
+/-- `upgrade` keeps $x_s$ an account and moves no balance. -/
+theorem upgradeStep_inv (X : Implications) (D : Nat) (h : List UInt8) (g m : Nat)
+    (hs : (X.state.accounts.get? X.id).isSome) :
+    (upgradeStep X D h g m).2.id = X.id ∧
+    ((upgradeStep X D h g m).2.state.accounts.get? (upgradeStep X D h g m).2.id).isSome ∧
+    total (upgradeStep X D h g m).2.state.accounts = total X.state.accounts := by
+  unfold upgradeStep
+  cases hd : X.state.accounts.get? D with
+  | none => exact ⟨rfl, hs, rfl⟩
+  | some a =>
+    dsimp only
+    split
+    · exact ⟨rfl, hs, rfl⟩
+    · refine ⟨rfl, ?_, ?_⟩
+      · rw [putAcct_get]; split
+        · simp
+        · rw [putAcct_eq] at *; exact hs
+      · have := putAcct_total X D { a with codeHash := h, minAccGas := g, minMemoGas := m } a hd
+        dsimp only; simp only [weight] at this; omega
+
+/-- `supervisor` keeps $x_s$ an account and moves no balance. -/
+theorem supervisorStep_inv (X : Implications) (D U : Nat) (hs : (X.state.accounts.get? X.id).isSome) :
+    (supervisorStep X D U).2.id = X.id ∧
+    ((supervisorStep X D U).2.state.accounts.get? (supervisorStep X D U).2.id).isSome ∧
+    total (supervisorStep X D U).2.state.accounts = total X.state.accounts := by
+  unfold supervisorStep
+  split
+  · rename_i a ua hd hu
+    split
+    · exact ⟨rfl, hs, rfl⟩
+    · refine ⟨rfl, ?_, ?_⟩
+      · rw [putAcct_get]; split
+        · simp
+        · rw [putAcct_eq] at *; exact hs
+      · have := putAcct_total X D { a with supervisor := U, supervisorCreated := ua.created } a hd
+        dsimp only; simp only [weight] at this; omega
+  · exact ⟨rfl, hs, rfl⟩
+
+theorem new_ok_inv (X : Implications) (s i' iStar : Nat) (sa a sa' : ServiceAccount)
+    (hsa : X.state.accounts.get? s = some sa) (hs : (X.state.accounts.get? X.id).isSome)
+    (hw : weight a + weight sa' ≤ weight sa) :
+    (putAcct { X with state := { X.state with accounts := X.state.accounts.insert i' a }, nextFree := iStar } s sa').id = X.id ∧
+    ((putAcct { X with state := { X.state with accounts := X.state.accounts.insert i' a }, nextFree := iStar } s sa').state.accounts.get?
+      (putAcct { X with state := { X.state with accounts := X.state.accounts.insert i' a }, nextFree := iStar } s sa').id).isSome ∧
+    total (putAcct { X with state := { X.state with accounts := X.state.accounts.insert i' a }, nextFree := iStar } s sa').state.accounts ≤
+      total X.state.accounts := by
+  refine ⟨rfl, ?_, ?_⟩
+  · rw [putAcct_get]; split
+    · simp
+    · simp only [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
+      split
+      · simp
+      · rw [← Std.ExtTreeMap.get?_eq_getElem?]; exact hs
+  · have h1 := total_insert X.state.accounts i' a
+    have hY : (X.state.accounts.insert i' a).get? s = if i' = s then some a else some sa := by
+      simp only [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert]
+      by_cases h : i' = s
+      · subst h; simp
+      · have : compare i' s ≠ .eq := fun e => h (Nat.compare_eq_eq.mp e)
+        simp only [this, h, ↓reduceIte, ← Std.ExtTreeMap.get?_eq_getElem?, hsa]
+    by_cases hi : i' = s
+    · rw [if_pos hi] at hY
+      have h2 := putAcct_total { X with state := { X.state with accounts := X.state.accounts.insert i' a }, nextFree := iStar } s sa' a hY
+      subst hi; rw [hsa] at h1
+      dsimp only at h1 h2 ⊢; omega
+    · rw [if_neg hi] at hY
+      have h2 := putAcct_total { X with state := { X.state with accounts := X.state.accounts.insert i' a }, nextFree := iStar } s sa' sa hY
+      dsimp only at h1 h2 ⊢
+      split at h1 <;> omega
+
+/-- `new` keeps $x$'s id and $x_s$ an account, and does not increase the total balance: the new
+    account's threshold is paid by $s$. (The total falls only if the new id coincides with $s$, an
+    edge `findings.md` records.) -/
+theorem newStep_inv (X : Implications) (slot s i mode : Nat) (e : List UInt8)
+    (hs : (X.state.accounts.get? X.id).isSome) :
+    (newStep X slot s i mode e).2.id = X.id ∧
+    ((newStep X slot s i mode e).2.state.accounts.get? (newStep X slot s i mode e).2.id).isSome ∧
+    total (newStep X slot s i mode e).2.state.accounts ≤ total X.state.accounts := by
+  unfold newStep
+  dsimp only
+  repeat' split
+  all_goals first | exact ⟨rfl, hs, Nat.le_refl _⟩ | skip
+  all_goals
+    refine new_ok_inv X s _ _ _ _ _ (by assumption) hs ?_
+    simp only [weight]
+    rename_i hcash _ _ _
+    simp_all
+    omega
+
 end Spec.Acc
