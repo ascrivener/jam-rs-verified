@@ -240,12 +240,12 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (hCR : ∀ p, throughGuarantees (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       ∀ r ∈ JAM.coreStats (Work.paramsOf rp) ((blockOf b).extrinsic.guarantees.map (·.report)) p.avail
         ((blockOf b).extrinsic.assurances.map (·.bitfield)), CFits r)
-    (hSvR : ∀ p res, throughGuarantees (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
-      JAM.accumulate (Work.paramsOf rp) (accPreOf (stateOf s) p) (blockOf b).header.slot
-        p.avail = .ok res →
-      ∀ (sv : Nat) r, (JAM.serviceStats ((blockOf b).extrinsic.guarantees.map (·.report))
-        ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) res.stats)[sv]? = some r →
-        SFits r) :
+    (hgoR : ∀ p, throughGuarantees (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
+      ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK (Work.paramsOf rp) g.report ∧
+        g.report.core < (Work.paramsOf rp).coreCount ∧
+        g.report.digests.length ≤ (Work.paramsOf rp).maxPackageItems)
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
     import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ :=
@@ -253,6 +253,6 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall hκ
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
-    (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hSB hCR hSvR
+    (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hSB hCR hgoR hxfit
 
 end Refines.JamBlock.Discharge
