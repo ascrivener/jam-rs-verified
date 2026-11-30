@@ -13,6 +13,8 @@ import Bridge.JamAccOut
 import Refines.JamAccumulate.SeqOK
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.AccPar
+import Refines.JamAccumulate.Seq
+import Spec.JamAccumulate.Credit
 import Refines.JamAccumulate.PsiA
 import Refines.JamAccumulate.Accumulate
 import Refines.JamAccumulate.Privileged

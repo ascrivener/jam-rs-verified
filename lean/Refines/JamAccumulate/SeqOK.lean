@@ -65,14 +65,14 @@ def GasFit (g : Int) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.
 
 /-- **`SeqOK`**: along jam-lean's `accSeq` run from these arguments, every round satisfies `RoundOK`
     (discharges listed there), its gas arithmetic fits `i128` (`GasFit`, and the post-round sum: block
-    limits), and the round's vectors (`svcs`, the next transfers) and the run's outputs fit vectors
-    (physical capacity). -/
+    limits), and the round's vectors (the report and transfer counts with `svcs`, the next transfers) and
+    the run's outputs fit vectors (physical capacity). -/
 def SeqOK (params : Params) (entropy : List UInt8) (slot : Nat) :
     Nat → Int → List DeferredTransfer → List WorkReport → PartialState → Std.ExtTreeMap Nat Nat → Prop
   | 0, _, _, _, _, _ => True
   | fuel + 1, g, t, r, e, f =>
     GasFit g t r f ∧
-    (r.flatMap fun w => w.digests.map (·.service)).length + f.size ≤ Usize.max ∧
+    r.length + t.length + (r.flatMap fun w => w.digests.map (·.service)).length + f.size ≤ Usize.max ∧
     (∀ res, accSeq params entropy slot (fuel + 1) g t r e f = .ok res →
       res.2.2.1.length ≤ Usize.max ∧ res.2.2.2.1.length ≤ Usize.max ∧ res.2.2.2.2.length ≤ Usize.max) ∧
     (match roundSplit g t r e f with
