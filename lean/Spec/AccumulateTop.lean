@@ -257,4 +257,81 @@ theorem stats_N_le (params : Params) (pre : AccState) (slot : Nat) (reports : Li
   refine Nat.le_trans (statsOf_N_le _ t u x hx) (Nat.le_trans ?_ (accPrep_wsum_le _ params pre slot reports))
   exact wsum_sublist _ (List.take_sublist _ _)
 
+/-! ## `ReadyBound`: the ready queue's shape, preserved by accumulation -/
+
+/-- **`ReadyBound`**: ω has `E` slots, each with at most `C` entries whose reports have at most `I`
+    digests. -/
+def ReadyBound (params : Params) (A : AccState) : Prop :=
+  A.ready.length = params.epochLen ∧
+    ∀ q ∈ A.ready, q.length ≤ params.coreCount ∧ ∀ e ∈ q, e.1.digests.length ≤ params.maxPackageItems
+
+/-- The block's newly available reports: at most `C`, each with at most `I` digests. -/
+def ReportsBound (params : Params) (R : List WorkReport) : Prop :=
+  R.length ≤ params.coreCount ∧ ∀ r ∈ R, r.digests.length ≤ params.maxPackageItems
+
+theorem wsum_le_length_mul (f : WorkReport → Nat) (l : List WorkReport) (k : Nat) (h : ∀ r ∈ l, f r ≤ k) :
+    wsum f l ≤ l.length * k := by
+  induction l with
+  | nil => simp [wsum]
+  | cons a l ih =>
+    simp only [wsum, List.map_cons, List.sum_cons, List.length_cons] at ih ⊢
+    have := h a List.mem_cons_self
+    have := ih (fun r hr => h r (List.mem_cons_of_mem _ hr))
+    rw [Nat.succ_mul]; omega
+
+theorem flatten_length_le {α : Type} (L : List (List α)) (k : Nat) (h : ∀ q ∈ L, q.length ≤ k) :
+    L.flatten.length ≤ L.length * k := by
+  induction L with
+  | nil => simp
+  | cons a L ih =>
+    simp only [List.flatten_cons, List.length_append, List.length_cons]
+    have := h a List.mem_cons_self
+    have := ih (fun q hq => h q (List.mem_cons_of_mem _ hq))
+    rw [Nat.succ_mul]; omega
+
+/-- **The digest total of the reports and ω is at most `I·C·(E+1)`.** -/
+theorem digests_le_of_bounds (params : Params) (A : AccState) (R : List WorkReport)
+    (hA : ReadyBound params A) (hR : ReportsBound params R) :
+    wsum (·.digests.length) R + wsum (·.digests.length) (A.ready.flatten.map (·.1)) ≤
+      params.maxPackageItems * params.coreCount * (params.epochLen + 1) := by
+  obtain ⟨hlen, hq⟩ := hA
+  obtain ⟨hRl, hRd⟩ := hR
+  have h1 := wsum_le_length_mul (·.digests.length) R params.maxPackageItems hRd
+  have h2 := wsum_le_length_mul (·.digests.length) (A.ready.flatten.map (·.1)) params.maxPackageItems (by
+    intro r hr
+    rw [List.mem_map] at hr
+    obtain ⟨e, he, rfl⟩ := hr
+    obtain ⟨q, hqm, heq⟩ := List.mem_flatten.mp he
+    exact (hq q hqm).2 e heq)
+  have h3 := flatten_length_le A.ready params.coreCount (fun q hqm => (hq q hqm).1)
+  rw [List.length_map] at h2
+  rw [hlen] at h3
+  have h4 : R.length * params.maxPackageItems ≤ params.coreCount * params.maxPackageItems :=
+    Nat.mul_le_mul_right _ hRl
+  have h5 : A.ready.flatten.length * params.maxPackageItems ≤
+      params.epochLen * params.coreCount * params.maxPackageItems := Nat.mul_le_mul_right _ h3
+  have h6 : params.maxPackageItems * params.coreCount * (params.epochLen + 1) =
+      params.coreCount * params.maxPackageItems + params.epochLen * params.coreCount * params.maxPackageItems := by
+    rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm params.maxPackageItems params.coreCount, Nat.add_comm,
+      Nat.mul_comm (params.coreCount * params.maxPackageItems), Nat.mul_assoc]
+  omega
+
+/-- **Accumulation preserves `ReadyBound`** when the block's reports satisfy `ReportsBound`. -/
+theorem accumulate_readyBound (params : Params) (pre : AccState) (slot : Nat) (reports : List WorkReport)
+    (res : AccResult) (h : accumulate params pre slot reports = .ok res)
+    (hA : ReadyBound params pre) (hR : ReportsBound params reports) : ReadyBound params res.state := by
+  rw [accumulate_eq] at h
+  cases hs : accSeq params pre.entropy slot (Spec.Acc.accPrep params pre slot reports).2.2
+      (Spec.Acc.accPrep params pre slot reports).2.1 [] (Spec.Acc.accPrep params pre slot reports).1
+      pre.pstate pre.pstate.alwaysAcc with
+  | error e => rw [hs] at h; cases h
+  | ok x =>
+    rw [hs] at h
+    simp only [Except.bind] at h
+    cases h
+    refine ⟨accFinish_ready_length _ _ _ _ _ _ _ _ _ _, fun q hq => ⟨?_, fun e he => ?_⟩⟩
+    · exact accFinish_ready_bound _ _ _ _ _ _ _ _ _ _ _ hR.1 (fun q hq => (hA.2 q hq).1) q hq
+    · exact accFinish_ready_all _ _ _ _ _ _ _ _ _ _ (fun r => r.digests.length ≤ params.maxPackageItems)
+        hR.2 (fun q hq => (hA.2 q hq).2) q hq e he
+
 end Spec.AccTop

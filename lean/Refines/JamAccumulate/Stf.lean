@@ -1792,6 +1792,11 @@ def AccStatsFitTG : Prop :=
     ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep P A slot R).1.take res.1) res.2.2.2.2 res.2.2.2.1,
       x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
 
+/-- **`AccDigestsFit` from the queue and report bounds** and the params condition $I \cdot C \cdot (E+1) < 2^{32}$. -/
+theorem accDigestsFit_of (hA : Spec.AccTop.ReadyBound P A) (hR : Spec.AccTop.ReportsBound P R)
+    (hp : P.maxPackageItems * P.coreCount * (P.epochLen + 1) < 2 ^ 32) : AccDigestsFit A R :=
+  Nat.lt_of_le_of_lt (Spec.AccTop.digests_le_of_bounds P A R hA hR) hp
+
 /-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $T$, $G$ parts.** -/
 theorem accStatsFit_of (hN : AccDigestsFit A R) (hTG : AccStatsFitTG P A slot R) : AccStatsFit P A slot R := by
   intro res hres x hx
