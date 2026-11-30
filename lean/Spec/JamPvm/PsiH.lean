@@ -124,4 +124,8 @@ theorem psi_host_parse {p : ByteArray} :
 theorem parse_code_le {p : ByteArray} {P : Program} (h : Blob.parse? p = some P) :
     P.code.size ≤ 2 ^ 25 := (Blob.parse?_limits h).1
 
+/-- Every blob that parses has at most $\mathsf{Z}_J = 2^{24}$ jump-table entries (jam-lean's `Blob.parse?_limits`). -/
+theorem parse_jump_le {p : ByteArray} {P : Program} (h : Blob.parse? p = some P) :
+    P.jumpTable.size ≤ 2 ^ 24 := (Blob.parse?_limits h).2
+
 end Spec.Pvm.PsiH
