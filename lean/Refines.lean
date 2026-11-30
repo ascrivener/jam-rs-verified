@@ -4,6 +4,11 @@ import Refines.JamWork
 import Refines.JamAccumulate.General
 import Refines.JamAccumulate.Invoke
 import Refines.JamAccumulate.Accumulate
+import Refines.JamAccumulate.InvokeInv
+import Refines.JamAccumulate.Queue
+import Refines.JamAccumulate.Outer
+import Spec.JamPvm.PsiMSim
+import Spec.JamAccumulate.Fits
 import Refines.JamCodec
 import Refines.JamShuffle
 import Refines.JamPvm
