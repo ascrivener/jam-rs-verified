@@ -30,6 +30,9 @@ Updated: 2026-11-30 22:45 UTC.
 - Statements approved by parent: seal `hu` (seal_valid's hlen restated); assurances `hκ : |κ'| < 2^32`
   (README: "to be derived: |κ'| ∈ 𝕍 ⊆ [6, 3C] ...", NOT a fixed V ≤ 1023); `RhoInv ρ‡` owed by
   the spine; BsVrfRefines shared by safrole and seal stages (say so in Claims).
+- Parent 22:09: the block-import child reviews and merges #181 into its branch. The aggregator line and README rows are OK; no stage-level witnesses are needed.
+- FOLLOW-UP: when the core child's `disputes_transition_spec_rho` (Refines/JamDisputes/Main.lean) lands,
+  extend disputes_stage_spec's postcondition with `∀ o, r = .Ok o → RhoInv o.assignments.val` (the spine needs it for assurances_stage_spec's hρ).
 - Don't edit import.rs or the bridges; ask the block-import child via the parent.
 
 m1–m5 all done (m3 on #145 and safrole-instances).
