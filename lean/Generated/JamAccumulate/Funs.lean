@@ -1237,6 +1237,99 @@ def outer.discarded
     else ok false
   else ok false
 
+/-- [jam_accumulate::outer::provided]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 128:0-146:1
+    Visibility: public -/
+def outer.provided
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (a : jam_account.ServiceAccount) (slot : Std.U32) (h : Array Std.U8 32#usize)
+  (blob : Slice Std.U8) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let i := Slice.len blob
+  let z ← lift (UScalar.cast .U64 i)
+  let o ← jam_account.ServiceAccount.request_get jam_shuffleHasherInst a h z
+  match o with
+  | none => ok none
+  | some t =>
+    let b ← alloc.vec.Vec.is_empty t
+    if b
+    then
+      let a2 ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone a
+      let i1 ← lift (UScalar.cast .U32 z)
+      let s ← lift (Array.to_slice (Array.make 1#usize [ slot ]))
+      let (_, a21) ←
+        jam_account.ServiceAccount.request_set jam_shuffleHasherInst a2 h i1 s
+      let b1 ←
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+          Std.U8) blob
+      let sm ←
+        jam_collections.SortedMap.insert jam_collections.ArrayU832.Insts.Jam_collectionsKey
+          a21.preimages h b1
+      ok (some { a21 with preimages := sm })
+    else ok none
+
+/-- [jam_accumulate::outer::provided_in]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 150:0-156:1
+    Visibility: public -/
+def outer.provided_in
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (slot : Std.U32) (p : ctx.Provision) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let s := alloc.vec.Vec.deref p.blob
+  let h ← jam_shuffleHasherInst.hash256 s
+  let o ←
+    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d p.service
+  match o with
+  | none => ok none
+  | some a =>
+    let s1 := alloc.vec.Vec.deref p.blob
+    outer.provided jam_shuffleHasherInst a slot h s1
+
+/-- [jam_accumulate::outer::integrate_provisions]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 165:4-172:5
+    Visibility: public -/
+@[rust_loop]
+def outer.integrate_provisions_loop
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H) (slot : Std.U32)
+  (p : Slice ctx.Provision)
+  (out : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (k : Std.Usize) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let i := Slice.len p
+  if k < i
+  then
+    let p1 ← Slice.index_usize p k
+    let o ← outer.provided_in jam_shuffleHasherInst out slot p1
+    let out1 ←
+      match o with
+      | none => ok out
+      | some a2 =>
+        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey out
+          p1.service a2
+    let k1 ← k + 1#usize
+    outer.integrate_provisions_loop jam_shuffleHasherInst slot p out1 k1
+  else ok out
+partial_fixpoint
+
+/-- [jam_accumulate::outer::integrate_provisions]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 162:0-174:1
+    Visibility: public -/
+def outer.integrate_provisions
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (slot : Std.U32) (p : Slice ctx.Provision) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let out ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone d
+  outer.integrate_provisions_loop jam_shuffleHasherInst slot p out 0#usize
+
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1
     Visibility: public -/

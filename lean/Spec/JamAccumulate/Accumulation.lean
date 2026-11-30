@@ -114,4 +114,65 @@ theorem discardIfBoth_eq (e : PartialState) (s u : Nat) (os ou : AccOut) :
         ⟨e, ∅, [], none, os.gasUsed, os.provisions⟩
       else os := rfl
 
+/-- One provision $(s, \mathbf{i})$ of $I$ (GP §12.2), as `integrateProvisions` folds it. -/
+def provStep (slot : Nat) (d : Accounts) (p : Nat × List UInt8) : Accounts :=
+  let h := (Blake2b.hash256 ⟨p.2.toArray⟩).toList
+  match d.get? p.1 with
+  | some a =>
+    if a.requestGet h p.2.length == some [] then
+      d.insert p.1 { a.requestSet h p.2.length [slot] with preimages := a.preimages.insert h p.2 }
+    else d
+  | none => d
+
+/-- $I(\mathbf{d}, \mathbf{p})$: the provisions in order (`provStep`). -/
+theorem integrateProvisions_eq (slot : Nat) (d : Accounts) (p : Provisions) :
+    integrateProvisions slot d p = p.toList.foldl (provStep slot) d := by
+  unfold integrateProvisions provStep
+  rw [Std.ExtTreeSet.foldl_eq_foldl_toList]
+  rfl
+
+/-- Setting a request that exists replaces its entry: the dictionary keeps its size. -/
+theorem requestSet_entries_size (a : ServiceAccount) (h : List UInt8) (z : Nat) (t : List Nat)
+    (l : List Nat) (hg : a.requestGet h z = some l) :
+    (a.requestSet h z t).entries.size = a.entries.size := by
+  unfold ServiceAccount.requestSet
+  unfold ServiceAccount.requestGet at hg
+  split at hg
+  · rw [Std.ExtTreeMap.size_insert]
+    have hm : ServiceAccount.requestKey h z ∈ a.entries := by
+      cases hk : a.entries.get? (ServiceAccount.requestKey h z) with
+      | none => rw [hk] at hg; simp at hg
+      | some v =>
+        rw [Std.ExtTreeMap.mem_iff_isSome_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, hk]; rfl
+    simp [hm]
+  · cases hg
+
+/-- Setting a request that exists keeps $a_i$. -/
+theorem requestSet_items (a : ServiceAccount) (h : List UInt8) (z : Nat) (t : List Nat)
+    (l : List Nat) (hg : a.requestGet h z = some l) :
+    (a.requestSet h z t).items = a.items := by
+  unfold ServiceAccount.requestSet
+  simp [hg]
+
+/-- Setting a request that exists keeps $a_o$. -/
+theorem requestSet_octets (a : ServiceAccount) (h : List UInt8) (z : Nat) (t : List Nat)
+    (l : List Nat) (hg : a.requestGet h z = some l) :
+    (a.requestSet h z t).octets = a.octets := by
+  unfold ServiceAccount.requestSet
+  simp [hg]
+
+/-- Setting a request keeps the preimages. -/
+theorem requestSet_preimages (a : ServiceAccount) (h : List UInt8) (z : Nat) (t : List Nat) :
+    (a.requestSet h z t).preimages = a.preimages := by
+  unfold ServiceAccount.requestSet
+  split <;> rfl
+
+/-- A request exists only for $z < 2^{32} - 2$. -/
+theorem requestGet_some_lt (a : ServiceAccount) (h : List UInt8) (z : Nat) (l : List Nat)
+    (hg : a.requestGet h z = some l) : z < 2 ^ 32 - 2 := by
+  unfold ServiceAccount.requestGet at hg
+  split at hg
+  · rename_i hz; exact hz
+  · cases hg
+
 end Spec.Acc

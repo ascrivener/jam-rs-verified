@@ -5,7 +5,7 @@
 use crate::accumulation::AccumulationError;
 use crate::ctx::{PartialState, Provision};
 use jam_collections::SortedSet;
-use jam_account::{effective_supervisor, Accounts};
+use jam_account::{effective_supervisor, Accounts, Hasher, ServiceAccount};
 use jam_work::DeferredTransfer;
 
 /// The result of $\Psi_A$ / $\Delta_1$ (GP v0.8.1 eq. `acconeout`; jam-lean's `AccOut`): the post-state,
@@ -120,4 +120,55 @@ pub fn pick(o: u32, a: u32, b: u32) -> u32 {
 /// only its gas use and provisions, with the round's input state and nothing else.
 pub fn discarded(s: u32, u: u32, os: &AccOut, ou: &AccOut) -> bool {
     os.modified.contains(&s) && u != s && ou.modified.contains(&s)
+}
+
+/// One provision's effect on an account $a$ (GP v0.8.1 §12.2, $I$): if $a_\mathbf{l}[h, |\mathbf{i}|] = []$,
+/// the account with that request set to $[t]$ and the preimage $h \mapsto \mathbf{i}$ added; otherwise
+/// `None` (the account is unchanged).
+pub fn provided<H: Hasher>(a: &ServiceAccount, slot: u32, h: &[u8; 32], blob: &[u8]) -> Option<ServiceAccount> {
+    let z = blob.len() as u64;
+    match a.request_get::<H>(h, z) {
+        Some(t) => {
+            if t.is_empty() {
+                let mut a2 = a.clone();
+                let ts: [u32; 1] = [slot];
+                let _ = a2.request_set::<H>(h, z as u32, &ts);
+                let mut b: Vec<u8> = Vec::new();
+                b.extend_from_slice(blob);
+                a2.preimages.insert(*h, b);
+                Some(a2)
+            } else {
+                None
+            }
+        }
+        None => None,
+    }
+}
+
+/// One provision's effect on the accounts `d`: the new account of its service, or `None` if the
+/// service has no account or [`provided`] leaves it unchanged.
+pub fn provided_in<H: Hasher>(d: &Accounts, slot: u32, p: &Provision) -> Option<ServiceAccount> {
+    let h = H::hash256(&p.blob);
+    match d.get(&p.service) {
+        Some(a) => provided::<H>(a, slot, &h, &p.blob),
+        None => None,
+    }
+}
+
+/// $I(\mathbf{d}, \mathbf{p})$ (GP v0.8.1 §12.2): integrate the provisions, in order, whose request is
+/// still `[]` at the timeslot `slot`.
+///
+/// Refines `JAM.integrateProvisions slot`.
+pub fn integrate_provisions<H: Hasher>(d: &Accounts, slot: u32, p: &[Provision]) -> Accounts {
+    let mut out = d.clone();
+    let mut k: usize = 0;
+    while k < p.len() {
+        let o = provided_in::<H>(&out, slot, &p[k]);
+        match o {
+            Some(a2) => out.insert(p[k].service, a2),
+            None => {}
+        }
+        k += 1;
+    }
+    out
 }

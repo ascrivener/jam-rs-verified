@@ -4,6 +4,7 @@ import Refines.JamAccumulate.Ctx
 import Bridge.JamWork
 import Bridge.JamAccumulation
 import Bridge.JamAccOut
+import Bridge.JamPvm.Program
 import Spec.JamAccumulate.Accumulation
 
 /-! # Outer accumulation refines jam-lean's (GP v0.8.1 §12.2)
@@ -230,6 +231,48 @@ theorem partition_xfers_spec (s : Slice U32)
     UScalar.ofNatCore_val_eq, List.drop_zero] at h1 h2
   rw [h1, h2]
 
+/-! ## Values after `SortedMap::insert` -/
+
+/-- After `SortedMap::insert m k v`, every entry is one of `m`'s or has value `v`: a property of all
+    values is kept by inserting a value that has it. -/
+theorem sortedMap_insert_vals_spec {K K' V : Type} [Ord K'] [BEq K'] [LawfulBEq K']
+    [Std.TransCmp (compare : K' → K' → Ordering)] [Std.LawfulEqCmp (compare : K' → K' → Ordering)]
+    (inst : jam_collections.Key K) (bk : K → K') (hkey : KeyRefines inst bk)
+    (m : jam_collections.SortedMap K V) (k : K) (v : V) (h : MapInv bk m)
+    (hcap : m.val.length < Usize.max) :
+    jam_collections.SortedMap.insert inst m k v ⦃ m' => ∀ e ∈ m'.val, e ∈ m.val ∨ e.value = v ⦄ := by
+  unfold jam_collections.SortedMap.insert
+  step with sortedMap_find_spec inst bk hkey m k h as ⟨found, i, hf⟩
+  unfold Found at hf
+  split
+  · have hfd : found = true := by assumption
+    simp only [hfd, ↓reduceIte] at hf
+    obtain ⟨hi, _⟩ := hf
+    step*
+    have hset : (index_mut_back { key := e.key, value := v }).val =
+        m.val.set i.val {m.val[i.val] with value := v} := by
+      rw [index_mut_back_post, e_post]; simp [alloc.vec.Vec.set]
+    intro x hx
+    rw [hset] at hx
+    rcases List.mem_or_eq_of_mem_set hx with h1 | h1
+    · exact Or.inl h1
+    · right; rw [h1]
+  · have hfd : found = false := by simpa using ‹¬found = true›
+    simp only [hfd, Bool.false_eq_true, ↓reduceIte] at hf
+    obtain ⟨hi, _, _⟩ := hf
+    step*
+    · intro x hx
+      rw [v1_post] at hx
+      simp only [List.concat_eq_append, List.mem_append, List.mem_singleton] at hx
+      rcases hx with h1 | h1
+      · exact Or.inl h1
+      · right; rw [h1]
+    · intro x hx
+      rw [v1_post] at hx
+      rcases (List.mem_insertIdx hi).mp hx with h1 | h1
+      · right; rw [h1]
+      · exact Or.inl h1
+
 /-! ## $\mathbf{n}$: the accounts each service created -/
 
 /-- A map with strictly ascending `u32` keys has at most $2^{32}$ entries. -/
@@ -371,5 +414,261 @@ theorem discarded_spec (s u : U32) (os ou : outer.AccOut) (hos : SetInv u32Nat o
   · rename_i hbf
     simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
     intro h; rw [← hb'] at h; exact absurd h hbf
+
+/-! ## $I$: integrating the provisions -/
+
+/-- A map's entry count is its bridged size. -/
+theorem mapInv_length_size {K K' V V' : Type} [Ord K'] [BEq K'] [LawfulBEq K']
+    [Std.TransCmp (compare : K' → K' → Ordering)] [Std.LawfulEqCmp (compare : K' → K' → Ordering)]
+    (bk : K → K') (bv : V → V') (m : jam_collections.SortedMap K V) (h : MapInv bk m) :
+    m.val.length = (sortedMap bk bv m).size := by
+  rw [← Std.ExtTreeMap.length_toList, sortedMap_toList bk bv m h, List.length_map]
+
+/-- `SortedMap::get`: the bridged value, and the value is one of the map's. -/
+theorem sortedMap_get_mem_spec {K K' V V' : Type} [Ord K'] [BEq K'] [LawfulBEq K']
+    [Std.TransCmp (compare : K' → K' → Ordering)] [Std.LawfulEqCmp (compare : K' → K' → Ordering)]
+    (inst : jam_collections.Key K) (bk : K → K') (bv : V → V') (hkey : KeyRefines inst bk)
+    (m : jam_collections.SortedMap K V) (k : K) (h : MapInv bk m) :
+    jam_collections.SortedMap.get inst m k ⦃ r =>
+      r.map bv = (sortedMap bk bv m)[bk k]? ∧ ∀ a, r = some a → ∃ e ∈ m.val, e.value = a ⦄ := by
+  unfold jam_collections.SortedMap.get
+  step with sortedMap_find_spec inst bk hkey m k h as ⟨found, i, hf⟩
+  unfold Found at hf
+  split
+  · simp only [↓reduceIte, *] at hf
+    obtain ⟨hi, hk⟩ := hf
+    step*
+    refine ⟨?_, ?_⟩
+    · rw [sortedMap_getElem?_of_found bk bv m h k i.val hi hk, e_post]; rfl
+    · intro a ha
+      simp only [Option.some.injEq] at ha
+      exact ⟨m.val[i.val], List.getElem_mem hi, by rw [← ha, e_post]⟩
+  · simp only [Bool.false_eq_true, ↓reduceIte, *] at hf
+    simp only [WP.spec_ok, Option.map_none]
+    exact ⟨(sortedMap_getElem?_of_not_found bk bv m k i.val hf.2.1 hf.2.2).symm, fun _ h => by cases h⟩
+
+/-- One provision's account change, on the bridged account: jam-lean's `provStep` body. -/
+abbrev provAcct (a : JAM.ServiceAccount) (h : List UInt8) (i : List UInt8) (slot : Nat) :
+    JAM.ServiceAccount :=
+  { a.requestSet h i.length [slot] with preimages := a.preimages.insert h i }
+
+theorem provided_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (a : jam_account.ServiceAccount) (slot : U32) (h : Std.Array U8 32#usize) (blob : Slice U8)
+    (ha : AcctInv a) (hcapE : a.entries.val.length < Usize.max)
+    (hcapP : a.preimages.val.length < Usize.max) :
+    outer.provided inst a slot h blob ⦃ o =>
+      match o with
+      | none => ((accountOf a).requestGet (octets32 h) (sbytes blob).length == some []) = false
+      | some a2 => ((accountOf a).requestGet (octets32 h) (sbytes blob).length == some []) = true ∧
+          accountOf a2 = provAcct (accountOf a) (octets32 h) (sbytes blob) slot.val ∧ AcctInv a2 ∧
+          a2.entries.val.length = a.entries.val.length ∧
+          a2.preimages.val.length ≤ a.preimages.val.length + 1 ⦄ := by
+  unfold outer.provided
+  have hlen : (sbytes blob).length = blob.val.length := by simp [sbytes]
+  step as ⟨z, hz⟩
+  have hzv : z.val = blob.val.length := by
+    rw [hz]; simp only [UScalar.cast_val_eq, UScalarTy.numBits]
+    apply Nat.mod_eq_of_lt
+    have := blob.property; have hum : Usize.max < 2 ^ 64 := Bridge.Pvm.usize_max_lt
+    have : blob.length = blob.val.length := rfl
+    simp only [Slice.len_val]; omega
+  step with Refines.JamAccount.request_get_spec inst hH a h z ha as ⟨o, ho⟩
+  rw [hzv, ← hlen] at ho
+  cases o with
+  | none =>
+    simp only [WP.spec_ok]
+    rw [← ho]; rfl
+  | some t =>
+    simp only []
+    have hget : (accountOf a).requestGet (octets32 h) (sbytes blob).length = some (slotsOf t.val) := by
+      rw [← ho]; rfl
+    step as ⟨b, hb⟩
+    split
+    · rename_i hbt
+      have ht : t.val = [] := by
+        have := hb ▸ hbt; simpa [alloc.vec.Vec.length] using this
+      have hget' : (accountOf a).requestGet (octets32 h) (sbytes blob).length = some [] := by
+        rw [hget, ht]; rfl
+      have hcl : jam_account.ServiceAccount.Insts.CoreCloneClone.clone a = ok a := cloneId_account a
+      rw [hcl]; simp only [bind_ok]
+      have hzlt := Spec.Acc.requestGet_some_lt _ _ _ _ hget'
+      step as ⟨i1, hi1⟩
+      have hi1v : i1.val = (sbytes blob).length := by
+        rw [hi1]; simp only [UScalar.cast_val_eq, UScalarTy.numBits]
+        rw [hzv, ← hlen]; apply Nat.mod_eq_of_lt; omega
+      step as ⟨sl, hsl⟩
+      step with Refines.JamAccount.request_set_spec inst hH a h i1 sl ha hcapE
+        (by rw [hsl]; simp; scalar_tac) as ⟨ok1, a21, hr1⟩
+      have hslv : slotsOf sl.val = [slot.val] := by rw [hsl]; simp [slotsOf]
+      rw [hi1v, hslv] at hr1
+      rcases hr1 with ⟨_, hacc, hinv⟩ | ⟨_, hra, hbad⟩
+      · step with Bridge.extend_from_slice_u8_spec (alloc.vec.Vec.new U8) blob (by simp) as ⟨b1, hb1⟩
+        have hpre : (accountOf a21).preimages = (accountOf a).preimages := by
+          rw [hacc, Spec.Acc.requestSet_preimages]
+        have hlenP : a21.preimages.val.length = a.preimages.val.length := by
+          rw [mapInv_length_size octets32 bytes _ hinv.2, mapInv_length_size octets32 bytes _ ha.2]
+          exact congrArg Std.ExtTreeMap.size hpre
+        step with sortedMap_insert_spec _ octets32 bytes octets32_keyRefines a21.preimages h b1 hinv.2
+          (by omega) as ⟨sm, hsm, hsminv⟩
+        refine ⟨by rw [hget']; rfl, ?_, ⟨hinv.1, hsminv⟩, ?_, ?_⟩
+        · have hb1' : bytes b1 = sbytes blob := by simp [bytes, sbytes, hb1, alloc.vec.Vec.new]
+          have e1 : accountOf { a21 with preimages := sm } =
+              { accountOf a21 with preimages := sortedMap octets32 bytes sm } := rfl
+          have hpre' : sortedMap octets32 bytes a21.preimages = (accountOf a).preimages := hpre
+          rw [e1, hsm, hpre', hb1', hacc]
+        · show a21.entries.val.length = a.entries.val.length
+          rw [mapInv_length_size key27 bytes _ hinv.1, mapInv_length_size key27 bytes _ ha.1]
+          have := Spec.Acc.requestSet_entries_size (accountOf a) (octets32 h) (sbytes blob).length
+            [slot.val] [] hget'
+          rw [← hacc] at this; exact this
+        · show sm.val.length ≤ a.preimages.val.length + 1
+          rw [mapInv_length_size octets32 bytes _ hsminv, hsm, ← hlenP,
+            mapInv_length_size octets32 bytes _ hinv.2]
+          exact Std.ExtTreeMap.size_insert_le
+      · exfalso
+        have hi := Spec.Acc.requestSet_items (accountOf a) (octets32 h) (sbytes blob).length
+          [slot.val] [] hget'
+        have hoc := Spec.Acc.requestSet_octets (accountOf a) (octets32 h) (sbytes blob).length
+          [slot.val] [] hget'
+        rw [hi, hoc] at hbad
+        simp only [accountOf] at hbad
+        rcases hbad with h1 | h1 <;> scalar_tac
+    · rename_i hbf
+      have ht : t.val ≠ [] := fun e => hbf (by rw [hb]; simp [alloc.vec.Vec.length, e])
+      simp only [WP.spec_ok]
+      rw [hget]
+      simp [slotsOf, ht]
+
+/-- The physical bounds `integrate_provisions` needs on each account, with `k` provisions left:
+    the request dictionary fits, and the preimage dictionary can grow by `k`. -/
+def ProvCap (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (k : Nat) : Prop :=
+  ∀ e ∈ d.val, e.value.entries.val.length < Usize.max ∧ e.value.preimages.val.length + k < Usize.max
+
+theorem provided_in_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (slot : U32) (p : ctx.Provision)
+    (hd : AccountsInv d) (hcap : ProvCap d 1) :
+    outer.provided_in inst d slot p ⦃ o =>
+      match o with
+      | none => Spec.Acc.provStep slot.val (accountsOf d) (Bridge.Acc.provOf p) = accountsOf d
+      | some a2 => Spec.Acc.provStep slot.val (accountsOf d) (Bridge.Acc.provOf p) =
+            (accountsOf d).insert p.service.val (accountOf a2) ∧ AcctInv a2 ∧
+          ∃ e ∈ d.val, a2.entries.val.length = e.value.entries.val.length ∧
+            a2.preimages.val.length ≤ e.value.preimages.val.length + 1 ⦄ := by
+  unfold outer.provided_in
+  obtain ⟨hv, hhv, hho⟩ := Refines.JamAccount.hash_sbytes hH (alloc.vec.Vec.deref p.blob)
+  simp only [hhv, bind_ok]
+  have hh32 : octets32 hv = (JAM.Blake2b.hash256 ⟨(sbytes (alloc.vec.Vec.deref p.blob)).toArray⟩).toList :=
+    hho
+  have hsb : sbytes (alloc.vec.Vec.deref p.blob) = bytes p.blob := by
+    simp [sbytes, bytes, alloc.vec.Vec.deref]
+  step with sortedMap_get_mem_spec _ u32Nat accountOf u32_keyRefines d p.service hd.1 as ⟨o, ho, hmem⟩
+  have hget : (accountsOf d).get? p.service.val = o.map accountOf := by
+    rw [Std.ExtTreeMap.get?_eq_getElem?, ho]; rfl
+  unfold Spec.Acc.provStep
+  simp only [Bridge.Acc.provOf, hget]
+  cases o with
+  | none => simp
+  | some a =>
+    obtain ⟨e, he, hea⟩ := hmem a rfl
+    have ha : AcctInv a := hea ▸ hd.2 e he
+    have hc := hcap e he
+    rw [hea] at hc
+    apply WP.spec_mono (provided_spec inst hH a slot hv (alloc.vec.Vec.deref p.blob) ha hc.1
+      (by omega))
+    intro r hr
+    rw [hh32, hsb] at hr
+    cases r with
+    | none => simp only [Option.map_some, hr, Bool.false_eq_true, ↓reduceIte]
+    | some a2 =>
+      obtain ⟨hc1, hacc, hinv, hle, hpl⟩ := hr
+      simp only [Option.map_some, hc1, ↓reduceIte]
+      refine ⟨?_, hinv, e, he, by rw [hea]; exact hle, by rw [hea]; exact hpl⟩
+      rw [hacc]
+
+theorem ProvCap.mono {d : jam_collections.SortedMap U32 jam_account.ServiceAccount} {k k' : Nat}
+    (h : ProvCap d k) (hk : k' ≤ k) : ProvCap d k' :=
+  fun e he => ⟨(h e he).1, by have := (h e he).2; omega⟩
+
+theorem integrate_provisions_loop_spec {T : Type} (inst : jam_shuffle.Hasher T)
+    (hH : HashRefines inst.hash256) (slot : U32) (p : Slice ctx.Provision)
+    (out : jam_collections.SortedMap U32 jam_account.ServiceAccount) (k : Usize)
+    (hk : k.val ≤ p.length) (hd : AccountsInv out) (hcap : ProvCap out (p.length - k.val))
+    (h64 : 2 ^ 32 < Usize.max) :
+    outer.integrate_provisions_loop inst slot p out k ⦃ r =>
+      accountsOf r = ((p.val.drop k.val).map Bridge.Acc.provOf).foldl (Spec.Acc.provStep slot.val)
+        (accountsOf out) ∧ AccountsInv r ⦄ := by
+  unfold outer.integrate_provisions_loop
+  simp only []
+  split
+  · have hlt : k.val < p.val.length := by scalar_tac
+    step as ⟨p1, hp1⟩
+    have hdrop : (p.val.drop k.val).map Bridge.Acc.provOf =
+        Bridge.Acc.provOf p1 :: (p.val.drop (k.val + 1)).map Bridge.Acc.provOf := by
+      rw [List.drop_eq_getElem_cons hlt, ← hp1]; rfl
+    rw [hdrop, List.foldl_cons]
+    have hpl : p.length = p.val.length := rfl
+    step with provided_in_spec inst hH out slot p1 hd (hcap.mono (by omega)) as ⟨o, ho⟩
+    cases o with
+    | none =>
+      simp only [bind_ok]
+      step as ⟨k1, hk1⟩
+      apply WP.spec_mono (integrate_provisions_loop_spec inst hH slot p out k1 (by scalar_tac) hd
+        (hcap.mono (by omega)) h64)
+      intro r hr
+      have ho' : Spec.Acc.provStep slot.val (accountsOf out) (Bridge.Acc.provOf p1) = accountsOf out := ho
+      rw [ho']; rw [hk1] at hr; exact hr
+    | some a2 =>
+      obtain ⟨hstep, hinv2, e0, he0, hle, hpl0⟩ := ho
+      simp only []
+      have hcapM : out.val.length < Usize.max := by
+        have := mapInv_u32_length out hd.1; omega
+      have hins := WP.spec_and
+        (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines out p1.service a2 hd.1 hcapM)
+        (sortedMap_insert_vals_spec _ u32Nat u32_keyRefines out p1.service a2 hd.1 hcapM)
+      step with hins as ⟨out1, hout1, hmi1, hvals⟩
+      step as ⟨k1, hk1⟩
+      have hd1 : AccountsInv out1 := ⟨hmi1, fun e he => by
+        rcases hvals e he with h1 | h1
+        · exact hd.2 e h1
+        · rw [h1]; exact hinv2⟩
+      have hcap1 : ProvCap out1 (p.length - k1.val) := by
+        intro e he
+        rw [hk1]
+        rcases hvals e he with h1 | h1
+        · have := hcap e h1; exact ⟨this.1, by omega⟩
+        · rw [h1]
+          have := hcap e0 he0
+          exact ⟨by omega, by omega⟩
+      apply WP.spec_mono (integrate_provisions_loop_spec inst hH slot p out1 k1 (by scalar_tac) hd1
+        hcap1 h64)
+      intro r hr
+      rw [hk1] at hr
+      refine ⟨?_, hr.2⟩
+      rw [hr.1, hstep]
+      congr 1
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show p.val.length ≤ k.val by scalar_tac), hd]
+termination_by p.length - k.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- **`integrate_provisions` refines `JAM.integrateProvisions`'s fold** ($I$, GP v0.8.1 §12.2):
+    on accounts satisfying `AccountsInv`, with room for the provisions (`ProvCap`), the result is
+    jam-lean's fold of `provStep` over the bridged provisions, in order, and keeps `AccountsInv`. -/
+theorem integrate_provisions_spec {T : Type} (inst : jam_shuffle.Hasher T)
+    (hH : HashRefines inst.hash256) (d : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (slot : U32) (p : Slice ctx.Provision) (hd : AccountsInv d) (hcap : ProvCap d p.length)
+    (h64 : 2 ^ 32 < Usize.max) :
+    outer.integrate_provisions inst d slot p ⦃ r =>
+      accountsOf r = (p.val.map Bridge.Acc.provOf).foldl (Spec.Acc.provStep slot.val) (accountsOf d) ∧
+      AccountsInv r ⦄ := by
+  unfold outer.integrate_provisions
+  have hcl : jam_collections.SortedMap.Insts.CoreCloneClone.clone jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone d = ok d :=
+    cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_account d
+  rw [hcl]; simp only [bind_ok]
+  apply WP.spec_mono (integrate_provisions_loop_spec inst hH slot p d 0#usize (by simp) hd
+    (by simpa using hcap) h64)
+  intro r hr
+  simpa using hr
 
 end Refines.JamAccumulate.Outer
