@@ -1018,3 +1018,252 @@ pub fn acct_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()>
     }
     Ok(())
 }
+
+/// `transfer`, `query`, `solicit`, `forget` and `provide` (accumulation PR6):
+///
+/// `acc_rest <fn> <pages> <blobs> <regs> <gas> <slot> <xid> <accounts> <provs> <status> <gas'> <regs'> <digest>`
+///
+/// `accounts` is `;`-separated `<id>:<sup>:<supc>:<created>:<bal>:<sbal>:<gratis>:<memogas>=<ops>`,
+/// where `ops` are `account`'s operations followed by request writes `s<h>.<z>.<t>` (slots
+/// `:`-separated, `-` for none) and preimages `p<blob>`; the fields are set after the operations.
+/// `provs` are $x$'s initial provisions `<service>.<blob>` (ascending). The parameters are all 0 but
+/// $\mathsf{W}_T = 8$ and $\mathsf{D} = 32$. `digest` is
+/// `<accounts'>|<modified>|<xfers>|<provisions>` with each account `<id>.<bal>.<sbal>.<items>.<octets>.<entries>.<preimages>`
+/// and each transfer `<src>.<dst>.<sup>.<amount>.<gas>.<memo>`.
+pub fn rest_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
+    use jam_accumulate::ctx::{AccCtx, Implications, PartialState, Provision};
+    use jam_accumulate::host::accumulate::{host_forget, host_provide, host_query, host_solicit, host_transfer};
+    use jam_collections::SortedSet;
+    const MEMO: u32 = 8;
+    const D: u32 = 32;
+    let alpha: [&[u8]; 4] = [&[], &[1], &[2, 7], &[9, 9, 9]];
+    let params = Params {
+        item_deposit: 0, byte_deposit: 0, base_deposit: 0, core_count: 0, expunge_period: D,
+        epoch_len: 0, report_acc_gas: 0, package_auth_gas: 0, package_ref_gas: 0, block_acc_gas: 0,
+        recent_history_len: 0, max_package_items: 0, max_report_deps: 0, max_block_tickets: 0,
+        max_lookup_anchor_age: 0, auth_pool_size: 0, slot_seconds: 0, auth_queue_size: 0,
+        rotation_period: 0, max_package_xts: 0, assurance_timeout: 0, max_auth_code_size: 0,
+        max_input_size: 0, max_service_code_size: 0, max_package_imports: 0, max_report_var_size: 0,
+        memo_size: MEMO, max_package_exports: 0, epoch_tail_start: 0,
+    };
+    let count = if crate::full_scale() { n / 16 } else { n / 80 };
+    for k in 0..count {
+        let f = ["transfer", "transfer", "query", "solicit", "forget", "provide"][k % 6];
+        let slot = 30 + below(rng, 10) as u32;
+        let xid = below(rng, 4) as u32;
+        let xcreated = below(rng, 4) as u32;
+        let nacc = 2 + below(rng, 3) as u32;
+        let tid = below(rng, nacc as u64) as u32;
+        let j = below(rng, 4) as usize;
+        let hit = below(rng, 4) != 0;
+        let mut d: Accounts = SortedMap::empty();
+        let mut accs = Vec::new();
+        for id in 0..nacc {
+            let (mut a, ops, _, _) = account(rng);
+            let mut ops: Vec<String> = if ops == "-" { Vec::new() } else { vec![ops] };
+            if id == tid && hit && f != "transfer" {
+                // the request the call targets, with a history of each shape
+                let h = B::hash256(alpha[j]);
+                let z = alpha[j].len() as u32;
+                let len = if f == "provide" && below(rng, 2) == 0 { 0 } else { below(rng, 4) as usize };
+                let t: Vec<u32> = (0..len).map(|_| below(rng, 12) as u32).collect();
+                a.request_set::<B>(&h, z, &t);
+                let ts = if t.is_empty() { "-".to_string() } else { t.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(":") };
+                ops.push(format!("s{}.{z}.{ts}", hex(&h)));
+                if below(rng, 2) == 0 {
+                    a.preimages.insert(h, alpha[j].to_vec());
+                    ops.push(format!("p{}", hex(alpha[j])));
+                }
+            }
+            for _ in 0..below(rng, 3) {
+                let j = below(rng, 4) as usize;
+                let h = B::hash256(alpha[j]);
+                let z = if below(rng, 3) == 0 { below(rng, 5) as u32 } else { alpha[j].len() as u32 };
+                let len = below(rng, 4) as usize;
+                let t: Vec<u32> = (0..len).map(|_| below(rng, 12) as u32).collect();
+                a.request_set::<B>(&h, z, &t);
+                let ts = if t.is_empty() { "-".to_string() } else { t.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(":") };
+                ops.push(format!("s{}.{z}.{ts}", hex(&h)));
+                if below(rng, 2) == 0 {
+                    a.preimages.insert(h, alpha[j].to_vec());
+                    ops.push(format!("p{}", hex(alpha[j])));
+                }
+            }
+            let ops = if ops.is_empty() { "-".to_string() } else { ops.join(",") };
+            a.created = if id == xid { xcreated } else { below(rng, 4) as u32 };
+            if id != xid && below(rng, 2) == 0 {
+                a.supervisor = xid;
+                a.supervisor_created = xcreated;
+            } else {
+                a.supervisor = below(rng, 4) as u32;
+                a.supervisor_created = below(rng, 4) as u32;
+            }
+            a.balance = match below(rng, 3) {
+                0 => below(rng, 400),
+                1 => rng.spread() >> 8,
+                _ => 1_000_000,
+            };
+            a.supervisor_balance = below(rng, 600);
+            a.gratis = if below(rng, 4) == 0 { below(rng, 300) } else { 0 };
+            a.min_memo_gas = below(rng, 50);
+            accs.push(format!(
+                "{id}:{}:{}:{}:{}:{}:{}:{}={ops}",
+                a.supervisor, a.supervisor_created, a.created, a.balance, a.supervisor_balance, a.gratis,
+                a.min_memo_gas
+            ));
+            d.insert(id, a);
+        }
+        // initial provisions, ascending by (service, blob)
+        let mut provs: Vec<(u32, Vec<u8>)> = Vec::new();
+        for _ in 0..below(rng, 3) {
+            provs.push((below(rng, 4) as u32, alpha[below(rng, 4) as usize].to_vec()));
+        }
+        provs.sort();
+        provs.dedup();
+        let prov_strs: Vec<String> = provs.iter().map(|(s, b)| format!("{s}.{}", hex(b))).collect();
+        let mut m = Memory::empty();
+        let mut page_strs = Vec::new();
+        if below(rng, 6) != 0 {
+            Mem::set_page(&mut m, BASE, Perm::Write);
+            page_strs.push(format!("{BASE}:w"));
+        }
+        let mut blobs: Vec<String> = Vec::new();
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = reg(rng);
+        }
+        let who = |rng: &mut Lcg| -> u64 {
+            match below(rng, 8) {
+                0 | 1 => u64::MAX,
+                2 => rng.spread(),
+                3 => below(rng, 5),
+                _ => below(rng, nacc as u64),
+            }
+        };
+        let at = BASE + below(rng, 4000) as u32;
+        let put = |m: &mut Memory, b: &[u8], blobs: &mut Vec<String>| {
+            for (j, &x) in b.iter().enumerate() {
+                m.write(at + j as u32, x);
+            }
+            if !b.is_empty() {
+                blobs.push(format!("{at}@{}", hex(b)));
+            }
+        };
+        regs[7] = if f != "transfer" && below(rng, 4) != 0 {
+            if tid == xid && below(rng, 2) == 0 { u64::MAX } else { tid as u64 }
+        } else {
+            who(rng)
+        };
+        match f {
+            "transfer" => {
+                regs[8] = who(rng);
+                regs[9] = below(rng, 5);
+                regs[10] = match below(rng, 4) {
+                    0 => below(rng, 100),
+                    1 => below(rng, 2000),
+                    2 => rng.spread(),
+                    _ => 1_000_000,
+                };
+                regs[11] = below(rng, 80);
+                regs[12] = match below(rng, 6) {
+                    0 | 1 => 0,
+                    2 => rng.spread(),
+                    _ => {
+                        let memo: Vec<u8> = (0..MEMO).map(|_| (rng.next() >> 56) as u8).collect();
+                        put(&mut m, &memo, &mut blobs);
+                        at as u64
+                    }
+                };
+            }
+            "provide" => {
+                put(&mut m, alpha[j], &mut blobs);
+                regs[8] = if below(rng, 6) == 0 { rng.spread() } else { at as u64 };
+                regs[9] = match below(rng, 8) {
+                    0 => below(rng, 5),
+                    1 => jam_account::REQUEST_LEN_BOUND,
+                    _ => alpha[j].len() as u64,
+                };
+            }
+            _ => {
+                let h = B::hash256(alpha[j]);
+                put(&mut m, &h, &mut blobs);
+                regs[8] = if below(rng, 6) == 0 { rng.spread() } else { at as u64 };
+                regs[9] = match below(rng, 8) {
+                    0 => below(rng, 5),
+                    1 => jam_account::REQUEST_LEN_BOUND + below(rng, 2),
+                    _ => alpha[j].len() as u64,
+                };
+            }
+        }
+        let gas = match below(rng, 6) {
+            0 => below(rng, 5000),
+            _ => 1_000_000_000,
+        };
+        let x = Implications {
+            id: xid,
+            state: PartialState {
+                accounts: d,
+                staging: Vec::new(),
+                auth_queue: Vec::new(),
+                manager: 0,
+                assigners: Vec::new(),
+                delegator: 0,
+                registrar: 0,
+                always_acc: SortedMap::empty(),
+            },
+            next_free: 0,
+            xfers: Vec::new(),
+            yield_: None,
+            provisions: provs.iter().map(|(s, b)| Provision { service: *s, blob: b.clone() }).collect(),
+            modified: SortedSet::empty(),
+        };
+        let y = Implications { id: 0, ..x.clone() };
+        let mut c = AccCtx { x, y };
+        let regs0 = regs;
+        let (s, g) = match f {
+            "transfer" => host_transfer(gas, &mut regs, &mut m, &params, &mut c),
+            "query" => host_query::<B, _>(gas, &mut regs, &mut m, &mut c),
+            "solicit" => host_solicit::<B, _>(gas, &mut regs, &mut m, slot, &mut c),
+            "forget" => host_forget::<B, _>(gas, &mut regs, &mut m, slot, &params, &mut c),
+            _ => host_provide::<B, _>(gas, &mut regs, &mut m, &mut c),
+        };
+        let accs2: Vec<String> = c
+            .x
+            .state
+            .accounts
+            .as_slice()
+            .iter()
+            .map(|e| {
+                let a = &e.value;
+                format!(
+                    "{}.{}.{}.{}.{}.{}.{}",
+                    e.key, a.balance, a.supervisor_balance, a.items, a.octets,
+                    a.entries.as_slice().len(), a.preimages.as_slice().len()
+                )
+            })
+            .collect();
+        let xf: Vec<String> = c
+            .x
+            .xfers
+            .iter()
+            .map(|t| format!("{}.{}.{}.{}.{}.{}", t.source, t.dest, t.dest_supervisor as u8, t.amount, t.gas, hex(&t.memo)))
+            .collect();
+        let pv: Vec<String> = c.x.provisions.iter().map(|p| format!("{}.{}", p.service, hex(&p.blob))).collect();
+        writeln!(
+            w,
+            "acc_rest {f} {} {} {} {gas} {slot} {xid} {} {} {} {g} {} {}|{}|{}|{}",
+            join(&page_strs),
+            if blobs.is_empty() { "-".to_string() } else { blobs.join(";") },
+            join(&regs0),
+            accs.join(";"),
+            join(&prov_strs),
+            status_str(s),
+            join(&regs),
+            join(&accs2),
+            join(c.x.modified.as_slice()),
+            join(&xf),
+            join(&pv)
+        )?;
+    }
+    Ok(())
+}

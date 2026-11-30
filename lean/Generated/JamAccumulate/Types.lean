@@ -27,6 +27,13 @@ set_option maxRecDepth 2048
 
 namespace jam_accumulate
 
+/-- [core::marker::PhantomData]
+    Source: '/rustc/library/core/src/marker.rs', lines 812:0-812:39
+    Name pattern: [core::marker::PhantomData]
+    Visibility: public -/
+@[reducible, rust_type "core::marker::PhantomData"]
+def core.marker.PhantomData (T : Type _) := Unit
+
 /-- [jam_accumulate::accumulation::ReadyEntry]
     Source: 'crates/jam-accumulate/src/accumulation.rs', lines 11:0-14:1
     Visibility: public -/
@@ -107,6 +114,24 @@ structure ctx.AccCtx where
   x : ctx.Implications
   y : ctx.Implications
 
+/-- [jam_accumulate::outer::AccOut]
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 14:0-21:1
+    Visibility: public -/
+structure outer.AccOut where
+  state : ctx.PartialState
+  modified : jam_collections.SortedSet Std.U32
+  xfers : alloc.vec.Vec jam_work.DeferredTransfer
+  yield_ : Option (Array Std.U8 32#usize)
+  gas_used : Std.U64
+  provisions : alloc.vec.Vec ctx.Provision
+
+/-- [jam_accumulate::delta::Outcome]
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 81:0-84:1
+    Visibility: public -/
+structure delta.Outcome where
+  service : Std.U32
+  out : outer.AccOut
+
 /-- Trait declaration: [jam_accumulate::invoke::Invoke]
     Source: 'crates/jam-accumulate/src/invoke.rs', lines 17:0-19:1
     Visibility: public -/
@@ -115,6 +140,24 @@ structure invoke.Invoke (Self : Type _) (M : Type _) where
   invoke : forall {H : Type} (jam_pvmpsi_hHostInst : jam_pvm.psi_h.Host H M),
     Self → Slice Std.U8 → Std.Usize → Std.U64 → Slice Std.U8 → H →
     Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × Self × H)
+
+/-- [jam_accumulate::handler::AccEnv]
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 21:0-27:1
+    Visibility: public -/
+structure handler.AccEnv where
+  params : jam_work.Params
+  slot : Std.U32
+  entropy : Array Std.U8 32#usize
+  inputs : alloc.vec.Vec jam_work.AccumulateInput
+  code : alloc.vec.Vec Std.U8
+
+/-- [jam_accumulate::handler::AccHandler]
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 30:0-34:1
+    Visibility: public -/
+structure handler.AccHandler (Hs : Type _) where
+  env : handler.AccEnv
+  ctx : ctx.AccCtx
+  hasher : core.marker.PhantomData Hs
 
 /-- [jam_accumulate::invoke::Interp]
     Source: 'crates/jam-accumulate/src/invoke.rs', lines 22:0-22:18

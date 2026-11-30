@@ -95,3 +95,21 @@ The bridges `credential`, `guarantee`, `assurance`, `availAssignment` are field-
 `availAssignment_injective_of_sorted` under `ReportSorted` (the report's order invariants, which
 the `HashSet`/`HashDict` constructors establish). `bits_octet` computes `8 * k` and indexes
 `8 * k + i` only below `bs.len()`, so no index arithmetic can overflow for any input length.
+
+## The header (GP §5, Appendix C)
+
+| Rust (`crates/jam-codec`) | jam-lean (`JAM/Block.lean`) | Theorem (`lean/Refines/JamCodec.lean`) |
+|---|---|---|
+| `ValidatorKeys`, `Ticket` (`Encode`) | the epoch marker's key pairs, `Ticket.encode` | the `ValidatorKeys` and `Ticket` encode refinements |
+| `encode_epoch_mark` | `encodeEpochMark` ($\mathcal{E}_E$) | `encode_epoch_mark_spec` |
+| `encode_winners_mark` | `opt (seq Ticket.encode)` ($\text{¿}\mathbf{H}_W$) | `encode_winners_mark_spec` |
+| `Header::encode_unsigned` | `Header.encodeUnsigned` ($\mathcal{E}_U$) | `header_encode_unsigned_spec` |
+| `Header` (`Encode`) | `Header.encode` | **`header_encode_refines`** |
+
+No hypotheses: `slot: u32` and `author_index: u16` are exactly the ranges jam-lean's `fixed 4` and
+`fixed 2` encode, and the signatures are `[u8; 96]`. The bridges `Bridge.validatorKeys`,
+`Bridge.epochMark`, `Bridge.ticket` and `Bridge.header` are field by field and proved injective
+(`validatorKeys_injective`, `epochMark_injective`, `ticket_injective`, `header_injective`). These
+encoders are what block import hashes for $\mathbf{H}_P$ (`JAM.Header.hash`). `cargo test` checks the
+davxy `header_0`/`header_1` vectors (tiny and full); the difftest (`header` cases) checks random headers
+with and without each marker. Ported from an earlier, unmerged branch (`claude/codec-header`).
