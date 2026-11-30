@@ -4,56 +4,24 @@ Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF 
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
 `Bridge.Block.stateOf`.
 
-## CURRENT STATUS (2026-11-30 22:30 UTC), read this first
+## CURRENT STATUS (2026-11-30 23:10 UTC), read this first
 
-**Merged:** #159, #172, #129, #175 (jam_codec Extrinsic/Block).
+**Merged:** #159, #172, #129, #175, #174 (anchor). Main CI on #174's merge (7d8a8830) still running at 23:10; if red, HOLD and tell the parent.
 
 **Open PRs (mine):**
-- **#174 `claude/reports-anchor` @ 60f0144d** (worktree /home/user/wt-anchor): waiting on the lake-build job.
-- **#173 `claude/block-import-stages` @ bf1b5c70** (worktree /home/user/wt-stages): main merged in after #175 (the parent asked; no Generated diff). CI running.
-- **#179 `claude/block-import-state` @ 3c94b331**: merges only after #173 and #123. #176 is stacked on it.
-- For every merge: read notifications, squash-merge on green, check main's CI, tell the parent.
+- **#173 `claude/block-import-stages` @ bf1b5c70** (/home/user/wt-stages): CI lake-build still running. On green: read notifications, squash-merge, check main CI, tell the parent.
+- **#179 `claude/block-import-state` @ c60dbd8a** (/home/user/wt-state): ParamsOK now also has `serviceLim` (small-STF), `validators` 3C < 2^32 and `cores` 2 ≤ C (chain-inv child), all parent-approved. Merges after #173 and #123.
 
-**`claude/block-import-fn` @ 6124aee8** (worktree /home/user/wt-s1; no PR yet). AxiomCheck: 7493 theorems.
-- Main (with #175) merged in; local Extrinsic/Block dropped, everything uses `jam_codec.Block`.
-- **Pieces A (#181, StagesPre) and B (#180, StagesPost) are merged into it.** `safrole_stateOf` dropped; A's `Spec.BlockImportStages.state_safrole` / `StagesPre.stateOf_safrole` replace it.
-- **Revised statement APPROVED by the parent (21:50):**
-  - parametric `import_block_with_spec`;
-  - closed `import_block_spec` (recompiler) and `import_block_spec_interp` (interpreter), both at `cryptoFor srs (ringDomainOf (paramsOf rp))`;
-  - `ringDomainOf p = domainSize (3 * p.coreCount)`, which must match jam-lean-target's JamTarget/Session.lean:44–52 exactly (`validatorsOf p = 3 * p.coreCount`); witnesses tiny/fuzz 512, full 2048, plus full ↔ `crypto srs`;
-  - hacc = BlockAccOK + OneOKJ + AcctCap on the run; audit B's accumulation hypotheses (hfit, hprep, hg, hA, hR, hfree, hres, hpc, hSv) against #172 and list leftovers for the parent;
-  - no stand-ins in the closed theorems.
-- **Assembly TODO:**
-  - RhoInv ρ‡ via the core child's `disputes_transition_spec_rho`;
-  - the witness corollary must instantiate EVERY hypothesis (incl. B's hC, hSv, hpc, hSB);
-  - the import_block wrapper (state_root #176 + extrinsic_hash);
-  - tell the parent BEFORE opening the assembly PR (fresh audit child, target repo).
-- **Bridges (approved):**
-  - `Bridge/JamBlockError.lean`: `blockErrorOf` (Internal ↦ none, injective), `Lifts`, `Lifts.not_internal`;
-  - `Bridge/JamBlockType.lean`: `blockOf`, `extrinsicOf`, `preimageOf`, `blockOf_injective` under `BlockSorted`.
-- **Proved (spine):**
-  - `Inputs.collect_inputs_spec`;
-  - `StageGuarantees.guarantees_stage_spec`;
-  - `StageHeader.header_stage_spec` (root/xh are hypotheses here; the final `import_block` wrapper computes them via state_root (#176) and extrinsic_hash, as the parent requires);
-  - `Spine.lifts_bind` / `lifts_bind'` / `safrole_stateOf` / `recent_dagger_spec`;
-  - Anchor: `ancestry_known`;
-  - helpers: known_packages_known, mark checks, eds, clones;
-  - `knownFits_of_empty` (witness).
-- **Delegated by the parent:**
-  - piece A (`Refines/JamBlock/StagesPre.lean`: disputes, safrole, seal and assurances stages) to the **crypto child**;
-  - piece B (`Refines/JamBlock/StagesPost.lean`: after_guarantees plus the Internal-unreachability lemma) to the **small-STF child**.
-  - Both branch from block-import-fn and add only their own files. Neither edits import.rs or the bridges; changes to those come to me.
-- **README:** a what's-proved row for block import by stage, plus precondition rows for BlockSorted (undischarged until the decoder establishes it; merge with #175's ExtrinsicSorted), KnownFits (physical, derive first; Adam 2026-11-30), StateCap s.disputes (τ-dependent, audit n1, linked to SerialFits) and hanc.
-- **GuaranteeOk** = ReportSorted ∧ the report encoding fits a usize. Fold its first conjunct into BlockSorted at assembly (told the parent).
-- **Next:**
-  - assemble `import_block_with_spec` once A and B land;
-  - add the `import_block` wrapper (state_root + extrinsic_hash);
-  - switch to `jam_codec::{Extrinsic, Block}` after #175 merges (the hash child's types PR);
-  - tell the parent before opening the assembly PR: jam-rs-verified-target is created then (Adam).
-
-**§3, `claude/block-import-baleq`** (worktree /home/user/wt-s3): open its PR after #173 and #171 merge.
-
-**Later:** R3, R4, §2, §2b, n5, M2, OneOKJ, R5 Claims.
+**`claude/block-import-fn` @ d29f13d4** (/home/user/wt-s1; no PR; main incl. #178 StateInv merged in).
+- `Refines/JamBlock/Assembly.lean`: **`import_block_with_spec_run`** builds, with 3 sorries: hρ1 (needs #183), hρdd and hav (need #184 `assurances_rhoInv`; write an assurances_stage inv wrapper). Run-level hyps are jam-lean-level `∀ p, throughGuarantees … = .ok p → …`; `PrepFits` plus `prepCap_of_fits`; `hTG` shows throughGuarantees = .ok P0 from the stages.
+- `Refines/JamBlock/Discharge.lean`: `readyBound_of_inv`, `reportsBound_of_inv`, `alwaysAcc_lt_of_inv`, `prepFits_of_inv` (needs **J < 2^32**, to be proposed to the parent as a ParamsOK conjunct), `belt_lt_of_inv`, `RoundJ`/`AllJ`/`allRes_of`, **`BlockAccOK`** (AccGasBound ∧ BlockRoom ∧ AllJ ∧ final accounts' entries < usize and preimages + 256 ≤ usize), **`AcctCap`** (AllRounds FootprintInv), `accFits_of`, `accGas_of`, `allRes_of_block`, `preimageCap_of`, and **`import_block_with_spec`**, which still takes hκ, hSB, hCR and hSvR.
+- `Spec/BlockImportAssembly.lean`: `safroleStage_ok`, `throughGuarantees_avail`. `Spec/BlockImportClosed.lean`: `ringDomainOf` (same as jam-lean-target), values 512/512/2048, `cryptoFor_full`.
+- Pending inputs:
+  - hκ: chain-inv child's length invariant + `hP.validators`;
+  - hSB: `StateInv.stats`, on chain-inv-5;
+  - hCR: #184 `coreStats_fits_bridged`;
+  - hSvR: small-STF's hgo/hxfit change, a PR against block-import-fn after #184, #185 and #179.
+- Then: closed theorems, import_block wrapper (#176, #182), witness corollary (every hyp), README/docs rows, message the parent BEFORE the PR.
 
 ## Branches and PRs
 
