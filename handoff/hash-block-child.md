@@ -61,3 +61,6 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
   ExtrinsicSorted: "undischarged until the block decoder establishes it". The limits corollaries were dropped (agreed with the parent).
   NEXT after the CI items: **block/header/extrinsic decoder** in jam-codec (canonical; encode∘decode = id on accepted input; derive hfit). Statement first.
   The parent moved me to keep-until-decoder.
+- 2026-11-30 22:10: #175 merged (cb52a3f). **#182 opened** (claude/block-extrinsic-hash @ ba18965, worktree /home/user/jrv-xh): extrinsic/block
+  encoders + H_X, with the Claims as above; merge on green per the lane rule. #138 re-merged with main for #175 (jam-codec dep): ec520ba, CI running.
+  #177 @ f5c5a8d: only the lean job is left; merge on green, then difftest-exe. Then the decoder statement goes to the parent.
