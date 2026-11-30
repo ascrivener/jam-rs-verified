@@ -12,7 +12,8 @@
 //! The generated Lean runs interpreted, about a minute per full verification, so by default only
 //! the first vector is verified and hashed to the curve, plus three changed cases (random octets as
 //! the signature, a changed key, a changed message); `DIFFTEST_SCALE=full` (the nightly) runs all 7
-//! vectors and 24 changed cases.
+//! vectors and 24 changed cases. `DIFFTEST_SCALE=oracle` runs all 7 vectors and 1000 changed cases,
+//! for the compiled oracle (`oracle/`), which checks them against jam-lean in seconds.
 
 use std::io::{self, Write};
 
@@ -57,7 +58,8 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| l.split(' ').collect())
         .collect();
-    let full = full_scale();
+    let oracle = std::env::var("DIFFTEST_SCALE").map_or(false, |v| v == "oracle");
+    let full = full_scale() || oracle;
     let mut parts = Vec::new();
     for (idx, f) in vs.iter().enumerate() {
         let (pk, alpha, ad) = (unhex(f[2]), unhex(f[3]), unhex(f[4]));
@@ -71,7 +73,7 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         output_case(w, &sig)?;
         parts.push((pk, alpha, ad, sig));
     }
-    let count = if full { n.min(24) } else { n.min(3) };
+    let count = if oracle { n.min(1000) } else if full { n.min(24) } else { n.min(3) };
     for t in 0..count {
         let pick = if full { (rng.next() as usize) % parts.len() } else { 0 };
         let (pk, alpha, ad, sig) = parts[pick].clone();
