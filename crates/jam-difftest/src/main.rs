@@ -38,6 +38,7 @@ mod pvm_blob;
 mod pvm_memory;
 mod pvm_gas;
 mod pvm_exec_mem;
+mod ring;
 mod reports;
 mod shuffle;
 mod statistics;
@@ -144,6 +145,7 @@ fn main() -> io::Result<()> {
     bandersnatch::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
+    ring::cases(&mut w, &mut rng)?;
     statistics::cases(&mut w, &mut rng, n)?;
     hash::cases(&mut w, &mut rng, n)?;
     ed25519::cases(&mut w, &mut rng, n)?;
