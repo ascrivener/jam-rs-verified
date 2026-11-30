@@ -1187,4 +1187,166 @@ theorem privileged_state_spec (hacc : AccsOK params entropy slot e t r f ns accs
 
 end
 
+/-! ## $\mathbf{s}$ and the needed services -/
+
+/-- Inserting into a set of `u32`s, by membership. -/
+theorem set_ins_spec (h64 : 2 ^ 32 < Usize.max) (s : jam_collections.SortedSet U32) (k : U32)
+    (h : SetInv u32Nat s) :
+    jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey s k ⦃ s' =>
+      SetInv u32Nat s' ∧ ∀ x, x ∈ s'.val.map u32Nat ↔ x = k.val ∨ x ∈ s.val.map u32Nat ⦄ := by
+  apply WP.spec_mono (sortedSet_insert_spec _ u32Nat u32_keyRefines s k h
+    (by have := sortedSet_u32_length s h; omega))
+  intro s' ⟨hs, hi⟩
+  refine ⟨hi, fun x => ?_⟩
+  have hm : ∀ (s : jam_collections.SortedSet U32), x ∈ s.val.map u32Nat ↔ x ∈ sortedSet u32Nat s := by
+    intro s; rw [sortedSet, Std.ExtTreeSet.mem_ofList, List.contains_iff_mem]
+  rw [hm, hm, hs, Std.ExtTreeSet.mem_insert]
+  constructor
+  · rintro (hc | h)
+    · exact Or.inl (Std.LawfulEqCmp.eq_of_compare hc).symm
+    · exact Or.inr h
+  · rintro (rfl | h)
+    · exact Or.inl Std.ReflCmp.compare_self
+    · exact Or.inr h
+
+theorem drop_cons_getElem {α : Type} (l : List α) (i : Nat) (h : i < l.length) :
+    l.drop i = l[i] :: l.drop (i + 1) := by
+  rw [List.drop_eq_getElem_cons h]
+
+theorem add_report_services_loop_spec (h64 : 2 ^ 32 < Usize.max) (w : jam_codec.WorkReport) :
+    ∀ (ss : jam_collections.SortedSet U32) (j : Usize), j.val ≤ w.digests.length → SetInv u32Nat ss →
+      delta.add_report_services_loop w ss j ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ ss.val.map u32Nat ∨ x ∈ (w.digests.val.drop j.val).map (·.service.val) ⦄ := by
+  intro ss j hj hs
+  unfold delta.add_report_services_loop
+  simp only []
+  split
+  · have hlt : j.val < w.digests.val.length := by scalar_tac
+    step as ⟨d, hd⟩
+    step with set_ins_spec h64 ss d.service hs as ⟨s1, hs1, hm1⟩
+    step as ⟨j1, hj1⟩
+    apply WP.spec_mono (add_report_services_loop_spec h64 w s1 j1 (by scalar_tac) hs1)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun y => ?_⟩
+    rw [hxm, hm1, drop_cons_getElem _ _ hlt, hj1, ← hd]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by ss j => w.digests.length - j.val
+decreasing_by scalar_decr_tac
+
+theorem services_loop0_spec (h64 : 2 ^ 32 < Usize.max) (r : Slice jam_codec.WorkReport) :
+    ∀ (ss : jam_collections.SortedSet U32) (i : Usize), i.val ≤ r.length → SetInv u32Nat ss →
+      delta.services_loop0 r ss i ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ ss.val.map u32Nat ∨
+          x ∈ (r.val.drop i.val).flatMap (fun w => w.digests.val.map (·.service.val)) ⦄ := by
+  intro ss i hi hs
+  unfold delta.services_loop0
+  simp only []
+  split
+  · have hlt : i.val < r.val.length := by scalar_tac
+    step as ⟨w, hw⟩
+    unfold delta.add_report_services
+    step with add_report_services_loop_spec h64 w ss 0#usize (by simp) hs as ⟨s1, hs1, hm1⟩
+    step as ⟨i2, hi2⟩
+    apply WP.spec_mono (services_loop0_spec h64 r s1 i2 (by scalar_tac) hs1)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun y => ?_⟩
+    rw [hxm, hm1, drop_cons_getElem _ _ hlt, hi2, ← hw]
+    simp only [List.flatMap_cons, List.mem_append, List.drop_zero]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by ss i => r.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem services_loop1_spec (h64 : 2 ^ 32 < Usize.max) (fs : Slice (jam_collections.Entry U32 U64)) :
+    ∀ (ss : jam_collections.SortedSet U32) (k : Usize), k.val ≤ fs.length → SetInv u32Nat ss →
+      delta.services_loop1 ss fs k ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ ss.val.map u32Nat ∨ x ∈ (fs.val.drop k.val).map (·.key.val) ⦄ := by
+  intro ss k hk hs
+  unfold delta.services_loop1
+  simp only []
+  split
+  · have hlt : k.val < fs.val.length := by scalar_tac
+    step as ⟨d, hd⟩
+    step with set_ins_spec h64 ss d.key hs as ⟨s1, hs1, hm1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (services_loop1_spec h64 fs s1 k1 (by scalar_tac) hs1)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun y => ?_⟩
+    rw [hxm, hm1, drop_cons_getElem _ _ hlt, hk1, ← hd]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by ss k => fs.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem services_loop2_spec (h64 : 2 ^ 32 < Usize.max) (t : Slice jam_work.DeferredTransfer) :
+    ∀ (ss : jam_collections.SortedSet U32) (k : Usize), k.val ≤ t.length → SetInv u32Nat ss →
+      delta.services_loop2 t ss k ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ ss.val.map u32Nat ∨ x ∈ (t.val.drop k.val).map (·.dest.val) ⦄ := by
+  intro ss k hk hs
+  unfold delta.services_loop2
+  simp only []
+  split
+  · have hlt : k.val < t.val.length := by scalar_tac
+    step as ⟨d, hd⟩
+    step with set_ins_spec h64 ss d.dest hs as ⟨s1, hs1, hm1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (services_loop2_spec h64 t s1 k1 (by scalar_tac) hs1)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun y => ?_⟩
+    rw [hxm, hm1, drop_cons_getElem _ _ hlt, hk1, ← hd]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by ss k => t.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem set_asc_lt (s : jam_collections.SortedSet U32) (h : SetInv u32Nat s) :
+    (s.val.map (·.val)).Pairwise (· < ·) := by
+  unfold SetInv Spec.Collections.Asc at h
+  refine h.imp ?_
+  intro a b hab; exact Nat.compare_eq_lt.mp hab
+
+theorem services_spec (h64 : 2 ^ 32 < Usize.max) (t : Slice jam_work.DeferredTransfer)
+    (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64) (hf : MapInv u32Nat f) :
+    delta.services t r f ⦃ s =>
+      SetInv u32Nat s ∧
+      Spec.Acc.ssOf (t.val.map transferOf) (r.val.map workReport) (sortedMap u32Nat (·.val) f) =
+        s.val.map (·.val) ⦄ := by
+  unfold delta.services
+  simp only [jam_collections.SortedSet.empty, bind_ok]
+  have hs0 : SetInv u32Nat (alloc.vec.Vec.new U32) := by simp [SetInv, Spec.Collections.Asc, alloc.vec.Vec.new]
+  step with services_loop0_spec h64 r _ 0#usize (by simp) hs0 as ⟨s1, hs1, hm1⟩
+  step with sortedMap_as_slice_spec _ u32Nat (·.val) f hf as ⟨fs, hfs⟩
+  step with services_loop1_spec h64 fs s1 0#usize (by simp) hs1 as ⟨s2, hs2, hm2⟩
+  apply WP.spec_mono (services_loop2_spec h64 t s2 0#usize (by simp) hs2)
+  intro x ⟨hx, hm3⟩
+  refine ⟨hx, Spec.Acc.ssOf_eq_of _ _ _ _ (set_asc_lt x hx) ?_⟩
+  intro y
+  have hk : (sortedMap u32Nat (·.val) f).keys = fs.val.map (·.key.val) := by
+    rw [← Std.ExtTreeMap.map_fst_toList_eq_keys, ← hfs]
+    simp [entry, u32Nat]
+  have hv0 : (alloc.vec.Vec.new U32).val = [] := rfl
+  have hu : ∀ (s : jam_collections.SortedSet U32), y ∈ s.val.map (·.val) ↔ y ∈ s.val.map u32Nat := by
+    intro s; rfl
+  rw [hu, hm3, hm2, hm1, hv0]
+  simp only [Spec.Acc.ssSrc, List.mem_append, hk, List.drop_zero, List.map_nil, List.not_mem_nil, false_or]
+  have hwd : ∀ w, ((workReport w).digests.map (·.service)) = w.digests.val.map (·.service.val) := by
+    intro w; simp [workReport, workDigest]
+  have htd : (t.val.map transferOf).map (·.dest) = t.val.map (·.dest.val) := by
+    simp [transferOf]
+  rw [htd, List.flatMap_map]
+  simp only [hwd]
+  rw [show (↑(0#usize) : Nat) = 0 from rfl, List.drop_zero]
+
 end Refines.JamAccumulate.Delta
