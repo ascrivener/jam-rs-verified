@@ -102,55 +102,726 @@ def ctx.Implications.Insts.CoreCloneClone : core.clone.Clone ctx.Implications
   clone := ctx.Implications.Insts.CoreCloneClone.clone
 }
 
-/-- [jam_accumulate::host::general::info_value]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 418:0-435:1
+/-- [jam_accumulate::delta::add_report_services]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 23:4-26:5
     Visibility: public -/
-def host.general.info_value
-  (a : jam_account.ServiceAccount) : Result (alloc.vec.Vec Std.U8) := do
-  let s ← lift (Array.to_slice a.code_hash)
-  let out ←
-    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-      Std.U8) s
-  let i ← lift (UScalar.cast .U64 a.supervisor)
-  let out1 ← jam_codec.encode_fixed 4#usize i out
-  let i1 ← lift (UScalar.cast .U64 a.supervisor_created)
-  let out2 ← jam_codec.encode_fixed 4#usize i1 out1
-  let out3 ← jam_codec.encode_fixed 8#usize a.balance out2
-  let out4 ← jam_codec.encode_fixed 8#usize a.supervisor_balance out3
-  let i2 ← jam_account.ServiceAccount.min_balance a
-  let i3 ← lift (UScalar.cast .U64 i2)
-  let out5 ← jam_codec.encode_fixed 8#usize i3 out4
-  let out6 ← jam_codec.encode_fixed 8#usize a.min_acc_gas out5
-  let out7 ← jam_codec.encode_fixed 8#usize a.min_memo_gas out6
-  let out8 ← jam_codec.encode_fixed 8#usize a.octets out7
-  let i4 ← lift (UScalar.cast .U64 a.items)
-  let out9 ← jam_codec.encode_fixed 4#usize i4 out8
-  let out10 ← jam_codec.encode_fixed 8#usize a.gratis out9
-  let i5 ← lift (UScalar.cast .U64 a.created)
-  let out11 ← jam_codec.encode_fixed 4#usize i5 out10
-  let i6 ← lift (UScalar.cast .U64 a.last_acc)
-  let out12 ← jam_codec.encode_fixed 4#usize i6 out11
-  let i7 ← lift (UScalar.cast .U64 a.parent)
-  jam_codec.encode_fixed 4#usize i7 out12
-
-/-- [jam_accumulate::host::general::named_account]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 333:0-341:1
-    Visibility: public -/
-def host.general.named_account
-  (this : jam_account.ServiceAccount)
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (w : Std.U64) :
-  Result (Option jam_account.ServiceAccount)
+@[rust_loop]
+def delta.add_report_services_loop
+  (w : jam_codec.WorkReport) (ss : jam_collections.SortedSet Std.U32)
+  (j : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
   := do
-  if w = core.num.U64.MAX
-  then ok (some this)
+  let i := alloc.vec.Vec.len w.digests
+  if j < i
+  then
+    let wd ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkDigest) w.digests j
+    let ss1 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey ss
+        wd.service
+    let j1 ← j + 1#usize
+    delta.add_report_services_loop w ss1 j1
+  else ok ss
+partial_fixpoint
+
+/-- [jam_accumulate::delta::add_report_services]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 20:0-28:1
+    Visibility: public -/
+@[reducible]
+def delta.add_report_services
+  (w : jam_codec.WorkReport) (ss : jam_collections.SortedSet Std.U32) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  delta.add_report_services_loop w ss 0#usize
+
+/-- [jam_accumulate::delta::services]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 34:4-37:5
+    Visibility: public -/
+@[rust_loop]
+def delta.services_loop0
+  (r : Slice jam_codec.WorkReport) (ss : jam_collections.SortedSet Std.U32)
+  (i : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let wr ← Slice.index_usize r i
+    let ss1 ← delta.add_report_services wr ss
+    let i2 ← i + 1#usize
+    delta.services_loop0 r ss1 i2
+  else ok ss
+partial_fixpoint
+
+/-- [jam_accumulate::delta::services]: loop 1:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 40:4-43:5
+    Visibility: public -/
+@[rust_loop]
+def delta.services_loop1
+  (ss : jam_collections.SortedSet Std.U32)
+  (fs : Slice (jam_collections.Entry Std.U32 Std.U64)) (k : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let i := Slice.len fs
+  if k < i
+  then
+    let e ← Slice.index_usize fs k
+    let ss1 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey ss e.key
+    let k1 ← k + 1#usize
+    delta.services_loop1 ss1 fs k1
+  else ok ss
+partial_fixpoint
+
+/-- [jam_accumulate::delta::services]: loop 2:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 45:4-48:5
+    Visibility: public -/
+@[rust_loop]
+def delta.services_loop2
+  (t : Slice jam_work.DeferredTransfer)
+  (ss : jam_collections.SortedSet Std.U32) (k2 : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let i := Slice.len t
+  if k2 < i
+  then
+    let dt ← Slice.index_usize t k2
+    let ss1 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey ss dt.dest
+    let k21 ← k2 + 1#usize
+    delta.services_loop2 t ss1 k21
+  else ok ss
+partial_fixpoint
+
+/-- [jam_accumulate::delta::services]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 31:0-50:1
+    Visibility: public -/
+def delta.services
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+  let ss1 ← delta.services_loop0 r ss 0#usize
+  let fs ← jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey f
+  let ss2 ← delta.services_loop1 ss1 fs 0#usize
+  delta.services_loop2 t ss2 0#usize
+
+/-- [jam_accumulate::delta::needed]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 58:4-62:5
+    Visibility: public -/
+@[rust_loop]
+def delta.needed_loop0
+  (ss : Slice Std.U32)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedSet Std.U32) (i : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let i1 := Slice.len ss
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ss i
+    let n1 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n i2
+    let i3 ← jam_account.effective_supervisor d i2
+    let n2 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n1 i3
+    let i4 ← i + 1#usize
+    delta.needed_loop0 ss d n2 i4
+  else ok n
+partial_fixpoint
+
+/-- [jam_accumulate::delta::needed]: loop 1:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 65:4-68:5
+    Visibility: public -/
+@[rust_loop]
+def delta.needed_loop1
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedSet Std.U32)
+  (ds : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
+  (k : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let i := Slice.len ds
+  if k < i
+  then
+    let e ← Slice.index_usize ds k
+    let i1 ← jam_account.effective_supervisor d e.key
+    let n1 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n i1
+    let k1 ← k + 1#usize
+    delta.needed_loop1 d n1 ds k1
+  else ok n
+partial_fixpoint
+
+/-- [jam_accumulate::delta::needed]: loop 2:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 73:4-76:5
+    Visibility: public -/
+@[rust_loop]
+def delta.needed_loop2
+  (v : alloc.vec.Vec Std.U32) (n : jam_collections.SortedSet Std.U32)
+  (c : Std.Usize) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let i := alloc.vec.Vec.len v
+  if c < i
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v c
+    let n1 ←
+      jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n i1
+    let c1 ← c + 1#usize
+    delta.needed_loop2 v n1 c1
+  else ok n
+partial_fixpoint
+
+/-- [jam_accumulate::delta::needed]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 54:0-78:1
+    Visibility: public -/
+def delta.needed
+  (e : ctx.PartialState) (ss : Slice Std.U32) :
+  Result (jam_collections.SortedSet Std.U32)
+  := do
+  let n ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+  let n1 ← delta.needed_loop0 ss e.accounts n 0#usize
+  let ds ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey e.accounts
+  let n2 ← delta.needed_loop1 e.accounts n1 ds 0#usize
+  let n3 ←
+    jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n2 e.manager
+  let n4 ←
+    jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n3
+      e.delegator
+  let n5 ←
+    jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey n4
+      e.registrar
+  delta.needed_loop2 e.assigners n5 0#usize
+
+/-- [jam_accumulate::psi_a::sat_add]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 305:0-311:1
+    Visibility: public -/
+def psi_a.sat_add (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let i ← 18446744073709551615#u64 - b
+  if a > i
+  then ok 18446744073709551615#u64
+  else a + b
+
+/-- [jam_accumulate::psi_a::report_gas]: loop 0:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 370:4-375:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.report_gas_loop
+  (w : jam_codec.WorkReport) (s : Std.U32) (g : Std.U64) (j : Std.Usize) :
+  Result Std.U64
+  := do
+  let i := alloc.vec.Vec.len w.digests
+  if j < i
+  then
+    let wd ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkDigest) w.digests j
+    let g1 ← if wd.service = s
+               then psi_a.sat_add g wd.gas_limit
+               else ok g
+    let j1 ← j + 1#usize
+    psi_a.report_gas_loop w s g1 j1
+  else ok g
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::report_gas]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 367:0-377:1
+    Visibility: public -/
+@[reducible]
+def psi_a.report_gas
+  (w : jam_codec.WorkReport) (s : Std.U32) (g : Std.U64) : Result Std.U64 := do
+  psi_a.report_gas_loop w s g 0#usize
+
+/-- [jam_accumulate::psi_a::free_gas]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 314:0-319:1
+    Visibility: public -/
+def psi_a.free_gas
+  (f : jam_collections.SortedMap Std.U32 Std.U64) (s : Std.U32) :
+  Result Std.U64
+  := do
+  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey f s
+  match o with
+  | none => ok 0#u64
+  | some x => ok x
+
+/-- [jam_accumulate::psi_a::acc_gas]: loop 0:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 383:4-388:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.acc_gas_loop0
+  (t : Slice jam_work.DeferredTransfer) (s : Std.U32) (g : Std.U64)
+  (k : Std.Usize) :
+  Result Std.U64
+  := do
+  let i := Slice.len t
+  if k < i
+  then
+    let dt ← Slice.index_usize t k
+    let g1 ← if dt.dest = s
+               then psi_a.sat_add g dt.gas
+               else ok g
+    let k1 ← k + 1#usize
+    psi_a.acc_gas_loop0 t s g1 k1
+  else ok g
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::acc_gas]: loop 1:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 390:4-393:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.acc_gas_loop1
+  (r : Slice jam_codec.WorkReport) (s : Std.U32) (g : Std.U64) (i : Std.Usize)
+  :
+  Result Std.U64
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let wr ← Slice.index_usize r i
+    let g1 ← psi_a.report_gas wr s g
+    let i2 ← i + 1#usize
+    psi_a.acc_gas_loop1 r s g1 i2
+  else ok g
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::acc_gas]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 380:0-395:1
+    Visibility: public -/
+def psi_a.acc_gas
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64) (s : Std.U32) :
+  Result Std.U64
+  := do
+  let g ← psi_a.free_gas f s
+  let g1 ← psi_a.acc_gas_loop0 t s g 0#usize
+  psi_a.acc_gas_loop1 r s g1 0#usize
+
+/-- [jam_accumulate::queue::clone_bytes]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 128:0-132:1
+    Visibility: public -/
+def queue.clone_bytes (b : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
+    b
+
+/-- [jam_accumulate::queue::clone_result]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 135:0-145:1
+    Visibility: public -/
+def queue.clone_result
+  (r : jam_codec.WorkResult) : Result jam_codec.WorkResult := do
+  match r with
+  | jam_codec.WorkResult.Ok o =>
+    let s := alloc.vec.Vec.deref o
+    let v ← queue.clone_bytes s
+    ok (jam_codec.WorkResult.Ok v)
+  | jam_codec.WorkResult.Err we =>
+    match we with
+    | jam_codec.WorkError.OutOfGas => ok r
+    | jam_codec.WorkError.Panic => ok r
+    | jam_codec.WorkError.BadExports => ok r
+    | jam_codec.WorkError.Oversize => ok r
+    | jam_codec.WorkError.Bad => ok r
+    | jam_codec.WorkError.Big => ok r
+
+/-- [jam_accumulate::psi_a::copy_bytes]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 149:0-153:1 -/
+def psi_a.copy_bytes (b : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
+    b
+
+/-- [jam_accumulate::psi_a::operand_of]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 322:0-332:1
+    Visibility: public -/
+def psi_a.operand_of
+  (w : jam_codec.WorkReport) (d : jam_codec.WorkDigest) :
+  Result jam_work.AccumulateInput
+  := do
+  let s := alloc.vec.Vec.deref w.auth_trace
+  let v ← psi_a.copy_bytes s
+  let wr ← queue.clone_result d.result
+  ok (jam_work.AccumulateInput.Operand
+    {
+      package_hash := w.spec.package_hash,
+      segment_root := w.spec.segment_root,
+      authorizer := w.authorizer_hash,
+      payload_hash := d.payload_hash,
+      gas_limit := d.gas_limit,
+      auth_trace := v,
+      result := wr
+    })
+
+/-- [jam_accumulate::psi_a::report_inputs]: loop 0:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 357:4-362:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.report_inputs_loop
+  (w : jam_codec.WorkReport) (s : Std.U32)
+  (v : alloc.vec.Vec jam_work.AccumulateInput) (j : Std.Usize) :
+  Result (alloc.vec.Vec jam_work.AccumulateInput)
+  := do
+  let i := alloc.vec.Vec.len w.digests
+  if j < i
+  then
+    let wd ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_codec.WorkDigest) w.digests j
+    let v1 ←
+      if wd.service = s
+      then do
+           let ai ← psi_a.operand_of w wd
+           alloc.vec.Vec.push v ai
+      else ok v
+    let j1 ← j + 1#usize
+    psi_a.report_inputs_loop w s v1 j1
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::report_inputs]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 354:0-364:1
+    Visibility: public -/
+@[reducible]
+def psi_a.report_inputs
+  (w : jam_codec.WorkReport) (s : Std.U32)
+  (v : alloc.vec.Vec jam_work.AccumulateInput) :
+  Result (alloc.vec.Vec jam_work.AccumulateInput)
+  := do
+  psi_a.report_inputs_loop w s v 0#usize
+
+/-- [jam_accumulate::psi_a::acc_inputs]: loop 0:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 339:4-344:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.acc_inputs_loop0
+  (t : Slice jam_work.DeferredTransfer) (s : Std.U32)
+  (v : alloc.vec.Vec jam_work.AccumulateInput) (k : Std.Usize) :
+  Result (alloc.vec.Vec jam_work.AccumulateInput)
+  := do
+  let i := Slice.len t
+  if k < i
+  then
+    let dt ← Slice.index_usize t k
+    let v1 ←
+      if dt.dest = s
+      then
+        do
+        let dt1 ← jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt
+        alloc.vec.Vec.push v (jam_work.AccumulateInput.Transfer dt1)
+      else ok v
+    let k1 ← k + 1#usize
+    psi_a.acc_inputs_loop0 t s v1 k1
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::acc_inputs]: loop 1:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 346:4-349:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.acc_inputs_loop1
+  (r : Slice jam_codec.WorkReport) (s : Std.U32)
+  (v : alloc.vec.Vec jam_work.AccumulateInput) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_work.AccumulateInput)
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let wr ← Slice.index_usize r i
+    let v1 ← psi_a.report_inputs wr s v
+    let i2 ← i + 1#usize
+    psi_a.acc_inputs_loop1 r s v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::acc_inputs]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 336:0-351:1
+    Visibility: public -/
+def psi_a.acc_inputs
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (s : Std.U32) :
+  Result (alloc.vec.Vec jam_work.AccumulateInput)
+  := do
+  let v ←
+    psi_a.acc_inputs_loop0 t s (alloc.vec.Vec.new jam_work.AccumulateInput)
+      0#usize
+  psi_a.acc_inputs_loop1 r s v 0#usize
+
+/-- [jam_accumulate::psi_a::unchanged]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 212:0-216:1 -/
+def psi_a.unchanged
+  (st : ctx.PartialState) (m : jam_collections.SortedSet Std.U32) :
+  Result outer.AccOut
+  := do
+  ok
+    {
+      state := st,
+      modified := m,
+      xfers := (alloc.vec.Vec.new jam_work.DeferredTransfer),
+      yield_ := none,
+      gas_used := 0#u64,
+      provisions := (alloc.vec.Vec.new ctx.Provision)
+    }
+
+/-- [jam_accumulate::psi_a::out_of]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 200:0-209:1 -/
+def psi_a.out_of
+  (x : ctx.Implications) (yield_ : Option (Array Std.U8 32#usize))
+  (gas_used : Std.U64) :
+  Result outer.AccOut
+  := do
+  ok
+    {
+      state := x.state,
+      modified := x.modified,
+      xfers := x.xfers,
+      yield_,
+      gas_used,
+      provisions := x.provisions
+    }
+
+/-- [jam_accumulate::psi_a::hash_of]: loop 0:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 192:4-195:5 -/
+@[rust_loop]
+def psi_a.hash_of_loop
+  (out : Slice Std.U8) (y : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  if i < 32#usize
+  then
+    let i1 ← Slice.index_usize out i
+    let a ← Array.update y i i1
+    let i2 ← i + 1#usize
+    psi_a.hash_of_loop out a i2
+  else ok y
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::hash_of]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 189:0-197:1 -/
+def psi_a.hash_of (out : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
+  let y := Array.repeat 32#usize 0#u8
+  psi_a.hash_of_loop out y 0#usize
+
+/-- [jam_accumulate::psi_a::psi_a_args]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 180:0-186:1
+    Visibility: public -/
+def psi_a.psi_a_args
+  (slot : Std.U32) (s : Std.U32) (n : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 slot)
+  let args ← jam_codec.encode_nat i (alloc.vec.Vec.new Std.U8)
+  let i1 ← lift (UScalar.cast .U64 s)
+  let args1 ← jam_codec.encode_nat i1 args
+  let i2 ← lift (UScalar.cast .U64 n)
+  jam_codec.encode_nat i2 args1
+
+/-- [jam_accumulate::psi_a::code_of]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 156:0-161:1
+    Visibility: public -/
+def psi_a.code_of
+  (a : jam_account.ServiceAccount) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let o ←
+    jam_collections.SortedMap.get jam_collections.ArrayU832.Insts.Jam_collectionsKey
+      a.preimages a.code_hash
+  match o with
+  | none => ok none
+  | some c =>
+    let s := alloc.vec.Vec.deref c
+    let v ← psi_a.copy_bytes s
+    ok (some v)
+
+/-- [jam_accumulate::psi_a::code_in]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 164:0-169:1
+    Visibility: public -/
+def psi_a.code_in
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (s : Std.U32) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d s
+  match o with
+  | none => ok none
+  | some a => psi_a.code_of a
+
+/-- [jam_accumulate::host::accumulate::id_taken]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 586:0-591:1 -/
+def host.accumulate.id_taken
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (i : Std.U64) :
+  Result Bool
+  := do
+  let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+  if i > i1
+  then ok false
   else
-    let i ← lift (UScalar.cast .U64 core.num.U32.MAX)
-    if w > i
-    then ok none
+    let i2 ← lift (UScalar.cast .U32 i)
+    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d i2
+
+/-- [jam_accumulate::host::accumulate::MIN_PUBLIC]
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 565:0-565:30 -/
+@[global_simps, irreducible]
+def host.accumulate.MIN_PUBLIC : Std.U64 := 65536#u64
+
+/-- [jam_accumulate::host::accumulate::check_id]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 574:4-581:5
+    Visibility: public -/
+@[rust_loop]
+def host.accumulate.check_id_loop
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (i : Std.U64) (k : Std.U64) :
+  Result Std.U64
+  := do
+  if k > 0#u64
+  then
+    let b ← host.accumulate.id_taken d i
+    if b
+    then
+      let i1 ←
+        lift (core.num.U64.saturating_sub i host.accumulate.MIN_PUBLIC)
+      let i2 ← i1 + 1#u64
+      let i3 ← 1#u64 <<< 32#i32
+      let i4 ← 1#u64 <<< 8#i32
+      let i5 ← i3 - i4
+      let i6 ← i5 - host.accumulate.MIN_PUBLIC
+      let i7 ← i2 % i6
+      let i8 ← i7 + host.accumulate.MIN_PUBLIC
+      let k1 ← k - 1#u64
+      host.accumulate.check_id_loop d i8 k1
+    else host.accumulate.check_id_loop d i 0#u64
+  else ok i
+partial_fixpoint
+
+/-- [jam_accumulate::host::accumulate::check_id]:
+    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 571:0-583:1
+    Visibility: public -/
+@[reducible]
+def host.accumulate.check_id
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (fuel : Std.U64) (i : Std.U64) :
+  Result Std.U64
+  := do
+  host.accumulate.check_id_loop d i fuel
+
+/-- [jam_accumulate::psi_a::init_implications]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 68:0-86:1
+    Visibility: public -/
+def psi_a.init_implications
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (e : ctx.PartialState) (s : Std.U32) (slot : Std.U32)
+  (entropy : Array Std.U8 32#usize) (m : jam_collections.SortedSet Std.U32) :
+  Result ctx.Implications
+  := do
+  let i ← lift (UScalar.cast .U64 s)
+  let buf ← jam_codec.encode_nat i (alloc.vec.Vec.new Std.U8)
+  let s1 ← lift (Array.to_slice entropy)
+  let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf s1
+  let i1 ← lift (UScalar.cast .U64 slot)
+  let buf2 ← jam_codec.encode_nat i1 buf1
+  let s2 := alloc.vec.Vec.deref buf2
+  let h ← jam_shuffleHasherInst.hash256 s2
+  let s3 ← lift (Array.to_slice h)
+  let i2 ← jam_codec.decode_le s3 0#usize 4#usize
+  let i3 ← 4294967296#u64 - 65536#u64
+  let i4 ← i3 - 256#u64
+  let i5 ← i2 % i4
+  let i6 ← i5 + 65536#u64
+  let i7 ←
+    jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey e.accounts
+  let i8 ← lift (UScalar.cast .U64 i7)
+  let fuel ← i8 + 1#u64
+  let nf ← host.accumulate.check_id e.accounts fuel i6
+  let i9 ← lift (UScalar.cast .U32 nf)
+  ok
+    {
+      id := s,
+      state := e,
+      next_free := i9,
+      xfers := (alloc.vec.Vec.new jam_work.DeferredTransfer),
+      yield_ := none,
+      provisions := (alloc.vec.Vec.new ctx.Provision),
+      modified := m
+    }
+
+/-- [jam_accumulate::psi_a::clone_params]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 29:0-61:1
+    Visibility: public -/
+def psi_a.clone_params (p : jam_work.Params) : Result jam_work.Params := do
+  ok p
+
+/-- [jam_accumulate::psi_a::MAX_SERVICE_CODE]
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 26:0-26:42 -/
+@[global_simps, irreducible]
+def psi_a.MAX_SERVICE_CODE : Std.Usize := 4000000#usize
+
+/-- [jam_accumulate::host::general::fetch_value]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 281:0-302:1
+    Visibility: public -/
+def host.general.fetch_value
+  (params : jam_work.Params) (entropy : Slice Std.U8)
+  (inputs : Slice jam_work.AccumulateInput) (c : Std.U64) (a : Std.U64) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  if c = 0#u64
+  then
+    let out ← jam_work.Params.encode params (alloc.vec.Vec.new Std.U8)
+    ok (some out)
+  else
+    if c = 1#u64
+    then
+      let out ←
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+          Std.U8) entropy
+      ok (some out)
     else
-      let i1 ← lift (UScalar.cast .U32 w)
-      jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d i1
+      if c = 14#u64
+      then
+        let out ←
+          jam_codec.encode_var_seq
+            jam_work.AccumulateInput.Insts.Jam_codecEncode inputs
+            (alloc.vec.Vec.new Std.U8)
+        ok (some out)
+      else
+        if c = 15#u64
+        then
+          let i := Slice.len inputs
+          let i1 ← lift (UScalar.cast .U64 i)
+          if a < i1
+          then
+            let i2 ← lift (UScalar.cast .Usize a)
+            let ai ← Slice.index_usize inputs i2
+            let out ←
+              jam_work.AccumulateInput.Insts.Jam_codecEncode.encode ai
+                (alloc.vec.Vec.new Std.U8)
+            ok (some out)
+          else ok none
+        else ok none
+
+/-- [jam_accumulate::host::general::fetch_gas]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 254:0-274:1
+    Visibility: public -/
+def host.general.fetch_gas (c : Std.U64) : Result (Std.U64 × Std.U64) := do
+  match c with
+  | 0#uscalar => ok (390#u64, 0#u64)
+  | 1#uscalar => ok (103#u64, 0#u64)
+  | 2#uscalar => ok (80#u64, 96#u64)
+  | 3#uscalar => ok (85#u64, 96#u64)
+  | 4#uscalar => ok (85#u64, 96#u64)
+  | 5#uscalar => ok (171#u64, 0#u64)
+  | 6#uscalar => ok (171#u64, 0#u64)
+  | 7#uscalar => ok (85#u64, 96#u64)
+  | 8#uscalar => ok (84#u64, 0#u64)
+  | 9#uscalar => ok (88#u64, 0#u64)
+  | 10#uscalar => ok (111#u64, 0#u64)
+  | 11#uscalar => ok (317#u64, 0#u64)
+  | 12#uscalar => ok (250#u64, 0#u64)
+  | 13#uscalar => ok (95#u64, 96#u64)
+  | 14#uscalar => ok (287#u64, 400#u64)
+  | 15#uscalar => ok (355#u64, 344#u64)
+  | _ => ok (80#u64, 0#u64)
 
 /-- [jam_accumulate::host::general::PAGE]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 39:0-39:23 -/
@@ -282,64 +953,6 @@ def host.general.charge
                else let i ← gas - g1
                     ok (some i)
 
-/-- [jam_accumulate::host::general::host_info]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 440:0-460:1
-    Visibility: public -/
-def host.general.host_info
-  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (m : M) (this : jam_account.ServiceAccount)
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
-  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
-    M)
-  := do
-  let o ← host.general.charge gas (some 703#u64)
-  match o with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m)
-  | some left =>
-    let o1 ← Array.index_usize regs 8#usize
-    let f0 ← Array.index_usize regs 9#usize
-    let z ← Array.index_usize regs 10#usize
-    let i ← Array.index_usize regs 7#usize
-    let o2 ← host.general.named_account this d i
-    match o2 with
-    | none =>
-      host.general.write_value jam_pvmmemMemInst left regs m none o1 f0 z
-    | some a =>
-      let v ← host.general.info_value a
-      let s := alloc.vec.Vec.deref v
-      host.general.write_value jam_pvmmemMemInst left regs m (some s) o1 f0 z
-
-/-- [jam_accumulate::host::general::range_readable]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 116:0-118:1
-    Visibility: public -/
-def host.general.range_readable
-  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (a : Std.U64)
-  (n : Std.U64) :
-  Result Bool
-  := do
-  host.general.range_ok jam_pvmmemMemInst m a n false
-
-/-- [jam_accumulate::host::general::read_mem]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 130:0-139:1
-    Visibility: public -/
-def host.general.read_mem
-  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (o : Std.U64)
-  (n : Std.U64) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let b ← host.general.range_readable jam_pvmmemMemInst m o n
-  if b
-  then
-    if n > 0#u64
-    then
-      let i ← lift (UScalar.cast .U32 o)
-      let i1 ← lift (UScalar.cast .Usize n)
-      let out ←
-        jam_pvm.mem.read_n jam_pvmmemMemInst m i i1 (alloc.vec.Vec.new Std.U8)
-      ok (some out)
-    else ok (some (alloc.vec.Vec.new Std.U8))
-  else ok none
-
 /-- [jam_accumulate::host::general::add_gas]:
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 63:0-74:1 -/
 def host.general.add_gas
@@ -375,235 +988,6 @@ def host.general.mem_gas
   else let i3 ← l * q
        let i4 ← i3 + lo
        ok (some i4)
-
-/-- [jam_accumulate::host::general::host_read]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 384:0-412:1
-    Visibility: public -/
-def host.general.host_read
-  {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
-  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (m : M) (this : jam_account.ServiceAccount)
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
-  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
-    M)
-  := do
-  let ko ← Array.index_usize regs 8#usize
-  let kz ← Array.index_usize regs 9#usize
-  let o ← host.general.mem_gas 1736#u64 kz
-  let o1 ← host.general.add_gas 2407#u64 o
-  let g ←
-    match o1 with
-    | none => ok none
-    | some g1 =>
-      do
-      let i ← Array.index_usize regs 12#usize
-      let o2 ← host.general.mem_gas 248#u64 i
-      host.general.add_gas g1 o2
-  let o2 ← host.general.charge gas g
-  match o2 with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m)
-  | some left =>
-    let o3 ← Array.index_usize regs 10#usize
-    let f0 ← Array.index_usize regs 11#usize
-    let z ← Array.index_usize regs 12#usize
-    let o4 ← host.general.read_mem jam_pvmmemMemInst m ko kz
-    match o4 with
-    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m)
-    | some k =>
-      let i ← Array.index_usize regs 7#usize
-      let o5 ← host.general.named_account this d i
-      match o5 with
-      | none =>
-        host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 z
-      | some a =>
-        let s := alloc.vec.Vec.deref k
-        let o6 ←
-          jam_account.ServiceAccount.storage_get jam_shuffleHasherInst a s
-        match o6 with
-        | none =>
-          host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 z
-        | some v =>
-          let s1 := alloc.vec.Vec.deref v
-          host.general.write_value jam_pvmmemMemInst left regs m (some s1) o3
-            f0 z
-
-/-- [jam_accumulate::host::general::host_lookup]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 363:20-366:21
-    Visibility: public -/
-@[rust_loop]
-def host.general.host_lookup_loop
-  (hv : alloc.vec.Vec Std.U8) (h : Array Std.U8 32#usize) (i : Std.Usize) :
-  Result (Array Std.U8 32#usize)
-  := do
-  if i < 32#usize
-  then
-    let i1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) hv i
-    let a ← Array.update h i i1
-    let i2 ← i + 1#usize
-    host.general.host_lookup_loop hv a i2
-  else ok h
-partial_fixpoint
-
-/-- [jam_accumulate::host::general::host_lookup]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 347:0-378:1
-    Visibility: public -/
-def host.general.host_lookup
-  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (m : M) (this : jam_account.ServiceAccount)
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
-  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
-    M)
-  := do
-  let i ← Array.index_usize regs 11#usize
-  let o ← host.general.mem_gas 248#u64 i
-  let o1 ← host.general.add_gas 600#u64 o
-  let o2 ← host.general.charge gas o1
-  match o2 with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m)
-  | some left =>
-    let o3 ← Array.index_usize regs 9#usize
-    let f0 ← Array.index_usize regs 10#usize
-    let i1 ← Array.index_usize regs 8#usize
-    let o4 ← host.general.read_mem jam_pvmmemMemInst m i1 32#u64
-    match o4 with
-    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m)
-    | some hv =>
-      let h := Array.repeat 32#usize 0#u8
-      let h1 ← host.general.host_lookup_loop hv h 0#usize
-      let i2 ← Array.index_usize regs 7#usize
-      let o5 ← host.general.named_account this d i2
-      match o5 with
-      | none =>
-        host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 i
-      | some a =>
-        let o6 ←
-          jam_collections.SortedMap.get jam_collections.ArrayU832.Insts.Jam_collectionsKey
-            a.preimages h1
-        match o6 with
-        | none =>
-          host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 i
-        | some p =>
-          let s := alloc.vec.Vec.deref p
-          host.general.write_value jam_pvmmemMemInst left regs m (some s) o3 f0
-            i
-
-/-- [jam_accumulate::handler::general_on_self]:
-    Source: 'crates/jam-accumulate/src/handler.rs', lines 39:0-52:1 -/
-def handler.general_on_self
-  {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
-  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (which : Std.U64) (gas : Std.U64)
-  (regs : Array Std.U64 13#usize) (m : M) (c : ctx.AccCtx) :
-  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
-    M)
-  := do
-  let o ←
-    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey
-      c.x.state.accounts c.x.id
-  match o with
-  | none => ok ((jam_pvm.psi_h.HostStatus.Panic, gas), regs, m)
-  | some a =>
-    if which = 3#u64
-    then
-      host.general.host_lookup jam_pvmmemMemInst gas regs m a
-        c.x.state.accounts
-    else
-      if which = 4#u64
-      then
-        host.general.host_read jam_shuffleHasherInst jam_pvmmemMemInst gas regs
-          m a c.x.state.accounts
-      else
-        host.general.host_info jam_pvmmemMemInst gas regs m a
-          c.x.state.accounts
-
-/-- [jam_accumulate::host::general::WHAT]
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 20:0-20:35
-    Visibility: public -/
-@[global_simps, irreducible]
-def host.general.WHAT : Result Std.U64 := core.num.U64.MAX - 1#u64
-
-/-- [jam_accumulate::handler::host_unknown]:
-    Source: 'crates/jam-accumulate/src/handler.rs', lines 55:0-62:1 -/
-def handler.host_unknown
-  (gas : Std.U64) (regs : Array Std.U64 13#usize) :
-  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize))
-  := do
-  let (_, index_mut_back) ← Array.index_mut_usize regs 7#usize
-  let i ← host.general.WHAT
-  if gas < 1000#u64
-  then
-    let regs1 := index_mut_back i
-    ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs1)
-  else
-    let i1 ← gas - 1000#u64
-    let regs1 := index_mut_back i
-    ok ((jam_pvm.psi_h.HostStatus.Cont, i1), regs1)
-
-/-- [jam_accumulate::host::general::fetch_value]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 281:0-302:1
-    Visibility: public -/
-def host.general.fetch_value
-  (params : jam_work.Params) (entropy : Slice Std.U8)
-  (inputs : Slice jam_work.AccumulateInput) (c : Std.U64) (a : Std.U64) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  if c = 0#u64
-  then
-    let out ← jam_work.Params.encode params (alloc.vec.Vec.new Std.U8)
-    ok (some out)
-  else
-    if c = 1#u64
-    then
-      let out ←
-        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-          Std.U8) entropy
-      ok (some out)
-    else
-      if c = 14#u64
-      then
-        let out ←
-          jam_codec.encode_var_seq
-            jam_work.AccumulateInput.Insts.Jam_codecEncode inputs
-            (alloc.vec.Vec.new Std.U8)
-        ok (some out)
-      else
-        if c = 15#u64
-        then
-          let i := Slice.len inputs
-          let i1 ← lift (UScalar.cast .U64 i)
-          if a < i1
-          then
-            let i2 ← lift (UScalar.cast .Usize a)
-            let ai ← Slice.index_usize inputs i2
-            let out ←
-              jam_work.AccumulateInput.Insts.Jam_codecEncode.encode ai
-                (alloc.vec.Vec.new Std.U8)
-            ok (some out)
-          else ok none
-        else ok none
-
-/-- [jam_accumulate::host::general::fetch_gas]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 254:0-274:1
-    Visibility: public -/
-def host.general.fetch_gas (c : Std.U64) : Result (Std.U64 × Std.U64) := do
-  match c with
-  | 0#uscalar => ok (390#u64, 0#u64)
-  | 1#uscalar => ok (103#u64, 0#u64)
-  | 2#uscalar => ok (80#u64, 96#u64)
-  | 3#uscalar => ok (85#u64, 96#u64)
-  | 4#uscalar => ok (85#u64, 96#u64)
-  | 5#uscalar => ok (171#u64, 0#u64)
-  | 6#uscalar => ok (171#u64, 0#u64)
-  | 7#uscalar => ok (85#u64, 96#u64)
-  | 8#uscalar => ok (84#u64, 0#u64)
-  | 9#uscalar => ok (88#u64, 0#u64)
-  | 10#uscalar => ok (111#u64, 0#u64)
-  | 11#uscalar => ok (317#u64, 0#u64)
-  | 12#uscalar => ok (250#u64, 0#u64)
-  | 13#uscalar => ok (95#u64, 96#u64)
-  | 14#uscalar => ok (287#u64, 400#u64)
-  | 15#uscalar => ok (355#u64, 344#u64)
-  | _ => ok (80#u64, 0#u64)
 
 /-- [jam_accumulate::host::general::host_fetch]:
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 307:0-328:1
@@ -781,6 +1165,37 @@ def host.general.host_gas
   | some g =>
     let regs1 ← Array.update regs 7#usize g
     ok ((jam_pvm.psi_h.HostStatus.Cont, g), regs1)
+
+/-- [jam_accumulate::host::general::range_readable]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 116:0-118:1
+    Visibility: public -/
+def host.general.range_readable
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (a : Std.U64)
+  (n : Std.U64) :
+  Result Bool
+  := do
+  host.general.range_ok jam_pvmmemMemInst m a n false
+
+/-- [jam_accumulate::host::general::read_mem]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 130:0-139:1
+    Visibility: public -/
+def host.general.read_mem
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (o : Std.U64)
+  (n : Std.U64) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let b ← host.general.range_readable jam_pvmmemMemInst m o n
+  if b
+  then
+    if n > 0#u64
+    then
+      let i ← lift (UScalar.cast .U32 o)
+      let i1 ← lift (UScalar.cast .Usize n)
+      let out ←
+        jam_pvm.mem.read_n jam_pvmmemMemInst m i i1 (alloc.vec.Vec.new Std.U8)
+      ok (some out)
+    else ok (some (alloc.vec.Vec.new Std.U8))
+  else ok none
 
 /-- [jam_accumulate::host::general::HUH]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 34:0-34:34
@@ -1855,65 +2270,6 @@ def host.accumulate.host_eject
         ok ({ c with x := i4 }, i3)
     let regs1 ← Array.update regs 7#usize i1
     ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, c1)
-
-/-- [jam_accumulate::host::accumulate::id_taken]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 586:0-591:1 -/
-def host.accumulate.id_taken
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (i : Std.U64) :
-  Result Bool
-  := do
-  let i1 ← lift (UScalar.cast .U64 core.num.U32.MAX)
-  if i > i1
-  then ok false
-  else
-    let i2 ← lift (UScalar.cast .U32 i)
-    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d i2
-
-/-- [jam_accumulate::host::accumulate::MIN_PUBLIC]
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 565:0-565:30 -/
-@[global_simps, irreducible]
-def host.accumulate.MIN_PUBLIC : Std.U64 := 65536#u64
-
-/-- [jam_accumulate::host::accumulate::check_id]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 574:4-581:5
-    Visibility: public -/
-@[rust_loop]
-def host.accumulate.check_id_loop
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (i : Std.U64) (k : Std.U64) :
-  Result Std.U64
-  := do
-  if k > 0#u64
-  then
-    let b ← host.accumulate.id_taken d i
-    if b
-    then
-      let i1 ←
-        lift (core.num.U64.saturating_sub i host.accumulate.MIN_PUBLIC)
-      let i2 ← i1 + 1#u64
-      let i3 ← 1#u64 <<< 32#i32
-      let i4 ← 1#u64 <<< 8#i32
-      let i5 ← i3 - i4
-      let i6 ← i5 - host.accumulate.MIN_PUBLIC
-      let i7 ← i2 % i6
-      let i8 ← i7 + host.accumulate.MIN_PUBLIC
-      let k1 ← k - 1#u64
-      host.accumulate.check_id_loop d i8 k1
-    else host.accumulate.check_id_loop d i 0#u64
-  else ok i
-partial_fixpoint
-
-/-- [jam_accumulate::host::accumulate::check_id]:
-    Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 571:0-583:1
-    Visibility: public -/
-@[reducible]
-def host.accumulate.check_id
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (fuel : Std.U64) (i : Std.U64) :
-  Result Std.U64
-  := do
-  host.accumulate.check_id_loop d i fuel
 
 /-- [jam_accumulate::host::accumulate::new_ids]:
     Source: 'crates/jam-accumulate/src/host/accumulate.rs', lines 702:0-711:1 -/
@@ -3169,6 +3525,246 @@ def host.accumulate.host_write
           ok ((jam_pvm.psi_h.HostStatus.Cont, left), regs1, m,
             { c with x := i2 })
 
+/-- [jam_accumulate::host::general::WHAT]
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 20:0-20:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def host.general.WHAT : Result Std.U64 := core.num.U64.MAX - 1#u64
+
+/-- [jam_accumulate::handler::host_unknown]:
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 55:0-62:1 -/
+def handler.host_unknown
+  (gas : Std.U64) (regs : Array Std.U64 13#usize) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize))
+  := do
+  let (_, index_mut_back) ← Array.index_mut_usize regs 7#usize
+  let i ← host.general.WHAT
+  if gas < 1000#u64
+  then
+    let regs1 := index_mut_back i
+    ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs1)
+  else
+    let i1 ← gas - 1000#u64
+    let regs1 := index_mut_back i
+    ok ((jam_pvm.psi_h.HostStatus.Cont, i1), regs1)
+
+/-- [jam_accumulate::host::general::info_value]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 418:0-435:1
+    Visibility: public -/
+def host.general.info_value
+  (a : jam_account.ServiceAccount) : Result (alloc.vec.Vec Std.U8) := do
+  let s ← lift (Array.to_slice a.code_hash)
+  let out ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) s
+  let i ← lift (UScalar.cast .U64 a.supervisor)
+  let out1 ← jam_codec.encode_fixed 4#usize i out
+  let i1 ← lift (UScalar.cast .U64 a.supervisor_created)
+  let out2 ← jam_codec.encode_fixed 4#usize i1 out1
+  let out3 ← jam_codec.encode_fixed 8#usize a.balance out2
+  let out4 ← jam_codec.encode_fixed 8#usize a.supervisor_balance out3
+  let i2 ← jam_account.ServiceAccount.min_balance a
+  let i3 ← lift (UScalar.cast .U64 i2)
+  let out5 ← jam_codec.encode_fixed 8#usize i3 out4
+  let out6 ← jam_codec.encode_fixed 8#usize a.min_acc_gas out5
+  let out7 ← jam_codec.encode_fixed 8#usize a.min_memo_gas out6
+  let out8 ← jam_codec.encode_fixed 8#usize a.octets out7
+  let i4 ← lift (UScalar.cast .U64 a.items)
+  let out9 ← jam_codec.encode_fixed 4#usize i4 out8
+  let out10 ← jam_codec.encode_fixed 8#usize a.gratis out9
+  let i5 ← lift (UScalar.cast .U64 a.created)
+  let out11 ← jam_codec.encode_fixed 4#usize i5 out10
+  let i6 ← lift (UScalar.cast .U64 a.last_acc)
+  let out12 ← jam_codec.encode_fixed 4#usize i6 out11
+  let i7 ← lift (UScalar.cast .U64 a.parent)
+  jam_codec.encode_fixed 4#usize i7 out12
+
+/-- [jam_accumulate::host::general::named_account]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 333:0-341:1
+    Visibility: public -/
+def host.general.named_account
+  (this : jam_account.ServiceAccount)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (w : Std.U64) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  if w = core.num.U64.MAX
+  then ok (some this)
+  else
+    let i ← lift (UScalar.cast .U64 core.num.U32.MAX)
+    if w > i
+    then ok none
+    else
+      let i1 ← lift (UScalar.cast .U32 w)
+      jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d i1
+
+/-- [jam_accumulate::host::general::host_info]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 440:0-460:1
+    Visibility: public -/
+def host.general.host_info
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (this : jam_account.ServiceAccount)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M)
+  := do
+  let o ← host.general.charge gas (some 703#u64)
+  match o with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m)
+  | some left =>
+    let o1 ← Array.index_usize regs 8#usize
+    let f0 ← Array.index_usize regs 9#usize
+    let z ← Array.index_usize regs 10#usize
+    let i ← Array.index_usize regs 7#usize
+    let o2 ← host.general.named_account this d i
+    match o2 with
+    | none =>
+      host.general.write_value jam_pvmmemMemInst left regs m none o1 f0 z
+    | some a =>
+      let v ← host.general.info_value a
+      let s := alloc.vec.Vec.deref v
+      host.general.write_value jam_pvmmemMemInst left regs m (some s) o1 f0 z
+
+/-- [jam_accumulate::host::general::host_read]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 384:0-412:1
+    Visibility: public -/
+def host.general.host_read
+  {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (this : jam_account.ServiceAccount)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M)
+  := do
+  let ko ← Array.index_usize regs 8#usize
+  let kz ← Array.index_usize regs 9#usize
+  let o ← host.general.mem_gas 1736#u64 kz
+  let o1 ← host.general.add_gas 2407#u64 o
+  let g ←
+    match o1 with
+    | none => ok none
+    | some g1 =>
+      do
+      let i ← Array.index_usize regs 12#usize
+      let o2 ← host.general.mem_gas 248#u64 i
+      host.general.add_gas g1 o2
+  let o2 ← host.general.charge gas g
+  match o2 with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m)
+  | some left =>
+    let o3 ← Array.index_usize regs 10#usize
+    let f0 ← Array.index_usize regs 11#usize
+    let z ← Array.index_usize regs 12#usize
+    let o4 ← host.general.read_mem jam_pvmmemMemInst m ko kz
+    match o4 with
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m)
+    | some k =>
+      let i ← Array.index_usize regs 7#usize
+      let o5 ← host.general.named_account this d i
+      match o5 with
+      | none =>
+        host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 z
+      | some a =>
+        let s := alloc.vec.Vec.deref k
+        let o6 ←
+          jam_account.ServiceAccount.storage_get jam_shuffleHasherInst a s
+        match o6 with
+        | none =>
+          host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 z
+        | some v =>
+          let s1 := alloc.vec.Vec.deref v
+          host.general.write_value jam_pvmmemMemInst left regs m (some s1) o3
+            f0 z
+
+/-- [jam_accumulate::host::general::host_lookup]: loop 0:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 363:20-366:21
+    Visibility: public -/
+@[rust_loop]
+def host.general.host_lookup_loop
+  (hv : alloc.vec.Vec Std.U8) (h : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  if i < 32#usize
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) hv i
+    let a ← Array.update h i i1
+    let i2 ← i + 1#usize
+    host.general.host_lookup_loop hv a i2
+  else ok h
+partial_fixpoint
+
+/-- [jam_accumulate::host::general::host_lookup]:
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 347:0-378:1
+    Visibility: public -/
+def host.general.host_lookup
+  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (this : jam_account.ServiceAccount)
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M)
+  := do
+  let i ← Array.index_usize regs 11#usize
+  let o ← host.general.mem_gas 248#u64 i
+  let o1 ← host.general.add_gas 600#u64 o
+  let o2 ← host.general.charge gas o1
+  match o2 with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Oog, 0#u64), regs, m)
+  | some left =>
+    let o3 ← Array.index_usize regs 9#usize
+    let f0 ← Array.index_usize regs 10#usize
+    let i1 ← Array.index_usize regs 8#usize
+    let o4 ← host.general.read_mem jam_pvmmemMemInst m i1 32#u64
+    match o4 with
+    | none => ok ((jam_pvm.psi_h.HostStatus.Panic, left), regs, m)
+    | some hv =>
+      let h := Array.repeat 32#usize 0#u8
+      let h1 ← host.general.host_lookup_loop hv h 0#usize
+      let i2 ← Array.index_usize regs 7#usize
+      let o5 ← host.general.named_account this d i2
+      match o5 with
+      | none =>
+        host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 i
+      | some a =>
+        let o6 ←
+          jam_collections.SortedMap.get jam_collections.ArrayU832.Insts.Jam_collectionsKey
+            a.preimages h1
+        match o6 with
+        | none =>
+          host.general.write_value jam_pvmmemMemInst left regs m none o3 f0 i
+        | some p =>
+          let s := alloc.vec.Vec.deref p
+          host.general.write_value jam_pvmmemMemInst left regs m (some s) o3 f0
+            i
+
+/-- [jam_accumulate::handler::general_on_self]:
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 39:0-52:1 -/
+def handler.general_on_self
+  {Hs : Type _} {M : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher Hs)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (which : Std.U64) (gas : Std.U64)
+  (regs : Array Std.U64 13#usize) (m : M) (c : ctx.AccCtx) :
+  Result ((jam_pvm.psi_h.HostStatus × Std.U64) × (Array Std.U64 13#usize) ×
+    M)
+  := do
+  let o ←
+    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey
+      c.x.state.accounts c.x.id
+  match o with
+  | none => ok ((jam_pvm.psi_h.HostStatus.Panic, gas), regs, m)
+  | some a =>
+    if which = 3#u64
+    then
+      host.general.host_lookup jam_pvmmemMemInst gas regs m a
+        c.x.state.accounts
+    else
+      if which = 4#u64
+      then
+        host.general.host_read jam_shuffleHasherInst jam_pvmmemMemInst gas regs
+          m a c.x.state.accounts
+      else
+        host.general.host_info jam_pvmmemMemInst gas regs m a
+          c.x.state.accounts
+
 /-- [jam_accumulate::handler::dispatch]:
     Source: 'crates/jam-accumulate/src/handler.rs', lines 65:0-107:1
     Visibility: public -/
@@ -3359,6 +3955,1087 @@ def handler.AccHandler.Insts.Jam_pvmPsi_hHost {Hs : Type _} {M : Type _}
     jam_pvmmemMemInst
 }
 
+/-- [jam_accumulate::psi_a::psi_a_run]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 220:0-267:1
+    Visibility: public -/
+def psi_a.psi_a_run
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (st : ctx.PartialState) (slot : Std.U32)
+  (s : Std.U32) (g : Std.U64) (inputs : alloc.vec.Vec jam_work.AccumulateInput)
+  (m : jam_collections.SortedSet Std.U32) :
+  Result (outer.AccOut × I)
+  := do
+  let code ← psi_a.code_in st.accounts s
+  match code with
+  | none => let ao ← psi_a.unchanged st m
+            ok (ao, inv)
+  | some c =>
+    let i := alloc.vec.Vec.len c
+    if i > psi_a.MAX_SERVICE_CODE
+    then let ao ← psi_a.unchanged st m
+         ok (ao, inv)
+    else
+      let i1 := alloc.vec.Vec.len inputs
+      let args ← psi_a.psi_a_args slot s i1
+      let x ←
+        psi_a.init_implications jam_shuffleHasherInst st s slot entropy m
+      let y ← ctx.Implications.Insts.CoreCloneClone.clone x
+      let s1 := alloc.vec.Vec.deref c
+      let b ← psi_a.copy_bytes s1
+      let p ← psi_a.clone_params params
+      let s2 := alloc.vec.Vec.deref b
+      let s3 := alloc.vec.Vec.deref args
+      let ((u, o), inv1, h) ←
+        invokeInvokeInst.invoke (handler.AccHandler.Insts.Jam_pvmPsi_hHost
+          jam_shuffleHasherInst jam_pvmmemMemInst) inv s2 5#usize g s3
+          {
+            env := { params := p, slot, entropy, inputs, code := c },
+            ctx := { x, y },
+            hasher := ()
+          }
+      match o with
+      | jam_pvm.psi_m.InvOutput.Ok out =>
+        let i2 := alloc.vec.Vec.len out
+        if i2 = 32#usize
+        then
+          let s4 := alloc.vec.Vec.deref out
+          let a ← psi_a.hash_of s4
+          let ao ← psi_a.out_of h.ctx.x (some a) u
+          ok (ao, inv1)
+        else let ao ← psi_a.out_of h.ctx.x h.ctx.x.yield_ u
+             ok (ao, inv1)
+      | jam_pvm.psi_m.InvOutput.Panic =>
+        let ao ← psi_a.out_of h.ctx.y h.ctx.y.yield_ u
+        ok (ao, inv1)
+      | jam_pvm.psi_m.InvOutput.Oog =>
+        let ao ← psi_a.out_of h.ctx.y h.ctx.y.yield_ u
+        ok (ao, inv1)
+
+/-- [jam_accumulate::psi_a::credited]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 141:0-146:1
+    Visibility: public -/
+def psi_a.credited
+  (a : jam_account.ServiceAccount) (to_bal : Std.U64) (to_sup : Std.U64) :
+  Result jam_account.ServiceAccount
+  := do
+  let a2 ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone a
+  let i ← a2.balance + to_bal
+  let i1 ← a2.supervisor_balance + to_sup
+  ok { a2 with balance := i, supervisor_balance := i1 }
+
+/-- [jam_accumulate::psi_a::credited_in]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 172:0-177:1
+    Visibility: public -/
+def psi_a.credited_in
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (s : Std.U32) (to_bal : Std.U64) (to_sup : Std.U64) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d s
+  match o with
+  | none => ok none
+  | some a => let sa ← psi_a.credited a to_bal to_sup
+              ok (some sa)
+
+/-- [jam_accumulate::psi_a::is_transfer]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 117:0-122:1
+    Visibility: public -/
+def psi_a.is_transfer (i : jam_work.AccumulateInput) : Result Bool := do
+  match i with
+  | jam_work.AccumulateInput.Operand _ => ok false
+  | jam_work.AccumulateInput.Transfer _ => ok true
+
+/-- [jam_accumulate::psi_a::sup_amount]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 103:0-114:1
+    Visibility: public -/
+def psi_a.sup_amount (i : jam_work.AccumulateInput) : Result Std.U64 := do
+  match i with
+  | jam_work.AccumulateInput.Operand _ => ok 0#u64
+  | jam_work.AccumulateInput.Transfer t =>
+    if t.dest_supervisor
+    then ok t.amount
+    else ok 0#u64
+
+/-- [jam_accumulate::psi_a::bal_amount]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 89:0-100:1
+    Visibility: public -/
+def psi_a.bal_amount (i : jam_work.AccumulateInput) : Result Std.U64 := do
+  match i with
+  | jam_work.AccumulateInput.Operand _ => ok 0#u64
+  | jam_work.AccumulateInput.Transfer t =>
+    if t.dest_supervisor
+    then ok 0#u64
+    else ok t.amount
+
+/-- [jam_accumulate::psi_a::transfer_sums]: loop 0:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 131:4-136:5
+    Visibility: public -/
+@[rust_loop]
+def psi_a.transfer_sums_loop
+  (inputs : Slice jam_work.AccumulateInput) (to_bal : Std.U64)
+  (to_sup : Std.U64) (any : Bool) (k : Std.Usize) :
+  Result (Std.U64 × Std.U64 × Bool)
+  := do
+  let i := Slice.len inputs
+  if k < i
+  then
+    let ai ← Slice.index_usize inputs k
+    let i1 ← psi_a.bal_amount ai
+    let to_bal1 ← to_bal + i1
+    let i2 ← psi_a.sup_amount ai
+    let to_sup1 ← to_sup + i2
+    let any1 ← if any
+                 then ok true
+                 else psi_a.is_transfer ai
+    let k1 ← k + 1#usize
+    psi_a.transfer_sums_loop inputs to_bal1 to_sup1 any1 k1
+  else ok (to_bal, to_sup, any)
+partial_fixpoint
+
+/-- [jam_accumulate::psi_a::transfer_sums]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 126:0-138:1
+    Visibility: public -/
+@[reducible]
+def psi_a.transfer_sums
+  (inputs : Slice jam_work.AccumulateInput) :
+  Result (Std.U64 × Std.U64 × Bool)
+  := do
+  psi_a.transfer_sums_loop inputs 0#u64 0#u64 false 0#usize
+
+/-- [jam_accumulate::psi_a::psi_a]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 275:0-302:1
+    Visibility: public -/
+def psi_a.psi_a
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (e : ctx.PartialState) (slot : Std.U32)
+  (s : Std.U32) (g : Std.U64) (inputs : alloc.vec.Vec jam_work.AccumulateInput)
+  :
+  Result (outer.AccOut × I)
+  := do
+  let b ←
+    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey e.accounts
+      s
+  if b
+  then
+    let s1 := alloc.vec.Vec.deref inputs
+    let (to_bal, to_sup, any) ← psi_a.transfer_sums s1
+    let a2 ← psi_a.credited_in e.accounts s to_bal to_sup
+    match a2 with
+    | none =>
+      let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
+      let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+      let ao ← psi_a.unchanged ps ss
+      ok (ao, inv)
+    | some a21 =>
+      let st ← ctx.PartialState.Insts.CoreCloneClone.clone e
+      let sm ←
+        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey
+          st.accounts s a21
+      let m ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+      let m1 ←
+        if any
+        then jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey m s
+        else ok m
+      psi_a.psi_a_run invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst
+        inv params entropy { st with accounts := sm } slot s g inputs m1
+  else
+    let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
+    let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+    let ao ← psi_a.unchanged ps ss
+    ok (ao, inv)
+
+/-- [jam_accumulate::psi_a::acc_one]:
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 401:0-415:1
+    Visibility: public -/
+def psi_a.acc_one
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64) (s : Std.U32) :
+  Result (outer.AccOut × I)
+  := do
+  let inputs ← psi_a.acc_inputs t r s
+  let g ← psi_a.acc_gas t r f s
+  psi_a.psi_a invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst inv
+    params entropy e slot s g inputs
+
+/-- [jam_accumulate::delta::run_needed]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 100:4-104:5
+    Visibility: public -/
+@[rust_loop]
+def delta.run_needed_loop
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64) (ns : Slice Std.U32)
+  (v : alloc.vec.Vec delta.Outcome) (i : Std.Usize) :
+  Result ((alloc.vec.Vec delta.Outcome) × I)
+  := do
+  let i1 := Slice.len ns
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ns i
+    let (out, inv1) ←
+      psi_a.acc_one invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst
+        inv params entropy slot e t r f i2
+    let v1 ← alloc.vec.Vec.push v ({ service := i2, out } : delta.Outcome)
+    let i3 ← i + 1#usize
+    delta.run_needed_loop invokeInvokeInst jam_pvmmemMemInst
+      jam_shuffleHasherInst inv1 params entropy slot e t r f ns v1 i3
+  else ok (v, inv)
+partial_fixpoint
+
+/-- [jam_accumulate::delta::run_needed]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 87:0-106:1
+    Visibility: public -/
+@[reducible]
+def delta.run_needed
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
+  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64) (ns : Slice Std.U32) :
+  Result ((alloc.vec.Vec delta.Outcome) × I)
+  := do
+  delta.run_needed_loop invokeInvokeInst jam_pvmmemMemInst
+    jam_shuffleHasherInst inv params entropy slot e t r f ns (alloc.vec.Vec.new
+    delta.Outcome) 0#usize
+
+/-- [jam_accumulate::delta::find_out]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 111:4-118:1
+    Visibility: public -/
+@[rust_loop]
+def delta.find_out_loop
+  (v : Slice delta.Outcome) (s : Std.U32) (i : Std.Usize) :
+  Result (Option outer.AccOut)
+  := do
+  let i1 := Slice.len v
+  if i < i1
+  then
+    let o ← Slice.index_usize v i
+    if o.service = s
+    then ok (some o.out)
+    else let i2 ← i + 1#usize
+         delta.find_out_loop v s i2
+  else ok none
+partial_fixpoint
+
+/-- [jam_accumulate::delta::find_out]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 109:0-118:1
+    Visibility: public -/
+@[reducible]
+def delta.find_out
+  (v : Slice delta.Outcome) (s : Std.U32) : Result (Option outer.AccOut) := do
+  delta.find_out_loop v s 0#usize
+
+/-- [jam_accumulate::delta::clone_out]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 121:0-130:1
+    Visibility: public -/
+def delta.clone_out (o : outer.AccOut) : Result outer.AccOut := do
+  let ps ← ctx.PartialState.Insts.CoreCloneClone.clone o.state
+  let ss ←
+    jam_collections.SortedSet.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey o.modified
+  let v ←
+    alloc.vec.CloneVec.clone jam_work.DeferredTransfer.Insts.CoreCloneClone
+      o.xfers
+  let v1 ←
+    alloc.vec.CloneVec.clone ctx.Provision.Insts.CoreCloneClone o.provisions
+  ok { o with state := ps, modified := ss, xfers := v, provisions := v1 }
+
+/-- [jam_accumulate::delta::discard_out]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 134:0-143:1
+    Visibility: public -/
+def delta.discard_out
+  (e : ctx.PartialState) (o : outer.AccOut) : Result outer.AccOut := do
+  let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
+  let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+  let v ←
+    alloc.vec.CloneVec.clone ctx.Provision.Insts.CoreCloneClone o.provisions
+  ok
+    {
+      o
+        with
+        state := ps,
+        modified := ss,
+        xfers := (alloc.vec.Vec.new jam_work.DeferredTransfer),
+        yield_ := none,
+        provisions := v
+    }
+
+/-- [jam_accumulate::outer::discarded]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 121:0-123:1
+    Visibility: public -/
+def outer.discarded
+  (s : Std.U32) (u : Std.U32) (os : outer.AccOut) (ou : outer.AccOut) :
+  Result Bool
+  := do
+  let b ←
+    jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey os.modified
+      s
+  if b
+  then
+    if u != s
+    then
+      jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey
+        ou.modified s
+    else ok false
+  else ok false
+
+/-- [jam_accumulate::delta::discards]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 147:0-153:1
+    Visibility: public -/
+def delta.discards
+  (e : ctx.PartialState) (raw : Slice delta.Outcome) (s : Std.U32)
+  (os : outer.AccOut) :
+  Result Bool
+  := do
+  let u ← jam_account.effective_supervisor e.accounts s
+  let o ← delta.find_out raw u
+  match o with
+  | none => ok false
+  | some ou => outer.discarded s u os ou
+
+/-- [jam_accumulate::delta::n_out]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 156:0-162:1
+    Visibility: public -/
+def delta.n_out
+  (e : ctx.PartialState) (raw : Slice delta.Outcome) (i : Std.Usize) :
+  Result outer.AccOut
+  := do
+  let o ← Slice.index_usize raw i
+  let b ← delta.discards e raw o.service o.out
+  if b
+  then delta.discard_out e o.out
+  else delta.clone_out o.out
+
+/-- [jam_accumulate::delta::acc_outcomes]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 168:4-172:5
+    Visibility: public -/
+@[rust_loop]
+def delta.acc_outcomes_loop
+  (e : ctx.PartialState) (raw : Slice delta.Outcome)
+  (v : alloc.vec.Vec delta.Outcome) (i : Std.Usize) :
+  Result (alloc.vec.Vec delta.Outcome)
+  := do
+  let i1 := Slice.len raw
+  if i < i1
+  then
+    let out ← delta.n_out e raw i
+    let o ← Slice.index_usize raw i
+    let v1 ← alloc.vec.Vec.push v { o with out }
+    let i2 ← i + 1#usize
+    delta.acc_outcomes_loop e raw v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::delta::acc_outcomes]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 165:0-174:1
+    Visibility: public -/
+@[reducible]
+def delta.acc_outcomes
+  (e : ctx.PartialState) (raw : Slice delta.Outcome) :
+  Result (alloc.vec.Vec delta.Outcome)
+  := do
+  delta.acc_outcomes_loop e raw (alloc.vec.Vec.new delta.Outcome) 0#usize
+
+/-- [jam_accumulate::delta::acc_ref]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 178:0-180:1
+    Visibility: public -/
+def delta.acc_ref
+  (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (Option outer.AccOut)
+  := do
+  delta.find_out accs s
+
+/-- [jam_accumulate::delta::gas_of]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 183:0-188:1
+    Visibility: public -/
+def delta.gas_of
+  (accs : Slice delta.Outcome) (s : Std.U32) : Result Std.U64 := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => ok 0#u64
+  | some o1 => ok o1.gas_used
+
+/-- [jam_accumulate::delta::gas_list]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 194:4-198:5
+    Visibility: public -/
+@[rust_loop]
+def delta.gas_list_loop
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32)
+  (v : alloc.vec.Vec (Std.U32 × Std.U64)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Std.U32 × Std.U64))
+  := do
+  let i1 := Slice.len ss
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ss i
+    let g ← delta.gas_of accs i2
+    let v1 ← alloc.vec.Vec.push v (i2, g)
+    let i3 ← i + 1#usize
+    delta.gas_list_loop accs ss v1 i3
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::delta::gas_list]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 191:0-200:1
+    Visibility: public -/
+@[reducible]
+def delta.gas_list
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32) :
+  Result (alloc.vec.Vec (Std.U32 × Std.U64))
+  := do
+  delta.gas_list_loop accs ss (alloc.vec.Vec.new (Std.U32 × Std.U64)) 0#usize
+
+/-- [jam_accumulate::delta::yield_of]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 203:0-208:1
+    Visibility: public -/
+def delta.yield_of
+  (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (Option (Array Std.U8 32#usize))
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => ok none
+  | some o1 => ok o1.yield_
+
+/-- [jam_accumulate::delta::yields]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 214:4-220:5
+    Visibility: public -/
+@[rust_loop]
+def delta.yields_loop
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32)
+  (v : alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize))) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize)))
+  := do
+  let i1 := Slice.len ss
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ss i
+    let o ← delta.yield_of accs i2
+    let v1 ←
+      match o with
+      | none => ok v
+      | some y => alloc.vec.Vec.push v (i2, y)
+    let i3 ← i + 1#usize
+    delta.yields_loop accs ss v1 i3
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::delta::yields]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 211:0-222:1
+    Visibility: public -/
+@[reducible]
+def delta.yields
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32) :
+  Result (alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize)))
+  := do
+  delta.yields_loop accs ss (alloc.vec.Vec.new (Std.U32 × (Array Std.U8
+    32#usize))) 0#usize
+
+/-- [jam_accumulate::delta::xfers_of]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 225:0-230:1
+    Visibility: public -/
+def delta.xfers_of
+  (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => ok (alloc.vec.Vec.new jam_work.DeferredTransfer)
+  | some o1 =>
+    alloc.vec.CloneVec.clone jam_work.DeferredTransfer.Insts.CoreCloneClone
+      o1.xfers
+
+/-- [jam_accumulate::delta::append_xfers]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 236:4-239:5
+    Visibility: public -/
+@[rust_loop]
+def delta.append_xfers_loop
+  (w : Slice jam_work.DeferredTransfer)
+  (v : alloc.vec.Vec jam_work.DeferredTransfer) (k : Std.Usize) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  let i := Slice.len w
+  if k < i
+  then
+    let dt ← Slice.index_usize w k
+    let dt1 ← jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt
+    let v1 ← alloc.vec.Vec.push v dt1
+    let k1 ← k + 1#usize
+    delta.append_xfers_loop w v1 k1
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::delta::append_xfers]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 233:0-241:1
+    Visibility: public -/
+@[reducible]
+def delta.append_xfers
+  (v : alloc.vec.Vec jam_work.DeferredTransfer)
+  (w : Slice jam_work.DeferredTransfer) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  delta.append_xfers_loop w v 0#usize
+
+/-- [jam_accumulate::delta::xfers_out]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 247:4-251:5
+    Visibility: public -/
+@[rust_loop]
+def delta.xfers_out_loop
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32)
+  (v : alloc.vec.Vec jam_work.DeferredTransfer) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  let i1 := Slice.len ss
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ss i
+    let w ← delta.xfers_of accs i2
+    let s := alloc.vec.Vec.deref w
+    let v1 ← delta.append_xfers v s
+    let i3 ← i + 1#usize
+    delta.xfers_out_loop accs ss v1 i3
+  else ok v
+partial_fixpoint
+
+/-- [jam_accumulate::delta::xfers_out]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 244:0-253:1
+    Visibility: public -/
+@[reducible]
+def delta.xfers_out
+  (accs : Slice delta.Outcome) (ss : Slice Std.U32) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  delta.xfers_out_loop accs ss (alloc.vec.Vec.new jam_work.DeferredTransfer)
+    0#usize
+
+/-- [jam_accumulate::delta::get_account]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 256:0-261:1
+    Visibility: public -/
+def delta.get_account
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (k : Std.U32) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d k
+  match o with
+  | none => ok none
+  | some a =>
+    let sa ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone a
+    ok (some sa)
+
+/-- [jam_accumulate::delta::account_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 264:0-269:1
+    Visibility: public -/
+def delta.account_in
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32)
+  (k : Std.U32) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => delta.get_account e.accounts k
+  | some o1 => delta.get_account o1.state.accounts k
+
+/-- [jam_accumulate::delta::modified_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 272:0-277:1
+    Visibility: public -/
+def delta.modified_in
+  (accs : Slice delta.Outcome) (s : Std.U32) (k : Std.U32) : Result Bool := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => ok false
+  | some o1 =>
+    jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey o1.modified
+      k
+
+/-- [jam_accumulate::delta::m_of]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 281:0-287:1
+    Visibility: public -/
+def delta.m_of
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (Option jam_account.ServiceAccount)
+  := do
+  let b ← delta.modified_in accs s s
+  if b
+  then delta.account_in e accs s s
+  else
+    let i ← jam_account.effective_supervisor e.accounts s
+    delta.account_in e accs i s
+
+/-- [jam_accumulate::delta::m_map]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 294:4-300:5
+    Visibility: public -/
+@[rust_loop]
+def delta.m_map_loop
+  (sm : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (v : alloc.vec.Vec (Array Std.U8 336#usize))
+  (v1 : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))) (i : Std.U32)
+  (v2 : alloc.vec.Vec Std.U32) (i1 : Std.U32) (i2 : Std.U32)
+  (sm1 : jam_collections.SortedMap Std.U32 Std.U64)
+  (accs : Slice delta.Outcome)
+  (ds : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
+  (m : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (k : Std.Usize) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let i3 := Slice.len ds
+  if k < i3
+  then
+    let e ← Slice.index_usize ds k
+    let o ←
+      delta.m_of
+        {
+          accounts := sm,
+          staging := v,
+          auth_queue := v1,
+          manager := i,
+          assigners := v2,
+          delegator := i1,
+          registrar := i2,
+          always_acc := sm1
+        } accs e.key
+    let m1 ←
+      match o with
+      | none => ok m
+      | some a =>
+        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey m e.key a
+    let k1 ← k + 1#usize
+    delta.m_map_loop sm v v1 i v2 i1 i2 sm1 accs ds m1 k1
+  else ok m
+partial_fixpoint
+
+/-- [jam_accumulate::delta::m_map]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 290:0-302:1
+    Visibility: public -/
+def delta.m_map
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let ds ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey e.accounts
+  let m ←
+    jam_collections.SortedMap.empty jam_account.ServiceAccount
+      jam_collections.U32.Insts.Jam_collectionsKey
+  delta.m_map_loop e.accounts e.staging e.auth_queue e.manager e.assigners
+    e.delegator e.registrar e.always_acc accs ds m 0#usize
+
+/-- [jam_accumulate::delta::accounts_of]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 305:0-310:1
+    Visibility: public -/
+def delta.accounts_of
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none =>
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone e.accounts
+  | some o1 =>
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone o1.state.accounts
+
+/-- [jam_accumulate::outer::collect_step]: loop 0:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 94:4-105:1
+    Visibility: public -/
+@[rust_loop]
+def outer.collect_step_loop
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (out : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (xs : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
+  (i : Std.Usize) :
+  Result (core.result.Result (jam_collections.SortedMap Std.U32
+    jam_account.ServiceAccount) accumulation.AccumulationError)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let e ← Slice.index_usize xs i
+    let b ←
+      jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d e.key
+    if b
+    then let i2 ← i + 1#usize
+         outer.collect_step_loop d n out xs i2
+    else
+      let b1 ←
+        jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey n e.key
+      if b1
+      then
+        ok (core.result.Result.Err
+          (accumulation.AccumulationError.NewServiceConflict e.key))
+      else
+        let sa ←
+          jam_account.ServiceAccount.Insts.CoreCloneClone.clone e.value
+        let out1 ←
+          jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey out
+            e.key sa
+        let i2 ← i + 1#usize
+        outer.collect_step_loop d n out1 xs i2
+  else ok (core.result.Result.Ok out)
+partial_fixpoint
+
+/-- [jam_accumulate::outer::collect_step]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 90:0-105:1
+    Visibility: public -/
+def outer.collect_step
+  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (acc : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result (core.result.Result (jam_collections.SortedMap Std.U32
+    jam_account.ServiceAccount) accumulation.AccumulationError)
+  := do
+  let out ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone n
+  let xs ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey acc
+  outer.collect_step_loop d n out xs 0#usize
+
+/-- [jam_accumulate::delta::new_accounts]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 316:4-325:1
+    Visibility: public -/
+@[rust_loop]
+def delta.new_accounts_loop
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (ss : Slice Std.U32)
+  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (i : Std.Usize) :
+  Result (core.result.Result (jam_collections.SortedMap Std.U32
+    jam_account.ServiceAccount) accumulation.AccumulationError)
+  := do
+  let i1 := Slice.len ss
+  if i < i1
+  then
+    let i2 ← Slice.index_usize ss i
+    let a ← delta.accounts_of e accs i2
+    let r ← outer.collect_step e.accounts n a
+    match r with
+    | core.result.Result.Ok n2 =>
+      let i3 ← i + 1#usize
+      delta.new_accounts_loop e accs ss n2 i3
+    | core.result.Result.Err _ => ok r
+  else ok (core.result.Result.Ok n)
+partial_fixpoint
+
+/-- [jam_accumulate::delta::new_accounts]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 313:0-325:1
+    Visibility: public -/
+def delta.new_accounts
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (ss : Slice Std.U32) :
+  Result (core.result.Result (jam_collections.SortedMap Std.U32
+    jam_account.ServiceAccount) accumulation.AccumulationError)
+  := do
+  let n ←
+    jam_collections.SortedMap.empty jam_account.ServiceAccount
+      jam_collections.U32.Insts.Jam_collectionsKey
+  delta.new_accounts_loop e accs ss n 0#usize
+
+/-- [jam_accumulate::delta::merge_new]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 332:4-335:5
+    Visibility: public -/
+@[rust_loop]
+def delta.merge_new_loop
+  (m : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (ns : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
+  (k : Std.Usize) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let i := Slice.len ns
+  if k < i
+  then
+    let e ← Slice.index_usize ns k
+    let sa ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone e.value
+    let m1 ←
+      jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey m e.key sa
+    let k1 ← k + 1#usize
+    delta.merge_new_loop m1 ns k1
+  else ok m
+partial_fixpoint
+
+/-- [jam_accumulate::delta::merge_new]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 328:0-337:1
+    Visibility: public -/
+def delta.merge_new
+  (m : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  := do
+  let ns ← jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey n
+  delta.merge_new_loop m ns 0#usize
+
+/-- [jam_accumulate::delta::assigner_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 340:0-345:1
+    Visibility: public -/
+def delta.assigner_in
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32)
+  (c : Std.Usize) :
+  Result Std.U32
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none =>
+    let s1 := alloc.vec.Vec.deref e.assigners
+    let i ← lift (UScalar.cast .U64 c)
+    host.accumulate.get_or_zero s1 i
+  | some o1 =>
+    let s1 := alloc.vec.Vec.deref o1.state.assigners
+    let i ← lift (UScalar.cast .U64 c)
+    host.accumulate.get_or_zero s1 i
+
+/-- [jam_accumulate::delta::queue_at]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 348:0-354:1
+    Visibility: public -/
+def delta.queue_at
+  (q : Slice (alloc.vec.Vec (Array Std.U8 32#usize))) (c : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let i := Slice.len q
+  if c < i
+  then
+    let v ← Slice.index_usize q c
+    alloc.vec.CloneVec.clone (core.clone.CloneArray 32#usize
+      core.clone.CloneU8) v
+  else ok (alloc.vec.Vec.new (Array Std.U8 32#usize))
+
+/-- [jam_accumulate::delta::queue_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 357:0-362:1
+    Visibility: public -/
+def delta.queue_in
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32)
+  (c : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => let s1 := alloc.vec.Vec.deref e.auth_queue
+            delta.queue_at s1 c
+  | some o1 =>
+    let s1 := alloc.vec.Vec.deref o1.state.auth_queue
+    delta.queue_at s1 c
+
+/-- [jam_accumulate::delta::staging_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 365:0-370:1
+    Visibility: public -/
+def delta.staging_in
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (alloc.vec.Vec (Array Std.U8 336#usize))
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none =>
+    alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize
+      core.clone.CloneU8) e.staging
+  | some o1 =>
+    alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize
+      core.clone.CloneU8) o1.state.staging
+
+/-- [jam_accumulate::delta::privileges_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 373:0-378:1
+    Visibility: public -/
+def delta.privileges_in
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (Std.U32 × Std.U32 × Std.U32)
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none => ok (e.manager, e.delegator, e.registrar)
+  | some o1 => ok (o1.state.manager, o1.state.delegator, o1.state.registrar)
+
+/-- [jam_accumulate::delta::always_in]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 381:0-386:1
+    Visibility: public -/
+def delta.always_in
+  (e : ctx.PartialState) (accs : Slice delta.Outcome) (s : Std.U32) :
+  Result (jam_collections.SortedMap Std.U32 Std.U64)
+  := do
+  let o ← delta.acc_ref accs s
+  match o with
+  | none =>
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey core.clone.CloneU64 e.always_acc
+  | some o1 =>
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey core.clone.CloneU64 o1.state.always_acc
+
+/-- [jam_accumulate::outer::pick]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 110:0-116:1
+    Visibility: public -/
+def outer.pick (o : Std.U32) (a : Std.U32) (b : Std.U32) : Result Std.U32 := do
+  if a = o
+  then ok b
+  else ok a
+
+/-- [jam_accumulate::delta::privileged_state]: loop 0:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 393:4-399:5
+    Visibility: public -/
+@[rust_loop]
+def delta.privileged_state_loop0
+  (e : ctx.PartialState) (accs : Slice delta.Outcome)
+  (assigners : alloc.vec.Vec Std.U32) (c : Std.Usize) :
+  Result ((jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) ×
+    (alloc.vec.Vec (Array Std.U8 336#usize)) × (alloc.vec.Vec (alloc.vec.Vec
+    (Array Std.U8 32#usize))) × Std.U32 × (alloc.vec.Vec Std.U32) × Std.U32
+    × Std.U32 × (jam_collections.SortedMap Std.U32 Std.U64) × (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i := alloc.vec.Vec.len e.assigners
+  if c < i
+  then
+    let o ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        e.assigners c
+    let a1 ← delta.assigner_in e accs e.manager c
+    let a2 ← delta.assigner_in e accs o c
+    let i1 ← outer.pick o a1 a2
+    let assigners1 ← alloc.vec.Vec.push assigners i1
+    let c1 ← c + 1#usize
+    delta.privileged_state_loop0 e accs assigners1 c1
+  else
+    ok (e.accounts, e.staging, e.auth_queue, e.manager, e.assigners,
+      e.delegator, e.registrar, e.always_acc, assigners)
+partial_fixpoint
+
+/-- [jam_accumulate::delta::privileged_state]: loop 1:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 402:4-406:5
+    Visibility: public -/
+@[rust_loop]
+def delta.privileged_state_loop1
+  (sm : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (v : alloc.vec.Vec (Array Std.U8 336#usize))
+  (v1 : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))) (i : Std.U32)
+  (v2 : alloc.vec.Vec Std.U32) (i1 : Std.U32) (i2 : Std.U32)
+  (sm1 : jam_collections.SortedMap Std.U32 Std.U64)
+  (accs : Slice delta.Outcome)
+  (auth_queue : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (c2 : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize)))
+  := do
+  let i3 := alloc.vec.Vec.len v1
+  if c2 < i3
+  then
+    let s := alloc.vec.Vec.deref v2
+    let i4 ← lift (UScalar.cast .U64 c2)
+    let o ← host.accumulate.get_or_zero s i4
+    let v3 ←
+      delta.queue_in
+        {
+          accounts := sm,
+          staging := v,
+          auth_queue := v1,
+          manager := i,
+          assigners := v2,
+          delegator := i1,
+          registrar := i2,
+          always_acc := sm1
+        } accs o c2
+    let auth_queue1 ← alloc.vec.Vec.push auth_queue v3
+    let c21 ← c2 + 1#usize
+    delta.privileged_state_loop1 sm v v1 i v2 i1 i2 sm1 accs auth_queue1 c21
+  else ok auth_queue
+partial_fixpoint
+
+/-- [jam_accumulate::delta::privileged_state]:
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 390:0-420:1
+    Visibility: public -/
+def delta.privileged_state
+  (e : ctx.PartialState) (accs : Slice delta.Outcome)
+  (accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
+  Result ctx.PartialState
+  := do
+  let (sm, v, v1, i, v2, i1, i2, sm1, assigners) ←
+    delta.privileged_state_loop0 e accs (alloc.vec.Vec.new Std.U32) 0#usize
+  let auth_queue ←
+    delta.privileged_state_loop1 sm v v1 i v2 i1 i2 sm1 accs (alloc.vec.Vec.new
+      (alloc.vec.Vec (Array Std.U8 32#usize))) 0#usize
+  let (m_star, v_star, r_star) ←
+    delta.privileges_in
+      {
+        accounts := sm,
+        staging := v,
+        auth_queue := v1,
+        manager := i,
+        assigners := v2,
+        delegator := i1,
+        registrar := i2,
+        always_acc := sm1
+      } accs i
+  let (_, v_v, _) ←
+    delta.privileges_in
+      {
+        accounts := sm,
+        staging := v,
+        auth_queue := v1,
+        manager := i,
+        assigners := v2,
+        delegator := i1,
+        registrar := i2,
+        always_acc := sm1
+      } accs i1
+  let (_, _, r_r) ←
+    delta.privileges_in
+      {
+        accounts := sm,
+        staging := v,
+        auth_queue := v1,
+        manager := i,
+        assigners := v2,
+        delegator := i1,
+        registrar := i2,
+        always_acc := sm1
+      } accs i2
+  let v3 ←
+    delta.staging_in
+      {
+        accounts := sm,
+        staging := v,
+        auth_queue := v1,
+        manager := i,
+        assigners := v2,
+        delegator := i1,
+        registrar := i2,
+        always_acc := sm1
+      } accs i1
+  let i3 ← outer.pick i1 v_star v_v
+  let i4 ← outer.pick i2 r_star r_r
+  let sm2 ←
+    delta.always_in
+      {
+        accounts := sm,
+        staging := v,
+        auth_queue := v1,
+        manager := i,
+        assigners := v2,
+        delegator := i1,
+        registrar := i2,
+        always_acc := sm1
+      } accs i
+  ok
+    {
+      accounts,
+      staging := v3,
+      auth_queue,
+      manager := m_star,
+      assigners,
+      delegator := i3,
+      registrar := i4,
+      always_acc := sm2
+    }
+
 /-- [jam_accumulate::host::general::OOB]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 22:0-22:34
     Visibility: public -/
@@ -3541,91 +5218,6 @@ def outer.partition_xfers
     jam_work.DeferredTransfer) (alloc.vec.Vec.new jam_work.DeferredTransfer)
     (alloc.vec.Vec.new Std.U32) 0#usize
 
-/-- [jam_accumulate::outer::collect_step]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 94:4-105:1
-    Visibility: public -/
-@[rust_loop]
-def outer.collect_step_loop
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (out : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (xs : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount))
-  (i : Std.Usize) :
-  Result (core.result.Result (jam_collections.SortedMap Std.U32
-    jam_account.ServiceAccount) accumulation.AccumulationError)
-  := do
-  let i1 := Slice.len xs
-  if i < i1
-  then
-    let e ← Slice.index_usize xs i
-    let b ←
-      jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey d e.key
-    if b
-    then let i2 ← i + 1#usize
-         outer.collect_step_loop d n out xs i2
-    else
-      let b1 ←
-        jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey n e.key
-      if b1
-      then
-        ok (core.result.Result.Err
-          (accumulation.AccumulationError.NewServiceConflict e.key))
-      else
-        let sa ←
-          jam_account.ServiceAccount.Insts.CoreCloneClone.clone e.value
-        let out1 ←
-          jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey out
-            e.key sa
-        let i2 ← i + 1#usize
-        outer.collect_step_loop d n out1 xs i2
-  else ok (core.result.Result.Ok out)
-partial_fixpoint
-
-/-- [jam_accumulate::outer::collect_step]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 90:0-105:1
-    Visibility: public -/
-def outer.collect_step
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (n : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (acc : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount) :
-  Result (core.result.Result (jam_collections.SortedMap Std.U32
-    jam_account.ServiceAccount) accumulation.AccumulationError)
-  := do
-  let out ←
-    jam_collections.SortedMap.Insts.CoreCloneClone.clone
-      jam_collections.U32.Insts.Jam_collectionsKey
-      jam_account.ServiceAccount.Insts.CoreCloneClone n
-  let xs ←
-    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey acc
-  outer.collect_step_loop d n out xs 0#usize
-
-/-- [jam_accumulate::outer::pick]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 110:0-116:1
-    Visibility: public -/
-def outer.pick (o : Std.U32) (a : Std.U32) (b : Std.U32) : Result Std.U32 := do
-  if a = o
-  then ok b
-  else ok a
-
-/-- [jam_accumulate::outer::discarded]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 121:0-123:1
-    Visibility: public -/
-def outer.discarded
-  (s : Std.U32) (u : Std.U32) (os : outer.AccOut) (ou : outer.AccOut) :
-  Result Bool
-  := do
-  let b ←
-    jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey os.modified
-      s
-  if b
-  then
-    if u != s
-    then
-      jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey
-        ou.modified s
-    else ok false
-  else ok false
-
 /-- [jam_accumulate::outer::provided]:
     Source: 'crates/jam-accumulate/src/outer.rs', lines 128:0-146:1
     Visibility: public -/
@@ -3718,616 +5310,6 @@ def outer.integrate_provisions
       jam_collections.U32.Insts.Jam_collectionsKey
       jam_account.ServiceAccount.Insts.CoreCloneClone d
   outer.integrate_provisions_loop jam_shuffleHasherInst slot p out 0#usize
-
-/-- [jam_accumulate::psi_a::MAX_SERVICE_CODE]
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 26:0-26:42 -/
-@[global_simps, irreducible]
-def psi_a.MAX_SERVICE_CODE : Std.Usize := 4000000#usize
-
-/-- [jam_accumulate::psi_a::clone_params]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 29:0-61:1
-    Visibility: public -/
-def psi_a.clone_params (p : jam_work.Params) : Result jam_work.Params := do
-  ok p
-
-/-- [jam_accumulate::psi_a::init_implications]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 68:0-86:1
-    Visibility: public -/
-def psi_a.init_implications
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
-  (e : ctx.PartialState) (s : Std.U32) (slot : Std.U32)
-  (entropy : Array Std.U8 32#usize) (m : jam_collections.SortedSet Std.U32) :
-  Result ctx.Implications
-  := do
-  let i ← lift (UScalar.cast .U64 s)
-  let buf ← jam_codec.encode_nat i (alloc.vec.Vec.new Std.U8)
-  let s1 ← lift (Array.to_slice entropy)
-  let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf s1
-  let i1 ← lift (UScalar.cast .U64 slot)
-  let buf2 ← jam_codec.encode_nat i1 buf1
-  let s2 := alloc.vec.Vec.deref buf2
-  let h ← jam_shuffleHasherInst.hash256 s2
-  let s3 ← lift (Array.to_slice h)
-  let i2 ← jam_codec.decode_le s3 0#usize 4#usize
-  let i3 ← 4294967296#u64 - 65536#u64
-  let i4 ← i3 - 256#u64
-  let i5 ← i2 % i4
-  let i6 ← i5 + 65536#u64
-  let i7 ←
-    jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey e.accounts
-  let i8 ← lift (UScalar.cast .U64 i7)
-  let fuel ← i8 + 1#u64
-  let nf ← host.accumulate.check_id e.accounts fuel i6
-  let i9 ← lift (UScalar.cast .U32 nf)
-  ok
-    {
-      id := s,
-      state := e,
-      next_free := i9,
-      xfers := (alloc.vec.Vec.new jam_work.DeferredTransfer),
-      yield_ := none,
-      provisions := (alloc.vec.Vec.new ctx.Provision),
-      modified := m
-    }
-
-/-- [jam_accumulate::psi_a::bal_amount]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 89:0-100:1
-    Visibility: public -/
-def psi_a.bal_amount (i : jam_work.AccumulateInput) : Result Std.U64 := do
-  match i with
-  | jam_work.AccumulateInput.Operand _ => ok 0#u64
-  | jam_work.AccumulateInput.Transfer t =>
-    if t.dest_supervisor
-    then ok 0#u64
-    else ok t.amount
-
-/-- [jam_accumulate::psi_a::sup_amount]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 103:0-114:1
-    Visibility: public -/
-def psi_a.sup_amount (i : jam_work.AccumulateInput) : Result Std.U64 := do
-  match i with
-  | jam_work.AccumulateInput.Operand _ => ok 0#u64
-  | jam_work.AccumulateInput.Transfer t =>
-    if t.dest_supervisor
-    then ok t.amount
-    else ok 0#u64
-
-/-- [jam_accumulate::psi_a::is_transfer]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 117:0-122:1
-    Visibility: public -/
-def psi_a.is_transfer (i : jam_work.AccumulateInput) : Result Bool := do
-  match i with
-  | jam_work.AccumulateInput.Operand _ => ok false
-  | jam_work.AccumulateInput.Transfer _ => ok true
-
-/-- [jam_accumulate::psi_a::transfer_sums]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 131:4-136:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.transfer_sums_loop
-  (inputs : Slice jam_work.AccumulateInput) (to_bal : Std.U64)
-  (to_sup : Std.U64) (any : Bool) (k : Std.Usize) :
-  Result (Std.U64 × Std.U64 × Bool)
-  := do
-  let i := Slice.len inputs
-  if k < i
-  then
-    let ai ← Slice.index_usize inputs k
-    let i1 ← psi_a.bal_amount ai
-    let to_bal1 ← to_bal + i1
-    let i2 ← psi_a.sup_amount ai
-    let to_sup1 ← to_sup + i2
-    let any1 ← if any
-                 then ok true
-                 else psi_a.is_transfer ai
-    let k1 ← k + 1#usize
-    psi_a.transfer_sums_loop inputs to_bal1 to_sup1 any1 k1
-  else ok (to_bal, to_sup, any)
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::transfer_sums]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 126:0-138:1
-    Visibility: public -/
-@[reducible]
-def psi_a.transfer_sums
-  (inputs : Slice jam_work.AccumulateInput) :
-  Result (Std.U64 × Std.U64 × Bool)
-  := do
-  psi_a.transfer_sums_loop inputs 0#u64 0#u64 false 0#usize
-
-/-- [jam_accumulate::psi_a::credited]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 141:0-146:1
-    Visibility: public -/
-def psi_a.credited
-  (a : jam_account.ServiceAccount) (to_bal : Std.U64) (to_sup : Std.U64) :
-  Result jam_account.ServiceAccount
-  := do
-  let a2 ← jam_account.ServiceAccount.Insts.CoreCloneClone.clone a
-  let i ← a2.balance + to_bal
-  let i1 ← a2.supervisor_balance + to_sup
-  ok { a2 with balance := i, supervisor_balance := i1 }
-
-/-- [jam_accumulate::psi_a::copy_bytes]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 149:0-153:1 -/
-def psi_a.copy_bytes (b : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
-    b
-
-/-- [jam_accumulate::psi_a::code_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 156:0-161:1
-    Visibility: public -/
-def psi_a.code_of
-  (a : jam_account.ServiceAccount) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let o ←
-    jam_collections.SortedMap.get jam_collections.ArrayU832.Insts.Jam_collectionsKey
-      a.preimages a.code_hash
-  match o with
-  | none => ok none
-  | some c =>
-    let s := alloc.vec.Vec.deref c
-    let v ← psi_a.copy_bytes s
-    ok (some v)
-
-/-- [jam_accumulate::psi_a::code_in]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 164:0-169:1
-    Visibility: public -/
-def psi_a.code_in
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (s : Std.U32) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d s
-  match o with
-  | none => ok none
-  | some a => psi_a.code_of a
-
-/-- [jam_accumulate::psi_a::credited_in]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 172:0-177:1
-    Visibility: public -/
-def psi_a.credited_in
-  (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
-  (s : Std.U32) (to_bal : Std.U64) (to_sup : Std.U64) :
-  Result (Option jam_account.ServiceAccount)
-  := do
-  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d s
-  match o with
-  | none => ok none
-  | some a => let sa ← psi_a.credited a to_bal to_sup
-              ok (some sa)
-
-/-- [jam_accumulate::psi_a::psi_a_args]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 180:0-186:1
-    Visibility: public -/
-def psi_a.psi_a_args
-  (slot : Std.U32) (s : Std.U32) (n : Std.Usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let i ← lift (UScalar.cast .U64 slot)
-  let args ← jam_codec.encode_nat i (alloc.vec.Vec.new Std.U8)
-  let i1 ← lift (UScalar.cast .U64 s)
-  let args1 ← jam_codec.encode_nat i1 args
-  let i2 ← lift (UScalar.cast .U64 n)
-  jam_codec.encode_nat i2 args1
-
-/-- [jam_accumulate::psi_a::hash_of]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 192:4-195:5 -/
-@[rust_loop]
-def psi_a.hash_of_loop
-  (out : Slice Std.U8) (y : Array Std.U8 32#usize) (i : Std.Usize) :
-  Result (Array Std.U8 32#usize)
-  := do
-  if i < 32#usize
-  then
-    let i1 ← Slice.index_usize out i
-    let a ← Array.update y i i1
-    let i2 ← i + 1#usize
-    psi_a.hash_of_loop out a i2
-  else ok y
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::hash_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 189:0-197:1 -/
-def psi_a.hash_of (out : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
-  let y := Array.repeat 32#usize 0#u8
-  psi_a.hash_of_loop out y 0#usize
-
-/-- [jam_accumulate::psi_a::out_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 200:0-209:1 -/
-def psi_a.out_of
-  (x : ctx.Implications) (yield_ : Option (Array Std.U8 32#usize))
-  (gas_used : Std.U64) :
-  Result outer.AccOut
-  := do
-  ok
-    {
-      state := x.state,
-      modified := x.modified,
-      xfers := x.xfers,
-      yield_,
-      gas_used,
-      provisions := x.provisions
-    }
-
-/-- [jam_accumulate::psi_a::unchanged]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 212:0-216:1 -/
-def psi_a.unchanged
-  (st : ctx.PartialState) (m : jam_collections.SortedSet Std.U32) :
-  Result outer.AccOut
-  := do
-  ok
-    {
-      state := st,
-      modified := m,
-      xfers := (alloc.vec.Vec.new jam_work.DeferredTransfer),
-      yield_ := none,
-      gas_used := 0#u64,
-      provisions := (alloc.vec.Vec.new ctx.Provision)
-    }
-
-/-- [jam_accumulate::psi_a::psi_a_run]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 220:0-267:1
-    Visibility: public -/
-def psi_a.psi_a_run
-  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
-  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
-  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
-  (entropy : Array Std.U8 32#usize) (st : ctx.PartialState) (slot : Std.U32)
-  (s : Std.U32) (g : Std.U64) (inputs : alloc.vec.Vec jam_work.AccumulateInput)
-  (m : jam_collections.SortedSet Std.U32) :
-  Result (outer.AccOut × I)
-  := do
-  let code ← psi_a.code_in st.accounts s
-  match code with
-  | none => let ao ← psi_a.unchanged st m
-            ok (ao, inv)
-  | some c =>
-    let i := alloc.vec.Vec.len c
-    if i > psi_a.MAX_SERVICE_CODE
-    then let ao ← psi_a.unchanged st m
-         ok (ao, inv)
-    else
-      let i1 := alloc.vec.Vec.len inputs
-      let args ← psi_a.psi_a_args slot s i1
-      let x ←
-        psi_a.init_implications jam_shuffleHasherInst st s slot entropy m
-      let y ← ctx.Implications.Insts.CoreCloneClone.clone x
-      let s1 := alloc.vec.Vec.deref c
-      let b ← psi_a.copy_bytes s1
-      let p ← psi_a.clone_params params
-      let s2 := alloc.vec.Vec.deref b
-      let s3 := alloc.vec.Vec.deref args
-      let ((u, o), inv1, h) ←
-        invokeInvokeInst.invoke (handler.AccHandler.Insts.Jam_pvmPsi_hHost
-          jam_shuffleHasherInst jam_pvmmemMemInst) inv s2 5#usize g s3
-          {
-            env := { params := p, slot, entropy, inputs, code := c },
-            ctx := { x, y },
-            hasher := ()
-          }
-      match o with
-      | jam_pvm.psi_m.InvOutput.Ok out =>
-        let i2 := alloc.vec.Vec.len out
-        if i2 = 32#usize
-        then
-          let s4 := alloc.vec.Vec.deref out
-          let a ← psi_a.hash_of s4
-          let ao ← psi_a.out_of h.ctx.x (some a) u
-          ok (ao, inv1)
-        else let ao ← psi_a.out_of h.ctx.x h.ctx.x.yield_ u
-             ok (ao, inv1)
-      | jam_pvm.psi_m.InvOutput.Panic =>
-        let ao ← psi_a.out_of h.ctx.y h.ctx.y.yield_ u
-        ok (ao, inv1)
-      | jam_pvm.psi_m.InvOutput.Oog =>
-        let ao ← psi_a.out_of h.ctx.y h.ctx.y.yield_ u
-        ok (ao, inv1)
-
-/-- [jam_accumulate::psi_a::psi_a]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 275:0-302:1
-    Visibility: public -/
-def psi_a.psi_a
-  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
-  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
-  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
-  (entropy : Array Std.U8 32#usize) (e : ctx.PartialState) (slot : Std.U32)
-  (s : Std.U32) (g : Std.U64) (inputs : alloc.vec.Vec jam_work.AccumulateInput)
-  :
-  Result (outer.AccOut × I)
-  := do
-  let b ←
-    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey e.accounts
-      s
-  if b
-  then
-    let s1 := alloc.vec.Vec.deref inputs
-    let (to_bal, to_sup, any) ← psi_a.transfer_sums s1
-    let a2 ← psi_a.credited_in e.accounts s to_bal to_sup
-    match a2 with
-    | none =>
-      let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
-      let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
-      let ao ← psi_a.unchanged ps ss
-      ok (ao, inv)
-    | some a21 =>
-      let st ← ctx.PartialState.Insts.CoreCloneClone.clone e
-      let sm ←
-        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey
-          st.accounts s a21
-      let m ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
-      let m1 ←
-        if any
-        then jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey m s
-        else ok m
-      psi_a.psi_a_run invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst
-        inv params entropy { st with accounts := sm } slot s g inputs m1
-  else
-    let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
-    let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
-    let ao ← psi_a.unchanged ps ss
-    ok (ao, inv)
-
-/-- [jam_accumulate::psi_a::sat_add]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 305:0-311:1
-    Visibility: public -/
-def psi_a.sat_add (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
-  let i ← 18446744073709551615#u64 - b
-  if a > i
-  then ok 18446744073709551615#u64
-  else a + b
-
-/-- [jam_accumulate::psi_a::free_gas]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 314:0-319:1
-    Visibility: public -/
-def psi_a.free_gas
-  (f : jam_collections.SortedMap Std.U32 Std.U64) (s : Std.U32) :
-  Result Std.U64
-  := do
-  let o ← jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey f s
-  match o with
-  | none => ok 0#u64
-  | some x => ok x
-
-/-- [jam_accumulate::queue::clone_bytes]:
-    Source: 'crates/jam-accumulate/src/queue.rs', lines 128:0-132:1
-    Visibility: public -/
-def queue.clone_bytes (b : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
-    b
-
-/-- [jam_accumulate::queue::clone_result]:
-    Source: 'crates/jam-accumulate/src/queue.rs', lines 135:0-145:1
-    Visibility: public -/
-def queue.clone_result
-  (r : jam_codec.WorkResult) : Result jam_codec.WorkResult := do
-  match r with
-  | jam_codec.WorkResult.Ok o =>
-    let s := alloc.vec.Vec.deref o
-    let v ← queue.clone_bytes s
-    ok (jam_codec.WorkResult.Ok v)
-  | jam_codec.WorkResult.Err we =>
-    match we with
-    | jam_codec.WorkError.OutOfGas => ok r
-    | jam_codec.WorkError.Panic => ok r
-    | jam_codec.WorkError.BadExports => ok r
-    | jam_codec.WorkError.Oversize => ok r
-    | jam_codec.WorkError.Bad => ok r
-    | jam_codec.WorkError.Big => ok r
-
-/-- [jam_accumulate::psi_a::operand_of]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 322:0-332:1
-    Visibility: public -/
-def psi_a.operand_of
-  (w : jam_codec.WorkReport) (d : jam_codec.WorkDigest) :
-  Result jam_work.AccumulateInput
-  := do
-  let s := alloc.vec.Vec.deref w.auth_trace
-  let v ← psi_a.copy_bytes s
-  let wr ← queue.clone_result d.result
-  ok (jam_work.AccumulateInput.Operand
-    {
-      package_hash := w.spec.package_hash,
-      segment_root := w.spec.segment_root,
-      authorizer := w.authorizer_hash,
-      payload_hash := d.payload_hash,
-      gas_limit := d.gas_limit,
-      auth_trace := v,
-      result := wr
-    })
-
-/-- [jam_accumulate::psi_a::report_inputs]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 357:4-362:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.report_inputs_loop
-  (w : jam_codec.WorkReport) (s : Std.U32)
-  (v : alloc.vec.Vec jam_work.AccumulateInput) (j : Std.Usize) :
-  Result (alloc.vec.Vec jam_work.AccumulateInput)
-  := do
-  let i := alloc.vec.Vec.len w.digests
-  if j < i
-  then
-    let wd ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        jam_codec.WorkDigest) w.digests j
-    let v1 ←
-      if wd.service = s
-      then do
-           let ai ← psi_a.operand_of w wd
-           alloc.vec.Vec.push v ai
-      else ok v
-    let j1 ← j + 1#usize
-    psi_a.report_inputs_loop w s v1 j1
-  else ok v
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::report_inputs]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 354:0-364:1
-    Visibility: public -/
-@[reducible]
-def psi_a.report_inputs
-  (w : jam_codec.WorkReport) (s : Std.U32)
-  (v : alloc.vec.Vec jam_work.AccumulateInput) :
-  Result (alloc.vec.Vec jam_work.AccumulateInput)
-  := do
-  psi_a.report_inputs_loop w s v 0#usize
-
-/-- [jam_accumulate::psi_a::acc_inputs]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 339:4-344:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.acc_inputs_loop0
-  (t : Slice jam_work.DeferredTransfer) (s : Std.U32)
-  (v : alloc.vec.Vec jam_work.AccumulateInput) (k : Std.Usize) :
-  Result (alloc.vec.Vec jam_work.AccumulateInput)
-  := do
-  let i := Slice.len t
-  if k < i
-  then
-    let dt ← Slice.index_usize t k
-    let v1 ←
-      if dt.dest = s
-      then
-        do
-        let dt1 ← jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt
-        alloc.vec.Vec.push v (jam_work.AccumulateInput.Transfer dt1)
-      else ok v
-    let k1 ← k + 1#usize
-    psi_a.acc_inputs_loop0 t s v1 k1
-  else ok v
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::acc_inputs]: loop 1:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 346:4-349:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.acc_inputs_loop1
-  (r : Slice jam_codec.WorkReport) (s : Std.U32)
-  (v : alloc.vec.Vec jam_work.AccumulateInput) (i : Std.Usize) :
-  Result (alloc.vec.Vec jam_work.AccumulateInput)
-  := do
-  let i1 := Slice.len r
-  if i < i1
-  then
-    let wr ← Slice.index_usize r i
-    let v1 ← psi_a.report_inputs wr s v
-    let i2 ← i + 1#usize
-    psi_a.acc_inputs_loop1 r s v1 i2
-  else ok v
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::acc_inputs]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 336:0-351:1
-    Visibility: public -/
-def psi_a.acc_inputs
-  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
-  (s : Std.U32) :
-  Result (alloc.vec.Vec jam_work.AccumulateInput)
-  := do
-  let v ←
-    psi_a.acc_inputs_loop0 t s (alloc.vec.Vec.new jam_work.AccumulateInput)
-      0#usize
-  psi_a.acc_inputs_loop1 r s v 0#usize
-
-/-- [jam_accumulate::psi_a::report_gas]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 370:4-375:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.report_gas_loop
-  (w : jam_codec.WorkReport) (s : Std.U32) (g : Std.U64) (j : Std.Usize) :
-  Result Std.U64
-  := do
-  let i := alloc.vec.Vec.len w.digests
-  if j < i
-  then
-    let wd ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        jam_codec.WorkDigest) w.digests j
-    let g1 ← if wd.service = s
-               then psi_a.sat_add g wd.gas_limit
-               else ok g
-    let j1 ← j + 1#usize
-    psi_a.report_gas_loop w s g1 j1
-  else ok g
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::report_gas]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 367:0-377:1
-    Visibility: public -/
-@[reducible]
-def psi_a.report_gas
-  (w : jam_codec.WorkReport) (s : Std.U32) (g : Std.U64) : Result Std.U64 := do
-  psi_a.report_gas_loop w s g 0#usize
-
-/-- [jam_accumulate::psi_a::acc_gas]: loop 0:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 383:4-388:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.acc_gas_loop0
-  (t : Slice jam_work.DeferredTransfer) (s : Std.U32) (g : Std.U64)
-  (k : Std.Usize) :
-  Result Std.U64
-  := do
-  let i := Slice.len t
-  if k < i
-  then
-    let dt ← Slice.index_usize t k
-    let g1 ← if dt.dest = s
-               then psi_a.sat_add g dt.gas
-               else ok g
-    let k1 ← k + 1#usize
-    psi_a.acc_gas_loop0 t s g1 k1
-  else ok g
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::acc_gas]: loop 1:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 390:4-393:5
-    Visibility: public -/
-@[rust_loop]
-def psi_a.acc_gas_loop1
-  (r : Slice jam_codec.WorkReport) (s : Std.U32) (g : Std.U64) (i : Std.Usize)
-  :
-  Result Std.U64
-  := do
-  let i1 := Slice.len r
-  if i < i1
-  then
-    let wr ← Slice.index_usize r i
-    let g1 ← psi_a.report_gas wr s g
-    let i2 ← i + 1#usize
-    psi_a.acc_gas_loop1 r s g1 i2
-  else ok g
-partial_fixpoint
-
-/-- [jam_accumulate::psi_a::acc_gas]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 380:0-395:1
-    Visibility: public -/
-def psi_a.acc_gas
-  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
-  (f : jam_collections.SortedMap Std.U32 Std.U64) (s : Std.U32) :
-  Result Std.U64
-  := do
-  let g ← psi_a.free_gas f s
-  let g1 ← psi_a.acc_gas_loop0 t s g 0#usize
-  psi_a.acc_gas_loop1 r s g1 0#usize
-
-/-- [jam_accumulate::psi_a::acc_one]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 401:0-415:1
-    Visibility: public -/
-def psi_a.acc_one
-  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
-  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_shuffleHasherInst :
-  jam_shuffle.Hasher H) (inv : I) (params : jam_work.Params)
-  (entropy : Array Std.U8 32#usize) (slot : Std.U32) (e : ctx.PartialState)
-  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
-  (f : jam_collections.SortedMap Std.U32 Std.U64) (s : Std.U32) :
-  Result (outer.AccOut × I)
-  := do
-  let inputs ← psi_a.acc_inputs t r s
-  let g ← psi_a.acc_gas t r f s
-  psi_a.psi_a invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst inv
-    params entropy e slot s g inputs
 
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1
