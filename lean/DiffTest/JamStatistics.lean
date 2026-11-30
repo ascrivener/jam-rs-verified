@@ -11,7 +11,7 @@ namespace DiffTest.JamStatistics
 open DiffTest jam_statistics
 
 /-- The case tags this module checks. -/
-def tags : List String := ["stat_val", "stat_core"]
+def tags : List String := ["stat_val", "stat_core", "stat_svc"]
 
 def listOf (s : String) (sep : String) : List String := if s == "-" then [] else s.splitOn sep
 
@@ -71,9 +71,30 @@ def reportOf (s : String) : Option jam_codec.WorkReport := do
 def bitsOf (s : String) : Option (alloc.vec.Vec Bool) :=
   if s == "." then toVec [] else toVec (s.toList.map (· == '1'))
 
-def preimageOf (s : String) : Option Preimage := do
+def preimageOf (s : String) : Option jam_codec.Preimage := do
   let n ← s.toNat?
   pure { requester := 0#u32, blob := ← toVec (List.replicate n (7#u8)) }
+
+def sdigestOf (s : String) : Option jam_codec.WorkDigest := do
+  let [sv, g, i, x, z, e] := s.splitOn "." | none
+  let d ← digestOf s!"{g}.{i}.{x}.{z}.{e}"
+  pure { d with service := ← u32Of sv }
+
+def sreportOf (s : String) : Option jam_codec.WorkReport := do
+  let ds ← if s == "." then some [] else (s.splitOn ";").mapM sdigestOf
+  let r ← reportOf "0:0:0:-"
+  pure { r with digests := ← toVec ds }
+
+def spreimageOf (s : String) : Option jam_codec.Preimage := do
+  let [r, n] := s.splitOn ":" | none
+  pure { requester := ← u32Of r, blob := ← toVec (List.replicate (← n.toNat?) (7#u8)) }
+
+def accOf (s : String) : Option jam_work.AccStat := do
+  let [sv, n, t, g] := s.splitOn "." | none
+  pure { service := ← u32Of sv, count := ← u32Of n, transfers := ← u32Of t, gas := ← u64Of g }
+
+def srecStr (r : ServiceRecord) : String :=
+  s!"{r.provided_count.val}.{r.provided_size.val}.{r.refinement_count.val}.{r.refinement_gas.val}.{r.imports.val}.{r.xt_count.val}.{r.xt_size.val}.{r.exports.val}.{r.acc_count.val}.{r.acc_transfers.val}.{r.acc_gas.val}"
 
 /-- Run one case (its words); `none` if it does not parse, else whether Lean agrees with Rust. -/
 def runCase (ws : List String) : Option Bool :=
@@ -102,6 +123,15 @@ def runCase (ws : List String) : Option Bool :=
     match r.match with
     | .ok none => pure (out == "-")
     | .ok (some c) => pure (out == "+" ++ joinOr (c.val.map crecStr) ",")
+    | _ => pure false
+  | ["stat_svc", inc, pre, acc, out] => do
+    let inc ← toSlice (← (listOf inc ",").mapM sreportOf)
+    let pre ← toSlice (← (listOf pre ",").mapM spreimageOf)
+    let acc ← toSlice (← (listOf acc ",").mapM accOf)
+    match (service_stats inc pre acc).match with
+    | .ok none => pure (out == "-")
+    | .ok (some m) =>
+      pure (out == "+" ++ joinOr (m.val.map fun e => s!"{e.key.val}={srecStr e.value}") ",")
     | _ => pure false
   | _ => none
 

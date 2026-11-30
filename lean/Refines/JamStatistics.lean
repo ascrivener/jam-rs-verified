@@ -128,9 +128,9 @@ theorem cast_usize_u64_val (x : Usize) : (UScalar.cast .U64 x).val = x.val := by
     simp only [UScalarTy.U64_numBits_eq] <;> rw [UScalarTy.Usize_numBits_eq, h] at this <;> omega
 
 /-- The octet counts of a preimages extrinsic. -/
-abbrev blobLens (ps : List Preimage) : List Nat := ps.map fun p => p.blob.length
+abbrev blobLens (ps : List jam_codec.Preimage) : List Nat := ps.map fun p => p.blob.length
 
-theorem preimages_size_loop_spec (ps : Slice Preimage) (s : U64) (i : Usize) :
+theorem preimages_size_loop_spec (ps : Slice jam_codec.Preimage) (s : U64) (i : Usize) :
     preimages_size_loop ps s i ⦃ o => Sum64 o (s.val + (blobLens (ps.val.drop i.val)).sum) ⦄ := by
   unfold preimages_size_loop
   simp only
@@ -160,7 +160,7 @@ termination_by ps.length - i.val
 decreasing_by all_goals first | (simp_all; done) | (simp_all; scalar_tac)
 
 /-- $\sum_{\mathbf{p} \in \mathbf{E}_P} |\mathbf{p}_d|$, checked. -/
-theorem preimages_size_spec (ps : Slice Preimage) :
+theorem preimages_size_spec (ps : Slice jam_codec.Preimage) :
     preimages_size ps ⦃ o => Sum64 o (blobLens ps.val).sum ⦄ := by
   unfold preimages_size
   simpa using preimages_size_loop_spec ps 0#u64 0#usize
@@ -293,7 +293,7 @@ theorem dagger_all_spec (curr : Slice ValidatorRecord) (assurers : Slice U16) :
   simpa using this
 
 /-- How the Rust arguments of `credit` and `validator_stats` stand for jam-lean's input `i`. -/
-structure InputRel (i : JAM.ValidatorStatsInput) (author : U16) (tc : U64) (pre : Slice Preimage)
+structure InputRel (i : JAM.ValidatorStatsInput) (author : U16) (tc : U64) (pre : Slice jam_codec.Preimage)
     (act : Slice (Std.Array U8 32#usize)) (reps : Slice (Std.Array U8 32#usize)) : Prop where
   author : i.author = author.val
   tickets : i.ticketCount = tc.val
@@ -301,7 +301,7 @@ structure InputRel (i : JAM.ValidatorStatsInput) (author : U16) (tc : U64) (pre 
   activeEd : i.activeEd = act.val.map hashList
   reporters : ∀ x, i.reporters.contains x = (reps.val.map hashList).contains x
 
-theorem preimage_lens (pre : Slice Preimage) :
+theorem preimage_lens (pre : Slice jam_codec.Preimage) :
     ((pre.val.map preimage).map (·.2.length)).sum = (blobLens pre.val).sum := by
   simp [preimage, bytes, Function.comp_def]
 
@@ -346,7 +346,7 @@ theorem credit_guarantee (r : ValidatorRecord) (v : Usize) (act reps : Slice (St
 
 /-- $\pi'_V[v]$ from its $\pi_V^\ddagger$ entry (GP §13.1). -/
 theorem credit_spec (r : ValidatorRecord) (v : Usize) (author : U16) (tc : U64)
-    (pre : Slice Preimage) (act reps : Slice (Std.Array U8 32#usize)) (i : JAM.ValidatorStatsInput)
+    (pre : Slice jam_codec.Preimage) (act reps : Slice (Std.Array U8 32#usize)) (i : JAM.ValidatorStatsInput)
     (hrel : InputRel i author tc pre act reps) (hv : v.val < act.length) :
     credit r v author tc pre act reps ⦃ o => VRes o (Spec.Statistics.creditOne i v.val (vrec r)) ⦄ := by
   have hi : i.reporters.contains (i.activeEd.getD v.val []) =
@@ -477,7 +477,7 @@ theorem vFits_of_creditOne (i : JAM.ValidatorStatsInput) (v : Nat) (r : JAM.Vali
   omega
 
 theorem validator_stats_loop_spec (curr last : Slice ValidatorRecord) (assurers : Slice U16)
-    (author : U16) (tc : U64) (pre : Slice Preimage) (act g : Slice (Std.Array U8 32#usize))
+    (author : U16) (tc : U64) (pre : Slice jam_codec.Preimage) (act g : Slice (Std.Array U8 32#usize))
     (same : Bool) (next : alloc.vec.Vec ValidatorRecord) (v : Usize) (i : JAM.ValidatorStatsInput)
     (hrel : InputRel i author tc pre act g) (ha : i.assurers = assurers.val.map (·.val))
     (hnext : next.length + (act.length - v.val) ≤ Usize.max) :
@@ -553,7 +553,7 @@ decreasing_by all_goals first | (simp_all; done) | (simp_all; scalar_tac)
 
 /-- jam-lean's input to the validator update, read from the Rust arguments. -/
 def vInput (priorSlot slot : U32) (assurers : Slice U16) (author : U16) (tc : U64)
-    (pre : Slice Preimage) (act : Slice (Std.Array U8 32#usize)) (reporters : jam_codec.HashSet) :
+    (pre : Slice jam_codec.Preimage) (act : Slice (Std.Array U8 32#usize)) (reporters : jam_codec.HashSet) :
     JAM.ValidatorStatsInput where
   priorSlot := priorSlot.val
   slot := slot.val
@@ -569,7 +569,7 @@ def vInput (priorSlot slot : U32) (assurers : Slice U16) (author : U16) (tc : U6
     `validatorStats` on the bridged inputs, or `none` exactly when some record of jam-lean's result
     has a field of $2^{64}$ or more (every bridged record fits, `vFits_vrec`). It never panics. -/
 theorem validator_stats_spec (params : JAM.Params) (epochLen : U32) (curr last : Slice ValidatorRecord)
-    (priorSlot slot : U32) (assurers : Slice U16) (author : U16) (tc : U64) (pre : Slice Preimage)
+    (priorSlot slot : U32) (assurers : Slice U16) (author : U16) (tc : U64) (pre : Slice jam_codec.Preimage)
     (act : Slice (Std.Array U8 32#usize)) (reporters : jam_codec.HashSet)
     (he : params.epochLen = epochLen.val) :
     validator_stats epochLen curr last priorSlot slot assurers author tc pre act reporters ⦃ o =>
@@ -1060,7 +1060,7 @@ theorem core_stats_spec (params : JAM.Params) (n : Usize) (inc av : Slice jam_co
 /-- The parameter hypothesis of `validator_stats_spec` is satisfiable: at jam-lean's tiny chain
     ($\mathsf{E} = 12$) the theorem applies with `epoch_len = 12`. -/
 theorem validator_stats_tiny (curr last : Slice ValidatorRecord) (priorSlot slot : U32)
-    (assurers : Slice U16) (author : U16) (tc : U64) (pre : Slice Preimage)
+    (assurers : Slice U16) (author : U16) (tc : U64) (pre : Slice jam_codec.Preimage)
     (act : Slice (Std.Array U8 32#usize)) (reporters : jam_codec.HashSet) :
     validator_stats 12#u32 curr last priorSlot slot assurers author tc pre act reporters ⦃ o =>
       VResP o (JAM.validatorStats JAM.Params.tiny (curr.val.map vrec) (last.val.map vrec)

@@ -2,3 +2,5 @@
 -- [jam_statistics]: external funs, imported from the workspace dependencies' extractions.
 module
 public import Generated.JamCodec.Funs
+public import Generated.JamCollections.Funs
+public import Generated.JamWork.Funs

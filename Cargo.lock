@@ -157,6 +157,9 @@ version = "0.0.0"
 [[package]]
 name = "jam-crypto-field"
 version = "0.0.0"
+dependencies = [
+ "jam-hash",
+]
 
 [[package]]
 name = "jam-difftest"
@@ -262,6 +265,8 @@ name = "jam-statistics"
 version = "0.0.0"
 dependencies = [
  "jam-codec",
+ "jam-collections",
+ "jam-work",
 ]
 
 [[package]]
