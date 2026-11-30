@@ -8,6 +8,7 @@ import Refines.JamBlock.Params
 import Refines.JamBlock.ImportHelpers
 import Refines.JamBlock.Anchor
 import Bridge.JamBlockState
+import Bridge.JamBlockError
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
 

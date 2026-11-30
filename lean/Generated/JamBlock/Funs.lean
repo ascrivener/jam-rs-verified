@@ -207,7 +207,7 @@ def anchor.Ancestry.Insts.Jam_reportsLookupAnchor : jam_reports.LookupAnchor
 }
 
 /-- [jam_block::import::clone_recent]:
-    Source: 'crates/jam-block/src/import.rs', lines 67:0-75:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 74:0-82:1 -/
 def import.clone_recent
   (b : jam_codec.RecentBlock) : Result jam_codec.RecentBlock := do
   let sm ←
@@ -217,7 +217,7 @@ def import.clone_recent
   ok { b with reported := sm }
 
 /-- [jam_block::import::clone_recents]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 80:4-83:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 87:4-90:5 -/
 @[rust_loop]
 def import.clone_recents_loop
   (h : Slice jam_codec.RecentBlock) (out : alloc.vec.Vec jam_codec.RecentBlock)
@@ -236,7 +236,7 @@ def import.clone_recents_loop
 partial_fixpoint
 
 /-- [jam_block::import::clone_recents]:
-    Source: 'crates/jam-block/src/import.rs', lines 77:0-85:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 84:0-92:1 -/
 @[reducible]
 def import.clone_recents
   (h : Slice jam_codec.RecentBlock) :
@@ -245,7 +245,7 @@ def import.clone_recents
   import.clone_recents_loop h (alloc.vec.Vec.new jam_codec.RecentBlock) 0#usize
 
 /-- [jam_block::import::copy_hashes]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 90:4-93:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 97:4-100:5 -/
 @[rust_loop]
 def import.copy_hashes_loop
   (h : Slice (Array Std.U8 32#usize))
@@ -263,7 +263,7 @@ def import.copy_hashes_loop
 partial_fixpoint
 
 /-- [jam_block::import::copy_hashes]:
-    Source: 'crates/jam-block/src/import.rs', lines 87:0-95:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 94:0-102:1 -/
 @[reducible]
 def import.copy_hashes
   (h : Slice (Array Std.U8 32#usize)) :
@@ -272,7 +272,7 @@ def import.copy_hashes
   import.copy_hashes_loop h (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
 
 /-- [jam_block::import::hashes_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 102:4-109:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 109:4-116:1 -/
 @[rust_loop]
 def import.hashes_eq_loop
   (a : Slice (Array Std.U8 32#usize)) (b : Slice (Array Std.U8 32#usize))
@@ -293,7 +293,7 @@ def import.hashes_eq_loop
 partial_fixpoint
 
 /-- [jam_block::import::hashes_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 97:0-109:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 104:0-116:1 -/
 def import.hashes_eq
   (a : Slice (Array Std.U8 32#usize)) (b : Slice (Array Std.U8 32#usize)) :
   Result Bool
@@ -305,7 +305,7 @@ def import.hashes_eq
   else import.hashes_eq_loop a b 0#usize
 
 /-- [jam_block::import::epoch_mark_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 124:12-136:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 131:12-143:1 -/
 @[rust_loop]
 def import.epoch_mark_eq_loop
   (v : alloc.vec.Vec jam_codec.ValidatorKeys)
@@ -334,7 +334,7 @@ def import.epoch_mark_eq_loop
 partial_fixpoint
 
 /-- [jam_block::import::epoch_mark_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 113:0-136:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 120:0-143:1 -/
 def import.epoch_mark_eq
   (a : Option jam_codec.EpochMark) (b : Option jam_codec.EpochMark) :
   Result Bool
@@ -362,7 +362,7 @@ def import.epoch_mark_eq
       else ok false
 
 /-- [jam_block::import::tickets_mark_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 147:12-157:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 154:12-164:1 -/
 @[rust_loop]
 def import.tickets_mark_eq_loop
   (x : alloc.vec.Vec jam_codec.Ticket) (y : alloc.vec.Vec jam_codec.Ticket)
@@ -390,7 +390,7 @@ def import.tickets_mark_eq_loop
 partial_fixpoint
 
 /-- [jam_block::import::tickets_mark_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 139:0-157:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 146:0-164:1 -/
 def import.tickets_mark_eq
   (a : Option (alloc.vec.Vec jam_codec.Ticket))
   (b : Option (alloc.vec.Vec jam_codec.Ticket)) :
@@ -411,7 +411,7 @@ def import.tickets_mark_eq
       else import.tickets_mark_eq_loop x y 0#usize
 
 /-- [jam_block::import::eds]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 163:4-166:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 170:4-173:5 -/
 @[rust_loop]
 def import.eds_loop
   (k : Slice (Array Std.U8 336#usize))
@@ -430,7 +430,7 @@ def import.eds_loop
 partial_fixpoint
 
 /-- [jam_block::import::eds]:
-    Source: 'crates/jam-block/src/import.rs', lines 160:0-168:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 167:0-175:1 -/
 @[reducible]
 def import.eds
   (k : Slice (Array Std.U8 336#usize)) :
@@ -439,7 +439,7 @@ def import.eds
   import.eds_loop k (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
 
 /-- [jam_block::import::push_hashes]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 172:4-175:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 179:4-182:5 -/
 @[rust_loop]
 def import.push_hashes_loop
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -457,7 +457,7 @@ def import.push_hashes_loop
 partial_fixpoint
 
 /-- [jam_block::import::push_hashes]:
-    Source: 'crates/jam-block/src/import.rs', lines 170:0-176:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 177:0-183:1 -/
 @[reducible]
 def import.push_hashes
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -467,7 +467,7 @@ def import.push_hashes
   import.push_hashes_loop hs a 0#usize
 
 /-- [jam_block::import::push_keys]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 180:4-183:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 187:4-190:5 -/
 @[rust_loop]
 def import.push_keys_loop
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -486,7 +486,7 @@ def import.push_keys_loop
 partial_fixpoint
 
 /-- [jam_block::import::push_keys]:
-    Source: 'crates/jam-block/src/import.rs', lines 178:0-184:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 185:0-191:1 -/
 @[reducible]
 def import.push_keys
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -497,7 +497,7 @@ def import.push_keys
   import.push_keys_loop hs r 0#usize
 
 /-- [jam_block::import::push_ready]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 188:4-191:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 195:4-198:5 -/
 @[rust_loop]
 def import.push_ready_loop
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -515,7 +515,7 @@ def import.push_ready_loop
 partial_fixpoint
 
 /-- [jam_block::import::push_ready]:
-    Source: 'crates/jam-block/src/import.rs', lines 186:0-192:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 193:0-199:1 -/
 @[reducible]
 def import.push_ready
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -525,7 +525,7 @@ def import.push_ready
   import.push_ready_loop hs q 0#usize
 
 /-- [jam_block::import::known_packages]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 199:4-202:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 206:4-209:5 -/
 @[rust_loop]
 def import.known_packages_loop0
   (s : state.State) (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -550,7 +550,7 @@ def import.known_packages_loop0
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]: loop 1:
-    Source: 'crates/jam-block/src/import.rs', lines 204:4-207:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 211:4-214:5 -/
 @[rust_loop]
 def import.known_packages_loop1
   (v : alloc.vec.Vec jam_codec.HashSet)
@@ -571,7 +571,7 @@ def import.known_packages_loop1
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]: loop 2:
-    Source: 'crates/jam-block/src/import.rs', lines 209:4-212:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 216:4-219:5 -/
 @[rust_loop]
 def import.known_packages_loop2
   (v : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry))
@@ -592,7 +592,7 @@ def import.known_packages_loop2
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]: loop 3:
-    Source: 'crates/jam-block/src/import.rs', lines 214:4-219:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 221:4-226:5 -/
 @[rust_loop]
 def import.known_packages_loop3
   (v : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -615,7 +615,7 @@ def import.known_packages_loop3
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]:
-    Source: 'crates/jam-block/src/import.rs', lines 196:0-221:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 203:0-228:1 -/
 def import.known_packages
   (s : state.State) :
   Result (jam_collections.SortedSet (Array Std.U8 32#usize))
@@ -629,179 +629,534 @@ def import.known_packages
   let s1 := alloc.vec.Vec.deref hs3
   jam_collections.SortedSet.from_vec jam_collections.ArrayU832.Insts.Jam_collectionsKey s1
 
-/-- [jam_block::import::import_block_with]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 251:4-257:5
-    Visibility: public -/
+/-- [jam_block::import::collect_guarantees]: loop 0:
+    Source: 'crates/jam-block/src/import.rs', lines 247:4-253:5 -/
 @[rust_loop]
-def import.import_block_with_loop0
-  (x : import.Extrinsic) (reported : alloc.vec.Vec jam_history.Reported)
-  (used : alloc.vec.Vec jam_authorization.UsedAuth)
-  (incoming : alloc.vec.Vec jam_codec.WorkReport) (i : Std.Usize) :
-  Result ((alloc.vec.Vec jam_codec.TicketProof) × (alloc.vec.Vec
-    jam_codec.Preimage) × (alloc.vec.Vec jam_codec.Guarantee) ×
-    (alloc.vec.Vec jam_codec.Assurance) × jam_codec.Disputes × (alloc.vec.Vec
-    jam_history.Reported) × (alloc.vec.Vec jam_authorization.UsedAuth) ×
-    (alloc.vec.Vec jam_codec.WorkReport))
+def import.collect_guarantees_loop
+  (xs : Slice jam_codec.Guarantee) (inp : import.Inputs) (i : Std.Usize) :
+  Result import.Inputs
   := do
-  let i1 := alloc.vec.Vec.len x.guarantees
+  let i1 := Slice.len xs
   if i < i1
   then
-    let g ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        jam_codec.Guarantee) x.guarantees i
-    let reported1 ←
-      alloc.vec.Vec.push reported
+    let g ← Slice.index_usize xs i
+    let v ←
+      alloc.vec.Vec.push inp.reported
         ({
            package := g.report.spec.package_hash,
            segment_root := g.report.spec.segment_root
          } : jam_history.Reported)
-    let used1 ←
-      alloc.vec.Vec.push used
+    let v1 ←
+      alloc.vec.Vec.push inp.used
         ({ core := g.report.core, authorizer := g.report.authorizer_hash } :
         jam_authorization.UsedAuth)
     let wr ← jam_accumulate.queue.clone_report g.report
-    let incoming1 ← alloc.vec.Vec.push incoming wr
+    let v2 ← alloc.vec.Vec.push inp.incoming wr
     let i2 ← i + 1#usize
-    import.import_block_with_loop0 x reported1 used1 incoming1 i2
-  else
-    ok (x.tickets, x.preimages, x.guarantees, x.assurances, x.disputes,
-      reported, used, incoming)
+    import.collect_guarantees_loop xs
+      { inp with reported := v, used := v1, incoming := v2 } i2
+  else ok inp
 partial_fixpoint
 
-/-- [jam_block::import::import_block_with]: loop 1:
-    Source: 'crates/jam-block/src/import.rs', lines 261:4-265:5
-    Visibility: public -/
-@[rust_loop]
-def import.import_block_with_loop1
-  (v : alloc.vec.Vec jam_codec.Assurance) (i : Std.Usize)
-  (assurers : alloc.vec.Vec Std.U16)
-  (bitfields : alloc.vec.Vec (alloc.vec.Vec Bool)) :
-  Result ((alloc.vec.Vec Std.U16) × (alloc.vec.Vec (alloc.vec.Vec Bool)))
+/-- [jam_block::import::collect_guarantees]:
+    Source: 'crates/jam-block/src/import.rs', lines 245:0-254:1 -/
+@[reducible]
+def import.collect_guarantees
+  (xs : Slice jam_codec.Guarantee) (inp : import.Inputs) :
+  Result import.Inputs
   := do
-  let i1 := alloc.vec.Vec.len v
+  import.collect_guarantees_loop xs inp 0#usize
+
+/-- [jam_block::import::collect_assurances]: loop 0:
+    Source: 'crates/jam-block/src/import.rs', lines 258:4-262:5 -/
+@[rust_loop]
+def import.collect_assurances_loop
+  (xs : Slice jam_codec.Assurance) (inp : import.Inputs) (i : Std.Usize) :
+  Result import.Inputs
+  := do
+  let i1 := Slice.len xs
   if i < i1
   then
-    let a ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        jam_codec.Assurance) v i
-    let assurers1 ← alloc.vec.Vec.push assurers a.assurer
+    let a ← Slice.index_usize xs i
+    let v ← alloc.vec.Vec.push inp.assurers a.assurer
     let v1 ← alloc.vec.CloneVec.clone core.clone.CloneBool a.bitfield
-    let bitfields1 ← alloc.vec.Vec.push bitfields v1
+    let v2 ← alloc.vec.Vec.push inp.bitfields v1
     let i2 ← i + 1#usize
-    import.import_block_with_loop1 v i2 assurers1 bitfields1
-  else ok (assurers, bitfields)
+    import.collect_assurances_loop xs
+      { inp with assurers := v, bitfields := v2 } i2
+  else ok inp
 partial_fixpoint
 
-/-- [jam_block::import::import_block_with]: loop 2:
-    Source: 'crates/jam-block/src/import.rs', lines 411:4-414:5
-    Visibility: public -/
-@[rust_loop]
-def import.import_block_with_loop2
-  (i : Std.Usize) (acc : jam_accumulate.accumulation.AccResult)
-  (outs : alloc.vec.Vec jam_history.AccOutput) :
-  Result (jam_accumulate.accumulation.AccState × (alloc.vec.Vec (Std.U32 ×
-    jam_accumulate.accumulation.AccStat)) × (alloc.vec.Vec (Std.U32 × (Array
-    Std.U8 32#usize))) × (alloc.vec.Vec jam_history.AccOutput))
+/-- [jam_block::import::collect_assurances]:
+    Source: 'crates/jam-block/src/import.rs', lines 256:0-263:1 -/
+@[reducible]
+def import.collect_assurances
+  (xs : Slice jam_codec.Assurance) (inp : import.Inputs) :
+  Result import.Inputs
   := do
-  let i1 := alloc.vec.Vec.len acc.outputs
+  import.collect_assurances_loop xs inp 0#usize
+
+/-- [jam_block::import::collect_inputs]:
+    Source: 'crates/jam-block/src/import.rs', lines 266:0-277:1
+    Visibility: public -/
+def import.collect_inputs (x : import.Extrinsic) : Result import.Inputs := do
+  let s := alloc.vec.Vec.deref x.guarantees
+  let inp ←
+    import.collect_guarantees s
+      {
+        reported := (alloc.vec.Vec.new jam_history.Reported),
+        used := (alloc.vec.Vec.new jam_authorization.UsedAuth),
+        incoming := (alloc.vec.Vec.new jam_codec.WorkReport),
+        assurers := (alloc.vec.Vec.new Std.U16),
+        bitfields := (alloc.vec.Vec.new (alloc.vec.Vec Bool))
+      }
+  let s1 := alloc.vec.Vec.deref x.assurances
+  import.collect_assurances s1 inp
+
+/-- [jam_block::import::header_stage]:
+    Source: 'crates/jam-block/src/import.rs', lines 280:0-294:1
+    Visibility: public -/
+def import.header_stage
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (ancestors : Slice jam_codec.Header) (root : Array Std.U8 32#usize)
+  (xh : Array Std.U8 32#usize) (h : jam_codec.Header) :
+  Result (core.result.Result Unit import.BlockError)
+  := do
+  let b ← core.slice.Slice.is_empty ancestors
+  if b
+  then
+    let b1 ← jam_statistics.hash_eq h.prior_state_root root
+    if b1
+    then
+      let b2 ← jam_statistics.hash_eq h.extrinsic_hash xh
+      if b2
+      then ok (core.result.Result.Ok ())
+      else
+        ok (core.result.Result.Err (import.BlockError.Header
+          HeaderCheck.ExtrinsicHash))
+    else
+      ok (core.result.Result.Err (import.BlockError.Header
+        HeaderCheck.PriorStateRoot))
+  else
+    let i := Slice.len ancestors
+    let i1 ← i - 1#usize
+    let h1 ← Slice.index_usize ancestors i1
+    let p ← encode.header_hash jam_hashBlake2b256Inst h1
+    let b1 ← jam_statistics.hash_eq h.parent p
+    if b1
+    then
+      let b2 ← jam_statistics.hash_eq h.prior_state_root root
+      if b2
+      then
+        let b3 ← jam_statistics.hash_eq h.extrinsic_hash xh
+        if b3
+        then ok (core.result.Result.Ok ())
+        else
+          ok (core.result.Result.Err (import.BlockError.Header
+            HeaderCheck.ExtrinsicHash))
+      else
+        ok (core.result.Result.Err (import.BlockError.Header
+          HeaderCheck.PriorStateRoot))
+    else
+      ok (core.result.Result.Err (import.BlockError.Header HeaderCheck.Parent))
+
+/-- [jam_block::import::disputes_stage]:
+    Source: 'crates/jam-block/src/import.rs', lines 298:0-316:1
+    Visibility: public -/
+def import.disputes_stage
+  {H : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (params : jam_work.Params)
+  (tau : Std.U32) (active_ed : Slice (Array Std.U8 32#usize))
+  (prev_ed : Slice (Array Std.U8 32#usize)) (psi : jam_disputes.DisputesState)
+  (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+  (x : jam_codec.Disputes) (h : jam_codec.Header) :
+  Result (core.result.Result jam_disputes.DisputesOutput import.BlockError)
+  := do
+  let r ←
+    jam_disputes.disputes_transition jam_hashBlake2b256Inst
+      jam_ed25519EdVerifyInst params.epoch_len tau active_ed prev_ed psi rho x
+  match r with
+  | core.result.Result.Ok o =>
+    let s := alloc.vec.Vec.deref h.offenders_mark
+    let s1 := alloc.vec.Vec.deref o.offenders_mark
+    let b ← import.hashes_eq s s1
+    if b
+    then ok (core.result.Result.Ok o)
+    else
+      ok (core.result.Result.Err (import.BlockError.Header
+        HeaderCheck.OffendersMark))
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (import.BlockError.Disputes e))
+
+/-- [jam_block::import::safrole_params]:
+    Source: 'crates/jam-block/src/import.rs', lines 319:0-325:1
+    Visibility: public -/
+def import.safrole_params
+  (params : jam_work.Params) : Result jam_safrole.Params := do
+  ok
+    {
+      epoch_len := params.epoch_len,
+      tail_start := params.epoch_tail_start,
+      max_block_tickets := params.max_block_tickets
+    }
+
+/-- [jam_block::import::safrole_stage]:
+    Source: 'crates/jam-block/src/import.rs', lines 329:0-349:1
+    Visibility: public -/
+def import.safrole_stage
+  {H : Type _} {V : Type _} {R : Type _} (jam_hashBlake2b256Inst :
+  jam_hash.Blake2b256 H) (jam_safroleBsVrfInst : jam_safrole.BsVrf V)
+  (jam_safroleBsRingInst : jam_safrole.BsRing R) (ring : R)
+  (params : jam_work.Params) (s : jam_safrole.SafroleState)
+  (h : jam_codec.Header) (tickets : alloc.vec.Vec jam_codec.TicketProof)
+  (offenders : Slice (Array Std.U8 32#usize)) :
+  Result (core.result.Result jam_safrole.SafroleState import.BlockError)
+  := do
+  let s1 ← lift (Array.to_slice h.vrf_sig)
+  let a ← jam_safroleBsVrfInst.bs_output s1
+  let v ← import.copy_hashes offenders
+  let p ← import.safrole_params params
+  let r ←
+    jam_safrole.safrole jam_hashBlake2b256Inst jam_safroleBsVrfInst
+      jam_safroleBsRingInst ring p s
+      { slot := h.slot, entropy := a, tickets, offenders := v }
+  match r with
+  | core.result.Result.Ok r1 =>
+    let (saf, s_out) := r1
+    let b ← import.epoch_mark_eq h.epoch_mark s_out.epoch_mark
+    if b
+    then
+      let b1 ← import.tickets_mark_eq h.winners_mark s_out.tickets_mark
+      if b1
+      then ok (core.result.Result.Ok saf)
+      else
+        ok (core.result.Result.Err (import.BlockError.Header
+          HeaderCheck.WinnersMark))
+    else
+      ok (core.result.Result.Err (import.BlockError.Header
+        HeaderCheck.EpochMark))
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (import.BlockError.Safrole e))
+
+/-- [jam_block::import::seal_stage]:
+    Source: 'crates/jam-block/src/import.rs', lines 352:0-372:1
+    Visibility: public -/
+def import.seal_stage
+  {V : Type _} (jam_safroleBsVrfInst : jam_safrole.BsVrf V)
+  (params : jam_work.Params) (saf : jam_safrole.SafroleState)
+  (h : jam_codec.Header) :
+  Result (core.result.Result Unit import.BlockError)
+  := do
+  let i ← lift (UScalar.cast .Usize h.author_index)
+  let i1 := alloc.vec.Vec.len saf.active
+  if i >= i1
+  then
+    ok (core.result.Result.Err (import.BlockError.Header
+      HeaderCheck.AuthorIndex))
+  else
+    let i2 ← lift (UScalar.cast .Usize h.author_index)
+    let a ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        336#usize)) saf.active i2
+    let author ← jam_safrole.key_bs a
+    let unsigned ←
+      jam_codec.Header.encode_unsigned h (alloc.vec.Vec.new Std.U8)
+    let p ← import.safrole_params params
+    let a1 ← Array.index_usize saf.eta 3#usize
+    let s := alloc.vec.Vec.deref unsigned
+    let b ←
+      jam_safrole.seal_valid jam_safroleBsVrfInst p saf.seal_keys a1 author
+        h.slot s h.seal_sig h.vrf_sig
+    if b
+    then ok (core.result.Result.Ok ())
+    else
+      ok (core.result.Result.Err (import.BlockError.Header HeaderCheck.Seal))
+
+/-- [jam_block::import::assurances_stage]:
+    Source: 'crates/jam-block/src/import.rs', lines 376:0-389:1
+    Visibility: public -/
+def import.assurances_stage
+  {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (params : jam_work.Params)
+  (active_ed : alloc.vec.Vec (Array Std.U8 32#usize))
+  (saf : jam_safrole.SafroleState)
+  (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+  (xs : Slice jam_codec.Assurance) (h : jam_codec.Header) :
+  Result (core.result.Result ((alloc.vec.Vec jam_codec.WorkReport) ×
+    (alloc.vec.Vec (Option jam_codec.AvailAssignment))) import.BlockError)
+  := do
+  let i := alloc.vec.Vec.len saf.active
+  let i1 ← lift (UScalar.cast .U32 i)
+  let r ←
+    jam_assurances.assurances jam_shuffleHasherInst jam_ed25519EdVerifyInst
+      params.assurance_timeout
+      { slot := h.slot, parent := h.parent, active_ed, post_active_count := i1
+      } rho xs
+  match r with
+  | core.result.Result.Ok r1 => ok (core.result.Result.Ok r1)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (import.BlockError.Assurances e))
+
+/-- [jam_block::import::guarantees_stage]:
+    Source: 'crates/jam-block/src/import.rs', lines 394:0-423:1
+    Visibility: public -/
+def import.guarantees_stage
+  {H : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
+  (jam_shuffleHasherInst : jam_shuffle.Hasher H) (jam_ed25519EdVerifyInst :
+  jam_ed25519.EdVerify E) (params : jam_work.Params)
+  (ancestors : Slice jam_codec.Header) (h : jam_codec.Header)
+  (saf : jam_safrole.SafroleState) (psi : jam_disputes.DisputesState)
+  (recent_dagger : Slice jam_codec.RecentBlock)
+  (auth_pools : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
+  (known : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+  (xs : alloc.vec.Vec jam_codec.Guarantee) :
+  Result (core.result.Result jam_reports.ReportsOutput import.BlockError)
+  := do
+  let s := alloc.vec.Vec.deref saf.active
+  let v ← import.eds s
+  let s1 := alloc.vec.Vec.deref saf.prev
+  let v1 ← import.eds s1
+  let a ← Array.index_usize saf.eta 2#usize
+  let a1 ← Array.index_usize saf.eta 3#usize
+  let ss ←
+    jam_collections.SortedSet.Insts.CoreCloneClone.clone
+      jam_collections.ArrayU832.Insts.Jam_collectionsKey psi.offenders
+  let v2 ← import.clone_recents recent_dagger
+  let v3 ←
+    alloc.vec.CloneVec.clone (core.clone.CloneallocvecVec
+      (core.clone.CloneArray 32#usize core.clone.CloneU8)) auth_pools
+  let anc ← anchor.ancestry jam_hashBlake2b256Inst ancestors h
+  let r ←
+    jam_reports.guarantees jam_shuffleHasherInst jam_ed25519EdVerifyInst
+      anchor.Ancestry.Insts.Jam_reportsLookupAnchor params anc
+      {
+        slot := h.slot,
+        active_ed := v,
+        previous_ed := v1,
+        entropy2 := a,
+        entropy3 := a1,
+        offenders := ss,
+        recent := v2,
+        auth_pools := v3,
+        known
+      } accounts rho xs
+  match r with
+  | core.result.Result.Ok o => ok (core.result.Result.Ok o)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (import.BlockError.Reports e))
+
+/-- [jam_block::import::acc_outputs]: loop 0:
+    Source: 'crates/jam-block/src/import.rs', lines 457:4-460:5 -/
+@[rust_loop]
+def import.acc_outputs_loop
+  (o : Slice (Std.U32 × (Array Std.U8 32#usize)))
+  (outs : alloc.vec.Vec jam_history.AccOutput) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_history.AccOutput)
+  := do
+  let i1 := Slice.len o
   if i < i1
   then
-    let (i2, a) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        (Array Std.U8 32#usize))) acc.outputs i
+    let (i2, a) ← Slice.index_usize o i
     let outs1 ←
       alloc.vec.Vec.push outs ({ service := i2, hash := a } :
         jam_history.AccOutput)
     let i3 ← i + 1#usize
-    import.import_block_with_loop2 i3 acc outs1
-  else ok (acc.state, acc.stats, acc.outputs, outs)
+    import.acc_outputs_loop o outs1 i3
+  else ok outs
 partial_fixpoint
 
-/-- [jam_block::import::import_block_with]: loop 3:
-    Source: 'crates/jam-block/src/import.rs', lines 447:4-451:5
-    Visibility: public -/
+/-- [jam_block::import::acc_outputs]:
+    Source: 'crates/jam-block/src/import.rs', lines 454:0-462:1 -/
+@[reducible]
+def import.acc_outputs
+  (o : Slice (Std.U32 × (Array Std.U8 32#usize))) :
+  Result (alloc.vec.Vec jam_history.AccOutput)
+  := do
+  import.acc_outputs_loop o (alloc.vec.Vec.new jam_history.AccOutput) 0#usize
+
+/-- [jam_block::import::acc_stats]: loop 0:
+    Source: 'crates/jam-block/src/import.rs', lines 467:4-471:5 -/
 @[rust_loop]
-def import.import_block_with_loop3
-  (i : Std.Usize)
-  (v : alloc.vec.Vec (Std.U32 × jam_accumulate.accumulation.AccStat))
-  (stats : alloc.vec.Vec jam_work.AccStat) :
+def import.acc_stats_loop
+  (a : Slice (Std.U32 × jam_accumulate.accumulation.AccStat))
+  (stats : alloc.vec.Vec jam_work.AccStat) (i : Std.Usize) :
   Result (alloc.vec.Vec jam_work.AccStat)
   := do
-  let i1 := alloc.vec.Vec.len v
+  let i1 := Slice.len a
   if i < i1
   then
-    let (sv, a) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        jam_accumulate.accumulation.AccStat)) v i
+    let (sv, x) ← Slice.index_usize a i
     let stats1 ←
       alloc.vec.Vec.push stats
         ({
            service := sv,
-           count := a.digests,
-           transfers := a.transfers,
-           gas := a.gas
+           count := x.digests,
+           transfers := x.transfers,
+           gas := x.gas
          } : jam_work.AccStat)
     let i2 ← i + 1#usize
-    import.import_block_with_loop3 i2 v stats1
+    import.acc_stats_loop a stats1 i2
   else ok stats
 partial_fixpoint
 
-/-- [jam_block::import::import_block_with]: loop 4:
-    Source: 'crates/jam-block/src/import.rs', lines 411:4-414:5
-    Visibility: public -/
-@[rust_loop]
-def import.import_block_with_loop4
-  (i : Std.Usize) (acc : jam_accumulate.accumulation.AccResult)
-  (outs : alloc.vec.Vec jam_history.AccOutput) :
-  Result (jam_accumulate.accumulation.AccState × (alloc.vec.Vec (Std.U32 ×
-    jam_accumulate.accumulation.AccStat)) × (alloc.vec.Vec (Std.U32 × (Array
-    Std.U8 32#usize))) × (alloc.vec.Vec jam_history.AccOutput))
-  := do
-  let i1 := alloc.vec.Vec.len acc.outputs
-  if i < i1
-  then
-    let (i2, a) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        (Array Std.U8 32#usize))) acc.outputs i
-    let outs1 ←
-      alloc.vec.Vec.push outs ({ service := i2, hash := a } :
-        jam_history.AccOutput)
-    let i3 ← i + 1#usize
-    import.import_block_with_loop4 i3 acc outs1
-  else ok (acc.state, acc.stats, acc.outputs, outs)
-partial_fixpoint
-
-/-- [jam_block::import::import_block_with]: loop 5:
-    Source: 'crates/jam-block/src/import.rs', lines 447:4-451:5
-    Visibility: public -/
-@[rust_loop]
-def import.import_block_with_loop5
-  (i : Std.Usize)
-  (v : alloc.vec.Vec (Std.U32 × jam_accumulate.accumulation.AccStat))
-  (stats : alloc.vec.Vec jam_work.AccStat) :
+/-- [jam_block::import::acc_stats]:
+    Source: 'crates/jam-block/src/import.rs', lines 464:0-473:1 -/
+@[reducible]
+def import.acc_stats
+  (a : Slice (Std.U32 × jam_accumulate.accumulation.AccStat)) :
   Result (alloc.vec.Vec jam_work.AccStat)
   := do
-  let i1 := alloc.vec.Vec.len v
-  if i < i1
-  then
-    let (sv, a) ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32 ×
-        jam_accumulate.accumulation.AccStat)) v i
-    let stats1 ←
-      alloc.vec.Vec.push stats
-        ({
-           service := sv,
-           count := a.digests,
-           transfers := a.transfers,
-           gas := a.gas
-         } : jam_work.AccStat)
-    let i2 ← i + 1#usize
-    import.import_block_with_loop5 i2 v stats1
-  else ok stats
-partial_fixpoint
+  import.acc_stats_loop a (alloc.vec.Vec.new jam_work.AccStat) 0#usize
+
+/-- [jam_block::import::after_guarantees]:
+    Source: 'crates/jam-block/src/import.rs', lines 477:0-598:1
+    Visibility: public -/
+def import.after_guarantees
+  {H : Type _} {K : Type _} {I : Type _} {M : Type _} (jam_hashBlake2b256Inst :
+  jam_hash.Blake2b256 H) (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  (jam_hashKeccak256Inst : jam_hash.Keccak256 K)
+  (jam_accumulateinvokeInvokeInst : jam_accumulate.invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (params : jam_work.Params) 
+  (inv : I) (k : import.Kept) (pre : import.Pre) (h : jam_codec.Header)
+  (preimages : Slice jam_codec.Preimage) (ticket_count : Std.U64)
+  (inp : import.Inputs) :
+  Result ((core.result.Result (state.State × ImportTrace) import.BlockError)
+    × I)
+  := do
+  let a ← Array.index_usize pre.saf.eta 0#usize
+  let sm ←
+    jam_collections.SortedMap.Insts.CoreCloneClone.clone
+      jam_collections.U32.Insts.Jam_collectionsKey
+      jam_account.ServiceAccount.Insts.CoreCloneClone k.accounts
+  let s := alloc.vec.Vec.deref pre.avail
+  let (r, inv1) ←
+    jam_accumulate.stf.accumulate jam_accumulateinvokeInvokeInst
+      jam_pvmmemMemInst jam_shuffleHasherInst inv params
+      {
+        slot := k.tau,
+        entropy := a,
+        ready := k.ready,
+        accumulated := k.accumulated,
+        pstate :=
+          {
+            accounts := sm,
+            staging := k.staging,
+            auth_queue := k.auth_queue,
+            manager := k.manager,
+            assigners := k.assigners,
+            delegator := k.delegator,
+            registrar := k.registrar,
+            always_acc := k.always_acc
+          }
+      } h.slot s
+  match r with
+  | core.result.Result.Ok a1 =>
+    let s1 := alloc.vec.Vec.deref a1.outputs
+    let v ← import.acc_outputs s1
+    let s2 := alloc.vec.Vec.deref v
+    let acc_root ← jam_history.acc_out_root jam_hashKeccak256Inst s2
+    let a2 ← encode.header_hash jam_hashBlake2b256Inst h
+    let i ← lift (UScalar.cast .Usize params.recent_history_len)
+    let (recent_history, belt) ←
+      jam_history.recent_history_of jam_hashKeccak256Inst i pre.recent_dagger
+        k.belt
+        {
+          header_hash := a2,
+          parent_state_root := h.prior_state_root,
+          acc_root,
+          slot := h.slot,
+          reported := inp.reported
+        }
+    let r1 ←
+      jam_preimages.preimages jam_shuffleHasherInst k.accounts
+        a1.state.pstate.accounts preimages h.slot
+    match r1 with
+    | core.result.Result.Ok a3 =>
+      let i1 ← lift (UScalar.cast .Usize params.core_count)
+      let i2 ← lift (UScalar.cast .Usize params.auth_pool_size)
+      let s3 := alloc.vec.Vec.deref k.auth_pools
+      let s4 := alloc.vec.Vec.deref a1.state.pstate.auth_queue
+      let s5 := alloc.vec.Vec.deref inp.used
+      let auth_pools ← jam_authorization.authorizations i1 i2 s3 s4 h.slot s5
+      let s6 ←
+        jam_collections.SortedSet.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey
+          pre.g_out.reporters
+      let v1 ← import.copy_hashes s6
+      let o ← jam_codec.HashSet.from_sorted v1
+      match o with
+      | none => ok (core.result.Result.Err import.BlockError.Internal, inv1)
+      | some r2 =>
+        let s7 := alloc.vec.Vec.deref a1.stats
+        let stats ← import.acc_stats s7
+        let s8 := alloc.vec.Vec.deref k.val_stats
+        let s9 := alloc.vec.Vec.deref k.val_stats_last
+        let s10 := alloc.vec.Vec.deref inp.assurers
+        let s11 := alloc.vec.Vec.deref pre.saf.active
+        let v2 ← import.eds s11
+        let s12 := alloc.vec.Vec.deref v2
+        let o1 ←
+          jam_statistics.validator_stats params.epoch_len s8 s9 k.tau 
+            h.slot s10 h.author_index ticket_count preimages s12 r2
+        match o1 with
+        | none => ok (core.result.Result.Err import.BlockError.Internal, inv1)
+        | some v3 =>
+          let (val_stats, val_stats_last) := v3
+          let i3 ← lift (UScalar.cast .Usize params.core_count)
+          let s13 := alloc.vec.Vec.deref inp.incoming
+          let s14 := alloc.vec.Vec.deref pre.avail
+          let s15 := alloc.vec.Vec.deref inp.bitfields
+          let o2 ← jam_statistics.core_stats i3 s13 s14 s15
+          match o2 with
+          | none =>
+            ok (core.result.Result.Err import.BlockError.Internal, inv1)
+          | some c =>
+            let s16 := alloc.vec.Vec.deref inp.incoming
+            let s17 := alloc.vec.Vec.deref stats
+            let o3 ← jam_statistics.service_stats s16 preimages s17
+            match o3 with
+            | none =>
+              ok (core.result.Result.Err import.BlockError.Internal, inv1)
+            | some m =>
+              ok (core.result.Result.Ok
+                ({
+                   auth_pools,
+                   auth_queue := a1.state.pstate.auth_queue,
+                   recent_history,
+                   belt,
+                   last_acc_out := a1.outputs,
+                   pending := pre.saf.pending,
+                   ring_root := pre.saf.ring_root,
+                   seal_keys := pre.saf.seal_keys,
+                   accumulator := pre.saf.accumulator,
+                   accounts := a3,
+                   eta := pre.saf.eta,
+                   staging := a1.state.pstate.staging,
+                   active := pre.saf.active,
+                   prev := pre.saf.prev,
+                   avail := pre.g_out.assignments,
+                   tau := h.slot,
+                   manager := a1.state.pstate.manager,
+                   assigners := a1.state.pstate.assigners,
+                   delegator := a1.state.pstate.delegator,
+                   registrar := a1.state.pstate.registrar,
+                   always_acc := a1.state.pstate.always_acc,
+                   disputes := pre.psi,
+                   val_stats,
+                   val_stats_last,
+                   core_stats := c,
+                   service_stats := m,
+                   ready := a1.state.ready,
+                   accumulated := a1.state.accumulated
+                 }, { available := pre.avail, acc_root }), inv1)
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (import.BlockError.Preimages e), inv1)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (import.BlockError.Accumulation e), inv1)
 
 /-- [jam_block::import::import_block_with]:
-    Source: 'crates/jam-block/src/import.rs', lines 226:0-507:1
+    Source: 'crates/jam-block/src/import.rs', lines 601:0-693:1
     Visibility: public -/
 def import.import_block_with
   {H : Type _} {K : Type _} {E : Type _} {V : Type _} {R : Type _} {I : Type _}
@@ -817,738 +1172,99 @@ def import.import_block_with
   Result ((core.result.Result (state.State × ImportTrace) import.BlockError)
     × I)
   := do
-  let (v, v1, v2, v3, d, reported, used, incoming) ←
-    import.import_block_with_loop0 b.extrinsic (alloc.vec.Vec.new
-      jam_history.Reported) (alloc.vec.Vec.new jam_authorization.UsedAuth)
-      (alloc.vec.Vec.new jam_codec.WorkReport) 0#usize
-  let (assurers, bitfields) ←
-    import.import_block_with_loop1 v3 0#usize (alloc.vec.Vec.new Std.U16)
-      (alloc.vec.Vec.new (alloc.vec.Vec Bool))
-  let i := alloc.vec.Vec.len v
+  let inp ← import.collect_inputs b.extrinsic
+  let i := alloc.vec.Vec.len b.extrinsic.tickets
   let ticket_count ← lift (UScalar.cast .U64 i)
-  let b1 ← core.slice.Slice.is_empty ancestors
-  if b1
-  then
-    let b2 ← jam_statistics.hash_eq b.header.prior_state_root root
-    if b2
-    then
-      let b3 ← jam_statistics.hash_eq b.header.extrinsic_hash xh
-      if b3
-      then
-        let known ← import.known_packages s
-        let s1 := alloc.vec.Vec.deref s.active
-        let active_ed ← import.eds s1
-        let s2 := alloc.vec.Vec.deref s.prev
-        let prev_ed ← import.eds s2
-        let s3 := alloc.vec.Vec.deref s.recent_history
-        let v4 ← import.clone_recents s3
-        let recent_dagger ←
-          jam_history.with_parent_root v4 b.header.prior_state_root
-        let s4 := alloc.vec.Vec.deref active_ed
-        let s5 := alloc.vec.Vec.deref prev_ed
-        let r ←
-          jam_disputes.disputes_transition jam_hashBlake2b256Inst
-            jam_ed25519EdVerifyInst params.epoch_len s.tau s4 s5 s.disputes
-            s.avail d
-        match r with
-        | core.result.Result.Ok o =>
-          let s6 := alloc.vec.Vec.deref b.header.offenders_mark
-          let s7 := alloc.vec.Vec.deref o.offenders_mark
-          let b4 ← import.hashes_eq s6 s7
-          if b4
-          then
-            let s8 ← lift (Array.to_slice b.header.vrf_sig)
-            let a ← jam_safroleBsVrfInst.bs_output s8
-            let s9 ←
-              jam_collections.SortedSet.as_slice
-                jam_collections.ArrayU832.Insts.Jam_collectionsKey o.state.offenders
-            let v5 ← import.copy_hashes s9
-            let v6 ←
-              alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize
-                core.clone.CloneU8) s.staging
-            let r1 ←
-              jam_safrole.safrole jam_hashBlake2b256Inst jam_safroleBsVrfInst
-                jam_safroleBsRingInst ring
-                {
-                  epoch_len := params.epoch_len,
-                  tail_start := params.epoch_tail_start,
-                  max_block_tickets := params.max_block_tickets
-                }
+  let r ←
+    import.header_stage jam_hashBlake2b256Inst ancestors root xh b.header
+  match r with
+  | core.result.Result.Ok _ =>
+    let known ← import.known_packages s
+    let s1 := alloc.vec.Vec.deref s.active
+    let active_ed ← import.eds s1
+    let s2 := alloc.vec.Vec.deref s.prev
+    let prev_ed ← import.eds s2
+    let s3 := alloc.vec.Vec.deref s.recent_history
+    let v ← import.clone_recents s3
+    let recent_dagger ←
+      jam_history.with_parent_root v b.header.prior_state_root
+    let s4 := alloc.vec.Vec.deref active_ed
+    let s5 := alloc.vec.Vec.deref prev_ed
+    let r1 ←
+      import.disputes_stage jam_hashBlake2b256Inst jam_ed25519EdVerifyInst
+        params s.tau s4 s5 s.disputes s.avail b.extrinsic.disputes b.header
+    match r1 with
+    | core.result.Result.Ok o =>
+      let v1 ←
+        alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize
+          core.clone.CloneU8) s.staging
+      let s6 ←
+        jam_collections.SortedSet.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey
+          o.state.offenders
+      let r2 ←
+        import.safrole_stage jam_hashBlake2b256Inst jam_safroleBsVrfInst
+          jam_safroleBsRingInst ring params
+          {
+            tau := s.tau,
+            eta := s.eta,
+            prev := s.prev,
+            active := s.active,
+            pending := s.pending,
+            staging := v1,
+            accumulator := s.accumulator,
+            seal_keys := s.seal_keys,
+            ring_root := s.ring_root
+          } b.header b.extrinsic.tickets s6
+      match r2 with
+      | core.result.Result.Ok r3 =>
+        let r4 ← import.seal_stage jam_safroleBsVrfInst params r3 b.header
+        match r4 with
+        | core.result.Result.Ok _ =>
+          let s7 := alloc.vec.Vec.deref b.extrinsic.assurances
+          let r5 ←
+            import.assurances_stage jam_shuffleHasherInst
+              jam_ed25519EdVerifyInst params active_ed r3 o.assignments s7
+              b.header
+          match r5 with
+          | core.result.Result.Ok r6 =>
+            let (avail, rho_dd) := r6
+            let s8 := alloc.vec.Vec.deref recent_dagger
+            let r7 ←
+              import.guarantees_stage jam_hashBlake2b256Inst
+                jam_shuffleHasherInst jam_ed25519EdVerifyInst params ancestors
+                b.header r3 o.state s8 s.auth_pools s.accounts known rho_dd
+                b.extrinsic.guarantees
+            match r7 with
+            | core.result.Result.Ok o1 =>
+              let s9 := alloc.vec.Vec.deref b.extrinsic.preimages
+              import.after_guarantees jam_hashBlake2b256Inst
+                jam_shuffleHasherInst jam_hashKeccak256Inst
+                jam_accumulateinvokeInvokeInst jam_pvmmemMemInst params inv
                 {
                   tau := s.tau,
-                  eta := s.eta,
-                  prev := s.prev,
-                  active := s.active,
-                  pending := s.pending,
-                  staging := v6,
-                  accumulator := s.accumulator,
-                  seal_keys := s.seal_keys,
-                  ring_root := s.ring_root
+                  auth_pools := s.auth_pools,
+                  auth_queue := s.auth_queue,
+                  belt := s.belt,
+                  accounts := s.accounts,
+                  staging := s.staging,
+                  manager := s.manager,
+                  assigners := s.assigners,
+                  delegator := s.delegator,
+                  registrar := s.registrar,
+                  always_acc := s.always_acc,
+                  val_stats := s.val_stats,
+                  val_stats_last := s.val_stats_last,
+                  ready := s.ready,
+                  accumulated := s.accumulated
                 }
-                {
-                  slot := b.header.slot,
-                  entropy := a,
-                  tickets := v,
-                  offenders := v5
-                }
-            match r1 with
-            | core.result.Result.Ok r2 =>
-              let (saf, s_out) := r2
-              let b5 ←
-                import.epoch_mark_eq b.header.epoch_mark s_out.epoch_mark
-              if b5
-              then
-                let b6 ←
-                  import.tickets_mark_eq b.header.winners_mark
-                    s_out.tickets_mark
-                if b6
-                then
-                  let i1 ← lift (UScalar.cast .Usize b.header.author_index)
-                  let i2 := alloc.vec.Vec.len saf.active
-                  if i1 >= i2
-                  then
-                    ok (core.result.Result.Err (import.BlockError.Header
-                      HeaderCheck.AuthorIndex), inv)
-                  else
-                    let i3 ← lift (UScalar.cast .Usize b.header.author_index)
-                    let a1 ←
-                      alloc.vec.Vec.index
-                        (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
-                        336#usize)) saf.active i3
-                    let author ← jam_safrole.key_bs a1
-                    let unsigned ←
-                      jam_codec.Header.encode_unsigned b.header
-                        (alloc.vec.Vec.new Std.U8)
-                    let a2 ← Array.index_usize saf.eta 3#usize
-                    let s10 := alloc.vec.Vec.deref unsigned
-                    let b7 ←
-                      jam_safrole.seal_valid jam_safroleBsVrfInst
-                        {
-                          epoch_len := params.epoch_len,
-                          tail_start := params.epoch_tail_start,
-                          max_block_tickets := params.max_block_tickets
-                        } saf.seal_keys a2 author b.header.slot s10
-                        b.header.seal_sig b.header.vrf_sig
-                    if b7
-                    then
-                      let i4 := alloc.vec.Vec.len saf.active
-                      let i5 ← lift (UScalar.cast .U32 i4)
-                      let s11 := alloc.vec.Vec.deref v3
-                      let r3 ←
-                        jam_assurances.assurances jam_shuffleHasherInst
-                          jam_ed25519EdVerifyInst params.assurance_timeout
-                          {
-                            slot := b.header.slot,
-                            parent := b.header.parent,
-                            active_ed,
-                            post_active_count := i5
-                          } o.assignments s11
-                      match r3 with
-                      | core.result.Result.Ok r4 =>
-                        let (avail, rho_dd) := r4
-                        let s12 := alloc.vec.Vec.deref saf.active
-                        let v7 ← import.eds s12
-                        let s13 := alloc.vec.Vec.deref saf.prev
-                        let v8 ← import.eds s13
-                        let a3 ← Array.index_usize saf.eta 2#usize
-                        let ss ←
-                          jam_collections.SortedSet.Insts.CoreCloneClone.clone
-                            jam_collections.ArrayU832.Insts.Jam_collectionsKey
-                            o.state.offenders
-                        let s14 := alloc.vec.Vec.deref recent_dagger
-                        let v9 ← import.clone_recents s14
-                        let v10 ←
-                          alloc.vec.CloneVec.clone (core.clone.CloneallocvecVec
-                            (core.clone.CloneArray 32#usize
-                            core.clone.CloneU8)) s.auth_pools
-                        let anc ←
-                          anchor.ancestry jam_hashBlake2b256Inst ancestors
-                            b.header
-                        let r5 ←
-                          jam_reports.guarantees jam_shuffleHasherInst
-                            jam_ed25519EdVerifyInst
-                            anchor.Ancestry.Insts.Jam_reportsLookupAnchor
-                            params anc
-                            {
-                              slot := b.header.slot,
-                              active_ed := v7,
-                              previous_ed := v8,
-                              entropy2 := a3,
-                              entropy3 := a2,
-                              offenders := ss,
-                              recent := v9,
-                              auth_pools := v10,
-                              known
-                            } s.accounts rho_dd v2
-                        match r5 with
-                        | core.result.Result.Ok o1 =>
-                          let a4 ← Array.index_usize saf.eta 0#usize
-                          let sm ←
-                            jam_collections.SortedMap.Insts.CoreCloneClone.clone
-                              jam_collections.U32.Insts.Jam_collectionsKey
-                              jam_account.ServiceAccount.Insts.CoreCloneClone
-                              s.accounts
-                          let s15 := alloc.vec.Vec.deref avail
-                          let (r6, inv1) ←
-                            jam_accumulate.stf.accumulate
-                              jam_accumulateinvokeInvokeInst jam_pvmmemMemInst
-                              jam_shuffleHasherInst inv params
-                              {
-                                slot := s.tau,
-                                entropy := a4,
-                                ready := s.ready,
-                                accumulated := s.accumulated,
-                                pstate :=
-                                  {
-                                    accounts := sm,
-                                    staging := s.staging,
-                                    auth_queue := s.auth_queue,
-                                    manager := s.manager,
-                                    assigners := s.assigners,
-                                    delegator := s.delegator,
-                                    registrar := s.registrar,
-                                    always_acc := s.always_acc
-                                  }
-                              } b.header.slot s15
-                          match r6 with
-                          | core.result.Result.Ok a5 =>
-                            let («as», v11, v12, outs) ←
-                              import.import_block_with_loop2 0#usize a5
-                                (alloc.vec.Vec.new jam_history.AccOutput)
-                            let s16 := alloc.vec.Vec.deref outs
-                            let acc_root ←
-                              jam_history.acc_out_root jam_hashKeccak256Inst
-                                s16
-                            let a6 ←
-                              encode.header_hash jam_hashBlake2b256Inst
-                                b.header
-                            let i6 ←
-                              lift (UScalar.cast .Usize
-                                params.recent_history_len)
-                            let (recent_history, belt) ←
-                              jam_history.recent_history_of
-                                jam_hashKeccak256Inst i6 recent_dagger 
-                                s.belt
-                                {
-                                  header_hash := a6,
-                                  parent_state_root :=
-                                    b.header.prior_state_root,
-                                  acc_root,
-                                  slot := b.header.slot,
-                                  reported
-                                }
-                            let s17 := alloc.vec.Vec.deref v1
-                            let r7 ←
-                              jam_preimages.preimages jam_shuffleHasherInst
-                                s.accounts «as».pstate.accounts s17
-                                b.header.slot
-                            match r7 with
-                            | core.result.Result.Ok a7 =>
-                              let i7 ←
-                                lift (UScalar.cast .Usize params.core_count)
-                              let i8 ←
-                                lift (UScalar.cast .Usize
-                                  params.auth_pool_size)
-                              let s18 := alloc.vec.Vec.deref s.auth_pools
-                              let s19 :=
-                                alloc.vec.Vec.deref «as».pstate.auth_queue
-                              let s20 := alloc.vec.Vec.deref used
-                              let auth_pools ←
-                                jam_authorization.authorizations i7 i8 s18 s19
-                                  b.header.slot s20
-                              let s21 ←
-                                jam_collections.SortedSet.as_slice
-                                  jam_collections.ArrayU832.Insts.Jam_collectionsKey
-                                  o1.reporters
-                              let v13 ← import.copy_hashes s21
-                              let o2 ← jam_codec.HashSet.from_sorted v13
-                              match o2 with
-                              | none =>
-                                ok (core.result.Result.Err
-                                  import.BlockError.Internal, inv1)
-                              | some r8 =>
-                                let stats ←
-                                  import.import_block_with_loop3 0#usize v11
-                                    (alloc.vec.Vec.new jam_work.AccStat)
-                                let s22 := alloc.vec.Vec.deref s.val_stats
-                                let s23 := alloc.vec.Vec.deref s.val_stats_last
-                                let s24 := alloc.vec.Vec.deref assurers
-                                let s25 := alloc.vec.Vec.deref v1
-                                let s26 := alloc.vec.Vec.deref saf.active
-                                let v14 ← import.eds s26
-                                let s27 := alloc.vec.Vec.deref v14
-                                let o3 ←
-                                  jam_statistics.validator_stats
-                                    params.epoch_len s22 s23 s.tau
-                                    b.header.slot s24 b.header.author_index
-                                    ticket_count s25 s27 r8
-                                match o3 with
-                                | none =>
-                                  ok (core.result.Result.Err
-                                    import.BlockError.Internal, inv1)
-                                | some v15 =>
-                                  let (val_stats, val_stats_last) := v15
-                                  let i9 ←
-                                    lift (UScalar.cast .Usize
-                                      params.core_count)
-                                  let s28 := alloc.vec.Vec.deref incoming
-                                  let s29 := alloc.vec.Vec.deref avail
-                                  let s30 := alloc.vec.Vec.deref bitfields
-                                  let o4 ←
-                                    jam_statistics.core_stats i9 s28 s29 s30
-                                  match o4 with
-                                  | none =>
-                                    ok (core.result.Result.Err
-                                      import.BlockError.Internal, inv1)
-                                  | some c =>
-                                    let s31 := alloc.vec.Vec.deref incoming
-                                    let s32 := alloc.vec.Vec.deref v1
-                                    let s33 := alloc.vec.Vec.deref stats
-                                    let o5 ←
-                                      jam_statistics.service_stats s31 s32 s33
-                                    match o5 with
-                                    | none =>
-                                      ok (core.result.Result.Err
-                                        import.BlockError.Internal, inv1)
-                                    | some m =>
-                                      ok (core.result.Result.Ok
-                                        ({
-                                           auth_pools,
-                                           auth_queue :=
-                                             «as».pstate.auth_queue,
-                                           recent_history,
-                                           belt,
-                                           last_acc_out := v12,
-                                           pending := saf.pending,
-                                           ring_root := saf.ring_root,
-                                           seal_keys := saf.seal_keys,
-                                           accumulator := saf.accumulator,
-                                           accounts := a7,
-                                           eta := saf.eta,
-                                           staging := «as».pstate.staging,
-                                           active := saf.active,
-                                           prev := saf.prev,
-                                           avail := o1.assignments,
-                                           tau := b.header.slot,
-                                           manager := «as».pstate.manager,
-                                           assigners := «as».pstate.assigners,
-                                           delegator := «as».pstate.delegator,
-                                           registrar := «as».pstate.registrar,
-                                           always_acc :=
-                                             «as».pstate.always_acc,
-                                           disputes := o.state,
-                                           val_stats,
-                                           val_stats_last,
-                                           core_stats := c,
-                                           service_stats := m,
-                                           ready := «as».ready,
-                                           accumulated := «as».accumulated
-                                         }, { available := avail, acc_root }),
-                                        inv1)
-                            | core.result.Result.Err e =>
-                              ok (core.result.Result.Err
-                                (import.BlockError.Preimages e), inv1)
-                          | core.result.Result.Err e =>
-                            ok (core.result.Result.Err
-                              (import.BlockError.Accumulation e), inv1)
-                        | core.result.Result.Err e =>
-                          ok (core.result.Result.Err (import.BlockError.Reports
-                            e), inv)
-                      | core.result.Result.Err e =>
-                        ok (core.result.Result.Err
-                          (import.BlockError.Assurances e), inv)
-                    else
-                      ok (core.result.Result.Err (import.BlockError.Header
-                        HeaderCheck.Seal), inv)
-                else
-                  ok (core.result.Result.Err (import.BlockError.Header
-                    HeaderCheck.WinnersMark), inv)
-              else
-                ok (core.result.Result.Err (import.BlockError.Header
-                  HeaderCheck.EpochMark), inv)
-            | core.result.Result.Err e =>
-              ok (core.result.Result.Err (import.BlockError.Safrole e), inv)
-          else
-            ok (core.result.Result.Err (import.BlockError.Header
-              HeaderCheck.OffendersMark), inv)
-        | core.result.Result.Err e =>
-          ok (core.result.Result.Err (import.BlockError.Disputes e), inv)
-      else
-        ok (core.result.Result.Err (import.BlockError.Header
-          HeaderCheck.ExtrinsicHash), inv)
-    else
-      ok (core.result.Result.Err (import.BlockError.Header
-        HeaderCheck.PriorStateRoot), inv)
-  else
-    let i1 := Slice.len ancestors
-    let i2 ← i1 - 1#usize
-    let h ← Slice.index_usize ancestors i2
-    let p ← encode.header_hash jam_hashBlake2b256Inst h
-    let b2 ← jam_statistics.hash_eq b.header.parent p
-    if b2
-    then
-      let b3 ← jam_statistics.hash_eq b.header.prior_state_root root
-      if b3
-      then
-        let b4 ← jam_statistics.hash_eq b.header.extrinsic_hash xh
-        if b4
-        then
-          let known ← import.known_packages s
-          let s1 := alloc.vec.Vec.deref s.active
-          let active_ed ← import.eds s1
-          let s2 := alloc.vec.Vec.deref s.prev
-          let prev_ed ← import.eds s2
-          let s3 := alloc.vec.Vec.deref s.recent_history
-          let v4 ← import.clone_recents s3
-          let recent_dagger ←
-            jam_history.with_parent_root v4 b.header.prior_state_root
-          let s4 := alloc.vec.Vec.deref active_ed
-          let s5 := alloc.vec.Vec.deref prev_ed
-          let r ←
-            jam_disputes.disputes_transition jam_hashBlake2b256Inst
-              jam_ed25519EdVerifyInst params.epoch_len s.tau s4 s5 s.disputes
-              s.avail d
-          match r with
-          | core.result.Result.Ok o =>
-            let s6 := alloc.vec.Vec.deref b.header.offenders_mark
-            let s7 := alloc.vec.Vec.deref o.offenders_mark
-            let b5 ← import.hashes_eq s6 s7
-            if b5
-            then
-              let s8 ← lift (Array.to_slice b.header.vrf_sig)
-              let a ← jam_safroleBsVrfInst.bs_output s8
-              let s9 ←
-                jam_collections.SortedSet.as_slice
-                  jam_collections.ArrayU832.Insts.Jam_collectionsKey o.state.offenders
-              let v5 ← import.copy_hashes s9
-              let v6 ←
-                alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize
-                  core.clone.CloneU8) s.staging
-              let r1 ←
-                jam_safrole.safrole jam_hashBlake2b256Inst jam_safroleBsVrfInst
-                  jam_safroleBsRingInst ring
-                  {
-                    epoch_len := params.epoch_len,
-                    tail_start := params.epoch_tail_start,
-                    max_block_tickets := params.max_block_tickets
-                  }
-                  {
-                    tau := s.tau,
-                    eta := s.eta,
-                    prev := s.prev,
-                    active := s.active,
-                    pending := s.pending,
-                    staging := v6,
-                    accumulator := s.accumulator,
-                    seal_keys := s.seal_keys,
-                    ring_root := s.ring_root
-                  }
-                  {
-                    slot := b.header.slot,
-                    entropy := a,
-                    tickets := v,
-                    offenders := v5
-                  }
-              match r1 with
-              | core.result.Result.Ok r2 =>
-                let (saf, s_out) := r2
-                let b6 ←
-                  import.epoch_mark_eq b.header.epoch_mark s_out.epoch_mark
-                if b6
-                then
-                  let b7 ←
-                    import.tickets_mark_eq b.header.winners_mark
-                      s_out.tickets_mark
-                  if b7
-                  then
-                    let i3 ← lift (UScalar.cast .Usize b.header.author_index)
-                    let i4 := alloc.vec.Vec.len saf.active
-                    if i3 >= i4
-                    then
-                      ok (core.result.Result.Err (import.BlockError.Header
-                        HeaderCheck.AuthorIndex), inv)
-                    else
-                      let i5 ←
-                        lift (UScalar.cast .Usize b.header.author_index)
-                      let a1 ←
-                        alloc.vec.Vec.index
-                          (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
-                          336#usize)) saf.active i5
-                      let author ← jam_safrole.key_bs a1
-                      let unsigned ←
-                        jam_codec.Header.encode_unsigned b.header
-                          (alloc.vec.Vec.new Std.U8)
-                      let a2 ← Array.index_usize saf.eta 3#usize
-                      let s10 := alloc.vec.Vec.deref unsigned
-                      let b8 ←
-                        jam_safrole.seal_valid jam_safroleBsVrfInst
-                          {
-                            epoch_len := params.epoch_len,
-                            tail_start := params.epoch_tail_start,
-                            max_block_tickets := params.max_block_tickets
-                          } saf.seal_keys a2 author b.header.slot s10
-                          b.header.seal_sig b.header.vrf_sig
-                      if b8
-                      then
-                        let i6 := alloc.vec.Vec.len saf.active
-                        let i7 ← lift (UScalar.cast .U32 i6)
-                        let s11 := alloc.vec.Vec.deref v3
-                        let r3 ←
-                          jam_assurances.assurances jam_shuffleHasherInst
-                            jam_ed25519EdVerifyInst params.assurance_timeout
-                            {
-                              slot := b.header.slot,
-                              parent := b.header.parent,
-                              active_ed,
-                              post_active_count := i7
-                            } o.assignments s11
-                        match r3 with
-                        | core.result.Result.Ok r4 =>
-                          let (avail, rho_dd) := r4
-                          let s12 := alloc.vec.Vec.deref saf.active
-                          let v7 ← import.eds s12
-                          let s13 := alloc.vec.Vec.deref saf.prev
-                          let v8 ← import.eds s13
-                          let a3 ← Array.index_usize saf.eta 2#usize
-                          let ss ←
-                            jam_collections.SortedSet.Insts.CoreCloneClone.clone
-                              jam_collections.ArrayU832.Insts.Jam_collectionsKey
-                              o.state.offenders
-                          let s14 := alloc.vec.Vec.deref recent_dagger
-                          let v9 ← import.clone_recents s14
-                          let v10 ←
-                            alloc.vec.CloneVec.clone
-                              (core.clone.CloneallocvecVec
-                              (core.clone.CloneArray 32#usize
-                              core.clone.CloneU8)) s.auth_pools
-                          let anc ←
-                            anchor.ancestry jam_hashBlake2b256Inst ancestors
-                              b.header
-                          let r5 ←
-                            jam_reports.guarantees jam_shuffleHasherInst
-                              jam_ed25519EdVerifyInst
-                              anchor.Ancestry.Insts.Jam_reportsLookupAnchor
-                              params anc
-                              {
-                                slot := b.header.slot,
-                                active_ed := v7,
-                                previous_ed := v8,
-                                entropy2 := a3,
-                                entropy3 := a2,
-                                offenders := ss,
-                                recent := v9,
-                                auth_pools := v10,
-                                known
-                              } s.accounts rho_dd v2
-                          match r5 with
-                          | core.result.Result.Ok o1 =>
-                            let a4 ← Array.index_usize saf.eta 0#usize
-                            let sm ←
-                              jam_collections.SortedMap.Insts.CoreCloneClone.clone
-                                jam_collections.U32.Insts.Jam_collectionsKey
-                                jam_account.ServiceAccount.Insts.CoreCloneClone
-                                s.accounts
-                            let s15 := alloc.vec.Vec.deref avail
-                            let (r6, inv1) ←
-                              jam_accumulate.stf.accumulate
-                                jam_accumulateinvokeInvokeInst
-                                jam_pvmmemMemInst jam_shuffleHasherInst inv
-                                params
-                                {
-                                  slot := s.tau,
-                                  entropy := a4,
-                                  ready := s.ready,
-                                  accumulated := s.accumulated,
-                                  pstate :=
-                                    {
-                                      accounts := sm,
-                                      staging := s.staging,
-                                      auth_queue := s.auth_queue,
-                                      manager := s.manager,
-                                      assigners := s.assigners,
-                                      delegator := s.delegator,
-                                      registrar := s.registrar,
-                                      always_acc := s.always_acc
-                                    }
-                                } b.header.slot s15
-                            match r6 with
-                            | core.result.Result.Ok a5 =>
-                              let («as», v11, v12, outs) ←
-                                import.import_block_with_loop4 0#usize a5
-                                  (alloc.vec.Vec.new jam_history.AccOutput)
-                              let s16 := alloc.vec.Vec.deref outs
-                              let acc_root ←
-                                jam_history.acc_out_root jam_hashKeccak256Inst
-                                  s16
-                              let a6 ←
-                                encode.header_hash jam_hashBlake2b256Inst
-                                  b.header
-                              let i8 ←
-                                lift (UScalar.cast .Usize
-                                  params.recent_history_len)
-                              let (recent_history, belt) ←
-                                jam_history.recent_history_of
-                                  jam_hashKeccak256Inst i8 recent_dagger 
-                                  s.belt
-                                  {
-                                    header_hash := a6,
-                                    parent_state_root :=
-                                      b.header.prior_state_root,
-                                    acc_root,
-                                    slot := b.header.slot,
-                                    reported
-                                  }
-                              let s17 := alloc.vec.Vec.deref v1
-                              let r7 ←
-                                jam_preimages.preimages jam_shuffleHasherInst
-                                  s.accounts «as».pstate.accounts s17
-                                  b.header.slot
-                              match r7 with
-                              | core.result.Result.Ok a7 =>
-                                let i9 ←
-                                  lift (UScalar.cast .Usize params.core_count)
-                                let i10 ←
-                                  lift (UScalar.cast .Usize
-                                    params.auth_pool_size)
-                                let s18 := alloc.vec.Vec.deref s.auth_pools
-                                let s19 :=
-                                  alloc.vec.Vec.deref «as».pstate.auth_queue
-                                let s20 := alloc.vec.Vec.deref used
-                                let auth_pools ←
-                                  jam_authorization.authorizations i9 i10 s18
-                                    s19 b.header.slot s20
-                                let s21 ←
-                                  jam_collections.SortedSet.as_slice
-                                    jam_collections.ArrayU832.Insts.Jam_collectionsKey
-                                    o1.reporters
-                                let v13 ← import.copy_hashes s21
-                                let o2 ← jam_codec.HashSet.from_sorted v13
-                                match o2 with
-                                | none =>
-                                  ok (core.result.Result.Err
-                                    import.BlockError.Internal, inv1)
-                                | some r8 =>
-                                  let stats ←
-                                    import.import_block_with_loop5 0#usize v11
-                                      (alloc.vec.Vec.new jam_work.AccStat)
-                                  let s22 := alloc.vec.Vec.deref s.val_stats
-                                  let s23 :=
-                                    alloc.vec.Vec.deref s.val_stats_last
-                                  let s24 := alloc.vec.Vec.deref assurers
-                                  let s25 := alloc.vec.Vec.deref v1
-                                  let s26 := alloc.vec.Vec.deref saf.active
-                                  let v14 ← import.eds s26
-                                  let s27 := alloc.vec.Vec.deref v14
-                                  let o3 ←
-                                    jam_statistics.validator_stats
-                                      params.epoch_len s22 s23 s.tau
-                                      b.header.slot s24 b.header.author_index
-                                      ticket_count s25 s27 r8
-                                  match o3 with
-                                  | none =>
-                                    ok (core.result.Result.Err
-                                      import.BlockError.Internal, inv1)
-                                  | some v15 =>
-                                    let (val_stats, val_stats_last) := v15
-                                    let i11 ←
-                                      lift (UScalar.cast .Usize
-                                        params.core_count)
-                                    let s28 := alloc.vec.Vec.deref incoming
-                                    let s29 := alloc.vec.Vec.deref avail
-                                    let s30 := alloc.vec.Vec.deref bitfields
-                                    let o4 ←
-                                      jam_statistics.core_stats i11 s28 s29 s30
-                                    match o4 with
-                                    | none =>
-                                      ok (core.result.Result.Err
-                                        import.BlockError.Internal, inv1)
-                                    | some c =>
-                                      let s31 := alloc.vec.Vec.deref incoming
-                                      let s32 := alloc.vec.Vec.deref v1
-                                      let s33 := alloc.vec.Vec.deref stats
-                                      let o5 ←
-                                        jam_statistics.service_stats s31 s32
-                                          s33
-                                      match o5 with
-                                      | none =>
-                                        ok (core.result.Result.Err
-                                          import.BlockError.Internal, inv1)
-                                      | some m =>
-                                        ok (core.result.Result.Ok
-                                          ({
-                                             auth_pools,
-                                             auth_queue :=
-                                               «as».pstate.auth_queue,
-                                             recent_history,
-                                             belt,
-                                             last_acc_out := v12,
-                                             pending := saf.pending,
-                                             ring_root := saf.ring_root,
-                                             seal_keys := saf.seal_keys,
-                                             accumulator := saf.accumulator,
-                                             accounts := a7,
-                                             eta := saf.eta,
-                                             staging := «as».pstate.staging,
-                                             active := saf.active,
-                                             prev := saf.prev,
-                                             avail := o1.assignments,
-                                             tau := b.header.slot,
-                                             manager := «as».pstate.manager,
-                                             assigners :=
-                                               «as».pstate.assigners,
-                                             delegator :=
-                                               «as».pstate.delegator,
-                                             registrar :=
-                                               «as».pstate.registrar,
-                                             always_acc :=
-                                               «as».pstate.always_acc,
-                                             disputes := o.state,
-                                             val_stats,
-                                             val_stats_last,
-                                             core_stats := c,
-                                             service_stats := m,
-                                             ready := «as».ready,
-                                             accumulated := «as».accumulated
-                                           },
-                                          { available := avail, acc_root }),
-                                          inv1)
-                              | core.result.Result.Err e =>
-                                ok (core.result.Result.Err
-                                  (import.BlockError.Preimages e), inv1)
-                            | core.result.Result.Err e =>
-                              ok (core.result.Result.Err
-                                (import.BlockError.Accumulation e), inv1)
-                          | core.result.Result.Err e =>
-                            ok (core.result.Result.Err
-                              (import.BlockError.Reports e), inv)
-                        | core.result.Result.Err e =>
-                          ok (core.result.Result.Err
-                            (import.BlockError.Assurances e), inv)
-                      else
-                        ok (core.result.Result.Err (import.BlockError.Header
-                          HeaderCheck.Seal), inv)
-                  else
-                    ok (core.result.Result.Err (import.BlockError.Header
-                      HeaderCheck.WinnersMark), inv)
-                else
-                  ok (core.result.Result.Err (import.BlockError.Header
-                    HeaderCheck.EpochMark), inv)
-              | core.result.Result.Err e =>
-                ok (core.result.Result.Err (import.BlockError.Safrole e), inv)
-            else
-              ok (core.result.Result.Err (import.BlockError.Header
-                HeaderCheck.OffendersMark), inv)
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err (import.BlockError.Disputes e), inv)
-        else
-          ok (core.result.Result.Err (import.BlockError.Header
-            HeaderCheck.ExtrinsicHash), inv)
-      else
-        ok (core.result.Result.Err (import.BlockError.Header
-          HeaderCheck.PriorStateRoot), inv)
-    else
-      ok (core.result.Result.Err (import.BlockError.Header HeaderCheck.Parent),
-        inv)
+                { recent_dagger, psi := o.state, saf := r3, avail, g_out := o1
+                } b.header s9 ticket_count inp
+            | core.result.Result.Err e => ok (core.result.Result.Err e, inv)
+          | core.result.Result.Err e => ok (core.result.Result.Err e, inv)
+        | core.result.Result.Err e => ok (core.result.Result.Err e, inv)
+      | core.result.Result.Err e => ok (core.result.Result.Err e, inv)
+    | core.result.Result.Err e => ok (core.result.Result.Err e, inv)
+  | core.result.Result.Err e => ok (core.result.Result.Err e, inv)
 
 /-- [jam_block::inv::rec_bound_ok]:
     Source: 'crates/jam-block/src/inv.rs', lines 11:0-18:1

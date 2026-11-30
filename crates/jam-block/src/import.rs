@@ -12,7 +12,14 @@ use jam_accumulate::ctx::PartialState;
 use jam_accumulate::invoke::Invoke;
 use jam_account::Hasher;
 use jam_assurances::{AssurancesError, AssurancesInput};
-use jam_codec::{Assurance, Disputes, Guarantee, Hash, Header, Preimage, TicketProof};
+use jam_account::Accounts;
+use jam_accumulate::accumulation::ReadyEntry;
+use jam_codec::{Assurance, AvailAssignment, Disputes, Guarantee, Hash, HashSet, Header, Preimage, RecentBlock, TicketProof, ValidatorKey};
+use jam_collections::SortedMap;
+use jam_disputes::{DisputesOutput, DisputesState};
+use jam_history::Mmr;
+use jam_reports::ReportsOutput;
+use jam_statistics::ValidatorRecord;
 use jam_collections::SortedSet;
 use jam_disputes::DisputesError;
 use jam_hash::{Blake2b256, Keccak256};
@@ -220,9 +227,377 @@ fn known_packages(s: &State) -> SortedSet<Hash> {
     SortedSet::from_vec(&hs)
 }
 
-/// $\Upsilon(\sigma, B)$ given $\mathcal{M}_\sigma(\sigma)$ (`root`) and the extrinsic hash (`xh`).
-/// `ancestors` are the retained headers, oldest first, ending with the parent.
-#[allow(clippy::too_many_arguments)]
+/// The $\mathbf{E}_G$ and $\mathbf{E}_A$ data the stages after the guarantees transition read, taken
+/// before $\mathbf{E}_G$ moves into it.
+pub struct Inputs {
+    /// $(p, e)$ for each guarantee's report: package hash and segment root.
+    pub reported: Vec<Reported>,
+    /// $(c, a)$ for each guarantee's report: core and authorizer hash.
+    pub used: Vec<jam_authorization::UsedAuth>,
+    /// Each guarantee's report.
+    pub incoming: Vec<jam_codec::WorkReport>,
+    /// Each assurance's validator index.
+    pub assurers: Vec<u16>,
+    /// Each assurance's bitfield.
+    pub bitfields: Vec<Vec<bool>>,
+}
+
+fn collect_guarantees(xs: &[Guarantee], inp: &mut Inputs) {
+    let mut i = 0;
+    while i < xs.len() {
+        let r = &xs[i].report;
+        inp.reported.push(Reported { package: r.spec.package_hash, segment_root: r.spec.segment_root });
+        inp.used.push(jam_authorization::UsedAuth { core: r.core, authorizer: r.authorizer_hash });
+        inp.incoming.push(jam_accumulate::queue::clone_report(r));
+        i += 1;
+    }
+}
+
+fn collect_assurances(xs: &[Assurance], inp: &mut Inputs) {
+    let mut i = 0;
+    while i < xs.len() {
+        inp.assurers.push(xs[i].assurer);
+        inp.bitfields.push(xs[i].bitfield.clone());
+        i += 1;
+    }
+}
+
+/// [`Inputs`] read from the extrinsic.
+pub fn collect_inputs(x: &Extrinsic) -> Inputs {
+    let mut inp = Inputs {
+        reported: Vec::new(),
+        used: Vec::new(),
+        incoming: Vec::new(),
+        assurers: Vec::new(),
+        bitfields: Vec::new(),
+    };
+    collect_guarantees(&x.guarantees, &mut inp);
+    collect_assurances(&x.assurances, &mut inp);
+    inp
+}
+
+/// Stage 1 (jam-lean `headerStage`): $\mathbf{H}_P$, $\mathbf{H}_R$, $\mathbf{H}_X$.
+pub fn header_stage<H: Blake2b256>(ancestors: &[Header], root: &Hash, xh: &Hash, h: &Header) -> Result<(), BlockError> {
+    if !ancestors.is_empty() {
+        let p = header_hash::<H>(&ancestors[ancestors.len() - 1]);
+        if !hash_eq(&h.parent, &p) {
+            return Err(BlockError::Header(HeaderCheck::Parent));
+        }
+    }
+    if !hash_eq(&h.prior_state_root, root) {
+        return Err(BlockError::Header(HeaderCheck::PriorStateRoot));
+    }
+    if !hash_eq(&h.extrinsic_hash, xh) {
+        return Err(BlockError::Header(HeaderCheck::ExtrinsicHash));
+    }
+    Ok(())
+}
+
+/// Stage 2 (jam-lean `disputesStage`): §10, then $\mathbf{H}_O$. `active_ed` and `prev_ed` are
+/// $(\kappa_v)_e$ and $(\lambda_v)_e$.
+pub fn disputes_stage<H: Blake2b256, E: jam_ed25519::EdVerify>(
+    params: &Params,
+    tau: u32,
+    active_ed: &[Hash],
+    prev_ed: &[Hash],
+    psi: &DisputesState,
+    rho: Vec<Option<AvailAssignment>>,
+    x: &Disputes,
+    h: &Header,
+) -> Result<DisputesOutput, BlockError> {
+    let d_out = match jam_disputes::disputes_transition::<H, E>(params.epoch_len, tau, active_ed, prev_ed, psi, rho, x) {
+        Ok(o) => o,
+        Err(e) => return Err(BlockError::Disputes(e)),
+    };
+    if !hashes_eq(&h.offenders_mark, &d_out.offenders_mark) {
+        return Err(BlockError::Header(HeaderCheck::OffendersMark));
+    }
+    Ok(d_out)
+}
+
+/// Safrole's parameters, read from the protocol parameters.
+pub fn safrole_params(params: &Params) -> jam_safrole::Params {
+    jam_safrole::Params {
+        epoch_len: params.epoch_len,
+        tail_start: params.epoch_tail_start,
+        max_block_tickets: params.max_block_tickets,
+    }
+}
+
+/// Stage 3 (jam-lean `safroleStage`): §6 with $\mathcal{Y}(\mathbf{H}_V)$ as the entropy
+/// contribution, then $\mathbf{H}_E$ and $\mathbf{H}_W$. `offenders` is $\psi'_O$.
+pub fn safrole_stage<H: Blake2b256, V: BsVrf, R: BsRing>(
+    ring: &R,
+    params: &Params,
+    s: SafroleState,
+    h: &Header,
+    tickets: Vec<TicketProof>,
+    offenders: &[Hash],
+) -> Result<SafroleState, BlockError> {
+    let s_in = SafroleInput { slot: h.slot, entropy: V::bs_output(&h.vrf_sig), tickets, offenders: copy_hashes(offenders) };
+    let (saf, s_out) = match jam_safrole::safrole::<H, V, R>(ring, &safrole_params(params), s, &s_in) {
+        Ok(r) => r,
+        Err(e) => return Err(BlockError::Safrole(e)),
+    };
+    if !epoch_mark_eq(&h.epoch_mark, &s_out.epoch_mark) {
+        return Err(BlockError::Header(HeaderCheck::EpochMark));
+    }
+    if !tickets_mark_eq(&h.winners_mark, &s_out.tickets_mark) {
+        return Err(BlockError::Header(HeaderCheck::WinnersMark));
+    }
+    Ok(saf)
+}
+
+/// Stage 4 (jam-lean `sealStage`): $\mathbf{H}_I$ and the seal (§5, §6.4).
+pub fn seal_stage<V: BsVrf>(params: &Params, saf: &SafroleState, h: &Header) -> Result<(), BlockError> {
+    if (h.author_index as usize) >= saf.active.len() {
+        return Err(BlockError::Header(HeaderCheck::AuthorIndex));
+    }
+    let author = jam_safrole::key_bs(&saf.active[h.author_index as usize]);
+    let mut unsigned: Vec<u8> = Vec::new();
+    h.encode_unsigned(&mut unsigned);
+    if !jam_safrole::seal_valid::<V>(
+        &safrole_params(params),
+        &saf.seal_keys,
+        &saf.eta[3],
+        &author,
+        h.slot,
+        &unsigned,
+        &h.seal_sig,
+        &h.vrf_sig,
+    ) {
+        return Err(BlockError::Header(HeaderCheck::Seal));
+    }
+    Ok(())
+}
+
+/// Stage 5 (jam-lean `assurancesStage`): §11.2. `active_ed` is $(\kappa_v)_e$ and `rho` is
+/// $\rho^\dagger$.
+pub fn assurances_stage<H: Hasher, E: jam_ed25519::EdVerify>(
+    params: &Params,
+    active_ed: Vec<Hash>,
+    saf: &SafroleState,
+    rho: Vec<Option<AvailAssignment>>,
+    xs: &[Assurance],
+    h: &Header,
+) -> Result<(Vec<jam_codec::WorkReport>, Vec<Option<AvailAssignment>>), BlockError> {
+    let a_in = AssurancesInput { slot: h.slot, parent: h.parent, active_ed, post_active_count: saf.active.len() as u32 };
+    match jam_assurances::assurances::<H, E>(params.assurance_timeout, &a_in, rho, xs) {
+        Ok(r) => Ok(r),
+        Err(e) => Err(BlockError::Assurances(e)),
+    }
+}
+
+/// Stage 6 (jam-lean `guaranteesStage`): §11.3–§11.5, with $\mathbf{A}$ built from `ancestors`
+/// and the block's header. `psi` is $\psi'$, `recent_dagger` is $\beta_H^\dagger$, `known` the known
+/// packages and `rho` is $\rho^\ddagger$.
+pub fn guarantees_stage<H: Blake2b256 + Hasher, E: jam_ed25519::EdVerify>(
+    params: &Params,
+    ancestors: &[Header],
+    h: &Header,
+    saf: &SafroleState,
+    psi: &DisputesState,
+    recent_dagger: &[RecentBlock],
+    auth_pools: &Vec<Vec<Hash>>,
+    accounts: &Accounts,
+    known: SortedSet<Hash>,
+    rho: Vec<Option<AvailAssignment>>,
+    xs: Vec<Guarantee>,
+) -> Result<ReportsOutput, BlockError> {
+    let r_in = ReportsInput {
+        slot: h.slot,
+        active_ed: eds(&saf.active),
+        previous_ed: eds(&saf.prev),
+        entropy2: saf.eta[2],
+        entropy3: saf.eta[3],
+        offenders: psi.offenders.clone(),
+        recent: clone_recents(recent_dagger),
+        auth_pools: auth_pools.clone(),
+        known,
+    };
+    let anc = ancestry::<H>(ancestors, h);
+    match jam_reports::guarantees::<H, E, Ancestry>(params, &anc, &r_in, accounts, rho, xs) {
+        Ok(o) => Ok(o),
+        Err(e) => Err(BlockError::Reports(e)),
+    }
+}
+
+/// The fields of σ the stages after the guarantees transition read.
+pub struct Kept {
+    pub tau: u32,
+    pub auth_pools: Vec<Vec<Hash>>,
+    pub auth_queue: Vec<Vec<Hash>>,
+    pub belt: Mmr,
+    pub accounts: Accounts,
+    pub staging: Vec<ValidatorKey>,
+    pub manager: u32,
+    pub assigners: Vec<u32>,
+    pub delegator: u32,
+    pub registrar: u32,
+    pub always_acc: SortedMap<u32, u64>,
+    pub val_stats: Vec<ValidatorRecord>,
+    pub val_stats_last: Vec<ValidatorRecord>,
+    pub ready: Vec<Vec<ReadyEntry>>,
+    pub accumulated: Vec<HashSet>,
+}
+
+/// The outputs of the stages up to and including the guarantees transition (jam-lean
+/// `Spec.BlockImport.Pre`).
+pub struct Pre {
+    pub recent_dagger: Vec<RecentBlock>,
+    pub psi: DisputesState,
+    pub saf: SafroleState,
+    pub avail: Vec<jam_codec::WorkReport>,
+    pub g_out: ReportsOutput,
+}
+
+fn acc_outputs(o: &[(u32, Hash)]) -> Vec<AccOutput> {
+    let mut outs: Vec<AccOutput> = Vec::new();
+    let mut i = 0;
+    while i < o.len() {
+        outs.push(AccOutput { service: o[i].0, hash: o[i].1 });
+        i += 1;
+    }
+    outs
+}
+
+fn acc_stats(a: &[(u32, jam_accumulate::accumulation::AccStat)]) -> Vec<jam_work::AccStat> {
+    let mut stats: Vec<jam_work::AccStat> = Vec::new();
+    let mut i = 0;
+    while i < a.len() {
+        let (sv, x) = &a[i];
+        stats.push(jam_work::AccStat { service: *sv, count: x.digests, transfers: x.transfers, gas: x.gas });
+        i += 1;
+    }
+    stats
+}
+
+/// The stages after the guarantees transition (jam-lean `Spec.BlockImport.afterGuarantees`):
+/// §12 accumulation, §7 recent history, §12.4 preimages, §8 authorizations, §13 statistics, and σ′.
+pub fn after_guarantees<H: Blake2b256 + Hasher, K: Keccak256, I: Invoke<M>, M: Mem>(
+    params: &Params,
+    inv: &mut I,
+    k: Kept,
+    pre: Pre,
+    h: &Header,
+    preimages: &[Preimage],
+    ticket_count: u64,
+    inp: Inputs,
+) -> Result<(State, ImportTrace), BlockError> {
+    let slot = h.slot;
+    let saf = pre.saf;
+    let avail = pre.avail;
+    // §12: accumulation of R.
+    let acc_pre = AccState {
+        slot: k.tau,
+        entropy: saf.eta[0],
+        ready: k.ready,
+        accumulated: k.accumulated,
+        pstate: PartialState {
+            accounts: k.accounts.clone(),
+            staging: k.staging,
+            auth_queue: k.auth_queue,
+            manager: k.manager,
+            assigners: k.assigners,
+            delegator: k.delegator,
+            registrar: k.registrar,
+            always_acc: k.always_acc,
+        },
+    };
+    let acc = match jam_accumulate::stf::accumulate::<I, M, H>(inv, params, acc_pre, slot, &avail) {
+        Ok(a) => a,
+        Err(e) => return Err(BlockError::Accumulation(e)),
+    };
+    // §7: recent history.
+    let acc_root = jam_history::acc_out_root::<K>(&acc_outputs(&acc.outputs));
+    let h_in = HistoryInput {
+        header_hash: header_hash::<H>(h),
+        parent_state_root: h.prior_state_root,
+        acc_root,
+        slot,
+        reported: inp.reported,
+    };
+    let (recent_history, belt) =
+        jam_history::recent_history_of::<K>(params.recent_history_len as usize, pre.recent_dagger, k.belt, &h_in);
+    // §12.4: preimages.
+    let ps = acc.state.pstate;
+    let accounts = match jam_preimages::preimages::<H>(&k.accounts, ps.accounts, preimages, slot) {
+        Ok(a) => a,
+        Err(e) => return Err(BlockError::Preimages(e)),
+    };
+    // §8: authorizations.
+    let auth_pools = jam_authorization::authorizations(
+        params.core_count as usize,
+        params.auth_pool_size as usize,
+        &k.auth_pools,
+        &ps.auth_queue,
+        slot,
+        &inp.used,
+    );
+    // §13: statistics.
+    let reporters = match jam_codec::HashSet::from_sorted(copy_hashes(pre.g_out.reporters.as_slice())) {
+        Some(r) => r,
+        None => return Err(BlockError::Internal),
+    };
+    let stats = acc_stats(&acc.stats);
+    let (val_stats, val_stats_last) = match jam_statistics::validator_stats(
+        params.epoch_len,
+        &k.val_stats,
+        &k.val_stats_last,
+        k.tau,
+        slot,
+        &inp.assurers,
+        h.author_index,
+        ticket_count,
+        preimages,
+        &eds(&saf.active),
+        &reporters,
+    ) {
+        Some(v) => v,
+        None => return Err(BlockError::Internal),
+    };
+    let core_stats = match jam_statistics::core_stats(params.core_count as usize, &inp.incoming, &avail, &inp.bitfields) {
+        Some(c) => c,
+        None => return Err(BlockError::Internal),
+    };
+    let service_stats = match jam_statistics::service_stats(&inp.incoming, preimages, &stats) {
+        Some(m) => m,
+        None => return Err(BlockError::Internal),
+    };
+    let s2 = State {
+        auth_pools,
+        auth_queue: ps.auth_queue,
+        recent_history,
+        belt,
+        last_acc_out: acc.outputs,
+        pending: saf.pending,
+        ring_root: saf.ring_root,
+        seal_keys: saf.seal_keys,
+        accumulator: saf.accumulator,
+        accounts,
+        eta: saf.eta,
+        staging: ps.staging,
+        active: saf.active,
+        prev: saf.prev,
+        avail: pre.g_out.assignments,
+        tau: slot,
+        manager: ps.manager,
+        assigners: ps.assigners,
+        delegator: ps.delegator,
+        registrar: ps.registrar,
+        always_acc: ps.always_acc,
+        disputes: pre.psi,
+        val_stats,
+        val_stats_last,
+        core_stats,
+        service_stats,
+        ready: acc.state.ready,
+        accumulated: acc.state.accumulated,
+    };
+    Ok((s2, ImportTrace { available: avail, acc_root }))
+}
+
+/// $\Upsilon(\sigma, B)$ (jam-lean `importBlockWith`): the stages in sequence.
 pub fn import_block_with<
     H: Blake2b256 + Hasher,
     K: Keccak256,
@@ -243,73 +618,19 @@ pub fn import_block_with<
 ) -> Result<(State, ImportTrace), BlockError> {
     let h = &b.header;
     let x = b.extrinsic;
-    // What the later steps read from E_G and E_A, taken before E_G moves into the guarantees step.
-    let mut reported: Vec<Reported> = Vec::new();
-    let mut used: Vec<jam_authorization::UsedAuth> = Vec::new();
-    let mut incoming: Vec<jam_codec::WorkReport> = Vec::new();
-    let mut i = 0;
-    while i < x.guarantees.len() {
-        let r = &x.guarantees[i].report;
-        reported.push(Reported { package: r.spec.package_hash, segment_root: r.spec.segment_root });
-        used.push(jam_authorization::UsedAuth { core: r.core, authorizer: r.authorizer_hash });
-        incoming.push(jam_accumulate::queue::clone_report(r));
-        i += 1;
-    }
-    let mut assurers: Vec<u16> = Vec::new();
-    let mut bitfields: Vec<Vec<bool>> = Vec::new();
-    i = 0;
-    while i < x.assurances.len() {
-        assurers.push(x.assurances[i].assurer);
-        bitfields.push(x.assurances[i].bitfield.clone());
-        i += 1;
-    }
+    let inp = collect_inputs(&x);
     let ticket_count = x.tickets.len() as u64;
-    // §5: the parent, the prior state root and the extrinsic hash.
-    if !ancestors.is_empty() {
-        let p = header_hash::<H>(&ancestors[ancestors.len() - 1]);
-        if !hash_eq(&h.parent, &p) {
-            return Err(BlockError::Header(HeaderCheck::Parent));
-        }
+    match header_stage::<H>(ancestors, root, xh, h) {
+        Ok(()) => {}
+        Err(e) => return Err(e),
     }
-    if !hash_eq(&h.prior_state_root, root) {
-        return Err(BlockError::Header(HeaderCheck::PriorStateRoot));
-    }
-    if !hash_eq(&h.extrinsic_hash, xh) {
-        return Err(BlockError::Header(HeaderCheck::ExtrinsicHash));
-    }
-    let slot = h.slot;
     let known = known_packages(&s);
     let active_ed = eds(&s.active);
     let prev_ed = eds(&s.prev);
-    // β_H^†.
     let recent_dagger = jam_history::with_parent_root(clone_recents(&s.recent_history), h.prior_state_root);
-    // §10: ψ′ and ρ^†.
-    let d_out = match jam_disputes::disputes_transition::<H, E>(
-        params.epoch_len,
-        s.tau,
-        &active_ed,
-        &prev_ed,
-        &s.disputes,
-        s.avail,
-        &x.disputes,
-    ) {
+    let d_out = match disputes_stage::<H, E>(params, s.tau, &active_ed, &prev_ed, &s.disputes, s.avail, &x.disputes, h) {
         Ok(o) => o,
-        Err(e) => return Err(BlockError::Disputes(e)),
-    };
-    if !hashes_eq(&h.offenders_mark, &d_out.offenders_mark) {
-        return Err(BlockError::Header(HeaderCheck::OffendersMark));
-    }
-    // §6: Safrole, with Y(H_V) as the entropy contribution.
-    let s_params = jam_safrole::Params {
-        epoch_len: params.epoch_len,
-        tail_start: params.epoch_tail_start,
-        max_block_tickets: params.max_block_tickets,
-    };
-    let s_in = SafroleInput {
-        slot,
-        entropy: V::bs_output(&h.vrf_sig),
-        tickets: x.tickets,
-        offenders: copy_hashes(d_out.state.offenders.as_slice()),
+        Err(e) => return Err(e),
     };
     let s_state = SafroleState {
         tau: s.tau,
@@ -322,186 +643,51 @@ pub fn import_block_with<
         seal_keys: s.seal_keys,
         ring_root: s.ring_root,
     };
-    let (saf, s_out) = match jam_safrole::safrole::<H, V, R>(ring, &s_params, s_state, &s_in) {
+    let saf = match safrole_stage::<H, V, R>(ring, params, s_state, h, x.tickets, d_out.state.offenders.as_slice()) {
         Ok(r) => r,
-        Err(e) => return Err(BlockError::Safrole(e)),
+        Err(e) => return Err(e),
     };
-    if !epoch_mark_eq(&h.epoch_mark, &s_out.epoch_mark) {
-        return Err(BlockError::Header(HeaderCheck::EpochMark));
+    match seal_stage::<V>(params, &saf, h) {
+        Ok(()) => {}
+        Err(e) => return Err(e),
     }
-    if !tickets_mark_eq(&h.winners_mark, &s_out.tickets_mark) {
-        return Err(BlockError::Header(HeaderCheck::WinnersMark));
-    }
-    // §5, §6.4: the author and the seal.
-    if (h.author_index as usize) >= saf.active.len() {
-        return Err(BlockError::Header(HeaderCheck::AuthorIndex));
-    }
-    let author = jam_safrole::key_bs(&saf.active[h.author_index as usize]);
-    let mut unsigned: Vec<u8> = Vec::new();
-    h.encode_unsigned(&mut unsigned);
-    if !jam_safrole::seal_valid::<V>(
-        &s_params,
-        &saf.seal_keys,
-        &saf.eta[3],
-        &author,
-        slot,
-        &unsigned,
-        &h.seal_sig,
-        &h.vrf_sig,
-    ) {
-        return Err(BlockError::Header(HeaderCheck::Seal));
-    }
-    // §11.2: assurances.
-    let a_in = AssurancesInput {
-        slot,
-        parent: h.parent,
-        active_ed,
-        post_active_count: saf.active.len() as u32,
-    };
-    let (avail, rho_dd) = match jam_assurances::assurances::<H, E>(
-        params.assurance_timeout,
-        &a_in,
-        d_out.assignments,
-        &x.assurances,
-    ) {
+    let (avail, rho_dd) = match assurances_stage::<H, E>(params, active_ed, &saf, d_out.assignments, &x.assurances, h) {
         Ok(r) => r,
-        Err(e) => return Err(BlockError::Assurances(e)),
+        Err(e) => return Err(e),
     };
-    // §11.3–§11.5: guarantees.
-    let r_in = ReportsInput {
-        slot,
-        active_ed: eds(&saf.active),
-        previous_ed: eds(&saf.prev),
-        entropy2: saf.eta[2],
-        entropy3: saf.eta[3],
-        offenders: d_out.state.offenders.clone(),
-        recent: clone_recents(&recent_dagger),
-        auth_pools: s.auth_pools.clone(),
+    let g_out = match guarantees_stage::<H, E>(
+        params,
+        ancestors,
+        h,
+        &saf,
+        &d_out.state,
+        &recent_dagger,
+        &s.auth_pools,
+        &s.accounts,
         known,
-    };
-    let anc = ancestry::<H>(ancestors, h);
-    let g_out = match jam_reports::guarantees::<H, E, Ancestry>(params, &anc, &r_in, &s.accounts, rho_dd, x.guarantees) {
+        rho_dd,
+        x.guarantees,
+    ) {
         Ok(o) => o,
-        Err(e) => return Err(BlockError::Reports(e)),
+        Err(e) => return Err(e),
     };
-    // §12: accumulation of R.
-    let acc_pre = AccState {
-        slot: s.tau,
-        entropy: saf.eta[0],
+    let k = Kept {
+        tau: s.tau,
+        auth_pools: s.auth_pools,
+        auth_queue: s.auth_queue,
+        belt: s.belt,
+        accounts: s.accounts,
+        staging: s.staging,
+        manager: s.manager,
+        assigners: s.assigners,
+        delegator: s.delegator,
+        registrar: s.registrar,
+        always_acc: s.always_acc,
+        val_stats: s.val_stats,
+        val_stats_last: s.val_stats_last,
         ready: s.ready,
         accumulated: s.accumulated,
-        pstate: PartialState {
-            accounts: s.accounts.clone(),
-            staging: s.staging,
-            auth_queue: s.auth_queue,
-            manager: s.manager,
-            assigners: s.assigners,
-            delegator: s.delegator,
-            registrar: s.registrar,
-            always_acc: s.always_acc,
-        },
     };
-    let acc = match jam_accumulate::stf::accumulate::<I, M, H>(inv, params, acc_pre, slot, &avail) {
-        Ok(a) => a,
-        Err(e) => return Err(BlockError::Accumulation(e)),
-    };
-    // §7: recent history.
-    let mut outs: Vec<AccOutput> = Vec::new();
-    i = 0;
-    while i < acc.outputs.len() {
-        outs.push(AccOutput { service: acc.outputs[i].0, hash: acc.outputs[i].1 });
-        i += 1;
-    }
-    let acc_root = jam_history::acc_out_root::<K>(&outs);
-    let h_in = HistoryInput {
-        header_hash: header_hash::<H>(h),
-        parent_state_root: h.prior_state_root,
-        acc_root,
-        slot,
-        reported,
-    };
-    let (recent_history, belt) =
-        jam_history::recent_history_of::<K>(params.recent_history_len as usize, recent_dagger, s.belt, &h_in);
-    // §12.4: preimages.
-    let ps = acc.state.pstate;
-    let accounts = match jam_preimages::preimages::<H>(&s.accounts, ps.accounts, &x.preimages, slot) {
-        Ok(a) => a,
-        Err(e) => return Err(BlockError::Preimages(e)),
-    };
-    // §8: authorizations.
-    let auth_pools = jam_authorization::authorizations(
-        params.core_count as usize,
-        params.auth_pool_size as usize,
-        &s.auth_pools,
-        &ps.auth_queue,
-        slot,
-        &used,
-    );
-    // §13: statistics.
-    let reporters = match jam_codec::HashSet::from_sorted(copy_hashes(g_out.reporters.as_slice())) {
-        Some(r) => r,
-        None => return Err(BlockError::Internal),
-    };
-    let mut stats: Vec<jam_work::AccStat> = Vec::new();
-    i = 0;
-    while i < acc.stats.len() {
-        let (sv, a) = &acc.stats[i];
-        stats.push(jam_work::AccStat { service: *sv, count: a.digests, transfers: a.transfers, gas: a.gas });
-        i += 1;
-    }
-    let (val_stats, val_stats_last) = match jam_statistics::validator_stats(
-        params.epoch_len,
-        &s.val_stats,
-        &s.val_stats_last,
-        s.tau,
-        slot,
-        &assurers,
-        h.author_index,
-        ticket_count,
-        &x.preimages,
-        &eds(&saf.active),
-        &reporters,
-    ) {
-        Some(v) => v,
-        None => return Err(BlockError::Internal),
-    };
-    let core_stats = match jam_statistics::core_stats(params.core_count as usize, &incoming, &avail, &bitfields) {
-        Some(c) => c,
-        None => return Err(BlockError::Internal),
-    };
-    let service_stats = match jam_statistics::service_stats(&incoming, &x.preimages, &stats) {
-        Some(m) => m,
-        None => return Err(BlockError::Internal),
-    };
-    let s2 = State {
-        auth_pools,
-        auth_queue: ps.auth_queue,
-        recent_history,
-        belt,
-        last_acc_out: acc.outputs,
-        pending: saf.pending,
-        ring_root: saf.ring_root,
-        seal_keys: saf.seal_keys,
-        accumulator: saf.accumulator,
-        accounts,
-        eta: saf.eta,
-        staging: ps.staging,
-        active: saf.active,
-        prev: saf.prev,
-        avail: g_out.assignments,
-        tau: slot,
-        manager: ps.manager,
-        assigners: ps.assigners,
-        delegator: ps.delegator,
-        registrar: ps.registrar,
-        always_acc: ps.always_acc,
-        disputes: d_out.state,
-        val_stats,
-        val_stats_last,
-        core_stats,
-        service_stats,
-        ready: acc.state.ready,
-        accumulated: acc.state.accumulated,
-    };
-    Ok((s2, ImportTrace { available: avail, acc_root }))
+    let pre = Pre { recent_dagger, psi: d_out.state, saf, avail, g_out };
+    after_guarantees::<H, K, I, M>(params, inv, k, pre, h, &x.preimages, ticket_count, inp)
 }
