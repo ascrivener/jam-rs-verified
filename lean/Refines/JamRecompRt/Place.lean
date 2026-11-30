@@ -156,6 +156,81 @@ theorem place_spec (m : jam_recomp_arm64.module.Module) (b : place.Bases) :
     simp (failIfUnchanged := false) only [WP.spec_ok]
     exact fun hb => h (hiff.mpr hb)
 
+/-! ## The code-only placement (`place_code`)
+
+The data bases (PVM region, page table, context block, djump table) enter the Lean layout only as
+`memBase`, `permBase`, `ctxBase` and `djumpBase`; every address the Rust computes (entries,
+relocated djump table, panic and entry stubs) is `abs` of the code base. `place_code` takes the
+code base and the return address only; the data bases are the buffers' actual addresses, chosen
+per call (`NativeCallAt`). -/
+
+/-- Bases with code base `cb`, return address `ex` and data bases `mb pb xb db`. -/
+def bAt (cb ex mb pb xb db : BitVec 64) : Refines.JamRecompArm64.Bases := ⟨cb, mb, pb, xb, db, ex⟩
+
+/-- The code-only half of `BasesOK`: `ExitOutsideCode`, which reads the code base and the return
+    address only (the data bases here are placeholders and do not matter: `codeOK_iff`). -/
+def CodeOK (m : ModuleL) (cb ex : BitVec 64) : Prop := ExitOutsideCode (place m (bAt cb ex 0 0 0 0))
+
+/-- `ExitOutsideCode` at any data bases is `CodeOK`. -/
+theorem codeOK_iff (m : ModuleL) (cb ex mb pb xb db : BitVec 64) :
+    ExitOutsideCode (place m (bAt cb ex mb pb xb db)) ↔ CodeOK m cb ex := Iff.rfl
+
+/-- `abs` reads the code base only. -/
+theorem abs_bAt (cb ex mb pb xb db : BitVec 64) :
+    Refines.JamRecompArm64.abs (bAt cb ex mb pb xb db) = Refines.JamRecompArm64.abs (bAt cb ex 0 0 0 0) :=
+  rfl
+
+theorem code_ok_spec (cl code exit : U64) :
+    place.code_ok cl code exit ⦃ r => (r = true ↔
+      code.val + cl.val ≤ 2 ^ 64 ∧ cl.val ≤ (exit.val + (2 ^ 64 - code.val)) % 2 ^ 64) ⦄ := by
+  unfold place.code_ok
+  step*
+  simp only [Bool.and_eq_true, decide_eq_true_eq, *, cast128]
+  have e4 : cl ≤ core.num.U64.wrapping_sub exit code ↔
+      cl.val ≤ (exit.val + (2 ^ 64 - code.val)) % 2 ^ 64 := by
+    rw [UScalar.le_equiv, core.num.U64.wrapping_sub_val_eq]; simp [UScalar.size, UScalarTy.numBits, U64.size, U64.numBits]
+  simp only [ge_iff_le, e4]
+
+theorem codeProp_iff (m : ModuleL) (code exit : U64) :
+    (code.val + m.code.length ≤ 2 ^ 64 ∧
+      m.code.length ≤ (exit.val + (2 ^ 64 - code.val)) % 2 ^ 64) ↔ CodeOK m code.bv exit.bv := by
+  simp only [CodeOK, ExitOutsideCode, place, bAt, BitVec.toNat_sub, UScalar.bv_toNat, Nat.not_lt]
+  rw [Nat.add_comm (2 ^ 64 - _) _]
+
+/-- **`place_code_spec`**: `place_code` returns `none` exactly when `CodeOK` fails; otherwise its
+    djump table, entry tables, panic stub and entry stub are the Lean `place`'s at any bases with
+    this code base (`abs_bAt`), address for address. -/
+theorem place_code_spec (m : jam_recomp_arm64.module.Module) (code exit : U64) :
+    place.place_code m code exit ⦃ r => match r with
+      | none => ¬ CodeOK (moduleOf m) code.bv exit.bv
+      | some pl =>
+        CodeOK (moduleOf m) code.bv exit.bv ∧
+        (placedOf pl).djump = (moduleOf m).djump.map (Refines.JamRecompArm64.abs (bAt code.bv exit.bv 0 0 0 0)) ∧
+        (placedOf pl).entryL = (moduleOf m).entryL.map (Refines.JamRecompArm64.abs (bAt code.bv exit.bv 0 0 0 0)) ∧
+        (placedOf pl).entryC = (moduleOf m).entryC.map (Refines.JamRecompArm64.abs (bAt code.bv exit.bv 0 0 0 0)) ∧
+        (placedOf pl).panic = Refines.JamRecompArm64.abs (bAt code.bv exit.bv 0 0 0 0) (moduleOf m).stubs.panic ∧
+        (placedOf pl).call = Refines.JamRecompArm64.abs (bAt code.bv exit.bv 0 0 0 0) (moduleOf m).stubs.call ⦄ := by
+  unfold place.place_code
+  step as ⟨cl, hcl⟩
+  step with code_ok_spec cl code exit as ⟨ok', hok⟩
+  have hiff : ok' = true ↔ CodeOK (moduleOf m) code.bv exit.bv := by
+    rw [hok, ← codeProp_iff]
+    simp [moduleOf, hcl]
+  split
+  · rename_i h
+    step with relocate_spec code _ as ⟨v, hv⟩
+    step with relocate_spec code _ as ⟨v1, hv1⟩
+    step with relocate_spec code _ as ⟨v2, hv2⟩
+    step as ⟨i4, hi4⟩
+    step as ⟨i5, hi5⟩
+    simp (failIfUnchanged := false) only [WP.spec_ok]
+    refine ⟨hiff.mp h, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      simp (failIfUnchanged := false) [ofNat_val, alloc.vec.Vec.deref, placedOf, bAt, Refines.JamRecompArm64.abs, moduleOf, stubsOf, hv, hv1, hv2, hi4, hi5,
+        List.map_map, Function.comp_def, core.num.U64.wrapping_add_bv_eq]
+  · rename_i h
+    simp (failIfUnchanged := false) only [WP.spec_ok]
+    exact fun hb => h (hiff.mpr hb)
+
 /-- Concrete bases above 2^40 (as in the Rust test `place_accepts_and_relocates`). -/
 def bases₀ : place.Bases :=
   ⟨1168231104512#u64, 1099511627776#u64, 1108101562368#u64, 1116691496960#u64,

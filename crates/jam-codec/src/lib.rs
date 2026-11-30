@@ -753,6 +753,43 @@ impl Encode for Header {
     }
 }
 
+/// A judgment $(v, i, s)$ of the disputes extrinsic (GP eq. `disputesextrinsics`): validity, judge
+/// index, signature.
+pub struct Judgment {
+    pub valid: bool,
+    pub index: u16,
+    pub signature: [u8; 64],
+}
+
+/// A verdict $(r, a, \mathbf{j})$: report hash, epoch index, judgments.
+pub struct Verdict {
+    pub target: Hash,
+    pub age: u32,
+    pub votes: Vec<Judgment>,
+}
+
+/// A culprit $(r, f, s)$: report hash, offender's Ed25519 key, signature.
+pub struct Culprit {
+    pub target: Hash,
+    pub key: Hash,
+    pub signature: [u8; 64],
+}
+
+/// A fault $(r, v, f, s)$: report hash, validity, offender's Ed25519 key, signature.
+pub struct Fault {
+    pub target: Hash,
+    pub valid: bool,
+    pub key: Hash,
+    pub signature: [u8; 64],
+}
+
+/// The disputes extrinsic $\mathbf{E}_D = (\mathbf{E}_V, \mathbf{E}_C, \mathbf{E}_F)$.
+pub struct Disputes {
+    pub verdicts: Vec<Verdict>,
+    pub culprits: Vec<Culprit>,
+    pub faults: Vec<Fault>,
+}
+
 /// One entry of the recent blocks $\beta_H$ (GP v0.8.1 eq. `recenthistoryspec`): header hash $h$,
 /// state root $s$, accumulation-output super-peak $b$, timeslot $t$, and the reported packages
 /// $\mathbf{p}$ (work-package hash to segment root). Shared by the history transition (which builds it)

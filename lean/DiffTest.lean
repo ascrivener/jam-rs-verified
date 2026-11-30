@@ -19,6 +19,7 @@ import DiffTest.JamAssurances
 import DiffTest.JamReports
 import DiffTest.JamStatistics
 import DiffTest.JamAccumulate
+import DiffTest.JamDisputes
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -37,6 +38,7 @@ Each crate's checker is `DiffTest/<Crate>.lean`; a new crate adds one import and
 def checkers : List (List String × (List String → Option Bool)) :=
   [(DiffTest.JamCodec.tags, DiffTest.JamCodec.runCase),
    (DiffTest.JamShuffle.tags, DiffTest.JamShuffle.runCase),
+   (DiffTest.JamDisputes.tags, DiffTest.JamDisputes.runCase),
    (DiffTest.JamPvm.tags, DiffTest.JamPvm.runCase),
    (DiffTest.JamPvmMemory.tags, DiffTest.JamPvmMemory.runCase),
    (DiffTest.JamPvmBlob.tags, DiffTest.JamPvmBlob.runCase),

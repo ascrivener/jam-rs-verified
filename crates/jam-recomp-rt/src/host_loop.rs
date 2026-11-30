@@ -2,7 +2,7 @@
 //! part 2): write (ı, ϱ, ϱ̃, φ) and the entry address to the context block, make the native call,
 //! read the exit back; on a host call, run the handler over the native memory and re-enter at
 //! ı + 1 + skip(ı) with ϱ̃ kept. Proved equal to jam-lean's `PVM.psiHStar` in
-//! `lean/Refines/JamRecompRt/HostLoop.lean` (`psi_h_native_spec`), given the trusted `NativeCall′`
+//! `lean/Refines/JamRecompRt/HostLoop.lean` (`psi_h_native_spec`), given the trusted `NativeCallAt`
 //! about [`Call`] and the compiled module's `CallSimulation`.
 
 use crate::native_mem::NativeMem;
@@ -13,16 +13,20 @@ use jam_pvm::exec::Status;
 use jam_pvm::program::{Program, Regs};
 use jam_pvm::psi_h::{Host, HostStatus};
 
-/// The context block (`RecompilerCore.ctxWords` = 20 words): 0 kind, 1 payload, 2 ı, 3 ϱ, 4 ϱ̃,
-/// 5–17 φ, 18 the native entry. It lives at the bases' `ctx` address.
+/// The context block: words 0–19 are `RecompilerCore`'s (`ctxWords` = 20): 0 kind, 1 payload, 2 ı,
+/// 3 ϱ, 4 ϱ̃, 5–17 φ, 18 the native entry. Words 20–21 belong to the trusted trampoline (20 holds
+/// its saved stack pointer). They lie outside the region the native code may write, so the core's
+/// `Segment` preserves them, and no proof here reads them.
 pub struct Ctx {
-    pub w: [u64; 20],
+    pub w: [u64; 22],
 }
 
-/// One native call: the trampoline (bases in X20–X23, the return address in X24) into the entry
-/// stub, up to the first return. Implemented by the trusted crate; its contract is `NativeCall′`.
+/// One native call: the trampoline (the buffers' addresses in X20–X23, the return address in X24)
+/// into the entry stub at `call_addr` (`Placed::call`), up to the first return. `dj` is the
+/// relocated djump table (`Placed::djump`), which the native code reads at the djump base.
+/// Implemented by the trusted crate; its contract is `NativeCallAt`.
 pub trait Call {
-    fn call(&mut self, mem: &mut NativeMem, ctx: &mut Ctx);
+    fn call(&mut self, mem: &mut NativeMem, ctx: &mut Ctx, dj: &[u64], call_addr: u64);
 }
 
 /// The native entry for (ϱ̃, ı): the no-charge or charging entry, or the panic stub past the tables
@@ -73,7 +77,7 @@ fn call_once<C: Call>(
         k += 1;
     }
     ctx.w[18] = entry(pl, ch, i);
-    c.call(mem, ctx);
+    c.call(mem, ctx, &pl.djump, pl.call);
     let mut k: usize = 0;
     while k < 13 {
         regs[k] = ctx.w[5 + k];
@@ -119,7 +123,7 @@ fn run<C: Call, H: Host<NativeMem>>(
 /// $\Psi_H^\ast(p, \imath, \varrho, \tilde\varrho, \varphi, \mu, f, x)$ on the native module `pl` compiled
 /// from `p`, with μ in `mem`. Returns (ε, ı, ϱ, ϱ̃) and updates φ, `mem` and the handler in place.
 ///
-/// Refines `PVM.psiHStar` (under `NativeCall′` and `CallSimulation`).
+/// Refines `PVM.psiHStar` (under `NativeCallAt` and `CallSimulation`).
 #[allow(clippy::too_many_arguments)]
 pub fn psi_h_native<C: Call, H: Host<NativeMem>>(
     p: &[u8],

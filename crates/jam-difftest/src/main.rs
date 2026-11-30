@@ -31,6 +31,7 @@ mod collections;
 mod crypto_field;
 mod ed25519;
 mod hash;
+mod disputes;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -148,6 +149,7 @@ fn main() -> io::Result<()> {
     assurances::cases(&mut w, &mut rng, n)?;
     reports::cases(&mut w, &mut rng, n)?;
     accumulate::cases(&mut w, &mut rng, n)?;
+    disputes::cases(&mut w, &mut rng, n)?;
     block::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
