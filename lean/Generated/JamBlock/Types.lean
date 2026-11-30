@@ -7,6 +7,7 @@ public import Generated.JamShuffle.Types
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
 public import Generated.JamStatistics.Types
+public import Generated.JamTrie.Types
 public import Generated.JamBlock.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error

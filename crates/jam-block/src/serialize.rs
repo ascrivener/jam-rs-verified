@@ -300,5 +300,22 @@ pub fn account_info(a: &ServiceAccount) -> Vec<u8> {
     out
 }
 
+/// The entries of a serialized state $T(\sigma)$, ascending by key, as jam-trie's `(key, value)` pairs.
+pub fn dict_entries(d: &SortedMap<Key31, Vec<u8>>) -> Vec<jam_trie::Entry> {
+    let s = d.as_slice();
+    let mut out: Vec<jam_trie::Entry> = Vec::new();
+    let mut i = 0;
+    while i < s.len() {
+        out.push((s[i].key.0, s[i].value.clone()));
+        i += 1;
+    }
+    out
+}
+
+/// $M_\sigma$ of a serialized state (GP §D.2): the Merkle root of its dictionary. Refines `JAM.Trie.root`.
+pub fn dict_root<H: jam_trie::Hasher>(d: &SortedMap<Key31, Vec<u8>>) -> Hash {
+    jam_trie::root::<H>(&dict_entries(d))
+}
+
 #[cfg(test)]
 mod tests;

@@ -6,6 +6,7 @@ import Refines.JamAccount
 import Refines.JamCollections
 import Bridge.JamAssurances
 import Bridge.JamStatistics
+import Refines.JamTrie
 
 /-! # State serialization $T(\sigma)$ (`crates/jam-block/src/serialize.rs`): the components
 
@@ -874,5 +875,81 @@ theorem encode_recent_history_spec (h : Slice jam_codec.RecentBlock) (hP : ∀ x
   step with h2 as ⟨out2, h2post⟩
   rw [h2post, h1post, List.append_assoc]
   simp
+
+/-! ## The state root $M_\sigma$ of a serialized dictionary -/
+
+/-- Cloning a `Vec<u8>` returns it unchanged. -/
+theorem vec_u8_clone_spec (x : alloc.vec.Vec U8) :
+    alloc.vec.CloneVec.clone core.clone.CloneU8 x ⦃ y => y = x ⦄ := by
+  have h := Slice.clone_spec (clone := (core.clone.CloneU8).clone) (s := x.slice)
+    (fun y _ => by simp [liftFun1])
+  simp only [alloc.vec.CloneVec.clone]
+  exact WP.spec_bind h (fun s' hs' => by subst hs'; simp)
+
+/-- A dictionary entry as jam-trie's pair. -/
+def kvOf (e : jam_collections.Entry Key31 (alloc.vec.Vec U8)) : Refines.JamTrie.Entry := (e.key, e.value)
+
+theorem dict_entries_loop_spec (s : Slice (jam_collections.Entry Key31 (alloc.vec.Vec U8)))
+    (out : alloc.vec.Vec Refines.JamTrie.Entry) (i : Usize)
+    (hcap : out.val.length + (s.val.length - i.val) ≤ Usize.max) :
+    dict_entries_loop s out i ⦃ r => r.val = out.val ++ (s.val.drop i.val).map kvOf ⦄ := by
+  unfold dict_entries_loop
+  dsimp only
+  split
+  · have hi : i.val < s.val.length := by scalar_tac
+    step as ⟨e, he⟩
+    step with vec_u8_clone_spec e.value as ⟨v, hv⟩
+    step with alloc.vec.Vec.push_spec out (e.key, v) (by scalar_tac) as ⟨o1, ho1⟩
+    step as ⟨i2, hi2⟩
+    have h2 := dict_entries_loop_spec s o1 i2 (by simp [ho1, hi2]; omega)
+    step with h2 as ⟨o2, ho2⟩
+    subst hv
+    subst he
+    rw [ho2, ho1, hi2, List.drop_eq_getElem_cons hi, List.map_cons, List.append_assoc]
+    rfl
+  · have : s.val.drop i.val = [] := List.drop_eq_nil_of_le (by scalar_tac)
+    simp [this]
+termination_by s.val.length - i.val
+decreasing_by scalar_decr_tac
+
+@[step] theorem dict_entries_spec (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) :
+    dict_entries d ⦃ r => r.val = d.val.map kvOf ⦄ := by
+  unfold dict_entries
+  have has : jam_collections.SortedMap.as_slice Key31.Insts.Jam_collectionsKey d =
+      ok (alloc.vec.Vec.deref d) := rfl
+  have hdz : (alloc.vec.Vec.deref d).val = d.val := by simp [alloc.vec.Vec.deref]
+  simp only [has, bind_ok]
+  have h := dict_entries_loop_spec (alloc.vec.Vec.deref d) (alloc.vec.Vec.new _) 0#usize
+    (by simp [hdz])
+  apply WP.spec_mono h
+  intro r hr
+  rw [hr]
+  simp [hdz]
+
+/-- $M_\sigma$ of a serialized state: for a `Hasher` refining Blake2b-256 and a dictionary whose keys
+    are strictly ascending (`MapInv`, kept by every `SortedMap` operation), `dict_root` is
+    jam-lean's `Trie.root` of the bridged dictionary. -/
+theorem dict_root_spec {T : Type} (inst : jam_trie.Hasher T) (hH : HashRefines inst.hash256)
+    (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (hd : MapInv key31 d) :
+    dict_root inst d ⦃ r => octets r.val = JAM.Trie.root (sortedMap key31 bytes d) ⦄ := by
+  unfold dict_root
+  step as ⟨v, hv⟩
+  have hdv : (alloc.vec.Vec.deref v).val = v.val := by simp [alloc.vec.Vec.deref]
+  have hmap : (alloc.vec.Vec.deref v).val.map Refines.JamTrie.entry = d.val.map (entry key31 bytes) := by
+    rw [hdv, hv, List.map_map]
+    apply List.map_congr_left
+    intro e _
+    simp [kvOf, Refines.JamTrie.entry, entry, key31, bytes, octets]
+  have hasc : Refines.JamTrie.KeysAscending (alloc.vec.Vec.deref v).val := by
+    unfold Refines.JamTrie.KeysAscending
+    rw [hmap]
+    have := hd
+    unfold MapInv Spec.Collections.Asc at this
+    rw [← map_entry_fst key31 bytes] at this
+    exact List.pairwise_map.mp this |> List.pairwise_map.mpr |> fun h => by
+      simpa [List.pairwise_map] using h
+  have h := Refines.JamTrie.root_dict_spec inst hH (alloc.vec.Vec.deref v) hasc
+  rw [hmap] at h
+  exact h
 
 end Refines.JamBlock.Serialize

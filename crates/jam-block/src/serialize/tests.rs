@@ -74,3 +74,14 @@ fn recent_and_records_layout() {
     encode_disputes(&e, &s, &e, &e, &mut out);
     assert_eq!((out.len(), out[0], out[1], out[2], out[34]), (36, 0, 1, 7, 0));
 }
+
+#[test]
+fn dict_entries_in_key_order() {
+    let mut d: SortedMap<Key31, Vec<u8>> = SortedMap::empty();
+    d.insert(key_of_index(3), vec![3]);
+    d.insert(key_of_index(1), vec![1, 1]);
+    let e = dict_entries(&d);
+    assert_eq!(e.len(), 2);
+    assert_eq!((e[0].0[0], e[0].1.clone()), (1, vec![1, 1]));
+    assert_eq!((e[1].0[0], e[1].1.clone()), (3, vec![3]));
+}

@@ -706,4 +706,51 @@ def serialize.account_info
   let i5 ← lift (UScalar.cast .U64 a.parent)
   jam_codec.encode_fixed 4#usize i5 out12
 
+/-- [jam_block::serialize::dict_entries]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 308:4-311:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.dict_entries_loop
+  (s : Slice (jam_collections.Entry serialize.Key31 (alloc.vec.Vec Std.U8)))
+  (out : alloc.vec.Vec ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let e ← Slice.index_usize s i
+    let a := e.key
+    let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 e.value
+    let out1 ← alloc.vec.Vec.push out (a, v)
+    let i2 ← i + 1#usize
+    serialize.dict_entries_loop s out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::dict_entries]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 304:0-313:1
+    Visibility: public -/
+def serialize.dict_entries
+  (d : jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8)) :
+  Result (alloc.vec.Vec ((Array Std.U8 31#usize) × (alloc.vec.Vec Std.U8)))
+  := do
+  let s ←
+    jam_collections.SortedMap.as_slice serialize.Key31.Insts.Jam_collectionsKey
+      d
+  serialize.dict_entries_loop s (alloc.vec.Vec.new ((Array Std.U8 31#usize) ×
+    (alloc.vec.Vec Std.U8))) 0#usize
+
+/-- [jam_block::serialize::dict_root]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 316:0-318:1
+    Visibility: public -/
+def serialize.dict_root
+  {H : Type _} (jam_trieHasherInst : jam_trie.Hasher H)
+  (d : jam_collections.SortedMap serialize.Key31 (alloc.vec.Vec Std.U8)) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let v ← serialize.dict_entries d
+  let s := alloc.vec.Vec.deref v
+  jam_trie.root jam_trieHasherInst s
+
 end jam_block
