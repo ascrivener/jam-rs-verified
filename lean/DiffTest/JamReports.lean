@@ -19,7 +19,7 @@ def tags : List String := ["guarantees"]
 
 /-- The stub `LookupAnchor`. -/
 def stubAnchor : jam_reports.LookupAnchor Unit where
-  known x := .ok (x.lookup_anchor_slot.val % 7 != 0)
+  known _ x := .ok (x.lookup_anchor_slot.val % 7 != 0)
 
 /-- A map from hashes to hashes from comma-separated `key:value` (`-` if empty). -/
 def hashMapOf (s : String) : Option (jam_collections.SortedMap (Std.Array U8 32#usize) (Std.Array U8 32#usize)) :=
@@ -69,7 +69,7 @@ def runCase (ws : List String) : Option Bool :=
       offenders := ← hashVecOf offenders, recent := ← listOf recent "~" recentOf,
       auth_pools := ← listOf pools "~" hashVecOf, known := ← hashVecOf known }
     let r := jam_reports.guarantees DiffTest.JamShuffle.blake2bInst DiffTest.JamAssurances.stubEd
-      stubAnchor params i (← vecOfList delta serviceOf) (← rhoOf rho) (← listOf xs "~" guaranteeOf)
+      stubAnchor params () i (← vecOfList delta serviceOf) (← rhoOf rho) (← listOf xs "~" guaranteeOf)
     match r.match with
     | .ok (.Err e) => pure (out == s!"err:{e.ctorIdx}")
     | .ok (.Ok o) => do
