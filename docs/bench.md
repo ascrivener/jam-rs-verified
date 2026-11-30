@@ -46,6 +46,10 @@ PolkaJam is used only as a black-box released binary:
 
 Its source and design documents are never read, and nothing is copied (CLAUDE.md, "Source").
 
+`.github/workflows/polkajam-probe.yml` (Actions → PolkaJam probe, ARM64) does the first step: it
+downloads the release asset, lists the archive's file names, and runs each executable with `--help` and
+each listed subcommand with `--help`. Nothing else in the archive is opened.
+
 ## Results
 
 The run summary of each workflow run holds the tables. They are copied here when a run is used for a
