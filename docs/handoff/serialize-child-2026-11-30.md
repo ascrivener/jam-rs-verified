@@ -27,7 +27,7 @@ Merged today: #146 (recompiler audit fixes, cb2373e) and #121 (service stats, ca
   - list the `nullTo081` expected-output edit with jam-lean's justification (GP v0.8.1 #543, eq. `nullvalkey`);
   - state that the ring VRF is an oracle, not real crypto.
 
-## STF audit follow-up (branch claude/stf-audit-fixes, 276a0e5, no PR yet)
+## STF audit follow-up (branch claude/stf-audit-fixes, 24f40d9, no PR yet)
 Audit: `docs/audits/stf-2026-11-30.md` (#163). Done on the branch:
 - **M1, assurances half:** `Refines.JamAssurances.assurances_rhoInv` (new file `Refines/JamAssurances/Inv.lean`, approved edit to #111's area). On success: RhoInv ρ‡ and ReportSorted of every report in R.
 - **M2, π′_C:**
@@ -37,6 +37,7 @@ Audit: `docs/audits/stf-2026-11-30.md` (#163). Done on the branch:
 - **m1:** four isolated RefineLoadTooHigh tests (imports, exports, xt count, input size).
 - **m2:** a comment in `jam-statistics/src/tests.rs`: bundle_len, da_load and popularity overflow cannot be reached by a test (> 2^31 reports or 2^64 bitfields).
 - **m4, reports half:** `Spec.Reports.resultSize_ok/_err`, used in Refines/JamReports.
+- **README:** the jam-statistics row cites `coreStats_fits_bridged` for the π′_C 2^64 bound, lists its hypotheses, and says block-level composition is not proved (24f40d9).
 
 Still to do:
 - **M1, disputes half (after #117):**
