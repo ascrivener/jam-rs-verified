@@ -114,6 +114,33 @@ structure ctx.AccCtx where
   x : ctx.Implications
   y : ctx.Implications
 
+/-- [jam_accumulate::outer::AccOut]
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 14:0-21:1
+    Visibility: public -/
+structure outer.AccOut where
+  state : ctx.PartialState
+  modified : jam_collections.SortedSet Std.U32
+  xfers : alloc.vec.Vec jam_work.DeferredTransfer
+  yield_ : Option (Array Std.U8 32#usize)
+  gas_used : Std.U64
+  provisions : alloc.vec.Vec ctx.Provision
+
+/-- [jam_accumulate::delta::Outcome]
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 81:0-84:1
+    Visibility: public -/
+structure delta.Outcome where
+  service : Std.U32
+  out : outer.AccOut
+
+/-- Trait declaration: [jam_accumulate::invoke::Invoke]
+    Source: 'crates/jam-accumulate/src/invoke.rs', lines 17:0-19:1
+    Visibility: public -/
+structure invoke.Invoke (Self : Type _) (M : Type _) where
+  jam_pvmmemMemInst : jam_pvm.mem.Mem M
+  invoke : forall {H : Type} (jam_pvmpsi_hHostInst : jam_pvm.psi_h.Host H M),
+    Self → Slice Std.U8 → Std.Usize → Std.U64 → Slice Std.U8 → H →
+    Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × Self × H)
+
 /-- [jam_accumulate::handler::AccEnv]
     Source: 'crates/jam-accumulate/src/handler.rs', lines 21:0-27:1
     Visibility: public -/
@@ -131,15 +158,6 @@ structure handler.AccHandler (Hs : Type _) where
   env : handler.AccEnv
   ctx : ctx.AccCtx
   hasher : core.marker.PhantomData Hs
-
-/-- Trait declaration: [jam_accumulate::invoke::Invoke]
-    Source: 'crates/jam-accumulate/src/invoke.rs', lines 17:0-19:1
-    Visibility: public -/
-structure invoke.Invoke (Self : Type _) (M : Type _) where
-  jam_pvmmemMemInst : jam_pvm.mem.Mem M
-  invoke : forall {H : Type} (jam_pvmpsi_hHostInst : jam_pvm.psi_h.Host H M),
-    Self → Slice Std.U8 → Std.Usize → Std.U64 → Slice Std.U8 → H →
-    Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × Self × H)
 
 /-- [jam_accumulate::invoke::Interp]
     Source: 'crates/jam-accumulate/src/invoke.rs', lines 22:0-22:18
