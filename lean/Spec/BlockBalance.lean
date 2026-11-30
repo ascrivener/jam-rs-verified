@@ -5,8 +5,14 @@ import Spec.BlockStats
 Every stage of `importBlockWith` other than accumulation leaves each account's balance and supervisor
 balance as accumulation produced them: σ′'s accounts are accumulation's output accounts with the
 preimages extrinsic integrated (`integrateProvisions`), which changes only requests and preimages.
-`importBlockWith_balEq` states this; with the accumulation child's `accumulate_total_le` it makes
-`BalanceBound` inductive across blocks. -/
+`importBlockWith_balEq` states this. With the accumulation child's `accumulate_total_le` (**pending:
+PR #162**, `Spec/JamAccumulate/Conservation/Block.lean`) it is meant to make `BalanceBound` inductive
+across blocks. The shape that step needs: `accumulate_total_le` takes `BlockRoom params pre slot reports`,
+and `importBlockWith_balEq` only says *some* entropy and available reports exist. So the inductive step
+needs `BlockRoom` universally in `entropy` and `avail`: for every `entropy` and `avail`,
+`BlockRoom params ⟨σ.tau, entropy, σ.ready, σ.accumulated, σ.partialState⟩ H_T avail`. The alternative is a
+refinement of this lemma naming them (η′₀ and the assurances' newly available reports). Until #162
+lands, nothing here depends on it. -/
 
 namespace Spec.BlockBalance
 
