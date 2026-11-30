@@ -17,11 +17,11 @@ GP's equality of RAM (`Equiv32`, decision D1). Every per-target obligation is di
   offsets 64 (panic) and 76 (exit);
 * `CodeSub`, `ChargeTemplateOK`, `StubsOK`: group 2d.
 
-**Not proved here:**
-* the host loop Ψ_H around the native call, and that the Rust runtime's relocation equals `place`
-  (piece 4);
-* LNSym's fidelity to the CPU, the OS, the loader and the call boundary (trusted, H6);
-* Ψ_M / accumulation integration.
+**Not proved here** (proved elsewhere: the host loop Ψ_H, `Refines.JamRecompRt.psi_h_native_spec`;
+the Rust relocation equals `place`, `Refines.JamRecompRt.place_spec`; Ψ_M and accumulation's `Invoke`,
+`psi_m_native_spec`, `invokeRefines_recomp`, with ARM64 instances in `Runtime.lean`):
+* LNSym's fidelity to the CPU, the OS, the loader and the call boundary (trusted, H6:
+  `NativeCallAt`, `NativeRuntime′`).
 -/
 
 namespace Recomp.Arm64
