@@ -811,4 +811,86 @@ theorem new_pay_spec (sb ssb t : U64) (smin : U128) (fb : Bool) :
         simp only [Option.map_some, this]
         simp_all
 
+theorem new_reg_pick_spec (x : ctx.Implications) (i : U64) :
+    host.accumulate.new_reg_pick x i ⦃ b =>
+      b = decide ((implicationsOf x).id = (implicationsOf x).state.registrar ∧ i.val < 65536) ⦄ := by
+  unfold host.accumulate.new_reg_pick
+  have hid : (implicationsOf x).id = x.id.val := rfl
+  have hreg : (implicationsOf x).state.registrar = x.state.registrar.val := rfl
+  rw [hid, hreg]
+  split
+  · rename_i h
+    simp only [host.accumulate.MIN_PUBLIC, WP.spec_ok, h, true_and]
+    by_cases hi : i.val < 65536
+    · have : i < 65536#u64 := by scalar_tac
+      simp [this, hi]
+    · have : ¬ i < 65536#u64 := by scalar_tac
+      simp [this, hi]
+  · rename_i h
+    have : x.id.val ≠ x.state.registrar.val := fun e => h (UScalar.eq_of_val_eq e)
+    simp [this]
+
+theorem new_full_spec (x : ctx.Implications) (i : U64) (rp : Bool) (hx : ImplInv x) :
+    host.accumulate.new_full x i rp ⦃ b =>
+      b = (rp && (implicationsOf x).state.accounts.contains i.val) ⦄ := by
+  unfold host.accumulate.new_full
+  cases rp with
+  | false => simp
+  | true =>
+    simp only [↓reduceIte, Bool.true_and]
+    exact id_taken_spec x.state.accounts i hx.1.1.1
+
+theorem new_ids_spec (x : ctx.Implications) (i : U64) (rp : Bool) (hx : ImplInv x)
+    (hrp : rp = true → i.val < 65536) :
+    host.accumulate.new_ids x i rp ⦃ r =>
+      (r.1.val, r.2.val) =
+        (if rp then (i.val, (implicationsOf x).nextFree)
+         else ((implicationsOf x).nextFree,
+           JAM.checkId (implicationsOf x).state.accounts ((implicationsOf x).state.accounts.size + 1)
+             (65536 + ((implicationsOf x).nextFree - 65536 + 42) % (2 ^ 32 - 65536 - 2 ^ 8)))) ⦄ := by
+  unfold host.accumulate.new_ids
+  cases rp with
+  | true =>
+    have hi := hrp rfl
+    simp only [↓reduceIte]
+    step as ⟨i1, hi1⟩
+    have : i1.val = i.val := by
+      rw [hi1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+    simp [this, implicationsOf]
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte, lift, host.accumulate.MIN_PUBLIC]
+    have hnf := x.next_free.hBounds
+    simp only [UScalarTy.numBits] at hnf
+    have hs : (core.num.U64.saturating_sub (UScalar.cast .U64 x.next_free) 65536#u64).val =
+        x.next_free.val - 65536 := by
+      simp only [core.num.U64.saturating_sub, UScalar.saturating_sub]
+      show (BitVec.ofNat 64 (max 0 ((UScalar.cast .U64 x.next_free).val - 65536))).toNat = _
+      simp only [BitVec.toNat_ofNat, Nat.zero_max, UScalar.cast_val_eq, UScalarTy.numBits]
+      rw [Nat.mod_eq_of_lt (by omega : x.next_free.val < 2 ^ 64)]
+      exact Nat.mod_eq_of_lt (by omega)
+    have hlen := sortedMap_u32_length x.state.accounts hx.1.1.1
+    step*
+    case hmax => rw [hs]; simp [U64.max, U64.numBits]; omega
+    have hstart : start.val = 65536 + ((implicationsOf x).nextFree - 65536 + 42) % (2 ^ 32 - 65536 - 2 ^ 8) := by
+      simp only [start_post, i8_post, i7_post, i6_post, i5_post, i4_post, i3_post, hs]
+      simp [Nat.shiftLeft_eq, implicationsOf, U64.size, U64.numBits]
+    have hst : start.val < 2 ^ 32 := by rw [hstart]; omega
+    clear start_post i8_post i7_post i6_post i5_post i4_post i3_post hs
+    step with sortedMap_len_spec _ u32Nat accountOf x.state.accounts hx.1.1.1 as ⟨i9, hi9⟩
+    have hsize : (implicationsOf x).state.accounts.size = i9.val := by rw [hi9]; rfl
+    have hi9b : i9.val ≤ 2 ^ 32 := by
+      rw [← hsize]
+      have : (implicationsOf x).state.accounts.size = x.state.accounts.val.length := by
+        simp only [implicationsOf, partialStateOf, accountsOf]
+        rw [← Std.ExtTreeMap.length_toList, sortedMap_toList _ _ _ hx.1.1.1]; simp
+      omega
+    step as ⟨n, hn⟩
+    unfold host.accumulate.check_id
+    step with check_id_loop_spec x.state.accounts start n hx.1.1.1 hst as ⟨i11, hi11, hi11b⟩
+    refine ⟨rfl, ?_⟩
+    rw [UScalar.cast_val_eq, Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega), hi11, ← hstart, hsize]
+    congr 1
+    rw [hn, UScalar.cast_val_eq]
+    rw [Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)]
+
 end Refines.JamAccumulate
