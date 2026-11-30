@@ -1,0 +1,78 @@
+# Handoff: block-import child (session_01FAPLsb97hZz9MEiMibsjTF), 2026-11-30 13:35 UTC
+
+Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF top level (#159), block
+import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
+`Bridge.Block.stateOf`.
+
+## Branches and PRs
+
+- **#135 (jam-block step 1a): MERGED** to main as 0ebfdce (squash). Main CI on it was fully green.
+- **#159, `claude/acc-stf` @ 6996959** (base `claude/acc-psi-a`): the accumulation STF.
+  - CI is green on 6996959.
+  - **Merge order (parent):** after #156 → #157 → #160. Retarget the base as the stack merges.
+  - **On #160 landing in its base:**
+    - add `psiAGasOK_holds` (`fun e s g i => ⟨Spec.Acc.psiA_gasUsed_le .., Spec.Acc.psiA_xferW_le ..⟩`; `xferW` is definitionally `Spec.AccGas.xferCost`);
+    - **drop `hP` from `accumulate_spec_gas` directly** (parent's decision: no separate variant);
+    - mark the README `hP` row discharged.
+- **`claude/block-import-stages` @ 2784e2e** (main merged in after #135's squash; local build OK, AxiomCheck 5590, extraction reproduces lean/Generated).
+  - Content:
+    - `throughGuarantees_stages`;
+    - `Spec.BlockStats` (StatsBound, `statsBound_preserved`);
+    - `Spec.BlockBalance.importBlockWith_balEq` (audit m3 docstring done, 8a65b42);
+    - `crates/jam-block/src/inv.rs` with `Refines.JamBlock.Inv.stats_bound_ok_spec`.
+  - Its PR waits for #117, #129, #132 (#121, #136 merged).
+- **MERGE HOLD** is in effect (main red on "lean/Generated is up to date" after #121/#139). Wait for the parent's all-clear before any merge.
+- **Merge rule** (Adam turned off "require up to date"): merge when green, read notifications first, check main's next CI after each merge, and stop and report if it is red.
+
+## #159 content (accumulate STF)
+
+- **Main theorems:**
+  - `Refines.JamAccumulate.Stf.accumulate_spec`, `accumulate_spec'`, `accumulate_model`, `outcomeOf_injective`;
+  - corollaries `accumulate_spec_digests` (hN, hTG) and `accumulate_spec_gas` (hN, hP, hg).
+- **N bound:**
+  - `Spec.AccTop.stats_N_le`;
+  - `ReadyBound`, `ReportsBound`, `accumulate_readyBound`, `accFinish_ready_bound/_all`;
+  - `Stf.accDigestsFit_of` (params condition I·C·(E+1) < 2^32).
+- **T and G bounds:** `Spec/AccGas.lean`: `roundGasOK_of`, `accSeq_gas`, `stats_TG_le` (575·T ≤ g; **G ≤ g + g·⌊g/575⌋**, *not* G ≤ g, because gas circulates through transfers).
+- **`Stf.AccGasBound`** (accPrep's g < 2^32): **approved by Adam as a per-block state assumption** (not in StateInv; bless can change χ_Z). Needs G_T < 2^32 too.
+- **docs/findings.md F9:** π_S statistics are unbounded in GP v0.8.1 (corrected wording). F8 is the accumulation child's; new findings start at F10.
+
+## Split with the core child (session_01FAPLsbvYSkCQEAkDxa8Kzj), approved by the parent
+
+- **Core child owns:**
+  - `StateInv params σ` (jam-lean) and `StateInvR` (Rust);
+  - `stateInv_preserved` over `importBlockWith`;
+  - `check_state_inv_spec`, `stateInv_genesis`, and per-stage projection lemmas, including `prepCap_of_stateInv`.
+  - They took the ρ digest conjunct, |σ.avail| = C and the RhoInv chain (audit M1). Their draft is S1–S6 (S2/S3 τ-indexed, an accepted limitation).
+  - Files: they write only new files (`lean/Spec/StateInv.lean`, `lean/Refines/JamBlock/StateInv*.lean`, `crates/jam-block/src/state_inv.rs`) until my stages PR merges. inv.rs, Inv.lean and BlockStats stay in my PR.
+- **I own:**
+  - the Rust `State` type and `Bridge.Block.stateOf` (+ injectivity; they believe no length conjuncts are needed under R1–R5, so tell them if one is);
+  - `import_block_with_spec`, taking StateInv as its only state hypothesis and concluding `StateInvR s′`;
+  - the closed `import_block_spec`.
+
+## Assembly statement (one message to the parent + core child, before proof work)
+
+It must include:
+1. `import_block_with_spec` (parametric in crypto `c`), its only state hypothesis StateInv, plus per-block AccGasBound and BlockRoom (at the actual η′₀ and available reports) and `ParamsOK params`. `ParamsOK` collects I·C·(E+1) < 2^32, G_T < 2^32 and maxBlockTickets fitting u32, with witnesses for Params.full/tiny.
+2. **Closed `import_block_spec : … = JAM.importBlock …`** with every crypto parameter instantiated with proved instances, and the recompiler as the headline instance:
+   - Zip215 Ed25519 + the proved SHA-512;
+   - the crypto child's BsVrf/BsRing instances (hash-free versions, after trait unification);
+   - jam-hash Blake2b/Keccak.
+   Its only remaining crypto trust items: **the shipped SRS** (README preconditions row, crypto audit n3) and the schemes' cryptographic soundness (not proved).
+3. **Refined `importBlockWith_balEq`** naming η′₀ and the newly available reports (parent's decision), so #162's `accumulate_total_le` needs BlockRoom only for the actual values.
+4. **Audit n5:** the Rust assembly reproduces `throughGuarantees_stages`' exact inputs:
+   - assurances reads ρ†, the prior κ and |κ′|;
+   - guarantees reads σ.accounts and `known` from the pre-disputes σ.avail;
+   - Safrole's entropy is c.bsOut H_V, taken before the seal check.
+5. **Audit M2:** π′_S/π′_C fit.
+   - Accumulation field: via stats_TG_le + accDigestsFit_of under AccGasBound.
+   - Refinement, imports, xt and exports: via the safrole/serialize child's `Spec.Reports.LoadOK` / `guarantees_ok_load` (branch claude/stf-audit-fixes).
+   - π′_C: via `Refines.JamStatistics.coreStats_fits_bridged` (needs av.length ≤ coreCount, from S1 + `assurances_ok_length`).
+   - Add a preconditions row labelled GP gap A78. README:147's π′_S wording is mine.
+6. Extend StatsBound/README to the per-block π′_C/π′_S obligations.
+
+## Other notes
+
+- Repo rules: statement first; every hypothesis in the README preconditions table with a witness; Claims section in PRs; never force-push.
+- `gh api` REST only (no GitHub MCP, no GraphQL porcelain).
+- Main CI takes about 50 min; `scripts/extract.sh` regenerates all crates (about 10 min); `lake env lean AxiomCheck.lean` runs the axiom check.
