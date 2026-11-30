@@ -44,3 +44,10 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
   signature to the block-import child (01FAPLsb97hZz9MEiMibsjTF); waiting on both replies. #170's one-file probe 6b359d6: lake build 10 s
   with a cache hit (restore 4 s); waiting for the difftest, then revert the probe line in lean/Spec/BlockEncode.lean, update the PR body, merge.
   #138 @ 54be539: CI running; merge on green.
+- 2026-11-30 20:45: #129 merged. **#175 opened** (types only: jam_codec Extrinsic/Block + Encode impls; branch claude/codec-extrinsic-types,
+  worktree /home/user/jrv-types): merge on green, next in the codec lane. Then the extrinsic_hash PR (statement approved; hfit stays as a
+  physical-capacity row "to be derived from the block decoder") on top, then the full encode refinement from WIP d0fea7d. Block-import child
+  (01FAPLsb97hZz9MEiMibsjTF) is stacking on #175 and was told to use jam_hash::Blake2b256 (#138 removes jam_account::Hasher). The davxy
+  extrinsic/block vectors are v0.8.0 (assurance anchor), so they are unusable; use difftest instead. #170 @ ff152dd (probe reverted, main merged, numbers in body):
+  merge on green. #138 @ f6ef88b (main merged for a README conflict with #129's safrole rows): merge on green.
+  New lane rule (parent 20:21): a green PR may merge without re-merging main if there's no conflict and no dependency changed.
