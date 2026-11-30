@@ -184,6 +184,7 @@ dependencies = [
  "jam-pvm",
  "jam-reports",
  "jam-ring",
+ "jam-safrole",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
@@ -285,6 +286,14 @@ version = "0.0.0"
 dependencies = [
  "jam-bls12381",
  "jam-crypto-field",
+]
+
+[[package]]
+name = "jam-safrole"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-hash",
 ]
 
 [[package]]
