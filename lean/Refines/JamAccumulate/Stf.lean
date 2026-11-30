@@ -1920,6 +1920,42 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
       · rename_i h; simp only [WP.spec_ok]; have : slot.val < pre.slot.val := by scalar_tac
         show (0 : Nat) = _; omega
     intro el hel
-    sorry
+    have hE32 := params.epoch_len.hmax
+    simp only [UScalarTy.numBits] at hE32
+    step with acc_ready_spec rq pre.ready na params.epoch_len m el (alloc.vec.Vec.new _) 0#u32
+      (fun h => by rw [hm]; exact Nat.mod_lt _ h) (by simp) hrqI hpre.1
+      (by simp; simp at hE32; omega) as ⟨rd, hrd, hrdI⟩
+    have hhl : hist.val.length < Usize.max := by
+      rw [hhist, List.length_drop]
+      have := pre.accumulated.property
+      have h32 : 2 ^ 32 ≤ Usize.max := by omega
+      omega
+    step as ⟨hist1, hhist1⟩
+    have hbl : b.val.length < Usize.max := by simpa using hrcJ.2
+    step with sort_outputs_spec (alloc.vec.Vec.deref b) (by simpa [Slice.length, alloc.vec.Vec.deref] using hbl)
+      as ⟨outs, houtsA, houts⟩
+    have hdb : (alloc.vec.Vec.deref b).val = b.val := by simp [alloc.vec.Vec.deref]
+    rw [hdb] at houts
+    rw [show (alloc.vec.Vec.new (alloc.vec.Vec accumulation.ReadyEntry)).val = [] from rfl, List.map_nil,
+      List.nil_append] at hrd
+    simp only [show ((0#u32 : U32).val) = 0 from rfl, Nat.sub_zero, ← List.range_eq_range'] at hrd
+    refine ⟨?_, ⟨?_, ?_, he2i⟩, houtsA⟩
+    · rw [hnaJ, hm, hel, hrqJ] at hrd
+      rw [hacc, hseqEq]
+      show Except.ok _ = Except.ok _
+      congr 1
+      unfold Spec.AccTop.accFinish
+      simp only [Bridge.Acc.accResultOf, Bridge.Acc.accStateOf, haccJ, hstatsJ, houts, hhist1, hhist,
+        List.map_append, List.map_drop, List.map_cons, List.map_nil, hnaJ, hrd, he2]
+      rfl
+    · intro q hq e he
+      rcases hrdI q hq with h | h
+      · simp [show (alloc.vec.Vec.new (alloc.vec.Vec accumulation.ReadyEntry)).val = [] from rfl] at h
+      · exact h e he
+    · intro a ha
+      rw [hhist1, hhist] at ha
+      rcases List.mem_append.mp ha with h | h
+      · exact hpaI a (List.mem_of_mem_drop h)
+      · rw [List.mem_singleton.mp h]; exact hna1
 
 end Refines.JamAccumulate.Stf
