@@ -4,7 +4,7 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 
 ## State
 - Merged: #167, #126 (jam-trie → jam_hash), #136 (codec header), #139 (SHA-512 trait), #140 (SHAKE128).
-- **#167 merged** as 674a1de (Header::hash, plus the Generated fix). Main CI on it was being watched.
+- **#167 merged** as 674a1de (Header::hash, plus the Generated fix). Main green on it; the merge hold is lifted.
 - **#138 Blake2b sweep** (claude/hash-blake2b-sweep @ 278d6c7). Option A, approved by the parent: after #159 merges,
   rebase onto main and migrate EVERY remaining jam_shuffle/jam_account Hasher use to the jam_hash::Blake2b256 trait
   path only, with statements otherwise unchanged, and add *_blake2b corollaries where a model witness exists.
@@ -19,3 +19,6 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 ## Notes
 - Use one worktree per branch. Share lean/.lake/packages by symlink to the main checkout's packages.
 - GitHub: use `gh api` REST only. Merge with PUT pulls/N/merge, merge_method=squash, sha=<head>.
+- Merge rule (parent, 2026-11-30 14:07): one PR at a time; read notifications immediately before merging; check main's CI after.
+  A PR that edits any crate's .rs must merge main in and re-run scripts/extract.sh against current main just before
+  merging, then commit any Generated diff. If main goes red: HOLD and tell the parent.
