@@ -416,6 +416,18 @@ def psiH_native_correct T hostLoop HostRefinesNative C : Prop :=
     r.regs = q.regs ∧ Equiv32 r.mem q.mem ∧ r.ctx = q.ctx
 ```
 
+**As implemented** (#122, #134): the sketch above is the design. The stated H6 is
+`Refines.JamRecompRt.NativeCallAt T M cb ex callI P` (lean/Refines/JamRecompRt/HostLoop.lean): from a
+runtime state in the invariant `P`, for buffers of the runtime's shape and a context block as the host
+loop writes it (`CalledCtx`), there exist data bases `BasesOK` accepts and a `Fixed` state at the entry
+stub agreeing with the buffers (`BufsAt`); if that state reaches the return address, the Rust `call`
+returns the buffers it holds there, in a state in `P`. `NativeRuntime′` (PsiM.lean) adds code
+installation. Neither speaks of `PVM.psi`: the link is the proved `CallSimulation`
+(`arm64_compile_correct′`), which applies because every such state is `Called` (`called_of_bufs`).
+`nativeCallAt_of_nativeCall'` shows it is no stronger than #122's `NativeCall′`. The theorem is
+`psi_h_native_spec` (README), not `psiH_native_correct`; the memory result is up to `Equiv32` through
+`nativeRel` (`nativeRel_det`).
+
 - **Termination.** The loop terminates by `psi_host_measure`, as today's `psi_h` does.
 - **Where μ lives.** In the sketch the host loop takes μ as a jam-lean `Memory`. In the real
   statement μ lives in the native region, and host functions read and write it through
@@ -454,7 +466,7 @@ question 1, for Adam.
 | **The CPU** | Conforms to Armv8.0-A for the emitted subset (no FEAT_CSSC or other optional features) | — |
 | **The loader and icache maintenance** | Maps the code at `codeBase` read-execute; writes the djump table; reserves and zero-fills the 4 GiB region and the page table at the chosen bases; does `DC CVAU`, `DSB ISH`, `IC IVAU`, `DSB ISH`, `ISB` after writing code. Establishes `Fixed` | Small, tested (difftest on hardware/QEMU), not proved. CakeML's `code_installed` is the same kind of hypothesis |
 | **The OS** | Preemption and signals restore registers and memory exactly; no other thread writes the region, the page table or the context block during a call; the platform register x18 is not used by our code (Apple reserves it) | — |
-| **The call boundary** | Rust's `extern "C"` call reaches `callAddr` with the context block as written, and control returns to Rust at the first arrival at `exitAddr` (`NativeCall`, H6). The entry and exit stubs themselves are emitted and **proved** like templates | — |
+| **The call boundary** | Rust's `extern "C"` call reaches `callAddr` with the context block as written, and control returns to Rust at the first arrival at `exitAddr` (`NativeCall`, H6; as implemented `NativeCallAt`, §3.5). The entry and exit stubs themselves are emitted and **proved** like templates | — |
 | As today | rustc/LLVM, Charon, Aeneas and its standard-library models (the compiler and the host loop run as compiled Rust); the Lean kernel | difftest |
 
 **Not trusted (inside the proof):** the encoder, the templates, the charge constants, the entry
@@ -476,7 +488,7 @@ honest").
 | H3 | `LayoutDisjoint L` | `core_simulation` | Not a hypothesis of `compile_correct`: it quantifies only over layouts that `place`, the checked constructor, returns. `place_spec` proves `place m b = some L → LayoutDisjoint L`, and `place` succeeds for some bases | `place_ok_example`: concrete bases, e.g. region at 2^40, page table, context block, djump table and code above it |
 | H4 | `T.WellFormed`, `CodeSub T` | glue | Proved per target (LNSym: X0–X12 for φ, distinct reserved registers; program-map lookup). Not hypotheses of the final theorem | — |
 | H5 | `h64 : 2^32 < Usize.max` | the compiler's Aeneas theorems (`LayoutSpec`, `compile_total`, `place_spec`) | **64-bit target; not discharged in Lean**, as for every `jam-pvm` theorem | as today (`hlen_of_small` shows the bounds it feeds are satisfiable) |
-| H6 | `NativeCall T L runNative` | `psiH_native_correct` | **The trusted boundary as a stated hypothesis.** Not dischargeable in Lean: it says the CPU, the OS and the trampoline behave as the model up to the first return. Listed in README's preconditions table as "trusted (§4)" | `runNative_model := run to the first arrival` (computable from `CallSimulation`'s n). Corollaries `psiH_native_null`, `psiH_native_counting` apply the theorem with it |
+| H6 | `NativeCall T L runNative` (as implemented: `NativeCallAt`, and `NativeRuntime′` for installation; §3.5) | `psiH_native_correct` (as implemented: `psi_h_native_spec`, `psi_m_native_spec`) | **The trusted boundary as a stated hypothesis.** Not dischargeable in Lean: it says the CPU, the OS and the trampoline behave as the model up to the first return. Listed in README's preconditions table as "trusted (§4)" | `runNative_model := run to the first arrival` (computable from `CallSimulation`'s n). Corollaries `psiH_native_null`, `psiH_native_counting` apply the theorem with it |
 | H7 | `HostRefinesNative f`, `f.GasNonIncreasing` | `psiH_native_correct` | Parameters, as for today's `psi_h_spec`. Discharged per host function when Ω_* are proved | Re-prove `NullHost`, `PanicHost`, `CountingHost` against the native accessors (`null_host_refines_native`, …) |
 
 **Hypotheses deliberately absent:**

@@ -8,6 +8,7 @@ import DiffTest.JamPvmExecMem
 import DiffTest.JamTrie
 import DiffTest.JamCollections
 import DiffTest.JamCryptoField
+import DiffTest.JamBandersnatch
 import DiffTest.JamWork
 import DiffTest.JamAuthorization
 import DiffTest.JamHash
@@ -18,6 +19,7 @@ import DiffTest.JamAssurances
 import DiffTest.JamReports
 import DiffTest.JamStatistics
 import DiffTest.JamAccumulate
+import DiffTest.JamAccSeq
 import DiffTest.JamHistory
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
@@ -45,6 +47,7 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamTrie.tags, DiffTest.JamTrie.runCase),
    (DiffTest.JamCollections.tags, DiffTest.JamCollections.runCase),
    (DiffTest.JamCryptoField.tags, DiffTest.JamCryptoField.runCase),
+   (DiffTest.JamBandersnatch.tags, DiffTest.JamBandersnatch.runCase),
    (DiffTest.JamAuthorization.tags, DiffTest.JamAuthorization.runCase),
    (DiffTest.JamAccount.tags, DiffTest.JamAccount.runCase),
    (DiffTest.JamWork.tags, DiffTest.JamWork.runCase),
@@ -53,6 +56,7 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamEd25519.tags, DiffTest.JamEd25519.runCase),
    (DiffTest.JamBlocks.tags, DiffTest.JamBlocks.runCase),
    (DiffTest.JamAssurances.tags, DiffTest.JamAssurances.runCase),
+   (DiffTest.JamAccSeq.tags, DiffTest.JamAccSeq.runCase),
    (DiffTest.JamReports.tags, DiffTest.JamReports.runCase),
    (DiffTest.JamAccumulate.tags, DiffTest.JamAccumulate.runCase),
    (DiffTest.JamHistory.tags, DiffTest.JamHistory.runCase)]
