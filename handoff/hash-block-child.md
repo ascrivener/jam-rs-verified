@@ -22,3 +22,5 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 - Merge rule (parent, 2026-11-30 14:07): one PR at a time; read notifications immediately before merging; check main's CI after.
   A PR that edits any crate's .rs must merge main in and re-run scripts/extract.sh against current main just before
   merging, then commit any Generated diff. If main goes red: HOLD and tell the parent.
+- 2026-11-30 15:17: #169 merged (35c7834) and bumped the jam-lean pin to de9fc64. On resuming Extrinsic or #138, merge main
+  first; lake refetches jam-lean, so run the full build and AxiomCheck, plus extract.sh for .rs changes.
