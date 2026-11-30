@@ -10,6 +10,7 @@ import Refines.JamAccumulate.Outer
 import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.Fits
 import Bridge.JamAccOut
+import Refines.JamAccumulate.PsiA
 import Refines.JamAccumulate.Privileged
 import Refines.JamAccumulate.Account
 import Refines.JamAccumulate.Transfer

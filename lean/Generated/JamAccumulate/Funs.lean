@@ -4025,7 +4025,7 @@ def psi_a.psi_a_run
         ok (ao, inv1)
 
 /-- [jam_accumulate::psi_a::psi_a]:
-    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 273:0-297:1
+    Source: 'crates/jam-accumulate/src/psi_a.rs', lines 273:0-300:1
     Visibility: public -/
 def psi_a.psi_a
   {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
@@ -4036,27 +4036,37 @@ def psi_a.psi_a
   :
   Result (outer.AccOut × I)
   := do
-  let s1 := alloc.vec.Vec.deref inputs
-  let (to_bal, to_sup, any) ← psi_a.transfer_sums s1
-  let a2 ← psi_a.credited_in e.accounts s to_bal to_sup
-  match a2 with
-  | none =>
+  let b ←
+    jam_collections.SortedMap.contains jam_collections.U32.Insts.Jam_collectionsKey e.accounts
+      s
+  if b
+  then
+    let s1 := alloc.vec.Vec.deref inputs
+    let (to_bal, to_sup, any) ← psi_a.transfer_sums s1
+    let a2 ← psi_a.credited_in e.accounts s to_bal to_sup
+    match a2 with
+    | none =>
+      let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
+      let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+      let ao ← psi_a.unchanged ps ss
+      ok (ao, inv)
+    | some a21 =>
+      let st ← ctx.PartialState.Insts.CoreCloneClone.clone e
+      let sm ←
+        jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey
+          st.accounts s a21
+      let m ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
+      let m1 ←
+        if any
+        then jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey m s
+        else ok m
+      psi_a.psi_a_run invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst
+        inv params entropy { st with accounts := sm } slot s g inputs m1
+  else
     let ps ← ctx.PartialState.Insts.CoreCloneClone.clone e
     let ss ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
     let ao ← psi_a.unchanged ps ss
     ok (ao, inv)
-  | some a21 =>
-    let st ← ctx.PartialState.Insts.CoreCloneClone.clone e
-    let sm ←
-      jam_collections.SortedMap.insert jam_collections.U32.Insts.Jam_collectionsKey st.accounts
-        s a21
-    let m ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
-    let m1 ←
-      if any
-      then jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey m s
-      else ok m
-    psi_a.psi_a_run invokeInvokeInst jam_pvmmemMemInst jam_shuffleHasherInst
-      inv params entropy { st with accounts := sm } slot s g inputs m1
 
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1

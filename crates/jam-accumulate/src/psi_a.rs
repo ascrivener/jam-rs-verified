@@ -280,6 +280,9 @@ pub fn psi_a<I: Invoke<M>, M: Mem, H: Hasher>(
     g: u64,
     inputs: Vec<AccumulateInput>,
 ) -> AccOut {
+    if !e.accounts.contains(&s) {
+        return unchanged(e.clone(), SortedSet::empty());
+    }
     let (to_bal, to_sup, any) = transfer_sums(&inputs);
     let a2 = credited_in(&e.accounts, s, to_bal, to_sup);
     match a2 {

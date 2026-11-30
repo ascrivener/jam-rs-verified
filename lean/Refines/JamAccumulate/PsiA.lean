@@ -515,4 +515,144 @@ theorem psi_a_run_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm
           refine ⟨?_, haoi⟩
           rw [hao, ← hx', hr1]; rfl
 
+/-! ## Ψ_A -/
+
+/-- **`psi_a` refines `JAM.psiA`** (Ψ_A, GP v0.8.1 eq. `accinvocation`). For an `Invoke` instance
+    meeting the invariant contract (`InvokeRefinesInv`, #147: the interpreter and the recompiler), a
+    memory meeting `MemOK`, a hash meeting `HashRefines`, a state satisfying `StateInv`, and `g` the
+    gas $\min(g, 2^{64} - 1)$: `psi_a` returns, without panicking, jam-lean's `psiA` result under
+    `accOutOf`, satisfying `AccOutInv`. Hypotheses on jam-lean's values:
+    * `hfit`: `BalanceBound` of jam-lean's credited state (the total balance after the incoming
+      transfers stays below $2^{64}$; from `AccFits`);
+    * `henv`: the encoded inputs fit `usize` (the fetch bound, `EnvInv`);
+    * `hcap`: each account's storage entries leave room for what the gas could add (`HInv`'s term). -/
+theorem psi_a_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max)
+    (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (e : ctx.PartialState)
+    (slot s : U32) (g : U64) (inputs : alloc.vec.Vec jam_work.AccumulateInput)
+    (he : StateInv e)
+    (hfit : ∀ a, (accountsOf e.accounts).get? s.val = some a →
+      Spec.Acc.BalanceBound (Spec.Acc.creditedState (partialStateOf e) s.val a (inputs.val.map inputOf)).accounts)
+    (henv : (JAM.Codec.varSeq JAM.AccumulateInput.encode (inputs.val.map inputOf)).length ≤ Usize.max)
+    (hcap : ∀ k a, (accountsOf e.accounts).get? k = some a →
+      a.entries.size + g.val / 2193 < 2 ^ 64 - 1) :
+    psi_a.psi_a invI memI inst inv params entropy e slot s g inputs ⦃ r =>
+      accOutOf r.1 = JAM.psiA (paramsOf params) (octets32 entropy) (partialStateOf e) slot.val s.val
+        g.val (inputs.val.map inputOf) ∧ AccOutInv r.1 ⦄ := by
+  unfold psi_a.psi_a
+  rw [Spec.Acc.psiA_eq]
+  have hcl : ctx.PartialState.Insts.CoreCloneClone.clone e = ok e := cloneId_partialState e
+  have hdi : (alloc.vec.Vec.deref inputs).val = inputs.val := by simp [alloc.vec.Vec.deref]
+  step with sortedMap_contains_spec _ u32Nat accountOf u32_keyRefines e.accounts s he.1.1 as ⟨b, hb⟩
+  have hjget : (partialStateOf e).accounts.get? s.val = (accountsOf e.accounts).get? s.val := rfl
+  rw [hjget]
+  split
+  · rename_i hbt
+    obtain ⟨a, ha⟩ : ∃ a, (accountsOf e.accounts).get? s.val = some a := by
+      have hc : (accountsOf e.accounts).contains s.val = true := by rw [hbt] at hb; exact hb.symm
+      rw [Std.ExtTreeMap.contains_eq_isSome_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?] at hc
+      exact Option.isSome_iff_exists.mp hc
+    rw [ha]
+    simp only []
+    -- The credits fit: they are at most the credited account's weight, at most the total.
+    have hbalc := hfit a ha
+    have hw := Spec.Acc.weight_le_total
+      (Spec.Acc.creditedState (partialStateOf e) s.val a (inputs.val.map inputOf)).accounts s.val
+      (creditAcct a (balIn (inputs.val.map inputOf)) (supIn (inputs.val.map inputOf))) (by
+        simp [Spec.Acc.creditedState, Std.ExtTreeMap.get?_eq_getElem?, balIn, supIn])
+    unfold Spec.Acc.BalanceBound at hbalc
+    simp only [Spec.Acc.weight, creditAcct] at hw
+    have h1 : a.balance + balIn (inputs.val.map inputOf) < 2 ^ 64 := by omega
+    have h2 : a.supervisorBalance + supIn (inputs.val.map inputOf) < 2 ^ 64 := by omega
+    step with transfer_sums_spec (alloc.vec.Vec.deref inputs) (by rw [hdi]; omega) (by rw [hdi]; omega)
+      as ⟨tb, ts, any, htb, hts, hany⟩
+    rw [hdi] at htb hts hany
+    step with credited_in_spec e.accounts s tb ts he.1 (fun a' ha' => by
+      rw [ha] at ha'; cases ha'; rw [htb, hts]; exact ⟨h1, h2⟩) as ⟨a2, ha2, ha2inv⟩
+    rw [ha] at ha2
+    cases a2 with
+    | none => simp at ha2
+    | some a21 =>
+      simp only [Option.map_some, Option.some.injEq] at ha2
+      have hinv21 : AcctInv a21 := ha2inv a21 rfl
+      rw [hcl]; simp only [bind_ok]
+      have hcapM : e.accounts.val.length < Usize.max := by
+        have := Refines.JamAccumulate.Outer.mapInv_u32_length e.accounts he.1.1; omega
+      have hins := WP.spec_and
+        (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines e.accounts s a21 he.1.1 hcapM)
+        (Refines.JamAccumulate.Outer.sortedMap_insert_vals_spec _ u32Nat u32_keyRefines e.accounts s a21
+          he.1.1 hcapM)
+      step with hins as ⟨sm, hsm, hsmi, hvals⟩
+      step with sortedSet_empty_spec _ u32Nat as ⟨m, hm, hmi⟩
+      have hm1 : (if any then jam_collections.SortedSet.insert jam_collections.U32.Insts.Jam_collectionsKey m s
+          else ok m) ⦃ m1 => sortedSet u32Nat m1 =
+            (if (Spec.Acc.xfersIn (inputs.val.map inputOf)).isEmpty then ∅ else (∅ : Std.ExtTreeSet Nat).insert s.val) ∧
+            SetInv u32Nat m1 ⦄ := by
+        split
+        · rename_i hat
+          have hne : (Spec.Acc.xfersIn (inputs.val.map inputOf)).isEmpty = false := by
+            rw [hat] at hany; simpa using hany.symm
+          apply WP.spec_mono (sortedSet_insert_spec _ u32Nat u32_keyRefines m s hmi (by
+            have := sortedSet_toList u32Nat m hmi
+            rw [hm] at this
+            have hl := congrArg List.length this
+            rw [List.length_map, Std.ExtTreeSet.length_toList] at hl
+            have : m.val.length = 0 := by rw [← hl]; simp
+            rw [this]; scalar_tac))
+          intro r hr; rw [hne]; simp only [Bool.false_eq_true, ↓reduceIte]; rw [hr.1, hm]; exact ⟨rfl, hr.2⟩
+        · rename_i haf
+          have he' : (Spec.Acc.xfersIn (inputs.val.map inputOf)).isEmpty = true := by
+            have : any = false := by simpa using haf
+            rw [this] at hany; simpa using hany.symm
+          simp only [WP.spec_ok, he', ↓reduceIte]; exact ⟨hm, hmi⟩
+      step with hm1 as ⟨m1, hm1e, hm1i⟩
+      have hsm' : accountsOf sm = (Spec.Acc.creditedState (partialStateOf e) s.val a (inputs.val.map inputOf)).accounts := by
+        show sortedMap u32Nat accountOf sm = _
+        rw [hsm, ha2, htb, hts]; rfl
+      have hst : partialStateOf { e with accounts := sm } =
+          Spec.Acc.creditedState (partialStateOf e) s.val a (inputs.val.map inputOf) := by
+        simp only [partialStateOf]
+        rw [show accountsOf sm = _ from hsm']
+        rfl
+      have hstinv : StateInv { e with accounts := sm } :=
+        ⟨⟨hsmi, fun x hx => by rcases hvals x hx with h | h; exact he.1.2 x h; rw [h]; exact hinv21⟩, he.2⟩
+      have hself : ((accountsOf sm).get? s.val).isSome = true := by
+        rw [hsm']; simp [Spec.Acc.creditedState, Std.ExtTreeMap.get?_eq_getElem?]
+      have hbal' : Spec.Acc.BalanceBound (accountsOf sm) := by rw [hsm']; exact hfit a ha
+      have hcap' : ∀ k a', (accountsOf sm).get? k = some a' → a'.entries.size + g.val / 2193 < 2 ^ 64 - 1 := by
+        intro k a' hk
+        rw [hsm'] at hk
+        simp only [Spec.Acc.creditedState, Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.getElem?_insert] at hk
+        split at hk
+        · rename_i hks
+          simp only [Option.some.injEq] at hk
+          rw [← hk]
+          exact hcap s.val a ha
+        · rw [← Std.ExtTreeMap.get?_eq_getElem?] at hk; exact hcap k a' hk
+      apply WP.spec_mono (psi_a_run_spec invI memI inst R hinv hok hH h64 inv params entropy
+        { e with accounts := sm } slot s g inputs m1 hstinv hm1i hself hbal' henv hcap')
+      intro r hr
+      rw [hst, hm1e] at hr
+      exact hr
+  · rename_i hbf
+    have hnone : (accountsOf e.accounts).get? s.val = none := by
+      cases h : (accountsOf e.accounts).get? s.val with
+      | none => rfl
+      | some a =>
+        exfalso
+        have hc : (accountsOf e.accounts).contains s.val = true := by
+          rw [Std.ExtTreeMap.contains_eq_isSome_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?, h]; rfl
+        have hbF : b = false := by simpa using hbf
+        rw [hbF] at hb
+        have : (sortedMap u32Nat accountOf e.accounts).contains (u32Nat s) = true := hc
+        rw [this] at hb; cases hb
+    rw [hnone]
+    rw [hcl]; simp only [bind_ok]
+    step with sortedSet_empty_spec _ u32Nat as ⟨m, hm, hmi⟩
+    step with unchanged_spec e m he hmi as ⟨ao, hao, haoi⟩
+    refine ⟨?_, haoi⟩
+    rw [hao, hm]
+
 end Refines.JamAccumulate.PsiA
