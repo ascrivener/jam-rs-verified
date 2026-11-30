@@ -1,6 +1,6 @@
 import Refines.JamAccumulate.Queue
 import Refines.JamAccumulate.Seq
-import Refines.JamReports.Checks
+import Refines.JamReports.Main
 
 /-! # The accumulation STF (`crates/jam-accumulate/src/stf.rs`) equals jam-lean's `JAM.accumulate`
 
@@ -11,7 +11,7 @@ open Aeneas Aeneas.Std Result
 
 namespace Refines.JamAccumulate.Stf
 
-open jam_accumulate Bridge Refines.JamAccumulate.Queue
+open jam_accumulate Bridge Bridge.JamCollections Refines.JamAccumulate.Queue
 
 theorem union_all_inner_spec (v : alloc.vec.Vec H32) (s : Slice H32) (j : Usize)
     (hj : j.val ≤ s.length) (hv : Asc v.val) (hfit : v.length + (s.length - j.val) + 1 ≤ Usize.max) :
@@ -715,12 +715,52 @@ theorem hashSet_union_all (xs : List jam_codec.HashSet) (v : alloc.vec.Vec H32)
   · rintro ⟨x, hx, h, hhx, rfl⟩
     exact ⟨h, (hv h).mpr ⟨x, hx, hhx⟩, rfl⟩
 
+/-- Strictly ascending `u32` keys number at most `2^32`, so an `always_acc` map's gas is below `2^96`. -/
+theorem gasSum_lt (f : jam_collections.SortedMap U32 U64) (hf : MapInv u32Nat f) :
+    gasSum f.val < 2 ^ 96 := by
+  have hasc : (f.val.map (fun e => u32Nat e.key)).Pairwise (· < ·) :=
+    by unfold MapInv at hf; exact hf.imp (fun h => Nat.compare_eq_lt.mp h)
+  have hlen : (f.val.map (fun e => u32Nat e.key)).length ≤ 2 ^ 32 - 0 :=
+    Refines.JamReports.length_le_of_pairwise_lt _ hasc 0 (2 ^ 32) (fun x hx => by
+      obtain ⟨e, _, rfl⟩ := List.mem_map.mp hx
+      exact ⟨Nat.zero_le _, by have := e.key.hmax; simp [u32Nat, UScalarTy.numBits] at this ⊢; omega⟩)
+  rw [List.length_map] at hlen
+  have hb : ∀ x ∈ f.val.map (·.value.val), x ≤ 2 ^ 64 - 1 := by
+    intro x hx; obtain ⟨e, _, rfl⟩ := List.mem_map.mp hx
+    have := e.value.hmax; simp [UScalarTy.numBits] at this; omega
+  have := List.sum_le_length_nsmul (f.val.map (·.value.val)) (2 ^ 64 - 1) hb
+  simp only [List.length_map, smul_eq_mul] at this
+  unfold gasSum
+  calc _ ≤ f.val.length * (2 ^ 64 - 1) := this
+    _ ≤ 2 ^ 32 * (2 ^ 64 - 1) := Nat.mul_le_mul_right _ (by omega)
+    _ < 2 ^ 96 := by decide
+
 theorem flatRange_total (qs : List (alloc.vec.Vec accumulation.ReadyEntry)) (mm : Nat)
     (h : mm ≤ qs.length) :
     (flatRange qs mm qs.length).length + (flatRange qs 0 mm).length = (qs.map (·.val.length)).sum := by
   unfold flatRange
   rw [List.take_of_length_le (by simp), List.drop_zero, Nat.sub_zero, List.length_flatMap,
     List.length_flatMap, Nat.add_comm, ← List.sum_append, ← List.map_append, List.take_append_drop]
+
+theorem flatRange_drop (qs : List (alloc.vec.Vec accumulation.ReadyEntry)) (m mm : Nat)
+    (h : mm = min m qs.length) :
+    (flatRange qs mm qs.length).map Bridge.Acc.readyEntryOf =
+      ((qs.map (fun q => q.val.map Bridge.Acc.readyEntryOf)).drop m).flatten := by
+  unfold flatRange
+  rw [List.take_of_length_le (by simp), List.map_flatMap, ← List.map_drop, ← List.flatMap_def]
+  rcases Nat.le_total m qs.length with hm | hm
+  · rw [h, Nat.min_eq_left hm]
+  · rw [h, Nat.min_eq_right hm, List.drop_of_length_le hm, List.drop_of_length_le (le_refl _)]
+
+theorem flatRange_take (qs : List (alloc.vec.Vec accumulation.ReadyEntry)) (m mm : Nat)
+    (h : mm = min m qs.length) :
+    (flatRange qs 0 mm).map Bridge.Acc.readyEntryOf =
+      ((qs.map (fun q => q.val.map Bridge.Acc.readyEntryOf)).take m).flatten := by
+  unfold flatRange
+  rw [List.drop_zero, Nat.sub_zero, List.map_flatMap, ← List.map_take, ← List.flatMap_def]
+  rcases Nat.le_total m qs.length with hm | hm
+  · rw [h, Nat.min_eq_left hm]
+  · rw [h, Nat.min_eq_right hm, List.take_of_length_le hm, List.take_of_length_le (le_refl _)]
 
 /-- jam-lean's $\mathbf{R}^Q$ (the `let rQ` of `JAM.accumulate`). -/
 def jRQ (A : JAM.AccState) (R : List JAM.WorkReport) : List JAM.ReadyEntry :=
@@ -827,6 +867,40 @@ theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (
     (by simp only [alloc.vec.Vec.length, hq1, List.length_append]; unfold readyLen at hc3
         simp [Slice.length] at hc3; scalar_tac) as ⟨q2, hq2⟩
   rw [hq1, List.drop_zero] at hq2
+  have hdrb : (alloc.vec.Vec.deref rb).val = rb.val := by simp [alloc.vec.Vec.deref]
+  step with pkgs_spec (alloc.vec.Vec.deref rb) (by simp [Slice.length, hdrb]; scalar_tac) as ⟨hs, hhs1, hhs2⟩
+  have hhsJ : hashSet hs = JAM.pkgs (rb.val.map workReport) :=
+    hashSet_pkgs rb.val hs (by simpa [hdrb] using hhs2)
+  have hq2I : ∀ e ∈ q2.val, Bridge.Acc.ReadyInv e := by
+    intro e he
+    rw [hq2] at he
+    simp only [List.mem_append] at he
+    rcases he with (he | he) | he
+    · unfold flatRange at he; obtain ⟨q, hq, he⟩ := List.mem_flatMap.mp he
+      exact hreadyI q (List.mem_of_mem_drop (List.mem_of_mem_take hq)) e he
+    · unfold flatRange at he; obtain ⟨q, hq, he⟩ := List.mem_flatMap.mp he
+      exact hreadyI q (List.mem_of_mem_drop (List.mem_of_mem_take hq)) e he
+    · exact hrq2 e he
+  have hdq2 : (alloc.vec.Vec.deref q2).val = q2.val := by simp [alloc.vec.Vec.deref]
+  step with edit_queue_spec (alloc.vec.Vec.deref q2) hs (by rw [hdq2]; exact hq2I) as ⟨q, hq1', hq2'⟩
+  have hdq : (alloc.vec.Vec.deref q).val = q.val := by simp [alloc.vec.Vec.deref]
+  have hql : q.val.length ≤ q2.val.length := by
+    have h1 := congrArg List.length hq1'
+    rw [List.length_map, Spec.Acc.editQueue_eq, List.length_map, hdq2] at h1
+    have h4 : q.val.length ≤ (q2.val.map Bridge.Acc.readyEntryOf).length := h1 ▸ List.length_filter_le _ _
+    rwa [List.length_map] at h4
+  have hq2l : q2.val.length ≤ readyLen pre + reports.val.length := by
+    rw [hq2]; simp only [List.length_append]; unfold readyLen; omega
+  step with ready_order_spec (q.val.length + 1) (alloc.vec.Vec.deref q)
+    (by simp [Slice.length, hdq]) (by rw [hdq]; exact hq2') (by simp [Slice.length, hdq]; scalar_tac)
+    as ⟨ord, hord1, hord2, hord3⟩
+  have hrbI : ∀ w ∈ rb.val, ReportSorted w := by
+    intro w hw; rw [hrb] at hw; exact hrep w (List.mem_of_mem_filter hw)
+  step with acc_prep_loop2_spec ord rb 0#usize (by simp) hord2
+    (by simp [alloc.vec.Vec.length, Slice.length] at hord3 ⊢; scalar_tac) as ⟨rs, hrs⟩
+  rw [List.drop_zero] at hrs
+  simp only [jam_collections.SortedMap.as_slice, bind_ok]
+  have hf : MapInv u32Nat pre.pstate.always_acc := hpre.2.2.2
   sorry
 
 end Refines.JamAccumulate.Stf
