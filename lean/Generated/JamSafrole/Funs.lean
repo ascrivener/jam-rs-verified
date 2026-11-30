@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamSafrole.Types
+public import Generated.JamSafrole.FunsExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -19,7 +20,89 @@ set_option maxHeartbeats 1000000
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
 
+/- You can remove the following line by using the CLI option `-all-computable`: -/
+noncomputable section
+
 namespace jam_safrole
+
+/-- [jam_safrole::instances::{impl jam_safrole::BsVrf for jam_safrole::instances::Vrf<H>}::bs_output]:
+    Source: 'crates/jam-safrole/src/instances.rs', lines 22:4-24:5
+    Visibility: public -/
+def instances.Vrf.Insts.Jam_safroleBsVrf.bs_output
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (sig : Slice Std.U8) :
+  Result (Array Std.U8 32#usize)
+  := do
+  jam_bandersnatch.thin.output jam_hashSha512Inst sig
+
+/-- [jam_safrole::instances::{impl jam_safrole::BsVrf for jam_safrole::instances::Vrf<H>}::bs_verify]:
+    Source: 'crates/jam-safrole/src/instances.rs', lines 18:4-20:5
+    Visibility: public -/
+def instances.Vrf.Insts.Jam_safroleBsVrf.bs_verify
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (key : Slice Std.U8)
+  (ctx : Slice Std.U8) (msg : Slice Std.U8) (sig : Slice Std.U8) :
+  Result Bool
+  := do
+  jam_bandersnatch.thin.verify jam_hashSha512Inst key ctx msg sig
+
+/-- Trait implementation: [jam_safrole::instances::{impl jam_safrole::BsVrf for jam_safrole::instances::Vrf<H>}]
+    Source: 'crates/jam-safrole/src/instances.rs', lines 17:0-25:1 -/
+@[reducible]
+def instances.Vrf.Insts.Jam_safroleBsVrf {H : Type _} (jam_hashSha512Inst :
+  jam_hash.Sha512 H) : BsVrf (instances.Vrf H) := {
+  bs_verify := instances.Vrf.Insts.Jam_safroleBsVrf.bs_verify
+    jam_hashSha512Inst
+  bs_output := instances.Vrf.Insts.Jam_safroleBsVrf.bs_output
+    jam_hashSha512Inst
+}
+
+/-- [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}::ring_output]:
+    Source: 'crates/jam-safrole/src/instances.rs', lines 44:4-46:5
+    Visibility: public -/
+def instances.Ring.Insts.Jam_safroleBsRing.ring_output
+  {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  (jam_hashShake128Inst : jam_hash.Shake128 K) (self : instances.Ring H K)
+  (proof : Slice Std.U8) :
+  Result (Array Std.U8 32#usize)
+  := do
+  jam_bandersnatch.thin.output jam_hashSha512Inst proof
+
+/-- [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}::ring_verify]:
+    Source: 'crates/jam-safrole/src/instances.rs', lines 39:4-41:5
+    Visibility: public -/
+def instances.Ring.Insts.Jam_safroleBsRing.ring_verify
+  {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  (jam_hashShake128Inst : jam_hash.Shake128 K) (self : instances.Ring H K)
+  (root : Slice Std.U8) (ctx : Slice Std.U8) (msg : Slice Std.U8)
+  (proof : Slice Std.U8) :
+  Result Bool
+  := do
+  jam_ring.verify.verify jam_hashSha512Inst jam_hashShake128Inst self.srs root
+    ctx msg proof
+
+/-- [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}::ring_root]:
+    Source: 'crates/jam-safrole/src/instances.rs', lines 35:4-37:5
+    Visibility: public -/
+def instances.Ring.Insts.Jam_safroleBsRing.ring_root
+  {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  (jam_hashShake128Inst : jam_hash.Shake128 K) (self : instances.Ring H K)
+  (keys : Slice (Array Std.U8 32#usize)) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  jam_ring.root.root self.srs keys
+
+/-- Trait implementation: [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}]
+    Source: 'crates/jam-safrole/src/instances.rs', lines 34:0-47:1 -/
+@[reducible]
+def instances.Ring.Insts.Jam_safroleBsRing {H : Type _} {K : Type _}
+  (jam_hashSha512Inst : jam_hash.Sha512 H) (jam_hashShake128Inst :
+  jam_hash.Shake128 K) : BsRing (instances.Ring H K) := {
+  ring_root := instances.Ring.Insts.Jam_safroleBsRing.ring_root
+    jam_hashSha512Inst jam_hashShake128Inst
+  ring_verify := instances.Ring.Insts.Jam_safroleBsRing.ring_verify
+    jam_hashSha512Inst jam_hashShake128Inst
+  ring_output := instances.Ring.Insts.Jam_safroleBsRing.ring_output
+    jam_hashSha512Inst jam_hashShake128Inst
+}
 
 /-- [jam_safrole::X_TICKET]
     Source: 'crates/jam-safrole/src/lib.rs', lines 92:0-92:51
