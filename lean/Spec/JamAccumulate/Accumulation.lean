@@ -104,4 +104,14 @@ theorem collectNew_eq (d : Accounts) (outs : List Accounts) :
   funext n acc
   rw [Std.ExtTreeMap.foldlM_eq_foldlM_toList]
 
+/-- $R(o, a, b)$. -/
+theorem pick_eq (o a b : Nat) : pick o a b = if a = o then b else a := rfl
+
+/-- $N$: a discarded outcome keeps only its gas use and provisions, with the input state. -/
+theorem discardIfBoth_eq (e : PartialState) (s u : Nat) (os ou : AccOut) :
+    discardIfBoth e s u os ou =
+      if os.modified.contains s ∧ u ≠ s ∧ ou.modified.contains s then
+        ⟨e, ∅, [], none, os.gasUsed, os.provisions⟩
+      else os := rfl
+
 end Spec.Acc

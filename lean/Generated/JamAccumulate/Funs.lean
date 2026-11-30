@@ -1002,7 +1002,7 @@ def invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory : invoke.Invoke
 }
 
 /-- [jam_accumulate::outer::has]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 12:4-19:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 26:4-33:1
     Visibility: public -/
 @[rust_loop]
 def outer.has_loop
@@ -1019,14 +1019,14 @@ def outer.has_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::has]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 10:0-19:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 24:0-33:1
     Visibility: public -/
 @[reducible]
 def outer.has (s : Slice Std.U32) (x : Std.U32) : Result Bool := do
   outer.has_loop s x 0#usize
 
 /-- [jam_accumulate::outer::supervises_one]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 24:4-31:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 38:4-45:1
     Visibility: public -/
 @[rust_loop]
 def outer.supervises_one_loop
@@ -1051,7 +1051,7 @@ def outer.supervises_one_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::supervises_one]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 22:0-31:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 36:0-45:1
     Visibility: public -/
 @[reducible]
 def outer.supervises_one
@@ -1062,7 +1062,7 @@ def outer.supervises_one
   outer.supervises_one_loop d i dest 0#usize
 
 /-- [jam_accumulate::outer::waits]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 36:0-40:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 50:0-54:1
     Visibility: public -/
 def outer.waits
   (s : Slice Std.U32)
@@ -1090,7 +1090,7 @@ def outer.waits
   else outer.supervises_one d i dest
 
 /-- [jam_accumulate::outer::partition_xfers]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 55:4-67:5
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 69:4-81:5
     Visibility: public -/
 @[rust_loop]
 def outer.partition_xfers_loop
@@ -1138,7 +1138,7 @@ def outer.partition_xfers_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::partition_xfers]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 46:0-69:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 60:0-83:1
     Visibility: public -/
 @[reducible]
 def outer.partition_xfers
@@ -1153,7 +1153,7 @@ def outer.partition_xfers
     (alloc.vec.Vec.new Std.U32) 0#usize
 
 /-- [jam_accumulate::outer::collect_step]: loop 0:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 80:4-91:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 94:4-105:1
     Visibility: public -/
 @[rust_loop]
 def outer.collect_step_loop
@@ -1193,7 +1193,7 @@ def outer.collect_step_loop
 partial_fixpoint
 
 /-- [jam_accumulate::outer::collect_step]:
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 76:0-91:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 90:0-105:1
     Visibility: public -/
 def outer.collect_step
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -1209,6 +1209,33 @@ def outer.collect_step
   let xs ←
     jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey acc
   outer.collect_step_loop d n out xs 0#usize
+
+/-- [jam_accumulate::outer::pick]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 110:0-116:1
+    Visibility: public -/
+def outer.pick (o : Std.U32) (a : Std.U32) (b : Std.U32) : Result Std.U32 := do
+  if a = o
+  then ok b
+  else ok a
+
+/-- [jam_accumulate::outer::discarded]:
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 121:0-123:1
+    Visibility: public -/
+def outer.discarded
+  (s : Std.U32) (u : Std.U32) (os : outer.AccOut) (ou : outer.AccOut) :
+  Result Bool
+  := do
+  let b ←
+    jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey os.modified
+      s
+  if b
+  then
+    if u != s
+    then
+      jam_collections.SortedSet.contains jam_collections.U32.Insts.Jam_collectionsKey
+        ou.modified s
+    else ok false
+  else ok false
 
 /-- [jam_accumulate::queue::hash_lt]: loop 0:
     Source: 'crates/jam-accumulate/src/queue.rs', lines 19:4-26:1

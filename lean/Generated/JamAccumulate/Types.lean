@@ -122,4 +122,15 @@ structure invoke.Invoke (Self : Type _) (M : Type _) where
 @[reducible]
 def invoke.Interp := Unit
 
+/-- [jam_accumulate::outer::AccOut]
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 14:0-21:1
+    Visibility: public -/
+structure outer.AccOut where
+  state : ctx.PartialState
+  modified : jam_collections.SortedSet Std.U32
+  xfers : alloc.vec.Vec jam_work.DeferredTransfer
+  yield_ : Option (Array Std.U8 32#usize)
+  gas_used : Std.U64
+  provisions : alloc.vec.Vec ctx.Provision
+
 end jam_accumulate

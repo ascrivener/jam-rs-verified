@@ -3,8 +3,22 @@
 //! accumulation STF come next. Proved equal to jam-lean in `lean/Refines/JamAccumulate/Outer.lean`.
 
 use crate::accumulation::AccumulationError;
+use crate::ctx::{PartialState, Provision};
+use jam_collections::SortedSet;
 use jam_account::{effective_supervisor, Accounts};
 use jam_work::DeferredTransfer;
+
+/// The result of $\Psi_A$ / $\Delta_1$ (GP v0.8.1 eq. `acconeout`; jam-lean's `AccOut`): the post-state,
+/// the services whose accounts the run modified, the transfers, the yield, the gas used and the
+/// provisions (strictly ascending, as in `Implications`).
+pub struct AccOut {
+    pub state: PartialState,
+    pub modified: SortedSet<u32>,
+    pub xfers: Vec<DeferredTransfer>,
+    pub yield_: Option<[u8; 32]>,
+    pub gas_used: u64,
+    pub provisions: Vec<Provision>,
+}
 
 /// $x \in s$ for a slice of service ids.
 pub fn has(s: &[u32], x: u32) -> bool {
@@ -88,4 +102,22 @@ pub fn collect_step(d: &Accounts, n: &Accounts, acc: &Accounts) -> Result<Accoun
         i += 1;
     }
     Ok(out)
+}
+
+/// $R(o, a, b)$ (GP v0.8.1 eq. `accpar`): `b` if `a = o`, otherwise `a`.
+///
+/// Refines `JAM.pick`.
+pub fn pick(o: u32, a: u32, b: u32) -> u32 {
+    if a == o {
+        b
+    } else {
+        a
+    }
+}
+
+/// Whether $N$ discards service `s`'s outcome `os` (jam-lean's `discardIfBoth`): both `s` and its
+/// effective supervisor `u` $\ne$ `s` modified `s` (`ou` is `u`'s outcome). A discarded outcome keeps
+/// only its gas use and provisions, with the round's input state and nothing else.
+pub fn discarded(s: u32, u: u32, os: &AccOut, ou: &AccOut) -> bool {
+    os.modified.contains(&s) && u != s && ou.modified.contains(&s)
 }

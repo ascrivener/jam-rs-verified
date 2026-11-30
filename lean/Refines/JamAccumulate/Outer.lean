@@ -3,6 +3,7 @@ import Refines.JamAccount
 import Refines.JamAccumulate.Ctx
 import Bridge.JamWork
 import Bridge.JamAccumulation
+import Bridge.JamAccOut
 import Spec.JamAccumulate.Accumulation
 
 /-! # Outer accumulation refines jam-lean's (GP v0.8.1 §12.2)
@@ -332,5 +333,43 @@ theorem collect_step_spec (d n acc : jam_collections.SortedMap U32 jam_account.S
   rw [hl]
   simp only [UScalar.ofNatCore_val_eq, List.drop_zero] at hr
   exact hr
+
+/-! ## $R$ and $N$ -/
+
+@[step]
+theorem pick_spec (o a b : U32) : outer.pick o a b ⦃ r => r.val = JAM.pick o.val a.val b.val ⦄ := by
+  unfold outer.pick
+  rw [Spec.Acc.pick_eq]
+  split
+  · rename_i h; simp [h]
+  · rename_i h
+    have : a.val ≠ o.val := fun e => h (UScalar.eq_of_val_eq e)
+    simp [this]
+
+/-- `discarded` is $N$'s test (`Spec.Acc.discardIfBoth_eq`) on the bridged outcomes. -/
+theorem discarded_spec (s u : U32) (os ou : outer.AccOut) (hos : SetInv u32Nat os.modified)
+    (hou : SetInv u32Nat ou.modified) :
+    outer.discarded s u os ou ⦃ r =>
+      (r = true ↔ ((Bridge.Acc.accOutOf os).modified.contains s.val ∧ u.val ≠ s.val ∧
+        (Bridge.Acc.accOutOf ou).modified.contains s.val)) ⦄ := by
+  unfold outer.discarded
+  step with sortedSet_contains_spec _ u32Nat u32_keyRefines os.modified s hos as ⟨b, hb⟩
+  have hb' : b = (Bridge.Acc.accOutOf os).modified.contains s.val := hb
+  have hne : (u != s) = true ↔ u.val ≠ s.val :=
+    ⟨fun h e => by simp [UScalar.eq_of_val_eq e] at h, fun h => by simpa using fun e => h (by rw [e])⟩
+  split
+  · rename_i hbt
+    split
+    · rename_i hus
+      step with sortedSet_contains_spec _ u32Nat u32_keyRefines ou.modified s hou as ⟨b1, hb1⟩
+      have hb1' : b1 = (Bridge.Acc.accOutOf ou).modified.contains s.val := hb1
+      rw [hb1', ← hb']
+      simp [hbt, hne.mp hus]
+    · rename_i hus
+      simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+      intro _ h; exact absurd (hne.mpr h) hus
+  · rename_i hbf
+    simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+    intro h; rw [← hb'] at h; exact absurd h hbf
 
 end Refines.JamAccumulate.Outer

@@ -9,6 +9,7 @@ import Refines.JamAccumulate.Queue
 import Refines.JamAccumulate.Outer
 import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.Fits
+import Bridge.JamAccOut
 import Refines.JamCodec
 import Refines.JamShuffle
 import Refines.JamPvm
