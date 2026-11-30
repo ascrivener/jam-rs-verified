@@ -3,6 +3,11 @@
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
 
+**Current status (2026-11-30):** PR #164 (S1/S2/S3/S6b-c lemmas) is green locally with main merged in
+(db784e9), on HOLD per the parent until main's "lean/Generated is up to date" check is fixed. On the
+all-clear: merge main, wait for green, read notifications, squash-merge, check main's next CI run.
+`stateInv_preserved` comes in a later PR, after #117, #159, #162 and block-import-stages land.
+
 ## What it delivers
 1. `StateInv params σ` on jam-lean's `State` (semantic bounds) and `stateInv_preserved`:
    `StateInv params σ → importBlockWith … σ B = .ok (σ′, t) → StateInv params σ′`.
