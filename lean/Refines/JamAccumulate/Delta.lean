@@ -1349,4 +1349,114 @@ theorem services_spec (h64 : 2 ^ 32 < Usize.max) (t : Slice jam_work.DeferredTra
   simp only [hwd]
   rw [show (↑(0#usize) : Nat) = 0 from rfl, List.drop_zero]
 
+theorem needed_loop0_spec (h64 : 2 ^ 32 < Usize.max) (ss : Slice U32)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : MapInv u32Nat d) :
+    ∀ (n : jam_collections.SortedSet U32) (i : Usize), i.val ≤ ss.length → SetInv u32Nat n →
+      delta.needed_loop0 ss d n i ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ n.val.map u32Nat ∨ x ∈ (ss.val.drop i.val).map (·.val) ∨
+          x ∈ (ss.val.drop i.val).map (fun k => JAM.effectiveSupervisor (accountsOf d) k.val) ⦄ := by
+  intro n i hi hs
+  unfold delta.needed_loop0
+  simp only []
+  split
+  · have hlt : i.val < ss.val.length := by scalar_tac
+    step as ⟨k, hk⟩
+    step with set_ins_spec h64 n k hs as ⟨n1, hn1, hm1⟩
+    step with Refines.JamAccount.effective_supervisor_spec d k hd as ⟨k2, hk2⟩
+    step with set_ins_spec h64 n1 k2 hn1 as ⟨n2, hn2, hm2⟩
+    step as ⟨i4, hi4⟩
+    apply WP.spec_mono (needed_loop0_spec h64 ss d hd n2 i4 (by scalar_tac) hn2)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun y => ?_⟩
+    rw [hxm, hm2, hm1, drop_cons_getElem _ _ hlt, hi4, ← hk, hk2]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by n i => ss.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem needed_loop1_spec (h64 : 2 ^ 32 < Usize.max)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : MapInv u32Nat d)
+    (ds : Slice (jam_collections.Entry U32 jam_account.ServiceAccount)) :
+    ∀ (n : jam_collections.SortedSet U32) (k : Usize), k.val ≤ ds.length → SetInv u32Nat n →
+      delta.needed_loop1 d n ds k ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ n.val.map u32Nat ∨
+          x ∈ (ds.val.drop k.val).map (fun e => JAM.effectiveSupervisor (accountsOf d) e.key.val) ⦄ := by
+  intro n k hk hs
+  unfold delta.needed_loop1
+  simp only []
+  split
+  · have hlt : k.val < ds.val.length := by scalar_tac
+    step as ⟨y, hy⟩
+    step with Refines.JamAccount.effective_supervisor_spec d y.key hd as ⟨k2, hk2⟩
+    step with set_ins_spec h64 n k2 hs as ⟨n1, hn1, hm1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (needed_loop1_spec h64 d hd ds n1 k1 (by scalar_tac) hn1)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun z => ?_⟩
+    rw [hxm, hm1, drop_cons_getElem _ _ hlt, hk1, ← hy, hk2]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by n k => ds.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem needed_loop2_spec (h64 : 2 ^ 32 < Usize.max) (v : alloc.vec.Vec U32) :
+    ∀ (n : jam_collections.SortedSet U32) (c : Usize), c.val ≤ v.length → SetInv u32Nat n →
+      delta.needed_loop2 v n c ⦃ s' => SetInv u32Nat s' ∧
+        ∀ x, x ∈ s'.val.map u32Nat ↔ x ∈ n.val.map u32Nat ∨ x ∈ (v.val.drop c.val).map (·.val) ⦄ := by
+  intro n c hc hs
+  unfold delta.needed_loop2
+  simp only []
+  split
+  · have hlt : c.val < v.val.length := by scalar_tac
+    step as ⟨k, hk⟩
+    step with set_ins_spec h64 n k hs as ⟨n1, hn1, hm1⟩
+    step as ⟨c1, hc1⟩
+    apply WP.spec_mono (needed_loop2_spec h64 v n1 c1 (by scalar_tac) hn1)
+    intro x ⟨hx, hxm⟩
+    refine ⟨hx, fun y => ?_⟩
+    rw [hxm, hm1, drop_cons_getElem _ _ hlt, hc1, ← hk]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    refine ⟨hs, fun y => ?_⟩
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by n c => v.length - c.val
+decreasing_by scalar_decr_tac
+
+theorem needed_spec (h64 : 2 ^ 32 < Usize.max) (e : ctx.PartialState) (he : StateInv e) (ss : Slice U32) :
+    delta.needed e ss ⦃ n => SetInv u32Nat n ∧
+      ∀ x, x ∈ n.val.map (·.val) ↔ x ∈ Spec.Acc.neededOf (partialStateOf e) (ss.val.map (·.val)) ⦄ := by
+  unfold delta.needed
+  simp only [jam_collections.SortedSet.empty, bind_ok]
+  have hs0 : SetInv u32Nat (alloc.vec.Vec.new U32) := by simp [SetInv, Spec.Collections.Asc, alloc.vec.Vec.new]
+  step with needed_loop0_spec h64 ss e.accounts he.1.1 _ 0#usize (by simp) hs0 as ⟨n1, hn1, hm1⟩
+  step with sortedMap_as_slice_spec _ u32Nat accountOf e.accounts he.1.1 as ⟨ds, hds⟩
+  step with needed_loop1_spec h64 e.accounts he.1.1 ds n1 0#usize (by simp) hn1 as ⟨n2, hn2, hm2⟩
+  step with set_ins_spec h64 n2 e.manager hn2 as ⟨n3, hn3, hm3⟩
+  step with set_ins_spec h64 n3 e.delegator hn3 as ⟨n4, hn4, hm4⟩
+  step with set_ins_spec h64 n4 e.registrar hn4 as ⟨n5, hn5, hm5⟩
+  apply WP.spec_mono (needed_loop2_spec h64 e.assigners n5 0#usize (by simp) hn5)
+  intro x ⟨hx, hm6⟩
+  refine ⟨hx, fun y => ?_⟩
+  have hk : (accountsOf e.accounts).keys = ds.val.map (·.key.val) := by
+    rw [← Std.ExtTreeMap.map_fst_toList_eq_keys,
+      show (accountsOf e.accounts).toList = ds.val.map (entry u32Nat accountOf) from
+        hds.symm]
+    simp [entry, u32Nat]
+  have hv0 : (alloc.vec.Vec.new U32).val = [] := rfl
+  have hu : ∀ (s : jam_collections.SortedSet U32), y ∈ s.val.map (·.val) ↔ y ∈ s.val.map u32Nat := by
+    intro s; rfl
+  rw [hu, hm6, hm5, hm4, hm3, hm2, hm1, hv0]
+  simp only [Spec.Acc.neededOf, List.mem_eraseDups, List.mem_append, partialStateOf, hk, List.map_map,
+    show (↑(0#usize) : Nat) = 0 from rfl, List.drop_zero, List.map_nil, List.not_mem_nil, false_or,
+    List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false]
+  simp only [Function.comp_def]
+  tauto
+
 end Refines.JamAccumulate.Delta
