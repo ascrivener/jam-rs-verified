@@ -113,3 +113,40 @@ No hypotheses: `slot: u32` and `author_index: u16` are exactly the ranges jam-le
 encoders are what block import hashes for $\mathbf{H}_P$ (`JAM.Header.hash`). `cargo test` checks the
 davxy `header_0`/`header_1` vectors (tiny and full); the difftest (`header` cases) checks random headers
 with and without each marker. Ported from an earlier, unmerged branch (`claude/codec-header`).
+
+## Decoding the header (GP Appendix C, $\mathcal{E}^{-1}$)
+
+| Rust (`crates/jam-codec`) | jam-lean (`JAM/Decode.lean`, `JAM/Block.lean`) | Theorem (`lean/Refines/JamCodec/Decode.lean`) |
+|---|---|---|
+| `bytes_at`, `byte_at`, `fixed_at` | `Decoder.bytes`, `byte`, `fixed` | `bytes_at_spec`, `byte_at_spec`, `fixed_at_spec` |
+| `seq_len_at` | the length prefix of `varSeq` (`nat`, then the length check) | `seq_len_at_spec` |
+| `ticket_at`, `validator_keys_at` | `Ticket.decode`, a key pair | `ticket_at_spec`, `validator_keys_at_spec` |
+| `epoch_mark_at` | `decodeEpochMark` ($\mathcal{E}_E^{-1}$) | `epoch_mark_at_spec` |
+| `winners_mark_at` | `opt (seqN E Ticket.decode)` | `winners_mark_at_spec` |
+| `var_hashes_at` | `varSeq (bytes 32)` | `var_hashes_at_spec` |
+| `header_at` | `Header.decode p` at an offset | `header_at_spec` |
+| `decode_header` | `Decoder.run (Header.decode p)` | **`decode_header_spec`** |
+
+Each `*_at` function reads one term at an offset and returns it with the next offset, or `None`;
+its theorem says it agrees with jam-lean's decoder run at the same offset (`Spec.Decode.at?`,
+which forgets jam-lean's error message). `decode_header` accepts only if the header ends exactly at
+the end of the input, as `Decoder.run` does. The one hypothesis, `p.epochLen = epoch_len`, names the
+parameters (`decode_header_tiny` applies it at `Params.tiny`). The refinement proofs use jam-lean's
+decoder only through the characterisation lemmas `Spec.Decode.at?_*` (`lean/Spec/Decode.lean`).
+
+Because jam-lean's decoders are canonical (`decodeNat?` re-encodes the value and compares it with
+what it read), a decoded term re-encodes to exactly the octets it was read from, in length:
+`Spec.Decode.encLen_header`. So a decoded header's `(header h).encode` is as long as the input
+(`decode_header_encode_length`) and fits in a `usize` (`decode_header_hfit`), which discharges
+`hfit` of `Refines.JamBlock.header_hash_spec` for every decoded header.
+
+**Not proved:** that `decode_header` accepts every encoding (encode-then-decode completeness); only
+that it agrees with jam-lean's decoder on every input.
+
+Tests (`cargo test`): a round trip, also at an offset; every truncation rejected; a trailing octet
+rejected (only the end check catches it); bad epoch and winners discriminators; the epoch length
+used for the winners marker; a length prefix beyond the input. The `seq_len_at` length check is an
+equivalent mutant: the element reads' own bounds checks reject the same inputs, as in jam-lean,
+whose `varSeq` has the same redundant check. The difftest (`decode_header` cases) runs valid
+encodings and, for each, a truncation, a flipped bit, a trailing octet or a wrong epoch length.
+

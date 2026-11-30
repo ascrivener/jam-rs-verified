@@ -289,6 +289,51 @@ fn header_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     writeln!(w, "header {fields} {}", hex(&out))
 }
 
+/// `decode_header <epoch_len> <input> <result>`: `jam_codec::decode_header` on the input (`-` if
+/// empty); `result` is the decoded header re-encoded, or `none` if the decoder rejects the input.
+fn decode_header_case(w: &mut impl Write, bs: &[u8], epoch_len: usize) -> io::Result<()> {
+    use jam_codec::Encode;
+    let r = match jam_codec::decode_header(bs, epoch_len) {
+        Some(h) => {
+            let mut out = Vec::new();
+            h.encode(&mut out);
+            hex(&out)
+        }
+        None => "none".to_string(),
+    };
+    let input = if bs.is_empty() { "-".to_string() } else { hex(bs) };
+    writeln!(w, "decode_header {epoch_len} {input} {r}")
+}
+
+/// A valid header encoding, then one variant of it: a truncation, a flipped bit, a trailing octet,
+/// or the wrong epoch length.
+fn decode_header_cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::Encode;
+    let (h, _) = gen_header(rng);
+    let e = h.winners_mark.as_ref().map_or((rng.next() % 4) as usize, |ts| ts.len());
+    let mut bs = Vec::new();
+    h.encode(&mut bs);
+    decode_header_case(w, &bs, e)?;
+    // High bits: the generator's low bits repeat with a short period.
+    let mut hi = || (rng.next() >> 32) as usize;
+    match hi() % 4 {
+        0 => {
+            let cut = hi() % bs.len();
+            decode_header_case(w, &bs[..cut], e)
+        }
+        1 => {
+            let k = hi() % bs.len();
+            bs[k] ^= 1 << (hi() % 8);
+            decode_header_case(w, &bs, e)
+        }
+        2 => {
+            bs.push(hi() as u8);
+            decode_header_case(w, &bs, e)
+        }
+        _ => decode_header_case(w, &bs, e + 1),
+    }
+}
+
 /// A pseudo-random header and its ten text fields `<parent> <prior_state_root> <extrinsic_hash>
 /// <slot> <epoch> <winners> <offenders> <author> <vrf> <seal>`, in the format of [`header_case`].
 pub fn gen_header(rng: &mut Lcg) -> (jam_codec::Header, String) {
@@ -409,6 +454,7 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         work_item_case(w, rng)?;
         work_report_case(w, rng)?;
         header_case(w, rng)?;
+        decode_header_cases(w, rng)?;
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;
