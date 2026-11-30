@@ -33,6 +33,7 @@ def RoundOK (params : Params) (entropy : List UInt8) (slot : Nat) (E : PartialSt
   T.length + (Rr.map (·.digests.length)).sum ≤ Usize.max ∧
   (∀ s ∈ neededOf E (ssOf T Rr F), OneOKJ E T Rr F s) ∧
   ((ssOf T Rr F).flatMap fun s => (accOf params entropy slot E T Rr F s).xfers).length ≤ Usize.max ∧
+  ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).provisions.size).sum < Usize.max ∧
   ∀ n, collectNew E.accounts ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).state.accounts) = .ok n →
     ∀ k a, (mergedOf params entropy slot E T Rr F n).get? k = some a →
       a.entries.size < Usize.max ∧ a.preimages.size + (provsOf params entropy slot E T Rr F).size < Usize.max

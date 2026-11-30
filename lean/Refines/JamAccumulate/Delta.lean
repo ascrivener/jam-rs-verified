@@ -960,4 +960,85 @@ theorem prov_union_loop_spec (q : Slice ctx.Provision) :
 termination_by p k => q.length - k.val
 decreasing_by scalar_decr_tac
 
+section
+variable (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+  (ns : List U32) (accs : Slice delta.Outcome)
+
+theorem provisions_of_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (s : U32) :
+    delta.provisions_of accs s ⦃ q =>
+      sortedSet provOf q = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).provisions ∧
+      SetInv provOf q ⦄ := by
+  unfold delta.provisions_of
+  step with acc_ref_spec params entropy slot e t r f ns accs hacc s as ⟨o, h1, h2⟩
+  cases o with
+  | none =>
+    simp only [WP.spec_ok, h2 rfl, Spec.Acc.noOut]
+    exact ⟨by simp [sortedSet, alloc.vec.Vec.new], by simp [SetInv, Spec.Collections.Asc, alloc.vec.Vec.new]⟩
+  | some x =>
+    have hx := h1 x rfl
+    have hc : alloc.vec.CloneVec.clone ctx.Provision.Insts.CoreCloneClone x.provisions = ok x.provisions :=
+      cloneId_vec cloneId_provision x.provisions
+    simp only [hc, WP.spec_ok, ← hx.1]
+    exact ⟨rfl, hx.2.2.2⟩
+
+theorem setInv_length_size (q : alloc.vec.Vec ctx.Provision) (h : SetInv provOf q) :
+    q.val.length = (sortedSet provOf q).size := by
+  rw [← Std.ExtTreeSet.length_toList, sortedSet_toList provOf q h, List.length_map]
+
+/-- The provision count of the accumulated services from `ss` on. -/
+abbrev provCount (ss : List U32) : Nat :=
+  (ss.map fun s => (accJ params entropy slot e t r f (ns.map (·.val)) s.val).provisions.size).sum
+
+theorem provisions_union_loop_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (ss : Slice U32) :
+    ∀ (p : alloc.vec.Vec ctx.Provision) (i : Usize), i.val ≤ ss.length → SetInv provOf p →
+      p.length + provCount params entropy slot e t r f ns (ss.val.drop i.val) < Usize.max →
+      delta.provisions_union_loop accs ss p i ⦃ x =>
+        (∀ y, (sortedSet provOf x).contains y = ((sortedSet provOf p).contains y ||
+          (ss.val.drop i.val).any fun s =>
+            (accJ params entropy slot e t r f (ns.map (·.val)) s.val).provisions.contains y)) ∧
+        SetInv provOf x ⦄ := by
+  intro p i hi hp hcap
+  unfold delta.provisions_union_loop
+  simp only []
+  split
+  · have hlt : i.val < ss.val.length := by scalar_tac
+    step as ⟨s, hs⟩
+    have hdrop : ss.val.drop i.val = s :: ss.val.drop (i.val + 1) := by
+      rw [List.drop_eq_getElem_cons hlt, ← hs]
+    rw [hdrop] at hcap ⊢
+    simp only [provCount, List.map_cons, List.sum_cons] at hcap
+    step with provisions_of_spec params entropy slot e t r f ns accs hacc s as ⟨q, hq, hqi⟩
+    have hql : q.val.length = (accJ params entropy slot e t r f (ns.map (·.val)) s.val).provisions.size := by
+      rw [setInv_length_size q hqi, hq]
+    have hqv : (alloc.vec.Vec.deref q).val = q.val := by simp [alloc.vec.Vec.deref]
+    step with prov_union_loop_spec (alloc.vec.Vec.deref q) p 0#usize (by simp) hp (by
+      simp only [Slice.length, hqv, hql]; simp [alloc.vec.Vec.length] at hcap ⊢; omega) as ⟨p1, hp1, hp1i, hp1l⟩
+    step as ⟨i3, hi3⟩
+    have hp1l' : p1.val.length ≤ p.val.length +
+        (accJ params entropy slot e t r f (ns.map (·.val)) s.val).provisions.size := by
+      have h := hp1l
+      simp only [alloc.vec.Vec.length, Slice.length, hqv, hql] at h
+      simpa using h
+    have hcap' : p.val.length + ((accJ params entropy slot e t r f (ns.map (·.val)) s.val).provisions.size +
+        provCount params entropy slot e t r f ns (ss.val.drop (i.val + 1))) < Usize.max := hcap
+    apply WP.spec_mono (provisions_union_loop_spec hacc ss p1 i3 (by scalar_tac) hp1i (by
+      rw [hi3]
+      show p1.val.length + provCount params entropy slot e t r f ns (ss.val.drop (i.val + 1)) < Usize.max
+      omega))
+    intro x hx
+    refine ⟨fun y => ?_, hx.2⟩
+    rw [hx.1 y, hi3, hp1 y]
+    simp only [UScalar.ofNatCore_val_eq, List.drop_zero, hqv, List.any_cons]
+    rw [show (q.val.map provOf).contains y = (sortedSet provOf q).contains y by
+      simp [sortedSet, Std.ExtTreeSet.contains_ofList], hq]
+    simp only [Bool.or_assoc]
+  · simp only [WP.spec_ok]
+    refine ⟨fun y => ?_, hp⟩
+    simp [List.drop_eq_nil_of_le (show ss.val.length ≤ i.val by scalar_tac)]
+termination_by p i => ss.length - i.val
+decreasing_by scalar_decr_tac
+
+end
+
 end Refines.JamAccumulate.Delta
