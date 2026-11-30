@@ -231,3 +231,38 @@ at most $2^{32}$ entries (`sortedMap_u32_length`, `sortedSet_u32_length`), which
 four accounts. The accumulating service is often the others' supervisor, some accounts have no
 items, and the payer, the registrar's chosen id and the next free id vary. Each case compares the
 exit reason, gas, registers, every account's fields, the next free id and the modified services.
+
+## `transfer`, `query`, `solicit`, `forget`, `provide` (PR6)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean | Theorem |
+|---|---|---|
+| `host_transfer` | `AccHost.transfer` ($\Omega_T$) | `host_transfer_spec` (witness `host_transfer_model`); `host_transfer_keeps` (`Transfer.lean`) |
+| `host_query` | `AccHost.query` ($\Omega_Q$) | `host_query_spec` (witness `host_query_model`); `host_query_keeps` (`Requests.lean`) |
+| `host_solicit` | `AccHost.solicit` ($\Omega_S$) | `host_solicit_spec` (witness `host_solicit_model`); `host_solicit_keeps` (`Requests.lean`) |
+| `host_forget` | `AccHost.forget` ($\Omega_F$) | `host_forget_spec` (witness `host_forget_model`); `host_forget_keeps` (`Requests.lean`) |
+| `host_provide` | `AccHost.provide` ($\Omega_{\text{♈}}$) | `host_provide_spec` (witness `host_provide_model`); `host_provide_keeps` (`Provide.lean`) |
+| `transfer_check`, `transfer_cash`, `transfer_commit`, `debit`, `credit` | `transferCode`, its CASH test, $\mathbf{d}'$ | `transfer_check_spec`, `transfer_cash_spec`, `transfer_commit_spec`, `debit_spec`, `credit_spec` |
+| `prov_lt`, `prov_find`, sorted insert | jam-lean's order on $\mathbb{N}_S \times \mathbb{B}$, `insert` | `prov_lt_spec`, `prov_find_spec`, `prov_insert` |
+
+The Spec restatements are in `lean/Spec/JamAccumulate/Rest.lean`:
+- `transfer_eq` and `transferCode_eq` give the checks in order, with CASH read on the source's balances (`debitOk`, `srcAfter`);
+- `queryRegs`, `solicitStep`, `forgetStep`, `provideStep` and their `_eq` lemmas;
+- `transferAccts_total`: a committed transfer keeps the total for $o = 0$, and lowers it by the amount (now in the deferred transfer) otherwise;
+- `transfer_keeps`, and in `RestInv.lean` / `ProvideInv.lean` the other `_keeps` facts.
+
+**Hypotheses:**
+- **`transfer`** takes `hbal : BalanceBound`, and returns it. The credit is a saturating `u64` add, where jam-lean adds in `Nat`. Under `hbal` it never saturates: with $s \neq d$ the source covers the amount, so $d$'s balance plus the amount is at most the two weights together (`weight_two_le_total`). The two therefore agree exactly. The debit is checked (CASH) before it is made.
+- **`query`** takes `hself : SelfInv c.x`. jam-lean reads $\varphi_7 = 2^{64} - 1$ as `x.self`, falling back to its default account. The Rust reads $\mathbf{d}[x_s]$, which is the same thing under `SelfInv`; this is the same fix as `eject`.
+- **`solicit`** takes `hcap : XCap c.x`. A new request inserts a storage key, and `SortedMap::insert` needs the dictionary below `usize::MAX`. This is the physical-capacity hypothesis `write` already has. `forget` needs none: it only writes keys that are present (`request_set_present_spec`).
+- **`transfer`** takes `hxf` (the deferred-transfer vector below `usize::MAX`), and **`provide`** takes `hpv` (the provisions likewise). These will be discharged by a gas-indexed handler invariant in Ψ_A. Each push costs at least 575 or 3980 gas, and Ψ_A starts with empty vectors.
+- `HashRefines` is needed by query, solicit, forget and provide. `henv` names the environment's slot, memo size and expunge period.
+
+**Not proved here:** the combined handler and Ψ_A, which will establish `SelfInv` and discharge `hxf`/`hpv`, nor the conservation theorem that discharges `BalanceBound`.
+
+**Difftest** (`acc_rest`, 250 cases in CI and 1250 at full scale) covers the following on two to four accounts:
+- **Setup.** Accounts carry request histories of every length, sometimes with the preimage. The call often targets an account holding the request for the hash or blob in memory.
+- **Transfers.** Immediate transfers ($o = 0$, including $s = d$) and deferred ones with an 8-octet memo, in modes 0–4. Outcomes reached: WHO, HUH ($p_s$, $p_d$), LOW, CASH, OK, panic and out of gas.
+- **Requests.** Query reads histories of length 0–3. Solicit runs new requests and re-solicits of $[p, q]$, with HUH and FULL. Forget runs every history shape around $t - \mathsf{D}$, including the preimage drop.
+- **Provide.** OK into existing provisions (order kept), HUH (already provided, or request not $[]$) and WHO.
+
+Each case compares the exit reason, gas, registers, and for every account its balance, supervisor balance, items, octets, entry count and preimage count. It also compares the modified services, the deferred transfers and the provisions.
