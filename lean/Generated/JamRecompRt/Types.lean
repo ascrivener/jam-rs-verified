@@ -44,7 +44,7 @@ structure host_loop.Call (Self : Type _) where
     Std.U64 → Result (Self × native_mem.NativeMem × host_loop.Ctx)
 
 /-- [jam_recomp_rt::place::Placed]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 32:0-43:1
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 37:0-48:1
     Visibility: public -/
 structure place.Placed where
   entry_l : alloc.vec.Vec Std.U64
@@ -67,7 +67,7 @@ structure psi_m.Runtime (Self : Type _) where
   install : Self → Slice Std.U8 → Result ((Std.U64 × Std.U64) × Self)
 
 /-- [jam_recomp_rt::place::Bases]
-    Source: 'crates/jam-recomp-rt/src/place.rs', lines 22:0-29:1
+    Source: 'crates/jam-recomp-rt/src/place.rs', lines 27:0-34:1
     Visibility: public -/
 structure place.Bases where
   code : Std.U64

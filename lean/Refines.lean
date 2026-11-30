@@ -1,3 +1,4 @@
+import Bridge.JamAccumulation
 import Refines.JamAccount
 import Refines.JamWork
 import Refines.JamAccumulate.General

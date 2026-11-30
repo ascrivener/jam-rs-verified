@@ -714,7 +714,7 @@ theorem layoutSpec_valid (h : Compiled p prog lay near m b) :
   have hpanic : panicOff = stubsR.panic.val := rfl
   have hTTdef : TTof prog near = offL prog near tStart prog.code.length := rfl
   have hpd := panicStub_eq b (moduleOf m) h.mpanic
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h.bases.2, h.bases.1⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h.bases.2.1, h.bases.1⟩
   · -- the stubs
     have hst : arm64Backend.stubs (place (moduleOf m) b) =
         bytesOf (okOr (templates.emit_stubs near) emptyVec) := by
