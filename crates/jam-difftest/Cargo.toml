@@ -18,6 +18,7 @@ jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }
 jam-ed25519 = { path = "../jam-ed25519" }
 jam-hash = { path = "../jam-hash" }
+jam-disputes = { path = "../jam-disputes" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-statistics = { path = "../jam-statistics" }
 jam-pvm = { path = "../jam-pvm" }

@@ -176,6 +176,7 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-disputes",
  "jam-ed25519",
  "jam-hash",
  "jam-pvm",
@@ -185,6 +186,16 @@ dependencies = [
  "jam-statistics",
  "jam-trie",
  "jam-work",
+]
+
+[[package]]
+name = "jam-disputes"
+version = "0.0.0"
+dependencies = [
+ "jam-codec",
+ "jam-collections",
+ "jam-ed25519",
+ "jam-hash",
 ]
 
 [[package]]

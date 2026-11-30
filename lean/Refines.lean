@@ -42,6 +42,7 @@ import Refines.JamCryptoField
 import Refines.JamEd25519
 import Refines.JamAssurances
 import Refines.JamReports
+import Refines.JamDisputes
 import Bridge.Sha512
 import Refines.JamBandersnatch
 import Refines.JamBls12381
