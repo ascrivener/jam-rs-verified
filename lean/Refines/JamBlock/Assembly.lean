@@ -5,6 +5,7 @@ import Refines.JamBlock.StageHeader
 import Refines.JamBlock.Spine
 import Refines.JamBlock.Inputs
 import Spec.BlockImportAssembly
+import Refines.JamBlock.StageInv
 import Spec.StateInv.Block
 
 /-! # Block import, assembled (`import_block_with`)
@@ -174,10 +175,12 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
   have hκ1 : r2.active.val.length < 2 ^ 32 := by
     have := hκ _ _ hr1 hr2
     simpa [JamSafrole.state] using this
-  step with StagesPre.assurances_stage_spec hS einst hHS c hE rp s b r1 r2 active_ed
-    (by simpa [alloc.vec.Vec.deref] using hae) hρ1 hκ1 as ⟨r5, hr5⟩
+  step with WP.spec_and (StagesPre.assurances_stage_spec hS einst hHS c hE rp s b r1 r2 active_ed
+    (by simpa [alloc.vec.Vec.deref] using hae) hρ1 hκ1)
+    (StageInv.assurances_stage_inv hS einst hHS c hE rp b r1 r2 active_ed hρ1) as ⟨r5, hr5, hinv5⟩
   stage hr5 as r5
   obtain ⟨avail, rho_dd⟩ := r5
+  obtain ⟨hav, hρdd⟩ := hinv5 avail rho_dd rfl
   have hdr : (alloc.vec.Vec.deref s.recent_history).val = s.recent_history.val := by
     unfold alloc.vec.Vec.deref; simp
   rw [hdr] at hv
@@ -191,8 +194,6 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     obtain ⟨z, hz, hzr⟩ := hrd2 y (hd' ▸ hy)
     rw [hzr]
     exact hs.recent z (hv ▸ hz)
-  have hρdd : RhoInv rho_dd.val := sorry
-  have hav : ∀ r ∈ avail.val, ReportSorted r := sorry
   step with WP.spec_and
     (StageGuarantees.guarantees_stage_spec hB hS hHB hHS einst c hE rp chain ancestors s b hanc hfit
       r2 r1.state (disputesOutput r1) rfl (hψ1 r1 rfl).2.2.2 (alloc.vec.Vec.deref rd) hrdA hrdB known hkn hki
