@@ -103,7 +103,7 @@ def OneOK (e : ctx.PartialState) (t : Slice jam_work.DeferredTransfer) (r : Slic
       (sortedMap u32Nat (·.val) f) s) (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1)
 
 theorem run_needed_loop_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max)
     (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)

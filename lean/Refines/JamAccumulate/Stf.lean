@@ -1823,7 +1823,7 @@ end
 
 /-- **The accumulation STF equals jam-lean's `JAM.accumulate`.** -/
 theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
@@ -2000,7 +2000,7 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
 /-- **`accumulate_spec` with `AccStatsFit` split**: its $N$ part is the digest bound `AccDigestsFit` on the
     block's reports and the prior ready queue; its $T$ and $G$ parts remain as `AccStatsFitTG`. -/
 theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
@@ -2029,7 +2029,7 @@ theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI 
     handler facts (`Spec.AccGas.psiAGasOK_holds`, proved) and the per-block state assumption
     `AccGasBound`. -/
 theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)

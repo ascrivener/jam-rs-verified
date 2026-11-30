@@ -47,7 +47,7 @@ theorem host_unknown_spec (gas : U64) (regs : Std.Array U64 13#usize) :
     simp_all [hostStatusOf, regsOf_set7]
 
 /-- `lookup`, `read` or `info` on $x_s = \mathbf{d}[x_s]$, present by `SelfInv`. -/
-theorem general_on_self_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem general_on_self_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (which gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
     (hc : CtxInv c) (hself : SelfInv c.x) (h64 : 2 ^ 32 < Usize.max) :
@@ -80,7 +80,7 @@ theorem general_on_self_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : Ha
       · rw [if_neg h4, if_neg h4]
         exact host_info_spec inst R hok gas regs m μ hR a c.x.state.accounts hc.1.1.1.1
 
-theorem dispatch_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem dispatch_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R)
     (e : handler.AccEnv) (c : ctx.AccCtx) (hd : DPre e c) (n gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (h64 : 2 ^ 32 < Usize.max) :
