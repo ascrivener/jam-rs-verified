@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.PsiA
 import Spec.JamAccumulate.AccPar
+import Refines.JamAccumulate.Provide
 
 /-! # Δ* refines jam-lean's (GP v0.8.1 eq. `accpar`)
 
@@ -874,5 +875,89 @@ theorem merge_new_spec (h64 : 2 ^ 32 < Usize.max) (m n : jam_collections.SortedM
   simp
 
 end
+
+/-! ## The provisions union -/
+
+theorem provOf_blob (x : ctx.Provision) : provOf x = (x.service.val, sbytes (alloc.vec.Vec.deref x.blob)) := by
+  simp [provOf, bytes, sbytes, alloc.vec.Vec.deref]
+
+theorem prov_insert_one_spec (p : alloc.vec.Vec ctx.Provision) (x : ctx.Provision) (hp : SetInv provOf p)
+    (hcap : p.length < Usize.max) :
+    delta.prov_insert_one p x ⦃ r =>
+      sortedSet provOf r = (sortedSet provOf p).insert (provOf x) ∧ SetInv provOf r ∧ r.length ≤ p.length + 1 ⦄ := by
+  unfold delta.prov_insert_one
+  have hpv : (alloc.vec.Vec.deref p).val = p.val := by simp [alloc.vec.Vec.deref]
+  step with Refines.JamAccumulate.prov_find_spec (alloc.vec.Vec.deref p) x.service (alloc.vec.Vec.deref x.blob)
+    (by rw [hpv]; exact hp) as ⟨found, k, hres⟩
+  rw [hpv, ← provOf_blob] at hres
+  have hfc := Refines.JamAccumulate.found_iff_contains p (provOf x) (found, k) hp hres
+  split
+  · rename_i hft
+    simp only [WP.spec_ok]
+    refine ⟨?_, hp, by omega⟩
+    apply Std.ExtTreeSet.ext_contains
+    intro y
+    rw [Std.ExtTreeSet.contains_insert]
+    by_cases hy : compare (provOf x) y = .eq
+    · have := Std.LawfulEqCmp.eq_of_compare hy
+      subst this
+      simp only [hy, beq_self_eq_true, Bool.true_or]
+      rw [← hfc]; exact hft
+    · simp [hy]
+  · rename_i hff
+    have hff' : found = false := by simpa using hff
+    have hcl : ctx.Provision.Insts.CoreCloneClone.clone x = ok x := cloneId_provision x
+    rw [hcl]; simp only [bind_ok]
+    have hk : k.val ≤ p.val.length := by
+      unfold Found at hres; simp only [hff', Bool.false_eq_true, ↓reduceIte] at hres; exact hres.1
+    split
+    · rename_i hkl
+      step with alloc.vec.Vec.push_spec p x hcap as ⟨v, hv⟩
+      have hkv : k.val = p.val.length := by have := congrArg UScalar.val hkl; simpa using this
+      obtain ⟨h1, h2⟩ := Refines.JamAccumulate.prov_insert p x (found, k) hp hres hff' v (by
+        rw [hv, hkv]; simp)
+      exact ⟨h1, h2, by simp [alloc.vec.Vec.length, hv]⟩
+    · rename_i hkl
+      have hklt : k.val < p.val.length := by
+        have : k.val ≠ p.val.length := fun e => hkl (UScalar.eq_of_val_eq (by simpa using e))
+        omega
+      step with alloc.vec.Vec.insert_spec p k x (by simpa using hklt) hcap as ⟨v, hv⟩
+      obtain ⟨h1, h2⟩ := Refines.JamAccumulate.prov_insert p x (found, k) hp hres hff' v (by
+        rw [hv, insertIdx_eq_take_drop _ _ _ hk])
+      exact ⟨h1, h2, by simp [alloc.vec.Vec.length, hv, List.length_insertIdx_of_le_length hk]⟩
+
+theorem prov_union_loop_spec (q : Slice ctx.Provision) :
+    ∀ (p : alloc.vec.Vec ctx.Provision) (k : Usize), k.val ≤ q.length → SetInv provOf p →
+      p.length + (q.length - k.val) < Usize.max →
+      delta.prov_union_loop q p k ⦃ r =>
+        (∀ y, (sortedSet provOf r).contains y = ((sortedSet provOf p).contains y ||
+          ((q.val.drop k.val).map provOf).contains y)) ∧
+        SetInv provOf r ∧ r.length ≤ p.length + (q.length - k.val) ⦄ := by
+  intro p k hk hp hcap
+  unfold delta.prov_union_loop
+  simp only []
+  split
+  · have hlt : k.val < q.val.length := by scalar_tac
+    step as ⟨x, hx⟩
+    step with prov_insert_one_spec p x hp (by scalar_tac) as ⟨p2, hp2, hp2i, hp2l⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (prov_union_loop_spec q p2 k1 (by scalar_tac) hp2i (by scalar_tac))
+    intro r hr
+    refine ⟨fun y => ?_, hr.2.1, by scalar_tac⟩
+    rw [hr.1 y, hp2, Std.ExtTreeSet.contains_insert, hk1, List.drop_eq_getElem_cons hlt (l := q.val), ← hx]
+    by_cases hy : compare (provOf x) y = .eq
+    · have := Std.LawfulEqCmp.eq_of_compare hy
+      subst this
+      simp
+    · have hne : provOf x ≠ y := fun e => hy (by rw [e]; exact Std.ReflCmp.compare_self)
+      have hc : (compare (provOf x) y == .eq) = false := by simpa using hy
+      have hb1 : (y == provOf x) = false := by simpa using Ne.symm hne
+      have hb2 : (provOf x == y) = false := by simpa using hne
+      simp only [hc, Bool.false_or, List.map_cons, List.contains_cons, hb1, hb2]
+  · simp only [WP.spec_ok]
+    refine ⟨fun y => ?_, hp, by scalar_tac⟩
+    simp [List.drop_eq_nil_of_le (show q.val.length ≤ k.val by scalar_tac)]
+termination_by p k => q.length - k.val
+decreasing_by scalar_decr_tac
 
 end Refines.JamAccumulate.Delta
