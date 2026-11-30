@@ -25,7 +25,7 @@ use crate::{hex, Lcg};
 /// Known unless the lookup-anchor slot is a multiple of 7.
 pub struct StubAnchor;
 impl LookupAnchor for StubAnchor {
-    fn known(x: &RefineContext) -> bool {
+    fn known(&self, x: &RefineContext) -> bool {
         x.lookup_anchor_slot % 7 != 0
     }
 }
@@ -202,7 +202,7 @@ fn guarantees_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         "guarantees {pf} {slot} {} {} {} {} {} {recent_text} {pools_s} {} {delta_s} {rho_s} {xs_s}",
         hashes(&active), hashes(&previous), hex(&i.entropy2), hex(&i.entropy3), hashes(&offenders), hashes(&known)
     );
-    let out = match guarantees::<Blake2b256, StubEd, StubAnchor>(&p, &i, &delta, rho, xs) {
+    let out = match guarantees::<Blake2b256, StubEd, StubAnchor>(&p, &StubAnchor, &i, &delta, rho, xs) {
         Err(e) => format!("err:{}", e as u8),
         Ok(o) => format!(
             "ok:{};{};{}",
