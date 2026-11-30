@@ -37,3 +37,6 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 - 2026-11-30 18:50: Adam approved the path-skip PR directly. claude/ci-path-skip @ 32b53bc is pushed. Open the PR after #170 merges
   (rebase onto main), merge on green. The difftest-exe work is in /home/user/jrv-dt (uncommitted; Task-parallel exe plus ci.yml/README).
   #138's merge is committed as db915fc on claude/hash-blake2b-sweep-accwrite; the Lean build is running.
+- 2026-11-30 19:45: #138 updated (00c6e6d; all of jam-accumulate migrated, 20 *_blake2b corollaries, PR body rewritten); CI running; merge
+  on green, re-merging main if #129/#173/#123/#145 land first. claude/difftest-exe @ 65838bb is pushed (compiled, 4-task parallel; local 612 s
+  vs 1692 s single-threaded); open its PR after #170. #170 is at f6f86ce (Mathlib kept out of the packages caches); redo the no-op and one-file probes.
