@@ -71,7 +71,7 @@ def reportOf (s : String) : Option jam_codec.WorkReport := do
 def bitsOf (s : String) : Option (alloc.vec.Vec Bool) :=
   if s == "." then toVec [] else toVec (s.toList.map (· == '1'))
 
-def preimageOf (s : String) : Option Preimage := do
+def preimageOf (s : String) : Option jam_codec.Preimage := do
   let n ← s.toNat?
   pure { requester := 0#u32, blob := ← toVec (List.replicate n (7#u8)) }
 
@@ -85,7 +85,7 @@ def sreportOf (s : String) : Option jam_codec.WorkReport := do
   let r ← reportOf "0:0:0:-"
   pure { r with digests := ← toVec ds }
 
-def spreimageOf (s : String) : Option Preimage := do
+def spreimageOf (s : String) : Option jam_codec.Preimage := do
   let [r, n] := s.splitOn ":" | none
   pure { requester := ← u32Of r, blob := ← toVec (List.replicate (← n.toNat?) (7#u8)) }
 

@@ -50,7 +50,7 @@ precondition to discharge when block import is assembled (README preconditions t
 **Bridges** (`lean/Bridge/JamStatistics.lean`). Each is field by field and computes nothing:
 - `Bridge.vrec` and `Bridge.crec`: records, each `u64` read as its value (`vrec_injective`,
   `crec_injective`);
-- `Bridge.preimage`: an $\mathbf{E}_P$ pair (`preimage_injective`);
+- `Bridge.preimage` (in `Bridge/JamCodec.lean`, on jam-codec's shared `Preimage`, which jam-statistics re-exports): an $\mathbf{E}_P$ pair (`preimage_injective`);
 - `Bridge.srec`: a service record, its pairs and triple built from the fields (`srec_injective`);
   `Bridge.Work.accStatOf` (jam-work) for $\mathbf{S}$'s entries;
 - reused from the codec: `Bridge.workReport`, `Bridge.hashList`, and `Bridge.hashSet` for the reporters

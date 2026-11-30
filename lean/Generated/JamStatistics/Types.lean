@@ -48,15 +48,8 @@ structure CoreRecord where
   bundle_len : Std.U64
   gas_used : Std.U64
 
-/-- [jam_statistics::Preimage]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 57:0-60:1
-    Visibility: public -/
-structure Preimage where
-  requester : Std.U32
-  blob : alloc.vec.Vec Std.U8
-
 /-- [jam_statistics::DigestTotals]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 214:0-220:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 211:0-217:1
     Visibility: public -/
 structure DigestTotals where
   gas_used : Std.U64
@@ -66,7 +59,7 @@ structure DigestTotals where
   exports : Std.U64
 
 /-- [jam_statistics::ServiceRecord]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 332:0-344:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 329:0-341:1
     Visibility: public -/
 structure ServiceRecord where
   provided_count : Std.U64

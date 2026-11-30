@@ -53,11 +53,8 @@ pub struct CoreRecord {
     pub gas_used: u64,
 }
 
-/// One pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$.
-pub struct Preimage {
-    pub requester: u32,
-    pub blob: Vec<u8>,
-}
+/// One pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$: jam-codec's shared type.
+pub use jam_codec::Preimage;
 
 /// $x + y$, or `None` past $2^{64} - 1$.
 pub fn add(x: u64, y: u64) -> Option<u64> {

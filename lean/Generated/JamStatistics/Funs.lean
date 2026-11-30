@@ -116,13 +116,13 @@ def CoreRecord.Insts.CoreDefaultDefault : core.default.Default CoreRecord := {
 }
 
 /-- [jam_statistics::add]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 63:0-65:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 60:0-62:1
     Visibility: public -/
 def add (x : Std.U64) (y : Std.U64) : Result (Option Std.U64) := do
   ok (U64.checked_add x y)
 
 /-- [jam_statistics::hash_eq]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 70:4-77:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 67:4-74:1
     Visibility: public -/
 @[rust_loop]
 def hash_eq_loop
@@ -141,7 +141,7 @@ def hash_eq_loop
 partial_fixpoint
 
 /-- [jam_statistics::hash_eq]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 68:0-77:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 65:0-74:1
     Visibility: public -/
 @[reducible]
 def hash_eq
@@ -149,7 +149,7 @@ def hash_eq
   hash_eq_loop a b 0#usize
 
 /-- [jam_statistics::contains_hash]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 82:4-89:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 79:4-86:1
     Visibility: public -/
 @[rust_loop]
 def contains_hash_loop
@@ -170,7 +170,7 @@ def contains_hash_loop
 partial_fixpoint
 
 /-- [jam_statistics::contains_hash]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 80:0-89:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 77:0-86:1
     Visibility: public -/
 @[reducible]
 def contains_hash
@@ -180,7 +180,7 @@ def contains_hash
   contains_hash_loop s h 0#usize
 
 /-- [jam_statistics::assured_by]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 94:4-101:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 91:4-98:1
     Visibility: public -/
 @[rust_loop]
 def assured_by_loop
@@ -200,18 +200,18 @@ def assured_by_loop
 partial_fixpoint
 
 /-- [jam_statistics::assured_by]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 92:0-101:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 89:0-98:1
     Visibility: public -/
 @[reducible]
 def assured_by (assurers : Slice Std.U16) (v : Std.Usize) : Result Bool := do
   assured_by_loop assurers v 0#usize
 
 /-- [jam_statistics::preimages_size]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 107:4-112:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 104:4-109:1
     Visibility: public -/
 @[rust_loop]
 def preimages_size_loop
-  (ps : Slice Preimage) (s : Std.U64) (i : Std.Usize) :
+  (ps : Slice jam_codec.Preimage) (s : Std.U64) (i : Std.Usize) :
   Result (Option Std.U64)
   := do
   let i1 := Slice.len ps
@@ -229,14 +229,15 @@ def preimages_size_loop
 partial_fixpoint
 
 /-- [jam_statistics::preimages_size]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 104:0-112:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 101:0-109:1
     Visibility: public -/
 @[reducible]
-def preimages_size (ps : Slice Preimage) : Result (Option Std.U64) := do
+def preimages_size
+  (ps : Slice jam_codec.Preimage) : Result (Option Std.U64) := do
   preimages_size_loop ps 0#u64 0#usize
 
 /-- [jam_statistics::dagger_one]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 115:0-118:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 112:0-115:1
     Visibility: public -/
 def dagger_one
   (r : ValidatorRecord) (v : Std.Usize) (assurers : Slice Std.U16) :
@@ -252,7 +253,7 @@ def dagger_one
   | some x => ok (some { r with assurances := x })
 
 /-- [jam_statistics::dagger_all]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 124:4-129:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 121:4-126:1
     Visibility: public -/
 @[rust_loop]
 def dagger_all_loop
@@ -275,7 +276,7 @@ def dagger_all_loop
 partial_fixpoint
 
 /-- [jam_statistics::dagger_all]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 121:0-129:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 118:0-126:1
     Visibility: public -/
 @[reducible]
 def dagger_all
@@ -285,11 +286,11 @@ def dagger_all
   dagger_all_loop curr assurers (alloc.vec.Vec.new ValidatorRecord) 0#usize
 
 /-- [jam_statistics::credit]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 135:0-155:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 132:0-152:1
     Visibility: public -/
 def credit
   (r : ValidatorRecord) (v : Std.Usize) (author : Std.U16)
-  (ticket_count : Std.U64) (preimages : Slice Preimage)
+  (ticket_count : Std.U64) (preimages : Slice jam_codec.Preimage)
   (active_ed : Slice (Array Std.U8 32#usize))
   (reporters : Slice (Array Std.U8 32#usize)) :
   Result (Option ValidatorRecord)
@@ -359,7 +360,7 @@ def credit
     else ok (some r)
 
 /-- [jam_statistics::ddagger]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 159:0-165:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 156:0-162:1
     Visibility: public -/
 def ddagger
   (same_epoch1 : Bool) (curr : Slice ValidatorRecord) (v : Std.Usize)
@@ -379,7 +380,7 @@ def ddagger
        ok (some vr)
 
 /-- [jam_statistics::same_epoch]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 169:0-174:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 166:0-171:1
     Visibility: public -/
 def same_epoch (e : Std.U32) (a : Std.U32) (b : Std.U32) : Result Bool := do
   if e = 0#u32
@@ -389,13 +390,14 @@ def same_epoch (e : Std.U32) (a : Std.U32) (b : Std.U32) : Result Bool := do
        ok (i = i1)
 
 /-- [jam_statistics::validator_stats]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-207:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-204:1
     Visibility: public -/
 @[rust_loop]
 def validator_stats_loop
   (curr : Slice ValidatorRecord) (last : Slice ValidatorRecord)
   (assurers : Slice Std.U16) (author : Std.U16) (ticket_count : Std.U64)
-  (preimages : Slice Preimage) (active_ed : Slice (Array Std.U8 32#usize))
+  (preimages : Slice jam_codec.Preimage)
+  (active_ed : Slice (Array Std.U8 32#usize))
   (g : Slice (Array Std.U8 32#usize)) (same_epoch1 : Bool)
   (next : alloc.vec.Vec ValidatorRecord) (v : Std.Usize) :
   Result (Option ((alloc.vec.Vec ValidatorRecord) × (alloc.vec.Vec
@@ -430,14 +432,14 @@ def validator_stats_loop
 partial_fixpoint
 
 /-- [jam_statistics::validator_stats]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 183:0-207:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 180:0-204:1
     Visibility: public -/
 def validator_stats
   (epoch_len : Std.U32) (curr : Slice ValidatorRecord)
   (last : Slice ValidatorRecord) (prior_slot : Std.U32) (slot : Std.U32)
   (assurers : Slice Std.U16) (author : Std.U16) (ticket_count : Std.U64)
-  (preimages : Slice Preimage) (active_ed : Slice (Array Std.U8 32#usize))
-  (reporters : jam_codec.HashSet) :
+  (preimages : Slice jam_codec.Preimage)
+  (active_ed : Slice (Array Std.U8 32#usize)) (reporters : jam_codec.HashSet) :
   Result (Option ((alloc.vec.Vec ValidatorRecord) × (alloc.vec.Vec
     ValidatorRecord)))
   := do
@@ -447,28 +449,28 @@ def validator_stats
     active_ed g same_epoch1 (alloc.vec.Vec.new ValidatorRecord) 0#usize
 
 /-- [jam_statistics::{impl core::clone::Clone for jam_statistics::DigestTotals}::clone]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 212:9-212:14
+    Source: 'crates/jam-statistics/src/lib.rs', lines 209:9-209:14
     Visibility: public -/
 def DigestTotals.Insts.CoreCloneClone.clone
   (self : DigestTotals) : Result DigestTotals := do
   ok self
 
 /-- Trait implementation: [jam_statistics::{impl core::clone::Clone for jam_statistics::DigestTotals}]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 212:9-212:14 -/
+    Source: 'crates/jam-statistics/src/lib.rs', lines 209:9-209:14 -/
 @[reducible]
 def DigestTotals.Insts.CoreCloneClone : core.clone.Clone DigestTotals := {
   clone := DigestTotals.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_statistics::{impl core::marker::Copy for jam_statistics::DigestTotals}]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 212:16-212:20 -/
+    Source: 'crates/jam-statistics/src/lib.rs', lines 209:16-209:20 -/
 @[reducible]
 def DigestTotals.Insts.CoreMarkerCopy : core.marker.Copy DigestTotals := {
   cloneInst := DigestTotals.Insts.CoreCloneClone
 }
 
 /-- [jam_statistics::{impl core::default::Default for jam_statistics::DigestTotals}::default]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 212:22-212:29
+    Source: 'crates/jam-statistics/src/lib.rs', lines 209:22-209:29
     Visibility: public -/
 def DigestTotals.Insts.CoreDefaultDefault.default : Result DigestTotals := do
   ok
@@ -481,7 +483,7 @@ def DigestTotals.Insts.CoreDefaultDefault.default : Result DigestTotals := do
     }
 
 /-- Trait implementation: [jam_statistics::{impl core::default::Default for jam_statistics::DigestTotals}]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 212:22-212:29 -/
+    Source: 'crates/jam-statistics/src/lib.rs', lines 209:22-209:29 -/
 @[reducible]
 def DigestTotals.Insts.CoreDefaultDefault : core.default.Default DigestTotals
   := {
@@ -489,7 +491,7 @@ def DigestTotals.Insts.CoreDefaultDefault : core.default.Default DigestTotals
 }
 
 /-- [jam_statistics::add_digest]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 223:0-231:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 220:0-228:1
     Visibility: public -/
 def add_digest
   (t : DigestTotals) (d : jam_codec.WorkDigest) :
@@ -525,7 +527,7 @@ def add_digest
               })
 
 /-- [jam_statistics::add_digests]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 237:4-242:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 234:4-239:1
     Visibility: public -/
 @[rust_loop]
 def add_digests_loop
@@ -545,7 +547,7 @@ def add_digests_loop
 partial_fixpoint
 
 /-- [jam_statistics::add_digests]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 234:0-242:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 231:0-239:1
     Visibility: public -/
 @[reducible]
 def add_digests
@@ -555,7 +557,7 @@ def add_digests
   add_digests_loop ds t 0#usize
 
 /-- [jam_statistics::incoming_totals]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-259:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-256:1
     Visibility: public -/
 @[rust_loop]
 def incoming_totals_loop
@@ -588,7 +590,7 @@ def incoming_totals_loop
 partial_fixpoint
 
 /-- [jam_statistics::incoming_totals]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 246:0-259:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 243:0-256:1
     Visibility: public -/
 def incoming_totals
   (incoming : Slice jam_codec.WorkReport) (c : Std.Usize) :
@@ -598,12 +600,12 @@ def incoming_totals
   incoming_totals_loop incoming c t 0#u64 0#usize
 
 /-- [jam_statistics::SEGMENT_SIZE]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 262:0-262:35
+    Source: 'crates/jam-statistics/src/lib.rs', lines 259:0-259:35
     Visibility: public -/
 @[global_simps, irreducible] def SEGMENT_SIZE : Std.U64 := 4104#u64
 
 /-- [jam_statistics::da_load]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 269:4-280:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 266:4-277:1
     Visibility: public -/
 @[rust_loop]
 def da_load_loop
@@ -636,7 +638,7 @@ def da_load_loop
 partial_fixpoint
 
 /-- [jam_statistics::da_load]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 266:0-280:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 263:0-277:1
     Visibility: public -/
 @[reducible]
 def da_load
@@ -646,7 +648,7 @@ def da_load
   da_load_loop available c 0#u64 0#usize
 
 /-- [jam_statistics::popularity]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-294:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-291:1
     Visibility: public -/
 @[rust_loop]
 def popularity_loop
@@ -678,7 +680,7 @@ def popularity_loop
 partial_fixpoint
 
 /-- [jam_statistics::popularity]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 284:0-294:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 281:0-291:1
     Visibility: public -/
 @[reducible]
 def popularity
@@ -688,7 +690,7 @@ def popularity
   popularity_loop bitfields c 0#u64 0#usize
 
 /-- [jam_statistics::core_stats]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-325:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-322:1
     Visibility: public -/
 @[rust_loop]
 def core_stats_loop
@@ -731,7 +733,7 @@ def core_stats_loop
 partial_fixpoint
 
 /-- [jam_statistics::core_stats]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 302:0-325:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 299:0-322:1
     Visibility: public -/
 @[reducible]
 def core_stats
@@ -744,28 +746,28 @@ def core_stats
     CoreRecord) 0#usize
 
 /-- [jam_statistics::{impl core::clone::Clone for jam_statistics::ServiceRecord}::clone]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 330:9-330:14
+    Source: 'crates/jam-statistics/src/lib.rs', lines 327:9-327:14
     Visibility: public -/
 def ServiceRecord.Insts.CoreCloneClone.clone
   (self : ServiceRecord) : Result ServiceRecord := do
   ok self
 
 /-- Trait implementation: [jam_statistics::{impl core::clone::Clone for jam_statistics::ServiceRecord}]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 330:9-330:14 -/
+    Source: 'crates/jam-statistics/src/lib.rs', lines 327:9-327:14 -/
 @[reducible]
 def ServiceRecord.Insts.CoreCloneClone : core.clone.Clone ServiceRecord := {
   clone := ServiceRecord.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_statistics::{impl core::marker::Copy for jam_statistics::ServiceRecord}]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 330:16-330:20 -/
+    Source: 'crates/jam-statistics/src/lib.rs', lines 327:16-327:20 -/
 @[reducible]
 def ServiceRecord.Insts.CoreMarkerCopy : core.marker.Copy ServiceRecord := {
   cloneInst := ServiceRecord.Insts.CoreCloneClone
 }
 
 /-- [jam_statistics::{impl core::default::Default for jam_statistics::ServiceRecord}::default]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 330:22-330:29
+    Source: 'crates/jam-statistics/src/lib.rs', lines 327:22-327:29
     Visibility: public -/
 def ServiceRecord.Insts.CoreDefaultDefault.default : Result ServiceRecord := do
   ok
@@ -784,7 +786,7 @@ def ServiceRecord.Insts.CoreDefaultDefault.default : Result ServiceRecord := do
     }
 
 /-- Trait implementation: [jam_statistics::{impl core::default::Default for jam_statistics::ServiceRecord}]
-    Source: 'crates/jam-statistics/src/lib.rs', lines 330:22-330:29 -/
+    Source: 'crates/jam-statistics/src/lib.rs', lines 327:22-327:29 -/
 @[reducible]
 def ServiceRecord.Insts.CoreDefaultDefault : core.default.Default ServiceRecord
   := {
@@ -792,7 +794,7 @@ def ServiceRecord.Insts.CoreDefaultDefault : core.default.Default ServiceRecord
 }
 
 /-- [jam_statistics::add_service_digests]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-359:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-356:1
     Visibility: public -/
 @[rust_loop]
 def add_service_digests_loop
@@ -822,7 +824,7 @@ def add_service_digests_loop
 partial_fixpoint
 
 /-- [jam_statistics::add_service_digests]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 347:0-359:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 344:0-356:1
     Visibility: public -/
 @[reducible]
 def add_service_digests
@@ -833,7 +835,7 @@ def add_service_digests
   add_service_digests_loop ds s n t 0#usize
 
 /-- [jam_statistics::service_digests]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 366:4-373:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 363:4-370:1
     Visibility: public -/
 @[rust_loop]
 def service_digests_loop
@@ -857,7 +859,7 @@ def service_digests_loop
 partial_fixpoint
 
 /-- [jam_statistics::service_digests]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 362:0-373:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 359:0-370:1
     Visibility: public -/
 def service_digests
   (incoming : Slice jam_codec.WorkReport) (s : Std.U32) :
@@ -867,12 +869,12 @@ def service_digests
   service_digests_loop incoming s 0#u64 t 0#usize
 
 /-- [jam_statistics::provision]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-388:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 1:0-385:1
     Visibility: public -/
 @[rust_loop]
 def provision_loop
-  (preimages : Slice Preimage) (s : Std.U32) (c : Std.U64) (z : Std.U64)
-  (i : Std.Usize) :
+  (preimages : Slice jam_codec.Preimage) (s : Std.U32) (c : Std.U64)
+  (z : Std.U64) (i : Std.Usize) :
   Result (Option (Std.U64 × Std.U64))
   := do
   let i1 := Slice.len preimages
@@ -898,17 +900,17 @@ def provision_loop
 partial_fixpoint
 
 /-- [jam_statistics::provision]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 376:0-388:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 373:0-385:1
     Visibility: public -/
 @[reducible]
 def provision
-  (preimages : Slice Preimage) (s : Std.U32) :
+  (preimages : Slice jam_codec.Preimage) (s : Std.U32) :
   Result (Option (Std.U64 × Std.U64))
   := do
   provision_loop preimages s 0#u64 0#u64 0#usize
 
 /-- [jam_statistics::acc_of]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 393:4-400:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 390:4-397:1
     Visibility: public -/
 @[rust_loop]
 def acc_of_loop
@@ -930,7 +932,7 @@ def acc_of_loop
 partial_fixpoint
 
 /-- [jam_statistics::acc_of]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 391:0-400:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 388:0-397:1
     Visibility: public -/
 @[reducible]
 def acc_of
@@ -940,11 +942,12 @@ def acc_of
   acc_of_loop acc s 0#usize
 
 /-- [jam_statistics::service_record]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 403:0-420:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 400:0-417:1
     Visibility: public -/
 def service_record
-  (incoming : Slice jam_codec.WorkReport) (preimages : Slice Preimage)
-  (acc : Slice jam_work.AccStat) (s : Std.U32) :
+  (incoming : Slice jam_codec.WorkReport)
+  (preimages : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat)
+  (s : Std.U32) :
   Result (Option ServiceRecord)
   := do
   let o ← provision preimages s
@@ -974,7 +977,7 @@ def service_record
         })
 
 /-- [jam_statistics::insert_digest_services]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 426:4-429:5
+    Source: 'crates/jam-statistics/src/lib.rs', lines 423:4-426:5
     Visibility: public -/
 @[rust_loop]
 def insert_digest_services_loop
@@ -995,7 +998,7 @@ def insert_digest_services_loop
 partial_fixpoint
 
 /-- [jam_statistics::insert_digest_services]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 423:0-431:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 420:0-428:1
     Visibility: public -/
 @[reducible]
 def insert_digest_services
@@ -1005,7 +1008,7 @@ def insert_digest_services
   insert_digest_services_loop ds set 0#usize
 
 /-- [jam_statistics::active_services]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 437:4-440:5
+    Source: 'crates/jam-statistics/src/lib.rs', lines 434:4-437:5
     Visibility: public -/
 @[rust_loop]
 def active_services_loop0
@@ -1025,12 +1028,12 @@ def active_services_loop0
 partial_fixpoint
 
 /-- [jam_statistics::active_services]: loop 1:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 442:4-445:5
+    Source: 'crates/jam-statistics/src/lib.rs', lines 439:4-442:5
     Visibility: public -/
 @[rust_loop]
 def active_services_loop1
-  (preimages : Slice Preimage) (set : jam_collections.SortedSet Std.U32)
-  (j : Std.Usize) :
+  (preimages : Slice jam_codec.Preimage)
+  (set : jam_collections.SortedSet Std.U32) (j : Std.Usize) :
   Result (jam_collections.SortedSet Std.U32)
   := do
   let i := Slice.len preimages
@@ -1046,7 +1049,7 @@ def active_services_loop1
 partial_fixpoint
 
 /-- [jam_statistics::active_services]: loop 2:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 447:4-450:5
+    Source: 'crates/jam-statistics/src/lib.rs', lines 444:4-447:5
     Visibility: public -/
 @[rust_loop]
 def active_services_loop2
@@ -1067,11 +1070,11 @@ def active_services_loop2
 partial_fixpoint
 
 /-- [jam_statistics::active_services]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 434:0-452:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 431:0-449:1
     Visibility: public -/
 def active_services
-  (incoming : Slice jam_codec.WorkReport) (preimages : Slice Preimage)
-  (acc : Slice jam_work.AccStat) :
+  (incoming : Slice jam_codec.WorkReport)
+  (preimages : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat) :
   Result (jam_collections.SortedSet Std.U32)
   := do
   let set ← jam_collections.SortedSet.empty jam_collections.U32.Insts.Jam_collectionsKey
@@ -1080,13 +1083,14 @@ def active_services
   active_services_loop2 acc set2 0#usize
 
 /-- [jam_statistics::service_stats]: loop 0:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 464:4-470:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 461:4-467:1
     Visibility: public -/
 @[rust_loop]
 def service_stats_loop
-  (incoming : Slice jam_codec.WorkReport) (preimages : Slice Preimage)
-  (acc : Slice jam_work.AccStat) (keys : Slice Std.U32)
-  (m : jam_collections.SortedMap Std.U32 ServiceRecord) (i : Std.Usize) :
+  (incoming : Slice jam_codec.WorkReport)
+  (preimages : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat)
+  (keys : Slice Std.U32) (m : jam_collections.SortedMap Std.U32 ServiceRecord)
+  (i : Std.Usize) :
   Result (Option (jam_collections.SortedMap Std.U32 ServiceRecord))
   := do
   let i1 := Slice.len keys
@@ -1105,11 +1109,11 @@ def service_stats_loop
 partial_fixpoint
 
 /-- [jam_statistics::service_stats]:
-    Source: 'crates/jam-statistics/src/lib.rs', lines 459:0-470:1
+    Source: 'crates/jam-statistics/src/lib.rs', lines 456:0-467:1
     Visibility: public -/
 def service_stats
-  (incoming : Slice jam_codec.WorkReport) (preimages : Slice Preimage)
-  (acc : Slice jam_work.AccStat) :
+  (incoming : Slice jam_codec.WorkReport)
+  (preimages : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat) :
   Result (Option (jam_collections.SortedMap Std.U32 ServiceRecord))
   := do
   let act ← active_services incoming preimages acc

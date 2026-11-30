@@ -149,7 +149,7 @@ theorem service_digests_spec (incoming : Slice jam_codec.WorkReport) (s : U32) :
   exact ho
 
 /-- The preimages of service `s`. -/
-def sp (s : Nat) (ps : List Preimage) : List Preimage := ps.filter fun p => p.requester.val = s
+def sp (s : Nat) (ps : List jam_codec.Preimage) : List jam_codec.Preimage := ps.filter fun p => p.requester.val = s
 
 /-- Two checked sums. -/
 def PRes (o : Option (U64 × U64)) (c z : Nat) : Prop :=
@@ -157,7 +157,7 @@ def PRes (o : Option (U64 × U64)) (c z : Nat) : Prop :=
   | some (c', z') => c'.val = c ∧ z'.val = z
   | none => 2 ^ 64 ≤ c ∨ 2 ^ 64 ≤ z
 
-theorem provision_loop_spec (pre : Slice Preimage) (s : U32) (c z : U64) (i : Usize) :
+theorem provision_loop_spec (pre : Slice jam_codec.Preimage) (s : U32) (c z : U64) (i : Usize) :
     provision_loop pre s c z i ⦃ o => PRes o (c.val + (sp s.val (pre.val.drop i.val)).length)
       (z.val + S (fun p => p.blob.val.length) (sp s.val (pre.val.drop i.val))) ⦄ := by
   unfold provision_loop
@@ -207,7 +207,7 @@ theorem provision_loop_spec (pre : Slice Preimage) (s : U32) (c z : U64) (i : Us
 termination_by pre.length - i.val
 decreasing_by all_goals scalar_tac
 
-theorem provision_spec (pre : Slice Preimage) (s : U32) :
+theorem provision_spec (pre : Slice jam_codec.Preimage) (s : U32) :
     provision pre s ⦃ o => PRes o (sp s.val pre.val).length
       (S (fun p => p.blob.val.length) (sp s.val pre.val)) ⦄ := by
   unfold provision
@@ -247,7 +247,7 @@ termination_by acc.length - i.val
 decreasing_by all_goals scalar_tac
 
 /-- Service `s`'s record, from the Rust inputs. -/
-def recRust (inc : List jam_codec.WorkReport) (pre : List Preimage) (acc : List jam_work.AccStat)
+def recRust (inc : List jam_codec.WorkReport) (pre : List jam_codec.Preimage) (acc : List jam_work.AccStat)
     (s : Nat) : JAM.ServiceRecord where
   provided := ((sp s pre).length, S (fun p => p.blob.val.length) (sp s pre))
   refinement := ((SDs s inc).length, S fg (SDs s inc))
@@ -266,7 +266,7 @@ def SRec (o : Option ServiceRecord) (r : JAM.ServiceRecord) : Prop :=
 theorem srec_fits (x : ServiceRecord) : SFits (srec x) := by
   simp only [SFits, srec]; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> scalar_tac
 
-theorem service_record_spec (inc : Slice jam_codec.WorkReport) (pre : Slice Preimage)
+theorem service_record_spec (inc : Slice jam_codec.WorkReport) (pre : Slice jam_codec.Preimage)
     (acc : Slice jam_work.AccStat) (s : U32) :
     service_record inc pre acc s ⦃ o => SRec o (recRust inc.val pre.val acc.val s.val) ⦄ := by
   unfold service_record
@@ -387,7 +387,7 @@ theorem active_loop0_spec (h64 : 2 ^ 32 < Usize.max) (inc : Slice jam_codec.Work
 termination_by inc.length - i.val
 decreasing_by scalar_decr_tac
 
-theorem active_loop1_spec (h64 : 2 ^ 32 < Usize.max) (pre : Slice Preimage) (set : NSet)
+theorem active_loop1_spec (h64 : 2 ^ 32 < Usize.max) (pre : Slice jam_codec.Preimage) (set : NSet)
     (j : Usize) (h : SetInv u32Nat set) :
     active_services_loop1 pre set j ⦃ s' => SetInv u32Nat s' ∧ ∀ a, a ∈ s'.val.map u32Nat ↔
       a ∈ set.val.map u32Nat ∨ a ∈ (pre.val.drop j.val).map (·.requester.val) ⦄ := by
@@ -434,12 +434,12 @@ termination_by acc.length - k.val
 decreasing_by scalar_decr_tac
 
 /-- The active services, as naturals. -/
-def actList (inc : List jam_codec.WorkReport) (pre : List Preimage) (acc : List jam_work.AccStat) :
+def actList (inc : List jam_codec.WorkReport) (pre : List jam_codec.Preimage) (acc : List jam_work.AccStat) :
     List Nat :=
   digServ inc ++ pre.map (·.requester.val) ++ acc.map (·.service.val)
 
 theorem active_services_spec (h64 : 2 ^ 32 < Usize.max) (inc : Slice jam_codec.WorkReport)
-    (pre : Slice Preimage) (acc : Slice jam_work.AccStat) :
+    (pre : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat) :
     active_services inc pre acc ⦃ s => SetInv u32Nat s ∧
       ∀ a, a ∈ s.val.map u32Nat ↔ a ∈ actList inc.val pre.val acc.val ⦄ := by
   unfold active_services
@@ -460,7 +460,7 @@ theorem active_services_spec (h64 : 2 ^ 32 < Usize.max) (inc : Slice jam_codec.W
 theorem nat_compare_eq (a b : Nat) : compare a b = .eq ↔ a = b := Std.compare_eq_iff_eq
 
 theorem service_stats_loop_spec (h64 : 2 ^ 32 < Usize.max) (inc : Slice jam_codec.WorkReport)
-    (pre : Slice Preimage) (acc : Slice jam_work.AccStat) (keys : Slice U32)
+    (pre : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat) (keys : Slice U32)
     (m : jam_collections.SortedMap U32 ServiceRecord) (i : Usize) (hi : i.val ≤ keys.length)
     (hm : MapInv u32Nat m)
     (hget : ∀ k, (sortedMap u32Nat srec m)[k]? =
@@ -533,7 +533,7 @@ theorem digests_bridge (inc : List jam_codec.WorkReport) (s : Nat) :
       | done
       | congr 1
 
-theorem preimages_bridge (pre : List Preimage) (s : Nat) :
+theorem preimages_bridge (pre : List jam_codec.Preimage) (s : Nat) :
     (pre.map preimage).filter (·.1 == s) = (sp s pre).map preimage := by
   rw [filter_map_comm]; simp only [sp]
   first
@@ -543,7 +543,7 @@ theorem preimages_bridge (pre : List Preimage) (s : Nat) :
 theorem S_map {α β : Type} (f : α → β) (g : β → Nat) (l : List α) :
     ((l.map f).map g).sum = S (g ∘ f) l := by simp [S, List.map_map]
 
-theorem servRec_bridge (inc : List jam_codec.WorkReport) (pre : List Preimage)
+theorem servRec_bridge (inc : List jam_codec.WorkReport) (pre : List jam_codec.Preimage)
     (acc : List jam_work.AccStat) (s : Nat) :
     Spec.Statistics.servRec (inc.map workReport) (pre.map preimage) (acc.map Bridge.Work.accStatOf) s =
       recRust inc pre acc s := by
@@ -552,7 +552,7 @@ theorem servRec_bridge (inc : List jam_codec.WorkReport) (pre : List Preimage)
   simp [Function.comp_def, preimage, bytes, workDigest, accNat]
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem active_bridge (inc : List jam_codec.WorkReport) (pre : List Preimage)
+theorem active_bridge (inc : List jam_codec.WorkReport) (pre : List jam_codec.Preimage)
     (acc : List jam_work.AccStat) (k : Nat) :
     k ∈ ((inc.map workReport).flatMap (·.digests)).map (·.service) ++ (pre.map preimage).map (·.1) ++
       (acc.map Bridge.Work.accStatOf).map (·.1) ↔ k ∈ actList inc pre acc := by
@@ -567,7 +567,7 @@ theorem active_bridge (inc : List jam_codec.WorkReport) (pre : List Preimage)
     some record of jam-lean's result is $2^{64}$ or more. `h64`: the project's 64-bit hypothesis,
     which bounds the at most $2^{32}$ distinct services below `usize::MAX`. -/
 theorem service_stats_spec (h64 : 2 ^ 32 < Usize.max) (inc : Slice jam_codec.WorkReport)
-    (pre : Slice Preimage) (acc : Slice jam_work.AccStat) :
+    (pre : Slice jam_codec.Preimage) (acc : Slice jam_work.AccStat) :
     service_stats inc pre acc ⦃ o => SResM o
       (JAM.serviceStats (inc.val.map workReport) (pre.val.map preimage)
         (acc.val.map Bridge.Work.accStatOf)) ⦄ := by
