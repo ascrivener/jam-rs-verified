@@ -100,7 +100,7 @@ jobs:
           files=(Generated/*/TypesExternal.lean Generated/*/FunsExternal.lean)
           for f in "${files[@]}"; do
             if grep -nwE 'axiom|opaque' "$f" \
-                || grep -nvE '^(--.*|module|public import Generated\.[A-Za-z]+\.(Types|Funs)|\s*)$' "$f"; then
+                || grep -nvE '^(--.*|module|public import Generated\.[A-Za-z0-9]+\.(Types|Funs)|\s*)$' "$f"; then
               echo "$f: only imports of workspace extractions are allowed" >&2; exit 1
             fi
           done
