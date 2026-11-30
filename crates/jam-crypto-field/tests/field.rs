@@ -23,6 +23,8 @@ macro_rules! field_test {
                 assert_eq!($f::to_le(&$f::sub(&a, &b)).to_vec(), v[3], "sub");
                 assert_eq!($f::to_le(&$f::mul(&a, &b)).to_vec(), v[4], "mul");
                 assert_eq!($f::to_le(&$f::inv(&a)).to_vec(), v[5], "inv");
+                assert_eq!($f::to_le(&$f::inv_euclid(&a)).to_vec(), v[5], "inv_euclid");
+                assert_eq!($f::to_le(&$f::inv_euclid(&b)), $f::to_le(&$f::inv(&b)), "inv_euclid b");
                 assert_eq!($f::to_le(&$f::sq(&a)), $f::to_le(&$f::mul(&a, &a)), "sq");
                 assert!($f::eq(&$f::add(&a, &$f::neg(&a)), &$f::ZERO), "neg");
             }
@@ -62,4 +64,41 @@ fn fr_sqrt() {
     }
     assert!(fr::sqrt(&fr::from_u64(7)).is_none());
     assert!(!fr::is_square(&fr::from_u64(7)));
+}
+
+/// The extended Euclidean inverse at the boundaries: 0, 1, 2, p − 1.
+#[test]
+fn inv_euclid_edges() {
+    for v in [0u64, 1, 2, 3] {
+        let a = fq::from_u64(v);
+        assert_eq!(fq::to_le(&fq::inv_euclid(&a)), fq::to_le(&fq::inv(&a)), "fq {v}");
+        let b = fr::from_u64(v);
+        assert_eq!(fr::to_le(&fr::inv_euclid(&b)), fr::to_le(&fr::inv(&b)), "fr {v}");
+    }
+    let m1 = fq::neg(&fq::ONE);
+    assert_eq!(fq::to_le(&fq::inv_euclid(&m1)), fq::to_le(&m1), "fq: (-1)^-1 = -1");
+    let m1 = fr::neg(&fr::ONE);
+    assert_eq!(fr::to_le(&fr::inv_euclid(&m1)), fr::to_le(&m1), "fr: (-1)^-1 = -1");
+}
+
+/// Long division, bit length and shifts on two limbs, against `u128`.
+#[test]
+fn divmod_two_limbs() {
+    use jam_crypto_field::limbs::{divmod_n, log2_n, shl1_n};
+    let limbs = |x: u128| [x as u64, (x >> 64) as u64];
+    let val = |l: [u64; 2]| (l[0] as u128) | ((l[1] as u128) << 64);
+    let mut s: u128 = 0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c834;
+    for _ in 0..2000 {
+        s = s.wrapping_mul(0x2545_f491_4f6c_dd1d_9e37_79b9_7f4a_7c15).wrapping_add(1);
+        let a = s;
+        // divisors of every size, at most 2^127 (2b <= 2^128)
+        let b = (s.rotate_left(17) >> (s % 127 + 1) as u32).max(1);
+        let (q, r) = divmod_n(&limbs(a), &limbs(b));
+        assert_eq!((val(q), val(r)), (a / b, a % b), "{a} / {b}");
+        assert_eq!(log2_n(&limbs(a)) as u32, if a == 0 { 0 } else { 127 - a.leading_zeros() });
+        let (d, c) = shl1_n(&limbs(a), 1);
+        assert_eq!((val(d), c), (a.wrapping_shl(1) | 1, (a >> 127) as u64));
+    }
+    assert_eq!(log2_n(&[0u64, 0]), 0);
+    assert_eq!(divmod_n(&limbs(u128::MAX), &limbs(1 << 127)), (limbs(1), limbs((1 << 127) - 1)));
 }
