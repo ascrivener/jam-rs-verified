@@ -132,4 +132,103 @@ theorem transfer_sums_spec (inputs : Slice jam_work.AccumulateInput)
     (by simpa using hb) (by simpa using hs))
   intro r hr; simpa using hr
 
+/-- The credited account, on jam-lean's side. -/
+abbrev creditAcct (a : JAM.ServiceAccount) (tb ts : Nat) : JAM.ServiceAccount :=
+  { a with balance := a.balance + tb, supervisorBalance := a.supervisorBalance + ts }
+
+theorem credited_spec (a : jam_account.ServiceAccount) (tb ts : U64) (ha : AcctInv a)
+    (hb : a.balance.val + tb.val < 2 ^ 64) (hs : a.supervisor_balance.val + ts.val < 2 ^ 64) :
+    psi_a.credited a tb ts ⦃ r => accountOf r = creditAcct (accountOf a) tb.val ts.val ∧ AcctInv r ⦄ := by
+  unfold psi_a.credited
+  have hcl : jam_account.ServiceAccount.Insts.CoreCloneClone.clone a = ok a := cloneId_account a
+  rw [hcl]; simp only [bind_ok]
+  step as ⟨b1, hb1⟩
+  step as ⟨s1, hs1⟩
+  refine ⟨?_, ha⟩
+  simp only [accountOf, creditAcct, hb1, hs1]
+
+theorem credited_in_spec (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (s : U32)
+    (tb ts : U64) (hd : AccountsInv d)
+    (hfit : ∀ a, (accountsOf d).get? s.val = some a →
+      a.balance + tb.val < 2 ^ 64 ∧ a.supervisorBalance + ts.val < 2 ^ 64) :
+    psi_a.credited_in d s tb ts ⦃ r =>
+      r.map accountOf = ((accountsOf d).get? s.val).map (creditAcct · tb.val ts.val) ∧
+      ∀ a, r = some a → AcctInv a ⦄ := by
+  unfold psi_a.credited_in
+  step with Refines.JamAccumulate.Outer.sortedMap_get_mem_spec _ u32Nat accountOf u32_keyRefines d s hd.1
+    as ⟨o, ho, hmem⟩
+  have hget : (accountsOf d).get? s.val = o.map accountOf := by
+    rw [Std.ExtTreeMap.get?_eq_getElem?, ho]; rfl
+  rw [hget] at hfit ⊢
+  cases o with
+  | none => simp
+  | some a =>
+    obtain ⟨e, he, hea⟩ := hmem a rfl
+    have ha : AcctInv a := hea ▸ hd.2 e he
+    obtain ⟨h1, h2⟩ := hfit (accountOf a) rfl
+    step with credited_spec a tb ts ha (by simpa [accountOf] using h1) (by simpa [accountOf] using h2)
+      as ⟨a2, ha2, hinv2⟩
+    refine ⟨by simp [ha2], fun x hx => by cases hx; exact hinv2⟩
+
+theorem copy_bytes_spec (b : Slice U8) : psi_a.copy_bytes b ⦃ r => r.val = b.val ⦄ := by
+  unfold psi_a.copy_bytes
+  apply WP.spec_mono (Bridge.extend_from_slice_u8_spec (alloc.vec.Vec.new U8) b (by simp))
+  intro r hr; simpa using hr
+
+theorem code_of_spec (a : jam_account.ServiceAccount) (ha : AcctInv a) :
+    psi_a.code_of a ⦃ r => r.map vblob = (accountOf a).code ⦄ := by
+  unfold psi_a.code_of
+  step with Refines.JamAccumulate.Outer.sortedMap_get_mem_spec _ octets32 bytes octets32_keyRefines
+    a.preimages a.code_hash ha.2 as ⟨o, ho, _⟩
+  rw [Spec.Acc.code_eq]
+  have hget : (accountOf a).preimages.get? (accountOf a).codeHash = o.map bytes := by
+    rw [Std.ExtTreeMap.get?_eq_getElem?, ho]; rfl
+  rw [hget]
+  cases o with
+  | none => simp
+  | some c =>
+    simp only [Option.map_some]
+    step with copy_bytes_spec (alloc.vec.Vec.deref c) as ⟨v, hv⟩
+    simp only [Option.map_some, vblob, bytes, hv, alloc.vec.Vec.deref, Slice.from_val]
+
+theorem code_in_spec (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (s : U32)
+    (hd : AccountsInv d) :
+    psi_a.code_in d s ⦃ r => r.map vblob = ((accountsOf d).get? s.val).bind (·.code) ⦄ := by
+  unfold psi_a.code_in
+  step with Refines.JamAccumulate.Outer.sortedMap_get_mem_spec _ u32Nat accountOf u32_keyRefines d s hd.1
+    as ⟨o, ho, hmem⟩
+  have hget : (accountsOf d).get? s.val = o.map accountOf := by
+    rw [Std.ExtTreeMap.get?_eq_getElem?, ho]; rfl
+  rw [hget]
+  cases o with
+  | none => simp
+  | some a =>
+    obtain ⟨e, he, hea⟩ := hmem a rfl
+    have ha : AcctInv a := hea ▸ hd.2 e he
+    simpa using code_of_spec a ha
+
+theorem psi_a_args_spec (slot s : U32) (n : Usize) :
+    psi_a.psi_a_args slot s n ⦃ r =>
+      bytes r = JAM.Codec.nat slot.val ++ JAM.Codec.nat s.val ++ JAM.Codec.nat n.val ∧ r.val.length ≤ 27 ⦄ := by
+  unfold psi_a.psi_a_args
+  have hU : 27 ≤ Usize.max := by scalar_tac
+  step as ⟨i, hi⟩
+  step with Refines.JamCodec.encode_nat_spec i (alloc.vec.Vec.new U8) (by simp; omega) as ⟨a1, ha1⟩
+  have hl1 : a1.val.length ≤ 9 := by
+    have := congrArg List.length ha1; simp at this; have := Spec.Codec.length_nat_le i.val; omega
+  step as ⟨i1, hi1⟩
+  step with Refines.JamCodec.encode_nat_spec i1 a1 (by omega) as ⟨a2, ha2⟩
+  have hl2 : a2.val.length ≤ 18 := by
+    have := congrArg List.length ha2; simp at this; have := Spec.Codec.length_nat_le i1.val; omega
+  step as ⟨i2, hi2⟩
+  step with Refines.JamCodec.encode_nat_spec i2 a2 (by omega) as ⟨a3, ha3⟩
+  have hiv : i.val = slot.val := by rw [hi]; simp [UScalar.cast_val_eq]; scalar_tac
+  have hi1v : i1.val = s.val := by rw [hi1]; simp [UScalar.cast_val_eq]; scalar_tac
+  have hi2v : i2.val = n.val := by
+    rw [hi2, UScalar.cast_val_eq]; simp only [UScalarTy.numBits]
+    apply Nat.mod_eq_of_lt; have := Bridge.Pvm.usize_max_lt; scalar_tac
+  refine ⟨?_, ?_⟩
+  · rw [ha3, ha2, ha1, hiv, hi1v, hi2v]; simp [alloc.vec.Vec.new]
+  · have := congrArg List.length ha3; simp at this; have := Spec.Codec.length_nat_le i2.val; omega
+
 end Refines.JamAccumulate.PsiA
