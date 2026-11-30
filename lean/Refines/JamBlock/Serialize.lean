@@ -952,4 +952,50 @@ theorem dict_root_spec {T : Type} (inst : jam_trie.Hasher T) (hH : HashRefines i
   rw [hmap] at h
   exact h
 
+/-! ## The `Key31` order -/
+
+theorem key31_length (a : Key31) : (key31 a).length = 31 := by
+  simp [key31]
+
+theorem key31_drop (a : Key31) (i : Nat) (h : i < 31) :
+    (key31 a).drop i = UInt8.ofNat ((show Std.Array U8 31#usize from a).val[i]'(by simpa using h)).val ::
+      (key31 a).drop (i + 1) := by
+  rw [List.drop_eq_getElem_cons (by rw [key31_length]; exact h)]
+  simp [key31]
+
+theorem key31_key_cmp_loop_spec (a b : Key31) (i : Usize) (hi : i.val ≤ 31) :
+    Key31.Insts.Jam_collectionsKey.key_cmp_loop a b i ⦃ o =>
+      o = compare ((key31 a).drop i.val) ((key31 b).drop i.val) ⦄ := by
+  unfold Key31.Insts.Jam_collectionsKey.key_cmp_loop
+  step*
+  · have h : i.val < 31 := by scalar_tac
+    have hl : i1.val < i2.val := by assumption
+    rw [key31_drop a _ h, key31_drop b _ h, Refines.JamCollections.compare_cons, Refines.JamCollections.u8_compare,
+      ← i1_post, ← i2_post, Nat.compare_eq_lt.mpr hl]
+    rfl
+  · have h : i.val < 31 := by scalar_tac
+    have hne : i1 ≠ i2 := by simpa using ‹(i1 != i2) = true›
+    have hne' : i1.val ≠ i2.val := fun e => hne (UScalar.eq_of_val_eq e)
+    have hl : ¬ i1.val < i2.val := by assumption
+    rw [key31_drop a _ h, key31_drop b _ h, Refines.JamCollections.compare_cons, Refines.JamCollections.u8_compare,
+      ← i1_post, ← i2_post, Nat.compare_eq_gt.mpr (by omega)]
+    rfl
+  · have h : i.val < 31 := by scalar_tac
+    have he : i1 = i2 := UScalar.eq_of_val_eq (by simpa using ‹¬(i1 != i2) = true›)
+    rw [o_post, i3_post, key31_drop a _ h, key31_drop b _ h, Refines.JamCollections.compare_cons,
+      Refines.JamCollections.u8_compare, ← i1_post, ← i2_post, he]
+    simp
+  · have h : i.val = 31 := by scalar_tac
+    rw [h]
+    simp [key31]
+termination_by 31 - i.val
+decreasing_by scalar_decr_tac
+
+/-- State keys: Rust's comparison is `compare` on octet sequences (lexicographic), so a
+    `SortedMap<Key31, _>` is ordered as jam-lean's dictionary of state keys. -/
+theorem key31_keyRefines : Refines.JamCollections.KeyRefines Key31.Insts.Jam_collectionsKey key31 := by
+  intro a b
+  have := key31_key_cmp_loop_spec a b 0#usize (by simp)
+  simpa [Key31.Insts.Jam_collectionsKey, Key31.Insts.Jam_collectionsKey.key_cmp] using this
+
 end Refines.JamBlock.Serialize
