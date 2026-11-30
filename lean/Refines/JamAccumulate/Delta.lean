@@ -1101,6 +1101,90 @@ theorem privileged_state_loop0_spec (hacc : AccsOK params entropy slot e t r f n
 termination_by a c => e.assigners.length - c.val
 decreasing_by scalar_decr_tac
 
+theorem privileged_state_loop1_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) :
+    ∀ (q : alloc.vec.Vec (alloc.vec.Vec (Std.Array U8 32#usize))) (c : Usize),
+      c.val ≤ e.auth_queue.length → q.length ≤ c.val →
+      delta.privileged_state_loop1 e.accounts e.staging e.auth_queue e.manager e.assigners e.delegator
+        e.registrar e.always_acc accs q c ⦃ v =>
+        v.val.map (fun x => x.val.map octetsOf) = q.val.map (fun x => x.val.map octetsOf) ++
+          (List.range' c.val (e.auth_queue.length - c.val)).map (queueJ params entropy slot e t r f ns) ⦄ := by
+  intro q c hc hq
+  unfold delta.privileged_state_loop1
+  simp only []
+  split
+  · have hlt : c.val < e.auth_queue.val.length := by scalar_tac
+    have hE : ctx.PartialState.mk e.accounts e.staging e.auth_queue e.manager e.assigners e.delegator
+        e.registrar e.always_acc = e := rfl
+    simp only [hE, lift, bind_ok]
+    step with Refines.JamAccumulate.get_or_zero_spec _ _ as ⟨o, ho⟩
+    step with queue_in_spec params entropy slot e t r f ns accs hacc o c as ⟨v3, hv3⟩
+    step with alloc.vec.Vec.push_spec q v3 (by have := e.auth_queue.property; scalar_tac) as ⟨q3, hq3⟩
+    step as ⟨c1, hc1⟩
+    apply WP.spec_mono (privileged_state_loop1_spec hacc q3 c1 (by scalar_tac)
+      (by have : q3.val.length = q.val.length + 1 := by rw [hq3]; simp
+          simp only [alloc.vec.Vec.length] at *; scalar_tac))
+    intro x hx
+    rw [hx, hq3, hc1]
+    have hr : List.range' c.val (e.auth_queue.length - c.val) =
+        c.val :: List.range' (c.val + 1) (e.auth_queue.length - (c.val + 1)) := by
+      rw [show e.auth_queue.length - c.val = (e.auth_queue.length - (c.val + 1)) + 1 by
+        simp only [alloc.vec.Vec.length] at *; omega]
+      rfl
+    rw [hr]
+    have hov : (partialStateOf e).assigners.getD c.val 0 = o.val := by
+      rw [ho, usize_to_u64]; simp [partialStateOf, alloc.vec.Vec.deref]
+    have hqj : queueJ params entropy slot e t r f ns c.val = v3.val.map octetsOf := by
+      show (accJ params entropy slot e t r f (ns.map (·.val))
+        ((partialStateOf e).assigners.getD c.val 0)).state.authQueue.getD c.val [] = _
+      rw [hov, hv3]
+    simp only [List.map_append, List.map_cons, List.map_nil, hqj, List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [show e.auth_queue.length - c.val = 0 by scalar_tac]; simp
+termination_by q c => e.auth_queue.length - c.val
+decreasing_by scalar_decr_tac
+
+/-- Δ*'s merged state with accounts `a`, from the outcomes `accJ` (jam-lean's `parState` fields). -/
+abbrev privJ (a : JAM.Accounts) : JAM.PartialState :=
+  let acc := accJ params entropy slot e t r f (ns.map (·.val))
+  let E := partialStateOf e
+  let eStar := (acc E.manager).state
+  { accounts := a, staging := (acc E.delegator).state.staging,
+    authQueue := (List.range E.authQueue.length).map (queueJ params entropy slot e t r f ns),
+    manager := eStar.manager,
+    assigners := (List.range E.assigners.length).map (asgJ params entropy slot e t r f ns),
+    delegator := JAM.pick E.delegator eStar.delegator (acc E.delegator).state.delegator,
+    registrar := JAM.pick E.registrar eStar.registrar (acc E.registrar).state.registrar,
+    alwaysAcc := eStar.alwaysAcc }
+
+theorem privileged_state_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (he : StateInv e)
+    (accounts : jam_collections.SortedMap U32 jam_account.ServiceAccount) :
+    delta.privileged_state e accs accounts ⦃ x =>
+      partialStateOf x = privJ params entropy slot e t r f ns (accountsOf accounts) ∧
+      x.accounts = accounts ∧ MapInv u32Nat x.always_acc ⦄ := by
+  unfold delta.privileged_state
+  step with privileged_state_loop0_spec params entropy slot e t r f ns accs hacc (alloc.vec.Vec.new U32) 0#usize
+    (by simp) (by simp [alloc.vec.Vec.new, alloc.vec.Vec.length])
+    as ⟨sm, v, v1, i, v2, i1, i2, sm1, asg, h1, h2, h3, h4, h5, h6, h7, h8, hasg⟩
+  subst h1 h2 h3 h4 h5 h6 h7 h8
+  have hE : ctx.PartialState.mk e.accounts e.staging e.auth_queue e.manager e.assigners e.delegator
+      e.registrar e.always_acc = e := rfl
+  simp only [hE]
+  step with privileged_state_loop1_spec params entropy slot e t r f ns accs hacc
+    (alloc.vec.Vec.new _) 0#usize (by simp) (by simp [alloc.vec.Vec.new, alloc.vec.Vec.length]) as ⟨q, hq⟩
+  step with privileges_in_spec params entropy slot e t r f ns accs hacc e.manager as ⟨mS, vS, rS, hm1, hm2, hm3⟩
+  step with privileges_in_spec params entropy slot e t r f ns accs hacc e.delegator as ⟨_x1, vV, _x2, _hv1, hv2, _hv3⟩
+  step with privileges_in_spec params entropy slot e t r f ns accs hacc e.registrar as ⟨_y1, _y2, rR, _hr1, _hr2, hr3⟩
+  step with staging_in_spec params entropy slot e t r f ns accs hacc e.delegator as ⟨st, hst⟩
+  step with Refines.JamAccumulate.Outer.pick_spec e.delegator vS vV as ⟨d, hd⟩
+  step with Refines.JamAccumulate.Outer.pick_spec e.registrar rS rR as ⟨g, hg⟩
+  step with always_in_spec params entropy slot e t r f ns accs hacc he e.manager as ⟨aa, haa, haa'⟩
+  refine ⟨?_, haa'⟩
+  rw [show (alloc.vec.Vec.new U32).val = [] from rfl] at hasg
+  rw [show (alloc.vec.Vec.new (alloc.vec.Vec (Std.Array U8 32#usize))).val = [] from rfl] at hq
+  simp only [List.map_nil, List.nil_append, Nat.sub_zero] at hasg hq
+  simp only [partialStateOf, privJ, hst, hm1, haa, hd, hg, hv2, hm2, hr3, hm3, hq, hasg,
+    List.range_eq_range', List.length_map]
+
 end
 
 end Refines.JamAccumulate.Delta
