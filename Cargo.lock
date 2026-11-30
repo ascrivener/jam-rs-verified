@@ -170,6 +170,7 @@ dependencies = [
 name = "jam-recomp-rt"
 version = "0.0.0"
 dependencies = [
+ "jam-accumulate",
  "jam-pvm",
  "jam-recomp-arm64",
 ]

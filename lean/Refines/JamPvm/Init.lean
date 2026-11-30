@@ -1,5 +1,6 @@
 import Refines.JamPvm.Blob
 import Refines.JamPvm.Memory
+import Refines.JamPvm.Mem
 import Spec.JamPvm.Init
 
 /-! # Standard program initialisation: the Rust $Y$ refines jam-lean's (GP v0.8.1 §A.7)
@@ -216,75 +217,6 @@ theorem parse_std_spec (b : Slice U8) :
 
 /-! ## Building the RAM -/
 
-open Refines.JamPvm in
-/-- Loop of `set_pages`: after pages `first, …, first + k − 1`, the page map is jam-lean's `setPages`.
-    The pages are below $2^{20}$, so each page's address `(first + k) * 4096` fits in `u32`. -/
-theorem set_pages_loop_spec (m : memory.Memory) (first count : U32) (acc : memory.Perm) (k : U32)
-    (μ0 : PVM.Memory) (hinv : MemInv m) (hk : k.val ≤ count.val)
-    (hfc : first.val + count.val ≤ 2 ^ 20)
-    (hm : memoryOf m = μ0.setPages first.val k.val (permOf acc)) :
-    set_pages_loop m first count acc k ⦃ m' =>
-      MemInv m' ∧ memoryOf m' = μ0.setPages first.val count.val (permOf acc) ⦄ := by
-  unfold set_pages_loop
-  split
-  · step as ⟨i, hi⟩
-    step as ⟨i1, hi1⟩
-    · simp only [memory.PAGE_SIZE]; scalar_tac
-    step with set_page_spec m i1 acc hinv as ⟨m1, hm1i, hm1⟩
-    step as ⟨k1, hk1⟩
-    apply set_pages_loop_spec m1 first count acc k1 μ0 hm1i (by scalar_tac) hfc
-    have hpage : i1.val / 4096 = first.val + k.val := by
-      simp only [memory.PAGE_SIZE] at hi1; rw [hi1, hi]; simp
-    rw [hm1, hm, hk1, hpage, Spec.Pvm.setPages_succ_one μ0 first.val k.val]
-  · have : k.val = count.val := by scalar_tac
-    simp only [WP.spec_ok]
-    exact ⟨hinv, by rw [hm, this]⟩
-termination_by count.val - k.val
-decreasing_by scalar_decr_tac
-
-open Refines.JamPvm in
-theorem set_pages_spec (m : memory.Memory) (first count : U32) (acc : memory.Perm)
-    (hinv : MemInv m) (hfc : first.val + count.val ≤ 2 ^ 20) :
-    set_pages m first count acc ⦃ m' =>
-      MemInv m' ∧ memoryOf m' = (memoryOf m).setPages first.val count.val (permOf acc) ⦄ :=
-  set_pages_loop_spec m first count acc 0#u32 (memoryOf m) hinv (by simp) hfc
-    (by simp [Spec.Pvm.setPages_zero])
-
-open Refines.JamPvm in
-/-- Loop of `write_bytes`: after `k` octets, the RAM is jam-lean's `writeN` of the first `k`. -/
-theorem write_bytes_loop_spec (m : memory.Memory) (a : U32) (bs : Slice U8) (k : Usize)
-    (μ0 : PVM.Memory) (hinv : MemInv m) (hk : k.val ≤ bs.val.length)
-    (hm : memoryOf m = μ0.writeN a.val ((sbytes bs).take k.val)) :
-    write_bytes_loop m a bs k ⦃ m' => MemInv m' ∧ memoryOf m' = μ0.writeN a.val (sbytes bs) ⦄ := by
-  unfold write_bytes_loop
-  dsimp only
-  split
-  · step as ⟨i1, hi1⟩
-    step as ⟨i2, hi2⟩
-    step as ⟨i3, hi3⟩
-    step with write_spec m i2 i3 hinv as ⟨m1, hm1i, hm1⟩
-    step as ⟨k1, hk1⟩
-    apply write_bytes_loop_spec m1 a bs k1 μ0 hm1i (by scalar_tac)
-    have hkl : k.val < (sbytes bs).length := by simp; scalar_tac
-    rw [hm1, hm, hk1, List.take_succ_eq_append_getElem hkl, Spec.Pvm.writeN_append,
-      Spec.Pvm.writeN_cons, Spec.Pvm.writeN_nil, List.length_take, Nat.min_eq_left (by omega)]
-    have hi2v : i2.val = (a.val + k.val) % 2 ^ 32 := by rw [hi2, hi1]; exact addr_val a k
-    rw [hi2v, Spec.Pvm.write_mod]
-    congr 1
-    simp [byte, sbytes, hi3]
-  · have : k.val = bs.val.length := by scalar_tac
-    simp only [WP.spec_ok]
-    refine ⟨hinv, ?_⟩
-    rw [hm, this, List.take_of_length_le (by simp)]
-termination_by bs.val.length - k.val
-decreasing_by scalar_decr_tac
-
-open Refines.JamPvm in
-theorem write_bytes_spec (m : memory.Memory) (a : U32) (bs : Slice U8)
-    (hinv : MemInv m) :
-    write_bytes m a bs ⦃ m' => MemInv m' ∧ memoryOf m' = (memoryOf m).writeN a.val (sbytes bs) ⦄ :=
-  write_bytes_loop_spec m a bs 0#usize (memoryOf m) hinv (by simp) (by simp [Spec.Pvm.writeN_nil])
-
 theorem round_page_spec (x : U64) (h : x.val < 2 ^ 40) :
     round_page x ⦃ r => r.val = PVM.roundPage x.val ⦄ := by
   unfold round_page
@@ -324,14 +256,15 @@ theorem cast_u64_usize (x : Usize) : (UScalar.cast .U64 x).val = x.val := by
 
 set_option maxHeartbeats 4000000 in
 open Refines.JamPvm in
-/-- **Standard program initialisation** $Y$ (GP v0.8.1 §A.7): `standard_init b a` returns jam-lean's
-    `standardInit` of the octets, read through `byteArray`, `regsOf` and `memoryOf`, and its RAM satisfies
-    `MemInv` (so the memory theorems apply to it). No hypotheses. -/
-theorem standard_init_spec (b a : Slice U8) :
-    standard_init b a ⦃ r =>
-      r.map (fun t => (byteArray (alloc.vec.Vec.deref t.1), regsOf t.2.1, memoryOf t.2.2)) =
-        PVM.standardInit (byteArray b) (byteArray a) ∧ ∀ t ∈ r, MemInv t.2.2 ⦄ := by
-  unfold standard_init
+/-- $Y$ into any memory meeting the `Mem` contract that starts as the empty RAM: the blob and the
+    registers are jam-lean's `standardInit`'s, and the memory represents its RAM. -/
+theorem standard_init_into_spec {M : Type} (inst : mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (b a : Slice U8) (m : M) (hR : R m PVM.Memory.empty) :
+    standard_init_into inst b a m ⦃ r =>
+      r.1.map (fun t => (byteArray (alloc.vec.Vec.deref t.1), regsOf t.2)) =
+        (PVM.standardInit (byteArray b) (byteArray a)).map (fun t => (t.1, t.2.1)) ∧
+      ∀ t ∈ PVM.standardInit (byteArray b) (byteArray a), R r.2 t.2.2 ⦄ := by
+  unfold standard_init_into
   rw [Spec.Pvm.standardInit_eq, Spec.Pvm.validJamBlob?_eq]
   have hU := usize_ge
   step as ⟨i1, hi1⟩
@@ -407,7 +340,6 @@ theorem standard_init_spec (b a : Slice U8) :
       have hsev : stack_end.val = PVM.stackEnd := by rw [Spec.Pvm.stackEnd_eq]; scalar_tac
       have hasv : arg_start.val = PVM.argStart := by rw [Spec.Pvm.argStart_eq]; scalar_tac
       have hrsv : rw_start.val = 2 * 2 ^ 16 + PVM.roundZone jb.ro.length := by scalar_tac
-      step with empty_spec as ⟨m, hmi, hm⟩
       step as ⟨i17, hi17⟩
       step as ⟨i18, hi18⟩
       have hi18v : i18.val = 16 := by rw [hi18, cast_u32_val _ (by scalar_tac)]; scalar_tac
@@ -417,8 +349,8 @@ theorem standard_init_spec (b a : Slice U8) :
       step as ⟨i21, hi21⟩
       have hi21v : i21.val = PVM.roundPage jb.ro.length / 4096 := by
         rw [hi21, cast_u32_val _ (by rw [hi20, hi19, hrov]; omega), hi20, hi19, hrov]
-      step with set_pages_spec m i18 i21 memory.Perm.Read hmi (by rw [hi18v, hi21v]; omega)
-        as ⟨m1, hm1i, hm1⟩
+      step with mem_set_pages_spec inst R hok m _ hR i18 i21 memory.Perm.Read (by rw [hi18v, hi21v]; omega)
+        as ⟨m1, hm1⟩
       step as ⟨i22, hi22⟩
       step as ⟨i23, hi23⟩
       have hi23v : i23.val = (2 * 2 ^ 16 + PVM.roundZone jb.ro.length) / 4096 := by
@@ -430,8 +362,8 @@ theorem standard_init_spec (b a : Slice U8) :
       step as ⟨i27, hi27⟩
       have hi27v : i27.val = PVM.roundPage jb.rw.length / 4096 + jb.heap_pages.val := by
         rw [hi27, cast_u32_val _ (by rw [hi26, hi25, hi24, hrwv, hzv]; omega), hi26, hi25, hi24, hrwv, hzv]
-      step with set_pages_spec m1 i23 i27 memory.Perm.Write hm1i (by rw [hi23v, hi27v]; omega)
-        as ⟨m2, hm2i, hm2⟩
+      step with mem_set_pages_spec inst R hok m1 _ hm1 i23 i27 memory.Perm.Write (by rw [hi23v, hi27v]; omega)
+        as ⟨m2, hm2⟩
       step with round_page_spec s (by omega) as ⟨i28, hi28⟩
       have hPs := roundPage_le jb.stack_size.val
       have hi28v : i28.val = PVM.roundPage jb.stack_size.val := by rw [hi28, hsv]
@@ -446,8 +378,8 @@ theorem standard_init_spec (b a : Slice U8) :
       step as ⟨i33, hi33⟩
       have hi33v : i33.val = PVM.roundPage jb.stack_size.val / 4096 := by
         rw [hi33, cast_u32_val _ (by rw [hi32, hi28v]; omega), hi32, hi28v]
-      step with set_pages_spec m2 i31 i33 memory.Perm.Write hm2i (by rw [hi31v, hi33v]; omega)
-        as ⟨m3, hm3i, hm3⟩
+      step with mem_set_pages_spec inst R hok m2 _ hm2 i31 i33 memory.Perm.Write (by rw [hi31v, hi33v]; omega)
+        as ⟨m3, hm3⟩
       step as ⟨i34, hi34⟩
       step as ⟨i35, hi35⟩
       have hi35v : i35.val = PVM.argStart / 4096 := by
@@ -460,28 +392,27 @@ theorem standard_init_spec (b a : Slice U8) :
       step as ⟨i40, hi40⟩
       have hi40v : i40.val = PVM.roundPage a.val.length / 4096 := by
         rw [hi40, cast_u32_val _ (by rw [hi39, hi38, hi37v]; omega), hi39, hi38, hi37v]
-      step with set_pages_spec m3 i35 i40 memory.Perm.Read hm3i (by rw [hi35v, hi40v]; omega)
-        as ⟨m4, hm4i, hm4⟩
+      step with mem_set_pages_spec inst R hok m3 _ hm3 i35 i40 memory.Perm.Read (by rw [hi35v, hi40v]; omega)
+        as ⟨m4, hm4⟩
       step as ⟨i41, hi41⟩
       have hi41v : i41.val = 2 ^ 16 := by rw [hi41, cast_u32_val _ (by simp)]; simp
-      step with write_bytes_spec m4 i41 (alloc.vec.Vec.deref jb.ro) hm4i as ⟨m5, hm5i, hm5⟩
+      step with mem_write_n_spec inst R hok m4 _ hm4 i41 (alloc.vec.Vec.deref jb.ro) as ⟨m5, hm5⟩
       step as ⟨i42, hi42⟩
       have hi42v : i42.val = 2 * 2 ^ 16 + PVM.roundZone jb.ro.length := by
         rw [hi42, cast_u32_val _ (by rw [hrsv]; omega), hrsv]
-      step with write_bytes_spec m5 i42 (alloc.vec.Vec.deref jb.rw) hm5i as ⟨m6, hm6i, hm6⟩
+      step with mem_write_n_spec inst R hok m5 _ hm5 i42 (alloc.vec.Vec.deref jb.rw) as ⟨m6, hm6⟩
       step as ⟨i43, hi43⟩
       have hi43v : i43.val = PVM.argStart := by
         rw [hi43, cast_u32_val _ (by rw [hasv]; omega), hasv]
-      step with write_bytes_spec m6 i43 a hm6i as ⟨m7, hm7i, hm7⟩
+      step with mem_write_n_spec inst R hok m6 _ hm6 i43 a as ⟨m7, hm7⟩
       step as ⟨i44, hi44⟩
       step as ⟨regs1, hr1⟩
       step as ⟨regs2, hr2⟩
       step as ⟨regs3, hr3⟩
       step as ⟨i46, hi46⟩
       step as ⟨regs4, hr4⟩
-      simp only [WP.spec_ok, Option.map_some, Option.mem_def, Option.some.injEq, forall_eq']
-      refine ⟨?_, hm7i⟩
-      refine Prod.ext rfl (Prod.ext ?_ ?_)
+      simp only [Option.map_some, Option.mem_def, Option.some.injEq, forall_eq']
+      refine ⟨Prod.ext rfl ?_, ?_⟩
       · show regsOf regs4 = PVM.initialRegs (byteArray a)
         rw [← Vector.toList_inj, Spec.Pvm.initialRegs_toList]
         simp only [regsOf, hr4, hr3, hr2, hr1, Std.Array.set, Std.Array.repeat]
@@ -489,14 +420,46 @@ theorem standard_init_spec (b a : Slice U8) :
         have hi46v : i46.val = (byteArray a).size := by rw [hi46, cast_u64_usize, byteArray_size]; rfl
         simp [hi44v, hi46v, hsev, hasv]
         done
-      · show memoryOf m7 = PVM.initialMemory (jamBlobOf jb) (byteArray a)
-        rw [Spec.Pvm.initialMemory_eq, hm7, hm6, hm5, hm4, hm3, hm2, hm1, hm, hi18v, hi21v, hi23v, hi27v,
+      · show R m7 (PVM.initialMemory (jamBlobOf jb) (byteArray a))
+        convert hm7 using 1
+        rw [Spec.Pvm.initialMemory_eq, hi18v, hi21v, hi23v, hi27v,
           hi31v, hi33v, hi35v, hi40v, hi41v, hi42v, hi43v, hs1, hs2, hs3, hs4, byteArray_size,
           byteArray_toList]
         simp only [permOf, show (jamBlobOf jb).ro = byteArray (alloc.vec.Vec.deref jb.ro) from rfl,
           show (jamBlobOf jb).rw = byteArray (alloc.vec.Vec.deref jb.rw) from rfl, byteArray_toList,
           show a.length = a.val.length from rfl]
 
-
+open Refines.JamPvm in
+/-- **Standard program initialisation** $Y$ (GP v0.8.1 §A.7): `standard_init b a` returns jam-lean's
+    `standardInit` of the octets, read through `byteArray`, `regsOf` and `memoryOf`, and its RAM satisfies
+    `MemInv` (so the memory theorems apply to it). No hypotheses. The page-memory instance of
+    `standard_init_into_spec`. -/
+theorem standard_init_spec (b a : Slice U8) :
+    standard_init b a ⦃ r =>
+      r.map (fun t => (byteArray (alloc.vec.Vec.deref t.1), regsOf t.2.1, memoryOf t.2.2)) =
+        PVM.standardInit (byteArray b) (byteArray a) ∧ ∀ t ∈ r, MemInv t.2.2 ⦄ := by
+  unfold standard_init
+  step with empty_spec as ⟨m, hmi, hm⟩
+  step with standard_init_into_spec memory.Memory.Insts.Jam_pvmMemMem memRel memory_memOK b a m
+    ⟨hmi, hm⟩ as ⟨o, m1, ho, hR⟩
+  cases hS : PVM.standardInit (byteArray b) (byteArray a) with
+  | none =>
+    rw [hS] at ho
+    cases o with
+    | none => simp
+    | some t => simp at ho
+  | some u =>
+    rw [hS] at ho hR
+    obtain ⟨hmi1, hm1⟩ := hR u rfl
+    cases o with
+    | none => simp at ho
+    | some t =>
+      obtain ⟨p1, regs⟩ := t
+      simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at ho
+      simp only [Aeneas.Std.uncurry]
+      rw [WP.spec_ok]
+      refine ⟨?_, fun t ht => ?_⟩
+      · simp only [Option.map_some]; rw [ho.1, ho.2, hm1]
+      · simp only [Option.mem_def, Option.some.injEq] at ht; subst ht; exact hmi1
 
 end Refines.JamPvmInit
