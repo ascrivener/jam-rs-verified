@@ -1,0 +1,112 @@
+# PolkaJam phase-2 prep (docs/bench.md, "PolkaJam (phase 2)"): download PolkaJam's released Linux
+# aarch64 binary and print ONLY its command-line help, to learn whether it can import a given block
+# or trace, or speaks the fuzzer protocol. Black box: no source, no design documents, no README.
+# The archive's file names are listed (to find the executables); no file in it is opened except
+# by running the executables with `--help` / `help <subcommand>`, and the REPL with its own `help`.
+# Run by hand (Actions → PolkaJam probe). The help text goes to the run summary.
+name: PolkaJam probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "GitHub repository holding PolkaJam's binary releases"
+        type: string
+        default: "paritytech/polkajam-releases"
+      tag:
+        description: "Release tag (empty = latest)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: PolkaJam --help (ARM64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Download the Linux aarch64 release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ inputs.repo }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pj/dl" "$RUNNER_TEMP/pj/x"
+          cd "$RUNNER_TEMP/pj/dl"
+          gh release view ${TAG:+"$TAG"} --repo "$REPO" --json tagName,publishedAt,assets \
+            > release.json
+          jq -r '"release: \(.tagName) (\(.publishedAt))"' release.json | tee ../release.txt
+          echo "assets:"; jq -r '.assets[].name' release.json
+          asset=$(jq -r '.assets[].name' release.json \
+            | grep -iE 'linux' | grep -iE 'aarch64|arm64' | grep -viE '\.(sha256|sig|asc)$' | head -1)
+          if [ -z "$asset" ]; then echo "no Linux aarch64 asset in this release" >&2; exit 1; fi
+          echo "asset: $asset" | tee -a ../release.txt
+          gh release download ${TAG:+"$TAG"} --repo "$REPO" --pattern "$asset"
+          case "$asset" in
+            *.tar.gz|*.tgz) tar -xzf "$asset" -C ../x ;;
+            *.tar.xz)       tar -xJf "$asset" -C ../x ;;
+            *.zip)          unzip -q "$asset" -d ../x ;;
+            *)              cp "$asset" ../x/ ;;
+          esac
+          echo "files:"; (cd ../x && find . -type f | sort)
+      - name: Print the help of every executable and subcommand
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/pj"
+          out=help.md
+          { echo "## PolkaJam probe"; echo '```'; cat release.txt; echo '```'; } > "$out"
+          # Executables: ELF files with the execute bit (or made executable if ELF).
+          find x -type f | sort | while read -r f; do
+            if file -b "$f" | grep -q '^ELF'; then
+              chmod +x "$f"
+              name=${f#x/}
+              {
+                echo "### \`$name\`"
+                echo '```'
+                timeout 20 "$f" --help 2>&1 | head -200
+                echo '```'
+              } >> "$out"
+              # clap-style "Commands:" / "SUBCOMMANDS:" sections: one level of subcommand help.
+              subs=$(timeout 20 "$f" --help 2>&1 \
+                | awk '/^(Commands|SUBCOMMANDS|Subcommands):/{on=1;next} on&&/^[^ ]/{on=0} on&&NF{print $1}' \
+                | grep -vx 'help' || true)
+              for s in $subs; do
+                {
+                  echo "#### \`$name $s --help\`"
+                  echo '```'
+                  timeout 20 "$f" "$s" --help 2>&1 | head -200
+                  echo '```'
+                } >> "$out"
+              done
+            fi
+          done
+          cat "$out"
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the REPL's own interactive help
+        # Still black box: the REPL is run and only its own `help` output is read (approved by the
+        # parent session, 2026-11-30). Commands go to stdin; each run has a 20 s timeout.
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/pj"
+          repl=$(find x -type f -name polkajam-repl | head -1)
+          if [ -z "$repl" ]; then echo "no polkajam-repl in the archive" | tee -a help.md; exit 0; fi
+          ask() { printf '%s\n' "$@" | timeout 20 "$repl" --parameters full 2>&1 | head -300; }
+          top=$(ask help)
+          {
+            echo "### \`polkajam-repl\` interactive \`help\`"; echo '```'; echo "$top"; echo '```'
+          } > repl.md
+          # Words that look like command names at the start of an indented help line.
+          cmds=$(printf '%s\n' "$top" | sed -nE 's/^ {0,6}([a-z][a-z0-9_-]+)( {2,}|\t| - |: ).*/\1/p' \
+            | grep -vxE 'help|exit|quit' | sort -u | head -40 || true)
+          for c in $cmds; do
+            { echo "#### \`help $c\`"; echo '```'; ask "help $c"; echo '```'; } >> repl.md
+          done
+          cat repl.md
+          cat repl.md >> help.md
+          cat repl.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polkajam-help
+          path: ${{ runner.temp }}/pj/help.md
