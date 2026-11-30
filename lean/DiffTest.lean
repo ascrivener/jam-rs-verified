@@ -14,6 +14,7 @@ import DiffTest.JamAuthorization
 import DiffTest.JamHash
 import DiffTest.JamBlock
 import DiffTest.JamAccount
+import DiffTest.JamRing
 import DiffTest.JamEd25519
 import DiffTest.JamBlocks
 import DiffTest.JamAssurances
@@ -21,6 +22,8 @@ import DiffTest.JamReports
 import DiffTest.JamStatistics
 import DiffTest.JamAccumulate
 import DiffTest.JamAccSeq
+import DiffTest.JamDisputes
+import DiffTest.JamHistory
 
 /-! Differential test: the executable Lean that Aeneas generated against the compiled Rust.
 
@@ -39,6 +42,7 @@ Each crate's checker is `DiffTest/<Crate>.lean`; a new crate adds one import and
 def checkers : List (List String × (List String → Option Bool)) :=
   [(DiffTest.JamCodec.tags, DiffTest.JamCodec.runCase),
    (DiffTest.JamShuffle.tags, DiffTest.JamShuffle.runCase),
+   (DiffTest.JamDisputes.tags, DiffTest.JamDisputes.runCase),
    (DiffTest.JamPvm.tags, DiffTest.JamPvm.runCase),
    (DiffTest.JamPvmMemory.tags, DiffTest.JamPvmMemory.runCase),
    (DiffTest.JamPvmBlob.tags, DiffTest.JamPvmBlob.runCase),
@@ -51,6 +55,7 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamAuthorization.tags, DiffTest.JamAuthorization.runCase),
    (DiffTest.JamAccount.tags, DiffTest.JamAccount.runCase),
    (DiffTest.JamWork.tags, DiffTest.JamWork.runCase),
+   (DiffTest.JamRing.tags, DiffTest.JamRing.runCase),
    (DiffTest.JamStatistics.tags, DiffTest.JamStatistics.runCase),
    (DiffTest.JamHash.tags, DiffTest.JamHash.runCase),
    (DiffTest.JamEd25519.tags, DiffTest.JamEd25519.runCase),
@@ -59,7 +64,8 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamAccSeq.tags, DiffTest.JamAccSeq.runCase),
    (DiffTest.JamReports.tags, DiffTest.JamReports.runCase),
    (DiffTest.JamAccumulate.tags, DiffTest.JamAccumulate.runCase),
-   (DiffTest.JamBlock.tags, DiffTest.JamBlock.runCase)]
+   (DiffTest.JamBlock.tags, DiffTest.JamBlock.runCase),
+   (DiffTest.JamHistory.tags, DiffTest.JamHistory.runCase)]
 
 /-- Run one case line: `none` if no checker takes its tag or it does not parse. -/
 def runLine (line : String) : Option Bool := do

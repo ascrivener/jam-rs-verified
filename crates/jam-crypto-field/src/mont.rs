@@ -3,7 +3,7 @@
 //! An element $x \in \mathbb{F}_p$ is held as the limbs of $x \cdot R \bmod p$, $R = 2^{64N}$.
 //! Every function takes and returns reduced limbs (value below $p$).
 
-use crate::limbs::{add_mod, eq_n, lt_n, mont_mul, sub_mod};
+use crate::limbs::{self, add_mod, eq_n, lt_n, mont_mul, sub_mod};
 
 /// A modulus and its Montgomery constants.
 pub struct Modulus<const N: usize> {
@@ -219,4 +219,37 @@ pub fn sqrt_ts<const N: usize>(m: &Modulus<N>, ts: &TsParams<N>, n: &[u64; N]) -
     } else {
         None
     }
+}
+
+/// $a^{-1}$ as jam-lean's `Field.invMod` computes it: the extended Euclidean algorithm on
+/// $(p, a)$ with the same fuel ($2 \lfloor \log_2 p \rfloor + 4$ steps, each skipped once the
+/// remainder is 0), returning the Bezout coefficient of $a$ mod $p$; 0 for 0. The remainders are
+/// plain integers (`limbs::divmod_n`); the coefficients are kept mod $p$ as elements, which gives
+/// the same result since the recurrence $s_2 = s_0 - q s_1$ is linear. Requires `m` to satisfy
+/// `ModOk` ($2p \le 2^{64N}$).
+pub fn inv_euclid<const N: usize>(m: &Modulus<N>, a: &[u64; N]) -> [u64; N] {
+    let x = to_int(m, a);
+    if limbs::is_zero_n(&x) {
+        return [0u64; N];
+    }
+    let fuel = 2 * limbs::log2_n(&m.p) + 4;
+    let mut r0 = m.p;
+    let mut r1 = x;
+    let mut s0 = [0u64; N];
+    let mut s1 = m.r1;
+    let mut k = 0;
+    while k < fuel {
+        if !limbs::is_zero_n(&r1) {
+            let (q, r2) = limbs::divmod_n(&r0, &r1);
+            // q <= r0 <= p: reduce once so that it is an element
+            let qr = if limbs::lt_n(&q, &m.p) { q } else { limbs::sub_n(&q, &m.p).0 };
+            let s2 = sub(m, &s0, &mul(m, &from_int(m, &qr), &s1));
+            r0 = r1;
+            r1 = r2;
+            s0 = s1;
+            s1 = s2;
+        }
+        k += 1;
+    }
+    s0
 }
