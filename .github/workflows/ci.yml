@@ -32,9 +32,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trusted crate tests on ARM64
+        # Release build with overflow checks and debug assertions kept on: the corpus test takes
+        # about 30 minutes as a debug build.
         env:
           NATIVE_CORPUS: "2000"
-        run: cargo test --locked -p jam-recomp-native
+          CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+        run: cargo test --locked --release -p jam-recomp-native
 
   extract:
     name: lean/Generated is up to date
