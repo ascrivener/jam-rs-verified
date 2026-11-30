@@ -7,6 +7,8 @@ import Refines.JamHistory
 import Refines.JamPreimages
 import Refines.JamAuthorization
 import Refines.JamStatisticsService
+import Refines.JamStatisticsServiceFits
+import Spec.BlockSize
 import Spec.BlockStats
 import Bridge.JamBlock
 import Bridge.JamBlockError
@@ -173,6 +175,56 @@ theorem vfits_of (P : JAM.Params) (hE : P.epochLen < 2 ^ 32) (ht : P.maxBlockTic
     exact (h1 r hr).lt_u64 hn ht
   · exact (h2 r hr).lt_u64 (by omega) ht
 
+open Bridge.Block in
+/-- π′_S fits `u64` for the block: from the guarantees stage's postconditions (`hgo`), the parameter
+    bound `serviceLim`, the extrinsic encoding fitting a `usize` (`hxfit`, which bounds the preimages)
+    and the Rust accumulation statistics being `u64`. -/
+theorem sfits_of (P : JAM.Params)
+    (hlim : P.coreCount * (P.packageRefGas + P.maxPackageImports + P.maxPackageExports +
+      P.maxPackageXts + P.maxInputSize + P.maxPackageItems) < 2 ^ 64)
+    (b : jam_codec.Block)
+    (hgo : JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
+      ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK P g.report ∧
+        g.report.core < P.coreCount ∧ g.report.digests.length ≤ P.maxPackageItems)
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) (st : List jam_work.AccStat) :
+    ∀ (sv : Nat) r, (JAM.serviceStats (b.extrinsic.guarantees.val.map (workReport ·.report))
+      (b.extrinsic.preimages.val.map preimage) (st.map Bridge.Work.accStatOf))[sv]? = some r → SFits r := by
+  have hg1 : (blockOf b).extrinsic.guarantees.map (·.report) =
+      b.extrinsic.guarantees.val.map (workReport ·.report) := by
+    simp [blockOf, extrinsicOf, guarantee]
+  have hpr : b.extrinsic.preimages.val.map preimage =
+      (blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList) := by
+    simp [blockOf, extrinsicOf, preimageOf, preimage, vblob]
+  have hU : Usize.max < 2 ^ 64 := by
+    have : Usize.max ≤ U64.max := by
+      rcases Usize.bounds_eq with h | h <;> simp [h, U32.max, U64.max, U32.numBits, U64.numBits]
+    have : U64.max = 2 ^ 64 - 1 := by simp [U64.max, U64.numBits]
+    omega
+  refine Refines.JamStatistics.serviceStats_fits P _ _ _ ?_ ?_ ?_ hlim ?_ ?_
+  · rw [← hg1, Spec.BlockSize.orderedUniqByNat_map]; exact hgo.1
+  · intro r hr
+    rw [← hg1] at hr
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hr
+    exact (hgo.2 g hg).2.1
+  · intro r hr
+    rw [← hg1] at hr
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hr
+    exact ⟨(hgo.2 g hg).1, (hgo.2 g hg).2.2⟩
+  · have hs := Spec.BlockSize.preimages_size_le (blockOf b).extrinsic
+    have hsum : (((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)).map
+        (·.2.length)).sum = ((blockOf b).extrinsic.preimages.map (·.blob.size)).sum := by
+      rw [List.map_map]
+      congr 1
+      refine List.map_congr_left fun p _ => ?_
+      simp only [Function.comp_apply]
+      rw [Spec.toList_eq_data, Array.length_toList, ByteArray.size_data]
+    rw [hpr, List.length_map, hsum]
+    omega
+  · intro x hx
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hx
+    simp only [Bridge.Work.accStatOf]
+    refine ⟨?_, ?_, ?_⟩ <;> scalar_tac
+
 open Refines.JamAccumulate Refines.JamAccumulate.Stf Refines.JamAccumulate.StfCap Bridge.Block Bridge.JamCollections in
 /-- **Block import after the guarantees transition.** The Rust `after_guarantees` returns jam-lean's
 `Spec.BlockImport.afterGuarantees params σ B pre` through `Lifts`: on success the bridged σ′ and
@@ -183,7 +235,8 @@ Hypotheses: the parameter refinements (`hHB`, `hHS`, `hK`, `hinv`, `hok`), `h64`
 pre-state invariant, `collect_inputs_spec`'s and the earlier stages' postconditions (`hinp`, `hp1`–`hp5`,
 `hpsi`, `hro`, `hrep`, `hrd`, `hav`), `hslot`, `htk`, the components' capacity hypotheses
 (`hhdr`, `hbelt`, `hfit`, `hprep`, `hg`, `hA`, `hR`, `hfree`, `hres`, `hpc`), and the statistics'
-fit hypotheses (`hSB`, `hC`, `hSv`). -/
+fit hypotheses (`hSB`, `hC`); π′_S's fit is derived from the guarantees stage's postconditions (`hgo`)
+and the extrinsic encoding's size (`hxfit`) by `sfits_of`. -/
 theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
     (kI : jam_hash.Keccak256 K) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (Rm : M → PVM.Memory → Prop) (hinv : InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
@@ -234,10 +287,11 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS 
     (hSB : Spec.BlockStats.StatsBound (Bridge.Work.paramsOf rp) (stateOf s))
     (hC : ∀ r ∈ JAM.coreStats (Bridge.Work.paramsOf rp) (b.extrinsic.guarantees.val.map (workReport ·.report))
         (pre.avail.val.map workReport) (b.extrinsic.assurances.val.map (·.bitfield.val)), CFits r)
-    (hSv : ∀ res, JAM.accumulate (Bridge.Work.paramsOf rp) (Bridge.Acc.accStateOf (accPreR s pre.saf))
-        b.header.slot.val (pre.avail.val.map workReport) = .ok res →
-      ∀ (sv : Nat) r, (JAM.serviceStats (b.extrinsic.guarantees.val.map (workReport ·.report))
-        (b.extrinsic.preimages.val.map preimage) res.stats)[sv]? = some r → SFits r) :
+    (hgo : JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
+      ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK (Bridge.Work.paramsOf rp) g.report ∧
+        g.report.core < (Bridge.Work.paramsOf rp).coreCount ∧
+        g.report.digests.length ≤ (Bridge.Work.paramsOf rp).maxPackageItems)
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
     import.after_guarantees hB hS kI invI memI rp inv (keptOf s) pre b.header
       (alloc.vec.Vec.deref b.extrinsic.preimages) ticket_count inp ⦃ x =>
       Lifts (fun (st : jam_block.state.State × jam_block.ImportTrace) => (stateOf st.1, importTrace st.2)) x.1
@@ -372,7 +426,9 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS 
         rw [hdr, hstats, hdr, List.map_map]; rfl
       rw [hinc, hstw, hdr] at ho3
       rcases o3 with _ | m
-      · exact absurd (hSv _ hacc0) ho3
+      · have hsf := sfits_of _ hP.serviceLim b hgo hxfit (alloc.vec.Vec.deref stats).val
+        rw [hstw] at hsf
+        exact absurd hsf ho3
       obtain ⟨hm, hminv⟩ := ho3
       dsimp only
       simp only [WP.spec_ok]

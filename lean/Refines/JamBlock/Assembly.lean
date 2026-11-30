@@ -134,12 +134,12 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (hCR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       ∀ r ∈ JAM.coreStats (Work.paramsOf rp) ((blockOf b).extrinsic.guarantees.map (·.report)) p.avail
         ((blockOf b).extrinsic.assurances.map (·.bitfield)), CFits r)
-    (hSvR : ∀ p res, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
-      JAM.accumulate (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot
-        p.avail = .ok res →
-      ∀ (sv : Nat) r, (JAM.serviceStats ((blockOf b).extrinsic.guarantees.map (·.report))
-        ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) res.stats)[sv]? = some r →
-        SFits r) :
+    (hgoR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
+      ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK (Work.paramsOf rp) g.report ∧
+        g.report.core < (Work.paramsOf rp).coreCount ∧
+        g.report.digests.length ≤ (Work.paramsOf rp).maxPackageItems)
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
     import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ := by
@@ -244,7 +244,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
   have hres' := hresR _ hTG; rw [hA0] at hres'
   have hpc' := fun res => hpcR _ res hTG; simp only [hA0] at hpc'
   have hC' := hCR _ hTG
-  have hSv' := fun res => hSvR _ res hTG; simp only [hA0] at hSv'
+  have hgo' := hgoR _ hTG
   rw [show ∀ {α β : Type} (a : α) (f : α → Except JAM.BlockError β), (Except.pure a >>= f) = f a
     from fun _ _ => rfl]
   apply WP.spec_mono (StagesPost.after_guarantees_spec hB hS kI invI memI Rm hinv hok hHB hHS hK h64 rp hP inv
@@ -260,13 +260,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (prepCap_of_fits _ _ ⟨hs.ready, hs.accumulated, hs.accounts, hs.alwaysAcc⟩
       (by simpa [alloc.vec.Vec.deref] using hav) h64 (by simpa [alloc.vec.Vec.deref] using hprep')) hg' hA' hR' hfree
     hres' (fun res h => hpc' res h) hSB (by simpa [blockOf, extrinsicOf, List.map_map, Function.comp_def, guarantee, assurance] using hC')
-    (fun res h => by
-      have hxp : ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) =
-          b.extrinsic.preimages.val.map Bridge.preimage := by
-        simp [blockOf, extrinsicOf, preimageOf, Bridge.preimage, vblob]
-      have := hSv' res h
-      rw [hxp] at this
-      simpa [blockOf, extrinsicOf, List.map_map, Function.comp_def, guarantee] using this))
+    hgo' hxfit)
   intro x hx
   exact hx.1
 

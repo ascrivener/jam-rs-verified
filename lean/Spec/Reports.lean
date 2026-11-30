@@ -650,4 +650,56 @@ theorem guarantees_ok_load (params : Params) (crypto : Crypto) (i : ReportsInput
   · rename_i rep hrep
     exact firstPass_ok_load _ _ _ _ _ _ _ _ hrep
 
+theorem checkGuarantee_ok_core (params : Params) (crypto : Crypto) (i : ReportsInput) (g : Guarantee)
+    (ks : List EdKey) (h : checkGuarantee params crypto i g = .ok ks) : g.report.core < params.coreCount := by
+  unfold checkGuarantee at h
+  refine Classical.byContradiction fun hc => ?_
+  simp [hc, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+
+theorem checkReportShape_ok_digests (params : Params) (r : WorkReport)
+    (h : checkReportShape params r = .ok ()) : r.digests.length ≤ params.maxPackageItems := by
+  unfold checkReportShape at h
+  refine Classical.byContradiction fun hc => ?_
+  simp [hc, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+
+theorem guaranteeStep_ok_bounds (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep rep' : OctetSet) (g : Guarantee)
+    (h : guaranteeStep params crypto i δ ρ rep g = .ok rep') :
+    g.report.core < params.coreCount ∧ g.report.digests.length ≤ params.maxPackageItems := by
+  rw [guaranteeStep_eq] at h
+  split at h; · cases h
+  rename_i ks hks
+  split at h; · cases h
+  rename_i u hu
+  exact ⟨checkGuarantee_ok_core _ _ _ _ _ hks, checkReportShape_ok_digests _ _ hu⟩
+
+theorem firstPass_ok_bounds (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (rep rep' : OctetSet) (xs : List Guarantee)
+    (h : firstPass params crypto i δ ρ rep xs = .ok rep') :
+    ∀ g ∈ xs, g.report.core < params.coreCount ∧ g.report.digests.length ≤ params.maxPackageItems := by
+  induction xs generalizing rep with
+  | nil => simp
+  | cons g gs ih =>
+    simp only [firstPass] at h
+    split at h
+    · cases h
+    · rename_i r hr
+      intro g' hg'
+      rcases List.mem_cons.mp hg' with rfl | hg'
+      · exact guaranteeStep_ok_bounds _ _ _ _ _ _ _ _ hr
+      · exact ih r h g' hg'
+
+/-- **An accepted guarantees extrinsic's reports are on valid cores and have at most I digests**:
+    on success, every report's core is below $\mathsf{C}$ and it has at most $\mathsf{I}$ digests. -/
+theorem guarantees_ok_bounds (params : Params) (crypto : Crypto) (i : ReportsInput) (δ : Accounts)
+    (ρ : AvailAssignments) (xs : List Guarantee) (o : ReportsOutput)
+    (h : guarantees params crypto i δ ρ xs = .ok o) :
+    ∀ g ∈ xs, g.report.core < params.coreCount ∧ g.report.digests.length ≤ params.maxPackageItems := by
+  rw [guarantees_eq] at h
+  split at h; · cases h
+  split at h
+  · cases h
+  · rename_i rep hrep
+    exact firstPass_ok_bounds _ _ _ _ _ _ _ _ hrep
+
 end Spec.Reports
