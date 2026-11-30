@@ -4,7 +4,7 @@ import JAM.Statistics
 
 /-! # The statistics crate's types read as jam-lean's
 
-Each record is read field by field, a `u64` as its value; a preimage pair as its service index
+Each record is read field by field, a `u64` as its value; a preimage pair (jam-codec's `Bridge.preimage`) as its service index
 and octets. Nothing is computed. `Fits` says a jam-lean record's fields are all below $2^{64}$:
 the refinement theorems say the Rust returns `None` exactly when jam-lean's result has a record
 that does not fit. -/
@@ -33,8 +33,32 @@ def crec (r : jam_statistics.CoreRecord) : JAM.CoreRecord where
   bundleLen := r.bundle_len.val
   gasUsed := r.gas_used.val
 
-/-- A pair $(s, \mathbf{d})$ of $\mathbf{E}_P$. -/
-def preimage (p : jam_statistics.Preimage) : Nat × List UInt8 := (p.requester.val, bytes p.blob)
+/-- A service record, field by field (jam-lean's pairs and triple from the corresponding fields). -/
+def srec (r : jam_statistics.ServiceRecord) : JAM.ServiceRecord where
+  provided := (r.provided_count.val, r.provided_size.val)
+  refinement := (r.refinement_count.val, r.refinement_gas.val)
+  imports := r.imports.val
+  xtCount := r.xt_count.val
+  xtSize := r.xt_size.val
+  exports := r.exports.val
+  accumulation := (r.acc_count.val, r.acc_transfers.val, r.acc_gas.val)
+
+/-- Every field of a service record is below $2^{64}$. -/
+def SFits (r : JAM.ServiceRecord) : Prop :=
+  r.provided.1 < 2 ^ 64 ∧ r.provided.2 < 2 ^ 64 ∧ r.refinement.1 < 2 ^ 64 ∧
+    r.refinement.2 < 2 ^ 64 ∧ r.imports < 2 ^ 64 ∧ r.xtCount < 2 ^ 64 ∧ r.xtSize < 2 ^ 64 ∧
+    r.exports < 2 ^ 64 ∧ r.accumulation.1 < 2 ^ 64 ∧ r.accumulation.2.1 < 2 ^ 64 ∧
+    r.accumulation.2.2 < 2 ^ 64
+
+theorem srec_injective : Function.Injective srec := by
+  rintro ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11⟩ ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11⟩ h
+  simp only [srec, JAM.ServiceRecord.mk.injEq, Prod.mk.injEq] at h
+  obtain ⟨⟨h1, h2⟩, ⟨h3, h4⟩, h5, h6, h7, h8, ⟨h9, h10, h11⟩⟩ := h
+  simp only [scalar_val_injective h1, scalar_val_injective h2, scalar_val_injective h3,
+    scalar_val_injective h4, scalar_val_injective h5, scalar_val_injective h6,
+    scalar_val_injective h7, scalar_val_injective h8, scalar_val_injective h9,
+    scalar_val_injective h10, scalar_val_injective h11]
+
 
 /-- Every field of a validator record is below $2^{64}$. -/
 def VFits (r : JAM.ValidatorRecord) : Prop :=
@@ -61,11 +85,6 @@ theorem crec_injective : Function.Injective crec := by
     scalar_val_injective h4, scalar_val_injective h5, scalar_val_injective h6,
     scalar_val_injective h7, scalar_val_injective h8]
 
-theorem preimage_injective : Function.Injective preimage := by
-  rintro ⟨a1, a2⟩ ⟨b1, b2⟩ h
-  simp only [preimage, Prod.mk.injEq] at h
-  obtain ⟨h1, h2⟩ := h
-  rw [scalar_val_injective h1, bytes_injective h2]
 
 /-- A bridged record always fits. -/
 theorem vFits_vrec (r : jam_statistics.ValidatorRecord) : VFits (vrec r) := by

@@ -72,6 +72,54 @@ theorem coreStats_eq (params : JAM.Params) (incoming available : List JAM.WorkRe
             r.spec.bundleLength + JAM.Constants.Csegmentsize * ((r.spec.segmentCount * 65 + 63) / 64)).sum,
           popularity := (bitfields.map fun f => if f.getD c false then 1 else 0).sum } := rfl
 
+open JAM in
+theorem nodup_eraseDups' : ∀ (l : List Nat), l.eraseDups.Nodup
+  | [] => List.nodup_nil
+  | a :: as => by
+    rw [List.eraseDups_cons]
+    refine List.nodup_cons.mpr ⟨?_, nodup_eraseDups' _⟩
+    rw [List.mem_eraseDups]; simp
+termination_by l => l.length
+decreasing_by simp_wf; exact Nat.lt_succ_of_le (List.length_filter_le _ _)
+
+open JAM in
+/-- One service's record in jam-lean's `serviceStats`. -/
+def servRec (incoming : List WorkReport) (preimages : List (Nat × List UInt8))
+    (acc : List (Nat × AccStat)) (s : Nat) : ServiceRecord :=
+  let ds := (incoming.flatMap (·.digests)).filter (·.service == s)
+  let ps := preimages.filter (·.1 == s)
+  { provided := (ps.length, (ps.map fun p => p.2.length).sum),
+    refinement := (ds.length, (ds.map (·.gasUsed)).sum),
+    imports := (ds.map (·.importCount)).sum, xtCount := (ds.map (·.extrinsicCount)).sum,
+    xtSize := (ds.map (·.extrinsicSize)).sum, exports := (ds.map (·.exportCount)).sum,
+    accumulation := (acc.lookup s).getD (0, 0, 0) }
+
+open JAM in
+/-- $\pi'_S$ (GP v0.8.1 §13.2) by lookup: a service has a record exactly when it is in
+    $\mathbf{s}^R \cup \mathbf{s}^P \cup \mathcal{K}(\mathbf{S})$, and the record is `servRec`. -/
+theorem serviceStats_getElem? (incoming : List WorkReport) (preimages : List (Nat × List UInt8))
+    (acc : List (Nat × AccStat)) (s : Nat) :
+    (serviceStats incoming preimages acc)[s]? =
+      if s ∈ (incoming.flatMap (·.digests)).map (·.service) ++ preimages.map (·.1) ++ acc.map (·.1)
+      then some (servRec incoming preimages acc s) else none := by
+  unfold serviceStats
+  simp only
+  split
+  · rename_i h
+    apply Std.ExtTreeMap.getElem?_ofList_of_mem (k := s) Std.ReflCmp.compare_self
+    · rw [List.pairwise_map]
+      refine (nodup_eraseDups' _).imp ?_
+      intro a b hab hc
+      exact hab (Std.LawfulEqCmp.eq_of_compare hc)
+    · exact List.mem_map.mpr ⟨s, List.mem_eraseDups.mpr h, rfl⟩
+  · rename_i h
+    apply Std.ExtTreeMap.getElem?_ofList_of_contains_eq_false
+    rw [List.map_map]
+    simp only [Function.comp_def, List.map_id', List.contains_eq_any_beq, List.any_eq_false, beq_iff_eq]
+    intro x hx hxs
+    subst hxs
+    exact h (List.mem_eraseDups.mp hx)
+
 /-- $\mathsf{W}_G$, the segment size. -/
 theorem segmentsize_eq : JAM.Constants.Csegmentsize = 4104 := rfl
 

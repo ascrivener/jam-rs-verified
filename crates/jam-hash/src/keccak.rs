@@ -109,7 +109,7 @@ fn round(a: &mut [u64; 25], r: u64) {
 }
 
 /// Keccak-f[1600]: the 24 rounds; jam-lean `permuteLanes`.
-fn permute(a: &mut [u64; 25]) {
+pub(crate) fn permute(a: &mut [u64; 25]) {
     let mut i: usize = 0;
     while i < 24 {
         round(a, RC[i]);

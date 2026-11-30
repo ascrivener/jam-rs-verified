@@ -11,6 +11,7 @@ import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.Fits
 import Bridge.JamAccOut
 import Refines.JamAccumulate.SeqOK
+import Spec.JamAccumulate.Deposit
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.AccPar
 import Refines.JamAccumulate.Seq
@@ -37,6 +38,7 @@ import Bridge.Sha512
 import Refines.JamBandersnatch
 import Refines.JamAuthorization
 import Refines.JamStatistics
+import Refines.JamStatisticsService
 import Refines.JamStatisticsFits
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
@@ -46,3 +48,4 @@ import Spec.JamAccumulate.DispatchGas
 import Bridge.JamAccSize
 import Refines.JamAccumulate.Handler
 import Refines.JamAccumulate.HandlerSim
+import Refines.JamBlock

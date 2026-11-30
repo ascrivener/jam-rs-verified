@@ -1,6 +1,7 @@
 import Spec.JamAccumulate.AccPar
 import Spec.JamAccumulate.Fits
 import Spec.JamAccumulate.PsiA
+import Spec.JamAccumulate.Deposit
 import Aeneas
 
 /-! # The outer accumulation's hypotheses on jam-lean's run
@@ -31,9 +32,11 @@ def OneOKJ (T : List DeferredTransfer) (Rr : List WorkReport) (s : Nat) : Prop :
 
 /-- Every account of `E` has room for the storage-footprint arithmetic: `entries.size` plus any
     round's per-gas term (at most $(2^{64}-1)/2193$) stays below $2^{64}-1$. A state bound, independent
-    of the round's gas. **Discharge:** the deposit-threshold route (`AcctCap` row: the threshold invariant
-    with `BalanceBound` bounds every account's entries, and accumulation preserves it); undischarged
-    until that lands. -/
+    of the round's gas. **Discharge** (the `AcctCap` row): `entriesFit_allRounds` gives it at every
+    round's state from `DepositOK` of the first state (threshold and gratis, kept by the whole run:
+    `Spec.Acc.allRounds_dep`), `SeqFits` (`BalanceBound` at every round) and `FootprintInv` at every
+    round's state, the trusted row: it can fail only by a `forget` after a storage/request key
+    collision (`Spec.Acc.requestErase_footprint`). -/
 def EntriesFit (E : PartialState) : Prop :=
   ∀ k a, E.accounts.get? k = some a → a.entries.size + (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1
 
@@ -86,5 +89,16 @@ def SeqOK (params : Params) (entropy : List UInt8) (slot : Nat) :
             SeqOK params entropy slot fuel (g + ((tStar.map (·.gas)).sum : Nat) - ((uStar.map (·.2)).sum : Nat))
               (tQ ++ tStar) (r.drop i) eStar ∅
           | .error _ => True))
+
+/-- **`EntriesFit` at every round's state** of jam-lean's `accSeq` run (the `AcctCap` row's discharge
+    chain): from `DepositOK` of the first state, `FootprintInv` at every round's state (trusted: only a
+    `forget` after a storage/request key collision breaks it) and `SeqFits`. -/
+theorem entriesFit_allRounds (params : Params) (entropy : List UInt8) (slot fuel : Nat) (g : Int)
+    (t : List DeferredTransfer) (r : List WorkReport) (e : PartialState) (f : Std.ExtTreeMap Nat Nat)
+    (hd : DepositOK e.accounts)
+    (hfp : AllRounds params entropy slot (fun e => FootprintInv e.accounts) fuel g t r e f)
+    (hfits : SeqFits params entropy slot fuel g t r e f) :
+    AllRounds params entropy slot EntriesFit fuel g t r e f :=
+  allRounds_acctCap params entropy slot fuel g t r e f hd hfp hfits
 
 end Refines.JamAccumulate.Seq

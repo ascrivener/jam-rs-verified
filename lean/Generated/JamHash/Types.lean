@@ -27,7 +27,7 @@ namespace jam_hash
 def blake2b.Blake2b := Unit
 
 /-- Trait declaration: [jam_hash::Blake2b256]
-    Source: 'crates/jam-hash/src/lib.rs', lines 27:0-30:1
+    Source: 'crates/jam-hash/src/lib.rs', lines 31:0-34:1
     Visibility: public -/
 structure Blake2b256 (Self : Type _) where
   hash256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
@@ -39,9 +39,21 @@ structure Blake2b256 (Self : Type _) where
 def keccak.Keccak := Unit
 
 /-- Trait declaration: [jam_hash::Keccak256]
-    Source: 'crates/jam-hash/src/lib.rs', lines 35:0-38:1
+    Source: 'crates/jam-hash/src/lib.rs', lines 39:0-42:1
     Visibility: public -/
 structure Keccak256 (Self : Type _) where
   keccak256 : Slice Std.U8 → Result (Array Std.U8 32#usize)
+
+/-- Trait declaration: [jam_hash::Shake128]
+    Source: 'crates/jam-hash/src/lib.rs', lines 48:0-51:1
+    Visibility: public -/
+structure Shake128 (Self : Type _) where
+  shake128 : Slice Std.U8 → Std.Usize → Result (alloc.vec.Vec Std.U8)
+
+/-- [jam_hash::shake::Shake]
+    Source: 'crates/jam-hash/src/shake.rs', lines 93:0-93:17
+    Visibility: public -/
+@[reducible]
+def shake.Shake := Unit
 
 end jam_hash
