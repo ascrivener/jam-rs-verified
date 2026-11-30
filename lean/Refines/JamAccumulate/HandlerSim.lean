@@ -184,4 +184,80 @@ theorem acc_handler_refines {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : Has
     | none => intro he; dsimp only at he; omega
     | some a => intro he; dsimp only at he; have := hent k a hprev; omega
 
+theorem regsOf_surj (ω : PVM.Regs) : ∃ r : Std.Array U64 13#usize, regsOf r = ω := by
+  refine ⟨Std.Array.make 13#usize (ω.toList.map (fun v => (⟨v.toBitVec⟩ : U64))) (by simp), ?_⟩
+  apply Vector.ext
+  intro i hi
+  simp [regsOf, Vector.getElem_mk, Std.Array.make]
+  show UInt64.ofNat (ω[i]).toBitVec.toNat = ω[i]
+  apply UInt64.toNat_inj.mp
+  rw [UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (UInt64.toNat_lt _)
+
+/-- `HInv` is downward-closed in the gas. -/
+theorem HInv_mono {Hs : Type} {env : JAM.AccEnv} {h : handler.AccHandler Hs} {g g' : Nat}
+    (hi : HInv env h g) (hg : g' ≤ g) : HInv env h g' := by
+  obtain ⟨a, b, c, d, e, f, hl, hent⟩ := hi
+  refine ⟨a, b, c, d, e, f, by omega, fun k x hk => ?_⟩
+  have := hent k x hk
+  have : g' / 2193 ≤ g / 2193 := Nat.div_le_div_right hg
+  omega
+
+/-- **The handler steps as jam-lean's `accHostFn env`** under `HInv env`: the body of #147's (and
+    `Spec.Pvm.StepSim`'s, gas-indexed) step simulation for `accHandlerFn env`, `accHostFn env` and
+    `π h := ctxOf h.ctx`. -/
+theorem acc_handler_step {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
+    ∀ n gas ω μ (h : handler.AccHandler Hs), HInv env h gas.toNat →
+      (accHandlerFn env n gas ω μ h).status = (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).status ∧
+      (accHandlerFn env n gas ω μ h).gas = (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).gas ∧
+      (accHandlerFn env n gas ω μ h).regs = (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).regs ∧
+      (accHandlerFn env n gas ω μ h).mem = (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).mem ∧
+      ctxOf (accHandlerFn env n gas ω μ h).ctx.ctx = (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).ctx ∧
+      ∀ g' ≤ (accHandlerFn env n gas ω μ h).gas.toNat, HInv env (accHandlerFn env n gas ω μ h).ctx g' := by
+  intro n gas ω μ h hI
+  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
+  have hgas : (accHandlerFn (Hs := Hs) env n gas ω μ h).gas.toNat ≤ gas.toNat :=
+    accHandlerFn_gasNonIncreasing env n gas ω μ h
+  by_cases hn : n < 2 ^ 64
+  · -- run the Rust handler on jam-lean's own memory to obtain the next state
+    obtain ⟨regs, hregs⟩ := regsOf_surj ω
+    let N : U64 := ⟨BitVec.ofNat 64 n⟩
+    let G : U64 := ⟨gas.toBitVec⟩
+    have hN : N.val = n := by show (BitVec.ofNat 64 n).toNat = n; simp; omega
+    have hG : G.val = gas.toNat := rfl
+    have hGo : UInt64.ofNat G.val = gas := by rw [hG]; simp
+    have hI' : HInv env h G.val := by rw [hG]; exact hI
+    have hd := dpre_of_hinv env h G.val hI' h64
+    obtain ⟨⟨p, c', regs', m'⟩, ⟨d1, d2, d3, d4, d5⟩, hc'⟩ := WP.spec_exists
+      (dispatch_spec hs hH ghostMem (· = ·) ghostMem_ok h.env h.ctx hd N G regs μ μ rfl h64)
+    obtain ⟨r, r1, r2, r3, r4, r5, r6⟩ := WP.spec_exists
+      (acc_handler_refines hs hH ghostMem (· = ·) ghostMem_ok env h64 h N G regs μ μ hI' rfl)
+    simp only [hN, hGo, hregs] at r2 r3
+    have henv := hI.1
+    have hf : JAM.accHostFn env n gas ω μ (ctxOf h.ctx) =
+        ⟨(JAM.AccHost.dispatch (envOf h.env) n gas.toNat ω μ (ctxOf h.ctx)).status,
+         UInt64.ofNat (JAM.AccHost.dispatch (envOf h.env) n gas.toNat ω μ (ctxOf h.ctx)).gas,
+         (JAM.AccHost.dispatch (envOf h.env) n gas.toNat ω μ (ctxOf h.ctx)).regs,
+         (JAM.AccHost.dispatch (envOf h.env) n gas.toNat ω μ (ctxOf h.ctx)).mem,
+         (JAM.AccHost.dispatch (envOf h.env) n gas.toNat ω μ (ctxOf h.ctx)).ctx⟩ := by
+      rw [Spec.Acc.accHostFn_eq, ← henv]
+    rw [hN, hG, hregs] at d3
+    have hctx := accHandlerFn_ctx env n gas ω μ h { h with ctx := c' } rfl (by rw [hf]; exact d3) hc'
+    refine ⟨by rw [hctx, hf]; exact d3, ?_⟩
+    intro g' hg'
+    rw [← r3]
+    exact r6 g' (by rw [r2]; exact hg')
+  · -- an id beyond `u64`: unknown, the context is kept
+    have hnot : n ∉ [0, 1, 2, 3, 4, 5, 6, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false]; omega
+    have hcx : (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).ctx = ctxOf h.ctx := by
+      rw [Spec.Acc.accHostFn_eq, Spec.Acc.dispatch_other _ _ _ _ _ _ hnot]
+      split <;> rfl
+    have hctx := accHandlerFn_ctx env n gas ω μ h h rfl (by rw [hcx]) hI.2.2.1
+    refine ⟨by rw [hctx, hcx], ?_⟩
+    intro g' hg'
+    rw [hctx]
+    exact HInv_mono hI (Nat.le_trans hg' hgas)
+
 end Refines.JamAccumulate
