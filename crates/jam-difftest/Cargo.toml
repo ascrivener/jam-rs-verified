@@ -23,6 +23,7 @@ jam-safrole = { path = "../jam-safrole" }
 jam-disputes = { path = "../jam-disputes" }
 jam-shuffle = { path = "../jam-shuffle" }
 jam-statistics = { path = "../jam-statistics" }
+jam-preimages = { path = "../jam-preimages" }
 jam-pvm = { path = "../jam-pvm" }
 jam-ring = { path = "../jam-ring" }
 jam-reports = { path = "../jam-reports" }

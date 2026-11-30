@@ -180,6 +180,7 @@ dependencies = [
  "jam-ed25519",
  "jam-hash",
  "jam-history",
+ "jam-preimages",
  "jam-pvm",
  "jam-reports",
  "jam-ring",
@@ -221,6 +222,17 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-hash",
+]
+
+[[package]]
+name = "jam-preimages"
+version = "0.0.0"
+dependencies = [
+ "blake2",
+ "jam-account",
+ "jam-codec",
+ "jam-collections",
+ "jam-shuffle",
 ]
 
 [[package]]
