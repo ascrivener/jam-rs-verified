@@ -7,6 +7,10 @@ jam-lean's branch `claude/rust-pilot` (`rust-pilot/REPORT.md`, `rust-pilot/jam-c
 ## Layout (planned)
 - `crates/`: Cargo workspace mirroring jam-lean's modules (`jam-codec`, `jam-trie`, …), plus a
   `jam-vectors` test crate over the davxy test vectors pinned as in jam-lean.
+  A crate that Aeneas can't translate and that is proved at binary level instead (the runtime's
+  trusted `jam-recomp-native`) opts out of extraction with `[package.metadata.jam] extract = false`
+  plus `proved_in = [<files>]`. `scripts/crate-order.py` fails if `proved_in` is missing or names a
+  file that doesn't exist.
 - `lean/`: Lean project on Aeneas's toolchain. It requires jam-lean at a pinned commit and Aeneas
   at a pinned nightly.
   - `Generated/<Crate>/`: Aeneas output. Committed, never hand-edited. `scripts/extract.sh`
