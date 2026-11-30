@@ -560,12 +560,15 @@ theorem serialize_state_spec {T : Type} (ish : jam_shuffle.Hasher T) (hH : HashR
   step with put_accounts_spec ish hH d16 s.accounts i16 hs.accounts (by omega) as ⟨d, hdi, hde, _⟩
   refine ⟨hdi, ?_⟩
   rw [hde, serialize_eq, serializeList_eq, ofList_insAll, insAll_append]
-  congr 1
+  have hacc : (stateOf s).accounts = accountsOf s.accounts := rfl
+  rw [hacc]
+  refine congrArg (fun m => insAll m _) ?_
   rw [e16, e15, e14, e13, e12, e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0]
   rw [hc1, hc2, hc3, hc4, hc5, hc6, hc7, hc8, hc9, hc10, hc11, hc12, hc13, hc14, hc15, hc16,
     hk1, hk2, hk3, hk4, hk5, hk6, hk7, hk8, hk9, hk10, hk11, hk12, hk13, hk14, hk15, hk16]
-  simp only [bytes_new, List.nil_append, ← c1_eq, ← c2_eq, ← c3_eq, ← c4_eq, ← c5_eq, ← c6_eq s e hev,
-    ← c7_eq, ← c8_eq, ← c9_eq, ← c10_eq, ← c12_eq, ← c13_eq, ← c14_eq, ← c15_eq, ← c16_eq, htv]
-  rfl
+  simp only [bytes_new, List.nil_append, insAll_cons, insAll_nil]
+  have htau : (stateOf s).tau = t.val := by rw [htv]; rfl
+  rw [c1_eq, c2_eq, c3_eq, c4_eq, c5_eq, c6_eq s e hev, c7_eq, c8_eq, c9_eq, c10_eq, htau, c12_eq, c13_eq,
+    c14_eq, c15_eq, c16_eq]
 
 end Refines.JamBlock.StateRoot
