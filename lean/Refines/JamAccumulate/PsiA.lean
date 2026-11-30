@@ -14,7 +14,8 @@ open Aeneas Aeneas.Std Result
 
 namespace Refines.JamAccumulate.PsiA
 
-open jam_accumulate Bridge Bridge.Account Bridge.JamCollections Bridge.Acc Bridge.Work
+open jam_accumulate Bridge Bridge.Account Bridge.JamCollections Bridge.Acc Bridge.Work Bridge.Pvm Refines.JamPvm
+  Refines.JamAccumulate
   Refines.JamCollections
 
 /-! ## Crediting the incoming transfers -/
@@ -333,5 +334,185 @@ theorem init_implications_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : Ha
     simp [accountsOf, partialStateOf, JAM.Constants.Cminpublicindex]
   simp only [implicationsOf, hnext]
   simp [sortedSet, alloc.vec.Vec.new]
+
+/-! ## The run -/
+
+theorem unchanged_spec (st : ctx.PartialState) (m : jam_collections.SortedSet U32) (hst : StateInv st)
+    (hm : SetInv u32Nat m) :
+    psi_a.unchanged st m ⦃ r =>
+      accOutOf r = ⟨partialStateOf st, sortedSet u32Nat m, [], none, 0, ∅⟩ ∧ AccOutInv r ⦄ := by
+  unfold psi_a.unchanged
+  simp only [WP.spec_ok]
+  refine ⟨?_, hst, hm, by simp [SetInv, Spec.Collections.Asc, alloc.vec.Vec.new]⟩
+  simp [accOutOf, sortedSet, alloc.vec.Vec.new]
+
+theorem out_of_spec (x : ctx.Implications) (y : Option (Std.Array U8 32#usize)) (u : U64)
+    (hx : ImplInv x) :
+    psi_a.out_of x y u ⦃ r =>
+      accOutOf r = ⟨(implicationsOf x).state, (implicationsOf x).modified, (implicationsOf x).xfers,
+        y.map octets32, u.val, (implicationsOf x).provisions⟩ ∧ AccOutInv r ⦄ := by
+  unfold psi_a.out_of
+  simp only [WP.spec_ok]
+  exact ⟨rfl, hx.1, hx.2.2, hx.2.1⟩
+
+/-- The jam-lean environment of Ψ_A's run on code `c`. -/
+abbrev envAt (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)
+    (inputs : alloc.vec.Vec jam_work.AccumulateInput) (c : alloc.vec.Vec U8) : JAM.AccEnv :=
+  { params := paramsOf params, slot := slot.val, entropy := octets32 entropy,
+    inputs := inputs.val.map inputOf, code := vblob c }
+
+theorem psi_a_run_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max)
+    (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (st : ctx.PartialState)
+    (slot s : U32) (g : U64) (inputs : alloc.vec.Vec jam_work.AccumulateInput)
+    (m : jam_collections.SortedSet U32)
+    (hst : StateInv st) (hm : SetInv u32Nat m)
+    (hself : ((accountsOf st.accounts).get? s.val).isSome = true)
+    (hbal : Spec.Acc.BalanceBound (accountsOf st.accounts))
+    (henv : (JAM.Codec.varSeq JAM.AccumulateInput.encode (inputs.val.map inputOf)).length ≤ Usize.max)
+    (hcap : ∀ k a, (accountsOf st.accounts).get? k = some a →
+      a.entries.size + g.val / 2193 < 2 ^ 64 - 1) :
+    psi_a.psi_a_run invI memI inst inv params entropy st slot s g inputs m ⦃ r =>
+      accOutOf r.1 = JAM.psiARun (paramsOf params) (octets32 entropy) (partialStateOf st) slot.val s.val
+        g.val (inputs.val.map inputOf) (sortedSet u32Nat m) ∧ AccOutInv r.1 ⦄ := by
+  unfold psi_a.psi_a_run
+  rw [Spec.Acc.psiARun_eq]
+  step with code_in_spec st.accounts s hst.1 as ⟨code, hcode⟩
+  have hc : ((partialStateOf st).accounts.get? s.val).bind (·.code) = code.map vblob := hcode.symm
+  rw [hc]
+  cases code with
+  | none =>
+    simp only [Option.map_none]
+    step with unchanged_spec st m hst hm as ⟨ao, hao, haoi⟩
+    exact ⟨hao, haoi⟩
+  | some c =>
+    simp only [Option.map_some]
+    have hsize : (vblob c).size = c.val.length := by simp [vblob, bytes]
+    split
+    · rename_i hgt
+      have hgt' : (vblob c).size > JAM.Constants.Cmaxservicecodesize := by
+        rw [hsize]; simp [psi_a.MAX_SERVICE_CODE] at hgt; simp [JAM.Constants.Cmaxservicecodesize]; scalar_tac
+      simp only [hgt', ↓reduceIte]
+      step with unchanged_spec st m hst hm as ⟨ao, hao, haoi⟩
+      exact ⟨hao, haoi⟩
+    · rename_i hle
+      have hle' : ¬ (vblob c).size > JAM.Constants.Cmaxservicecodesize := by
+        rw [hsize]; simp [psi_a.MAX_SERVICE_CODE] at hle; simp [JAM.Constants.Cmaxservicecodesize]; scalar_tac
+      simp only [hle', ↓reduceIte]
+      step with psi_a_args_spec slot s (alloc.vec.Vec.len inputs) as ⟨args, hargs, hargsl⟩
+      step with init_implications_spec inst hH st s slot entropy m hst hm as ⟨x, hx, hxinv⟩
+      have hcl : ctx.Implications.Insts.CoreCloneClone.clone x = ok x := cloneId_implications x
+      rw [hcl]; simp only [bind_ok]
+      step with copy_bytes_spec (alloc.vec.Vec.deref c) as ⟨b, hb⟩
+      simp only [psi_a.clone_params, bind_ok]
+      -- The jam-lean side, in terms of the Rust values.
+      have hmin : min g.val (2 ^ 64 - 1) = g.val := by scalar_tac
+      have hlen : (inputs.val.map inputOf).length = (alloc.vec.Vec.len inputs).val := by simp
+      rw [hmin, hlen, ← hx]
+      have hbA : byteArray (alloc.vec.Vec.deref b) = vblob c := by
+        simp [byteArray, vblob, bytes, alloc.vec.Vec.deref, hb]
+      have haA : byteArray (alloc.vec.Vec.deref args) = ⟨(JAM.Codec.nat slot.val ++ JAM.Codec.nat s.val ++
+          JAM.Codec.nat (alloc.vec.Vec.len inputs).val).toArray⟩ := by
+        rw [← hargs]; simp [byteArray, bytes, alloc.vec.Vec.deref]
+      -- The handler's initial state and its invariant.
+      let h0 : handler.AccHandler T :=
+        { env := { params := params, slot := slot, entropy := entropy, inputs := inputs, code := c },
+          ctx := { x := x, y := x }, hasher := () }
+      have henv0 : envOf h0.env = envAt params entropy slot inputs c := rfl
+      have hctx0 : ctxOf h0.ctx = (implicationsOf x, implicationsOf x) := rfl
+      have hI0 : InvBelow (HInv (envAt params entropy slot inputs c)) h0 g.val := by
+        intro g' hg'
+        have hxs : (implicationsOf x).state = partialStateOf st := by rw [hx]; rfl
+        have hxx : (implicationsOf x).xfers = [] := by rw [hx]; rfl
+        have hxp : (implicationsOf x).provisions = ∅ := by rw [hx]; rfl
+        refine ⟨henv0, henv, ⟨hxinv, hxinv⟩, ?_, ?_, ?_, ?_, ?_⟩
+        · show ((implicationsOf x).state.accounts.get? x.id.val).isSome = true
+          have hid : x.id.val = s.val := by
+            have := congrArg JAM.Implications.id hx
+            rw [Spec.Acc.initImplications_eq] at this; simpa [implicationsOf] using this
+          rw [hxs, hid]; exact hself
+        · show Spec.Acc.BalanceBound (implicationsOf x).state.accounts
+          rw [hxs]; exact hbal
+        · show Spec.Acc.BalanceBound (implicationsOf x).state.accounts
+          rw [hxs]; exact hbal
+        · show 575 * (implicationsOf x).xfers.length + 3980 * (implicationsOf x).provisions.size + g' ≤ 2 ^ 64 - 1
+          rw [hxx, hxp]; simp; scalar_tac
+        · intro k a hk
+          show a.entries.size + g' / 2193 < 2 ^ 64 - 1
+          rw [show (ctxOf h0.ctx).1.state = partialStateOf st from hxs] at hk
+          have := hcap k a hk
+          have : g' / 2193 ≤ g.val / 2193 := Nat.div_le_div_right hg'
+          omega
+      have hinvk := hinv (handler.AccHandler.Insts.Jam_pvmPsi_hHost inst memI)
+        (accHandlerFn (envAt params entropy slot inputs c)) (HInv (envAt params entropy slot inputs c))
+        (accHandlerFn_gasNonIncreasing _) (acc_handler_refines inst hH memI R hok _ h64)
+        inv (alloc.vec.Vec.deref b) (alloc.vec.Vec.deref args) 5#usize g h0 hI0
+      step with hinvk as ⟨res, inv1, h, hr1, hr2, hr3, hr4⟩
+      obtain ⟨u, o⟩ := res
+      simp only [psiMOf, hbA, haA] at hr1 hr2 hr3
+      -- Ψ_M over the Rust handler is Ψ_M over jam-lean's accHostFn, through ctxOf.
+      have hsim := Spec.Pvm.psiM_sim (accHandlerFn (envAt params entropy slot inputs c))
+        (JAM.accHostFn (envAt params entropy slot inputs c)) (fun h => ctxOf h.ctx)
+        (HInv (envAt params entropy slot inputs c))
+        (fun n gas ω μ h hI => acc_handler_step inst hH _ h64 n gas ω μ h hI)
+        (vblob c) 5 (UInt64.ofNat g.val) ⟨(JAM.Codec.nat slot.val ++ JAM.Codec.nat s.val ++
+          JAM.Codec.nat (alloc.vec.Vec.len inputs).val).toArray⟩ h0
+        (by rw [UInt64.toNat_ofNat']; rw [Nat.mod_eq_of_lt (by scalar_tac)]; exact hI0)
+      obtain ⟨e1, e2, e3, e4⟩ := hsim
+      simp only [hctx0] at e1 e2 e3
+      have h5 : ((5#usize : Usize).val) = 5 := rfl
+      simp only [h5] at hr1 hr2 hr3 hr4
+      rw [hr3] at hr4
+      rw [e1] at hr1
+      rw [e2] at hr2
+      set JR := PVM.psiM (vblob c) 5 (UInt64.ofNat g.val) ⟨(JAM.Codec.nat slot.val ++ JAM.Codec.nat s.val ++
+          JAM.Codec.nat (alloc.vec.Vec.len inputs).val).toArray⟩ (JAM.accHostFn (envAt params entropy slot inputs c))
+          (implicationsOf x, implicationsOf x) with hJR
+      have hctxF : ctxOf h.ctx = JR.2.2 := by rw [hr3]; exact e3
+      have hIF : CtxInv h.ctx := by rw [hr3]; exact (hr4 0 (Nat.zero_le _)).2.2.1
+      clear e1 e2 e3 e4 hr3 hr4 hI0 hinvk
+      have hx' : implicationsOf h.ctx.x = JR.2.2.1 := congrArg Prod.fst hctxF
+      have hy' : implicationsOf h.ctx.y = JR.2.2.2 := congrArg Prod.snd hctxF
+      clear_value JR
+      cases o with
+      | Panic =>
+        have ho : JR.2.1 = .panic := by rw [← hr2]; rfl
+        simp only [ho]
+        step with out_of_spec h.ctx.y h.ctx.y.yield_ u hIF.2 as ⟨ao, hao, haoi⟩
+        refine ⟨?_, haoi⟩
+        rw [hao, ← hy', hr1]; rfl
+      | Oog =>
+        have ho : JR.2.1 = .oog := by rw [← hr2]; rfl
+        simp only [ho]
+        step with out_of_spec h.ctx.y h.ctx.y.yield_ u hIF.2 as ⟨ao, hao, haoi⟩
+        refine ⟨?_, haoi⟩
+        rw [hao, ← hy', hr1]; rfl
+      | Ok out =>
+        have ho : JR.2.1 = .ok (byteArray (alloc.vec.Vec.deref out)) := by rw [← hr2]; rfl
+        simp only [ho]
+        have hsz : (byteArray (alloc.vec.Vec.deref out)).size = out.val.length := by
+          simp [byteArray, alloc.vec.Vec.deref]
+        split
+        · rename_i h32
+          have h32v : out.val.length = 32 := by rw [← hsz]; exact h32
+          have hl : alloc.vec.Vec.len out = 32#usize := by
+            apply UScalar.eq_of_val_eq; simp [h32v]
+          simp only [Aeneas.Std.uncurry, hl, ↓reduceIte]
+          step with hash_of_spec (alloc.vec.Vec.deref out) (by simpa [alloc.vec.Vec.deref] using h32v)
+            as ⟨a, ha⟩
+          step with out_of_spec h.ctx.x (some a) u hIF.1 as ⟨ao, hao, haoi⟩
+          refine ⟨?_, haoi⟩
+          rw [hao, ← hx', hr1, Option.map_some, ha]
+          simp [byteArray, sbytes]
+        · rename_i h32
+          have h32v : out.val.length ≠ 32 := by rw [← hsz]; exact h32
+          have hl : ¬ alloc.vec.Vec.len out = 32#usize := by
+            intro e; apply h32v; have := congrArg UScalar.val e; simpa using this
+          simp only [Aeneas.Std.uncurry, hl, ↓reduceIte]
+          step with out_of_spec h.ctx.x h.ctx.x.yield_ u hIF.1 as ⟨ao, hao, haoi⟩
+          refine ⟨?_, haoi⟩
+          rw [hao, ← hx', hr1]; rfl
 
 end Refines.JamAccumulate.PsiA
