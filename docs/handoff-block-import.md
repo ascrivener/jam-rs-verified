@@ -84,3 +84,12 @@ It must include:
 - Q2: S6a = BalanceBound σ.accounts. Its preservation lands after #162.
 - Q3: use assurances_rhoInv (claude/stf-audit-fixes, Refines/JamAssurances/Inv.lean:160) directly.
 - TODO in the stages PR: delete the duplicate Bridge/JamBlock.lean ReportSorted (identical to Bridge/JamCodec.lean:312) and use Bridge.ReportSorted.
+
+## Parent's review of the assembly statement (14:13): shape APPROVED; proof work on §1, §3–§6 may start
+- R1: the closed theorem is at `JAM.importBlock` with `JAM.cryptoFor srs (ringDomainOf params)` (Adam's option C: 512 for tiny/fuzz, 2048 for full). The domain comes from params; say so in the docstring; tie hsrs to that domain.
+- R2: add paramsOK_fuzz.
+- R3: a chaining corollary with the core child's stateInv_preserved. List any extra hypotheses; add none silently. Core child says stateInv_preserved needs (A′) AllRounds FootprintInv (the trusted row) and BlockRoom; AccGasBound probably not.
+- R4: a difftest/vector check running check_state_inv plus the BlockAccOK quantities (g < 2^32, BlockRoom) on the v0.8.1 trace vectors' blocks that reach accumulation. Report how many pass.
+- R5: the Claims section lists what is not proved: the schemes' soundness, the shipped SRS, FootprintInv/AcctCap, per-block BlockAccOK, and the τ-indexed checker.
+- Q1: do (c) wherever block limits or StateInv bound the count; send the parent the EXACT residue (each conjunct and why it is unbounded). Do NOT add PhysCap. Adam's option B covers the preimage count only.
+- Names: `StateInv.balance` (S6a), `StateInvR.rho : StateInvR s → Bridge.RhoInv s.avail`, then assurances_rhoInv.
