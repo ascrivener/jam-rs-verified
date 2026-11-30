@@ -1375,4 +1375,18 @@ def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
   let out := Array.repeat 64#usize 0#u8
   sha512.sha512_loop2 h1 out 0#usize
 
+/-- [jam_hash::sha512::{impl jam_hash::Sha512 for jam_hash::sha512::Sha512Impl}::sha512]:
+    Source: 'crates/jam-hash/src/sha512.rs', lines 205:4-207:5
+    Visibility: public -/
+def sha512.Sha512Impl.Insts.Jam_hashSha512.sha512
+  (m : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
+  sha512.sha512 m
+
+/-- Trait implementation: [jam_hash::sha512::{impl jam_hash::Sha512 for jam_hash::sha512::Sha512Impl}]
+    Source: 'crates/jam-hash/src/sha512.rs', lines 204:0-208:1 -/
+@[reducible]
+def sha512.Sha512Impl.Insts.Jam_hashSha512 : Sha512 sha512.Sha512Impl := {
+  sha512 := sha512.Sha512Impl.Insts.Jam_hashSha512.sha512
+}
+
 end jam_hash

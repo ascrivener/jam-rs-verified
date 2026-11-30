@@ -4,12 +4,12 @@
 //! * [`Blake2b256`]: $\mathcal{H}$, Blake2b-256 (RFC 7693); implemented by [`Blake2b`], proved.
 //! * [`Keccak256`]: $\mathcal{H}_K$, Keccak-256 (FIPS 202 permutation, Keccak padding); implemented by
 //!   [`Keccak`], proved.
-//! * [`sha512::sha512`]: SHA-512 (FIPS 180-4), proved; it satisfies `Bridge.Sha512Refines`, the
-//!   hypothesis on `jam-crypto-field`'s `Sha512` trait, which moves here in a later change.
+//! * [`Sha512`]: SHA-512 (FIPS 180-4), used by Ed25519 and the Bandersnatch VRFs; implemented by
+//!   [`Sha512Impl`], proved. `jam-crypto-field` re-exports this trait.
 //!
 //! Each implementation is proved equal to its jam-lean definition in `lean/Refines/JamHash/`; the
 //! proof is the witness that discharges the trait's refinement hypothesis (`Bridge.HashRefines`,
-//! `Bridge.KeccakRefines`).
+//! `Bridge.KeccakRefines`, `Bridge.Sha512Refines`).
 //!
 //! Style (`docs/binary-friendly.md`): no `unsafe`, no SIMD, plain `while` loops, explicit `u64`
 //! wrapping arithmetic.
@@ -20,6 +20,7 @@ pub mod sha512;
 
 pub use blake2b::Blake2b;
 pub use keccak::Keccak;
+pub use sha512::Sha512Impl;
 
 /// $\mathcal{H}$: Blake2b-256, taken as a parameter. The theorems of the crates that take it hold
 /// for any implementation whose output equals jam-lean's `JAM.Blake2b.hash256`
@@ -37,3 +38,11 @@ pub trait Keccak256 {
     fn keccak256(m: &[u8]) -> [u8; 32];
 }
 
+
+/// SHA-512 (FIPS 180-4), taken as a parameter by Ed25519 and the Bandersnatch VRFs. The theorems hold
+/// for any implementation whose output equals jam-lean's `JAM.Sha512.hash` (`Bridge.Sha512Refines`);
+/// [`Sha512Impl`] is one, by theorem.
+pub trait Sha512 {
+    /// The 64-octet SHA-512 digest of `m`.
+    fn sha512(m: &[u8]) -> [u8; 64];
+}

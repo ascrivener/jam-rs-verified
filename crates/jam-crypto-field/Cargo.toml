@@ -6,3 +6,4 @@ license.workspace = true
 publish = false
 
 [dependencies]
+jam-hash = { path = "../jam-hash" }
