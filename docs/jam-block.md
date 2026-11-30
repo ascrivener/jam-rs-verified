@@ -105,9 +105,11 @@ $M_\sigma(\sigma) = M(T(\sigma))$ (GP §D.2).
 - `SerialFits` is the physical capacity bound: each component encoding has length ≤ `Usize.max`
   (field `c1`…`c16`), and so does the dictionary's entry count, 16 + Σ (1 + |entries| + |preimages|).
   `serialFits_of_lt` gives it when the total is below 2^32; Aeneas keeps `usize`'s width abstract, so
-  a 64-bit bound is not available. It is a named hypothesis for now; Adam (2026-11-30) asked for it
-  to be derived from the existing invariants (DepositOK/FootprintInv, parameter bounds) in a follow-up,
-  with any residue that can't be derived kept as a named hypothesis. The belt's encoding uses `encode_mmr_fit_spec`, an exact-fit
+  a 64-bit bound is not available. It is a named hypothesis for now. Adam (2026-11-30) asked for it to be derived first; most of it
+  does not derive from today's invariants (README's preconditions row gives the reason per component:
+  missing length invariants on the `Vec` components, bounds only in τ for β_B and ψ, which at τ < 2^32
+  exceed a 2^32 − 1 address space, or no invariant at all). Pieces are derived as the length
+  invariants land. The belt's encoding uses `encode_mmr_fit_spec`, an exact-fit
   version of jam-history's `encode_mmr_spec` (whose bound has slack 9 + 33·|β_B| that `SerialFits`
   does not give).
 - jam-lean is reached only through `Spec.StateSerialize` (`serializeList_eq`, `serialize_eq`, `root_eq`,
