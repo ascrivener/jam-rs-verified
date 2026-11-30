@@ -18,3 +18,6 @@ pub mod psi_a;
 pub mod delta;
 pub mod seq;
 pub mod stf;
+
+#[cfg(test)]
+mod outer_tests;
