@@ -785,7 +785,8 @@ theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (
           (reports.val.map workReport) = (x.1.val.map workReport, x.2.2.1.val.toNat, x.2.2.2.val) ∧
       0 ≤ x.2.2.1.val ∧
       x.2.1.val.map Bridge.Acc.readyEntryOf = jRQ (Bridge.Acc.accStateOf pre) (reports.val.map workReport) ∧
-      (∀ w ∈ x.1.val, ReportSorted w) ∧ (∀ e ∈ x.2.1.val, Bridge.Acc.ReadyInv e) ⦄ := by
+      (∀ w ∈ x.1.val, ReportSorted w) ∧ (∀ e ∈ x.2.1.val, Bridge.Acc.ReadyInv e) ∧
+      x.1.val.length ≤ readyLen pre + 2 * reports.length ⦄ := by
   obtain ⟨hc1, hc2, hc3⟩ := hcap
   unfold stf.acc_prep
   apply WP.spec_bind (Pₘ := fun m : U32 => m.val = slot.val % params.epoch_len.val)
@@ -959,7 +960,7 @@ theorem acc_prep_spec (params : jam_work.Params) (pre : accumulation.AccState) (
     omega
   step as ⟨i8, hi8⟩
   step as ⟨rounds, hrounds⟩
-  refine ⟨?_, hg0, hrqJ, ?_, hrq2⟩
+  refine ⟨?_, hg0, hrqJ, ?_, hrq2, by simpa [Slice.length] using hrsl⟩
   · -- R^! and the ordered queue
     have hrbJ : rb.val.map workReport = (reports.val.map workReport).filter
         (fun r => decide (r.context.prerequisites.isEmpty ∧ r.segmentRootLookup.isEmpty)) := by
@@ -1568,7 +1569,7 @@ decreasing_by all_goals first | assumption | scalar_decr_tac
 
 /-! ## ξ′ and ω′ -/
 
-theorem acc_hist_spec (pa acc : alloc.vec.Vec jam_codec.HashSet) (j : Usize) (hj : j.val ≤ pa.length)
+theorem acc_hist_spec (pa acc : alloc.vec.Vec jam_codec.HashSet) (j : Usize)
     (hpa : ∀ x ∈ pa.val, Asc x.val) (hfit : acc.length + (pa.length - j.val) ≤ Usize.max) :
     stf.accumulate_loop1 pa acc j ⦃ w => w.val = acc.val ++ pa.val.drop j.val ⦄ := by
   unfold stf.accumulate_loop1
@@ -1580,7 +1581,7 @@ theorem acc_hist_spec (pa acc : alloc.vec.Vec jam_codec.HashSet) (j : Usize) (hj
     step as ⟨a1, ha1⟩
     step as ⟨j1, hj1⟩
     have hdec : pa.length - j1.val < pa.length - j.val := by scalar_tac
-    apply WP.spec_mono (acc_hist_spec pa a1 j1 (by scalar_tac) hpa (by scalar_tac))
+    apply WP.spec_mono (acc_hist_spec pa a1 j1 hpa (by scalar_tac))
     intro w hw
     rw [hw, ha1, hj1, hh1, hh, List.drop_eq_getElem_cons hlt]
     simp
@@ -1726,6 +1727,32 @@ theorem acc_ready_spec (rq : alloc.vec.Vec accumulation.ReadyEntry)
 termination_by ep.val - idx.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
 
+theorem statsOf_eq : Spec.AccTop.statsOf = jStats := rfl
+
+theorem rQOf_eq : Spec.AccTop.rQOf = jRQ := rfl
+
+/-- `StatsFitR` from the bound on jam-lean's statistics. -/
+theorem statsFitR_of (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer)
+    (u : List (U32 × U64))
+    (h : ∀ x ∈ jStats (acc.map workReport) (t.map Bridge.Work.transferOf) (u.map Bridge.Acc.gasUseOf),
+      x.2.1 < 2 ^ 32 ∧ x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64) :
+    StatsFitR acc t u (svcsList acc t u) := by
+  intro sv hsv hne
+  obtain ⟨x, hx⟩ := Option.ne_none_iff_exists'.mp hne
+  have hmem : x ∈ jStats (acc.map workReport) (t.map Bridge.Work.transferOf) (u.map Bridge.Acc.gasUseOf) := by
+    unfold jStats
+    simp only []
+    rw [jamSvcs_eq, List.mem_filterMap]
+    refine ⟨sv.val, ?_, ?_⟩
+    · rw [(List.mergeSort_perm _ _).mem_iff, List.mem_eraseDups]; exact List.mem_map_of_mem hsv
+    · have := hx; unfold entryFor at this
+      simp only [cntN_bridge, cntT_bridge, gasOf_bridge]; exact this
+  have hb := h x hmem
+  unfold entryFor at hx
+  split at hx
+  · cases hx
+  · cases hx; exact hb
+
 /-! ## The theorem -/
 
 section
@@ -1780,7 +1807,7 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ := by
   obtain ⟨hpc, hrc⟩ := hcap
   unfold stf.accumulate
-  step with acc_prep_spec params pre slot reports hpre hrep hpc as ⟨rs, rq, g, rounds, hprep, hg0, hrqJ, hrsI, hrqI⟩
+  step with acc_prep_spec params pre slot reports hpre hrep hpc as ⟨rs, rq, g, rounds, hprep, hg0, hrqJ, hrsI, hrqI, hrsl⟩
   have hclone := cloneId_sortedMap jam_collections.U32.Insts.Jam_collectionsKey cloneId_u64
     pre.pstate.always_acc
   simp only [jam_collections.SortedMap.Insts.CoreCloneClone] at hclone
@@ -1830,6 +1857,69 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
     simp only at hr
     obtain ⟨hseqEq, he1, hnl⟩ := hr
     simp only []
+    have hseqJ : JAM.accSeq (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre).entropy slot.val
+        (Spec.Acc.accPrep (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+          (reports.val.map workReport)).2.2
+        (Spec.Acc.accPrep (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+          (reports.val.map workReport)).2.1 []
+        (Spec.Acc.accPrep (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+          (reports.val.map workReport)).1
+        (Bridge.Acc.accStateOf pre).pstate (Bridge.Acc.accStateOf pre).pstate.alwaysAcc =
+        .ok (n.val, Bridge.Acc.partialStateOf e1, b.val.map Bridge.Acc.outputOf,
+          u.val.map Bridge.Acc.gasUseOf, t.val.map Bridge.Work.transferOf) := by
+      rw [hprep]; simp only []
+      rw [hgI, hent, hps, haa, ← hseqEq, hs0v, hdrs]; rfl
+    have hrcJ := hrc _ hseqJ
+    have hstJ := hst _ hseqJ
+    simp only [hprep] at hrcJ hstJ
+    have hnl' : n.val ≤ rs.val.length := by simpa [Slice.length, hdrs] using hnl
+    step as ⟨acc, hacc_v⟩
+    have hacc' : acc.val = rs.val.take n.val := by rw [hacc_v]; simp [List.slice]
+    have hdt : (alloc.vec.Vec.deref t).val = t.val := by simp [alloc.vec.Vec.deref]
+    have hdu : (alloc.vec.Vec.deref u).val = u.val := by simp [alloc.vec.Vec.deref]
+    have hdig : digCount acc.val = (((rs.val.map workReport).take n.val).map (·.digests.length)).sum := by
+      rw [hacc', ← List.map_take, List.map_map]; unfold digCount; congr 1
+      apply List.map_congr_left; intro w _; simp [workReport]
+    have haccJ : (rs.val.map workReport).take n.val = acc.val.map workReport := by
+      rw [hacc', List.map_take]
+    rw [haccJ] at hstJ
+    rw [statsOf_eq] at hstJ
+    have hfitR := statsFitR_of acc.val t.val u.val hstJ
+    step with acc_stats_spec acc (alloc.vec.Vec.deref t) (alloc.vec.Vec.deref u)
+      (by simp only [Slice.length, hdt, hdu, hdig]; simp only [List.length_map] at hrcJ; omega)
+      (by rw [hdt, hdu]; exact hfitR) as ⟨stats, sv, hsvA, hsvM, hstats⟩
+    rw [hdt, hdu] at hsvM hstats
+    have hstatsJ : stats.val.map Bridge.Acc.statEntryOf =
+        Spec.AccTop.statsOf (acc.val.map workReport) (t.val.map Bridge.Work.transferOf)
+          (u.val.map Bridge.Acc.gasUseOf) := by
+      rw [hstats, stats_bridge acc.val t.val u.val sv hsvA hsvM, statsOf_eq]
+    step with acc_lastacc_spec slot stats e1 0#usize (by simp) he1 as ⟨e2, he2, he2i⟩
+    simp only [show ((0#usize : Usize).val) = 0 by simp, List.drop_zero] at he2
+    have haccI : ∀ w ∈ acc.val, ReportSorted w := by
+      intro w hw; rw [hacc'] at hw; exact hrsI w (List.mem_of_mem_take hw)
+    have haccl : acc.val.length ≤ rs.val.length := by rw [hacc']; exact List.length_take_le' _ _
+    have hpc3 := hpc.2.2
+    step with pkgs_spec acc (by
+      simp only [Slice.length] at hpc3 hrsl ⊢; omega) as ⟨na, hna1, hna2⟩
+    have hnaJ : hashSet na = JAM.pkgs (acc.val.map workReport) := hashSet_pkgs acc.val na hna2
+    have hpaI : ∀ x ∈ pre.accumulated.val, Asc x.val := hpre.2.1
+    step with acc_hist_spec pre.accumulated (alloc.vec.Vec.new _) 1#usize hpaI
+      (by simp; unfold PrepCap totalLen at hpc; scalar_tac) as ⟨hist, hhist⟩
+    rw [show (alloc.vec.Vec.new jam_codec.HashSet).val = [] from rfl, List.nil_append] at hhist
+    apply WP.spec_bind (Pₘ := fun m : U32 => m.val = slot.val % params.epoch_len.val)
+    · split
+      · rename_i h0
+        simp only [WP.spec_ok]
+        have : params.epoch_len.val = 0 := by rw [h0]; rfl
+        rw [this, Nat.mod_zero]
+      · step as ⟨m, hm⟩; exact hm
+    intro m hm
+    apply WP.spec_bind (Pₘ := fun el : U32 => el.val = slot.val - pre.slot.val)
+    · split
+      · step as ⟨el, hel⟩; exact hel
+      · rename_i h; simp only [WP.spec_ok]; have : slot.val < pre.slot.val := by scalar_tac
+        show (0 : Nat) = _; omega
+    intro el hel
     sorry
 
 end Refines.JamAccumulate.Stf
