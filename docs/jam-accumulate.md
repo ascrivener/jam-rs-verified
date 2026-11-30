@@ -266,3 +266,27 @@ The Spec restatements are in `lean/Spec/JamAccumulate/Rest.lean`:
 - **Provide.** OK into existing provisions (order kept), HUH (already provided, or request not $[]$) and WHO.
 
 Each case compares the exit reason, gas, registers, and for every account its balance, supervisor balance, items, octets, entry count and preimage count. It also compares the modified services, the deferred transfers and the provisions.
+
+## The host-call handler $F$ (`AccHandler`)
+
+| Rust (`crates/jam-accumulate/src/handler.rs`) | jam-lean | Theorem |
+|---|---|---|
+| `AccEnv` | `AccEnv` | bridge `Bridge.Acc.envOf` (field by field, `envOf_injective`); `EnvInv` |
+| `dispatch` | `AccHost.dispatch` | `Refines.JamAccumulate.dispatch_spec` (every host-call id, under `DPre`) |
+| `impl Host<M> for AccHandler<Hs>` | `accHostFn env` | `acc_handler_refines` (`HostRefinesWithInv … (HInv env) (accHandlerFn env)`), `acc_handler_step`, `accHandlerFn_gasNonIncreasing`, witness `acc_handler_model` |
+
+`dispatch` mirrors `AccHost.dispatch` case by case; lookup, read and info read $x_s$ as
+$\mathbf{d}[x_s]$, present by `SelfInv`. `accHandlerFn env` is jam-lean's `accHostFn env` on Rust handler
+states: its next state is the unique one with the same environment whose context bridges to jam-lean's
+(unique by `ctxOf_injective` under `CtxInv`; chosen with `Classical.choose`). Its existence is shown by
+running the Rust handler on `ghostMem`, a memory instance on jam-lean's own memory with relation `=`,
+used only as that witness.
+
+**`HInv env h g`** (downward-closed in `g`): the environment is `env` with `EnvInv`; `CtxInv`, `SelfInv`,
+`BalanceBound` of x and y; `575·|xfers| + 3980·|provisions| + g ≤ 2^64 − 1`; and every account of x has
+`|entries| + g/2193 < usize::MAX`. Each call keeps it (`Spec.Acc.dispatch_keeps`, `dispatch_y`,
+`dispatch_lists`, `dispatch_entries`), and it gives the host functions' preconditions (`dpre_of_hinv`:
+`hxf`, `hpv`, `XCap`).
+
+**Not proved here:** that Ψ_A establishes `HInv` at its start (the core child's `psi_a`, from the
+block-level XCap row, `BalanceBound` and empty transfer and provision lists).
