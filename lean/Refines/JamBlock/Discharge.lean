@@ -74,4 +74,134 @@ theorem prepFits_of_inv {P : Params} {c : Crypto} {chain : Chain} {σ : State} {
   have := (hok r hr).2
   omega
 
+open Aeneas.Std in
+/-- **hbelt** from S3: |β_B| ≤ τ + 1 and τ is a `u32`, so the belt's length is below a 64-bit `usize`. -/
+theorem belt_lt_of_inv {P : Params} (s : jam_block.state.State) (hI : StateInv P (Bridge.Block.stateOf s))
+    (h64 : 2 ^ 32 < Usize.max) : s.belt.length < Usize.max := by
+  have hb := hI.belt
+  simp only [BeltBound, Bridge.Block.stateOf, Bridge.History.mmr, List.length_map] at hb
+  have ht := s.tau.hBounds
+  simp only [UScalarTy.numBits] at ht
+  simp only [alloc.vec.Vec.length]
+  omega
+
+/-! ## `AllRes` from its per-block part and `EntriesFit` -/
+
+section
+open Spec.Acc Refines.JamAccumulate.Seq Refines.JamAccumulate.SeqCap Aeneas.Std
+variable (params : Params) (entropy : List UInt8) (slot : Nat)
+
+/-- `RoundRes` without `EntriesFit`: (2) each needed service's inputs encoding fits (`OneOKJ`), and (6)
+    the merged accounts' dictionaries have room for the provisions (`PreimageCap`, option B). -/
+def RoundJ (E : PartialState) (T : List DeferredTransfer) (Rr : List WorkReport) (F : Std.ExtTreeMap Nat Nat) :
+    Prop :=
+  (∀ s ∈ neededOf E (ssOf T Rr F), OneOKJ T Rr s) ∧
+  ∀ n, collectNew E.accounts ((ssOf T Rr F).map fun s => (accOf params entropy slot E T Rr F s).state.accounts) = .ok n →
+    ∀ k a, (mergedOf params entropy slot E T Rr F n).get? k = some a →
+      a.entries.size < Usize.max ∧ a.preimages.size + (provsOf params entropy slot E T Rr F).size < Usize.max
+
+/-- `RoundJ` at every round of jam-lean's `accSeq` run (as `AllRes`). -/
+def AllJ : Nat → Int → List DeferredTransfer → List WorkReport → PartialState → Std.ExtTreeMap Nat Nat → Prop
+  | 0, _, _, _, _, _ => True
+  | fuel + 1, g, t, r, e, f =>
+    match roundSplit g t r e f with
+    | (i, tBang, tQ, n) =>
+      n = 0 ∨
+        (RoundJ params entropy slot e tBang (r.take i) f ∧
+          match accPar params entropy slot e tBang (r.take i) f with
+          | .ok (eStar, tStar, _, uStar) =>
+            AllJ fuel (g + ((tStar.map (·.gas)).sum : Nat) - ((uStar.map (·.2)).sum : Nat))
+              (tQ ++ tStar) (r.drop i) eStar ∅
+          | .error _ => True)
+
+theorem allRes_of : ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport)
+    (e : PartialState) (f : Std.ExtTreeMap Nat Nat), AllJ params entropy slot fuel g t r e f →
+    AllRounds params entropy slot EntriesFit fuel g t r e f → AllRes params entropy slot fuel g t r e f
+  | 0, _, _, _, _, _, _, _ => trivial
+  | fuel + 1, g, t, r, e, f, hJ, hE => by
+    unfold AllJ at hJ
+    unfold AllRounds at hE
+    unfold AllRes
+    obtain ⟨hEe, hE⟩ := hE
+    rcases hs : roundSplit g t r e f with ⟨i, tBang, tQ, n⟩
+    rw [hs] at hJ hE
+    dsimp only at hJ hE ⊢
+    rcases hE with h0 | hE
+    · exact Or.inl h0
+    rcases hJ with h0 | ⟨⟨h1, h2⟩, hJ⟩
+    · exact Or.inl h0
+    refine Or.inr ⟨⟨h1, hEe, h2⟩, ?_⟩
+    rcases ha : accPar params entropy slot e tBang (r.take i) f with _ | ⟨eStar, tStar, _, uStar⟩
+    · trivial
+    · rw [ha] at hJ hE
+      exact allRes_of fuel _ _ _ _ _ hJ hE
+
+end
+
+/-! ## The per-block accumulation conditions and the trusted footprint row -/
+
+open Spec.Acc Refines.JamAccumulate.Seq Refines.JamAccumulate.SeqCap Aeneas.Std in
+/-- **`BlockAccOK`**: per-block conditions on the block's accumulation, from σ over the prefix's **R**
+    (none is implied by the chain invariant or the block limits):
+    1. `AccGasBound`: the block's accumulation gas is below $2^{32}$;
+    2. `BlockRoom`: every round's balance growth leaves the total below $2^{64}$;
+    3. `AllJ`: at every round, each needed service's inputs encoding fits a `usize` (`OneOKJ`) and the
+       merged accounts' dictionaries have room for the round's provisions (`PreimageCap`, option B);
+    4. the final accounts' dictionaries have room for the block's preimages ($+256$, `PreimageCap`) and
+       fewer than `usize::MAX` entries. -/
+def BlockAccOK (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block) : Prop :=
+  ∀ p, throughGuarantees P c chain σ B = .ok p →
+    let A := accPreOf σ p
+    let slot := B.header.slot
+    Refines.JamAccumulate.Stf.AccGasBound P A slot p.avail ∧ BlockRoom P A slot p.avail ∧
+    AllJ P A.entropy slot (accPrep P A slot p.avail).2.2 (accPrep P A slot p.avail).2.1 []
+      (accPrep P A slot p.avail).1 A.pstate A.pstate.alwaysAcc ∧
+    ∀ res, JAM.accumulate P A slot p.avail = .ok res →
+      ∀ k a, res.state.pstate.accounts.get? k = some a →
+        a.entries.size < Usize.max ∧ a.preimages.size + 256 ≤ Usize.max
+
+open Spec.Acc in
+/-- **`AcctCap`** (the trusted row (A′)): `FootprintInv` (each account's dictionary has at most `items`
+    entries) at every round's starting state of the block's accumulation. -/
+def AcctCap (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block) : Prop :=
+  ∀ p, throughGuarantees P c chain σ B = .ok p →
+    let A := accPreOf σ p
+    let slot := B.header.slot
+    AllRounds P A.entropy slot (fun e => FootprintInv e.accounts) (accPrep P A slot p.avail).2.2
+      (accPrep P A slot p.avail).2.1 [] (accPrep P A slot p.avail).1 A.pstate A.pstate.alwaysAcc
+
+section
+variable {P : Params} {c : Crypto} {chain : Chain} {σ : State} {B : Block}
+
+theorem accFits_of (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) :
+    ∀ p, throughGuarantees P c chain σ B = .ok p →
+      Spec.Acc.AccFits P (accPreOf σ p) B.header.slot p.avail :=
+  fun p hp => Spec.Acc.accFits_of_total P _ _ _ (hB p hp).2.1 hI.balance
+
+theorem accGas_of (hB : BlockAccOK P c chain σ B) :
+    ∀ p, throughGuarantees P c chain σ B = .ok p →
+      Refines.JamAccumulate.Stf.AccGasBound P (accPreOf σ p) B.header.slot p.avail :=
+  fun p hp => (hB p hp).1
+
+theorem allRes_of_block (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B) :
+    ∀ p, throughGuarantees P c chain σ B = .ok p →
+      let A := accPreOf σ p; let slot := B.header.slot
+      Refines.JamAccumulate.SeqCap.AllRes P A.entropy slot (Spec.Acc.accPrep P A slot p.avail).2.2
+        (Spec.Acc.accPrep P A slot p.avail).2.1 [] (Spec.Acc.accPrep P A slot p.avail).1
+        A.pstate A.pstate.alwaysAcc := by
+  intro p hp
+  have hfits := accFits_of hI hB p hp
+  unfold Spec.Acc.AccFits at hfits
+  exact allRes_of P _ _ _ _ _ _ _ _ (hB p hp).2.2.1
+    (Refines.JamAccumulate.Seq.entriesFit_allRounds P _ _ _ _ _ _ _ _ hI.deposit (hA p hp) hfits)
+
+theorem preimageCap_of (hB : BlockAccOK P c chain σ B) :
+    ∀ p res, throughGuarantees P c chain σ B = .ok p →
+      JAM.accumulate P (accPreOf σ p) B.header.slot p.avail = .ok res →
+      ∀ k a, res.state.pstate.accounts.get? k = some a →
+        a.entries.size < Aeneas.Std.Usize.max ∧ a.preimages.size + 256 ≤ Aeneas.Std.Usize.max :=
+  fun p res hp hr => (hB p hp).2.2.2 res hr
+
+end
+
 end Refines.JamBlock.Discharge
