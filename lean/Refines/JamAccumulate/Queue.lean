@@ -731,4 +731,108 @@ theorem edit_queue_spec (r : Slice accumulation.ReadyEntry) (x : jam_codec.HashS
   rintro v ⟨h1, h2⟩
   exact ⟨by simpa using h1, h2 (by simp)⟩
 
+open Bridge.Acc in
+/-- $D(r)$: `deps` is jam-lean's `deps`, with the entry's invariant. -/
+theorem deps_spec (r : jam_codec.WorkReport) (hr : ReportSorted r)
+    (hfit : r.context.prerequisites.length + r.segment_root_lookup.length + 1 ≤ Usize.max) :
+    queue.deps r ⦃ e => readyEntryOf e = JAM.deps (workReport r) ∧ ReadyInv e ⦄ := by
+  unfold queue.deps
+  step with clone_report_spec r hr as ⟨wr, hwr⟩
+  subst hwr
+  rw [dict_as_slice_val]; simp only [bind_ok]
+  step with set_insert_keys_spec wr.context.prerequisites (alloc.vec.Vec.deref wr.segment_root_lookup) hr.1
+    (by simpa [alloc.vec.Vec.deref, Slice.length] using hfit) as ⟨hs, ha, hm⟩
+  refine ⟨?_, hr, ha⟩
+  simp only [readyEntryOf, JAM.deps, Prod.mk.injEq, true_and]
+  apply hashSet_insert_keys _ _ _ hr.2
+  intro y; simpa [alloc.vec.Vec.deref] using hm y
+
+/-- A set is empty iff its vector is. -/
+theorem hashSet_isEmpty (v : alloc.vec.Vec H32) : (hashSet v).isEmpty = v.val.isEmpty := by
+  cases hv : v.val with
+  | nil => simp [hashSet, hv]
+  | cons h t =>
+    simp only [List.isEmpty_cons]
+    rw [Bool.eq_false_iff]
+    intro he
+    have hc := (hashSet_contains_hash v h).mpr (by rw [hv]; exact List.mem_cons_self)
+    rw [Std.ExtTreeSet.isEmpty_iff.mp he] at hc
+    simp at hc
+
+open Bridge.Acc in
+theorem ready_entry_spec (e : accumulation.ReadyEntry) (he : ReadyInv e) :
+    queue.ready_entry e ⦃ o => o = if (hashSet e.deps).isEmpty then some e.report else none ⦄ := by
+  unfold queue.ready_entry
+  rw [as_slice_val]; simp only [bind_ok]
+  step as ⟨b, hb⟩
+  rw [hashSet_isEmpty]
+  split
+  · step with clone_report_spec e.report he.1 as ⟨wr, hwr⟩
+    subst hwr
+    have : e.deps.val.isEmpty = true := by
+      have := ‹b = true›; rw [hb] at this; simpa [alloc.vec.Vec.deref, Slice.length] using this
+    simp [this]
+  · simp only [WP.spec_ok]
+    have : e.deps.val.isEmpty = false := by
+      have h := ‹¬ b = true›; rw [hb] at h; simpa [alloc.vec.Vec.deref, Slice.length] using h
+    simp [this]
+
+theorem ready_cons (w : JAM.WorkReport) (d : JAM.OctetSet) (l : List JAM.ReadyEntry) :
+    Spec.Acc.ready ((w, d) :: l) = if d.isEmpty then w :: Spec.Acc.ready l else Spec.Acc.ready l := by
+  unfold Spec.Acc.ready
+  rw [List.filterMap_cons]
+  by_cases h : d.isEmpty = true <;> simp only [h, if_true, if_false, Bool.false_eq_true] <;> rfl
+
+open Bridge.Acc in
+theorem ready_loop_spec (r : Slice accumulation.ReadyEntry) (out : alloc.vec.Vec jam_codec.WorkReport)
+    (i : Usize) (hi : i.val ≤ r.length) (hr : ∀ e ∈ r.val, ReadyInv e) (hout : out.length ≤ i.val) :
+    queue.ready_loop r out i ⦃ v =>
+      v.val.map workReport = out.val.map workReport ++ Spec.Acc.ready ((r.val.drop i.val).map readyEntryOf) ∧
+      ((∀ w ∈ out.val, ReportSorted w) → ∀ w ∈ v.val, ReportSorted w) ∧ v.length ≤ out.length + (r.length - i.val) ⦄ := by
+  unfold queue.ready_loop
+  simp only []
+  split
+  · step as ⟨re, hre⟩
+    have hlt : i.val < r.val.length := by scalar_tac
+    have hinv : ReadyInv re := hr re (by rw [hre]; exact List.getElem_mem hlt)
+    step with ready_entry_spec re hinv as ⟨o, ho⟩
+    have hdrop : (r.val.drop i.val).map readyEntryOf =
+        (workReport re.report, hashSet re.deps) :: (r.val.drop (i.val + 1)).map readyEntryOf := by
+      rw [List.drop_eq_getElem_cons hlt, ← hre]; rfl
+    subst ho
+    by_cases hemp : (hashSet re.deps).isEmpty = true
+    · rw [if_pos hemp]
+      step with alloc.vec.Vec.push_spec out re.report (by scalar_tac) as ⟨out1, hout1⟩
+      step as ⟨i2, hi2⟩
+      apply WP.spec_mono (ready_loop_spec r out1 i2 (by scalar_tac) hr (by simp [alloc.vec.Vec.length, hout1]; scalar_tac))
+      rintro v ⟨h1, h2, h3⟩
+      refine ⟨?_, fun hall => h2 (fun w hw => ?_), by simp [alloc.vec.Vec.length, hout1] at h3 ⊢; scalar_tac⟩
+      · rw [h1, hout1, hdrop, hi2, ready_cons, if_pos hemp]; simp
+      · rw [hout1] at hw
+        rcases List.mem_append.mp hw with h | h
+        · exact hall w h
+        · simp at h; subst h; exact hinv.1
+    · rw [if_neg hemp]
+      step as ⟨i2, hi2⟩
+      apply WP.spec_mono (ready_loop_spec r out i2 (by scalar_tac) hr (by scalar_tac))
+      rintro v ⟨h1, h2, h3⟩
+      refine ⟨?_, h2, by scalar_tac⟩
+      rw [h1, hdrop, hi2, ready_cons, if_neg hemp]
+  · simp only [WP.spec_ok]
+    have : r.val.length ≤ i.val := by scalar_tac
+    refine ⟨?_, id, by scalar_tac⟩
+    simp [List.drop_eq_nil_of_le this, Spec.Acc.ready]
+termination_by r.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+open Bridge.Acc in
+/-- The ready reports: jam-lean's `ready`, with the reports' invariants. -/
+theorem ready_spec (r : Slice accumulation.ReadyEntry) (hr : ∀ e ∈ r.val, ReadyInv e) :
+    queue.ready r ⦃ v => v.val.map workReport = Spec.Acc.ready (r.val.map readyEntryOf) ∧
+      (∀ w ∈ v.val, ReportSorted w) ∧ v.length ≤ r.length ⦄ := by
+  unfold queue.ready
+  apply WP.spec_mono (ready_loop_spec r (alloc.vec.Vec.new _) 0#usize (by simp) hr (by simp))
+  rintro v ⟨h1, h2, h3⟩
+  exact ⟨by simpa using h1, h2 (by simp), by simpa using h3⟩
+
 end Refines.JamAccumulate.Queue
