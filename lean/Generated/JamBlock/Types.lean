@@ -5,8 +5,18 @@ public import Aeneas
 public import Generated.JamAccount.Types
 public import Generated.JamCodec.Types
 public import Generated.JamAccumulate.Types
+public import Generated.JamPvm.Types
+public import Generated.JamWork.Types
+public import Generated.JamShuffle.Types
+public import Generated.JamAssurances.Types
+public import Generated.JamEd25519.Types
+public import Generated.JamAuthorization.Types
+public import Generated.JamCollections.Types
 public import Generated.JamDisputes.Types
 public import Generated.JamHash.Types
+public import Generated.JamHistory.Types
+public import Generated.JamPreimages.Types
+public import Generated.JamReports.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
 public import Generated.JamBlock.TypesExternal
@@ -28,8 +38,25 @@ set_option maxRecDepth 2048
 
 namespace jam_block
 
+/-- [jam_block::import::Extrinsic]
+    Source: 'crates/jam-block/src/import.rs', lines 31:0-42:1
+    Visibility: public -/
+structure import.Extrinsic where
+  tickets : alloc.vec.Vec jam_codec.TicketProof
+  disputes : jam_codec.Disputes
+  preimages : alloc.vec.Vec jam_codec.Preimage
+  assurances : alloc.vec.Vec jam_codec.Assurance
+  guarantees : alloc.vec.Vec jam_codec.Guarantee
+
+/-- [jam_block::import::Block]
+    Source: 'crates/jam-block/src/import.rs', lines 45:0-48:1
+    Visibility: public -/
+structure import.Block where
+  header : jam_codec.Header
+  extrinsic : import.Extrinsic
+
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 20:0-37:1
+    Source: 'crates/jam-block/src/lib.rs', lines 21:0-38:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -42,12 +69,21 @@ inductive HeaderCheck where
 | AuthorIndex : HeaderCheck
 | Seal : HeaderCheck
 
-/-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 40:0-45:1
+/-- [jam_block::import::BlockError]
+    Source: 'crates/jam-block/src/import.rs', lines 53:0-62:1
     Visibility: public -/
-structure ImportTrace where
-  available : alloc.vec.Vec jam_codec.WorkReport
-  acc_root : Array Std.U8 32#usize
+@[discriminant isize]
+inductive import.BlockError where
+| Header : HeaderCheck → import.BlockError
+| Disputes : jam_disputes.DisputesError → import.BlockError
+| Safrole : jam_safrole.SafroleError → import.BlockError
+| Assurances : jam_assurances.AssurancesError → import.BlockError
+| Reports : jam_reports.ReportsError → import.BlockError
+| Preimages : jam_preimages.PreimageError → import.BlockError
+| Accumulation :
+  jam_accumulate.accumulation.AccumulationError →
+  import.BlockError
+| Internal : import.BlockError
 
 /-- [jam_block::state::State]
     Source: 'crates/jam-block/src/state.rs', lines 22:0-79:1
@@ -82,5 +118,12 @@ structure state.State where
     jam_statistics.ServiceRecord
   ready : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry)
   accumulated : alloc.vec.Vec jam_codec.HashSet
+
+/-- [jam_block::ImportTrace]
+    Source: 'crates/jam-block/src/lib.rs', lines 41:0-46:1
+    Visibility: public -/
+structure ImportTrace where
+  available : alloc.vec.Vec jam_codec.WorkReport
+  acc_root : Array Std.U8 32#usize
 
 end jam_block

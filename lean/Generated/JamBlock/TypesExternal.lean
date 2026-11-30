@@ -3,10 +3,17 @@
 module
 public import Generated.JamAccount.Types
 public import Generated.JamAccumulate.Types
+public import Generated.JamAssurances.Types
+public import Generated.JamAuthorization.Types
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
 public import Generated.JamDisputes.Types
+public import Generated.JamEd25519.Types
 public import Generated.JamHash.Types
 public import Generated.JamHistory.Types
+public import Generated.JamPreimages.Types
+public import Generated.JamPvm.Types
+public import Generated.JamReports.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
+public import Generated.JamWork.Types

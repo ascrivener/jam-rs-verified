@@ -135,13 +135,20 @@ version = "0.0.0"
 dependencies = [
  "jam-account",
  "jam-accumulate",
+ "jam-assurances",
+ "jam-authorization",
  "jam-codec",
  "jam-collections",
  "jam-disputes",
+ "jam-ed25519",
  "jam-hash",
  "jam-history",
+ "jam-preimages",
+ "jam-pvm",
+ "jam-reports",
  "jam-safrole",
  "jam-statistics",
+ "jam-work",
 ]
 
 [[package]]
