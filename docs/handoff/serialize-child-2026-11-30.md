@@ -1,9 +1,9 @@
-# Handoff: the safrole / disputes / history / serialize child (2026-11-30, updated 19:20 UTC)
+# Handoff: the safrole / disputes / history / serialize child (2026-11-30, updated late evening UTC)
 
 Session `session_01FAPLsdpHi9zLB6aFuJQTt2`, a child of the parent session `session_01FAPLsdKXq86WuSpB5fCYVg`.
 
 ## Merge rules (the parent, Adam; as of 16:21 UTC)
-- **Codec lane order (parent, 18:34):** #129 (go; #159 merged) → #173 (block-import stages) → #123 → #145. **HOLD #123 until #173 merges**; keep it refreshed and green.
+- **Codec lane (parent, latest):** #129 merged (740d351). #123 and the hash child's types PR (Extrinsic/Block in jam-codec) run in parallel; whichever lands second re-merges main and re-extracts only if the first changed a crate it depends on (the types PR changes jam-codec, so if it lands first #123 re-extracts once more). Then #173, then #145. "Stop chasing main": merge main in only on a conflict or a dependency change (Lean-only main changes such as #171 don't need it).
 - **Lanes.** The codec lane is serial: #117 (merged 7ec9f50) → #129 → #123 (#123 also after #159, which touches jam-accumulate) → then crypto's #145. #132 (history) is in the parallel lane and merges as soon as it is green on a head with current main.
 - Before each merge: merge current main in, re-run `scripts/extract.sh`, get CI green on that head, read notifications, then merge. Check main's CI afterwards; if main goes red, HOLD and tell the parent.
 - Resolve `Cargo.toml` as a sorted union.
@@ -13,9 +13,9 @@ Session `session_01FAPLsdpHi9zLB6aFuJQTt2`, a child of the parent session `sessi
 ## My open PRs (heads as of this note)
 | PR | Branch | Head | State |
 |---|---|---|---|
-| #129 safrole (+BsVrf/BsRing +300 guard, hlen, #136 types reconciled) | claude/stf-safrole | 5b83c0d | main 3f03f5e merged in; CI running; merge when green |
-| #123 preimages | claude/stf-preimages-acc | 5342991 | rebuilt as main 3f03f5e + only the 4 jam-preimages commits (merge commit, no force-push); dup Preimage/Bridge.preimage dropped; body updated. HOLD until #173. Then: Blake2b sweep change (bound → jam_hash::Blake2b256, add preimages_blake2b) once jam-account switches |
-Merged today: #132 (history, 3f03f5e), #117 (disputes, 7ec9f50), #146 (recompiler audit fixes, cb2373e) and #121 (service stats, caaaaf6). #166 was closed as a duplicate of #165; main was fixed by #167 instead.
+| #123 preimages | claude/stf-preimages-acc | ce72ae4 | main 740d351 merged in and re-extracted; merge when CI green (main has since moved only by Lean-only #171, merges cleanly). Later: Blake2b sweep change (bound → jam_hash::Blake2b256, add preimages_blake2b) after #138 |
+| #176 state root | claude/state-root | 48b6deb | base claude/block-import-state (CI won't run until base is main). Retarget to main once block-import-state lands. Follow-up after #138: drop the jam_shuffle bound (single Blake2b256) |
+Merged today: #129 (safrole, 740d351), #132 (history, 3f03f5e), #117 (disputes, 7ec9f50), #146 (recompiler audit fixes, cb2373e) and #121 (service stats, caaaaf6). #166 was closed as a duplicate of #165; main was fixed by #167 instead.
 
 **To refresh a branch:** `scratchpad/refresh.sh <branch…>` (scratchpad = /tmp/claude-0/-home-user-jam-rs-verified/648521e0-f867-5ca0-b0c0-c4509ac8b128/scratchpad). It merges origin/main and auto-resolves `Cargo.toml` (sorted union), `jam-difftest/src/main.rs`, `lean/DiffTest.lean`, top-level `lean/*.lean` import lists and README rows (`resolve.py`). It then re-extracts, builds, runs AxiomCheck, commits and pushes. A scratchpad can be lost; the logic is simple to rewrite.
 
@@ -50,23 +50,8 @@ Still to do:
 - **PR body Claims:** list assurances_rhoInv, guarantees_ok_load, coreStats_fits(_bridged), assurances_ok_length and disputes_rhoInv; note that the field widths are discharged at the use site.
 - Dropped: n1 (ψ growth), which belongs to the chain-invariant child.
 
-## State.serialize (branch claude/state-serialize, f7fa20f; based on block-import, main merged in)
-Proved in `lean/Refines/JamBlock/Serialize.lean`:
-- **Keys:** key_of_index, key_of_service, key_of_service_hash, key_of_preimage.
-- **The Component trait:** put_seq / put_var_seq.
-- **Encoders:**
-  - C(1), C(2), keys, C(3) part 1 (encode_recent_history), C(5) (encode_disputes over SortedSet);
-  - C(10), C(12), C(13) validator and core records, C(14) ready (with jam-accumulate's ReadyEntry/ReadyInv), C(15), C(16), C(255).
-- **Dictionary:** key31_keyRefines, dict_insert_spec, put_account_spec, put_accounts_spec, dict_entries_spec, dict_root_spec (Trie.root via jam-trie). The assembly will use `Std.ExtTreeMap.ofList_eq_foldl`.
-
-Blocked on:
-- #135's `State` type (the skeleton has landed; State is not yet on main);
-- C(4) γ (#129 for SealKeys; Ticket.encode is on main since #136);
-- C(13) service part (#121 has now merged, so this is unblocked: ServiceRecord is on main).
-
-Approved conditions from the parent: StateInv = StateOrderInv ∧ BalanceBound; SerialFits is a physical bound in the README table; Key31 is a newtype over jam_trie::Key; the ReadyEntry encoder lives in serialize.rs.
-
-The Refines/JamBlock.lean import line was agreed with the block-import child. The strip-dep-types limitation (no local-trait impl on a dependency type) is noted in serialize.rs and the extract.sh header.
+## State root (PR #176, branch claude/state-root, worktree /home/user/wt-state)
+Done and pushed: `lean/Refines/JamBlock/StateRoot.lean` proves `serialize_state_spec` (sortedMap = (stateOf s).serialize) and `state_root_spec` (octets = (stateOf s).root) under HashRefines (both instances), StateInvR and `SerialFits` (named fields c1..c16 + dict, concrete ≤ Usize.max inequalities). Witnesses: `state_root_blake2b`, `state_root_model`, `serialFits_of_lt` (< 2^32 sufficiency), `state_root_empty` (hypothesis-free). Spec helpers in `Spec/StateSerialize.lean`. README rows: SerialFits "physical capacity, undischarged; pending Adam's confirmation for the final theorem"; the < 2^32 row notes 64-bit targets are unproved (Aeneas keeps usize abstract). Approved by parent: signatures, SerialFits wording, encode_mmr_fit_spec. Local: lake build clean, AxiomCheck 7535, cargo test jam-block 15/15.
 
 ## Other decisions on record
 - The recompiler audit report is `docs/audits/recompiler-2026-11-30.md` (in #146).
