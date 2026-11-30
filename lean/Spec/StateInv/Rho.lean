@@ -10,7 +10,7 @@ import Spec.Reports
   available reports **R** (`|R| ≤ C`, each with at most I digests: the accumulation's `ReportsBound`);
 - guarantees: `guarantees_rhoBound` (ρ′ adds only reports that passed `checkReportShape`).
 
-jam-lean side only (the Spec layer); part of the chain invariant `StateInv` (S1). -/
+jam-lean side only (the Spec layer); part of the chain invariant `StateInv` (S1; S5 `stats` pending). -/
 
 namespace Spec.StateInv
 
