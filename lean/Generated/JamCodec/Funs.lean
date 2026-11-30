@@ -973,4 +973,190 @@ def Header.Insts.Jam_codecEncode : Encode Header := {
   encode := Header.Insts.Jam_codecEncode.encode
 }
 
+/-- [jam_codec::encode_bool]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 833:0-835:1
+    Visibility: public -/
+def encode_bool
+  (b : Bool) (out : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let i ← if b
+            then ok 1#u64
+            else ok 0#u64
+  encode_nat i out
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Judgment}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 839:4-843:5
+    Visibility: public -/
+def Judgment.Insts.Jam_codecEncode.encode
+  (self : Judgment) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_bool self.valid out
+  let i ← lift (UScalar.cast .U64 self.index)
+  let out2 ← encode_fixed 2#usize i out1
+  encode_signature self.signature out2
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Judgment}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 837:0-844:1 -/
+@[reducible]
+def Judgment.Insts.Jam_codecEncode : Encode Judgment := {
+  encode := Judgment.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Verdict}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 848:4-852:5
+    Visibility: public -/
+def Verdict.Insts.Jam_codecEncode.encode
+  (self : Verdict) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_hash self.target out
+  let i ← lift (UScalar.cast .U64 self.age)
+  let out2 ← encode_fixed 4#usize i out1
+  let s := alloc.vec.Vec.deref self.votes
+  encode_var_seq Judgment.Insts.Jam_codecEncode s out2
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Verdict}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 846:0-853:1 -/
+@[reducible]
+def Verdict.Insts.Jam_codecEncode : Encode Verdict := {
+  encode := Verdict.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Culprit}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 857:4-861:5
+    Visibility: public -/
+def Culprit.Insts.Jam_codecEncode.encode
+  (self : Culprit) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_hash self.target out
+  let out2 ← encode_hash self.key out1
+  encode_signature self.signature out2
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Culprit}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 855:0-862:1 -/
+@[reducible]
+def Culprit.Insts.Jam_codecEncode : Encode Culprit := {
+  encode := Culprit.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Fault}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 866:4-871:5
+    Visibility: public -/
+def Fault.Insts.Jam_codecEncode.encode
+  (self : Fault) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← encode_hash self.target out
+  let out2 ← encode_bool self.valid out1
+  let out3 ← encode_hash self.key out2
+  encode_signature self.signature out3
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Fault}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 864:0-872:1 -/
+@[reducible]
+def Fault.Insts.Jam_codecEncode : Encode Fault := {
+  encode := Fault.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Disputes}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 877:4-881:5
+    Visibility: public -/
+def Disputes.Insts.Jam_codecEncode.encode
+  (self : Disputes) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s := alloc.vec.Vec.deref self.verdicts
+  let out1 ← encode_var_seq Verdict.Insts.Jam_codecEncode s out
+  let s1 := alloc.vec.Vec.deref self.culprits
+  let out2 ← encode_var_seq Culprit.Insts.Jam_codecEncode s1 out1
+  let s2 := alloc.vec.Vec.deref self.faults
+  encode_var_seq Fault.Insts.Jam_codecEncode s2 out2
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Disputes}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 874:0-882:1 -/
+@[reducible]
+def Disputes.Insts.Jam_codecEncode : Encode Disputes := {
+  encode := Disputes.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::TicketProof}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 886:4-889:5
+    Visibility: public -/
+def TicketProof.Insts.Jam_codecEncode.encode
+  (self : TicketProof) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 self.attempt)
+  let out1 ← encode_fixed 1#usize i out
+  let s ← lift (Array.to_slice self.proof)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out1 s
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::TicketProof}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 884:0-890:1 -/
+@[reducible]
+def TicketProof.Insts.Jam_codecEncode : Encode TicketProof := {
+  encode := TicketProof.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Preimage}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 894:4-897:5
+    Visibility: public -/
+def Preimage.Insts.Jam_codecEncode.encode
+  (self : Preimage) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 self.requester)
+  let out1 ← encode_fixed 4#usize i out
+  let s := alloc.vec.Vec.deref self.blob
+  encode_var s out1
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Preimage}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 892:0-898:1 -/
+@[reducible]
+def Preimage.Insts.Jam_codecEncode : Encode Preimage := {
+  encode := Preimage.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Extrinsic}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 918:4-924:5
+    Visibility: public -/
+def Extrinsic.Insts.Jam_codecEncode.encode
+  (self : Extrinsic) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s := alloc.vec.Vec.deref self.tickets
+  let out1 ← encode_var_seq TicketProof.Insts.Jam_codecEncode s out
+  let s1 := alloc.vec.Vec.deref self.preimages
+  let out2 ← encode_var_seq Preimage.Insts.Jam_codecEncode s1 out1
+  let s2 := alloc.vec.Vec.deref self.guarantees
+  let out3 ← encode_var_seq Guarantee.Insts.Jam_codecEncode s2 out2
+  let s3 := alloc.vec.Vec.deref self.assurances
+  let out4 ← encode_var_seq Assurance.Insts.Jam_codecEncode s3 out3
+  Disputes.Insts.Jam_codecEncode.encode self.disputes out4
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Extrinsic}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 915:0-925:1 -/
+@[reducible]
+def Extrinsic.Insts.Jam_codecEncode : Encode Extrinsic := {
+  encode := Extrinsic.Insts.Jam_codecEncode.encode
+}
+
+/-- [jam_codec::{impl jam_codec::Encode for jam_codec::Block}::encode]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 937:4-940:5
+    Visibility: public -/
+def Block.Insts.Jam_codecEncode.encode
+  (self : Block) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← Header.Insts.Jam_codecEncode.encode self.header out
+  Extrinsic.Insts.Jam_codecEncode.encode self.extrinsic out1
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::Encode for jam_codec::Block}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 935:0-941:1 -/
+@[reducible]
+def Block.Insts.Jam_codecEncode : Encode Block := {
+  encode := Block.Insts.Jam_codecEncode.encode
+}
+
 end jam_codec

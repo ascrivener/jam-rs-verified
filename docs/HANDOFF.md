@@ -86,53 +86,135 @@ model. It proves their rustc-compiled ARM64 against the trusted contract via LNS
 the cost per function and LNSym's coverage of rustc output. Before that, the core child studies how
 far the trusted part can shrink (Adam: "minimize further first").
 
-## State as of 2026-11-30 05:10
+## State as of 2026-11-30 13:30
 
-Merge process: sequential. The parent pings each owner when the previous PR lands; the owner
-merges main in, waits for all required checks, merges and reports. Main is branch-protected (Adam).
+**Final deliverable** (Adam, 2026-11-29/30): the parametric `import_block_with_spec` over crypto
+`c` (entry point: a decoded block), plus a closed corollary `import_block_spec : … =
+JAM.importBlock …` using our proved crypto (Ed25519 with the proved SHA-512, the real BsVrf/BsRing
+instances, jam-hash Blake2b/Keccak/SHAKE128), with the recompiler (`invokeRefines_recomp_arm64`)
+as the headline instance.
 
-Merged overnight: the recompiler end to end on the Aeneas path (#122, #134, #141, #147: Ψ_M on the
-native runtime, exact ı, gas-indexed `InvokeRefinesInv`), the trusted runtime proved at binary level
-and hardened after the audit (#131, #148, #152, #154), benchmarks (#137, #150), Keccak (#127),
-`Invoke` (#125), accumulation host calls (#116, #119).
+**Merge process.** Main is branch-protected (Adam). "native recompiler vs interpreter (arm64)" is a
+required check (Adam). "Require branches up to date" is off (Adam), so children merge in parallel:
+- each child merges its own PR as soon as every job is green on its head, one PR at a time;
+- it reads its notifications just before merging and checks main's CI afterwards;
+- if main goes red, everyone holds and the parent names one owner for the fix.
 
-Assignments (children, all tagged jam-lean):
-- Core: outer accumulation. psi_a, acc_one, acc_par proved; acc_seq in progress (fuel u128). Audit
-  fixes M1 (BalanceBound derived from SeqFits), M2 (EntriesFit state bound), m1-m3 applied.
-- Accumulation: #133, #128, #142, #151, #153 (host calls and AccHandler, proved); conservation
-  (merge half proved; per-run half blocked on the decision below); then the deposit-threshold route
-  (ThresholdInv + FootprintInv + itemDeposit >= 2 bound per-account entries; required before any
-  end-to-end claim).
-- Block import: #135; staged prefix, StatsBound, no-other-stage-moves-balances proved; owns the
-  accumulate STF top level (statement approved; AccStatsFit to discharge before the claim);
-  check_state_inv; genesis.
-- Small STFs: #117, #121, #129, #132, #146, #123, vectors PRs; State.serialize about half proved.
-- Hash: #126, #138 (Blake2b sweep), #139 (SHA-512), #140 (SHAKE128), #136 (header codec);
-  Header::hash and Extrinsic proved locally.
-- Crypto: #115, #143, #144, #145 (ring verify proved); real BsVrf/BsRing instances proved locally
-  against `JAM.crypto s` (safrole_real, seal_valid_real).
-- Binary spike: #155 (PolkaJam probe, black box; accumulation audit report); audits.
+Lesson (13:00): `lean/Generated` records absolute source line numbers, so a PR can pass "lean/Generated
+is up to date" on its own head and still fail after a parallel merge touching the same crate's .rs
+(#121 + #139 → fixed by #165). Rule: a PR that edits a crate's .rs re-runs `scripts/extract.sh`
+against current main just before merging.
 
-Open decisions for Adam:
-- jam-lean's `checkId` fuel lets `new` overwrite an existing account once about 2^32 ids are
-  taken, and with it supply can rise (a concrete counterexample; GP's unbounded check is fine).
-  Options: (a) fix jam-lean's `new` to refuse when no free id is found; (b) a named hypothesis
-  "no `new` in the round exhausts checkId's fuel". Recommended: (b) now, (a) as the fix.
-- Make "native recompiler vs interpreter (arm64)" a required check.
+**Merged since 05:10:** #115, #126, #135, #136, #139, #140, #143, #146, #156, #157, #161 (PolkaJam
+probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto).
 
-Decisions since 2026-11-30 01:10 (Adam may overturn any):
-- BsVrfRefines/BsRingRefines guarded by input-length bounds (unsatisfiable otherwise); seal_valid
-  gains one physical bound.
-- Gas-indexed handler invariant (#147); hxf/hpv discharged by gas in HInv; XCap kept as physical
-  capacity (entries < 2^63 per account at each Ψ_A start), to be discharged by the deposit route.
-- BalanceBound = total issuance < 2^64 is an economic assumption on the genesis/pre-state.
-- i128 gas and u128 fuel in Δ+ (jam-lean's Int and unbounded round count).
-- Recompiler audit (docs/audits/recompiler-2026-11-30.md) and accumulation audit
-  (docs/audits/accumulation-2026-11-30.md): no soundness or vacuity defects; fixes applied or routed.
-- Benchmarks (arm64): recompiler 7-17 Ggas/s; accumulation at G_T 1.0-2.3 s (16-39% of the slot);
-  Ed25519 0.66-1.33 s per block; the interpreter is about 150x too slow.
-- Findings recorded internally: F8 (jam-lean checkId fuel artifact), R1 (Rust credit-sum order,
-  caught by the psi_a proof).
+**Children** (all tagged jam-lean):
+- Core (session_01FAPLsbvYSkCQEAkDxa8Kzj): the **chain invariant**, split out of block import.
+  - `StateInv` has two parts: `StateInvR` on Rust values and `StateInv params σ` on jam-lean's state.
+  - Statement approved. Its parts: S1 ρ, S2 ψ (with audit n1), S3 belt, S4 ω/ξ, S5 StatsBound and S6 accounts; R1–R5 come from the stage specs.
+  - `stateInv_preserved`, `check_state_inv`, genesis. #164 holds the S1/S2/S3/S6 lemmas.
+  - Handoff: docs/chain-invariant-handoff.md.
+- Accumulation: #160 (Ψ_A gas), #162 (conservation: accumulate_total_le, accFits_of_total under
+  BlockRoom), #165 (Generated regeneration).
+- Block import: #159 (accumulation STF), then the stages PR.
+  - It owns the Rust State type and `stateOf`, `import_block_with_spec` (StateInv as the only state hypothesis; it concludes StateInvR s′) and `import_block_spec`.
+  - It also covers the STF audit's n5 and π′_S/π′_C fits, and balEq refined to name η′₀ and the newly available reports (BlockRoom only at the actual ones).
+  - One combined assembly statement is due.
+- Small STFs: #117, #132, #129, #123.
+  - The STF-audit follow-up (claude/stf-audit-fixes): M1 (assurances_rhoInv done, disputes_rhoInv), M2 π′_C (guarantees_ok_load, coreStats_fits done, |R| ≤ C proved, no hypothesis), m1, m4 done, m2 and n3.
+  - State.serialize.
+- Hash: #167 (Header::hash), then Extrinsic (after #117/#123/#129) and #138 (Blake2b sweep, after #159).
+- Crypto: #144 → #145 → safrole instances, and m3 (trait unification, unblocked by #139).
+- Spike: the jam-lean v0.8.1 vectors work (below), then the adversarial audit of each
+  block-import assembly PR as it opens. The LNSym cost estimate for step 2 is done (below).
+
+**Decisions (Adam, 2026-11-30):**
+- Entry point: a decoded block.
+- F8 / checkId: option (b), named hypotheses IdRoom/RunRoom/BlockRoom, final. GP's check() is
+  undefined on a full id range; upstream note v0.8.1-A77.
+- Key collisions: option (A), keep jam-lean's merged `entries`. The named crypto assumption (A′)
+  `AllRounds FootprintInv` is final; upstream note A79.
+- AccGasBound: accPrep's g < 2^32 per block (G_A·C + Σχ_Z and G_T), checked by check_state_inv.
+  Per-block, not in StateInv (bless can set any χ_Z). It also covers π′_S's accumulation fields via
+  `stats_TG_le` (G(s) ≤ g + g·⌊g/575⌋; per-service gas is not ≤ g, since gas circulates through transfers).
+- Upstream notes A77 (full id range), A78 (accumulation statistics unbounded vs 𝓔 below 2^64) and A79 added to
+  jam-lean docs/upstream-candidates.md (#367). Filing upstream is Adam's call.
+- Preimage count: an undischarged physical-capacity precondition (option B). (A′) stays as worded.
+- PolkaJam: black-box binary only. The CLI has no offline import, so we report against GP's budgets.
+
+**Decisions by the parent** (logged to Adam):
+- `hfresh` on dispatch_debit/changed_modified is discharged by RunInv2.fresh under IdRoom.
+- BlockRoom is assumed only at the block's actual η′₀ and newly available reports, not for all.
+- No "|R| < 2^32" hypothesis: it is proved from |ρ| = C.
+- Rust field widths (bundleLength < 2^32, segmentCount < 2^16) are discharged at the use site.
+- The chain invariant is split to the core child; the small-STF PRs merge in any order.
+
+**jam-lean / jam-lean-target (parent: this session too):**
+- jam-lean #368: Params.fuzz (jam-fuzzing issue 215).
+- jam-lean #369: `JAM.cryptoFor srs dom` (Adam: option C; JAM.crypto = cryptoFor at 2048, unchanged).
+- jam-lean-target #62: JAM_FUZZ_SPEC=fuzz, validators 3C, ring domain = domainSize V (512/512/2048), pin bump. Image published.
+- **v0.8.1 vectors** (jam-conformance/jam-test-vectors#117, draft):
+  - all STF suites, codec/trie/shuffle/erasure and 1000/1000 trace blocks pass, through jam-lean and through jam-lean-target;
+  - no model bugs;
+  - this needed v0.8.1 test harnesses and Adam's tiny 𝖦_A = 10M / 𝖦_I = 50M.
+  - Branch `claude/v081-vectors` (no PR) waits for #117 to merge upstream; jam-rs-verified's jam-vectors pin bump follows in its own PR.
+  - 𝖶_A tiny: undetermined by the vectors (left at full's value).
+- Drafts for Adam, not posted:
+  - davxy questions: tiny 𝖦_A/𝖦_I/𝖶_A in the README chainspec; tiny ring size; fuzz ring size, on issue 215;
+  - the "supports 0.8.1" message.
+- PR footers: the session's GitHub path rewrites the "🤖 Generated with" line; accepted for #62.
+
+**LNSym step-2 estimate** (spike):
+- About 3.5k ARM64 instructions hot today (codec, trie, Blake2b), about 6k with a decoder.
+- Gated by an allocator/Vec model (1–2 weeks), the LDUR/STUR LNSym patch (days) and memcpy.
+- Then 2–4 agent-weeks, or about 1 with automation.
+- Pre-sized buffers (a costly binary-friendly rule) are Adam's call when step 1 is close.
+
+**Remaining for the theorem:**
+- the merges above;
+- State.serialize;
+- the chain invariant (stateInv_preserved, check_state_inv, genesis);
+- the assembly (import_block_with_spec and import_block_spec);
+- crypto m3;
+- the STF-audit follow-ups;
+- then the final adversarial audit of the assembly.
+
+## Update 2026-11-30 15:35
+
+- **Main:** green through 674a1de (#167 fixed Generated). Since then #160 (Ψ_A gas, with
+  `Spec.Acc.psiA_provisions_le`), #162 (conservation) and #169 (jam-lean pin 224d892 → de9fc64,
+  bringing `JAM.cryptoFor` and `Params.fuzz`) have merged. All children were told to merge main and
+  rebuild for the new pin.
+- **Merge rule added:** a PR that edits a crate's .rs re-runs `scripts/extract.sh` against current main
+  just before merging.
+- **Assembly statement approved** (block-import child, `docs/assembly-statement-draft.md` on
+  `claude/handoff-block-import`), with these changes:
+  - R1: the closed theorem uses `JAM.cryptoFor srs (JamCrypto.Ring.domainSize V)` (option C);
+  - R2: `paramsOK_fuzz`;
+  - R3: a chaining corollary with `stateInv_preserved`, carrying (A′) explicitly;
+  - R4: the per-block quantities checked on the v0.8.1 trace blocks;
+  - R5: a Claims section listing what isn't proved;
+  - an input hypothesis `StateInvR s`, since ReportSorted lives in R3.
+  - `BlockAccOK` = AccGasBound ∧ BlockRoom ∧ PreimageCap.
+- **Capacity conditions (Q1):**
+  - Discharged from block limits (branch `claude/acc-cap`, after #159): RoundOK (1) and (4), GasFit,
+    the post-round sums, counts and outputs.
+  - Still covered by an approved row or lemma:
+    - RoundOK (3): the AcctCap row;
+    - RoundOK (5): `psiA_provisions_le`;
+    - RoundOK (6): **PreimageCap**, stated on the run under Adam's option B.
+  - Open: RoundOK (2) `OneOKJ`, to be discharged via LoadOK/W_R at block import.
+  - New ParamsOK conjunct: C·(E+1) < 2^32, or derived from 0 < I.
+  - New StateInv conjunct (core child): `StateInv.alwaysAccSize`, |χ_Z| ≤ ⌊2^32/12⌋, proved preserved
+    via bless's memory read.
+- **In flight:**
+  - #159 (block-import);
+  - #144, then #145 (crypto), then the safrole instances on the new pin;
+  - #164 (core), then alwaysAccSize with `stateInv_preserved`;
+  - #117, then #132, #129, #123 (small-STF);
+  - Extrinsic and #138 (hash; blocked on those).
+- **Wind-down:** the accumulation child is done, to be archived once it confirms. Start a fresh audit
+  child when the assembly PR opens.
 
 ## Open items noted
 
@@ -155,6 +237,8 @@ Decisions since 2026-11-30 01:10 (Adam may overturn any):
   - D5: the trusted-base additions in the README.
 - **The interpreter is kept,** fully proved.
 - **Parallel sessions:** at most 7 children.
+- **Compaction** (Adam, 2026-11-30): the cloud environment sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000`, so new sessions auto-compact around 400k tokens without a handoff step. Every session keeps its handoff note current as it works, not only before compacting.
+- **Announcements:** none until the import-block proof, crypto included, is done (Adam).
 
 ## Where things are
 

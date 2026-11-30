@@ -286,4 +286,21 @@ structure Preimage where
   requester : Std.U32
   blob : alloc.vec.Vec Std.U8
 
+/-- [jam_codec::Extrinsic]
+    Source: 'crates/jam-codec/src/lib.rs', lines 902:0-913:1
+    Visibility: public -/
+structure Extrinsic where
+  tickets : alloc.vec.Vec TicketProof
+  preimages : alloc.vec.Vec Preimage
+  guarantees : alloc.vec.Vec Guarantee
+  assurances : alloc.vec.Vec Assurance
+  disputes : Disputes
+
+/-- [jam_codec::Block]
+    Source: 'crates/jam-codec/src/lib.rs', lines 928:0-933:1
+    Visibility: public -/
+structure Block where
+  header : Header
+  extrinsic : Extrinsic
+
 end jam_codec
