@@ -1,4 +1,5 @@
 import Spec.AccumulateTop
+import Spec.JamAccumulate.AccPar
 
 /-! # Gas accounting of $\Delta_+$: transfers and gas use are bounded by the block's gas
 
@@ -99,6 +100,155 @@ theorem roundSplit_gas (g : Int) (t : List DeferredTransfer) (r : List WorkRepor
   push_cast at this ⊢
   omega
 
+/-! ## One round: $\Delta_*$ from the per-service facts about $\Psi_A$ -/
+
+theorem sum_map_add {α : Type} (l : List α) (a b : α → Nat) :
+    (l.map fun x => a x + b x).sum = (l.map a).sum + (l.map b).sum := by
+  induction l with
+  | nil => simp
+  | cons x l ih => simp only [List.map_cons, List.sum_cons, ih]; omega
+
+theorem sum_map_le {α : Type} (l : List α) (a b : α → Nat) (h : ∀ x ∈ l, a x ≤ b x) :
+    (l.map a).sum ≤ (l.map b).sum := by
+  induction l with
+  | nil => simp
+  | cons x l ih =>
+    simp only [List.map_cons, List.sum_cons]
+    exact Nat.add_le_add (h x List.mem_cons_self) (ih fun y hy => h y (List.mem_cons_of_mem _ hy))
+
+theorem sum_map_zero {α : Type} (l : List α) : (l.map fun _ => (0 : Nat)).sum = 0 := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => simp only [List.map_cons, List.sum_cons, ih]
+
+theorem le_sum_of_mem' {x : Nat} {l : List Nat} (h : x ∈ l) : x ≤ l.sum := by
+  induction l with
+  | nil => cases h
+  | cons a l ih =>
+    simp only [List.sum_cons]
+    rcases List.mem_cons.mp h with rfl | h
+    · omega
+    · have := ih h; omega
+
+theorem sum_ite_nodup (ss : List Nat) (hnd : ss.Nodup) (k w : Nat) :
+    (ss.map fun s => if k = s then w else 0).sum ≤ w := by
+  induction ss with
+  | nil => simp
+  | cons s ss ih =>
+    rw [List.nodup_cons] at hnd
+    simp only [List.map_cons, List.sum_cons]
+    by_cases hk : k = s
+    · subst hk
+      have : (ss.map fun s => if k = s then w else 0).sum = 0 := by
+        rw [List.map_congr_left (g := fun _ => 0) (fun y hy => by
+          have : k ≠ y := fun h => hnd.1 (h ▸ hy)
+          simp [this]), sum_map_zero]
+      simp [this]
+    · simp only [hk, ite_false, Nat.zero_add]; exact ih hnd.2
+
+/-- **Splitting a list by distinct keys never double-counts.** -/
+theorem sum_filter_nodup {α : Type} (ss : List Nat) (hnd : ss.Nodup) (L : List α) (key w : α → Nat) :
+    (ss.map fun s => ((L.filter fun x => key x == s).map w).sum).sum ≤ (L.map w).sum := by
+  induction L with
+  | nil => simp [sum_map_zero]
+  | cons x L ih =>
+    have heq : (ss.map fun s => (((x :: L).filter fun x => key x == s).map w).sum) =
+        ss.map fun s => (if key x = s then w x else 0) + ((L.filter fun x => key x == s).map w).sum := by
+      apply List.map_congr_left
+      intro s _
+      by_cases h : key x = s <;> simp [h]
+    rw [heq, sum_map_add]
+    have := sum_ite_nodup ss hnd (key x) (w x)
+    simp only [List.map_cons, List.sum_cons]
+    omega
+
+theorem extTreeMap_values_toList (t : Std.ExtTreeMap Nat Nat) : t.values = t.toList.map Prod.snd := by
+  rcases t with ⟨inner⟩
+  show inner.values = (Std.ExtDTreeMap.Const.toList inner).map Prod.snd
+  induction inner using Std.ExtDTreeMap.inductionOn with
+  | mk m =>
+    show m.values = (Std.DTreeMap.Const.toList m).map Prod.snd
+    have h := Std.DTreeMap.Const.foldr_eq_foldr_toList (t := m)
+      (f := fun (_ : Nat) (v : Nat) (l : List Nat) => v :: l) (init := [])
+    show m.foldr (fun _ v l => v :: l) [] = _
+    rw [h]
+    induction (Std.DTreeMap.Const.toList m) with
+    | nil => rfl
+    | cons x xs ih => simp [ih]
+
+theorem getD_le_filter (f : Std.ExtTreeMap Nat Nat) (s : Nat) :
+    f.getD s 0 ≤ ((f.toList.filter fun x => x.1 == s).map (·.2)).sum := by
+  rw [Std.ExtTreeMap.getD_eq_getD_getElem?]
+  cases h : f[s]? with
+  | none => simp
+  | some v =>
+    have hm : (s, v) ∈ f.toList.filter fun x => x.1 == s :=
+      List.mem_filter.mpr ⟨Std.ExtTreeMap.mem_toList_iff_getElem?_eq_some.mpr h, by simp⟩
+    simp only [Option.getD_some]
+    exact le_sum_of_mem' (List.mem_map.mpr ⟨(s, v), hm, rfl⟩)
+
+theorem sum_getD_nodup (ss : List Nat) (hnd : ss.Nodup) (f : Std.ExtTreeMap Nat Nat) :
+    (ss.map fun s => f.getD s 0).sum ≤ f.values.sum := by
+  rw [extTreeMap_values_toList]
+  exact Nat.le_trans (sum_map_le _ _ _ fun s _ => getD_le_filter f s)
+    (sum_filter_nodup ss hnd f.toList (·.1) (·.2))
+
+theorem flatMap_filter_map (r : List WorkReport) (s : Nat) :
+    (r.flatMap fun w => (w.digests.filter (·.service == s)).map (·.gasLimit)) =
+      ((r.flatMap (·.digests)).filter fun d => d.service == s).map (·.gasLimit) := by
+  induction r with
+  | nil => simp
+  | cons a r ih => simp [List.flatMap_cons, List.filter_append, ih]
+
+theorem dgas_eq (r : List WorkReport) : dgas r = ((r.flatMap (·.digests)).map (·.gasLimit)).sum := by
+  simp only [dgas]
+  induction r with
+  | nil => simp
+  | cons a r ih => simp [List.flatMap_cons, List.sum_append, ih]
+
+theorem xferCost_flatMap {α : Type} (l : List α) (F : α → List DeferredTransfer) :
+    xferCost (l.flatMap F) = (l.map fun x => xferCost (F x)).sum := by
+  induction l with
+  | nil => simp [xferCost]
+  | cons x l ih =>
+    simp only [List.flatMap_cons, List.map_cons, List.sum_cons]
+    rw [show xferCost (F x ++ l.flatMap F) = xferCost (F x) + xferCost (l.flatMap F) by
+      simp [xferCost, List.map_append, List.sum_append], ih]
+
+section
+variable (params : Params) (entropy : List UInt8) (slot : Nat)
+
+/-- **`PsiAGasOK`** (the handler facts): every $\Psi_A$ run uses at most the gas it is given, and its
+    deferred transfers cost at most the gas it used ($\Omega_T + l$ each). -/
+def PsiAGasOK : Prop :=
+  ∀ e s g inputs, (psiA params entropy e slot s g inputs).gasUsed ≤ g ∧
+    xferCost (psiA params entropy e slot s g inputs).xfers ≤ (psiA params entropy e slot s g inputs).gasUsed
+
+/-- The gas $\Delta_1$ hands service `s`. -/
+def gOf (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) (s : Nat) : Nat :=
+  f.getD s 0 + ((t.filter (·.dest == s)).map (·.gas)).sum +
+    (r.flatMap fun w => (w.digests.filter (·.service == s)).map (·.gasLimit)).sum
+
+theorem accOf_gas (hP : PsiAGasOK params entropy slot) (e : PartialState) (t : List DeferredTransfer)
+    (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) (s : Nat) :
+    (Spec.Acc.accOf params entropy slot e t r f s).gasUsed ≤ gOf t r f s ∧
+      xferCost (Spec.Acc.accOf params entropy slot e t r f s).xfers ≤
+        (Spec.Acc.accOf params entropy slot e t r f s).gasUsed := by
+  have ho : (Spec.Acc.oOf params entropy slot e t r f s).gasUsed ≤ gOf t r f s ∧
+      xferCost (Spec.Acc.oOf params entropy slot e t r f s).xfers ≤
+        (Spec.Acc.oOf params entropy slot e t r f s).gasUsed := by
+    rw [Spec.Acc.oOf_eq]
+    split
+    · exact hP _ _ _ _
+    · simp [Spec.Acc.noOut, xferCost]
+  simp only [Spec.Acc.accOf, discardIfBoth]
+  split
+  · exact ⟨ho.1, by simp [xferCost]⟩
+  · exact ho
+
+
+end
+
 section
 variable (params : Params) (entropy : List UInt8) (slot : Nat)
 
@@ -184,6 +334,81 @@ theorem accSeq_gas (hR : RoundGasOK params entropy slot) :
               rw [← hgS]
             omega
 
+/-- **`RoundGasOK` from the handler facts.** -/
+theorem roundGasOK_of (hP : PsiAGasOK params entropy slot) : RoundGasOK params entropy slot := by
+  intro e t r f res h
+  rw [Spec.Acc.accPar_eq] at h
+  simp only [] at h
+  split at h
+  · cases h
+  · cases h
+    have hnd : (Spec.Acc.ssOf t r f).Nodup :=
+      (List.mergeSort_perm _ _).nodup_iff.mpr (Spec.Acc.nodup_eraseDups _)
+    simp only [List.map_map, Function.comp_def]
+    refine ⟨?_, ?_⟩
+    · refine Nat.le_trans (sum_map_le _ _ (gOf t r f) fun s _ => (accOf_gas params entropy slot hP e t r f s).1) ?_
+      show (List.map (fun s => (f.getD s 0 + ((t.filter (·.dest == s)).map (·.gas)).sum) +
+        (r.flatMap fun w => (w.digests.filter (·.service == s)).map (·.gasLimit)).sum) _).sum ≤ _
+      rw [sum_map_add, sum_map_add]
+      have h1 := sum_getD_nodup _ hnd f
+      have h2 := sum_filter_nodup _ hnd t (·.dest) (·.gas)
+      have h3 := sum_filter_nodup _ hnd (r.flatMap (·.digests)) (·.service) (·.gasLimit)
+      simp only [flatMap_filter_map]
+      rw [dgas_eq]
+      simp only [tgas]
+      omega
+    · rw [xferCost_flatMap]
+      exact sum_map_le _ _ _ fun s _ => (accOf_gas params entropy slot hP e t r f s).2
+
 end
+
+/-- Each statistics entry's $T$ is at most the number of processed transfers, and its $G$ at most
+    the total gas use. -/
+theorem statsOf_TG_le (acc : List WorkReport) (t : List DeferredTransfer) (u : List (Nat × Nat)) :
+    ∀ x ∈ Spec.AccTop.statsOf acc t u, x.2.2.1 ≤ t.length ∧ x.2.2.2 ≤ (u.map (·.2)).sum := by
+  intro x hx
+  simp only [Spec.AccTop.statsOf, List.mem_filterMap] at hx
+  obtain ⟨s, -, hs⟩ := hx
+  split at hs
+  · simp at hs
+  · rename_i hne
+    cases hs
+    clear hne
+    refine ⟨List.length_filter_le _ _, ?_⟩
+    dsimp only
+    induction u with
+    | nil => simp
+    | cons a u ih =>
+      by_cases h : a.1 = s <;> simp [h] <;> omega
+
+/-- **The $T$ and $G$ bound of jam-lean's accumulation statistics**, from the handler facts: with
+    $g$ the block's accumulation gas, every entry has $575 \cdot T \le g$ and
+    $G \le g + g \cdot \lfloor g/575 \rfloor$. -/
+theorem stats_TG_le (params : Params) (pre : AccState) (slot : Nat) (reports : List WorkReport)
+    (hP : PsiAGasOK params pre.entropy slot) (res)
+    (hres : accSeq params pre.entropy slot (Spec.Acc.accPrep params pre slot reports).2.2
+      (Spec.Acc.accPrep params pre slot reports).2.1 [] (Spec.Acc.accPrep params pre slot reports).1
+      pre.pstate pre.pstate.alwaysAcc = .ok res) :
+    ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep params pre slot reports).1.take res.1) res.2.2.2.2 res.2.2.2.1,
+      575 * x.2.2.1 ≤ (Spec.Acc.accPrep params pre slot reports).2.1 ∧
+        x.2.2.2 ≤ (Spec.Acc.accPrep params pre slot reports).2.1 +
+          (Spec.Acc.accPrep params pre slot reports).2.1 * ((Spec.Acc.accPrep params pre slot reports).2.1 / 575) := by
+  intro x hx
+  have hg : (Spec.Acc.accPrep params pre slot reports).2.1 =
+      max params.blockAccGas (params.reportAccGas * params.coreCount + pre.pstate.alwaysAcc.values.sum) := rfl
+  generalize hG : (Spec.Acc.accPrep params pre slot reports).2.1 = g at hres hg ⊢
+  have hinv : ((tgas [] + pre.pstate.alwaysAcc.values.sum : Nat) : Int) ≤ (g : Int) := by
+    simp only [tgas, List.map_nil, List.sum_nil, Nat.zero_add]
+    have : pre.pstate.alwaysAcc.values.sum ≤ g := by rw [hg]; omega
+    exact_mod_cast this
+  obtain ⟨c, hc1, hc2, hc3⟩ := accSeq_gas params pre.entropy slot (roundGasOK_of params pre.entropy slot hP)
+    _ _ _ _ _ _ res hres hinv
+  obtain ⟨hT, hGu⟩ := statsOf_TG_le _ _ _ x hx
+  have hc1' : 575 * c ≤ g := by omega
+  have hc3' : (res.2.2.2.1.map (·.2)).sum ≤ g + g * c := Int.ofNat_le.mp (by push_cast; exact hc3)
+  have hcd : c ≤ g / 575 := (Nat.le_div_iff_mul_le (by decide)).mpr (by rw [Nat.mul_comm]; exact hc1')
+  have hgc : g * c ≤ g * (g / 575) := Nat.mul_le_mul_left _ hcd
+  simp only [List.length_nil, Nat.zero_add] at hc2
+  constructor <;> omega
 
 end Spec.AccGas

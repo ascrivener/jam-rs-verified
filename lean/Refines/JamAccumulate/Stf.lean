@@ -1,6 +1,7 @@
 import Refines.JamAccumulate.Queue
 import Refines.JamAccumulate.Seq
 import Spec.AccumulateTop
+import Spec.AccGas
 import Refines.JamReports.Main
 
 /-! # The accumulation STF (`crates/jam-accumulate/src/stf.rs`) equals jam-lean's `JAM.accumulate`
@@ -1797,6 +1798,22 @@ theorem accDigestsFit_of (hA : Spec.AccTop.ReadyBound P A) (hR : Spec.AccTop.Rep
     (hp : P.maxPackageItems * P.coreCount * (P.epochLen + 1) < 2 ^ 32) : AccDigestsFit A R :=
   Nat.lt_of_le_of_lt (Spec.AccTop.digests_le_of_bounds P A R hA hR) hp
 
+/-- **`AccGasBound`** (provisional, pending Adam): the block's accumulation gas
+    $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ is below $2^{32}$. -/
+def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 32
+
+/-- **`AccStatsFitTG` from the handler facts and `AccGasBound`**: $575 T \le g < 2^{32}$ and
+    $G \le g + g \lfloor g/575 \rfloor < 2^{64}$ (`Spec.AccGas.stats_TG_le`). -/
+theorem accStatsFitTG_of (hP : Spec.AccGas.PsiAGasOK P A.entropy slot) (hg : AccGasBound P A slot R) :
+    AccStatsFitTG P A slot R := by
+  intro res hres x hx
+  obtain ⟨hT, hG⟩ := Spec.AccGas.stats_TG_le P A slot R hP res hres x hx
+  unfold AccGasBound at hg
+  generalize (Spec.Acc.accPrep P A slot R).2.1 = g at hg hT hG
+  have h1 : g / 575 < 2 ^ 23 := by omega
+  have h2 : g * (g / 575) ≤ g * 2 ^ 23 := Nat.mul_le_mul_left _ (Nat.le_of_lt h1)
+  constructor <;> omega
+
 /-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $T$, $G$ parts.** -/
 theorem accStatsFit_of (hN : AccDigestsFit A R) (hTG : AccStatsFitTG P A slot R) : AccStatsFit P A slot R := by
   intro res hres x hx
@@ -2007,5 +2024,34 @@ theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI 
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
   accumulate_spec invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit hseq hcap
     (accStatsFit_of _ _ _ _ hN hTG)
+
+/-- **`accumulate_spec` with `AccStatsFit` discharged** from the digest bound `AccDigestsFit`, the
+    handler facts `PsiAGasOK` and `AccGasBound` (provisional). -/
+theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
+    (slot : U32) (reports : Slice jam_codec.WorkReport)
+    (hpre : Bridge.Acc.AccStateInv pre) (hrep : ∀ r ∈ reports.val, ReportSorted r)
+    (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hseq : AccSeqOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hcap : PrepCap pre reports ∧ AccRunCap (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport))
+    (hN : AccDigestsFit (Bridge.Acc.accStateOf pre) (reports.val.map workReport))
+    (hP : Spec.AccGas.PsiAGasOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre).entropy slot.val)
+    (hg : AccGasBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+      (reports.val.map workReport)) :
+    stf.accumulate invI memI inst inv params pre slot reports ⦃ x =>
+      match x.1 with
+      | .Ok res => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+            (reports.val.map workReport) = .ok (Bridge.Acc.accResultOf res) ∧
+          Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
+      | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+            (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
+  accumulate_spec_digests invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit hseq hcap
+    hN (accStatsFitTG_of _ _ _ _ hP hg)
 
 end Refines.JamAccumulate.Stf
