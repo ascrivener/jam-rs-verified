@@ -1,5 +1,8 @@
 # Chain invariant: handoff note
 
+**Wording rule (parent, 2026-11-30):** until S4 `ready` and S5 `stats` are fields of `StateInv`, no
+doc or PR calls it "the chain invariant" without saying S4/S5 are pending.
+
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
 

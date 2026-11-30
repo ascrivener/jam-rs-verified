@@ -4,7 +4,7 @@ import Spec.StateInv.Disputes
 import Spec.StateInv.History
 import Spec.StateInv.Privileged
 
-/-! # The chain invariant `StateInv` and its checker
+/-! # The chain invariant `StateInv` (S4 `ready` and S5 `stats` pending) and its checker
 
 `StateInv params σ` collects the semantic bounds on jam-lean's `State` that block import keeps
 (docs/chain-invariant-handoff.md). `checkStateInv` decides it (`checkStateInv_iff`), using only core
@@ -36,7 +36,8 @@ def ReadyDeps (params : Params) (ω : List (List ReadyEntry)) : Prop :=
 def AccumulatedBound (params : Params) (ξ : List OctetSet) : Prop :=
   ξ.length = params.epochLen ∧ ∀ x ∈ ξ, x.size ≤ params.coreCount * (params.epochLen + 1)
 
-/-- **The chain invariant** on jam-lean's state (semantic bounds). -/
+/-- **The chain invariant** on jam-lean's state (semantic bounds), **incomplete**: S4 `ReadyBound`
+    and S5 `StatsBound` are not fields yet (see the module docstring). -/
 structure StateInv (params : Params) (σ : JAM.State) : Prop where
   /-- S1: |ρ| = C and every pending report has ≤ I digests and ≤ J dependencies. -/
   rho : RhoBound params σ.avail

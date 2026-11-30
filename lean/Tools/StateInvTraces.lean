@@ -6,7 +6,9 @@ import Tests.V080
 v0.8.0, upgraded to v0.8.1 form by jam-lean's `upgradeRaw`): the genesis state and each step's
 pre- and post-state, under the trace parameters (`Tests.V080.tiny080`).
 
-Run: `lake env lean --run Tools/StateInvTraces.lean DIR` with DIR the `traces/` directory. -/
+Run: `lake env lean --run Tools/StateInvTraces.lean DIR` with DIR the `traces/` directory.
+With `--v081`, DIR holds the real v0.8.1 traces (jam-test-vectors#117, head af66762): states are
+decoded as they are, under `tiny081`. -/
 
 open JAM JAM.TraceState Spec.StateInv
 
@@ -34,9 +36,14 @@ def checkRaw (p : Params) (what : String) (raw : RawState) : IO Bool := do
     if !ok then IO.println s!"{what}: FAIL {failing p σ}"
     return ok
 
+/-- The v0.8.1 trace chain: `Params.tiny` with 𝖦_A and 𝖦_I as Adam settled (2026-11-30, jam-lean
+branch `claude/v081-vectors`). Neither enters `checkStateInv`. -/
+def tiny081 : Params := { Params.tiny with reportAccGas := 10000000, packageAuthGas := 50000000 }
+
 def main (args : List String) : IO UInt32 := do
-  let dir : System.FilePath := args.headD "traces"
-  let p := V080.tiny080
+  let v081 := args.contains "--v081"
+  let dir : System.FilePath := (args.filter (· != "--v081")).headD "traces"
+  let p := if v081 then tiny081 else V080.tiny080
   let names := ((← dir.readDir).map (·.fileName)).qsort (· < ·)
   let mut total := 0
   let mut pass := 0
@@ -44,7 +51,7 @@ def main (args : List String) : IO UInt32 := do
     let tdir := dir / name
     let mut tt := 0
     let mut tp := 0
-    match Decoder.run (genesis p) (← IO.FS.readBinFile (tdir / "genesis.bin")) >>= fun (_, r) => upgradeRaw r with
+    match Decoder.run (genesis p) (← IO.FS.readBinFile (tdir / "genesis.bin")) >>= fun (_, r) => if v081 then pure r else upgradeRaw r with
     | .error e => IO.println s!"{name}/genesis: {e}"; tt := tt + 1
     | .ok raw =>
       tt := tt + 1
@@ -52,7 +59,10 @@ def main (args : List String) : IO UInt32 := do
     let files := ((← tdir.readDir).map (·.fileName)).filter (fun f => f.endsWith ".bin" && f != "genesis.bin")
       |>.qsort (· < ·)
     for f in files do
-      match Decoder.run (V080.step080 p) (← IO.FS.readBinFile (tdir / f)) >>= fun (st, _) => upgradeStep st with
+      let bytes ← IO.FS.readBinFile (tdir / f)
+      let r : Except String Step := if v081 then Decoder.run (TraceState.step p) bytes
+        else Decoder.run (V080.step080 p) bytes >>= fun (st, _) => upgradeStep st
+      match r with
       | .error e => IO.println s!"{name}/{f}: {e}"; tt := tt + 2
       | .ok st =>
         tt := tt + 2
