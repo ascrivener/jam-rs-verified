@@ -33,9 +33,13 @@ structure ParamsOK (p : JAM.Params) : Prop where
   /-- $2 \le \mathsf{C}$: 𝕍 = {3c | c ∈ ℕ_{2…C+1}} (GP eq. valcount; jam-lean `validKeyCount`) is
       empty for C ≤ 1, so no state meets `StateInv`'s validator-length invariant then. -/
   cores : 2 ≤ p.coreCount
+  /-- $\mathsf{J} < 2^{32}$: a pending report has at most J dependencies (`StateInv`'s S1), so a report's
+      prerequisite and lookup counts plus one fit a 64-bit vector length
+      (`Refines.JamBlock.Discharge.prepFits_of_inv`, for the accumulation setup's `PrepCap`). -/
+  reportDeps : p.maxReportDeps < 2 ^ 32
 
-theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
 
 end Refines.JamBlock
