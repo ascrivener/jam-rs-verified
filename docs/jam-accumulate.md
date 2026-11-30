@@ -184,3 +184,18 @@ above). The capacity bounds the reads need come from the gas charge and `h64`.
 - Each case rebuilds memory pages in the generated Lean, and `designate`'s keys are at least 2016
   octets. So CI runs 125 cases (the nightly full run 1250). The keys are zero except 4 octets each,
   and are placed in a quarter of `designate`'s cases.
+## The accumulation STF's types (early, ahead of the STF)
+
+| Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
+| `ReadyEntry { report, deps }` | `ReadyEntry := WorkReport × OctetSet` | `readyEntryOf` (jam-codec's `workReport`, `hashSet`); `readyEntryOf_injective` under `ReadyInv` |
+| `AccState { slot, entropy, ready, accumulated, pstate }` | `AccState` | `accStateOf` (`partialStateOf` for the partial state); `accStateOf_injective` under `AccStateInv` |
+| `AccStat { digests, transfers, gas }` | `AccStat := Nat × Nat × Nat` | `accStatOf`; `accStatOf_injective` |
+| `AccResult { state, stats, outputs }` (outputs are $\theta'$) | `AccResult` | `accResultOf`, `statEntryOf`, `outputOf`; `accResultOf_injective` under `AccStateInv` of the state |
+| `AccumulationError` | `AccumulationError` | `accErrorOf`; `accErrorOf_injective` |
+
+These types are here so block import can build its state before the STF lands. Every bridge is
+field by field. The ready entries' dependency sets and the accumulated history are jam-codec
+`HashSet`s, read through `hashSet` (ofList) under the ascending invariant that
+`HashSet::from_sorted` establishes. `ReadyInv` and `AccStateInv` are not discharged yet: the
+accumulation STF will return them for its result. When it lands, its theorem will also prove that
+the `u32` counts and `u64` gas in the statistics do not wrap. The bridges stay `.val`.
