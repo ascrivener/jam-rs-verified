@@ -4,6 +4,8 @@ import Spec.JamAccumulate.ProvideInv
 import Spec.JamCodec
 import Spec.JamPvm.PsiMSim
 import Spec.JamAccumulate.PsiA
+import Spec.JamAccumulate.AccPar
+import Spec.JamAccumulate.Accumulation
 
 /-! # The deposit threshold: every account keeps its threshold balance
 
@@ -606,5 +608,157 @@ theorem psiA_dep (params : Params) (entropy : List UInt8) (e : PartialState) (t 
         · split
           · exact (psiM_dep _ _ _ _ _ _ hc).1
           · exact (psiM_dep _ _ _ _ _ _ hc).1
+
+/-! ## Δ₁ and Δ* -/
+
+section
+variable (params : Params) (entropy : List UInt8) (slot : Nat)
+
+theorem accOf_dep (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport)
+    (f : Std.ExtTreeMap Nat Nat) (hd : DepositOK e.accounts) (s : Nat) :
+    DepositOK (accOf params entropy slot e t r f s).state.accounts := by
+  unfold accOf
+  dsimp only
+  rw [discardIfBoth_eq]
+  split
+  · exact hd
+  · rw [oOf_eq]
+    split
+    · rw [accOne_eq]; exact psiA_dep _ _ _ _ _ _ _ hd
+    · exact hd
+
+theorem mem_toList_get {d : Accounts} {p : Nat × ServiceAccount} (hp : p ∈ d.toList) : d.get? p.1 = some p.2 := by
+  rw [Std.ExtTreeMap.get?_eq_getElem?]
+  exact (Std.ExtTreeMap.mem_toList_iff_getElem?_eq_some).mp hp
+
+theorem foldl_insert_dep : ∀ (L : List (Nat × ServiceAccount)) (init : Accounts), DepositOK init →
+    (∀ p ∈ L, AcctOK p.2) → DepositOK (L.foldl (fun mm p => mm.insert p.1 p.2) init)
+  | [], _, h, _ => h
+  | p :: ps, init, h, hl => by
+    rw [List.foldl_cons]
+    exact foldl_insert_dep ps _ (depositOK_insert h p.1 (hl p List.mem_cons_self))
+      (fun q hq => hl q (List.mem_cons_of_mem _ hq))
+
+theorem foldl_insert_map_dep (n : Accounts) (hn : DepositOK n) (init : Accounts) (hi : DepositOK init) :
+    DepositOK (n.foldl (fun mm k a => mm.insert k a) init) := by
+  rw [Std.ExtTreeMap.foldl_eq_foldl_toList]
+  exact foldl_insert_dep _ init hi (fun p hp => hn p.1 p.2 (mem_toList_get hp))
+
+theorem foldl_opt_dep (M : Nat → Option ServiceAccount) (hM : ∀ s a, M s = some a → AcctOK a) :
+    ∀ (L : List Nat) (init : Accounts), DepositOK init →
+      DepositOK (L.foldl (fun mm s => match M s with | some a => mm.insert s a | none => mm) init)
+  | [], _, h => h
+  | x :: xs, init, h => by
+    rw [List.foldl_cons]
+    apply foldl_opt_dep M hM xs
+    cases hx : M x with
+    | none => exact h
+    | some a => exact depositOK_insert h x (hM x a hx)
+
+theorem empty_dep : DepositOK (∅ : Accounts) := by
+  intro k a h; simp at h
+
+theorem mOf_dep (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport)
+    (f : Std.ExtTreeMap Nat Nat) (hd : DepositOK e.accounts) :
+    DepositOK (mOf params entropy slot e t r f) := by
+  unfold mOf
+  dsimp only
+  refine foldl_opt_dep _ ?_ _ _ empty_dep
+  intro s a h
+  split at h
+  · exact accOf_dep params entropy slot e t r f hd s s a h
+  · exact accOf_dep params entropy slot e t r f hd _ s a h
+
+theorem collectStep_dep (d n acc n' : Accounts) (hn : DepositOK n) (ha : DepositOK acc)
+    (h : collectStep d n acc = .ok n') : DepositOK n' := by
+  unfold collectStep at h
+  have key : ∀ (L : List (Nat × ServiceAccount)) (m : Accounts), DepositOK m → (∀ p ∈ L, AcctOK p.2) →
+      ∀ m', L.foldlM (m := Except AccumulationError) (fun (n' : Accounts) (p : Nat × ServiceAccount) =>
+        if d.contains p.1 then Except.ok n'
+        else if n.contains p.1 then Except.error (AccumulationError.newServiceConflict p.1)
+        else Except.ok (n'.insert p.1 p.2)) m = Except.ok m' → DepositOK m' := by
+    intro L
+    induction L with
+    | nil => intro m hm _ m' h; cases h; exact hm
+    | cons p ps ih =>
+      intro m hm hl m' h
+      rw [List.foldlM_cons] at h
+      split at h
+      · exact ih m hm (fun q hq => hl q (List.mem_cons_of_mem _ hq)) m' h
+      · split at h
+        · cases h
+        · exact ih _ (depositOK_insert hm p.1 (hl p List.mem_cons_self))
+            (fun q hq => hl q (List.mem_cons_of_mem _ hq)) m' h
+  exact key _ n hn (fun p hp => ha p.1 p.2 (mem_toList_get hp)) n' h
+
+theorem collectNew_dep (d : Accounts) (outs : List Accounts) (ho : ∀ o ∈ outs, DepositOK o) (n : Accounts)
+    (h : collectNew d outs = .ok n) : DepositOK n := by
+  rw [collectNew_eq] at h
+  have key : ∀ (L : List Accounts) (m : Accounts), DepositOK m → (∀ o ∈ L, DepositOK o) → ∀ m',
+      L.foldlM (m := Except AccumulationError) (fun n acc => collectStep d n acc) m = Except.ok m' →
+        DepositOK m' := by
+    intro L
+    induction L with
+    | nil => intro m hm _ m' h; cases h; exact hm
+    | cons o os ih =>
+      intro m hm hl m' h
+      rw [List.foldlM_cons] at h
+      cases hc : collectStep d m o with
+      | error err => rw [hc] at h; cases h
+      | ok m2 =>
+        rw [hc] at h
+        exact ih m2 (collectStep_dep d m o m2 hm (hl o List.mem_cons_self) hc)
+          (fun q hq => hl q (List.mem_cons_of_mem _ hq)) m' h
+  exact key outs ∅ empty_dep ho n h
+
+theorem provStep_dep (d : Accounts) (hd : DepositOK d) (p : Nat × List UInt8) :
+    DepositOK (provStep slot d p) := by
+  unfold provStep
+  dsimp only
+  cases hp : d.get? p.1 with
+  | none => exact hd
+  | some a =>
+    dsimp only
+    split
+    · rename_i hq
+      have hq' : a.requestGet (Blake2b.hash256 ⟨p.2.toArray⟩).toList p.2.length = some [] := by
+        simpa using hq
+      obtain ⟨e1, e2, e3, e4, e5⟩ := requestSet_some hq' [slot]
+      exact depositOK_insert hd p.1 (acctOK_mono (hd p.1 a hp) (Nat.le_of_eq e1) (Nat.le_of_eq e2) e3
+        (Nat.le_of_eq (by simp only []; rw [e4, e5])))
+    · exact hd
+
+theorem integrateProvisions_dep (d : Accounts) (hd : DepositOK d) (p : Provisions) :
+    DepositOK (integrateProvisions slot d p) := by
+  rw [integrateProvisions_eq]
+  have key : ∀ (L : List (Nat × List UInt8)) (m : Accounts), DepositOK m → DepositOK (L.foldl (provStep slot) m) := by
+    intro L
+    induction L with
+    | nil => intro m hm; exact hm
+    | cons q qs ih => intro m hm; rw [List.foldl_cons]; exact ih _ (provStep_dep slot m hm q)
+  exact key _ d hd
+
+/-- **Δ* keeps `DepositOK`.** -/
+theorem accPar_dep (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport)
+    (f : Std.ExtTreeMap Nat Nat) (hd : DepositOK e.accounts) (res : PartialState × List DeferredTransfer ×
+      List (Nat × List UInt8) × List (Nat × Nat))
+    (h : accPar params entropy slot e t r f = .ok res) : DepositOK res.1.accounts := by
+  rw [accPar_eq] at h
+  dsimp only at h
+  split at h
+  · cases h
+  · rename_i n hn
+    cases h
+    show DepositOK (integrateProvisions slot (mergedOf params entropy slot e t r f n) _)
+    apply integrateProvisions_dep
+    unfold mergedOf
+    refine foldl_insert_map_dep n ?_ _ (mOf_dep params entropy slot e t r f hd)
+    refine collectNew_dep _ _ ?_ n hn
+    intro o ho
+    simp only [List.mem_map] at ho
+    obtain ⟨s, _, rfl⟩ := ho
+    exact accOf_dep params entropy slot e t r f hd s
+
+end
 
 end Spec.Acc
