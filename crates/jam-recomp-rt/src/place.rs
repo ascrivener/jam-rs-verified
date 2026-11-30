@@ -106,3 +106,32 @@ pub fn place(m: &Module, b: Bases) -> Option<Placed> {
         call: b.code.wrapping_add(m.stubs.call),
     })
 }
+
+/// The code-only checks: the code `[code, code + code_len)` does not wrap around $2^{64}$ and the
+/// return address is outside it (`RecompilerCore.ExitOutsideCode`).
+fn code_ok(code_len: u64, code: u64, exit: u64) -> bool {
+    let f = fits(code, code_len as u128);
+    let x = exit.wrapping_sub(code) >= code_len;
+    f & x
+}
+
+/// The module's absolute addresses with the code at `code` and the return address `exit`. Every
+/// address the proved Rust computes (the entries, the relocated djump table, the panic and entry
+/// stubs) depends on the code base only: the native code reaches the PVM region, the page table,
+/// the context block and the djump table through X20–X23, which the trusted call sets from the
+/// buffers' actual addresses. So the data bases are not chosen here, and their disjointness is the
+/// operating system's (`NativeCallAt`). `None` unless the code-only checks pass.
+///
+/// Refines `Refines.JamRecompArm64.place` at any bases with this code base and return address.
+pub fn place_code(m: &Module, code: u64, exit: u64) -> Option<Placed> {
+    if !code_ok(m.code.len() as u64, code, exit) {
+        return None;
+    }
+    Some(Placed {
+        entry_l: relocate(code, &m.entry_l),
+        entry_c: relocate(code, &m.entry_c),
+        djump: relocate(code, &m.djump),
+        panic: code.wrapping_add(m.stubs.panic),
+        call: code.wrapping_add(m.stubs.call),
+    })
+}

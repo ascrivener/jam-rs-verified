@@ -160,7 +160,7 @@ inductive instr.ArgFormat where
 | ThreeReg : instr.ArgFormat
 
 /-- [jam_pvm::blob::JamBlob]
-    Source: 'crates/jam-pvm/src/blob.rs', lines 169:0-175:1
+    Source: 'crates/jam-pvm/src/blob.rs', lines 170:0-176:1
     Visibility: public -/
 structure blob.JamBlob where
   ro : alloc.vec.Vec Std.U8
@@ -168,15 +168,6 @@ structure blob.JamBlob where
   heap_pages : Std.U16
   stack_size : Std.U32
   code : alloc.vec.Vec Std.U8
-
-/-- [jam_pvm::memory::Perm]
-    Source: 'crates/jam-pvm/src/memory.rs', lines 45:0-49:1
-    Visibility: public -/
-@[discriminant u8]
-inductive memory.Perm where
-| None : memory.Perm
-| Read : memory.Perm
-| Write : memory.Perm
 
 /-- [jam_pvm::memory::Page]
     Source: 'crates/jam-pvm/src/memory.rs', lines 67:0-70:1
@@ -199,6 +190,15 @@ inductive memory.Slot (T : Type _) where
 structure memory.Dir where
   pages : alloc.vec.Vec (memory.Slot memory.Page)
 
+/-- [jam_pvm::memory::Perm]
+    Source: 'crates/jam-pvm/src/memory.rs', lines 45:0-49:1
+    Visibility: public -/
+@[discriminant u8]
+inductive memory.Perm where
+| None : memory.Perm
+| Read : memory.Perm
+| Write : memory.Perm
+
 /-- [jam_pvm::memory::PermDir]
     Source: 'crates/jam-pvm/src/memory.rs', lines 61:0-63:1
     Visibility: public -/
@@ -211,6 +211,16 @@ structure memory.PermDir where
 structure memory.Memory where
   perm_dirs : alloc.vec.Vec (memory.Slot memory.PermDir)
   dirs : alloc.vec.Vec (memory.Slot memory.Dir)
+
+/-- Trait declaration: [jam_pvm::mem::Mem]
+    Source: 'crates/jam-pvm/src/mem.rs', lines 13:0-24:1
+    Visibility: public -/
+structure mem.Mem (Self : Type _) where
+  read : Self → Std.U32 → Result Std.U8
+  write : Self → Std.U32 → Std.U8 → Result Self
+  readable : Self → Std.U32 → Result Bool
+  writable : Self → Std.U32 → Result Bool
+  set_page : Self → Std.U32 → memory.Perm → Result Self
 
 /-- [jam_pvm::program::Program]
     Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1
@@ -503,16 +513,6 @@ inductive exec_mem.MemOp where
 | Load : instr.Reg → Std.U64 → Std.Usize → Bool → exec_mem.MemOp
 | Store : Std.U64 → Std.Usize → Std.U64 → exec_mem.MemOp
 
-/-- Trait declaration: [jam_pvm::mem::Mem]
-    Source: 'crates/jam-pvm/src/mem.rs', lines 13:0-24:1
-    Visibility: public -/
-structure mem.Mem (Self : Type _) where
-  read : Self → Std.U32 → Result Std.U8
-  write : Self → Std.U32 → Std.U8 → Result Self
-  readable : Self → Std.U32 → Result Bool
-  writable : Self → Std.U32 → Result Bool
-  set_page : Self → Std.U32 → memory.Perm → Result Self
-
 /-- [jam_pvm::psi_h::HostStatus]
     Source: 'crates/jam-pvm/src/psi_h.rs', lines 15:0-22:1
     Visibility: public -/
@@ -550,7 +550,7 @@ structure psi_h.CountingHost where
   calls : Std.U64
 
 /-- [jam_pvm::psi_m::InvOutput]
-    Source: 'crates/jam-pvm/src/psi_m.rs', lines 11:0-18:1
+    Source: 'crates/jam-pvm/src/psi_m.rs', lines 12:0-19:1
     Visibility: public -/
 @[discriminant isize]
 inductive psi_m.InvOutput where
