@@ -176,4 +176,110 @@ theorem push_flat_outer_spec (out : alloc.vec.Vec accumulation.ReadyEntry)
 termination_by t.val - i.val
 decreasing_by scalar_decr_tac
 
+/-- Strictly ascending services. -/
+def AscN (l : List U32) : Prop := (l.map (·.val)).Pairwise (· < ·)
+
+theorem insert_u32_loop_spec (v : alloc.vec.Vec U32) (s : U32) (p : Usize) (hp : p.val ≤ v.length)
+    (hlt : ∀ j (hj : j < v.length), j < p.val → (v.val[j]'(by scalar_tac)).val < s.val) :
+    stf.insert_u32_loop v s p ⦃ q => q.val ≤ v.length ∧
+      (∀ j (hj : j < v.length), j < q.val → (v.val[j]'(by scalar_tac)).val < s.val) ∧
+      (∀ hq : q.val < v.length, s.val ≤ (v.val[q.val]'(by scalar_tac)).val) ⦄ := by
+  unfold stf.insert_u32_loop
+  simp only []
+  split
+  · step as ⟨x, hx⟩
+    split
+    · step as ⟨p1, hp1⟩
+      apply insert_u32_loop_spec v s p1 (by scalar_tac)
+      intro j hj hj1
+      rcases Nat.lt_or_ge j p.val with h | h
+      · exact hlt j hj h
+      · have : j = p.val := by scalar_tac
+        subst this; rw [← hx]; scalar_tac
+    · simp only [WP.spec_ok]
+      refine ⟨by scalar_tac, hlt, fun _ => ?_⟩
+      rw [← hx]; scalar_tac
+  · simp only [WP.spec_ok]
+    exact ⟨hp, hlt, fun h => absurd h (by scalar_tac)⟩
+termination_by v.length - p.val
+decreasing_by scalar_decr_tac
+
+theorem ascN_insert (l : List U32) (s : U32) (p : Nat) (hp : p ≤ l.length) (hl : AscN l)
+    (hlt : ∀ j (hj : j < l.length), j < p → l[j].val < s.val)
+    (hge : ∀ hq : p < l.length, s.val < l[p].val) :
+    AscN (l.take p ++ s :: l.drop p) := by
+  unfold AscN at *
+  rw [List.map_append, List.map_cons, List.pairwise_append, List.pairwise_cons]
+  have hsplit := hl
+  rw [← List.take_append_drop p l, List.map_append, List.pairwise_append] at hsplit
+  refine ⟨hsplit.1, ⟨?_, hsplit.2.1⟩, ?_⟩
+  · intro b hb
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hb
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
+    rw [List.getElem_drop]
+    have hk' : p + k < l.length := by simp at hk; omega
+    rcases Nat.eq_zero_or_pos k with h0 | h0
+    · subst h0; simpa using hge hk'
+    · have h1 := hge (by omega)
+      have h2 : l[p].val < l[p + k].val := by
+        have := List.pairwise_iff_getElem.mp hl p (p + k) (by simp; omega) (by simp; omega) (by omega)
+        simpa using this
+      omega
+  · intro a ha b hb
+    simp only [List.mem_cons] at hb
+    rcases hb with rfl | hb
+    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hx
+      rw [List.getElem_take]
+      have hj' : j < p := by simp at hj; omega
+      exact hlt j (by omega) hj'
+    · exact hsplit.2.2 a ha b hb
+
+theorem insertIdx_take_drop {α : Type} : ∀ (l : List α) (i : Nat) (x : α), i ≤ l.length →
+    l.insertIdx i x = l.take i ++ x :: l.drop i
+  | l, 0, x, _ => by simp [List.insertIdx_zero]
+  | [], i + 1, x, h => by simp at h
+  | a :: l, i + 1, x, h => by
+    rw [List.insertIdx_succ_cons, insertIdx_take_drop l i x (by simp at h; omega)]
+    simp
+
+theorem insert_u32_spec (v : alloc.vec.Vec U32) (s : U32) (hv : AscN v.val)
+    (hfit : v.length < Usize.max) :
+    stf.insert_u32 v s ⦃ w => AscN w.val ∧ (∀ y, y ∈ w.val ↔ y ∈ v.val ∨ y = s) ∧
+      w.length ≤ v.length + 1 ⦄ := by
+  unfold stf.insert_u32
+  step with insert_u32_loop_spec v s 0#usize (by simp) (fun j _ h => absurd h (by simp))
+    as ⟨p, hp1, hp2, hp3⟩
+  split
+  · rename_i heq
+    step as ⟨w, hw⟩
+    have hpl : p.val = v.val.length := by scalar_tac
+    refine ⟨?_, fun y => ?_, by simp [alloc.vec.Vec.length, hw]⟩
+    · rw [hw]
+      have := ascN_insert v.val s p.val (by scalar_tac) hv (fun j hj h => hp2 j hj h)
+        (fun h => absurd h (by scalar_tac))
+      rwa [List.take_of_length_le (by scalar_tac), List.drop_of_length_le (by scalar_tac)] at this
+    · rw [hw]; simp
+  · step as ⟨x, hx⟩
+    have hplt : p.val < v.val.length := by scalar_tac
+    split
+    · rename_i hne
+      step as ⟨w, hw⟩
+      have hgt : s.val < (v.val[p.val]'hplt).val := by
+        have := hp3 hplt
+        have : (v.val[p.val]'hplt) ≠ s := by rw [← hx]; simpa using hne
+        have hne' : (v.val[p.val]'hplt).val ≠ s.val := fun h => this (UScalar.eq_of_val_eq h)
+        omega
+      refine ⟨?_, fun y => ?_, by simp [alloc.vec.Vec.length, hw, List.length_insertIdx]; split <;> omega⟩
+      · rw [hw, insertIdx_take_drop _ _ _ (by scalar_tac)]
+        exact ascN_insert v.val s p.val (by scalar_tac) hv (fun j hj h => hp2 j hj h) (fun _ => hgt)
+      · rw [hw, List.mem_insertIdx (by scalar_tac)]
+        tauto
+    · rename_i heq
+      simp only [WP.spec_ok]
+      have : v.val[p.val]'hplt = s := by
+        rw [← hx]; exact UScalar.eq_of_val_eq (by simpa using heq)
+      refine ⟨hv, fun y => ⟨fun h => Or.inl h, fun h => h.elim id (fun e => e ▸ this ▸ List.getElem_mem hplt)⟩,
+        by omega⟩
+
 end Refines.JamAccumulate.Stf

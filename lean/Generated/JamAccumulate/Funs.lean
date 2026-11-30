@@ -6725,7 +6725,7 @@ def stf.sort_outputs_loop0_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::stf::sort_outputs]: loop 0:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 125:4-135:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 125:4-137:5
     Visibility: public -/
 @[rust_loop]
 def stf.sort_outputs_loop0
@@ -6740,8 +6740,9 @@ def stf.sort_outputs_loop0
     let p ← stf.sort_outputs_loop0_loop0 out x 0#usize
     let i2 := alloc.vec.Vec.len out
     let out1 ←
-      if p < i2
-      then
+      if p = i2
+      then alloc.vec.Vec.push out x
+      else
         do
         let p1 ←
           alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Std.U32
@@ -6750,14 +6751,13 @@ def stf.sort_outputs_loop0
         if b1
         then alloc.vec.Vec.insert out p x
         else ok out
-      else alloc.vec.Vec.insert out p x
     let i3 ← i + 1#usize
     stf.sort_outputs_loop0 b out1 i3
   else ok out
 partial_fixpoint
 
 /-- [jam_accumulate::stf::sort_outputs]:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 122:0-137:1
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 122:0-139:1
     Visibility: public -/
 @[reducible]
 def stf.sort_outputs
@@ -6768,7 +6768,7 @@ def stf.sort_outputs
     32#usize))) 0#usize
 
 /-- [jam_accumulate::stf::insert_u32]: loop 0:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 142:4-144:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 144:4-146:5
     Visibility: public -/
 @[rust_loop]
 def stf.insert_u32_loop
@@ -6788,7 +6788,7 @@ def stf.insert_u32_loop
 partial_fixpoint
 
 /-- [jam_accumulate::stf::insert_u32]:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 140:0-148:1
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 142:0-152:1
     Visibility: public -/
 def stf.insert_u32
   (v : alloc.vec.Vec Std.U32) (s : Std.U32) :
@@ -6796,17 +6796,17 @@ def stf.insert_u32
   := do
   let p ← stf.insert_u32_loop v s 0#usize
   let i := alloc.vec.Vec.len v
-  if p < i
-  then
+  if p = i
+  then alloc.vec.Vec.push v s
+  else
     let i1 ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v p
-    if i1 = s
-    then ok v
-    else alloc.vec.Vec.insert v p s
-  else alloc.vec.Vec.insert v p s
+    if i1 != s
+    then alloc.vec.Vec.insert v p s
+    else ok v
 
 /-- [jam_accumulate::stf::acc_stats]: loop 1:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 162:8-165:9
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 166:8-169:9
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop0_loop0
@@ -6827,7 +6827,7 @@ def stf.acc_stats_loop0_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 0:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 159:4-167:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 163:4-171:5
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop0
@@ -6846,7 +6846,7 @@ def stf.acc_stats_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 2:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 169:4-172:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 173:4-176:5
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop1
@@ -6865,7 +6865,7 @@ def stf.acc_stats_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 3:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 174:4-177:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 178:4-181:5
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop2
@@ -6884,7 +6884,7 @@ def stf.acc_stats_loop2
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 6:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 187:12-192:13
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 191:12-196:13
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop3_loop0_loop0
@@ -6907,7 +6907,7 @@ def stf.acc_stats_loop3_loop0_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 5:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 184:8-194:9
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 188:8-198:9
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop3_loop0
@@ -6926,7 +6926,7 @@ def stf.acc_stats_loop3_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 7:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 197:8-202:9
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 201:8-206:9
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop3_loop1
@@ -6947,7 +6947,7 @@ def stf.acc_stats_loop3_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 8:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 205:8-210:9
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 209:8-214:9
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop3_loop2
@@ -6971,7 +6971,7 @@ def stf.acc_stats_loop3_loop2
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]: loop 4:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 180:4-215:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 184:4-219:5
     Visibility: public -/
 @[rust_loop]
 def stf.acc_stats_loop3
@@ -7027,7 +7027,7 @@ def stf.acc_stats_loop3
 partial_fixpoint
 
 /-- [jam_accumulate::stf::acc_stats]:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 152:0-217:1
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 156:0-221:1
     Visibility: public -/
 def stf.acc_stats
   (accounted : Slice jam_codec.WorkReport)
@@ -7042,7 +7042,7 @@ def stf.acc_stats
     accumulation.AccStat)) 0#usize
 
 /-- [jam_accumulate::stf::accumulate]: loop 0:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 241:4-247:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 245:4-251:5
     Visibility: public -/
 @[rust_loop]
 def stf.accumulate_loop0
@@ -7069,7 +7069,7 @@ def stf.accumulate_loop0
 partial_fixpoint
 
 /-- [jam_accumulate::stf::accumulate]: loop 1:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 251:4-254:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 255:4-258:5
     Visibility: public -/
 @[rust_loop]
 def stf.accumulate_loop1
@@ -7091,7 +7091,7 @@ def stf.accumulate_loop1
 partial_fixpoint
 
 /-- [jam_accumulate::stf::accumulate]: loop 2:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 260:4-273:5
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 264:4-277:5
     Visibility: public -/
 @[rust_loop]
 def stf.accumulate_loop2
@@ -7146,7 +7146,7 @@ def stf.accumulate_loop2
 partial_fixpoint
 
 /-- [jam_accumulate::stf::accumulate]:
-    Source: 'crates/jam-accumulate/src/stf.rs', lines 223:0-281:1
+    Source: 'crates/jam-accumulate/src/stf.rs', lines 227:0-285:1
     Visibility: public -/
 def stf.accumulate
   {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)

@@ -128,7 +128,9 @@ pub fn sort_outputs(b: &[(u32, Hash)]) -> Vec<(u32, Hash)> {
         while p < out.len() && out_lt(&out[p], &x) {
             p += 1;
         }
-        if !(p < out.len() && !out_lt(&x, &out[p])) {
+        if p == out.len() {
+            out.push(x);
+        } else if out_lt(&x, &out[p]) {
             out.insert(p, x);
         }
         i += 1;
@@ -142,7 +144,9 @@ pub fn insert_u32(v: &mut Vec<u32>, s: u32) {
     while p < v.len() && v[p] < s {
         p += 1;
     }
-    if !(p < v.len() && v[p] == s) {
+    if p == v.len() {
+        v.push(s);
+    } else if v[p] != s {
         v.insert(p, s);
     }
 }
