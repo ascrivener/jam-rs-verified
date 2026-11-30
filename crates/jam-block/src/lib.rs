@@ -10,6 +10,7 @@
 //! land.
 
 pub mod inv;
+pub mod state;
 
 use jam_codec::{Hash, WorkReport};
 
