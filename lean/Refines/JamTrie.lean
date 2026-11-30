@@ -3,13 +3,14 @@ import Bridge.JamTrie
 import Spec.JamTrie
 import Spec.ByteArray
 import Spec.Sets
+import Refines.JamHash.Blake2b
 
 /-! # The Rust state Merklization refines jam-lean's (GP v0.8.1 Appendix D)
 
 The proofs use jam-lean only through the characterisation lemmas of `Spec/JamTrie.lean`.
 
 Each theorem states that a function of `crates/jam-trie`, as translated by Aeneas, terminates
-without panicking and returns exactly jam-lean's value. Functions taking a `Hasher` assume the shared
+without panicking and returns exactly jam-lean's value. Functions taking a `Blake2b256` instance assume the shared
 hypothesis `Bridge.HashRefines inst.hash256`: the instance computes Blake2b-256, the hash jam-lean's
 trie definitions use. `leaf_model` applies `leaf_spec` to `Bridge.model` (jam-lean's own hash), so
 the hypothesis is satisfiable and the theorem not vacuous.
@@ -142,9 +143,9 @@ decreasing_by scalar_decr_tac
 termination_by 32 - j.val
 decreasing_by scalar_decr_tac
 
-/-- $L(k, v)$: given a `Hasher` computing Blake2b-256, the Rust `leaf k v` returns exactly
+/-- $L(k, v)$: given a `Blake2b256` instance computing Blake2b-256, the Rust `leaf k v` returns exactly
     `JAM.Trie.leaf k v`, for every 31-octet key `k` and value `v`. -/
-theorem leaf_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash256)
+theorem leaf_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (k : Array U8 31#usize) (v : Slice U8) :
     leaf inst k v ⦃ n => octets n.val = JAM.Trie.leaf (octets k.val) (octets v.val) ⦄ := by
   obtain ⟨d, hd, hdo0⟩ := hH v
@@ -285,10 +286,10 @@ theorem entries_filter (d : Slice Entry) (idx : List Usize) (depth : Nat) (b : B
   simp only [entries, List.filter_map, entry, Function.comp_def]
   rfl
 
-/-- $M$: given a `Hasher` refining Blake2b-256 (`HashRefines`), the Rust `merkle fuel depth d idx` returns
+/-- $M$: given a `Blake2b256` instance refining Blake2b-256 (`HashRefines`), the Rust `merkle fuel depth d idx` returns
     exactly `JAM.Trie.merkle fuel depth` of the entries `d[j]`, `j ∈ idx`. The hypotheses: the
     indices are in bounds, and `depth + fuel` fits a `usize`. -/
-theorem merkle_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash256) (d : Slice Entry) :
+theorem merkle_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256) (d : Slice Entry) :
     ∀ (n : Nat) (fuel depth : Usize) (idx : Slice Usize), fuel.val = n →
       (∀ j ∈ idx.val, j.val < d.length) → depth.val + fuel.val ≤ Usize.max →
       merkle inst fuel depth d idx ⦃ r =>
@@ -431,9 +432,9 @@ theorem merkle_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash256)
 termination_by d.length - i.val
 decreasing_by have : (1#usize).val = 1 := rfl; scalar_tac
 
-/-- $M(d)$: given a `Hasher` refining Blake2b-256 (`HashRefines`), the Rust `root d` returns exactly
+/-- $M(d)$: given a `Blake2b256` instance refining Blake2b-256 (`HashRefines`), the Rust `root d` returns exactly
     `JAM.Trie.merkle 248 0` of the entries of `d`, in order. -/
-theorem root_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash256) (d : Slice Entry) :
+theorem root_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256) (d : Slice Entry) :
     root inst d ⦃ r => octets r.val = JAM.Trie.merkle 248 0 (d.val.map entry) ⦄ := by
   unfold root
   step*
@@ -601,16 +602,16 @@ theorem from_sorted_spec (v : alloc.vec.Vec Entry) :
   step*
 
 /-- The hash hypothesis of `leaf_spec` is satisfiable: with `Bridge.model` (jam-lean's own
-    $\mathcal{H}$) as the `Hasher`, the theorem applies. -/
+    $\mathcal{H}$) as the `Blake2b256` instance, the theorem applies. -/
 theorem leaf_model (k : Array U8 31#usize) (v : Slice U8) :
-    leaf (⟨Bridge.model⟩ : Hasher Unit) k v ⦃ n =>
+    leaf (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit) k v ⦃ n =>
       octets n.val = JAM.Trie.leaf (octets k.val) (octets v.val) ⦄ :=
   leaf_spec ⟨Bridge.model⟩ Bridge.hashRefines_model k v
 
-/-- $M(d)$ of a dictionary: given a `Hasher` refining Blake2b-256 and entries in strictly
+/-- $M(d)$ of a dictionary: given a `Blake2b256` instance refining Blake2b-256 and entries in strictly
     ascending key order, the Rust `root d` returns exactly `JAM.Trie.root` of the dictionary they
     list. -/
-theorem root_dict_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash256)
+theorem root_dict_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : Slice Entry) (hs : KeysAscending d.val) :
     root inst d ⦃ r => octets r.val = JAM.Trie.root (Std.ExtTreeMap.ofList (d.val.map entry)) ⦄ := by
   have := root_spec inst hH d
@@ -619,7 +620,7 @@ theorem root_dict_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash2
 /-- `root_sorted` of a dictionary built by `SortedEntries::from_sorted v` is `JAM.Trie.root` of
     the dictionary `v` lists: the order hypothesis of `root_dict_spec` is discharged by the
     constructor (`from_sorted_spec`). -/
-theorem root_sorted_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.hash256)
+theorem root_sorted_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (v : alloc.vec.Vec Entry) (s : SortedEntries) (h : SortedEntries.from_sorted v = ok (some s)) :
     root_sorted inst s ⦃ r =>
       octets r.val = JAM.Trie.root (Std.ExtTreeMap.ofList (v.val.map entry)) ⦄ := by
@@ -636,17 +637,47 @@ theorem root_sorted_spec {T : Type} (inst : Hasher T) (hH : HashRefines inst.has
   · cases hn
 
 /-- The hash hypothesis of `root_spec` is satisfiable: with `Bridge.model` (jam-lean's own
-    $\mathcal{H}$) as the `Hasher`, the theorem applies. -/
+    $\mathcal{H}$) as the `Blake2b256` instance, the theorem applies. -/
 theorem root_model (d : Slice Entry) :
-    root (⟨Bridge.model⟩ : Hasher Unit) d ⦃ r =>
+    root (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit) d ⦃ r =>
       octets r.val = JAM.Trie.merkle 248 0 (d.val.map entry) ⦄ :=
   root_spec ⟨Bridge.model⟩ Bridge.hashRefines_model d
 
 /-- Likewise for `root_sorted_spec`. -/
 theorem root_sorted_model (v : alloc.vec.Vec Entry) (s : SortedEntries)
     (h : SortedEntries.from_sorted v = ok (some s)) :
-    root_sorted (⟨Bridge.model⟩ : Hasher Unit) s ⦃ r =>
+    root_sorted (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit) s ⦃ r =>
       octets r.val = JAM.Trie.root (Std.ExtTreeMap.ofList (v.val.map entry)) ⦄ :=
   root_sorted_spec ⟨Bridge.model⟩ Bridge.hashRefines_model v s h
+
+/-! ## With the proved Blake2b-256: no hash hypothesis
+
+`jam_hash::Blake2b` satisfies `HashRefines` by theorem (`Refines.JamHash.Blake2b.blake2b_hashRefines`),
+so each theorem above holds for it with no hash hypothesis. -/
+
+/-- $L(k, v)$ with the proved Blake2b-256. -/
+theorem leaf_blake2b (k : Array U8 31#usize) (v : Slice U8) :
+    leaf jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 k v ⦃ n =>
+      octets n.val = JAM.Trie.leaf (octets k.val) (octets v.val) ⦄ :=
+  leaf_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines k v
+
+/-- $M$ (with fuel 248, as `JAM.Trie.root`) with the proved Blake2b-256. -/
+theorem root_blake2b (d : Slice Entry) :
+    root jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 d ⦃ r =>
+      octets r.val = JAM.Trie.merkle 248 0 (d.val.map entry) ⦄ :=
+  root_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines d
+
+/-- $M(d)$ of a dictionary in strictly ascending key order, with the proved Blake2b-256. -/
+theorem root_dict_blake2b (d : Slice Entry) (hs : KeysAscending d.val) :
+    root jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 d ⦃ r =>
+      octets r.val = JAM.Trie.root (Std.ExtTreeMap.ofList (d.val.map entry)) ⦄ :=
+  root_dict_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines d hs
+
+/-- `root_sorted` with the proved Blake2b-256: no hash and no order hypothesis. -/
+theorem root_sorted_blake2b (v : alloc.vec.Vec Entry) (s : SortedEntries)
+    (h : SortedEntries.from_sorted v = ok (some s)) :
+    root_sorted jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 s ⦃ r =>
+      octets r.val = JAM.Trie.root (Std.ExtTreeMap.ofList (v.val.map entry)) ⦄ :=
+  root_sorted_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines v s h
 
 end Refines.JamTrie
