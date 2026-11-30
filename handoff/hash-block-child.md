@@ -27,3 +27,7 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 - 2026-11-30 16:45: **#170 CI incremental** (claude/ci-incremental, worktree /home/user/jrv-ci). Plan: let the cold run
   finish, push a no-op commit (non-Lean), measure, push a one-file Lean comment change, measure, revert it, put the numbers
   in the PR body, merge on green, report to the parent.
+- 2026-11-30 16:55: Path-skip PR (the second CI PR, approved by Adam via the parent). The draft exists only uncommitted in
+  /home/user/jrv-skip (branch claude/ci-path-skip on top of claude/ci-incremental). The auto-mode classifier denied the
+  commit and push (Undermining Oversight), so I'm waiting for Adam's direct permission. The design is in my message to
+  the parent: a `changes` job, scripts/ci-changes.py, fail-open conditions on lean, difftest-pvm and lean-isa.
