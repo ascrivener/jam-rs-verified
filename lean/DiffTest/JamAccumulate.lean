@@ -14,7 +14,7 @@ namespace DiffTest.JamAccumulate
 open DiffTest jam_accumulate DiffTest.JamPvmMemory
 
 /-- The case tags this module checks. -/
-def tags : List String := ["acc_host", "acc_bounds", "acc_count", "acc_ctx", "acc_priv"]
+def tags : List String := ["acc_host", "acc_bounds", "acc_count", "acc_ctx", "acc_priv", "acc_acct"]
 
 def statusStr : jam_pvm.psi_h.HostStatus → String
   | .Cont => "cont"
@@ -197,6 +197,36 @@ def runCase (ws : List String) : Option Bool :=
       (fun hs => hs.val.flatMap (fun h => h.val.map (·.val)))
     pure (statusStr s == st && toString g'.val == gas' && JamPvmExecMem.regsStr r' == regs' &&
       s!"{privStr sx}|{JamAccount.hexStr stg}|{JamAccount.hexStr q}" == dg)
+  | ["acc_acct", f, pages, blobs, regs, gas, slot, xid, mrn, accs, st, gas', regs', dg] => do
+    let m ← writeBlobs (← build pages "-") blobs
+    let r ← JamPvmExecMem.regsOf regs
+    let g ← u64of (← gas.toNat?)
+    let sl ← JamAccount.u32Of slot
+    let [mg, rg, nx] := mrn.splitOn ":" | none
+    let x0 := emptyImpl (← JamAccount.u32Of xid) (← ctxAccountsOf accs)
+    let s0 := x0.state
+    let ps : ctx.PartialState := { s0 with manager := ← JamAccount.u32Of mg, registrar := ← JamAccount.u32Of rg }
+    let x : ctx.Implications := { x0 with state := ps, next_free := ← JamAccount.u32Of nx }
+    let c : ctx.AccCtx := { x := x, y := { x with id := 0#u32 } }
+    let inst := jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+    let ((s, g'), r', c') ← match f with
+      | "new" => do
+        let ((s, g'), r', _, c') ← okv (host.accumulate.host_new JamAccount.blake2bInst inst g r m sl c)
+        pure ((s, g'), r', c')
+      | "upgrade" => do
+        let ((s, g'), r', _, c') ← okv (host.accumulate.host_upgrade inst g r m c)
+        pure ((s, g'), r', c')
+      | "supervisor" => okv (host.accumulate.host_supervisor g r c)
+      | "eject" => okv (host.accumulate.host_eject g r sl c)
+      | _ => none
+    let xa : alloc.vec.Vec (jam_collections.Entry U32 jam_account.ServiceAccount) := c'.x.state.accounts
+    let accStrs := xa.val.map fun e =>
+      let a := e.value
+      s!"{e.key.val}.{a.balance.val}.{a.supervisor_balance.val}.{a.supervisor.val}.{a.supervisor_created.val}.{a.created.val}.{a.items.val}.{a.octets.val}.{a.gratis.val}.{a.min_acc_gas.val}.{a.min_memo_gas.val}.{a.parent.val}.{JamAccount.hexStr (a.code_hash.val.map (·.val))}"
+    let accs' := if accStrs.isEmpty then "-" else ",".intercalate accStrs
+    let mods := joinNat ((c'.x.modified : alloc.vec.Vec U32).val.map (·.val))
+    pure (statusStr s == st && toString g'.val == gas' && JamPvmExecMem.regsStr r' == regs' &&
+      s!"{accs'}|{c'.x.next_free.val}|{mods}" == dg)
   | _ => none
 
 end DiffTest.JamAccumulate

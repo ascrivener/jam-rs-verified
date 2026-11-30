@@ -838,3 +838,183 @@ fn zero_params() -> Params {
         epoch_tail_start: 0,
     }
 }
+
+/// The account functions on the context (`new`, `upgrade`, `supervisor`, `eject`):
+///
+/// `acc_acct <fn> <pages> <blobs> <regs> <gas> <slot> <xid> <mgr>:<reg>:<next> <accounts> <status> <gas'> <regs'> <digest>`
+///
+/// `blobs` as for `acc_priv`; `accounts` as for `acc_ctx` (each account's creation slot is drawn so
+/// `eject`'s "created this slot" check occurs); $x$'s manager, registrar and next free id are given.
+/// `digest` lists $x$'s accounts afterwards (`id.balance.sbal.sup.supc.created.items.octets.gratis.g.m.parent.hash`),
+/// then `|` the next free id and `|` the modified services.
+pub fn acct_cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
+    use jam_accumulate::ctx::{AccCtx, Implications, PartialState};
+    use jam_accumulate::host::accumulate::{host_eject, host_new, host_supervisor, host_upgrade};
+    use jam_collections::SortedSet;
+    let count = if crate::full_scale() { n / 16 } else { n / 80 };
+    for k in 0..count {
+        let f = ["new", "new", "upgrade", "supervisor", "eject"][k % 5];
+        let slot = below(rng, 4) as u32;
+        let xid = below(rng, 4) as u32;
+        let xcreated = below(rng, 4) as u32;
+        let mut d: Accounts = SortedMap::empty();
+        let mut accs = Vec::new();
+        for id in 0..below(rng, 4) as u32 + 1 {
+            let (mut a, mut ops, _, _) = account(rng);
+            if f == "eject" && below(rng, 2) == 0 {
+                a = empty_account();
+                ops = "-".to_string();
+            }
+            a.created = if id == xid { xcreated } else { below(rng, 4) as u32 };
+            if id != xid && below(rng, 2) == 0 {
+                a.supervisor = xid;
+                a.supervisor_created = xcreated;
+            } else {
+                a.supervisor = below(rng, 4) as u32;
+                a.supervisor_created = below(rng, 4) as u32;
+            }
+            a.balance = match below(rng, 3) {
+                0 => below(rng, 400),
+                1 => rng.spread() >> 8,
+                _ => 1_000_000,
+            };
+            a.supervisor_balance = below(rng, 600);
+            a.gratis = if below(rng, 4) == 0 { below(rng, 300) } else { 0 };
+            accs.push(format!(
+                "{id}:{}:{}:{}:{}:{}:{}={ops}",
+                a.supervisor, a.supervisor_created, a.created, a.balance, a.supervisor_balance, a.gratis
+            ));
+            d.insert(id, a);
+        }
+        let mgr = if below(rng, 2) == 0 { xid } else { below(rng, 4) as u32 };
+        let regr = if below(rng, 2) == 0 { xid } else { below(rng, 4) as u32 };
+        let next = match below(rng, 3) {
+            0 => 65536 + below(rng, 4) as u32,
+            1 => below(rng, 4) as u32,
+            _ => 70_000,
+        };
+        let mut m = Memory::empty();
+        let mut page_strs = Vec::new();
+        for pg in 0..2u32 {
+            if below(rng, 5) != 0 {
+                Mem::set_page(&mut m, BASE + pg * 4096, Perm::Write);
+                page_strs.push(format!("{}:w", BASE + pg * 4096));
+            }
+        }
+        let mut blobs: Vec<String> = Vec::new();
+        let mut regs = [0u64; 13];
+        for r in regs.iter_mut() {
+            *r = reg(rng);
+        }
+        let who = |rng: &mut Lcg| -> u64 {
+            match below(rng, 6) {
+                0 | 1 => u64::MAX,
+                2 => rng.spread(),
+                _ => below(rng, 4),
+            }
+        };
+        regs[7] = who(rng);
+        let at = BASE + below(rng, 4096) as u32;
+        match f {
+            "new" => {
+                let mut e: Vec<u8> = (0..32).map(|_| (rng.next() >> 56) as u8).collect();
+                let l: u32 = match below(rng, 6) {
+                    0 => u32::MAX - below(rng, 2) as u32,
+                    _ => below(rng, 100) as u32,
+                };
+                e.extend_from_slice(&l.to_le_bytes());
+                e.extend_from_slice(&rng.spread().to_le_bytes());
+                e.extend_from_slice(&rng.spread().to_le_bytes());
+                let gr: u64 = if below(rng, 4) == 0 { below(rng, 300) } else { 0 };
+                e.extend_from_slice(&gr.to_le_bytes());
+                for (j, &b) in e.iter().enumerate() {
+                    m.write(at + j as u32, b);
+                }
+                blobs.push(format!("{at}@{}", hex(&e)));
+                regs[8] = match below(rng, 3) {
+                    0 => below(rng, 5),
+                    1 => 65536 + below(rng, 3),
+                    _ => rng.spread(),
+                };
+                regs[9] = below(rng, 5);
+                regs[10] = if below(rng, 8) == 0 { rng.spread() } else { at as u64 };
+            }
+            "upgrade" => {
+                let h: Vec<u8> = (0..32).map(|_| (rng.next() >> 56) as u8).collect();
+                for (j, &b) in h.iter().enumerate() {
+                    m.write(at + j as u32, b);
+                }
+                blobs.push(format!("{at}@{}", hex(&h)));
+                regs[8] = if below(rng, 6) == 0 { rng.spread() } else { at as u64 };
+                regs[9] = rng.spread();
+                regs[10] = rng.spread();
+            }
+            "supervisor" => {
+                regs[8] = who(rng);
+            }
+            _ => {
+                regs[7] = if below(rng, 5) == 0 { rng.spread() } else { below(rng, 5) };
+            }
+        }
+        let gas = match below(rng, 6) {
+            0 => below(rng, 5000),
+            _ => 1_000_000_000,
+        };
+        let x = Implications {
+            id: xid,
+            state: PartialState {
+                accounts: d,
+                staging: Vec::new(),
+                auth_queue: Vec::new(),
+                manager: mgr,
+                assigners: Vec::new(),
+                delegator: 0,
+                registrar: regr,
+                always_acc: SortedMap::empty(),
+            },
+            next_free: next,
+            xfers: Vec::new(),
+            yield_: None,
+            provisions: Vec::new(),
+            modified: SortedSet::empty(),
+        };
+        let y = Implications { id: 0, ..x.clone() };
+        let mut c = AccCtx { x, y };
+        let regs0 = regs;
+        let (s, g) = match f {
+            "new" => host_new::<B, _>(gas, &mut regs, &mut m, slot, &mut c),
+            "upgrade" => host_upgrade(gas, &mut regs, &mut m, &mut c),
+            "supervisor" => host_supervisor(gas, &mut regs, &mut c),
+            _ => host_eject(gas, &mut regs, slot, &mut c),
+        };
+        let digest: Vec<String> = c
+            .x
+            .state
+            .accounts
+            .as_slice()
+            .iter()
+            .map(|e| {
+                let a = &e.value;
+                format!(
+                    "{}.{}.{}.{}.{}.{}.{}.{}.{}.{}.{}.{}.{}",
+                    e.key, a.balance, a.supervisor_balance, a.supervisor, a.supervisor_created, a.created, a.items,
+                    a.octets, a.gratis, a.min_acc_gas, a.min_memo_gas, a.parent, hex(&a.code_hash)
+                )
+            })
+            .collect();
+        writeln!(
+            w,
+            "acc_acct {f} {} {} {} {gas} {slot} {xid} {mgr}:{regr}:{next} {} {} {g} {} {}|{}|{}",
+            join(&page_strs),
+            if blobs.is_empty() { "-".to_string() } else { blobs.join(";") },
+            join(&regs0),
+            accs.join(";"),
+            status_str(s),
+            join(&regs),
+            join(&digest),
+            c.x.next_free,
+            join(c.x.modified.as_slice())
+        )?;
+    }
+    Ok(())
+}
