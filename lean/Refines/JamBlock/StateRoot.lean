@@ -347,20 +347,44 @@ theorem encode_recent_spec (h : Slice jam_codec.RecentBlock) (hP : ∀ x ∈ h.v
 /-! ## $T(\sigma)$ and $M_\sigma(\sigma)$ -/
 
 open Bridge.Block in
-/-- The sixteen component encodings $C(1)$–$C(16)$ of a jam-lean state, as `JAM.State.serializeList`
-    gives them (`Spec.StateSerialize.serializeList_eq`). -/
-def components (σ : JAM.State) : List (List UInt8) :=
-  [JAM.Codec.seq (JAM.Codec.varSeq id) σ.authPools, JAM.Codec.seq (JAM.Codec.seq id) σ.authQueue,
-   JAM.Serialize.recent σ.recent, JAM.Serialize.gamma σ, JAM.Serialize.disputes σ.disputes,
-   JAM.Codec.seq id σ.eta, JAM.Serialize.keys σ.staging, JAM.Serialize.keys σ.active,
-   JAM.Serialize.keys σ.prev, JAM.Serialize.avail σ.avail, JAM.Codec.fixed 4 σ.tau,
-   JAM.Serialize.privileges σ, JAM.Serialize.stats σ, JAM.Serialize.ready σ.ready,
-   JAM.Serialize.accumulated σ.accumulated, JAM.Serialize.lastAccOut σ.lastAccOut]
-
-/-- **Physical capacity** (undischarged): each of the sixteen component encodings fits in a `usize`, and
-    so does the number of dictionary entries, $16 + \sum_{\text{accounts}} (1 + |\text{entries}| + |\text{preimages}|)$. -/
+/-- **Physical capacity** (undischarged): each of the sixteen component encodings $C(1)$–$C(16)$ of the
+    bridged state (as `JAM.State.serializeList` lists them, `Spec.StateSerialize.serializeList_eq`) fits
+    in a `usize`, and so does the number of dictionary entries,
+    $16 + \sum_{\text{accounts}} (1 + |\text{entries}| + |\text{preimages}|)$. -/
 structure SerialFits (s : jam_block.state.State) : Prop where
-  comps : ∀ c ∈ components (Bridge.Block.stateOf s), c.length ≤ Usize.max
+  /-- $C(1)$. -/
+  c1 : (JAM.Codec.seq (JAM.Codec.varSeq id) (stateOf s).authPools).length ≤ Usize.max
+  /-- $C(2)$. -/
+  c2 : (JAM.Codec.seq (JAM.Codec.seq id) (stateOf s).authQueue).length ≤ Usize.max
+  /-- $C(3)$. -/
+  c3 : (JAM.Serialize.recent (stateOf s).recent).length ≤ Usize.max
+  /-- $C(4)$. -/
+  c4 : (JAM.Serialize.gamma (stateOf s)).length ≤ Usize.max
+  /-- $C(5)$. -/
+  c5 : (JAM.Serialize.disputes (stateOf s).disputes).length ≤ Usize.max
+  /-- $C(6)$. -/
+  c6 : (JAM.Codec.seq id (stateOf s).eta).length ≤ Usize.max
+  /-- $C(7)$. -/
+  c7 : (JAM.Serialize.keys (stateOf s).staging).length ≤ Usize.max
+  /-- $C(8)$. -/
+  c8 : (JAM.Serialize.keys (stateOf s).active).length ≤ Usize.max
+  /-- $C(9)$. -/
+  c9 : (JAM.Serialize.keys (stateOf s).prev).length ≤ Usize.max
+  /-- $C(10)$. -/
+  c10 : (JAM.Serialize.avail (stateOf s).avail).length ≤ Usize.max
+  /-- $C(11)$. -/
+  c11 : (JAM.Codec.fixed 4 (stateOf s).tau).length ≤ Usize.max
+  /-- $C(12)$. -/
+  c12 : (JAM.Serialize.privileges (stateOf s)).length ≤ Usize.max
+  /-- $C(13)$. -/
+  c13 : (JAM.Serialize.stats (stateOf s)).length ≤ Usize.max
+  /-- $C(14)$. -/
+  c14 : (JAM.Serialize.ready (stateOf s).ready).length ≤ Usize.max
+  /-- $C(15)$. -/
+  c15 : (JAM.Serialize.accumulated (stateOf s).accumulated).length ≤ Usize.max
+  /-- $C(16)$. -/
+  c16 : (JAM.Serialize.lastAccOut (stateOf s).lastAccOut).length ≤ Usize.max
+  /-- The dictionary's entry count. -/
   dict : 16 + (s.accounts.val.map fun e => acctLoad e.value).sum ≤ Usize.max
 
 theorem ofList_insAll (l : List (List UInt8 × List UInt8)) : Std.ExtTreeMap.ofList l compare = insAll ∅ l := by
@@ -424,8 +448,124 @@ theorem c15_eq : JAM.Serialize.accumulated (stateOf s).accumulated =
   simp [stateOf, deref_val]
 theorem c16_eq : JAM.Serialize.lastAccOut (stateOf s).lastAccOut =
     JAM.Serialize.lastAccOut ((alloc.vec.Vec.deref s.last_acc_out).val.map fun p => (p.1.val, hashList p.2)) := by
-  simp [stateOf, deref_val, Bridge.Acc.outputOf, Bridge.Acc.octetsOf, hashList]
+  simp only [stateOf, deref_val]
+  congr 1; apply List.map_congr_left; intro p _; simp [Bridge.Acc.outputOf, Bridge.Acc.octetsOf, hashList]
 
 end
+
+open Bridge.Block in
+/-- **$T(\sigma)$.** For a `jam_shuffle::Hasher` refining Blake2b-256 (the account keys' hash), a state
+    carrying its representation invariants and fitting in memory, `serialize_state` returns (without
+    panicking) a dictionary with ascending keys that reads as jam-lean's `JAM.State.serialize` of the
+    bridged state. -/
+theorem serialize_state_spec {T : Type} (ish : jam_shuffle.Hasher T) (hH : HashRefines ish.hash256)
+    (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
+    serialize_state ish s ⦃ d => MapInv key31 d ∧ sortedMap key31 bytes d = (stateOf s).serialize ⦄ := by
+  have f1 := hf.c1
+  have f2 := hf.c2
+  have f3 := hf.c3
+  have f4 := hf.c4
+  have f5 := hf.c5
+  have f6 := hf.c6
+  have f7 := hf.c7
+  have f8 := hf.c8
+  have f9 := hf.c9
+  have f10 := hf.c10
+  have f11 := hf.c11
+  have f12 := hf.c12
+  have f13 := hf.c13
+  have f14 := hf.c14
+  have f15 := hf.c15
+  have f16 := hf.c16
+  have hdict := hf.dict
+  unfold serialize_state
+  step with Refines.JamCollections.sortedMap_empty_spec _ key31 bytes as ⟨d0, e0, i0⟩
+  have l0 : d0.val.length = 0 := by rw [dict_len d0 i0, e0]; rfl
+  -- C(1)
+  step with auth_pools_spec _ _ (by rw [new_len, Nat.zero_add, ← c1_eq]; exact f1) as ⟨c1, hc1⟩
+  step as ⟨k1, hk1⟩
+  step with dict_insert_spec d0 k1 c1 i0 (by omega) as ⟨d1, e1, i1, l1⟩
+  -- C(2)
+  step with encode_auth_queue_spec _ _ (by rw [new_len, Nat.zero_add, ← c2_eq]; exact f2) as ⟨c2, hc2⟩
+  step as ⟨k2, hk2⟩
+  step with dict_insert_spec d1 k2 c2 i1 (by omega) as ⟨d2, e2, i2, l2⟩
+  -- C(3)
+  step with encode_recent_spec _ (by rw [deref_val]; exact hs.recent) _ _
+    (by rw [new_len, Nat.zero_add, ← c3_eq]; exact f3) as ⟨c3, hc3⟩
+  step as ⟨k3, hk3⟩
+  step with dict_insert_spec d2 k3 c3 i2 (by omega) as ⟨d3, e3, i3, l3⟩
+  -- C(4)
+  step with encode_gamma_spec _ _ _ _ _ (by rw [new_len, Nat.zero_add, ← c4_eq]; exact f4) as ⟨c4, hc4⟩
+  step as ⟨k4, hk4⟩
+  step with dict_insert_spec d3 k4 c4 i3 (by omega) as ⟨d4, e4, i4, l4⟩
+  -- C(5)
+  step with encode_disputes_spec _ _ _ _ hs.disputes.1 hs.disputes.2.1 hs.disputes.2.2.1 hs.disputes.2.2.2 _
+    (by rw [new_len, Nat.zero_add, ← c5_eq]; exact f5) as ⟨c5, hc5⟩
+  step as ⟨k5, hk5⟩
+  step with dict_insert_spec d4 k5 c5 i4 (by omega) as ⟨d5, e5, i5, l5⟩
+  -- C(6)
+  step as ⟨e, he⟩
+  have hev : e.val = s.eta.val := by rw [he]; simp [Std.Array.to_slice]
+  step with put_seq_spec _ _ _ hash_comp e _ (fun _ _ => trivial)
+    (by rw [new_len, Nat.zero_add, ← c6_eq s e hev]; exact f6) as ⟨c6, hc6⟩
+  step as ⟨k6, hk6⟩
+  step with dict_insert_spec d5 k6 c6 i5 (by omega) as ⟨d6, e6, i6, l6⟩
+  -- C(7)–C(9)
+  step with keys_spec _ _ (by rw [new_len, Nat.zero_add, ← c7_eq]; exact f7) as ⟨c7, hc7⟩
+  step as ⟨k7, hk7⟩
+  step with dict_insert_spec d6 k7 c7 i6 (by omega) as ⟨d7, e7, i7, l7⟩
+  step with keys_spec _ _ (by rw [new_len, Nat.zero_add, ← c8_eq]; exact f8) as ⟨c8, hc8⟩
+  step as ⟨k8, hk8⟩
+  step with dict_insert_spec d7 k8 c8 i7 (by omega) as ⟨d8, e8, i8, l8⟩
+  step with keys_spec _ _ (by rw [new_len, Nat.zero_add, ← c9_eq]; exact f9) as ⟨c9, hc9⟩
+  step as ⟨k9, hk9⟩
+  step with dict_insert_spec d8 k9 c9 i8 (by omega) as ⟨d9, e9, i9, l9⟩
+  -- C(10)
+  step with avail_spec _ (by rw [deref_val]; exact fun o ho a hoa => (hs.rho o ho a hoa).1) _
+    (by rw [new_len, Nat.zero_add, ← c10_eq]; exact f10) as ⟨c10, hc10⟩
+  step as ⟨k10, hk10⟩
+  step with dict_insert_spec d9 k10 c10 i9 (by omega) as ⟨d10, e10, i10, l10⟩
+  -- C(11)
+  step as ⟨t, ht⟩
+  have htv : t.val = s.tau.val := by rw [ht]; exact Refines.JamCodec.cast_u64_val _ (by decide)
+  step with Refines.JamCodec.encode_fixed_spec 4#usize t _
+    (by rw [new_len, Nat.zero_add]; rw [Spec.Codec.length_fixed] at f11; simpa using f11) as ⟨c11, hc11⟩
+  step as ⟨k11, hk11⟩
+  step with dict_insert_spec d10 k11 c11 i10 (by omega) as ⟨d11, e11, i11, l11⟩
+  -- C(12)
+  step with encode_privileges_spec _ _ _ _ _ hs.alwaysAcc _
+    (by rw [new_len, Nat.zero_add, ← c12_eq]; exact f12) as ⟨c12, hc12⟩
+  step as ⟨k12, hk12⟩
+  step with dict_insert_spec d11 k12 c12 i11 (by omega) as ⟨d12, e12, i12, l12⟩
+  -- C(13)
+  step with encode_stats_spec _ _ _ _ hs.serviceStats _
+    (by rw [new_len, Nat.zero_add, ← c13_eq]; exact f13) as ⟨c13, hc13⟩
+  step as ⟨k13, hk13⟩
+  step with dict_insert_spec d12 k13 c13 i12 (by omega) as ⟨d13, e13, i13, l13⟩
+  -- C(14)
+  step with encode_ready_spec _ (by rw [deref_val]; exact hs.ready) _
+    (by rw [new_len, Nat.zero_add, ← c14_eq]; exact f14) as ⟨c14, hc14⟩
+  step as ⟨k14, hk14⟩
+  step with dict_insert_spec d13 k14 c14 i13 (by omega) as ⟨d14, e14, i14, l14⟩
+  -- C(15)
+  step with encode_accumulated_spec _ (by rw [deref_val]; exact hs.accumulated) _
+    (by rw [new_len, Nat.zero_add, ← c15_eq]; exact f15) as ⟨c15, hc15⟩
+  step as ⟨k15, hk15⟩
+  step with dict_insert_spec d14 k15 c15 i14 (by omega) as ⟨d15, e15, i15, l15⟩
+  -- C(16)
+  step with last_acc_out_spec _ _ (by rw [new_len, Nat.zero_add, ← c16_eq]; exact f16) as ⟨c16, hc16⟩
+  step as ⟨k16, hk16⟩
+  step with dict_insert_spec d15 k16 c16 i15 (by omega) as ⟨d16, e16, i16, l16⟩
+  -- δ
+  step with put_accounts_spec ish hH d16 s.accounts i16 hs.accounts (by omega) as ⟨d, hdi, hde, _⟩
+  refine ⟨hdi, ?_⟩
+  rw [hde, serialize_eq, serializeList_eq, ofList_insAll, insAll_append]
+  congr 1
+  rw [e16, e15, e14, e13, e12, e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0]
+  rw [hc1, hc2, hc3, hc4, hc5, hc6, hc7, hc8, hc9, hc10, hc11, hc12, hc13, hc14, hc15, hc16,
+    hk1, hk2, hk3, hk4, hk5, hk6, hk7, hk8, hk9, hk10, hk11, hk12, hk13, hk14, hk15, hk16]
+  simp only [bytes_new, List.nil_append, ← c1_eq, ← c2_eq, ← c3_eq, ← c4_eq, ← c5_eq, ← c6_eq s e hev,
+    ← c7_eq, ← c8_eq, ← c9_eq, ← c10_eq, ← c12_eq, ← c13_eq, ← c14_eq, ← c15_eq, ← c16_eq, htv]
+  rfl
 
 end Refines.JamBlock.StateRoot
