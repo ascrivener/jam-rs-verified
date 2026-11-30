@@ -102,3 +102,15 @@ It must include:
   - R-b: |provisions| ≤ gas. Needs `psiA_provisions_le`; proposed for the accumulation child.
   - R-c: |χ_Z| < 2^32/12. Proposed as a StateInv conjunct (core child).
 - Asked the parent who owns the jam-lean pin bump for `JAM.cryptoFor`/`ringDomainOf` (absent at the pin), which the closed §2 needs.
+
+## 14:50 update
+- **PR #169** (claude/jam-lean-de9fc64 @ 34e178c): jam-lean pin 224d892 → de9fc64. Locally the full build is green and AxiomCheck has 5725. Subscribed. Merge on green, then tell the parent (they warn the others to re-sync).
+- #159 (claude/acc-stf @ ad23379): main merged in, local build green, retargeted to main. Waits for #160.
+- Q1 decisions (parent):
+  - R-a = Adam's option B, as a per-block `PreimageCap` conjunct of BlockAccOK, on the run.
+  - R-b: the accumulation child owns `psiA_provisions_le`.
+  - R-c: core child, `StateInv.alwaysAccSize : σ.alwaysAcc.size ≤ 357913941`, in their Spec/StateInv/Privileged.lean and in check_state_inv.
+  - README: mark RoundOK (1), (2), (4), (5) "discharged by <lemma>" as each lands.
+- Parent: import_block_with_spec also takes `hsR : StateInvR s` (representation invariant). The preconditions table says how StateInvR is established (genesis constructor/decoder, or undischarged). Drop the "ONLY state hypothesis" wording. The R3 chaining corollary carries the (A′) FootprintInv row explicitly.
+- R1: use `JAM.cryptoFor srs (JamCrypto.Ring.domainSize V)` with V from params; `crypto_eq_cryptoFor` covers full.
+- Next: the (c) capacity lemmas on a branch off claude/acc-stf, after #169 merges (avoids a pin rebuild).
