@@ -497,4 +497,16 @@ theorem recentBlock_injective_of_inv {a b : jam_codec.RecentBlock}
 
 end RecentBlock
 
+/-- A pair $(s, \mathbf{d})$ of the preimages extrinsic $\mathbf{E}_P$: the service index and the
+    data's octets (the pair jam-lean's statistics and preimage transitions read). -/
+def preimage (p : jam_codec.Preimage) : Nat × List UInt8 := (p.requester.val, bytes p.blob)
+
+/-- `preimage` is injective. -/
+theorem preimage_injective : Function.Injective preimage := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [preimage, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  have : (bytes _ = bytes _) := h2
+  rw [scalar_val_injective h1, bytes_injective this]
+
 end Bridge

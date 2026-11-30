@@ -12,6 +12,7 @@ import DiffTest.JamBandersnatch
 import DiffTest.JamWork
 import DiffTest.JamAuthorization
 import DiffTest.JamHash
+import DiffTest.JamBlock
 import DiffTest.JamAccount
 import DiffTest.JamEd25519
 import DiffTest.JamBlocks
@@ -59,7 +60,8 @@ def checkers : List (List String × (List String → Option Bool)) :=
    (DiffTest.JamAssurances.tags, DiffTest.JamAssurances.runCase),
    (DiffTest.JamAccSeq.tags, DiffTest.JamAccSeq.runCase),
    (DiffTest.JamReports.tags, DiffTest.JamReports.runCase),
-   (DiffTest.JamAccumulate.tags, DiffTest.JamAccumulate.runCase)]
+   (DiffTest.JamAccumulate.tags, DiffTest.JamAccumulate.runCase),
+   (DiffTest.JamBlock.tags, DiffTest.JamBlock.runCase)]
 
 /-- Run one case line: `none` if no checker takes its tag or it does not parse. -/
 def runLine (line : String) : Option Bool := do

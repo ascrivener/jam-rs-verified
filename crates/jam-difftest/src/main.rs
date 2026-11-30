@@ -27,6 +27,7 @@ mod authorization;
 mod blocks;
 mod account;
 mod bandersnatch;
+mod block;
 mod codec;
 mod collections;
 mod crypto_field;
@@ -156,6 +157,7 @@ fn main() -> io::Result<()> {
     accumulate::acct_cases(&mut w, &mut rng, n)?;
     accumulate::rest_cases(&mut w, &mut rng, n)?;
     accseq::cases(&mut w, &mut rng, n)?;
+    block::cases(&mut w, &mut rng, n)?;
     disputes::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamCodec.Types
+public import Generated.JamHash.Types
 public import Generated.JamBlock.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
