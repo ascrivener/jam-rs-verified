@@ -60,7 +60,7 @@ pub fn mem_gas(l: u64, len: u64) -> Option<u64> {
 }
 
 /// $a + b$, or `None` if $b$ is already beyond $2^{64} - 1$ or the sum exceeds it.
-fn add_gas(a: u64, b: Option<u64>) -> Option<u64> {
+pub(crate) fn add_gas(a: u64, b: Option<u64>) -> Option<u64> {
     match b {
         None => None,
         Some(b) => {
@@ -75,7 +75,7 @@ fn add_gas(a: u64, b: Option<u64>) -> Option<u64> {
 
 /// The common rules' charge: the gas left after paying `g` (`None` for $g$ beyond $2^{64} - 1$), or
 /// `None` if $\varrho < g$.
-fn charge(gas: u64, g: Option<u64>) -> Option<u64> {
+pub(crate) fn charge(gas: u64, g: Option<u64>) -> Option<u64> {
     match g {
         None => None,
         Some(g) => {

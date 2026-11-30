@@ -7,7 +7,7 @@ the compiled object, and one decode lemma per word (`decode_raw_inst w = some i`
 BYTES (hex) limits the words to the function's first BYTES bytes (e.g. to leave out panic blocks
 that carry link-time relocations). Words LNSym does not decode get no lemma.
 """
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import importlib.util
@@ -17,6 +17,9 @@ limit = int(sys.argv[4], 16) if len(sys.argv) > 4 else None
 out = subprocess.run([sys.executable, os.path.join(here, "extract.py"), "words", obj, sub],
                      check=True, capture_output=True, text=True).stdout.splitlines()
 sym = out[0][2:]
+# Record the symbol without Rust v0 mangling's crate-root disambiguator (`Cs<hash>_`): it depends on
+# the build path and profile, not on the code, and regen.sh finds the function by the rest.
+sym = re.sub(r"^(_R.*?C)s[0-9A-Za-z]+_", r"\1", sym)
 rows = []
 for l in out[1:]:
     off, rest = l.split(":", 1)

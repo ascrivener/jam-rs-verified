@@ -46,18 +46,18 @@ def CompilerOK : Prop :=
   ∀ blob : Slice U8, jam_recomp_arm64.compile.compile blob ⦃ m => ModOK (moduleOf m) ∧
     ∀ b, BasesOK (moduleOf m) b → CallSimulation T (place (moduleOf m) b) (byteArray blob) ⦄
 
-/-- **`psi_m_native_spec`** (target-generic): Ψ_M on the native runtime. For a runtime meeting the
-    trusted `NativeRuntime′` (H6), a target whose compiler meets `CompilerOK`, and a Rust handler
-    over the native memory refining a jam-lean handler `f` (`HostRefinesWith`, H7) that never adds
-    gas, `psi_m_native` returns without panicking, and its gas used, output and final handler state
-    are jam-lean's `psiM`. -/
-theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRuntime' T rtI)
+/-- **`psi_m_native_spec_inv`**: `psi_m_native_spec` for a handler refining `f` only on states
+    satisfying `Inv` at the call's gas and keeping it (`HostRefinesWithInv`), from a state satisfying
+    `Inv` at the initial gas and below; the final handler state satisfies `Inv` at the remaining gas
+    (the initial gas less the gas used) and below. -/
+theorem psi_m_native_spec_inv {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRuntime' T rtI)
     (hcomp : CompilerOK T) (inst : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H)
-    (hf : f.GasNonIncreasing) (hhost : HostRefinesWith inst nativeRel f) (rt : R)
-    (b a : Slice U8) (i : Usize) (gas : U64) (x : H) (h64 : 2 ^ 32 < Usize.max) :
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesWithInv inst nativeRel Inv f)
+    (rt : R) (b a : Slice U8) (i : Usize) (gas : U64) (x : H) (hx : InvBelow Inv x gas.val)
+    (h64 : 2 ^ 32 < Usize.max) :
     psi_m.psi_m_native rtI inst rt b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
-      r.2.2 = (psiMOf f b i gas a x).2.2 ⦄ := by
+      r.2.2 = (psiMOf f b i gas a x).2.2 ∧ InvBelow Inv r.2.2 (gas.val - r.1.1.val) ⦄ := by
   unfold psi_m.psi_m_native
   simp only [psiMOf]
   rw [Spec.Pvm.PsiM.psiM_eq]
@@ -69,7 +69,7 @@ theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRunt
     have hY : PVM.standardInit (byteArray b) (byteArray a) = none := by
       cases h : PVM.standardInit (byteArray b) (byteArray a) <;> simp_all
     rw [hY]
-    simp [invOutputOf]
+    simpa [invOutputOf] using hx
   | some t =>
     obtain ⟨p, regs⟩ := t
     obtain ⟨⟨p', ω, μ⟩, hY, hmap⟩ := Option.map_eq_some_iff.mp ho.symm
@@ -95,10 +95,10 @@ theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRunt
         have hi : i.val ≤ Usize.max := by scalar_tac
         rw [hi1, UScalar.cast_val_eq]; simp only [UScalarTy.numBits]
         apply Nat.mod_eq_of_lt; omega
-      step with psi_h_native_spec T rtI.host_loopCallInst m cb ex pl hpl P hcall inst f hf hhost
+      step with psi_h_native_spec_inv T rtI.host_loopCallInst m cb ex pl hpl P hcall inst f hf Inv hhost
           (alloc.vec.Vec.deref p) (fun mb pb xb db hb => hsim _ hb) rt1 hP _ mem1 μ hμ i1 gas false
-          regs x h64
-        as ⟨res2, rt2, ctx2, mem2, regs1, host1, hs, hpc2, hg, hch2, hregs, hctx, hmem2⟩
+          regs x hx h64
+        as ⟨res2, rt2, ctx2, mem2, regs1, host1, hs, hpc2, hg, hch2, hregs, hctx, hmem2, hxi⟩
       obtain ⟨s1, pc, g, ch⟩ := res2
       simp only [Aeneas.Std.uncurry] at *
       rw [hi1v] at hs hg hregs hctx hmem2
@@ -110,6 +110,7 @@ theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRunt
         · step*
         · simp only [WP.spec_ok]; scalar_tac
       step with hu as ⟨u, hu'⟩
+      replace hxi : InvBelow Inv host1 (gas.val - u.val) := hxi.mono (by rw [hu']; omega)
       rw [Spec.Pvm.PsiM.invocationResult_eq]
       have hgas : (UInt64.ofNat gas.val).toNat - Rr.gas.toNat = u.val := by
         rw [uint64_ofNat_toNat, hu', hg]
@@ -139,7 +140,7 @@ theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRunt
           step with UScalar.cast_inBounds_spec as ⟨i3, hi3⟩
           step with mem_read_n_spec _ nativeRel native_memOK mem2 Rr.mem hmem2 i2 i3
             (alloc.vec.Vec.new U8) (by simp; omega) as ⟨out, hout⟩
-          refine ⟨hgas.symm, ?_, hctx⟩
+          refine ⟨hgas.symm, ?_, hctx, hxi⟩
           have hread : Rr.mem.readN i2.val i3.val = Rr.mem.readN ad.val n.val := by
             by_cases hn0 : n.val = 0
             · rw [hi3, hn0, Spec.Pvm.readN_zero, Spec.Pvm.readN_zero]
@@ -156,16 +157,31 @@ theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRunt
         · rename_i hb2
           have hrr : Rr.mem.rangeReadable ad.val n.val = false := by rw [← hb1]; simpa using hb2
           simp only [hrr, Bool.false_eq_true, ite_false, WP.spec_ok]
-          refine ⟨hgas.symm, ?_, hctx⟩
+          refine ⟨hgas.symm, ?_, hctx, hxi⟩
           simp [invOutputOf, byteArray, alloc.vec.Vec.deref, alloc.vec.Vec.new]
           rfl
       case Oog =>
         have hs' : Rr.status = .oog := by rw [← hs]; rfl
         simp only [hs', WP.spec_ok]
-        exact ⟨hgas.symm, rfl, hctx⟩
+        exact ⟨hgas.symm, rfl, hctx, hxi⟩
       all_goals
         rw [← hs]
         simp only [statusOf, WP.spec_ok]
-        exact ⟨hgas.symm, rfl, hctx⟩
+        exact ⟨hgas.symm, rfl, hctx, hxi⟩
+
+/-- **`psi_m_native_spec`** (target-generic): Ψ_M on the native runtime. For a runtime meeting the
+    trusted `NativeRuntime′` (H6), a target whose compiler meets `CompilerOK`, and a Rust handler
+    over the native memory refining a jam-lean handler `f` (`HostRefinesWith`, H7) that never adds
+    gas, `psi_m_native` returns without panicking, and its gas used, output and final handler state
+    are jam-lean's `psiM`. -/
+theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRuntime' T rtI)
+    (hcomp : CompilerOK T) (inst : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H)
+    (hf : f.GasNonIncreasing) (hhost : HostRefinesWith inst nativeRel f) (rt : R)
+    (b a : Slice U8) (i : Usize) (gas : U64) (x : H) (h64 : 2 ^ 32 < Usize.max) :
+    psi_m.psi_m_native rtI inst rt b i gas a x ⦃ r =>
+      r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
+      r.2.2 = (psiMOf f b i gas a x).2.2 ⦄ :=
+  WP.spec_mono (psi_m_native_spec_inv T rtI hrt hcomp inst f hf (fun _ _ => True)
+    (hostRefinesWithInv_true hhost) rt b a i gas x (fun _ _ => trivial) h64) fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1⟩
 
 end Refines.JamRecompRt
