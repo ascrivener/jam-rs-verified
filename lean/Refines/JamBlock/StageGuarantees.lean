@@ -1,5 +1,6 @@
 import Refines.JamBlock.ImportHelpers
 import Refines.JamReports
+import Refines.JamBlock.Reporters
 import Bridge.JamBlockError
 import Bridge.JamBlockType
 import Spec.BlockImport
@@ -132,5 +133,45 @@ theorem guarantees_stage_spec {H E : Type} (binst : jam_hash.Blake2b256 H)
   simp only [h1, h2]
   rw [← hr]
   cases r <;> simp [Lifts, reportsResult, blockErrorOf, Except.mapError, WP.spec_ok]
+
+/-- **Stage 6's invariants.** On success, ρ′ keeps `RhoInv` and the reporters set is ascending, given
+    `RhoInv` of ρ^‡ and that `reportBound` fits a `usize` (`guarantees_rhoInv`, `guarantees_reporters`). -/
+theorem guarantees_stage_inv {H E : Type} (binst : jam_hash.Blake2b256 H)
+    (hinst : jam_shuffle.Hasher H) (hB : HashRefines binst.hash256) (hH : HashRefines hinst.hash256)
+    (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
+    (rp : jam_work.Params) (ancestors : Slice jam_codec.Header) (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (saf : jam_safrole.SafroleState) (psi : jam_disputes.DisputesState) (hψ : SetInv octets32 psi.offenders)
+    (recent_dagger : Slice jam_codec.RecentBlock)
+    (hrdi : ∀ y ∈ recent_dagger.val, MapInv octets32 y.reported)
+    (known : jam_collections.SortedSet (Std.Array U8 32#usize))
+    (hki : SetInv octets32 known) (hd : AccountsInv s.accounts)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (hρ : RhoInv rho.val)
+    (hK : reportBound (paramsOf rp) ≤ Usize.max)
+    (hall : ∀ x ∈ b.extrinsic.guarantees.val, GuaranteeOk x) :
+    import.guarantees_stage binst hinst einst rp ancestors b.header saf psi recent_dagger
+      s.auth_pools s.accounts known rho b.extrinsic.guarantees ⦃ r =>
+      ∀ o, r = .Ok o → RhoInv o.assignments.val ∧ SetInv octets32 o.reporters ⦄ := by
+  unfold import.guarantees_stage
+  step with eds_spec (alloc.vec.Vec.deref saf.active) as ⟨v, hv⟩
+  step with eds_spec (alloc.vec.Vec.deref saf.prev) as ⟨v1, hv1⟩
+  step as ⟨a, ha⟩
+  step as ⟨a1, ha1⟩
+  rw [cloneId_set32]
+  step with clone_recents_spec recent_dagger as ⟨v2, hv2⟩
+  rw [cloneId_pools]
+  step with ancestry_known binst hB ancestors b.header hfit as ⟨anc, hA⟩
+  have hi : InputInv ⟨b.header.slot, v, v1, a, a1, psi.offenders, v2, s.auth_pools, known⟩ :=
+    ⟨hψ, hki, by simp only [hv2]; exact hrdi⟩
+  step with WP.spec_and
+    (guarantees_rhoInv hinst hH einst c hE anchor.Ancestry.Insts.Jam_reportsLookupAnchor anc
+      (JAM.lookupAnchorKnown ((ancestors.val ++ [b.header]).map header)) hA rp _ hi s.accounts hd rho
+      b.extrinsic.guarantees hall hρ hK)
+    (Reporters.guarantees_reporters hinst hH einst c hE anchor.Ancestry.Insts.Jam_reportsLookupAnchor anc
+      (JAM.lookupAnchorKnown ((ancestors.val ++ [b.header]).map header)) hA rp _ hi s.accounts hd rho
+      b.extrinsic.guarantees hall) as ⟨r, h1, h2⟩
+  cases r with
+  | Ok o => simp only [WP.spec_ok]; intro o' ho'; cases ho'; exact ⟨h1 o rfl, h2 o rfl⟩
+  | Err e => simp [WP.spec_ok]
 
 end Refines.JamBlock.StageGuarantees

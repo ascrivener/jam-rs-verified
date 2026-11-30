@@ -1,0 +1,225 @@
+import Refines.JamBlock.StagesPre
+import Refines.JamBlock.StagesPost
+import Refines.JamBlock.StageGuarantees
+import Refines.JamBlock.StageHeader
+import Refines.JamBlock.Spine
+import Refines.JamBlock.Inputs
+import Spec.BlockImportAssembly
+import Spec.StateInv.Block
+
+/-! # Block import, assembled (`import_block_with`)
+
+The Rust `import_block_with` against jam-lean's `importBlockWith`, from the stage theorems. -/
+
+open Aeneas Aeneas.Std Result
+
+namespace Refines.JamBlock.Assembly
+
+open jam_block Bridge Bridge.Block Bridge.JamCollections Refines.JamBlock.Import
+
+theorem ok_bind' {ε α β : Type} (a : α) (f : α → Except ε β) : (Except.ok a >>= f) = f a := rfl
+theorem err_bind' {ε α β : Type} (y : ε) (f : α → Except ε β) : (Except.error y >>= f) = Except.error y := rfl
+
+/-- One stage: split on the Rust result; the error case is closed, the success case rewrites jam-lean's
+    stage to `.ok`. -/
+macro "stage " h:ident " as " a:ident : tactic =>
+  `(tactic| (rcases $a:ident with $a:ident | _x
+             swap
+             · obtain ⟨_y, _hy, _he⟩ := $h:ident
+               simp only [WP.spec_ok, _he, err_bind']
+               exact ⟨_y, _hy, rfl⟩
+             simp only [Lifts] at $h:ident
+             simp only [$h:ident, ok_bind']))
+
+/-- `reportBound` (jam-reports' bound on a report's encoding) fits a 64-bit `usize`: each parameter it
+    reads is a `u32`. -/
+theorem reportBound_le (rp : jam_work.Params) (h64 : 2 ^ 32 < Usize.max) :
+    Refines.JamReports.reportBound (Work.paramsOf rp) ≤ Usize.max := by
+  rw [Refines.JamAccumulate.SeqCap.usize_max_eq h64]
+  have h1 := rp.max_report_deps.hBounds
+  have h2 := rp.max_report_var_size.hBounds
+  have h3 := rp.max_package_items.hBounds
+  simp only [Refines.JamReports.reportBound, Work.paramsOf]
+  simp only [UScalarTy.numBits] at h1 h2 h3
+  omega
+
+local notation "TG" => Spec.BlockImport.throughGuarantees
+
+set_option maxHeartbeats 1000000 in
+theorem plumbing_test {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
+    (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
+    (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (hHB : HashRefines hB.hash256)
+    (rp : jam_work.Params) (ring : R) (inv : I) (c : JAM.Crypto)
+    (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
+    (hanc : chain.ancestors = ancestors.val.map header)
+    (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
+    (hsort : BlockSorted b) (hs : StateInvR s) (hk : KnownFits s) (hcap : Bridge.StateCap s.disputes)
+    (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
+    (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
+    (hHS : HashRefines hS.hash256) (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hκ : ∀ d saf', Spec.BlockImport.disputesStage (Work.paramsOf rp) c (stateOf s) (blockOf b) = .ok d →
+      Spec.BlockImport.safroleStage (Work.paramsOf rp) c (stateOf s) (blockOf b) d = .ok saf' →
+      saf'.active.length < 2 ^ 32)
+    (hbelt : s.belt.length < Usize.max)
+    (hfitR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Spec.Acc.AccFits (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot p.avail)
+    (hgR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Refines.JamAccumulate.Stf.AccGasBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p)
+        (blockOf b).header.slot p.avail)
+    (hAR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Spec.AccTop.ReadyBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p))
+    (hRR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Spec.AccTop.ReportsBound (Work.paramsOf rp) p.avail)
+    (hfree : (stateOf s).alwaysAcc.size < 2 ^ 32)
+    (hresR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      let P := Work.paramsOf rp; let A := Spec.StateInv.accPreOf (stateOf s) p
+      let slot := (blockOf b).header.slot
+      Refines.JamAccumulate.SeqCap.AllRes P A.entropy slot (Spec.Acc.accPrep P A slot p.avail).2.2
+        (Spec.Acc.accPrep P A slot p.avail).2.1 [] (Spec.Acc.accPrep P A slot p.avail).1
+        A.pstate A.pstate.alwaysAcc)
+    (hpcR : ∀ p res, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.accumulate (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot
+        p.avail = .ok res →
+      ∀ k a, res.state.pstate.accounts.get? k = some a →
+        a.entries.size < Usize.max ∧ a.preimages.size + 256 ≤ Usize.max)
+    (hSB : Spec.BlockStats.StatsBound (Work.paramsOf rp) (stateOf s))
+    (hCR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      ∀ r ∈ JAM.coreStats (Work.paramsOf rp) ((blockOf b).extrinsic.guarantees.map (·.report)) p.avail
+        ((blockOf b).extrinsic.assurances.map (·.bitfield)), CFits r)
+    (hSvR : ∀ p res, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.accumulate (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot
+        p.avail = .ok res →
+      ∀ (sv : Nat) r, (JAM.serviceStats ((blockOf b).extrinsic.guarantees.map (·.report))
+        ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) res.stats)[sv]? = some r →
+        SFits r) :
+    import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
+      Lifts (fun st : state.State × ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ := by
+  rw [Spec.BlockImport.importBlockWith_eq, Spec.BlockImport.throughGuarantees_stages]
+  unfold import.import_block_with
+  step with Inputs.collect_inputs_spec b.extrinsic hsort as ⟨inp, hinp, hinp2, hinp3, hinp4, hinp5⟩
+  step as ⟨tc, htc⟩
+  step with StageHeader.header_stage_spec hB hHB chain ancestors hanc
+    (fun g hg => hfit g (List.mem_append_left _ hg)) root xh s b hroot hxh as ⟨r0, hr0⟩
+  rw [show ∀ {α β : Type} (x : Except JAM.BlockError α) (f : α → Except JAM.BlockError β),
+    Except.bind x f = x >>= f from fun _ _ => rfl]
+  simp only [bind_assoc]
+  stage hr0 as r0
+  step with known_packages_known s hk as ⟨known, hkn, hki⟩
+  step with eds_spec as ⟨active_ed, hae⟩
+  step with eds_spec as ⟨prev_ed, hpe⟩
+  step with clone_recents_spec as ⟨v, hv⟩
+  step with Refines.JamHistory.with_parent_root_spec v b.header.prior_state_root as ⟨rd, hrd1, hrd2⟩
+  step with StagesPre.disputes_stage_spec hB einst hHB c hE rp s b active_ed.deref prev_ed.deref
+    (by simpa [alloc.vec.Vec.deref] using hae) (by simpa [alloc.vec.Vec.deref] using hpe)
+    hs.disputes hcap hs.rho as ⟨r1, hr1, hψ1⟩
+  stage hr1 as r1
+  have hcl : alloc.vec.CloneVec.clone (core.clone.CloneArray 336#usize core.clone.CloneU8) s.staging =
+      ok s.staging :=
+    Refines.JamCollections.cloneId_vec (Refines.JamCollections.cloneId_array Refines.JamCollections.cloneId_u8)
+      s.staging
+  simp only [hcl, bind_ok, jam_collections.SortedSet.as_slice]
+  step with StagesPre.safrole_stage_spec hB vinst rinst ring hHB c hR hV rp s b r1 (hψ1 r1 rfl) as ⟨r2, hr2⟩
+  stage hr2 as r2
+  step with StagesPre.seal_stage_spec vinst c hV rp r2 b hu as ⟨r4, hr4⟩
+  stage hr4 as r4
+  have hρ1 : RhoInv r1.assignments.val := sorry
+  have hκ1 : r2.active.val.length < 2 ^ 32 := by
+    have := hκ _ _ hr1 hr2
+    simpa [JamSafrole.state] using this
+  step with StagesPre.assurances_stage_spec hS einst hHS c hE rp s b r1 r2 active_ed
+    (by simpa [alloc.vec.Vec.deref] using hae) hρ1 hκ1 as ⟨r5, hr5⟩
+  stage hr5 as r5
+  obtain ⟨avail, rho_dd⟩ := r5
+  have hdr : (alloc.vec.Vec.deref s.recent_history).val = s.recent_history.val := by
+    unfold alloc.vec.Vec.deref; simp
+  rw [hdr] at hv
+  have hrdA : (alloc.vec.Vec.deref rd).val.map recentBlock =
+      JAM.Recent.withParentRoot (stateOf s).recent.history (header b.header).priorStateRoot.toList := by
+    have hd' : (alloc.vec.Vec.deref rd).val = rd.val := by unfold alloc.vec.Vec.deref; simp
+    rw [hd', hrd1, hv]; rfl
+  have hrdB : ∀ y ∈ (alloc.vec.Vec.deref rd).val, MapInv octets32 y.reported := by
+    intro y hy
+    have hd' : (alloc.vec.Vec.deref rd).val = rd.val := by unfold alloc.vec.Vec.deref; simp
+    obtain ⟨z, hz, hzr⟩ := hrd2 y (hd' ▸ hy)
+    rw [hzr]
+    exact hs.recent z (hv ▸ hz)
+  have hρdd : RhoInv rho_dd.val := sorry
+  step with WP.spec_and
+    (StageGuarantees.guarantees_stage_spec hB hS hHB hHS einst c hE rp chain ancestors s b hanc hfit
+      r2 r1.state (disputesOutput r1) rfl (hψ1 r1 rfl).2.2.2 (alloc.vec.Vec.deref rd) hrdA hrdB known hkn hki
+      hs.accounts rho_dd hall)
+    (StageGuarantees.guarantees_stage_inv hB hS hHB hHS einst c hE rp ancestors s b hfit
+      r2 r1.state (hψ1 r1 rfl).2.2.2 (alloc.vec.Vec.deref rd) hrdB known hki
+      hs.accounts rho_dd hρdd (reportBound_le rp h64) hall) as ⟨r7, hr7, hinv7⟩
+  have hinv7' := hinv7
+  stage hr7 as r7
+  obtain ⟨hro7, hrep7⟩ := hinv7' r7 rfl
+  have hrdC : ∀ y ∈ rd.val, MapInv octets32 y.reported := by
+    intro y hy
+    obtain ⟨z, hz, hzr⟩ := hrd2 y hy
+    rw [hzr]
+    exact hs.recent z (hv ▸ hz)
+  have hst := Spec.BlockImportAssembly.safroleStage_ok hr2
+  have htc' : tc.val = b.extrinsic.tickets.val.length := by
+    rw [htc, UScalar.cast_val_eq]
+    apply Nat.mod_eq_of_lt
+    have := b.extrinsic.tickets.len.hBounds
+    simp only [alloc.vec.Vec.len] at this ⊢
+    rcases System.Platform.numBits_eq with h' | h' <;> simp [UScalarTy.numBits, h'] at * <;> omega
+  have hp1 : (JAM.Recent.withParentRoot (stateOf s).recent.history
+      (ByteArray.toList (blockOf b).header.priorStateRoot)) = rd.val.map recentBlock := by
+    rw [hrd1, hv]; rfl
+  have hTG : TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok
+      { recentDagger := JAM.Recent.withParentRoot (stateOf s).recent.history
+          (ByteArray.toList (blockOf b).header.priorStateRoot),
+        dOut := disputesOutput r1, saf' := JamSafrole.state r2, avail := List.map workReport avail.val,
+        rhoDD := availAssignments rho_dd.val, gOut := reportsOutput r7 } := by
+    rw [Spec.BlockImport.throughGuarantees_stages]
+    simp only [hr0, hr1, hr2, hr4, hr5, hr7, ok_bind']
+    rfl
+  have hA0 : Spec.StateInv.accPreOf (stateOf s)
+      { recentDagger := JAM.Recent.withParentRoot (stateOf s).recent.history
+          (ByteArray.toList (blockOf b).header.priorStateRoot),
+        dOut := disputesOutput r1, saf' := JamSafrole.state r2, avail := List.map workReport avail.val,
+        rhoDD := availAssignments rho_dd.val, gOut := reportsOutput r7 } =
+      Bridge.Acc.accStateOf (StagesPost.accPreR s r2) := by
+    rw [StagesPost.accPre_eq]; rfl
+  have hfit' := hfitR _ hTG; rw [hA0] at hfit'
+  have hg' := hgR _ hTG; rw [hA0] at hg'
+  have hA' := hAR _ hTG; rw [hA0] at hA'
+  have hR' := hRR _ hTG
+  have hres' := hresR _ hTG; rw [hA0] at hres'
+  have hpc' := fun res => hpcR _ res hTG; simp only [hA0] at hpc'
+  have hC' := hCR _ hTG
+  have hSv' := fun res => hSvR _ res hTG; simp only [hA0] at hSv'
+  rw [show ∀ {α β : Type} (a : α) (f : α → Except JAM.BlockError β), (Except.pure a >>= f) = f a
+    from fun _ _ => rfl]
+  apply WP.spec_mono (StagesPost.after_guarantees_spec hB hS kI invI memI Rm hinv hok hHB hHS hK h64 rp hP inv
+    s b hs inp ⟨hinp, hinp2, hinp3, hinp4, hinp5⟩ tc htc'
+    ⟨rd, r1.state, r2, avail, r7⟩
+    { recentDagger := JAM.Recent.withParentRoot (stateOf s).recent.history
+        (ByteArray.toList (blockOf b).header.priorStateRoot),
+      dOut := disputesOutput r1, saf' := JamSafrole.state r2, avail := List.map workReport avail.val,
+      rhoDD := availAssignments rho_dd.val, gOut := reportsOutput r7 }
+    hp1 rfl rfl rfl rfl
+    (hψ1 r1 rfl) hro7 hrep7 hrdC sorry hst.1 (by simpa [blockOf, extrinsicOf] using hst.2)
+    (hfit _ (List.mem_append_right _ (List.mem_singleton_self _))) hbelt hfit' sorry hg' hA' hR' hfree
+    hres' (fun res h => hpc' res h) hSB (by simpa [blockOf, extrinsicOf, List.map_map, Function.comp_def, guarantee, assurance] using hC')
+    (fun res h => by
+      have hxp : ((blockOf b).extrinsic.preimages.map fun p => (p.requester, p.blob.toList)) =
+          b.extrinsic.preimages.val.map Bridge.preimage := by
+        simp [blockOf, extrinsicOf, preimageOf, Bridge.preimage, vblob]
+      have := hSv' res h
+      rw [hxp] at this
+      simpa [blockOf, extrinsicOf, List.map_map, Function.comp_def, guarantee] using this))
+  intro x hx
+  exact hx.1
+
+end Refines.JamBlock.Assembly
