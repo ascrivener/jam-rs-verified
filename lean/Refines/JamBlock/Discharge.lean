@@ -212,7 +212,7 @@ open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollection
 /-- **Block import, from the chain invariant** (parametric crypto). `import_block_with_spec_run` with its
     run-level hypotheses discharged from `StateInv` (ω, ξ, ρ, χ_Z, β_B, balances, deposits),
     `ParamsOK`, the per-block `BlockAccOK` and the trusted `AcctCap` row; the guarantees facts `hgo`
-    come from the guarantees stage's success (`Spec.BlockImportAssembly.throughGuarantees_go`). -/
+    (and with them π′_C's fit, from |𝐑| ≤ C by `throughGuarantees_avail`) come from the guarantees stage's success (`Spec.BlockImportAssembly.throughGuarantees_go`). -/
 theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
@@ -239,9 +239,6 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
       Spec.BlockImport.safroleStage (Work.paramsOf rp) c (stateOf s) (blockOf b) d = .ok saf' →
       saf'.active.length < 2 ^ 32)
     (hSB : Spec.BlockStats.StatsBound (Work.paramsOf rp) (stateOf s))
-    (hCR : ∀ p, throughGuarantees (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
-      ∀ r ∈ JAM.coreStats (Work.paramsOf rp) ((blockOf b).extrinsic.guarantees.map (·.report)) p.avail
-        ((blockOf b).extrinsic.assurances.map (·.bitfield)), CFits r)
     (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
     import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
@@ -250,7 +247,8 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall hκ
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
-    (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hSB hCR
+    (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hSB
+    (fun _ h => (Spec.BlockImportAssembly.throughGuarantees_avail h hI.rho).1)
     (fun _ h => Spec.BlockImportAssembly.throughGuarantees_go h) hxfit
 
 end Refines.JamBlock.Discharge

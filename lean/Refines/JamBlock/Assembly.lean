@@ -131,9 +131,8 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
       ∀ k a, res.state.pstate.accounts.get? k = some a →
         a.entries.size < Usize.max ∧ a.preimages.size + 256 ≤ Usize.max)
     (hSB : Spec.BlockStats.StatsBound (Work.paramsOf rp) (stateOf s))
-    (hCR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
-      ∀ r ∈ JAM.coreStats (Work.paramsOf rp) ((blockOf b).extrinsic.guarantees.map (·.report)) p.avail
-        ((blockOf b).extrinsic.assurances.map (·.bitfield)), CFits r)
+    (hRlen : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      p.avail.length ≤ (Work.paramsOf rp).coreCount)
     (hgoR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
       ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK (Work.paramsOf rp) g.report ∧
@@ -243,8 +242,31 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
   have hprep' := hprepR _ hTG; rw [hA0] at hprep'
   have hres' := hresR _ hTG; rw [hA0] at hres'
   have hpc' := fun res => hpcR _ res hTG; simp only [hA0] at hpc'
-  have hC' := hCR _ hTG
   have hgo' := hgoR _ hTG
+  have hC' : ∀ r ∈ JAM.coreStats (Work.paramsOf rp) (b.extrinsic.guarantees.val.map (workReport ·.report))
+      (avail.val.map workReport) (b.extrinsic.assurances.val.map (·.bitfield.val)), CFits r := by
+    have hg1 : (blockOf b).extrinsic.guarantees.map (·.report) =
+        b.extrinsic.guarantees.val.map (workReport ·.report) := by
+      simp [blockOf, extrinsicOf, guarantee]
+    have hlim := hP.serviceLim
+    have hc2 := hP.cores
+    have hsum := lt_of_le_of_lt (Nat.le_mul_of_pos_left ((Work.paramsOf rp).packageRefGas +
+      (Work.paramsOf rp).maxPackageImports + (Work.paramsOf rp).maxPackageExports +
+      (Work.paramsOf rp).maxPackageXts + (Work.paramsOf rp).maxInputSize +
+      (Work.paramsOf rp).maxPackageItems) (by omega : 0 < (Work.paramsOf rp).coreCount)) hlim
+    refine Refines.JamStatistics.coreStats_fits_bridged _ _ avail.val _ ?_ ?_ (by omega) (by omega)
+      (by omega) (by omega) (by omega) ?_ hP.coreBound ?_
+    · rw [← hg1, Spec.BlockSize.orderedUniqByNat_map]; exact hgo'.1
+    · intro r hr
+      rw [← hg1] at hr
+      obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hr
+      exact (hgo'.2 g hg).1
+    · simpa using hRlen _ hTG
+    · simp only [List.length_map]
+      have h1 := b.extrinsic.assurances.property
+      have h2 : Usize.max ≤ 2 ^ 64 - 1 := by
+        rcases Usize.bounds_eq with h | h <;> simp [h, U32.max, U64.max, U32.numBits, U64.numBits]
+      omega
   rw [show ∀ {α β : Type} (a : α) (f : α → Except JAM.BlockError β), (Except.pure a >>= f) = f a
     from fun _ _ => rfl]
   apply WP.spec_mono (StagesPost.after_guarantees_spec hB hS kI invI memI Rm hinv hok hHB hHS hK h64 rp hP inv
@@ -259,7 +281,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (hfit _ (List.mem_append_right _ (List.mem_singleton_self _))) hbelt hfit'
     (prepCap_of_fits _ _ ⟨hs.ready, hs.accumulated, hs.accounts, hs.alwaysAcc⟩
       (by simpa [alloc.vec.Vec.deref] using hav) h64 (by simpa [alloc.vec.Vec.deref] using hprep')) hg' hA' hR' hfree
-    hres' (fun res h => hpc' res h) hSB (by simpa [blockOf, extrinsicOf, List.map_map, Function.comp_def, guarantee, assurance] using hC')
+    hres' (fun res h => hpc' res h) hSB hC'
     hgo' hxfit)
   intro x hx
   exact hx.1
