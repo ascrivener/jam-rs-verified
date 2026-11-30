@@ -389,4 +389,250 @@ theorem ring_proof_ok_spec {K : Type} {inst : verify.Shake128 K} (hK : Shake128R
   rw [hb, hrn]
   simp only [List.toList_toArray, Array.toList_push]
 
+/-! ## Verification -/
+
+theorem sub_loop_spec (bs : Slice U8) (off n : Usize) (v : alloc.vec.Vec U8) (i : Usize) (hi : i.val ≤ n.val)
+    (hb : off.val + n.val ≤ bs.length) (hl : v.length + (n.val - i.val) ≤ Usize.max) :
+    verify.sub_loop bs off n v i ⦃ r => r.val = v.val ++ (bs.val.drop (off.val + i.val)).take (n.val - i.val) ⦄ := by
+  unfold verify.sub_loop
+  split
+  · step as ⟨i1, hi1⟩
+    step as ⟨x, hx⟩
+    step as ⟨v1, hv1⟩
+    step as ⟨i3, hi3⟩
+    step with sub_loop_spec bs off n v1 i3 (by scalar_tac) hb (by simp [hv1]; scalar_tac) as ⟨r, hr⟩
+    rw [hr, hv1, hi3]
+    have hlt : off.val + i.val < bs.val.length := by scalar_tac
+    rw [show n.val - i.val = (n.val - (i.val + 1)) + 1 by scalar_tac, List.drop_eq_getElem_cons hlt,
+      List.take_succ_cons, show off.val + (i.val + 1) = off.val + i.val + 1 by ring]
+    simp [hx, hi1]
+  · have : n.val - i.val = 0 := by scalar_tac
+    simp [this]
+termination_by n.val - i.val
+decreasing_by scalar_decr_tac
+
+/-- `n` octets of `bs` from `off`. -/
+theorem sub_spec (bs : Slice U8) (off n : Usize) (hb : off.val + n.val ≤ bs.length) :
+    verify.sub bs off n ⦃ r => sbytes (alloc.vec.Vec.deref r) = ((sbytes bs).drop off.val).take n.val ⦄ := by
+  unfold verify.sub
+  step with sub_loop_spec bs off n (alloc.vec.Vec.new U8) 0#usize (by simp) hb (by simp; scalar_tac) as ⟨r, hr⟩
+  simp [sbytes, Refines.JamBandersnatch.deref_val, hr, List.map_drop, List.map_take]
+
+theorem arr32_loop_spec (bs : Slice U8) (off : Usize) (a : Std.Array U8 32#usize) (i : Usize) (hi : i.val ≤ 32)
+    (hb : off.val + 32 ≤ bs.length) (ha : a.val.take i.val = (bs.val.drop off.val).take i.val) :
+    verify.arr32_loop bs off a i ⦃ r => r.val = (bs.val.drop off.val).take 32 ⦄ := by
+  unfold verify.arr32_loop
+  split
+  · step as ⟨i1, hi1⟩
+    step as ⟨x, hx⟩
+    step as ⟨a1, ha1⟩
+    step as ⟨i3, hi3⟩
+    apply arr32_loop_spec bs off a1 i3 (by scalar_tac) hb
+    rw [hi3, ha1, Std.Array.set_val_eq]
+    have hil : i.val < a.val.length := by simp; scalar_tac
+    have hbl : i.val < (bs.val.drop off.val).length := by simp [Slice.length] at hb ⊢; scalar_tac
+    rw [List.take_succ, List.take_succ, List.take_set_of_le (by omega), ha]
+    congr 1
+    rw [List.getElem?_set_self hil, List.getElem?_eq_getElem hbl, List.getElem_drop, hx]; simp [hi1]
+  · have : i.val = 32 := by scalar_tac
+    rw [this] at ha
+    simp only [WP.spec_ok]
+    rw [← ha, List.take_of_length_le (by simp)]
+termination_by 32 - i.val
+decreasing_by scalar_decr_tac
+
+/-- The 32 octets of `bs` from `off`, as an array. -/
+theorem arr32_spec (bs : Slice U8) (off : Usize) (hb : off.val + 32 ≤ bs.length) :
+    verify.arr32 bs off ⦃ a => abytes a = ((sbytes bs).drop off.val).take 32 ⦄ := by
+  unfold verify.arr32
+  apply WP.spec_mono (arr32_loop_spec bs off _ 0#usize (by simp) hb (by simp))
+  intro a ha
+  simp [abytes, sbytes, ha, List.map_drop, List.map_take]
+
+theorem optPt_rel (o : Option jam_bandersnatch.edwards.Point) (w : Option JamCrypto.Point) :
+    Refines.JamBandersnatch.OptPt o w → OptRel Refines.JamBandersnatch.PtRepr o w := by
+  cases o <;> cases w <;> exact id
+
+theorem optCAff_rel (o : Option curve.Aff) (w : Option JamCrypto.Ring.Curve.Aff) :
+    OptCAff o w → OptRel CAff o w := by
+  cases o <;> cases w <;> exact id
+
+theorem optRP_rel (o : Option verify.RingProof) (w : Option JamCrypto.Ring.RingProof) :
+    OptRP o w → OptRel RPRepr o w := by
+  cases o <;> cases w <;> exact id
+
+/-- Steps through an optional value related to jam-lean's by `OptRel` inside `optCase`: `none`
+    gives `false` on both sides. -/
+macro "vcase" o:ident ho:ident " => " a:ident b:ident h:ident : tactic => `(tactic| (
+  rcases $o:ident with _ | $a:ident
+  · rw [optRel_none $ho, Refines.JamBandersnatch.optCase_none]; exact ret_ok rfl
+  obtain ⟨$b:ident, hv, $h:ident⟩ := optRel_some $ho
+  rw [hv, Refines.JamBandersnatch.optCase_some]
+  simp only))
+
+set_option maxHeartbeats 1000000 in
+/-- **Ring VRF verification** (GP v0.8.1 Appendix G; VRF spec Draft 35 §5): the Rust `verify081`
+returns jam-lean's `Ring.verify081 s ringSize root ctx msg proof .vectors`, given that the SHA-512
+and SHAKE128 parameters compute jam-lean's (`Sha512Refines`, `Shake128Refines`), the SRS `S`
+represents jam-lean's `s` (`SrsRepr`, which `srs::parse` establishes: `srs_parse_spec`), the ring
+size leaves the domain within `2^30`, and the context and message are short enough for the octet
+vectors built from them to fit a `usize`. -/
+theorem verify081_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+    (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128)
+    {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (ringSize : Usize)
+    (hrs : ringSize.val + 257 ≤ 2 ^ 30) (root ctx msg proof : Slice U8)
+    (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
+    verify.verify081 ih ik S ringSize root ctx msg proof ⦃ b =>
+      b = JamCrypto.Ring.verify081 s ringSize.val (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ := by
+  unfold verify.verify081
+  rw [verify081_eq]
+  by_cases hl : root.length = 144 ∧ proof.length = 784
+  · obtain ⟨hr144, hp784⟩ := hl
+    have h1 : ¬ (Slice.len root != 144#usize) = true := by
+      simp only [bne_iff_ne, ne_eq, Decidable.not_not]; apply UScalar.eq_of_val_eq; simp [hr144]
+    have h2 : ¬ (Slice.len proof != 784#usize) = true := by
+      simp only [bne_iff_ne, ne_eq, Decidable.not_not]; apply UScalar.eq_of_val_eq; simp [hp784]
+    simp only [Bool.not_eq_true] at h1 h2
+    simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
+    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by simp [hr144], by simp [hp784]⟩)]
+    have hrl : (sbytes root).length = 144 := by simp [hr144]
+    have hpl : (sbytes proof).length = 784 := by simp [hp784]
+    have hrv : root.val.length = 144 := by simpa [Slice.length] using hr144
+    have hpv' : proof.val.length = 784 := by simpa [Slice.length] using hp784
+    step with sub_spec root 0#usize 48#usize (by simp [Slice.length]; omega) as ⟨v, hv⟩
+    step with decompress_spec (alloc.vec.Vec.deref v) as ⟨o, ho⟩
+    rw [hv] at ho; simp only [List.drop_zero] at ho
+    replace ho := optAff_rel _ _ ho
+    vcase o ho => CX cx hcx
+    step with sub_spec root 48#usize 48#usize (by simp [Slice.length]; omega) as ⟨v1, hv1⟩
+    step with decompress_spec (alloc.vec.Vec.deref v1) as ⟨o, ho⟩
+    rw [hv1] at ho
+    replace ho := optAff_rel _ _ ho
+    vcase o ho => CY cy hcy
+    step with sub_spec root 96#usize 48#usize (by simp [Slice.length]; omega) as ⟨v2, hv2⟩
+    step with decompress_spec (alloc.vec.Vec.deref v2) as ⟨o, ho⟩
+    rw [hv2, List.take_of_length_le (by simp [hrv])] at ho
+    replace ho := optAff_rel _ _ ho
+    vcase o ho => CSEL csel hcsel
+    step with Refines.JamBandersnatch.decode_at_spec proof 0#usize (by simp [Slice.length]; omega) as ⟨o, ho⟩
+    simp only [List.drop_zero] at ho
+    replace ho := optPt_rel _ _ ho
+    vcase o ho => OUT out hout
+    step with sub_spec proof 32#usize 160#usize (by simp [Slice.length]; omega) as ⟨v3, hv3⟩
+    step with Refines.JamBandersnatch.proof_decode_spec (alloc.vec.Vec.deref v3) as ⟨o, ho⟩
+    rw [hv3] at ho
+    rcases o with _ | ⟨PK, RR, OK, sv, sbv⟩
+    · generalize JamCrypto.Bandersnatch.Pedersen.Proof.decode (((sbytes proof).drop 32).take 160) = D at ho ⊢
+      cases D
+      · rw [Refines.JamBandersnatch.optCase_none]; exact ret_ok rfl
+      · exact absurd ho id
+    generalize hD : JamCrypto.Bandersnatch.Pedersen.Proof.decode (((sbytes proof).drop 32).take 160) = D at ho ⊢
+    rcases D with _ | ped
+    · exact absurd ho id
+    obtain ⟨hPK, hRR, hOK, hsv, hsbv⟩ := ho
+    rw [Refines.JamBandersnatch.optCase_some]
+    simp only
+    step with sub_spec proof 192#usize 592#usize (by simp [Slice.length]; omega) as ⟨v4, hv4⟩
+    step with decode_ring_proof_spec (alloc.vec.Vec.deref v4) as ⟨o, ho⟩
+    rw [hv4, List.take_of_length_le (by simp [hpv'])] at ho
+    replace ho := optRP_rel _ _ ho
+    have hrp7 : ∀ rp, JamCrypto.Ring.decodeRingProof ((sbytes proof).drop 192) = some rp → rp.evals.size = 7 :=
+      fun rp h => decodeRingProof_evals _ rp h
+    rcases o with _ | RP
+    · rw [optRel_none ho, Refines.JamBandersnatch.optCase_none]; exact ret_ok rfl
+    obtain ⟨rp, hrpv, hrp⟩ := optRel_some ho
+    have hev7 := hrp7 rp hrpv
+    rw [hrpv, Refines.JamBandersnatch.optCase_some]
+    simp only
+    step with Refines.JamBandersnatch.hash_to_curve_spec hH ctx hc as ⟨o, ho⟩
+    have ectx : Refines.JamBandersnatch.toBytes ctx.val = sbytes ctx := rfl
+    rw [ectx] at ho
+    replace ho := optPt_rel _ _ ho
+    vcase o ho => INP inp hinp
+    step with Refines.JamBandersnatch.pedersen_verify_spec hH hinp hout hPK hRR hOK sv sbv hsv hsbv msg hm as ⟨b, hb⟩
+    subst hb
+    by_cases hpv : JamCrypto.Bandersnatch.Pedersen.verify inp out (sbytes msg) ped .vectors = false
+    · simp only [hpv, Bool.false_eq_true, ↓reduceIte]; exact ret_ok rfl
+    have hpt : JamCrypto.Bandersnatch.Pedersen.verify inp out (sbytes msg) ped .vectors = true := by simpa using hpv
+    simp only [hpt, ↓reduceIte, Bool.true_eq_false]
+    step with arr32_spec proof 32#usize (by simp [Slice.length]; omega) as ⟨a, ha⟩
+    step with decode_spec a as ⟨o, ho⟩
+    rw [ha] at ho
+    replace ho := optCAff_rel _ _ ho
+    vcase o ho => PKC pkc hpkc
+    step with domain_size_spec ringSize hrs as ⟨dom, hdom⟩
+    have hg1l : S.g1.length = s.g1.size := by
+      have := hS.1.length_eq; simpa [alloc.vec.Vec.length] using this
+    by_cases hlt : s.g1.size < JamCrypto.Ring.domainSize ringSize.val
+    · have : alloc.vec.Vec.len S.g1 < dom := by
+        simp only [alloc.vec.Vec.len]; scalar_tac
+      simp only [this, ↓reduceIte, hlt]; exact ret_ok rfl
+    have : ¬ alloc.vec.Vec.len S.g1 < dom := by
+      simp only [alloc.vec.Vec.len]; scalar_tac
+    simp only [this, ↓reduceIte, hlt]
+    step as ⟨s6, hs6⟩
+    step with accumulator_base_spec as ⟨seed, hseed⟩
+    rw [← hdom]
+    have hevl : RP.evals.length = 7 := by
+      have := hrp.2.2.2.2.1.1; simp only [alloc.vec.Vec.length]; rw [this, hev7]
+    exact ring_proof_ok_spec hK hS dom (by rw [hdom]; exact nextPow2_pos _) s6 (by simp [hs6])
+      JamCrypto.Ring.Consts.v081Vectors (by rw [hs6]; exact suite_label) hseed hcx hcy hcsel hpkc hrp hevl
+  · have h1 : (Slice.len root != 144#usize || Slice.len proof != 784#usize) = true := by
+      by_cases hr : root.length = 144
+      · have hp : ¬ proof.length = 784 := fun h => hl ⟨hr, h⟩
+        simp only [Bool.or_eq_true, bne_iff_ne, ne_eq]; right; intro h; apply hp
+        have := congrArg UScalar.val h; simpa using this
+      · simp only [Bool.or_eq_true, bne_iff_ne, ne_eq]; left; intro h; apply hr
+        have := congrArg UScalar.val h; simpa using this
+    have h2 : ¬ ((sbytes root).length = 144 ∧ (sbytes proof).length = 784) := by simpa using hl
+    rw [ite_eq_right_of_eq_false _ _ (eq_false h2)]
+    by_cases hr : root.length = 144
+    · have hr' : ¬ (Slice.len root != 144#usize) = true := by
+        simp only [bne_iff_ne, ne_eq, Decidable.not_not]; apply UScalar.eq_of_val_eq; simp [hr]
+      have hp : (Slice.len proof != 784#usize) = true := by
+        rw [bne_iff_ne]; intro h; apply hl; refine ⟨hr, ?_⟩; have := congrArg UScalar.val h; simpa using this
+      simp only [Bool.not_eq_true] at hr'
+      simp only [hr', hp, Bool.false_eq_true, ↓reduceIte]; exact ret_ok rfl
+    · have hr' : (Slice.len root != 144#usize) = true := by
+        rw [bne_iff_ne]; intro h; apply hr; have := congrArg UScalar.val h; simpa using this
+      simp only [hr', ↓reduceIte]; exact ret_ok rfl
+
+/-- **Ring VRF verification for JAM** (GP v0.8.1, domain 2048): `verify::verify` is jam-lean's
+`Ring.verify081 s (keysetSize domain081) … .vectors`, the closed model's `bsRingVerify`
+(`Ring.crypto s V c .v081 domain081 .vectors`). -/
+theorem ring_verify_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+    (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128)
+    {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (root ctx msg proof : Slice U8)
+    (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
+    verify.verify ih ik S root ctx msg proof ⦃ b =>
+      b = JamCrypto.Ring.verify081 s (JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081)
+        (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ := by
+  unfold verify.verify
+  step with keyset_size_spec 2048#usize (by simp) as ⟨i, hi⟩
+  have hi' : i.val = JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081 := by
+    rw [hi]; rfl
+  rw [← hi']
+  exact verify081_spec hH hK hS i (by rw [hi', keyset_2048]; norm_num) root ctx msg proof hc hm
+
+/-- With the selector cache precomputed by `Ring.withSelectors`, verification is the same. -/
+theorem ring_verify_withSelectors_spec {H K : Type} {ih : jam_crypto_field.Sha512 H} {ik : verify.Shake128 K}
+    (hH : Sha512Refines ih.sha512) (hK : Shake128Refines ik.shake128)
+    {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (sizes : List Nat) (root ctx msg proof : Slice U8)
+    (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
+    verify.verify ih ik S root ctx msg proof ⦃ b =>
+      b = JamCrypto.Ring.verify081 (JamCrypto.Ring.withSelectors s sizes)
+        (JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081)
+        (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ := by
+  rw [verify081_withSelectors]
+  exact ring_verify_spec hH hK hS root ctx msg proof hc hm
+
+/-- The hypotheses are satisfiable: with the model SHA-512 and SHAKE128 instances (jam-lean's own
+functions), `ring_verify_spec` applies to every SRS that `srs::parse` returns. -/
+theorem ring_verify_model {S : srs.Srs} {s : JamCrypto.Ring.Srs} (hS : SrsRepr S s) (root ctx msg proof : Slice U8)
+    (hc : ctx.length + 156 ≤ Usize.max) (hm : msg.length + 300 ≤ Usize.max) :
+    verify.verify Bridge.sha512Inst Bridge.shake128Inst S root ctx msg proof ⦃ b =>
+      b = JamCrypto.Ring.verify081 s (JamCrypto.Ring.keysetSize JamCrypto.Ring.domain081)
+        (sbytes root) (sbytes ctx) (sbytes msg) (sbytes proof) .vectors ⦄ :=
+  ring_verify_spec Bridge.sha512Refines_model Bridge.shake128Refines_model hS root ctx msg proof hc hm
+
 end Refines.JamRing

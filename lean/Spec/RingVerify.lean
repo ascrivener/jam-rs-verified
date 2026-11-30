@@ -315,6 +315,35 @@ theorem decodeFr_eq (bs : List UInt8) :
   · rw [ite_eq_left_of_eq_true _ _ (eq_true h), ite_eq_left_of_eq_true _ _ (eq_true (by simp [h.1, h.2]))]
   · rw [ite_eq_right_of_eq_false _ _ (eq_false h), ite_eq_right_of_eq_false _ _ (eq_false (by simpa using h))]
 
+theorem mapM_length {α β : Type} (f : α → Option β) (l : List α) (r : List β) (h : l.mapM f = some r) :
+    r.length = l.length := by
+  induction l generalizing r with
+  | nil => simp at h; subst h; rfl
+  | cons a l ih =>
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨b, _, rs, hrs, rfl⟩ := h
+    simp [ih rs hrs]
+
+/-- A decoded ring proof has seven evaluations. -/
+theorem decodeRingProof_evals (bs : List UInt8) (rp : RingProof) (h : decodeRingProof bs = some rp) :
+    rp.evals.size = 7 := by
+  rw [decodeRingProof_eq] at h
+  split at h
+  · simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨_, _, _, _, _, _, _, _, evals, he, _, _, _, _, _, _, _, _, h⟩ := h
+    subst h
+    simpa using mapM_length _ _ _ he
+  · cases h
+
+theorem nextPow2_pos (m : Nat) : 0 < nextPow2 m := by
+  rw [Spec.Ring.nextPow2_eq]
+  suffices ∀ k p, 0 < p → 0 < (fun p => if p < m then 2 * p else p)^[k] p from this _ _ (by norm_num)
+  intro k
+  induction k with
+  | zero => intro p hp; exact hp
+  | succ k ih => intro p hp; rw [Function.iterate_succ_apply]; apply ih; split <;> omega
+
 /-- `verify081` under `Reading.vectors`, without `let`s or early returns. -/
 theorem verify081_eq (srs : Srs) (ringSize : Nat) (root ctx msg proof : List UInt8) :
     verify081 srs ringSize root ctx msg proof .vectors =
@@ -371,5 +400,23 @@ theorem verify081_eq (srs : Srs) (ringSize : Nat) (root ctx msg proof : List UIn
       · simp [h1]
     simp only [this, hl, ite_true, ite_false]
     rfl
+
+/-- With the selector cache precomputed by `Ring.withSelectors`, verification is the same: it reads
+    only the SRS's G1 and G2 points. -/
+theorem verify081_withSelectors (srs : Srs) (sizes : List Nat) (ringSize : Nat) (root ctx msg proof : List UInt8) :
+    verify081 (withSelectors srs sizes) ringSize root ctx msg proof .vectors =
+      verify081 srs ringSize root ctx msg proof .vectors := by
+  have h1 : (withSelectors srs sizes).g1 = srs.g1 := rfl
+  have h2 : (withSelectors srs sizes).g2Raw = srs.g2Raw := rfl
+  have hc : challengesOf (withSelectors srs sizes) = challengesOf srs := by
+    funext g l cx cy csel r p
+    unfold challengesOf
+    rw [h2]
+  have hr : ∀ dom cx cy csel r p k, ringProofOk (withSelectors srs sizes) dom cx cy csel r p k =
+      ringProofOk srs dom cx cy csel r p k := by
+    intro dom cx cy csel r p k
+    rw [ringProofOk_eq, ringProofOk_eq, h1, h2, hc]
+  rw [verify081_eq, verify081_eq, h1]
+  simp only [hr]
 
 end Spec.RingVerify

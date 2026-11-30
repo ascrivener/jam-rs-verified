@@ -33,6 +33,8 @@ The ring VRF (`bsRingRoot`, `bsRingVerify`, `bsRingOut`) comes in later PRs.
 | `thin::verify` | `Thin.verify key ctx msg sig .vectors` | `verify_spec` | `Sha512Refines`; $\lvert ctx\rvert + 156 \le$ `usize::MAX`, $\lvert msg\rvert + 205 \le$ `usize::MAX` |
 | `thin::output` | `Thin.vrfOutput sig` ($\mathcal{Y}$) | `output_spec` | `Sha512Refines` |
 | `h2c::hash_to_curve` | `Thin.hashToCurve data .vectors` | `hash_to_curve_spec` | `Sha512Refines`; $\lvert data\rvert + 156 \le$ `usize::MAX` |
+| `pedersen::proof_decode` | `Pedersen.Proof.decode` (Draft 35 §4, the 160-octet proof) | `proof_decode_spec` | none |
+| `pedersen::verify` | `Pedersen.verify I O ad p .vectors` | `pedersen_verify_spec` | `Sha512Refines`; $\lvert ad\rvert + 300 \le$ `usize::MAX` |
 
 Each holds for every input: the Rust returns `ok` (no panic, no overflow) and its result equals
 jam-lean's. `verify_model`, `output_model` and `hash_to_curve_model` apply them to
@@ -45,7 +47,10 @@ satisfiable.
 `decode_scalar_at_spec`, `decode_scalar16_at_spec`; `squeeze_spec` (= `Transcript.squeeze`);
 `elligator2_spec` (= `elligator2`), `field_from_be48_spec`, `expand_message_xmd96_spec`;
 `vrf_transcript_spec`, `delinearize_spec`, `challenge_spec`, `thin_decode_spec` (= `thinDecode`),
-`check_spec`.
+`check_spec`; Pedersen `blinding_base_spec` (the printed $B$ of `Reading.vectors`),
+`proof_challenge_spec`. The Pedersen VRF is the inner proof of the ring VRF (`jam-ring`'s
+`verify081_spec`); its own spec lemmas are `lean/Spec/Pedersen.lean` (`verify_eq`, `decode_eq`,
+`blindingBase_eq`). Tests: `tests/pedersen.rs` (the Draft 35 Pedersen vectors and each rejection).
 
 **Spec layer.** The proofs use jam-lean only through `lean/Spec/Bandersnatch.lean`: the curve
 constants, `add_eq`, `smul_eq` (double-and-add over the bits), `encode_eq`, `decodeOnCurve_eq`,

@@ -15,7 +15,7 @@ env:
   BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
   # The ring tags (`crates/jam-ring`) run with them: key decoding and interpolation, about 4 minutes
   # in the interpreted generated Lean; whole roots only nightly (DIFFTEST_SCALE=full) and in the oracle.
-  RING_TAGS: ring_decode,ring_interp,ring_root
+  RING_TAGS: ring_decode,ring_interp,ring_root,ring_verify
 
 jobs:
   rust:
