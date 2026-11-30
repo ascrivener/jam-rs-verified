@@ -768,7 +768,7 @@ def h2c.ell2_g
   jam_crypto_field.fr.add f2 f3
 
 /-- [jam_bandersnatch::h2c::elligator2]:
-    Source: 'crates/jam-bandersnatch/src/h2c.rs', lines 102:0-126:1
+    Source: 'crates/jam-bandersnatch/src/h2c.rs', lines 102:0-128:1
     Visibility: public -/
 def h2c.elligator2
   (u : jam_crypto_field.fr.Fr) : Result (Option edwards.Point) := do
@@ -836,7 +836,7 @@ def transcript.SUITE_ID : Array Std.U8 27#usize :=
     ]
 
 /-- [jam_bandersnatch::h2c::hash_to_curve]:
-    Source: 'crates/jam-bandersnatch/src/h2c.rs', lines 129:0-148:1
+    Source: 'crates/jam-bandersnatch/src/h2c.rs', lines 131:0-150:1
     Visibility: public -/
 def h2c.hash_to_curve
   {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
@@ -1037,7 +1037,7 @@ def thin.thin_decode
         | some s => ok (some (o1, r, s))
 
 /-- [jam_bandersnatch::thin::check]:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 66:0-75:1 -/
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 66:0-78:1 -/
 def thin.check
   {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
   (y : edwards.Point) (i : edwards.Point) (o : edwards.Point)
@@ -1065,7 +1065,7 @@ def thin.check
   else ok false
 
 /-- [jam_bandersnatch::thin::verify]:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 80:0-100:1
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 83:0-103:1
     Visibility: public -/
 def thin.verify
   {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
@@ -1109,7 +1109,7 @@ def thin.verify
 @[global_simps, irreducible] def transcript.TAG_POINT_TO_HASH : Std.U8 := 32#u8
 
 /-- [jam_bandersnatch::thin::output_of_octets]: loop 0:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 111:4-114:5 -/
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 114:4-117:5 -/
 @[rust_loop]
 def thin.output_of_octets_loop
   (h : alloc.vec.Vec Std.U8) (out : Array Std.U8 32#usize) (j : Std.Usize) :
@@ -1126,7 +1126,7 @@ def thin.output_of_octets_loop
 partial_fixpoint
 
 /-- [jam_bandersnatch::thin::output_of_octets]:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 104:0-116:1 -/
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 107:0-119:1 -/
 def thin.output_of_octets
   {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
   (enc : Slice Std.U8) :
@@ -1141,7 +1141,7 @@ def thin.output_of_octets
   thin.output_of_octets_loop h out 0#usize
 
 /-- [jam_bandersnatch::thin::output]: loop 0:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 125:4-128:5
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 128:4-131:5
     Visibility: public -/
 @[rust_loop]
 def thin.output_loop
@@ -1159,7 +1159,7 @@ def thin.output_loop
 partial_fixpoint
 
 /-- [jam_bandersnatch::thin::output]:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 121:0-133:1
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 124:0-136:1
     Visibility: public -/
 def thin.output
   {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
