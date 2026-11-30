@@ -62,6 +62,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-accumulate"
+version = "0.0.0"
+dependencies = [
+ "blake2",
+ "jam-account",
+ "jam-codec",
+ "jam-collections",
+ "jam-pvm",
+ "jam-shuffle",
+ "jam-work",
+]
+
+[[package]]
 name = "jam-assurances"
 version = "0.0.0"
 dependencies = [
@@ -106,13 +119,17 @@ version = "0.0.0"
 dependencies = [
  "blake2",
  "jam-account",
+ "jam-accumulate",
+ "jam-assurances",
  "jam-authorization",
  "jam-block",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
+ "jam-ed25519",
  "jam-hash",
  "jam-pvm",
+ "jam-reports",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
@@ -153,6 +170,18 @@ version = "0.0.0"
 dependencies = [
  "jam-pvm",
  "jam-recomp-arm64",
+]
+
+[[package]]
+name = "jam-reports"
+version = "0.0.0"
+dependencies = [
+ "jam-account",
+ "jam-codec",
+ "jam-collections",
+ "jam-ed25519",
+ "jam-shuffle",
+ "jam-work",
 ]
 
 [[package]]
