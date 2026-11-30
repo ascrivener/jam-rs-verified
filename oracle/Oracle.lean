@@ -86,18 +86,31 @@ def check (ws : List String) : Option (Option Bool) :=
 end Oracle
 
 def main (args : List String) : IO UInt32 := do
-  let some path := args.head? | IO.eprintln "usage: oracle CASES"; return 2
+  let some path := args.head? | IO.eprintln "usage: oracle CASES [TAG,TAG,…]"; return 2
+  -- The expected tags (comma-separated): each must check at least one case, so a tag the Rust
+  -- stopped emitting (or misspelled) fails instead of passing vacuously.
+  let expected := match args.drop 1 with
+    | t :: _ => (t.splitOn ",").filter (· ≠ "")
+    | [] => []
   let lines := (← IO.FS.lines path).toList.filter (· ≠ "")
   let mut checked := 0
   let mut skipped := 0
   let mut bad := 0
+  let mut seen : List String := []
   for l in lines do
-    match Oracle.check (l.splitOn " ") with
+    let ws := l.splitOn " "
+    match Oracle.check ws with
     | none => skipped := skipped + 1
-    | some (some true) => checked := checked + 1
+    | some (some true) =>
+      checked := checked + 1
+      seen := ws.headD "" :: seen
     | some r =>
       checked := checked + 1
+      seen := ws.headD "" :: seen
       bad := bad + 1
       IO.eprintln s!"{if r.isNone then "unparsed" else "DISAGREES"}: {l.take 120}"
   IO.println s!"{checked} cases checked against jam-lean, {bad} failures ({skipped} other lines skipped)"
-  return if bad == 0 then 0 else 1
+  let empty := expected.filter (fun t => !seen.contains t)
+  for t in empty do
+    IO.eprintln s!"expected tag {t} checked no cases"
+  return if bad == 0 && empty.isEmpty then 0 else 1

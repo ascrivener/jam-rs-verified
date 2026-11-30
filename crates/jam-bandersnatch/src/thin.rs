@@ -71,6 +71,9 @@ fn check<H: Sha512>(y: &Point, i: &Point, o: &Point, r: &Point, s: &[u64; 4], ms
     let c = challenge::<H>(r, &t);
     let lhs = edwards::smul(s, &im);
     let rhs = edwards::add(r, &edwards::smul(&c, &om));
+    // The `valid` guards mirror jam-lean's `thinEq`. They cannot fail here: every operand is in the
+    // prime-order subgroup, where the unified addition is complete (d is a non-square), so no
+    // exceptional (Z = 0) sum arises. Kept for equality with jam-lean.
     edwards::valid(&lhs) && edwards::valid(&rhs) && edwards::eq(&lhs, &rhs)
 }
 

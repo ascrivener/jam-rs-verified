@@ -101,6 +101,8 @@ fn ell2_g(x: &Fr) -> Fr {
 /// The Elligator 2 map 𝔽_q → curve (jam-lean `Bandersnatch.elligator2`).
 pub fn elligator2(u: &Fr) -> Option<Point> {
     let den1 = fr::add(&fr::one(), &fr::mul(&ELL2_Z, &fr::sq(u)));
+    // 1 + Z·u² is never 0 (−1/Z is not a square in 𝔽_q; test `elligator2_zero_denominator_unreachable`);
+    // the guard mirrors jam-lean's `elligator2`.
     let den = if fr::is_zero(&den1) { fr::one() } else { den1 };
     let x1 = fr::neg(&fr::mul(&MONT_A_OVER_B, &fr::inv(&den)));
     let gx1 = ell2_g(&x1);
