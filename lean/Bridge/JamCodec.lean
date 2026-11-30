@@ -4,6 +4,7 @@ import JAM.Work
 import JAM.Disputes
 import JAM.Block
 import Spec.Sets
+import JAM.Block
 import JAM.History
 import Bridge.JamCollections
 
@@ -146,24 +147,10 @@ def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
   guarantee := guarantee a.guarantee
   time := a.time.val
 
-/-- A Safrole ticket $(y, e)$: the identifier's octets and the entry index. -/
-def ticket (t : jam_codec.Ticket) : JAM.Ticket where
-  id := ablob t.id
-  attempt := t.attempt.val
-
 /-- A tickets-extrinsic entry: the entry index and the ring proof's octets. -/
 def ticketProof (p : jam_codec.TicketProof) : JAM.TicketProof where
   attempt := p.attempt.val
   proof := ablob p.proof
-
-/-- One validator's keys in the epoch marker: (Bandersnatch, Ed25519). -/
-def validatorKeys (k : jam_codec.ValidatorKeys) : JAM.Hash × JAM.Hash := (ablob k.bandersnatch, ablob k.ed25519)
-
-/-- The epoch marker $\mathbf{H}_E$, field by field. -/
-def epochMark (m : jam_codec.EpochMark) : JAM.EpochMark where
-  entropy := ablob m.entropy
-  ticketsEntropy := ablob m.tickets_entropy
-  validators := m.validators.val.map validatorKeys
 
 /-! ## The bridges lose nothing
 
@@ -354,13 +341,65 @@ theorem availAssignment_injective_of_sorted {a b : jam_codec.AvailAssignment}
   simp only at ha hb
   obtain ⟨h1, h2⟩ := e
   rw [guarantee_injective_of_sorted ha hb h1, scalar_val_injective h2]
+/-- A Rust `ValidatorKeys` as jam-lean's (Bandersnatch, Ed25519) key pair. -/
+def validatorKeys (k : jam_codec.ValidatorKeys) : JAM.Hash × JAM.Hash :=
+  (ablob k.bandersnatch, ablob k.ed25519)
 
-/-- `ticket` is injective. -/
+/-- A Rust `EpochMark` as jam-lean's $\mathbf{H}_E$. -/
+def epochMark (m : jam_codec.EpochMark) : JAM.EpochMark where
+  entropy := ablob m.entropy
+  ticketsEntropy := ablob m.tickets_entropy
+  validators := m.validators.val.map validatorKeys
+
+/-- A Rust `Ticket` as jam-lean's $\mathbb{T}$. -/
+def ticket (t : jam_codec.Ticket) : JAM.Ticket where
+  id := ablob t.id
+  attempt := t.attempt.val
+
+/-- A Rust `Header` as jam-lean's $\mathbf{H}$. -/
+def header (h : jam_codec.Header) : JAM.Header where
+  parent := ablob h.parent
+  priorStateRoot := ablob h.prior_state_root
+  extrinsicHash := ablob h.extrinsic_hash
+  slot := h.slot.val
+  epochMark := h.epoch_mark.map epochMark
+  winnersMark := h.winners_mark.map (fun ts => ts.val.map ticket)
+  offendersMark := h.offenders_mark.val.map ablob
+  authorIndex := h.author_index.val
+  vrfSig := ablob h.vrf_sig
+  sealSig := ablob h.seal_sig
+
+theorem validatorKeys_injective : Function.Injective validatorKeys := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [validatorKeys, Prod.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [ablob_injective h1, ablob_injective h2]
+
+theorem epochMark_injective : Function.Injective epochMark := by
+  rintro ⟨_, _, v⟩ ⟨_, _, w⟩ h
+  simp only [epochMark, JAM.EpochMark.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, ablob_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr validatorKeys_injective h3)]
+
 theorem ticket_injective : Function.Injective ticket := by
   rintro ⟨_, _⟩ ⟨_, _⟩ h
   simp only [ticket, JAM.Ticket.mk.injEq] at h
   obtain ⟨h1, h2⟩ := h
   rw [ablob_injective h1, scalar_val_injective h2]
+
+theorem header_injective : Function.Injective header := by
+  rintro ⟨_, _, _, _, e, w, o, _, _, _⟩ ⟨_, _, _, _, e', w', o', _, _, _⟩ h
+  simp only [header, JAM.Header.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  have he : e = e' := Option.map_injective epochMark_injective h5
+  have hw : w = w' := by
+    refine Option.map_injective ?_ h6
+    intro a b hab
+    exact alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ticket_injective hab)
+  have ho : o = o' := alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ablob_injective h7)
+  rw [ablob_injective h1, ablob_injective h2, ablob_injective h3, scalar_val_injective h4, he, hw, ho,
+    scalar_val_injective h8, ablob_injective h9, ablob_injective h10]
 
 /-- `ticketProof` is injective. -/
 theorem ticketProof_injective : Function.Injective ticketProof := by
@@ -368,21 +407,6 @@ theorem ticketProof_injective : Function.Injective ticketProof := by
   simp only [ticketProof, JAM.TicketProof.mk.injEq] at h
   obtain ⟨h1, h2⟩ := h
   rw [scalar_val_injective h1, ablob_injective h2]
-
-/-- `validatorKeys` is injective. -/
-theorem validatorKeys_injective : Function.Injective validatorKeys := by
-  rintro ⟨_, _⟩ ⟨_, _⟩ h
-  simp only [validatorKeys, Prod.mk.injEq] at h
-  obtain ⟨h1, h2⟩ := h
-  rw [ablob_injective h1, ablob_injective h2]
-
-/-- `epochMark` is injective. -/
-theorem epochMark_injective : Function.Injective epochMark := by
-  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
-  simp only [epochMark, JAM.EpochMark.mk.injEq] at h
-  obtain ⟨h1, h2, h3⟩ := h
-  rw [ablob_injective h1, ablob_injective h2,
-    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr validatorKeys_injective h3)]
 
 /-! ## Recent blocks -/
 
