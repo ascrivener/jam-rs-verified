@@ -1565,4 +1565,164 @@ theorem acc_lastacc_spec (slot : U32) (stats : alloc.vec.Vec (U32 × accumulatio
 termination_by stats.length - i.val
 decreasing_by all_goals first | assumption | scalar_decr_tac
 
+/-! ## ξ′ and ω′ -/
+
+theorem acc_hist_spec (pa acc : alloc.vec.Vec jam_codec.HashSet) (j : Usize) (hj : j.val ≤ pa.length)
+    (hpa : ∀ x ∈ pa.val, Asc x.val) (hfit : acc.length + (pa.length - j.val) ≤ Usize.max) :
+    stf.accumulate_loop1 pa acc j ⦃ w => w.val = acc.val ++ pa.val.drop j.val ⦄ := by
+  unfold stf.accumulate_loop1
+  simp only []
+  split
+  · have hlt : j.val < pa.val.length := by scalar_tac
+    step as ⟨h, hh⟩
+    step with clone_set_spec h (hh ▸ hpa _ (List.getElem_mem hlt)) as ⟨h1, hh1⟩
+    step as ⟨a1, ha1⟩
+    step as ⟨j1, hj1⟩
+    have hdec : pa.length - j1.val < pa.length - j.val := by scalar_tac
+    apply WP.spec_mono (acc_hist_spec pa a1 j1 (by scalar_tac) hpa (by scalar_tac))
+    intro w hw
+    rw [hw, ha1, hj1, hh1, hh, List.drop_eq_getElem_cons hlt]
+    simp
+  · simp only [WP.spec_ok]
+    have : pa.val.length ≤ j.val := by scalar_tac
+    simp [List.drop_eq_nil_of_le this]
+termination_by pa.length - j.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
+/-- jam-lean's ω′ entry at position `idx` (the `let ready` of `JAM.accumulate`). -/
+def jReadyAt (E m slot preSlot : Nat) (rQ : List JAM.ReadyEntry) (preReady : List (List JAM.ReadyEntry))
+    (newAcc : JAM.OctetSet) (idx : Nat) : List JAM.ReadyEntry :=
+  let i := (m + E - idx) % E
+  if i = 0 then JAM.editQueue rQ newAcc
+  else if i < slot - preSlot then []
+  else JAM.editQueue (preReady.getD idx []) newAcc
+
+theorem editQueue_nil (x : JAM.OctetSet) : JAM.editQueue [] x = [] := rfl
+
+theorem acc_ready_spec (rq : alloc.vec.Vec accumulation.ReadyEntry)
+    (pr : alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry)) (na : jam_codec.HashSet)
+    (ep m el : U32) (ready : alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry)) (idx : U32)
+    (hm : 0 < ep.val → m.val < ep.val) (hidx : idx.val ≤ ep.val)
+    (hrq : ∀ e ∈ rq.val, Bridge.Acc.ReadyInv e) (hpr : ∀ q ∈ pr.val, ∀ e ∈ q.val, Bridge.Acc.ReadyInv e)
+    (hfit : ready.length + (ep.val - idx.val) ≤ Usize.max) :
+    stf.accumulate_loop2 rq pr na ep m el ready idx ⦃ w =>
+      w.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf) =
+        ready.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf) ++
+        (List.range' idx.val (ep.val - idx.val)).map (fun k =>
+          let i := (m.val + ep.val - k) % ep.val
+          if i = 0 then JAM.editQueue (rq.val.map Bridge.Acc.readyEntryOf) (hashSet na)
+          else if i < el.val then []
+          else JAM.editQueue ((pr.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf)).getD k []) (hashSet na)) ∧
+      ∀ q ∈ w.val, (q ∈ ready.val ∨ ∀ e ∈ q.val, Bridge.Acc.ReadyInv e) ⦄ := by
+  unfold stf.accumulate_loop2
+  split
+  · rename_i hlt
+    have hlt' : idx.val < ep.val := by scalar_tac
+    have hmE := hm (by omega)
+    step as ⟨a, ha⟩
+    step as ⟨b, hb⟩
+    step as ⟨c, hc⟩
+    step as ⟨d, hd⟩
+    step as ⟨f, hf⟩
+    step as ⟨g, hg⟩
+    step as ⟨h, hh⟩
+    step as ⟨k, hk⟩
+    have hcv : c.val = m.val + ep.val := by
+      rw [hc, ha, hb, Refines.JamReports.cast_u64_u32, Refines.JamReports.cast_u64_u32]
+    have hfv : f.val = m.val + ep.val - idx.val := by
+      rw [hf, hcv, hd, Refines.JamReports.cast_u64_u32]
+    have hhv : h.val = (m.val + ep.val - idx.val) % ep.val := by
+      rw [hh, hfv, hg, Refines.JamReports.cast_u64_u32]
+    have hkv : k.val = (m.val + ep.val - idx.val) % ep.val := by
+      rw [hk, UScalar.cast_val_eq, hhv]
+      simp only [UScalarTy.numBits]
+      have : (m.val + ep.val - idx.val) % ep.val < ep.val := Nat.mod_lt _ (by omega)
+      have := ep.hmax; simp [UScalarTy.numBits] at this
+      omega
+    -- the next entry
+    have hrange : List.range' idx.val (ep.val - idx.val) =
+        idx.val :: List.range' (idx.val + 1) (ep.val - (idx.val + 1)) := by
+      rw [show ep.val - idx.val = (ep.val - (idx.val + 1)) + 1 by omega, List.range'_succ]
+    have key : ∀ q : alloc.vec.Vec accumulation.ReadyEntry, ∀ r1 : alloc.vec.Vec (alloc.vec.Vec accumulation.ReadyEntry),
+        r1.val = ready.val ++ [q] →
+        q.val.map Bridge.Acc.readyEntryOf =
+          (if (m.val + ep.val - idx.val) % ep.val = 0 then
+            JAM.editQueue (rq.val.map Bridge.Acc.readyEntryOf) (hashSet na)
+          else if (m.val + ep.val - idx.val) % ep.val < el.val then []
+          else JAM.editQueue ((pr.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf)).getD idx.val [])
+            (hashSet na)) →
+        (∀ e ∈ q.val, Bridge.Acc.ReadyInv e) →
+        (do let idx1 ← idx + 1#u32; stf.accumulate_loop2 rq pr na ep m el r1 idx1) ⦃ w =>
+          w.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf) =
+            ready.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf) ++
+            (List.range' idx.val (ep.val - idx.val)).map (fun k =>
+              let i := (m.val + ep.val - k) % ep.val
+              if i = 0 then JAM.editQueue (rq.val.map Bridge.Acc.readyEntryOf) (hashSet na)
+              else if i < el.val then []
+              else JAM.editQueue ((pr.val.map (fun q => q.val.map Bridge.Acc.readyEntryOf)).getD k [])
+                (hashSet na)) ∧
+          ∀ q ∈ w.val, (q ∈ ready.val ∨ ∀ e ∈ q.val, Bridge.Acc.ReadyInv e) ⦄ := by
+      intro q r1 hr1 hq hqi
+      step as ⟨idx1, hidx1⟩
+      have hdec : ep.val - idx1.val < ep.val - idx.val := by scalar_tac
+      apply WP.spec_mono (acc_ready_spec rq pr na ep m el r1 idx1 hm (by scalar_tac) hrq hpr
+        (by simp only [alloc.vec.Vec.length, hr1, List.length_append, List.length_singleton] at hfit ⊢
+            scalar_tac))
+      rintro w ⟨h1, h2⟩
+      refine ⟨?_, fun q' hq' => ?_⟩
+      · rw [h1, hr1, hidx1, hrange, List.map_append, List.map_cons, List.map_cons, List.map_nil, hq]
+        simp
+      · rcases h2 q' hq' with h | h
+        · rw [hr1] at h
+          rcases List.mem_append.mp h with h | h
+          · exact Or.inl h
+          · rw [List.mem_singleton.mp h]; exact Or.inr hqi
+        · exact Or.inr h
+    split
+    · rename_i hk0
+      have hk0' : (m.val + ep.val - idx.val) % ep.val = 0 := by rw [← hkv]; scalar_tac
+      step with edit_queue_spec (alloc.vec.Vec.deref rq) na (by simpa [alloc.vec.Vec.deref] using hrq)
+        as ⟨v, hv1, hv2⟩
+      step as ⟨r1, hr1⟩
+      apply key v r1 hr1 _ hv2
+      rw [if_pos hk0', hv1]; simp [alloc.vec.Vec.deref]
+    · rename_i hk0
+      have hk0' : (m.val + ep.val - idx.val) % ep.val ≠ 0 := by rw [← hkv]; intro h; exact hk0 (by scalar_tac)
+      split
+      · rename_i hkl
+        step as ⟨r1, hr1⟩
+        apply key _ r1 hr1 _ (by simp)
+        rw [if_neg hk0', if_pos (by rw [← hkv]; scalar_tac)]; rfl
+      · rename_i hkl
+        have hkl' : ¬ (m.val + ep.val - idx.val) % ep.val < el.val := by rw [← hkv]; scalar_tac
+        step as ⟨i7, hi7⟩
+        have hi7v : i7.val = idx.val := by rw [hi7, Refines.JamReports.cast_usize_u32]
+        split
+        · rename_i hil
+          have hil' : idx.val < pr.val.length := by simp [alloc.vec.Vec.len] at hil; scalar_tac
+          step as ⟨i9, hi9⟩
+          have hi9v : i9.val = idx.val := by rw [hi9, Refines.JamReports.cast_usize_u32]
+          step as ⟨v, hv⟩
+          have hvm : v ∈ pr.val := by rw [hv]; exact List.getElem_mem (by rw [hi9v]; exact hil')
+          step with edit_queue_spec (alloc.vec.Vec.deref v) na
+            (by simpa [alloc.vec.Vec.deref] using hpr v hvm) as ⟨v1, hv1, hv2⟩
+          step as ⟨r1, hr1⟩
+          apply key v1 r1 hr1 _ hv2
+          rw [if_neg hk0', if_neg hkl', hv1]
+          simp only [alloc.vec.Vec.deref]
+          rw [List.getD_eq_getElem _ _ (by simp; exact hil'), List.getElem_map, hv]
+          simp [hi9v]
+        · rename_i hil
+          have hil' : ¬ idx.val < pr.val.length := by simp [alloc.vec.Vec.len] at hil; scalar_tac
+          step as ⟨r1, hr1⟩
+          apply key _ r1 hr1 _ (by simp)
+          rw [if_neg hk0', if_neg hkl', List.getD_eq_default _ _ (by simp; omega)]
+          rfl
+  · simp only [WP.spec_ok]
+    have : ep.val - idx.val = 0 := by scalar_tac
+    simp only [this, List.range'_zero, List.map_nil, List.append_nil, true_and]
+    exact fun q hq => Or.inl hq
+termination_by ep.val - idx.val
+decreasing_by all_goals first | assumption | scalar_decr_tac
+
 end Refines.JamAccumulate.Stf
