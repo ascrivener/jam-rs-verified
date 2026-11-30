@@ -277,13 +277,22 @@ fn work_item_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     )
 }
 
-/// Writes every `jam-codec` case: boundaries, then `n`-scaled pseudo-random ones.
 /// `header <parent> <prior_state_root> <extrinsic_hash> <slot> <epoch> <winners> <offenders>
 /// <author> <vrf> <seal> <output>`: `epoch` is `-` or `<entropy>/<tickets_entropy>/<keys>` with
 /// `keys` comma-separated `<bandersnatch>:<ed25519>` (`-` if none); `winners` is `-` for none or
 /// `w` then comma-separated `:<id>:<attempt>`; `offenders` comma-separated hex (`-` if none).
 fn header_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
-    use jam_codec::{Encode, EpochMark, Header, Ticket, ValidatorKeys};
+    use jam_codec::Encode;
+    let (h, fields) = gen_header(rng);
+    let mut out = Vec::new();
+    h.encode(&mut out);
+    writeln!(w, "header {fields} {}", hex(&out))
+}
+
+/// A pseudo-random header and its ten text fields `<parent> <prior_state_root> <extrinsic_hash>
+/// <slot> <epoch> <winners> <offenders> <author> <vrf> <seal>`, in the format of [`header_case`].
+pub fn gen_header(rng: &mut Lcg) -> (jam_codec::Header, String) {
+    use jam_codec::{EpochMark, Header, Ticket, ValidatorKeys};
     let hash = |rng: &mut Lcg| -> [u8; 32] { core::array::from_fn(|_| rng.next() as u8) };
     let sig = |rng: &mut Lcg| -> [u8; 96] { core::array::from_fn(|_| rng.next() as u8) };
     let list = |v: Vec<String>| if v.is_empty() { "-".to_string() } else { v.join(",") };
@@ -329,22 +338,20 @@ fn header_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         vrf_sig: sig(rng),
         seal_sig: sig(rng),
     };
-    let mut out = Vec::new();
-    h.encode(&mut out);
-    writeln!(
-        w,
-        "header {} {} {} {} {et} {wt} {ot} {} {} {} {}",
+    let fields = format!(
+        "{} {} {} {} {et} {wt} {ot} {} {} {}",
         hex(&h.parent),
         hex(&h.prior_state_root),
         hex(&h.extrinsic_hash),
         h.slot,
         h.author_index,
         hex(&h.vrf_sig),
-        hex(&h.seal_sig),
-        hex(&out)
-    )
+        hex(&h.seal_sig)
+    );
+    (h, fields)
 }
 
+/// Writes every `jam-codec` case: boundaries, then `n`-scaled pseudo-random ones.
 pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
 
     // Boundaries: every length up to 17 against 0, 1, 2^k ± 1 and u64::MAX.

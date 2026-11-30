@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
 
+# A newer push to a PR branch cancels that PR's superseded run; runs on main are never cancelled
+# (each push to main is its own group).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   # The memory-heavy PVM difftest tags, run in their own job (`difftest-pvm`) in parallel with the
   # rest, which `lean` runs. Each memory write rebuilds a 4096-entry page in the generated Lean, whose
@@ -13,6 +19,9 @@ env:
   # The Bandersnatch Thin VRF cases also run in that job: the interpreted generated Lean takes about a
   # minute per full verification (docs/jam-bandersnatch.md, "Testing").
   BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
+  # The ring tags (`crates/jam-ring`) run with them: key decoding and interpolation, about 4 minutes
+  # in the interpreted generated Lean; whole roots only nightly (DIFFTEST_SCALE=full) and in the oracle.
+  RING_TAGS: ring_decode,ring_interp,ring_root
 
 jobs:
   rust:
@@ -54,7 +63,7 @@ jobs:
       - name: Check the Rust's crypto cases against jam-lean (oracle scale)
         env:
           DIFFTEST_SCALE: oracle
-          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }}
+          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/crypto-cases.txt"
           oracle/.lake/build/bin/oracle "$RUNNER_TEMP/crypto-cases.txt" "$DIFFTEST_TAGS"
@@ -125,17 +134,45 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with:
-          path: lean/.lake/packages
-          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean/.lake/packages
+            !lean/.lake/packages/mathlib/.lake/build
+          key: v2-lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      # Our own build outputs (and jam-lean's and Aeneas's), saved per commit by the `lean` job. A run
+      # restores the newest save from its branch or main, so it rebuilds only what changed: Lake checks
+      # each module's trace hash, so a stale restore is rebuilt, never trusted.
+      - name: Restore the Lean build cache
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            lean/.lake/build
+            lean/.lake/packages/jam-lean/.lake/build
+            lean/.lake/packages/aeneas/backends/lean/.lake/build
+          key: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+          restore-keys: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build
         run: lake build
+      # Saved even when the build fails (a partial build is still hash-checked), but not on cancel.
+      - name: Save the Lean build cache
+        if: ${{ !cancelled() && steps.build-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            lean/.lake/build
+            lean/.lake/packages/jam-lean/.lake/build
+            lean/.lake/packages/aeneas/backends/lean/.lake/build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
       - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
         env:
-          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
+          DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
@@ -153,17 +190,36 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v4
+      # Restore only: the `lean` job, which builds everything, saves these.
+      - uses: actions/cache/restore@v4
         with:
-          path: lean/.lake/packages
-          key: lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean/.lake/packages
+            !lean/.lake/packages/mathlib/.lake/build
+          key: v2-lake-packages-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      # Our own build outputs (and jam-lean's and Aeneas's), saved per commit by the `lean` job. A run
+      # restores the newest save from its branch or main, so it rebuilds only what changed: Lake checks
+      # each module's trace hash, so a stale restore is rebuilt, never trusted.
+      - name: Restore the Lean build cache
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            lean/.lake/build
+            lean/.lake/packages/jam-lean/.lake/build
+            lean/.lake/packages/aeneas/backends/lean/.lake/build
+          key: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+          restore-keys: lean-build-v1-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
         run: lake build DiffTestLib
       - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
-          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }}
+          DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
@@ -189,12 +245,40 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with:
-          path: lean-isa/.lake/packages
-          key: lake-isa-packages-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}
+          # Without Mathlib's build (about 7 GB unpacked), which `lake exe cache get` downloads below:
+          # keeping it here pushed the repository past GitHub's 10 GB cache budget, evicting the
+          # build caches.
+          path: |
+            lean-isa/.lake/packages
+            !lean-isa/.lake/packages/mathlib/.lake/build
+          key: v2-lake-isa-packages-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}
+      # As in the `lean` job: this job's own build outputs, including lean/'s (built here as a path
+      # dependency), saved per commit and restored from the newest save on this branch or main.
+      - name: Restore the lean-isa build cache
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            lean-isa/.lake/build
+            lean/.lake/build
+            lean-isa/.lake/packages/jam-lean/.lake/build
+            lean-isa/.lake/packages/aeneas/backends/lean/.lake/build
+          key: lean-isa-build-v1-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: lean-isa-build-v1-${{ hashFiles('lean-isa/lake-manifest.json', 'lean-isa/lean-toolchain', 'lean/lake-manifest.json') }}-
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build
         run: lake build
+      - name: Save the lean-isa build cache
+        if: ${{ !cancelled() && steps.build-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            lean-isa/.lake/build
+            lean/.lake/build
+            lean-isa/.lake/packages/jam-lean/.lake/build
+            lean-isa/.lake/packages/aeneas/backends/lean/.lake/build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Axiom check (every RecompArm64 module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
       - name: Install the pinned nightly (aarch64 target) and llvm-objdump

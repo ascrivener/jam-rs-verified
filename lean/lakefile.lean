@@ -16,7 +16,7 @@ require aeneas from git
 
 -- jam-lean's model (`PVM`, `JAM`); only the modules we import are built.
 require «jam-lean» from git
-  "https://github.com/ascrivener/jam-lean" @ "224d892090f64a14f425bc58638a0eb3844e960d"
+  "https://github.com/ascrivener/jam-lean" @ "de9fc64afcac6c9ab4605949f3118048f2285a73"
 
 package «jam-rs-verified» where
   leanOptions := #[⟨`autoImplicit, false⟩]

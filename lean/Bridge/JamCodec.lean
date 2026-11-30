@@ -2,6 +2,7 @@ import Generated.JamCodec.Funs
 import Bridge.Bytes
 import JAM.Work
 import JAM.Disputes
+import JAM.Block
 import Spec.Sets
 import JAM.Block
 import JAM.History
@@ -145,6 +146,42 @@ def assurance (a : jam_codec.Assurance) : JAM.Assurance where
 def availAssignment (a : jam_codec.AvailAssignment) : JAM.AvailAssignment where
   guarantee := guarantee a.guarantee
   time := a.time.val
+
+/-- A tickets-extrinsic entry: the entry index and the ring proof's octets. -/
+def ticketProof (p : jam_codec.TicketProof) : JAM.TicketProof where
+  attempt := p.attempt.val
+  proof := ablob p.proof
+
+/-- A Rust `Judgment` as jam-lean's. -/
+def judgment (j : jam_codec.Judgment) : JAM.Judgment where
+  valid := j.valid
+  index := j.index.val
+  signature := ablob j.signature
+
+/-- A Rust `Verdict` as jam-lean's. -/
+def verdict (v : jam_codec.Verdict) : JAM.Verdict where
+  target := ablob v.target
+  age := v.age.val
+  votes := v.votes.val.map judgment
+
+/-- A Rust `Culprit` as jam-lean's. -/
+def culprit (c : jam_codec.Culprit) : JAM.Culprit where
+  target := ablob c.target
+  key := ablob c.key
+  signature := ablob c.signature
+
+/-- A Rust `Fault` as jam-lean's. -/
+def fault (f : jam_codec.Fault) : JAM.Fault where
+  target := ablob f.target
+  valid := f.valid
+  key := ablob f.key
+  signature := ablob f.signature
+
+/-- A Rust `Disputes` extrinsic as jam-lean's $\mathbf{E}_D$. -/
+def disputes (x : jam_codec.Disputes) : JAM.Disputes where
+  verdicts := x.verdicts.val.map verdict
+  culprits := x.culprits.val.map culprit
+  faults := x.faults.val.map fault
 
 /-! ## The bridges lose nothing
 
@@ -307,6 +344,44 @@ theorem assurance_injective : Function.Injective assurance := by
   obtain ⟨h1, h2, h3⟩ := h
   rw [alloc.vec.Vec.ext _ _ h1, scalar_val_injective h2, ablob_injective h3]
 
+/-- `judgment` is injective. -/
+theorem judgment_injective : Function.Injective judgment := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [judgment, JAM.Judgment.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [h1, scalar_val_injective h2, ablob_injective h3]
+
+/-- `verdict` is injective. -/
+theorem verdict_injective : Function.Injective verdict := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [verdict, JAM.Verdict.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, scalar_val_injective h2,
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr judgment_injective h3)]
+
+/-- `culprit` is injective. -/
+theorem culprit_injective : Function.Injective culprit := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [culprit, JAM.Culprit.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [ablob_injective h1, ablob_injective h2, ablob_injective h3]
+
+/-- `fault` is injective. -/
+theorem fault_injective : Function.Injective fault := by
+  rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ h
+  simp only [fault, JAM.Fault.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  rw [ablob_injective h1, h2, ablob_injective h3, ablob_injective h4]
+
+/-- `disputes` is injective. -/
+theorem disputes_injective : Function.Injective disputes := by
+  rintro ⟨_, _, _⟩ ⟨_, _, _⟩ h
+  simp only [disputes, JAM.Disputes.mk.injEq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr verdict_injective h1),
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr culprit_injective h2),
+    alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr fault_injective h3)]
+
 /-- The order invariants of a work report that its bridge needs to be injective (and its encoder
     needs): prerequisites and segment-root-lookup keys strictly ascending. -/
 def ReportSorted (r : jam_codec.WorkReport) : Prop :=
@@ -394,6 +469,13 @@ theorem header_injective : Function.Injective header := by
   have ho : o = o' := alloc.vec.Vec.ext _ _ (List.map_injective_iff.mpr ablob_injective h7)
   rw [ablob_injective h1, ablob_injective h2, ablob_injective h3, scalar_val_injective h4, he, hw, ho,
     scalar_val_injective h8, ablob_injective h9, ablob_injective h10]
+
+/-- `ticketProof` is injective. -/
+theorem ticketProof_injective : Function.Injective ticketProof := by
+  rintro ⟨_, _⟩ ⟨_, _⟩ h
+  simp only [ticketProof, JAM.TicketProof.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  rw [scalar_val_injective h1, ablob_injective h2]
 
 /-! ## Recent blocks -/
 

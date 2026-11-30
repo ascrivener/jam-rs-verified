@@ -27,17 +27,22 @@ mod authorization;
 mod blocks;
 mod account;
 mod bandersnatch;
+mod block;
 mod codec;
 mod collections;
 mod crypto_field;
 mod ed25519;
 mod hash;
+mod disputes;
+mod history;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
 mod pvm_gas;
 mod pvm_exec_mem;
+mod ring;
 mod reports;
+mod safrole;
 mod shuffle;
 mod statistics;
 mod trie;
@@ -143,6 +148,7 @@ fn main() -> io::Result<()> {
     bandersnatch::cases(&mut w, &mut rng, n)?;
     authorization::cases(&mut w, &mut rng, n)?;
     account::cases(&mut w, &mut rng, n)?;
+    ring::cases(&mut w, &mut rng)?;
     statistics::cases(&mut w, &mut rng, n)?;
     hash::cases(&mut w, &mut rng, n)?;
     ed25519::cases(&mut w, &mut rng, n)?;
@@ -155,5 +161,9 @@ fn main() -> io::Result<()> {
     accumulate::acct_cases(&mut w, &mut rng, n)?;
     accumulate::rest_cases(&mut w, &mut rng, n)?;
     accseq::cases(&mut w, &mut rng, n)?;
+    block::cases(&mut w, &mut rng, n)?;
+    disputes::cases(&mut w, &mut rng, n)?;
+    history::cases(&mut w, &mut rng, n)?;
+    safrole::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
