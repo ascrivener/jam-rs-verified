@@ -31,8 +31,8 @@ retarget #157 to `main` after #156 merges.
 - `SeqFits` / `hsup` / Ψ_A's `hfit`: `AccFits` at accPrep's arguments, to be discharged by the
   conservation theorem (accumulation child; blocked on Adam's F8 decision).
 - `EntriesFit`: discharged by `entriesFit_allRounds` (#157), leaving `AllRounds FootprintInv` as a
-  trusted crypto row (no storage/request key collision; findings R2; approved provisionally as (A′),
-  option (B) "tag jam-lean entries by kind" flagged to Adam).
+  trusted crypto row (no storage/request key collision; findings R2; (A′), final (Adam, 2026-11-30);
+  GP-level gap recorded as jam-lean upstream note v0.8.1-A79).
 - `DepositOK` of genesis or the loaded state: joins the block-import child's `StateInv`.
 - `GasFit` and the post-round gas sum: block limits, undischarged.
 - Everything else in `RoundOK`/`SeqOK`/`OneOKJ`: physical capacity, undischarged.
@@ -46,8 +46,6 @@ retarget #157 to `main` after #156 merges.
 ## Open items
 
 - Merge #156, then #157, in the parent's slots.
-- If Adam picks option (B) for R2, only `FootprintInv`'s proof changes: prove `AllRounds FootprintInv`
-  from tagged entries and drop the trusted row.
 - The difftest generator does not reach Δ*'s new-service conflict (needs Ω_N code); a unit test and the
   proof cover it.
 - Possible next work (parent): binary-level proofs for the outer accumulation code, or assembly help.
