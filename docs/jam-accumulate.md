@@ -136,10 +136,57 @@ $a_t > a_b + a_{b'}$ in `u128` (parent-approved, commented at the site), then `g
   $x$'s modified services, its yield, each account's footprint, and $y$'s accounts and modified
   services.
 
+## The privileged functions `bless`, `assign`, `designate` (PR4)
+
+| Rust (`crates/jam-accumulate/src/host/accumulate.rs`) | jam-lean (`JAM/Accumulate.lean`) | Theorem (`lean/Refines/JamAccumulate/Privileged.lean`) |
+|---|---|---|
+| `host_bless` | `AccHost.bless` ($\Omega_B$) | `host_bless_spec` (any environment: `host_bless_env`) |
+| `host_assign` | `AccHost.assign` ($\Omega_A$) | `host_assign_spec` (`host_assign_env`) |
+| `host_designate` | `AccHost.designate` ($\Omega_D$) | `host_designate_spec` (`host_designate_env`) |
+| `mul_gas`, `valid_key_count`, `chunks32`, `chunks336`, `get_or_zero` | gas products, $\mathbb{V}$, `chunks` | `mul_gas_spec`, `valid_key_count_spec`, `chunks336_spec`, `get_or_zero_spec` |
+| `decode_assigners`, `decode_always`, `bless_assigners`, `bless_always` | `bless`'s reads (`Spec.Acc.blessAs`, `blessZs`) | `bless_assigners_spec`, `bless_always_spec` |
+| `maps_equal`, `assigners_ok`, `bless_allowed`, `bless_refused`, `not_service_ids` | `bless`'s checks (`Spec.Acc.blessStep`) | `maps_equal_spec`, `bless_allowed_spec`, `bless_refused_spec`, `not_service_ids_spec` |
+
+Each theorem has the same shape as PR3's: `AgreesAcc` with jam-lean's result and `CtxInv` of the new
+context. The parameters are `jam_work::Params`. `henv : env.params = Bridge.Work.paramsOf params` only
+says which environment the parameters come from: the `_env` corollaries apply each theorem to every
+environment with those parameters, so `henv` is not a restriction.
+
+**`bless`** is restated in `Spec.Acc.bless_eq`. The two reads (`blessAs`, `blessZs`) are followed by
+`blessStep`, the HUH / WHO / OK decision. The Rust has no early return inside loops, so the
+per-core checks (`assigners_ok`) and the map comparison (`maps_equal`) run to the end with a flag.
+The new always-accumulate map is built by inserting each decoded entry in order. A later entry for
+the same service replaces an earlier one, as jam-lean's `ofList` does. When the entry count differs
+from the map's size (a duplicate), the result is HUH, as in jam-lean.
+
+**`assign`** writes core $\varphi_7$'s queue and assigner only where the vectors have that entry, as
+jam-lean's `List.set` does. The core-count check comes first, so within the bound the entry exists
+whenever the context was built with one entry per core.
+
+**`designate`** computes $336 \cdot \varphi_8$ with `mul_gas`. A product of $2^{64}$ or more is never
+readable, so the result is a panic, as in jam-lean (`not_readable_of_large`).
+
+**Hypotheses:** none new. They are `MemOK`, `CtxInv` (returned), `h64`, and `henv` (a choice, as
+above). The capacity bounds the reads need come from the gas charge and `h64`.
+
+**Not proved here:**
+- the remaining accumulate host functions (`new`, `upgrade`, `transfer`, `eject`, `query`,
+  `solicit`, `forget`, `provide`);
+- that the Ψ_A context has one assigner and one queue per core (jam-lean does not assume it either).
+
+**Difftest** (`acc_priv`):
+- `bless`, `assign` and `designate` run with 1–3 cores and queue sizes 1–3.
+- The manager, delegator, registrar and assigners are often $x_s$, so both the manager path and the
+  non-manager path of `bless` are reached. The blobs `bless` reads are often the current values,
+  "keep" ($2^{32} - 1$), a reversed or duplicated map, or an entry count one too high.
+- Each case compares the exit reason, gas, registers, and the privileges, staging keys and queue
+  afterwards.
+- Each case rebuilds memory pages in the generated Lean, and `designate`'s keys are at least 2016
+  octets. So CI runs 125 cases (the nightly full run 1250). The keys are zero except 4 octets each,
+  and are placed in a quarter of `designate`'s cases.
 ## The accumulation STF's types (early, ahead of the STF)
 
 | Rust (`crates/jam-accumulate/src/accumulation.rs`) | jam-lean (`JAM/Accumulation.lean`) | Bridge (`lean/Bridge/JamAccumulation.lean`) |
-|---|---|---|
 | `ReadyEntry { report, deps }` | `ReadyEntry := WorkReport × OctetSet` | `readyEntryOf` (jam-codec's `workReport`, `hashSet`); `readyEntryOf_injective` under `ReadyInv` |
 | `AccState { slot, entropy, ready, accumulated, pstate }` | `AccState` | `accStateOf` (`partialStateOf` for the partial state); `accStateOf_injective` under `AccStateInv` |
 | `AccStat { digests, transfers, gas }` | `AccStat := Nat × Nat × Nat` | `accStatOf`; `accStatOf_injective` |
