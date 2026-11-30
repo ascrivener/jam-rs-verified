@@ -72,4 +72,7 @@ theorem coreStats_eq (params : JAM.Params) (incoming available : List JAM.WorkRe
             r.spec.bundleLength + JAM.Constants.Csegmentsize * ((r.spec.segmentCount * 65 + 63) / 64)).sum,
           popularity := (bitfields.map fun f => if f.getD c false then 1 else 0).sum } := rfl
 
+/-- $\mathsf{W}_G$, the segment size. -/
+theorem segmentsize_eq : JAM.Constants.Csegmentsize = 4104 := rfl
+
 end Spec.Statistics
