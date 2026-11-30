@@ -1041,4 +1041,66 @@ decreasing_by scalar_decr_tac
 
 end
 
+/-! ## The privileges, staging set and queue -/
+
+section
+variable (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+  (ns : List U32) (accs : Slice delta.Outcome)
+
+/-- Core `c`'s assigner after Δ* (jam-lean's `assigners` entry). -/
+abbrev asgJ (c : Nat) : Nat :=
+  let o := (partialStateOf e).assigners.getD c 0
+  JAM.pick o ((accJ params entropy slot e t r f (ns.map (·.val)) (partialStateOf e).manager).state.assigners.getD c 0)
+    ((accJ params entropy slot e t r f (ns.map (·.val)) o).state.assigners.getD c 0)
+
+/-- Core `c`'s authorizer queue after Δ*. -/
+abbrev queueJ (c : Nat) : List (List UInt8) :=
+  (accJ params entropy slot e t r f (ns.map (·.val)) ((partialStateOf e).assigners.getD c 0)).state.authQueue.getD c []
+
+theorem privileged_state_loop0_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) :
+    ∀ (a : alloc.vec.Vec U32) (c : Usize), c.val ≤ e.assigners.length → a.length ≤ c.val →
+      delta.privileged_state_loop0 e accs a c ⦃ x =>
+        x = (e.accounts, e.staging, e.auth_queue, e.manager, e.assigners, e.delegator, e.registrar,
+          e.always_acc, x.2.2.2.2.2.2.2.2) ∧
+        x.2.2.2.2.2.2.2.2.val.map (·.val) = a.val.map (·.val) ++
+          (List.range' c.val (e.assigners.length - c.val)).map (asgJ params entropy slot e t r f ns) ⦄ := by
+  intro a c hc ha
+  unfold delta.privileged_state_loop0
+  simp only []
+  split
+  · have hlt : c.val < e.assigners.val.length := by scalar_tac
+    step as ⟨o, ho⟩
+    step with assigner_in_spec params entropy slot e t r f ns accs hacc e.manager c as ⟨a1, ha1⟩
+    step with assigner_in_spec params entropy slot e t r f ns accs hacc o c as ⟨a2, ha2⟩
+    step with Refines.JamAccumulate.Outer.pick_spec o a1 a2 as ⟨i1, hi1⟩
+    step with alloc.vec.Vec.push_spec a i1 (by have := e.assigners.property; scalar_tac) as ⟨a3, ha3⟩
+    step as ⟨c1, hc1⟩
+    apply WP.spec_mono (privileged_state_loop0_spec hacc a3 c1 (by scalar_tac)
+      (by simp [alloc.vec.Vec.length, ha3]; scalar_tac))
+    intro x hx
+    refine ⟨hx.1, ?_⟩
+    rw [hx.2, ha3, hc1]
+    have hl' : c.val < e.assigners.length := hlt
+    have hr : List.range' c.val (e.assigners.length - c.val) =
+        c.val :: List.range' (c.val + 1) (e.assigners.length - (c.val + 1)) := by
+      rw [show e.assigners.length - c.val = (e.assigners.length - (c.val + 1)) + 1 by omega]
+      rfl
+    rw [hr]
+    have hov : (partialStateOf e).assigners.getD c.val 0 = o.val := by
+      simp only [partialStateOf, List.getD_eq_getElem?_getD, List.getElem?_map]
+      rw [List.getElem?_eq_getElem hlt, ← ho]; rfl
+    have hasg : asgJ params entropy slot e t r f ns c.val = i1.val := by
+      show JAM.pick ((partialStateOf e).assigners.getD c.val 0) _ _ = _
+      rw [hov, hi1, ha1, ha2]
+      rfl
+    simp only [List.map_append, List.map_cons, List.map_nil, hasg, List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    refine ⟨by first | rfl | trivial, ?_⟩
+    rw [show e.assigners.length - c.val = 0 by scalar_tac]; simp
+termination_by a c => e.assigners.length - c.val
+decreasing_by scalar_decr_tac
+
+end
+
 end Refines.JamAccumulate.Delta
