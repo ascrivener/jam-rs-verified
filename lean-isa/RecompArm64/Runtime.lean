@@ -33,7 +33,7 @@ theorem psi_h_native_arm64 {C H : Type} (callI : host_loop.Call C) (blob : Slice
       statusOf r.1.1 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).status ∧
       r.1.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
-        (regsOf regs) μ f x).pc % 2 ^ 64 ∧
+        (regsOf regs) μ f x).pc ∧
       r.1.2.2.1.val = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch
         (regsOf regs) μ f x).gas.toNat ∧
       r.1.2.2.2 = (PVM.psiHStar (byteArray blob) i.val (UInt64.ofNat gas.val) ch

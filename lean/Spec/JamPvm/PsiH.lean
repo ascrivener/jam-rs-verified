@@ -129,6 +129,60 @@ theorem parse_code_le {p : ByteArray} {P : Program} (h : Blob.parse? p = some P)
 theorem parse_jump_le {p : ByteArray} {P : Program} (h : Blob.parse? p = some P) :
     P.jumpTable.size ≤ 2 ^ 24 := (Blob.parse?_limits h).2
 
+/-- Ψ with fuel returns ı = 0 or the index of a step whose deblob succeeded, which lies inside
+    the code: at most 𝖹_C = 2^25. -/
+theorem runFuel_pc_le (p : ByteArray) :
+    ∀ (fuel i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs) (μ : Memory) (r : Result),
+      runFuel p fuel i gas ch ω μ = some r → r.pc ≤ 2 ^ 25 := by
+  intro fuel
+  induction fuel with
+  | zero => intro i gas ch ω μ r h; simp [runFuel] at h
+  | succ n ih =>
+    intro i gas ch ω μ r h
+    simp only [runFuel] at h
+    split at h
+    · cases h; simp
+    · rename_i P hd
+      have hi := (deblob_some hd).2
+      have hc := parse_code_le (deblob_some hd).1
+      split at h
+      · exact ih _ _ _ _ _ _ h
+      · cases h; simp
+      · cases h; simp
+      · cases h; simp only; omega
+
+/-- **Ψ's returned ı is at most 𝖹_C = 2^25**: 0 on ■, ☇ and deblob failure, otherwise the index
+    of an instruction inside the code (`deblob_some`, `Blob.parse?_limits`). -/
+theorem psi_pc_le (p : ByteArray) (i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs) (μ : Memory) :
+    (psi p i gas ch ω μ).pc ≤ 2 ^ 25 := by
+  unfold psi
+  cases h : runFuel p (stepBound p i gas ch) i gas ch ω μ with
+  | none => simp
+  | some r => simpa using runFuel_pc_le p _ _ _ _ _ _ r h
+
+theorem psiHFuel_pc_le {X : Type} (p : ByteArray) (f : HostFn X) :
+    ∀ (fuel i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs) (μ : Memory) (x : X)
+      (r : HostRunResult X), psiHFuel p f fuel i gas ch ω μ x = some r → r.pc ≤ 2 ^ 25 := by
+  intro fuel
+  induction fuel with
+  | zero => intro i gas ch ω μ x r h; simp [psiHFuel] at h
+  | succ n ih =>
+    intro i gas ch ω μ x r h
+    simp only [psiHFuel] at h
+    split at h
+    · split at h
+      · exact ih _ _ _ _ _ _ _ h
+      · cases h; exact psi_pc_le p i gas ch ω μ
+    · cases h; exact psi_pc_le p i gas ch ω μ
+
+/-- **Ψ*_H's returned ı is at most 2^25**: Ψ's ı, or 0 on the fuel fallback. -/
+theorem psiHStar_pc_le {X : Type} (p : ByteArray) (i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs)
+    (μ : Memory) (f : HostFn X) (x : X) : (psiHStar p i gas ch ω μ f x).pc ≤ 2 ^ 25 := by
+  unfold psiHStar
+  cases h : psiHFuel p f (runMeasure p i gas ch + 1) i gas ch ω μ x with
+  | none => simp
+  | some r => simpa using psiHFuel_pc_le p f _ _ _ _ _ _ _ r h
+
 /-- **Ψ never adds gas** (jam-lean's `PVM.psi_gas_le`, restated). -/
 theorem psi_gas_le (p : ByteArray) (i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs) (μ : Memory) :
     (psi p i gas ch ω μ).gas.toNat ≤ gas.toNat :=
