@@ -494,4 +494,157 @@ theorem always_in_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (
 
 end
 
+/-! ## $\mathbf{u}$, $\mathbf{b}$, $\mathbf{t}'$ -/
+
+section
+variable (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) (e : ctx.PartialState)
+  (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport) (f : jam_collections.SortedMap U32 U64)
+  (ns : List U32) (accs : Slice delta.Outcome)
+
+theorem gas_list_loop_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (ss : Slice U32) :
+    ∀ (v : alloc.vec.Vec (U32 × U64)) (i : Usize), i.val ≤ ss.length → v.length ≤ i.val →
+      delta.gas_list_loop accs ss v i ⦃ x =>
+        x.val.map (fun p => (p.1.val, p.2.val)) = v.val.map (fun p => (p.1.val, p.2.val)) ++
+          (ss.val.drop i.val).map (fun s => (s.val, (accJ params entropy slot e t r f (ns.map (·.val)) s.val).gasUsed)) ⦄ := by
+  intro v i hi hv
+  unfold delta.gas_list_loop
+  simp only []
+  split
+  · have hlt : i.val < ss.val.length := by scalar_tac
+    step as ⟨s, hs⟩
+    step with gas_of_spec params entropy slot e t r f ns accs hacc s as ⟨g, hg⟩
+    step with alloc.vec.Vec.push_spec v (s, g) (by have := ss.property; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨i3, hi3⟩
+    apply WP.spec_mono (gas_list_loop_spec hacc ss v1 i3 (by scalar_tac)
+      (by simp [alloc.vec.Vec.length, hv1]; scalar_tac))
+    intro x hx
+    rw [hx, hv1, hi3, List.drop_eq_getElem_cons hlt (l := ss.val), ← hs]
+    simp [hg]
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show ss.val.length ≤ i.val by scalar_tac)]
+termination_by v i => ss.length - i.val
+decreasing_by scalar_decr_tac
+
+theorem yields_loop_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (ss : Slice U32) :
+    ∀ (v : alloc.vec.Vec (U32 × Std.Array U8 32#usize)) (i : Usize), i.val ≤ ss.length → v.length ≤ i.val →
+      delta.yields_loop accs ss v i ⦃ x =>
+        x.val.map (fun p => (p.1.val, octets32 p.2)) = v.val.map (fun p => (p.1.val, octets32 p.2)) ++
+          (ss.val.drop i.val).filterMap (fun s =>
+            (accJ params entropy slot e t r f (ns.map (·.val)) s.val).yield.map (s.val, ·)) ⦄ := by
+  intro v i hi hv
+  unfold delta.yields_loop
+  simp only []
+  split
+  · have hlt : i.val < ss.val.length := by scalar_tac
+    step as ⟨s, hs⟩
+    step with yield_of_spec params entropy slot e t r f ns accs hacc s as ⟨o, ho⟩
+    rw [List.drop_eq_getElem_cons hlt (l := ss.val), ← hs, List.filterMap_cons]
+    cases o with
+    | none =>
+      simp only [bind_ok]
+      step as ⟨i3, hi3⟩
+      apply WP.spec_mono (yields_loop_spec hacc ss v i3 (by scalar_tac) (by scalar_tac))
+      intro x hx
+      rw [hx, hi3, ← ho]; simp
+    | some y =>
+      simp only []
+      step with alloc.vec.Vec.push_spec v (s, y) (by have := ss.property; scalar_tac) as ⟨v1, hv1⟩
+      step as ⟨i3, hi3⟩
+      apply WP.spec_mono (yields_loop_spec hacc ss v1 i3 (by scalar_tac)
+        (by simp [alloc.vec.Vec.length, hv1]; scalar_tac))
+      intro x hx
+      rw [hx, hv1, hi3, ← ho]; simp
+  · simp only [WP.spec_ok]
+    simp [List.drop_eq_nil_of_le (show ss.val.length ≤ i.val by scalar_tac)]
+termination_by v i => ss.length - i.val
+decreasing_by all_goals scalar_decr_tac
+
+theorem append_xfers_loop_spec (w : Slice jam_work.DeferredTransfer) :
+    ∀ (v : alloc.vec.Vec jam_work.DeferredTransfer) (k : Usize), k.val ≤ w.length →
+      v.length + (w.length - k.val) ≤ Usize.max →
+      delta.append_xfers_loop w v k ⦃ x =>
+        x.val.map transferOf = v.val.map transferOf ++ (w.val.drop k.val).map transferOf ∧
+        x.length = v.length + (w.length - k.val) ⦄ := by
+  intro v k hk hv
+  unfold delta.append_xfers_loop
+  simp only []
+  split
+  · have hlt : k.val < w.val.length := by scalar_tac
+    step as ⟨dt, hdt⟩
+    have hcl : jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt = ok dt := cloneId_transfer dt
+    rw [hcl]; simp only [bind_ok]
+    step with alloc.vec.Vec.push_spec v dt (by scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (append_xfers_loop_spec w v1 k1 (by scalar_tac)
+      (by simp [alloc.vec.Vec.length, hv1]; scalar_tac))
+    intro x hx
+    refine ⟨?_, by rw [hx.2]; simp [alloc.vec.Vec.length, hv1]; scalar_tac⟩
+    rw [hx.1, hv1, hk1, List.drop_eq_getElem_cons hlt (l := w.val), ← hdt]; simp
+  · simp only [WP.spec_ok]
+    refine ⟨by simp [List.drop_eq_nil_of_le (show w.val.length ≤ k.val by scalar_tac)], by scalar_tac⟩
+termination_by v k => w.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem append_xfers_spec (v : alloc.vec.Vec jam_work.DeferredTransfer) (w : Slice jam_work.DeferredTransfer)
+    (hv : v.length + w.length ≤ Usize.max) :
+    delta.append_xfers v w ⦃ x => x.val.map transferOf = v.val.map transferOf ++ w.val.map transferOf ∧
+      x.length = v.length + w.length ⦄ := by
+  unfold delta.append_xfers
+  apply WP.spec_mono (append_xfers_loop_spec w v 0#usize (by simp) (by simpa using hv))
+  intro x hx; simpa using hx
+
+/-- $\mathbf{t}'$ fits a vector: the accumulated services' transfers number at most `usize::MAX`. -/
+def XfersFit (ss : List U32) : Prop :=
+  (ss.flatMap fun s => (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers).length ≤ Usize.max
+
+theorem xfers_out_loop_spec (hacc : AccsOK params entropy slot e t r f ns accs.val) (ss : Slice U32)
+    (hfit : XfersFit params entropy slot e t r f ns ss.val) :
+    ∀ (v : alloc.vec.Vec jam_work.DeferredTransfer) (i : Usize), i.val ≤ ss.length →
+      v.val.map transferOf = (ss.val.take i.val).flatMap (fun s =>
+        (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers) →
+      delta.xfers_out_loop accs ss v i ⦃ x =>
+        x.val.map transferOf = ss.val.flatMap (fun s =>
+          (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers) ⦄ := by
+  intro v i hi hv
+  unfold delta.xfers_out_loop
+  simp only []
+  split
+  · have hlt : i.val < ss.val.length := by scalar_tac
+    step as ⟨s, hs⟩
+    step with xfers_of_spec params entropy slot e t r f ns accs hacc s as ⟨w, hw⟩
+    have htake : ss.val.take (i.val + 1) = ss.val.take i.val ++ [s] := by
+      rw [List.take_succ_eq_append_getElem hlt, ← hs]
+    have hlen : v.length + (alloc.vec.Vec.deref w).length ≤ Usize.max := by
+      have h1 := congrArg List.length hv
+      have h2 := congrArg List.length hw
+      simp only [List.length_map] at h1 h2
+      unfold XfersFit at hfit
+      have : ((ss.val.take (i.val + 1)).flatMap fun s =>
+          (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers).length ≤ Usize.max := by
+        have hsplit : (ss.val.flatMap fun s => (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers).length =
+            ((ss.val.take (i.val + 1)).flatMap fun s =>
+              (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers).length +
+            ((ss.val.drop (i.val + 1)).flatMap fun s =>
+              (accJ params entropy slot e t r f (ns.map (·.val)) s.val).xfers).length := by
+          conv_lhs => rw [← List.take_append_drop (i.val + 1) ss.val]
+          rw [List.flatMap_append, List.length_append]
+        omega
+      rw [htake, List.flatMap_append, List.length_append] at this
+      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at this
+      have hwl : (alloc.vec.Vec.deref w).length = w.val.length := by
+        simp [alloc.vec.Vec.deref, Slice.length]
+      have hvl : v.length = v.val.length := rfl
+      omega
+    step with append_xfers_spec v (alloc.vec.Vec.deref w) hlen as ⟨v1, hv1, _⟩
+    step as ⟨i3, hi3⟩
+    apply xfers_out_loop_spec hacc ss hfit v1 i3 (by scalar_tac)
+    rw [hv1, hi3, htake, List.flatMap_append, ← hv]
+    simp [alloc.vec.Vec.deref, hw]
+  · simp only [WP.spec_ok]
+    rw [hv, List.take_of_length_le (by scalar_tac)]
+termination_by v i => ss.length - i.val
+decreasing_by scalar_decr_tac
+
+end
+
 end Refines.JamAccumulate.Delta
