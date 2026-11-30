@@ -371,4 +371,92 @@ theorem set_diff_spec (a b : jam_codec.HashSet) (ha : Asc a.val) :
   step with set_of_spec out hasc as ⟨r, hr⟩
   subst hr; exact ⟨hv, hasc⟩
 
+/-- One ordered insertion into a strictly ascending vector: strictly ascending, the old elements
+    and `k`, at most one longer. -/
+theorem insert_step (v : alloc.vec.Vec H32) (k : H32) (hv : Asc v.val)
+    (hfit : v.length + 1 ≤ Usize.max) :
+    queue.insert_sorted (alloc.vec.Vec.deref v) k ⦃ w =>
+      Asc w.val ∧ (∀ y, y ∈ w.val ↔ y ∈ v.val ∨ y = k) ∧ w.length ≤ v.length + 1 ⦄ := by
+  apply WP.spec_mono (insert_sorted_spec (alloc.vec.Vec.deref v) k (by simpa [alloc.vec.Vec.deref] using hfit))
+  rintro w ⟨n, hn, h1, h2, h3⟩
+  have hd : (alloc.vec.Vec.deref v).val = v.val := by simp [alloc.vec.Vec.deref]
+  have hdl : (alloc.vec.Vec.deref v).length = v.val.length := by simp [alloc.vec.Vec.deref, Slice.length]
+  simp only [hd, hdl] at h1 h2 h3 hn
+  obtain ⟨ha, hm⟩ := insert_asc v.val k n hn hv (fun j hj hjn => h1 j hj hjn) (fun hj => h2 hj)
+  refine ⟨h3 ▸ ha, fun y => h3 ▸ hm y, ?_⟩
+  simp only [alloc.vec.Vec.length, h3, List.length_append, List.length_take, List.length_drop]
+  split <;> simp <;> omega
+
+theorem set_insert_keys_loop_spec (d : Slice jam_codec.HashPair) (v : alloc.vec.Vec H32) (i : Usize)
+    (hi : i.val ≤ d.length) (hv : Asc v.val) (hfit : v.length + (d.length - i.val) + 1 ≤ Usize.max) :
+    queue.set_insert_keys_loop d v i ⦃ r => Asc r.val ∧
+      ∀ y, y ∈ r.val ↔ y ∈ v.val ∨ y ∈ (d.val.drop i.val).map (·.key) ⦄ := by
+  unfold queue.set_insert_keys_loop
+  simp only []
+  split
+  · step as ⟨hp, hhp⟩
+    step with insert_step v hp.key hv (by scalar_tac) as ⟨v1, ha1, hm1, hl1⟩
+    step as ⟨i2, hi2⟩
+    apply WP.spec_mono (set_insert_keys_loop_spec d v1 i2 (by scalar_tac) ha1 (by scalar_tac))
+    rintro r ⟨har, hmr⟩
+    refine ⟨har, fun y => ?_⟩
+    have hlt : i.val < d.val.length := by scalar_tac
+    rw [hmr, hm1, hi2, List.drop_eq_getElem_cons hlt, ← hhp]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    have : d.val.length ≤ i.val := by scalar_tac
+    exact ⟨hv, fun y => by simp [List.drop_eq_nil_of_le this]⟩
+termination_by d.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- $a \cup \{k : (k, \_) \in d\}$. -/
+theorem set_insert_keys_spec (a : jam_codec.HashSet) (d : Slice jam_codec.HashPair) (ha : Asc a.val)
+    (hfit : a.length + d.length + 1 ≤ Usize.max) :
+    queue.set_insert_keys a d ⦃ r => Asc r.val ∧
+      ∀ y, y ∈ r.val ↔ y ∈ a.val ∨ y ∈ d.val.map (·.key) ⦄ := by
+  unfold queue.set_insert_keys
+  rw [as_slice_val]; simp only [bind_ok]
+  step with extend_hashes_spec (alloc.vec.Vec.new H32) (alloc.vec.Vec.deref a)
+    (by simp [alloc.vec.Vec.deref]) as ⟨v, hv⟩
+  have e : v = a := by apply alloc.vec.Vec.ext; rw [hv]; simp [alloc.vec.Vec.deref]
+  subst e
+  step with set_insert_keys_loop_spec d v 0#usize (by simp) ha (by scalar_tac) as ⟨v1, ha1, hm1⟩
+  step with set_of_spec v1 ha1 as ⟨r, hr⟩
+  subst hr
+  exact ⟨ha1, fun y => by simpa using hm1 y⟩
+
+theorem pkgs_loop_spec (r : Slice jam_codec.WorkReport) (v : alloc.vec.Vec H32) (i : Usize)
+    (hi : i.val ≤ r.length) (hv : Asc v.val) (hfit : v.length + (r.length - i.val) + 1 ≤ Usize.max) :
+    queue.pkgs_loop r v i ⦃ w => Asc w.val ∧
+      ∀ y, y ∈ w.val ↔ y ∈ v.val ∨ y ∈ (r.val.drop i.val).map (·.spec.package_hash) ⦄ := by
+  unfold queue.pkgs_loop
+  simp only []
+  split
+  · step as ⟨wr, hwr⟩
+    step with insert_step v wr.spec.package_hash hv (by scalar_tac) as ⟨v1, ha1, hm1, hl1⟩
+    step as ⟨i2, hi2⟩
+    apply WP.spec_mono (pkgs_loop_spec r v1 i2 (by scalar_tac) ha1 (by scalar_tac))
+    rintro w ⟨haw, hmw⟩
+    refine ⟨haw, fun y => ?_⟩
+    have hlt : i.val < r.val.length := by scalar_tac
+    rw [hmw, hm1, hi2, List.drop_eq_getElem_cons hlt, ← hwr]
+    simp only [List.map_cons, List.mem_cons]
+    tauto
+  · simp only [WP.spec_ok]
+    have : r.val.length ≤ i.val := by scalar_tac
+    exact ⟨hv, fun y => by simp [List.drop_eq_nil_of_le this]⟩
+termination_by r.length - i.val
+decreasing_by scalar_decr_tac
+
+/-- $P(\mathbf{r})$: a strictly ascending set of exactly the reports' package hashes. -/
+theorem pkgs_spec (r : Slice jam_codec.WorkReport) (hfit : r.length + 1 ≤ Usize.max) :
+    queue.pkgs r ⦃ w => Asc w.val ∧ ∀ y, y ∈ w.val ↔ y ∈ r.val.map (·.spec.package_hash) ⦄ := by
+  unfold queue.pkgs
+  step with pkgs_loop_spec r (alloc.vec.Vec.new H32) 0#usize (by simp) (by simp [Asc])
+    (by simp; scalar_tac) as ⟨v, ha, hm⟩
+  step with set_of_spec v ha as ⟨w, hw⟩
+  subst hw
+  exact ⟨ha, fun y => by simpa using hm y⟩
+
 end Refines.JamAccumulate.Queue
