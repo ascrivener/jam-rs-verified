@@ -127,6 +127,82 @@ fn alu_loop(n: u32) -> (Vec<u8>, u64) {
     (blob(&code, &starts), 3 + 5 * n as u64 + 2)
 }
 
+/// The ALU loop on the recompiler with the real `NativeRuntime`: compile + install once, then time
+/// Ψ_H execution alone, and separately the compile + install step. Checks the gas used equals the
+/// interpreter's. Returns the execution gas rate.
+#[cfg(target_arch = "aarch64")]
+fn recompiler_rows(
+    p: &[u8],
+    gas0: u64,
+    gas_interp: u64,
+    instrs: u64,
+    rows: &mut Vec<Row>,
+) -> Option<f64> {
+    use jam_recomp_rt::host_loop::{psi_h_native, Ctx};
+    use jam_recomp_rt::native_mem::NativeMem;
+    use jam_recomp_rt::psi_m::Runtime;
+    let mut rt = jam_recomp_native::NativeRuntime::default();
+    let t_compile = time(1, 5, || {
+        let m = jam_recomp_arm64::compile::compile(black_box(p));
+        black_box(rt.install(&m.code));
+    });
+    let m = jam_recomp_arm64::compile::compile(p);
+    let (code, exit) = rt.install(&m.code);
+    let pl = jam_recomp_rt::place::place_code(&m, code, exit)
+        .expect("place_code accepts the runtime's bases");
+    let mut mem = NativeMem::new();
+    let run = |mem: &mut NativeMem, rt: &mut jam_recomp_native::NativeRuntime| {
+        let mut regs = [0u64; 13];
+        let mut ctx = Ctx { w: [0; 22] };
+        let mut host = jam_pvm::psi_h::CountingHost { calls: 0 };
+        psi_h_native(
+            p, &pl, rt, &mut ctx, mem, 0, gas0, false, &mut regs, &mut host,
+        )
+    };
+    let (st, _, g, _) = run(&mut mem, &mut rt);
+    assert!(
+        st == jam_pvm::exec::Status::Halt,
+        "the ALU loop halts on the recompiler"
+    );
+    assert_eq!(
+        gas0 - g,
+        gas_interp,
+        "recompiler and interpreter charge the same gas"
+    );
+    let t = time(1, 5, || {
+        black_box(run(&mut mem, &mut rt));
+    });
+    let rate = gas_interp as f64 / t;
+    rows.push(Row {
+        name: format!("PVM ALU loop, {} instructions", instrs),
+        kind: "ours (recompiler, NativeRuntime; execution only)",
+        secs: t,
+        note: format!(
+            "{:.2} ns/instr; {:.0} Mgas/s",
+            t / instrs as f64 * 1e9,
+            rate / 1e6
+        ),
+    });
+    rows.push(Row {
+        name: "PVM ALU loop: compile + install".into(),
+        kind: "ours (recompiler compile, ExecBuf)",
+        secs: t_compile,
+        note: format!("{} code bytes", m.code.len()),
+    });
+    Some(rate)
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+fn recompiler_rows(_: &[u8], _: u64, _: u64, _: u64, rows: &mut Vec<Row>) -> Option<f64> {
+    rows.push(Row {
+        name: "PVM ALU loop, recompiler".into(),
+        kind: "n/a (ARM64 only)",
+        secs: f64::NAN,
+        note: String::new(),
+    });
+    None
+}
+
 fn main() {
     let quick = std::env::args().any(|a| a == "--quick");
     let scale = if quick { 0.01 } else { 1.0 };
@@ -277,12 +353,8 @@ fn main() {
         ),
     });
     let gas_rate = gas_per_s / t;
-    rows.push(Row {
-        name: "PVM ALU loop, recompiler".into(),
-        kind: "n/a (native runtime not wired yet: #134 + impl Runtime)",
-        secs: f64::NAN,
-        note: String::new(),
-    });
+    // ---- PVM: the same loop on the recompiler (ARM64 only) ----
+    let rec_rate = recompiler_rows(&p, gas0, gas, instrs, &mut rows);
 
     // ---- table ----
     println!("| Operation | Implementation | Time | % of 6 s slot | Notes |");
@@ -323,6 +395,14 @@ fn main() {
     // Accumulation: up to G_T = 16.45 × 10^9 gas per block (GP v0.8.1 `Cblockaccgas`, "3.5 s on
     // the reference hardware at 4.7 GHz", i.e. 4.7 Ggas/s), at this loop's rate.
     let gt = 16.45e9;
+    if let Some(r) = rec_rate {
+        println!(
+            "| Accumulation PVM at G_T = 16.45e9 gas, recompiler (ALU-loop rate {:.0} Mgas/s; GP reference 4700 Mgas/s) | 1 | — | {} | {:.0}% |",
+            r / 1e6,
+            fmt_time(gt / r),
+            gt / r / SLOT_S * 100.0
+        );
+    }
     println!(
         "| Accumulation PVM at G_T = 16.45e9 gas, interpreter (ALU-loop rate {:.0} Mgas/s; GP reference 4700 Mgas/s) | 1 | — | {} | {:.0}% |",
         gas_rate / 1e6,
