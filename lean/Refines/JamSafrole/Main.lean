@@ -48,6 +48,9 @@ theorem cast_u64_u32 (x : U32) : (UScalar.cast .U64 x).val = x.val := by
 theorem ite_t {α : Type} {c : Prop} [Decidable c] {a b : α} (h : c) : ite c a b = a := by simp [h]
 theorem ite_f {α : Type} {c : Prop} [Decidable c] {a b : α} (h : ¬ c) : ite c a b = b := by simp [h]
 
+/-- **The Safrole transition** (jam-lean `safrole`): under `HashRefines` (Blake2b), `BsRingRefines`
+    (the ring VRF instance value) and `ParamsAgree`, the Rust `safrole` returns jam-lean's result through
+    `result`. `vinst` needs no hypothesis: `safrole` never calls `bs_verify` or `bs_output`. -/
 theorem safrole_spec {H V R : Type} (hinst : jam_hash.Blake2b256 H) (vinst : BsVrf V) (rinst : BsRing R)
     (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (ring : R) (hR : BsRingRefines rinst ring c)
     (params : JAM.Params) (p : Params) (hp : ParamsAgree params p) (s : SafroleState) (i : SafroleInput) :
@@ -349,6 +352,8 @@ theorem seal_valid_spec {V : Type} (vinst : BsVrf V) (c : JAM.Crypto) (hV : BsVr
     (eta3 author : Std.Array U8 32#usize) (slot : U32) (unsigned : Slice U8)
     (seal_sig vrf_sig : Std.Array U8 96#usize) (h : JAM.Header) (hs : h.slot = slot.val)
     (hu : h.encodeUnsigned = sbytes unsigned) (hss : h.sealSig = ablob seal_sig) (hvs : h.vrfSig = ablob vrf_sig)
+    -- `+300`: one uniform margin covering the Thin (156/205) and ring (156/300) verifiers,
+    -- chosen for uniformity.
     (hlen : unsigned.val.length + 300 ≤ Usize.max) :
     seal_valid vinst p sk eta3 author slot unsigned seal_sig vrf_sig ⦃ b =>
       b = JAM.sealValid params c (sealKeys sk) (alist eta3) (alist author) h ⦄ := by

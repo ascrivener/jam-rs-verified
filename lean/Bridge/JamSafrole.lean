@@ -102,7 +102,9 @@ theorem bsRingRefines_model (c : JAM.Crypto) (hc : BsShape c) : BsRingRefines (m
   simp only [modelRing, h, _root_.dite_true, WP.spec_ok]
   simp [bytes, alloc.vec.Vec.from_val, map_ofNat_u8l]
 
-/-- A crypto parameter of the right shape exists (all-zero outputs, rejecting verifiers). -/
+/-- A crypto parameter of the right shape exists (all-zero outputs, rejecting verifiers).
+    `shapeWitness` only inhabits `BsShape`; the accepting paths are covered by `safrole_real` /
+    `seal_valid_real` with the proved instances (the crypto child's instances module, to come). -/
 def shapeWitness : JAM.Crypto where
   edVerify _ _ _ := false
   bsOut _ := List.replicate 32 0
