@@ -59,10 +59,10 @@ structure anchor.Ancestry where
     Visibility: public -/
 structure import.Extrinsic where
   tickets : alloc.vec.Vec jam_codec.TicketProof
-  disputes : jam_codec.Disputes
   preimages : alloc.vec.Vec jam_codec.Preimage
-  assurances : alloc.vec.Vec jam_codec.Assurance
   guarantees : alloc.vec.Vec jam_codec.Guarantee
+  assurances : alloc.vec.Vec jam_codec.Assurance
+  disputes : jam_codec.Disputes
 
 /-- [jam_block::import::Block]
     Source: 'crates/jam-block/src/import.rs', lines 47:0-50:1

@@ -637,9 +637,9 @@ def import.import_block_with_loop0
   (x : import.Extrinsic) (reported : alloc.vec.Vec jam_history.Reported)
   (used : alloc.vec.Vec jam_authorization.UsedAuth)
   (incoming : alloc.vec.Vec jam_codec.WorkReport) (i : Std.Usize) :
-  Result ((alloc.vec.Vec jam_codec.TicketProof) × jam_codec.Disputes ×
-    (alloc.vec.Vec jam_codec.Preimage) × (alloc.vec.Vec jam_codec.Assurance)
-    × (alloc.vec.Vec jam_codec.Guarantee) × (alloc.vec.Vec
+  Result ((alloc.vec.Vec jam_codec.TicketProof) × (alloc.vec.Vec
+    jam_codec.Preimage) × (alloc.vec.Vec jam_codec.Guarantee) ×
+    (alloc.vec.Vec jam_codec.Assurance) × jam_codec.Disputes × (alloc.vec.Vec
     jam_history.Reported) × (alloc.vec.Vec jam_authorization.UsedAuth) ×
     (alloc.vec.Vec jam_codec.WorkReport))
   := do
@@ -664,7 +664,7 @@ def import.import_block_with_loop0
     let i2 ← i + 1#usize
     import.import_block_with_loop0 x reported1 used1 incoming1 i2
   else
-    ok (x.tickets, x.disputes, x.preimages, x.assurances, x.guarantees,
+    ok (x.tickets, x.preimages, x.guarantees, x.assurances, x.disputes,
       reported, used, incoming)
 partial_fixpoint
 
@@ -817,12 +817,12 @@ def import.import_block_with
   Result ((core.result.Result (state.State × ImportTrace) import.BlockError)
     × I)
   := do
-  let (v, d, v1, v2, v3, reported, used, incoming) ←
+  let (v, v1, v2, v3, d, reported, used, incoming) ←
     import.import_block_with_loop0 b.extrinsic (alloc.vec.Vec.new
       jam_history.Reported) (alloc.vec.Vec.new jam_authorization.UsedAuth)
       (alloc.vec.Vec.new jam_codec.WorkReport) 0#usize
   let (assurers, bitfields) ←
-    import.import_block_with_loop1 v2 0#usize (alloc.vec.Vec.new Std.U16)
+    import.import_block_with_loop1 v3 0#usize (alloc.vec.Vec.new Std.U16)
       (alloc.vec.Vec.new (alloc.vec.Vec Bool))
   let i := alloc.vec.Vec.len v
   let ticket_count ← lift (UScalar.cast .U64 i)
@@ -933,7 +933,7 @@ def import.import_block_with
                     then
                       let i4 := alloc.vec.Vec.len saf.active
                       let i5 ← lift (UScalar.cast .U32 i4)
-                      let s11 := alloc.vec.Vec.deref v2
+                      let s11 := alloc.vec.Vec.deref v3
                       let r3 ←
                         jam_assurances.assurances jam_shuffleHasherInst
                           jam_ed25519EdVerifyInst params.assurance_timeout
@@ -979,7 +979,7 @@ def import.import_block_with
                               recent := v9,
                               auth_pools := v10,
                               known
-                            } s.accounts rho_dd v3
+                            } s.accounts rho_dd v2
                         match r5 with
                         | core.result.Result.Ok o1 =>
                           let a4 ← Array.index_usize saf.eta 0#usize
@@ -1292,7 +1292,7 @@ def import.import_block_with
                       then
                         let i6 := alloc.vec.Vec.len saf.active
                         let i7 ← lift (UScalar.cast .U32 i6)
-                        let s11 := alloc.vec.Vec.deref v2
+                        let s11 := alloc.vec.Vec.deref v3
                         let r3 ←
                           jam_assurances.assurances jam_shuffleHasherInst
                             jam_ed25519EdVerifyInst params.assurance_timeout
@@ -1339,7 +1339,7 @@ def import.import_block_with
                                 recent := v9,
                                 auth_pools := v10,
                                 known
-                              } s.accounts rho_dd v3
+                              } s.accounts rho_dd v2
                           match r5 with
                           | core.result.Result.Ok o1 =>
                             let a4 ← Array.index_usize saf.eta 0#usize

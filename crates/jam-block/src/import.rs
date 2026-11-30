@@ -33,14 +33,14 @@ use crate::{HeaderCheck, ImportTrace};
 pub struct Extrinsic {
     /// $\mathbf{E}_T$.
     pub tickets: Vec<TicketProof>,
-    /// $\mathbf{E}_D$.
-    pub disputes: Disputes,
     /// $\mathbf{E}_P$.
     pub preimages: Vec<Preimage>,
-    /// $\mathbf{E}_A$.
-    pub assurances: Vec<Assurance>,
     /// $\mathbf{E}_G$.
     pub guarantees: Vec<Guarantee>,
+    /// $\mathbf{E}_A$.
+    pub assurances: Vec<Assurance>,
+    /// $\mathbf{E}_D$.
+    pub disputes: Disputes,
 }
 
 /// $B = (\mathbf{H}, \mathbf{E})$ (jam-lean `Block`).
