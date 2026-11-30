@@ -40,3 +40,7 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
 - 2026-11-30 19:45: #138 updated (00c6e6d; all of jam-accumulate migrated, 20 *_blake2b corollaries, PR body rewritten); CI running; merge
   on green, re-merging main if #129/#173/#123/#145 land first. claude/difftest-exe @ 65838bb is pushed (compiled, 4-task parallel; local 612 s
   vs 1692 s single-threaded); open its PR after #170. #170 is at f6f86ce (Mathlib kept out of the packages caches); redo the no-op and one-file probes.
+- 2026-11-30 20:20: Parent's priority: extrinsic_hash (H_X) is the first Extrinsic deliverable. Statement sent to the parent and the
+  signature to the block-import child (01FAPLsb97hZz9MEiMibsjTF); waiting on both replies. #170's one-file probe 6b359d6: lake build 10 s
+  with a cache hit (restore 4 s); waiting for the difftest, then revert the probe line in lean/Spec/BlockEncode.lean, update the PR body, merge.
+  #138 @ 54be539: CI running; merge on green.
