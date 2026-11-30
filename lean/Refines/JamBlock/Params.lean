@@ -27,9 +27,9 @@ structure ParamsOK (p : JAM.Params) : Prop where
       (`Refines.JamStatistics.serviceStats_fits`'s `hlim`). -/
   serviceLim : p.coreCount * (p.packageRefGas + p.maxPackageImports + p.maxPackageExports +
     p.maxPackageXts + p.maxInputSize + p.maxPackageItems) < 2 ^ 64
-  /-- $3\mathsf{C} < 2^{32}$: |κ|, |λ|, |ι|, |γ_P| ∈ 𝕍 ⊆ [6, 3C] (the `StateInv` length invariant, GP
-      eq. valcount and Ω_D), so each validator set's length fits a `u32` (piece A's `hκ`). -/
-  validators : 3 * p.coreCount < 2 ^ 32
+  /-- $\mathsf{C} < 2^{16}$: core indices are `u16` (π′_C's fit, `Refines.JamStatisticsFits.coreStats_fits_bridged`'s
+      `hC`); it also gives `ParamsOK.validators` (3C < 2^32). -/
+  coreBound : p.coreCount < 2 ^ 16
   /-- $2 \le \mathsf{C}$: 𝕍 = {3c | c ∈ ℕ_{2…C+1}} (GP eq. valcount; jam-lean `validKeyCount`) is
       empty for C ≤ 1, so no state meets `StateInv`'s validator-length invariant then. -/
   cores : 2 ≤ p.coreCount
@@ -37,6 +37,11 @@ structure ParamsOK (p : JAM.Params) : Prop where
       prerequisite and lookup counts plus one fit a 64-bit vector length
       (`Refines.JamBlock.Discharge.prepFits_of_inv`, for the accumulation setup's `PrepCap`). -/
   reportDeps : p.maxReportDeps < 2 ^ 32
+
+/-- $3\mathsf{C} < 2^{32}$ (from `coreBound`): |κ|, |λ|, |ι|, |γ_P| ∈ 𝕍 ⊆ [6, 3C] (the `StateInv` length
+    invariant, GP eq. valcount and Ω_D), so each validator set's length fits a `u32` (piece A's `hκ`). -/
+theorem ParamsOK.validators {p : JAM.Params} (h : ParamsOK p) : 3 * p.coreCount < 2 ^ 32 := by
+  have := h.coreBound; omega
 
 theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
 theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
