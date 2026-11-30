@@ -36,7 +36,7 @@ theorem workResult_length (x : jam_codec.WorkResult) :
   · simp only [workResult, Spec.Codec.workResult_ok, Spec.Codec.var_eq, List.length_append,
       JAM.resultSize, vblob_size, vblob_toList, bytes_def, List.length_map]
     have := Spec.Codec.length_nat_le 0; have := Spec.Codec.length_nat_le o.val.length; omega
-  · simp only [workResult, Spec.Codec.workResult_err, JAM.resultSize]
+  · simp only [workResult, Spec.Codec.workResult_err, Spec.Reports.resultSize_err]
     exact le_trans (Spec.Codec.length_nat_le _) (by omega)
 
 theorem workDigest_length (d : jam_codec.WorkDigest) :

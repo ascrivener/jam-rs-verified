@@ -9,6 +9,10 @@ namespace Spec.Reports
 
 open JAM
 
+/-- $L(d_l)$: the size of an ok result's octets, 0 for an error. -/
+theorem resultSize_ok (b : Blob) : JAM.resultSize (.ok b) = b.size := rfl
+theorem resultSize_err (e : WorkError) : JAM.resultSize (.err e) = 0 := rfl
+
 /-- The digests of a report checked in turn: each service present in δ with $d_g \ge$ its minimum
     accumulation gas. -/
 def checkServices (δ : Accounts) : List WorkDigest → Except ReportsError Unit
