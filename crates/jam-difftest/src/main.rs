@@ -21,6 +21,7 @@
 //! `lean/DiffTest/<Crate>.lean`); a new crate adds one `mod` line and one call in `main`.
 
 mod assurances;
+mod accumulate;
 mod authorization;
 mod blocks;
 mod account;
@@ -146,6 +147,7 @@ fn main() -> io::Result<()> {
     blocks::cases(&mut w, &mut rng, n)?;
     assurances::cases(&mut w, &mut rng, n)?;
     reports::cases(&mut w, &mut rng, n)?;
+    accumulate::cases(&mut w, &mut rng, n)?;
     history::cases(&mut w, &mut rng, n)?;
     w.flush()
 }

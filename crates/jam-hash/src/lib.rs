@@ -2,8 +2,8 @@
 //! translates, and the traits through which the other crates take them as parameters.
 //!
 //! * [`Blake2b256`]: $\mathcal{H}$, Blake2b-256 (RFC 7693); implemented by [`Blake2b`], proved.
-//! * [`Keccak256`]: $\mathcal{H}_K$, Keccak-256 (FIPS 202 permutation, Keccak padding). The proved
-//!   implementation is to come.
+//! * [`Keccak256`]: $\mathcal{H}_K$, Keccak-256 (FIPS 202 permutation, Keccak padding); implemented by
+//!   [`Keccak`], proved.
 //!
 //! SHA-512's trait moves here from `jam-crypto-field`, with its proved implementation, in a later
 //! change.
@@ -16,8 +16,10 @@
 //! wrapping arithmetic.
 
 pub mod blake2b;
+pub mod keccak;
 
 pub use blake2b::Blake2b;
+pub use keccak::Keccak;
 
 /// $\mathcal{H}$: Blake2b-256, taken as a parameter. The theorems of the crates that take it hold
 /// for any implementation whose output equals jam-lean's `JAM.Blake2b.hash256`
@@ -28,7 +30,8 @@ pub trait Blake2b256 {
 }
 
 /// $\mathcal{H}_K$: Keccak-256, taken as a parameter. The theorems hold for any implementation
-/// whose output equals jam-lean's `JAM.Keccak.keccak256` (`Bridge.KeccakRefines`).
+/// whose output equals jam-lean's `JAM.Keccak.keccak256` (`Bridge.KeccakRefines`); [`Keccak`] is
+/// one, by theorem.
 pub trait Keccak256 {
     /// $\mathcal{H}_K(m)$: the 32-octet Keccak-256 digest of `m`.
     fn keccak256(m: &[u8]) -> [u8; 32];

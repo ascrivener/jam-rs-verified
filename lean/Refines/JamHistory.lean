@@ -3,6 +3,7 @@ import Spec.JamHistory
 import Bridge.JamHistory
 import Refines.JamCollections
 import Refines.JamCodec
+import Refines.JamHash.Keccak
 
 /-! # The Rust recent history refines jam-lean's (GP v0.8.1 §7, Appendix E)
 
@@ -842,5 +843,19 @@ theorem recent_history_of_model (dagger : alloc.vec.Vec jam_codec.RecentBlock)
           (JAM.recentHistoryOf JAM.Params.tiny (dagger.val.map recentBlock) (mmr belt.val) (historyInput i)).belt ∧
         ((∀ x ∈ dagger.val, MapInv octets32 x.reported) → ∀ x ∈ p.1.val, MapInv octets32 x.reported) ⦄ :=
   recent_history_of_spec JAM.Params.tiny keccakInst keccakRefines_model 8#usize dagger belt i rfl hbelt
+
+open Bridge.JamCollections in
+/-- `recent_history_of_spec` with Keccak discharged by theorem: at jam-hash's proved `Keccak`
+    (`Refines.JamHash.Keccak.keccak_keccakRefines`), only `hH` and the capacity bound `hbelt` remain. -/
+theorem recent_history_of_keccak (params : JAM.Params) (recentLen : Usize)
+    (dagger : alloc.vec.Vec jam_codec.RecentBlock) (belt : alloc.vec.Vec (Option (Std.Array U8 32#usize)))
+    (i : HistoryInput) (hH : params.recentHistoryLen = recentLen.val) (hbelt : belt.length < Usize.max) :
+    recent_history_of jam_hash.keccak.Keccak.Insts.Jam_hashKeccak256 recentLen dagger belt i ⦃ p =>
+      p.1.val.map recentBlock =
+          (JAM.recentHistoryOf params (dagger.val.map recentBlock) (mmr belt.val) (historyInput i)).history ∧
+        mmr p.2.val =
+          (JAM.recentHistoryOf params (dagger.val.map recentBlock) (mmr belt.val) (historyInput i)).belt ∧
+        ((∀ x ∈ dagger.val, MapInv octets32 x.reported) → ∀ x ∈ p.1.val, MapInv octets32 x.reported) ⦄ :=
+  recent_history_of_spec params _ Refines.JamHash.Keccak.keccak_keccakRefines recentLen dagger belt i hH hbelt
 
 end Refines.JamHistory
