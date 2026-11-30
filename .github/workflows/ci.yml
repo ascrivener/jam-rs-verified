@@ -26,6 +26,39 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y llvm
       - run: cargo test --workspace --locked
 
+
+  oracle:
+    name: crypto oracle (Rust against compiled jam-lean)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: oracle/ pins jam-lean at the same commit as lean/
+        run: |
+          a=$(grep -o '"https://github.com/ascrivener/jam-lean" @ "[0-9a-f]*"' lean/lakefile.lean)
+          b=$(grep -o '"https://github.com/ascrivener/jam-lean" @ "[0-9a-f]*"' oracle/lakefile.lean)
+          if [ -z "$a" ] || [ "$a" != "$b" ]; then
+            echo "oracle/lakefile.lean must pin jam-lean as lean/lakefile.lean does" >&2; exit 1
+          fi
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: oracle/.lake/packages
+          key: oracle-packages-${{ hashFiles('oracle/lake-manifest.json', 'oracle/lean-toolchain') }}
+      - name: Build the oracle
+        working-directory: oracle
+        run: lake build
+      - name: Check the Rust's crypto cases against jam-lean (oracle scale)
+        env:
+          DIFFTEST_SCALE: oracle
+          DIFFTEST_TAGS: ${{ env.BANDERSNATCH_TAGS }}
+        run: |
+          cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/crypto-cases.txt"
+          oracle/.lake/build/bin/oracle "$RUNNER_TEMP/crypto-cases.txt" "$DIFFTEST_TAGS"
+
   native-arm64:
     # The trusted crate (crates/jam-recomp-native) run for real on ARM64: the recompiler on the
     # mmap'd-code runtime against the proved interpreter over a generated corpus of standard

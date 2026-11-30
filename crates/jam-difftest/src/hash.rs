@@ -1,6 +1,7 @@
-//! Differential cases for `jam_hash` (GP §3.8). Each line is checked by the `blake2b256`, `keccak256` or
-//! `sha512` arm of `lean/DiffTest/JamHash.lean`, against both the generated Lean and jam-lean's
-//! own `JAM.Blake2b.hash256` / `JAM.Keccak.keccak256` / `JAM.Sha512.hash`.
+//! Differential cases for `jam_hash` (GP §3.8). Each line is checked by the `blake2b256`,
+//! `keccak256`, `shake128` or `sha512` arm of `lean/DiffTest/JamHash.lean`, against both the generated
+//! Lean and jam-lean's own `JAM.Blake2b.hash256` / `JAM.Keccak.keccak256` /
+//! `JamCrypto.Ring.shake128` / `JAM.Sha512.hash`.
 
 use std::io::{self, Write};
 
@@ -22,6 +23,13 @@ fn blake2b256_case(w: &mut impl Write, msg: &[u8]) -> io::Result<()> {
 fn keccak256_case(w: &mut impl Write, msg: &[u8]) -> io::Result<()> {
     let out = jam_hash::keccak::keccak256(msg);
     writeln!(w, "keccak256 {} {}", hex(msg), hex(&out))
+}
+
+/// `shake128 <msg> <n> <out>`: `out` is `jam_hash::shake::shake128(msg, n)` (`n` octets).
+fn shake128_case(w: &mut impl Write, msg: &[u8], n: usize) -> io::Result<()> {
+    let out = jam_hash::shake::shake128(msg, n);
+    assert_eq!(out.len(), n);
+    writeln!(w, "shake128 {} {n} {}", hex(msg), hex(&out))
 }
 
 /// `sha512 <msg> <digest>`: `digest` is `jam_hash::sha512::sha512(msg)`.
@@ -51,6 +59,20 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let len = (rng.next() % 601) as usize;
         let msg: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
         keccak256_case(w, &msg)?;
+    }
+    // SHAKE128: the rate boundaries (167, 168, 169 octets and their doubles) with outputs crossing
+    // the squeeze-block boundaries (0, 1, 167, 168, 169, 336, 337 octets), then random ones.
+    for len in [0usize, 1, 166, 167, 168, 169, 335, 336, 337] {
+        let msg: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
+        for out in [0usize, 1, 32, 167, 168, 169, 336, 337] {
+            shake128_case(w, &msg, out)?;
+        }
+    }
+    for _ in 0..n / 2000 {
+        let len = (rng.next() % 601) as usize;
+        let msg: Vec<u8> = (0..len).map(|_| rng.next() as u8).collect();
+        let out = (rng.next() % 501) as usize;
+        shake128_case(w, &msg, out)?;
     }
     // SHA-512: the padding boundaries (111/112 octets: one or two tail blocks; 127, 128, 129, 239,
     // 240, 256) and random lengths.

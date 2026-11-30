@@ -20,7 +20,7 @@ since it is the same discipline.
 | No SIMD, no `core::arch`, no `#[target_feature]`, no inline `asm!`. | cheap |
 | **Adopted (Adam, 2026-11-29):** build the proof profile with `-C no-vectorize-loops -C no-vectorize-slp`, so LLVM does not auto-vectorise and emits no NEON data processing (measured: about 100 NEON data-processing instructions down to 2 `movi`; only 128-bit loads/stores for block copies remain, which LNSym models). `-C target-feature=-neon` is not an option: it is an ABI error on `aarch64-unknown-linux-gnu` (docs/spike-binary.md §4). | cheap |
 | No floating point in consensus code (none is needed; GP is integer-only). | cheap |
-| Integer widths fixed and explicit (`u8`…`u64`, `u128` only where GP needs it, and for 64×64→128-bit limb products in field arithmetic (Adam, 2026-11-29: on ARM64 these are single `mul`/`umulh` instructions)); `usize` only for indices. | cheap |
+| Integer widths fixed and explicit (`u8`…`u64`, `u128` only where GP needs it, and for 64×64→128-bit limb products in field arithmetic (Adam, 2026-11-29: on ARM64 these are single `mul`/`umulh` instructions); `i128` for Δ+'s gas, where jam-lean's arithmetic is signed (an `Int`), and `u128` for Δ+'s round bound, which jam-lean's types leave above $2^{64}$ (Adam, 2026-11-30)); `usize` only for indices. | cheap |
 
 ## 2. Panics and allocation
 

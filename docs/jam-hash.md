@@ -135,3 +135,38 @@ proved by normalising jam-lean's proof-carrying reads and writes), `hash_eq`, `p
 `a`s) and the empty message. The differential test (`sha512` cases) checks the compiled Rust against
 both the generated Lean and jam-lean's own `JAM.Sha512.hash` at the padding boundaries (110 to 113,
 127 to 129, 239, 240, 255 to 257 octets) and random lengths.
+## SHAKE128
+
+`crates/jam-hash/src/shake.rs`: `shake128(msg, n) -> Vec<u8>`, FIPS 202 SHAKE128 (rate 168, domain bits
+0x1F, padding 0x80), squeezing `n` octets. It mirrors jam-lean's `JamCrypto.Ring.shake128`
+(`JamCrypto/RingTranscript.lean`) step by step, and reuses the proved Keccak-f[1600] of `keccak.rs`
+(`permute`). The rate-168 block functions (`lane`, `absorb`, `full_block`, `last_block`) are
+separate from Keccak-256's rate-136 ones, so `keccak256_spec` is unchanged. The number of squeeze
+blocks is computed as `n / 168` plus one if `n % 168 ≠ 0`, which cannot overflow.
+
+The `Shake128` trait (`fn shake128(m: &[u8], n: usize) -> Vec<u8>`) is the parameter the ring-proof
+verifier takes; `Shake` implements it.
+
+**`Refines.JamHash.Shake.shake128_spec`** (no hypotheses): for every input slice `msg` and output
+length `n`, `shake128 msg n` returns, without panicking, `v` with
+`bytes v = JamCrypto.Ring.shake128 (sbytes msg) n.val`.
+
+**`Refines.JamHash.Shake.shake_shake128Refines`**: the `Shake` instance satisfies
+`Bridge.Shake128Refines` (`lean/Bridge/Hash.lean`), so every theorem taking a `Shake128` instance with
+that hypothesis holds for it. This is also the hypothesis's satisfiability witness.
+
+**Bridges.** Only `Bridge.bytes` and `Bridge.sbytes` (octet by octet; injective).
+
+**Spec layer.** `lean/Spec/Shake128.lean`:
+- `shake128_eq` restates jam-lean's loops as folds (`sqOctet`, `sqBlock` for the squeeze);
+- `absorbAll_eq` gives the full-block absorption on 25 lanes;
+- `absorb_toArray` and `permute_toArray` relate jam-lean's array-based `absorb`/`permute` to the
+  lane vectors (`absorbV`, `permuteLanes`).
+
+**What it does not prove.** The ring transcript or ring verification that use SHAKE128.
+
+**Tests (SHAKE128).** `cargo test` checks two FIPS 202 sample values, that longer outputs extend
+shorter ones across squeeze blocks, and messages at the rate boundary. Difftest tag `shake128`:
+messages of 0–337 octets around the rate boundaries with outputs of 0–337 octets around the squeeze
+boundaries, then random messages and lengths, checked against both the generated `shake128` and
+jam-lean's `JamCrypto.Ring.shake128`.
