@@ -39,7 +39,7 @@ def encode.header_hash
   jam_hashBlake2b256Inst.hash256 s
 
 /-- [jam_block::import::clone_recent]:
-    Source: 'crates/jam-block/src/import.rs', lines 65:0-73:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 66:0-74:1 -/
 def import.clone_recent
   (b : jam_codec.RecentBlock) : Result jam_codec.RecentBlock := do
   let sm ←
@@ -49,7 +49,7 @@ def import.clone_recent
   ok { b with reported := sm }
 
 /-- [jam_block::import::clone_recents]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 78:4-81:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 79:4-82:5 -/
 @[rust_loop]
 def import.clone_recents_loop
   (h : Slice jam_codec.RecentBlock) (out : alloc.vec.Vec jam_codec.RecentBlock)
@@ -68,7 +68,7 @@ def import.clone_recents_loop
 partial_fixpoint
 
 /-- [jam_block::import::clone_recents]:
-    Source: 'crates/jam-block/src/import.rs', lines 75:0-83:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 76:0-84:1 -/
 @[reducible]
 def import.clone_recents
   (h : Slice jam_codec.RecentBlock) :
@@ -77,7 +77,7 @@ def import.clone_recents
   import.clone_recents_loop h (alloc.vec.Vec.new jam_codec.RecentBlock) 0#usize
 
 /-- [jam_block::import::copy_hashes]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 88:4-91:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 89:4-92:5 -/
 @[rust_loop]
 def import.copy_hashes_loop
   (h : Slice (Array Std.U8 32#usize))
@@ -95,7 +95,7 @@ def import.copy_hashes_loop
 partial_fixpoint
 
 /-- [jam_block::import::copy_hashes]:
-    Source: 'crates/jam-block/src/import.rs', lines 85:0-93:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 86:0-94:1 -/
 @[reducible]
 def import.copy_hashes
   (h : Slice (Array Std.U8 32#usize)) :
@@ -103,33 +103,8 @@ def import.copy_hashes
   := do
   import.copy_hashes_loop h (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
 
-/-- [jam_block::import::hash_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 97:4-104:1 -/
-@[rust_loop]
-def import.hash_eq_loop
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
-  Result Bool
-  := do
-  if i < 32#usize
-  then
-    let i1 ← Array.index_usize a i
-    let i2 ← Array.index_usize b i
-    if i1 != i2
-    then ok false
-    else let i3 ← i + 1#usize
-         import.hash_eq_loop a b i3
-  else ok true
-partial_fixpoint
-
-/-- [jam_block::import::hash_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 95:0-104:1 -/
-@[reducible]
-def import.hash_eq
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
-  import.hash_eq_loop a b 0#usize
-
 /-- [jam_block::import::hashes_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 111:4-118:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 101:4-108:1 -/
 @[rust_loop]
 def import.hashes_eq_loop
   (a : Slice (Array Std.U8 32#usize)) (b : Slice (Array Std.U8 32#usize))
@@ -141,7 +116,7 @@ def import.hashes_eq_loop
   then
     let a1 ← Slice.index_usize a i
     let a2 ← Slice.index_usize b i
-    let b1 ← import.hash_eq a1 a2
+    let b1 ← jam_statistics.hash_eq a1 a2
     if b1
     then let i2 ← i + 1#usize
          import.hashes_eq_loop a b i2
@@ -150,7 +125,7 @@ def import.hashes_eq_loop
 partial_fixpoint
 
 /-- [jam_block::import::hashes_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 106:0-118:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 96:0-108:1 -/
 def import.hashes_eq
   (a : Slice (Array Std.U8 32#usize)) (b : Slice (Array Std.U8 32#usize)) :
   Result Bool
@@ -162,7 +137,7 @@ def import.hashes_eq
   else import.hashes_eq_loop a b 0#usize
 
 /-- [jam_block::import::epoch_mark_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 133:12-145:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 123:12-135:1 -/
 @[rust_loop]
 def import.epoch_mark_eq_loop
   (v : alloc.vec.Vec jam_codec.ValidatorKeys)
@@ -178,10 +153,10 @@ def import.epoch_mark_eq_loop
     let vk1 ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
         jam_codec.ValidatorKeys) v1 i
-    let b ← import.hash_eq vk.bandersnatch vk1.bandersnatch
+    let b ← jam_statistics.hash_eq vk.bandersnatch vk1.bandersnatch
     if b
     then
-      let b1 ← import.hash_eq vk.ed25519 vk1.ed25519
+      let b1 ← jam_statistics.hash_eq vk.ed25519 vk1.ed25519
       if b1
       then let i2 ← i + 1#usize
            import.epoch_mark_eq_loop v v1 i2
@@ -191,7 +166,7 @@ def import.epoch_mark_eq_loop
 partial_fixpoint
 
 /-- [jam_block::import::epoch_mark_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 122:0-145:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 112:0-135:1 -/
 def import.epoch_mark_eq
   (a : Option jam_codec.EpochMark) (b : Option jam_codec.EpochMark) :
   Result Bool
@@ -204,10 +179,10 @@ def import.epoch_mark_eq
     match b with
     | none => ok false
     | some y =>
-      let b1 ← import.hash_eq x.entropy y.entropy
+      let b1 ← jam_statistics.hash_eq x.entropy y.entropy
       if b1
       then
-        let b2 ← import.hash_eq x.tickets_entropy y.tickets_entropy
+        let b2 ← jam_statistics.hash_eq x.tickets_entropy y.tickets_entropy
         if b2
         then
           let i := alloc.vec.Vec.len x.validators
@@ -219,7 +194,7 @@ def import.epoch_mark_eq
       else ok false
 
 /-- [jam_block::import::tickets_mark_eq]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 156:12-166:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 146:12-156:1 -/
 @[rust_loop]
 def import.tickets_mark_eq_loop
   (x : alloc.vec.Vec jam_codec.Ticket) (y : alloc.vec.Vec jam_codec.Ticket)
@@ -235,7 +210,7 @@ def import.tickets_mark_eq_loop
     let t1 ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
         jam_codec.Ticket) y i
-    let b ← import.hash_eq t.id t1.id
+    let b ← jam_statistics.hash_eq t.id t1.id
     if b
     then
       if t.attempt != t1.attempt
@@ -247,7 +222,7 @@ def import.tickets_mark_eq_loop
 partial_fixpoint
 
 /-- [jam_block::import::tickets_mark_eq]:
-    Source: 'crates/jam-block/src/import.rs', lines 148:0-166:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 138:0-156:1 -/
 def import.tickets_mark_eq
   (a : Option (alloc.vec.Vec jam_codec.Ticket))
   (b : Option (alloc.vec.Vec jam_codec.Ticket)) :
@@ -268,7 +243,7 @@ def import.tickets_mark_eq
       else import.tickets_mark_eq_loop x y 0#usize
 
 /-- [jam_block::import::eds]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 172:4-175:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 162:4-165:5 -/
 @[rust_loop]
 def import.eds_loop
   (k : Slice (Array Std.U8 336#usize))
@@ -287,7 +262,7 @@ def import.eds_loop
 partial_fixpoint
 
 /-- [jam_block::import::eds]:
-    Source: 'crates/jam-block/src/import.rs', lines 169:0-177:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 159:0-167:1 -/
 @[reducible]
 def import.eds
   (k : Slice (Array Std.U8 336#usize)) :
@@ -296,7 +271,7 @@ def import.eds
   import.eds_loop k (alloc.vec.Vec.new (Array Std.U8 32#usize)) 0#usize
 
 /-- [jam_block::import::push_hashes]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 181:4-184:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 171:4-174:5 -/
 @[rust_loop]
 def import.push_hashes_loop
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -314,7 +289,7 @@ def import.push_hashes_loop
 partial_fixpoint
 
 /-- [jam_block::import::push_hashes]:
-    Source: 'crates/jam-block/src/import.rs', lines 179:0-185:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 169:0-175:1 -/
 @[reducible]
 def import.push_hashes
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -324,7 +299,7 @@ def import.push_hashes
   import.push_hashes_loop hs a 0#usize
 
 /-- [jam_block::import::push_keys]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 189:4-192:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 179:4-182:5 -/
 @[rust_loop]
 def import.push_keys_loop
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -343,7 +318,7 @@ def import.push_keys_loop
 partial_fixpoint
 
 /-- [jam_block::import::push_keys]:
-    Source: 'crates/jam-block/src/import.rs', lines 187:0-193:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 177:0-183:1 -/
 @[reducible]
 def import.push_keys
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -354,7 +329,7 @@ def import.push_keys
   import.push_keys_loop hs r 0#usize
 
 /-- [jam_block::import::push_ready]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 197:4-200:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 187:4-190:5 -/
 @[rust_loop]
 def import.push_ready_loop
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -372,7 +347,7 @@ def import.push_ready_loop
 partial_fixpoint
 
 /-- [jam_block::import::push_ready]:
-    Source: 'crates/jam-block/src/import.rs', lines 195:0-201:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 185:0-191:1 -/
 @[reducible]
 def import.push_ready
   (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -382,7 +357,7 @@ def import.push_ready
   import.push_ready_loop hs q 0#usize
 
 /-- [jam_block::import::known_packages]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 208:4-211:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 198:4-201:5 -/
 @[rust_loop]
 def import.known_packages_loop0
   (s : state.State) (hs : alloc.vec.Vec (Array Std.U8 32#usize))
@@ -407,7 +382,7 @@ def import.known_packages_loop0
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]: loop 1:
-    Source: 'crates/jam-block/src/import.rs', lines 213:4-216:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 203:4-206:5 -/
 @[rust_loop]
 def import.known_packages_loop1
   (v : alloc.vec.Vec jam_codec.HashSet)
@@ -428,7 +403,7 @@ def import.known_packages_loop1
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]: loop 2:
-    Source: 'crates/jam-block/src/import.rs', lines 218:4-221:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 208:4-211:5 -/
 @[rust_loop]
 def import.known_packages_loop2
   (v : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry))
@@ -449,7 +424,7 @@ def import.known_packages_loop2
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]: loop 3:
-    Source: 'crates/jam-block/src/import.rs', lines 223:4-228:5 -/
+    Source: 'crates/jam-block/src/import.rs', lines 213:4-218:5 -/
 @[rust_loop]
 def import.known_packages_loop3
   (v : alloc.vec.Vec (Option jam_codec.AvailAssignment))
@@ -472,7 +447,7 @@ def import.known_packages_loop3
 partial_fixpoint
 
 /-- [jam_block::import::known_packages]:
-    Source: 'crates/jam-block/src/import.rs', lines 205:0-230:1 -/
+    Source: 'crates/jam-block/src/import.rs', lines 195:0-220:1 -/
 def import.known_packages
   (s : state.State) :
   Result (jam_collections.SortedSet (Array Std.U8 32#usize))
@@ -487,7 +462,7 @@ def import.known_packages
   jam_collections.SortedSet.from_vec jam_collections.ArrayU832.Insts.Jam_collectionsKey s1
 
 /-- [jam_block::import::import_block_with]: loop 0:
-    Source: 'crates/jam-block/src/import.rs', lines 261:4-267:5
+    Source: 'crates/jam-block/src/import.rs', lines 251:4-257:5
     Visibility: public -/
 @[rust_loop]
 def import.import_block_with_loop0
@@ -526,7 +501,7 @@ def import.import_block_with_loop0
 partial_fixpoint
 
 /-- [jam_block::import::import_block_with]: loop 1:
-    Source: 'crates/jam-block/src/import.rs', lines 271:4-275:5
+    Source: 'crates/jam-block/src/import.rs', lines 261:4-265:5
     Visibility: public -/
 @[rust_loop]
 def import.import_block_with_loop1
@@ -550,7 +525,7 @@ def import.import_block_with_loop1
 partial_fixpoint
 
 /-- [jam_block::import::import_block_with]: loop 2:
-    Source: 'crates/jam-block/src/import.rs', lines 420:4-423:5
+    Source: 'crates/jam-block/src/import.rs', lines 410:4-413:5
     Visibility: public -/
 @[rust_loop]
 def import.import_block_with_loop2
@@ -575,7 +550,7 @@ def import.import_block_with_loop2
 partial_fixpoint
 
 /-- [jam_block::import::import_block_with]: loop 3:
-    Source: 'crates/jam-block/src/import.rs', lines 456:4-460:5
+    Source: 'crates/jam-block/src/import.rs', lines 446:4-450:5
     Visibility: public -/
 @[rust_loop]
 def import.import_block_with_loop3
@@ -604,7 +579,7 @@ def import.import_block_with_loop3
 partial_fixpoint
 
 /-- [jam_block::import::import_block_with]: loop 4:
-    Source: 'crates/jam-block/src/import.rs', lines 420:4-423:5
+    Source: 'crates/jam-block/src/import.rs', lines 410:4-413:5
     Visibility: public -/
 @[rust_loop]
 def import.import_block_with_loop4
@@ -629,7 +604,7 @@ def import.import_block_with_loop4
 partial_fixpoint
 
 /-- [jam_block::import::import_block_with]: loop 5:
-    Source: 'crates/jam-block/src/import.rs', lines 456:4-460:5
+    Source: 'crates/jam-block/src/import.rs', lines 446:4-450:5
     Visibility: public -/
 @[rust_loop]
 def import.import_block_with_loop5
@@ -658,7 +633,7 @@ def import.import_block_with_loop5
 partial_fixpoint
 
 /-- [jam_block::import::import_block_with]:
-    Source: 'crates/jam-block/src/import.rs', lines 235:0-516:1
+    Source: 'crates/jam-block/src/import.rs', lines 225:0-506:1
     Visibility: public -/
 def import.import_block_with
   {H : Type _} {K : Type _} {E : Type _} {V : Type _} {R : Type _} {A : Type _}
@@ -687,10 +662,10 @@ def import.import_block_with
   let b1 ← core.slice.Slice.is_empty ancestors
   if b1
   then
-    let b2 ← import.hash_eq b.header.prior_state_root root
+    let b2 ← jam_statistics.hash_eq b.header.prior_state_root root
     if b2
     then
-      let b3 ← import.hash_eq b.header.extrinsic_hash xh
+      let b3 ← jam_statistics.hash_eq b.header.extrinsic_hash xh
       if b3
       then
         let known ← import.known_packages s
@@ -1038,13 +1013,13 @@ def import.import_block_with
     let i2 ← i1 - 1#usize
     let h ← Slice.index_usize ancestors i2
     let p ← encode.header_hash jam_hashBlake2b256Inst h
-    let b2 ← import.hash_eq b.header.parent p
+    let b2 ← jam_statistics.hash_eq b.header.parent p
     if b2
     then
-      let b3 ← import.hash_eq b.header.prior_state_root root
+      let b3 ← jam_statistics.hash_eq b.header.prior_state_root root
       if b3
       then
-        let b4 ← import.hash_eq b.header.extrinsic_hash xh
+        let b4 ← jam_statistics.hash_eq b.header.extrinsic_hash xh
         if b4
         then
           let known ← import.known_packages s

@@ -20,6 +20,7 @@ use jam_history::{AccOutput, HistoryInput, Reported};
 use jam_preimages::PreimageError;
 use jam_pvm::mem::Mem;
 use jam_reports::{LookupAnchor, ReportsError, ReportsInput};
+use jam_statistics::hash_eq;
 use jam_safrole::{BsRing, BsVrf, SafroleError, SafroleInput, SafroleState};
 use jam_work::Params;
 
@@ -90,17 +91,6 @@ fn copy_hashes(h: &[Hash]) -> Vec<Hash> {
         i += 1;
     }
     out
-}
-
-fn hash_eq(a: &Hash, b: &Hash) -> bool {
-    let mut i = 0;
-    while i < 32 {
-        if a[i] != b[i] {
-            return false;
-        }
-        i += 1;
-    }
-    true
 }
 
 fn hashes_eq(a: &[Hash], b: &[Hash]) -> bool {

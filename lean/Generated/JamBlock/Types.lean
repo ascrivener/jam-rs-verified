@@ -39,7 +39,7 @@ set_option maxRecDepth 2048
 namespace jam_block
 
 /-- [jam_block::import::Extrinsic]
-    Source: 'crates/jam-block/src/import.rs', lines 31:0-42:1
+    Source: 'crates/jam-block/src/import.rs', lines 32:0-43:1
     Visibility: public -/
 structure import.Extrinsic where
   tickets : alloc.vec.Vec jam_codec.TicketProof
@@ -49,7 +49,7 @@ structure import.Extrinsic where
   guarantees : alloc.vec.Vec jam_codec.Guarantee
 
 /-- [jam_block::import::Block]
-    Source: 'crates/jam-block/src/import.rs', lines 45:0-48:1
+    Source: 'crates/jam-block/src/import.rs', lines 46:0-49:1
     Visibility: public -/
 structure import.Block where
   header : jam_codec.Header
@@ -70,7 +70,7 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::import::BlockError]
-    Source: 'crates/jam-block/src/import.rs', lines 53:0-62:1
+    Source: 'crates/jam-block/src/import.rs', lines 54:0-63:1
     Visibility: public -/
 @[discriminant isize]
 inductive import.BlockError where
