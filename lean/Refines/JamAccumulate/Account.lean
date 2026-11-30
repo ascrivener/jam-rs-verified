@@ -893,4 +893,216 @@ theorem new_ids_spec (x : ctx.Implications) (i : U64) (rp : Bool) (hx : ImplInv 
     rw [hn, UScalar.cast_val_eq]
     rw [Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)]
 
+/-- `new`'s checks and update on $x$, once the 60 octets `e` are read. -/
+theorem new_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (x : ctx.Implications) (s i mode : U64) (e : Slice U8) (slot : U32) (hx : ImplInv x)
+    (he : e.val.length = 60) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.new_checked hs x s i mode e slot ⦃ r =>
+      r.1.val = (Spec.Acc.newStep (implicationsOf x) slot.val s.val i.val mode.val (sbytes e)).1 ∧
+      implicationsOf r.2 = (Spec.Acc.newStep (implicationsOf x) slot.val s.val i.val mode.val (sbytes e)).2 ∧
+      ImplInv r.2 ⦄ := by
+  unfold host.accumulate.new_checked Spec.Acc.newStep
+  step with hash32_spec e (by omega) as ⟨ch, hch⟩
+  have hoct : octets32 ch = (sbytes e).take 32 := by
+    unfold octets32; rw [hch]; simp [sbytes, List.map_take]
+  step with Refines.JamCodec.decode_le_spec e 32#usize 4#usize (by simp) (by simp; omega) as ⟨l, hl⟩
+  step with Refines.JamCodec.decode_le_spec e 36#usize 8#usize (by simp) (by simp; omega) as ⟨g, hg⟩
+  step with Refines.JamCodec.decode_le_spec e 44#usize 8#usize (by simp) (by simp; omega) as ⟨mg, hmg⟩
+  step with Refines.JamCodec.decode_le_spec e 52#usize 8#usize (by simp) (by simp; omega) as ⟨f, hf⟩
+  simp only [jam_account.REQUEST_LEN_BOUND]
+  step as ⟨i0, hi0⟩
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = JAM.ServiceAccount.requestLenBound := by
+    rw [hi1, hi0]; simp [Nat.shiftLeft_eq, JAM.ServiceAccount.requestLenBound, U64.size, U64.numBits]
+  rw [← hl, ← hg, ← hmg, ← hf, ← hoct]
+  split
+  · rename_i hge
+    have : l.val ≥ JAM.ServiceAccount.requestLenBound := by rw [← hi1v]; scalar_tac
+    simp only [this, ↓reduceIte]
+    step*
+  · rename_i hlt
+    have hlb : ¬ l.val ≥ JAM.ServiceAccount.requestLenBound := by rw [← hi1v]; scalar_tac
+    simp only [hlb, ↓reduceIte]
+    step as ⟨i2, hi2⟩
+    have hi2v : i2.val = 2 ^ 32 - 1 := by
+      rw [hi2, UScalar.cast_val_eq]; simp [core.num.U32.MAX, U32.rMax]
+    have hacc : (implicationsOf x).state.accounts = accountsOf x.state.accounts := rfl
+    split
+    · rename_i hgt
+      have hS : 2 ^ 32 ≤ s.val := by scalar_tac
+      rw [hacc, accounts_get_large _ _ hS]
+      step*
+    · rename_i hle
+      step as ⟨s1, hs1⟩
+      have hs1v : s1.val = s.val := by
+        rw [hs1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+      rw [← hs1v]
+      step with WP.spec_and (accounts_get_spec x s1 hx) (sortedMap_get_mem_u32 x.state.accounts s1 hx.1.1.1)
+        as ⟨osa, hosa, hmem⟩
+      rw [← hosa]
+      cases osa with
+      | none => step*; simp_all
+      | some sa =>
+        simp only [Option.map_some]
+        obtain ⟨esa, hesa, hesav⟩ := hmem sa rfl
+        have hAsa : AcctInv sa := hesav ▸ hx.1.1.2 esa hesa
+        have hcl : jam_account.ServiceAccount.Insts.CoreCloneClone.clone sa = ok sa :=
+          Refines.JamAccumulate.cloneId_account sa
+        step with (show jam_account.ServiceAccount.Insts.CoreCloneClone.clone sa ⦃ r => r = sa ⦄ from by
+          rw [hcl]; simp) as ⟨sa1, hsa1⟩
+        subst hsa1
+        step with Refines.JamAccount.min_balance_spec sa1 as ⟨smin, hsmin⟩
+        step with new_refused_spec x s1 mode f hx as ⟨b, hb⟩
+        rw [← hb]
+        split
+        · rename_i hbt
+          simp only [hbt, ↓reduceIte]
+          step*
+        · rename_i hbf
+          step with sortedMap_empty_spec _ key27 bytes as ⟨sm, hsm, hsmi⟩
+          step with sortedMap_empty_spec _ octets32 bytes as ⟨sm1, hsm1, hsm1i⟩
+          step with self_created_spec x hx as ⟨i3, hi3⟩
+          have hl32 : l.val < 2 ^ 32 - 2 := by
+            have : ¬ l.val ≥ 2 ^ 32 - 2 := hlb; omega
+          step as ⟨i4, hi4⟩
+          have hi4v : i4.val = l.val := by
+            rw [hi4, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+          step as ⟨s2, hs2⟩
+          have hs2v : s2.val = [] := by rw [hs2]; rfl
+          have hsml : sm.val.length = 0 := by
+            have := congrArg (fun m => m.toList.length) hsm
+            simp only [sortedMap_toList _ _ _ hsmi, List.length_map] at this
+            simpa using this
+          step with Refines.JamAccount.request_set_spec hs hH
+            { entries := sm, preimages := sm1, items := 0#u32, octets := 0#u64, gratis := f, code_hash := ch,
+              balance := 0#u64, supervisor := x.id, supervisor_created := i3, supervisor_balance := 0#u64,
+              min_acc_gas := g, min_memo_gas := mg, created := slot, last_acc := 0#u32, parent := x.id }
+            ch i4 s2 ⟨hsmi, hsm1i⟩ (by simp only [hsml]; scalar_tac) (by simp [hs2v]; scalar_tac)
+            as ⟨rs, a, hrs⟩
+          have hfresh : accountOf { entries := sm, preimages := sm1, items := 0#u32, octets := 0#u64, gratis := f, code_hash := ch, balance := 0#u64, supervisor := x.id, supervisor_created := i3, supervisor_balance := 0#u64, min_acc_gas := g, min_memo_gas := mg, created := slot, last_acc := 0#u32, parent := x.id } = ({ codeHash := octets32 ch, balance := 0, supervisor := (implicationsOf x).id, supervisorCreated := (implicationsOf x).self.created, minAccGas := g.val, minMemoGas := mg.val, created := slot.val, gratis := f.val, lastAcc := 0, parent := (implicationsOf x).id } : JAM.ServiceAccount) := by
+            simp only [accountOf, hsm, hsm1, hi3]; rfl
+          rcases hrs with ⟨_, ha, hAa⟩ | ⟨_, _, hbad⟩
+          swap
+          · exfalso
+            rw [hfresh, Spec.Account.requestSet_eq, Spec.Account.requestGet_eq] at hbad
+            simp [Std.ExtTreeMap.get?_eq_getElem?] at hbad
+            omega
+          rw [hfresh, hi4v, hs2v] at ha
+          simp only [slotsOf, List.map_nil] at ha
+          generalize hA0 : JAM.ServiceAccount.requestSet ({ codeHash := octets32 ch, balance := 0, supervisor := (implicationsOf x).id, supervisorCreated := (implicationsOf x).self.created, minAccGas := g.val, minMemoGas := mg.val, created := slot.val, gratis := f.val, lastAcc := 0, parent := (implicationsOf x).id } : JAM.ServiceAccount) (octets32 ch) l.val [] = A0 at ha ⊢
+          have hA0f : A0.balance = 0 ∧ A0.supervisorBalance = 0 ∧ A0.items = 2 ∧ A0.octets = 81 + l.val ∧ A0.gratis = f.val := by
+            rw [← hA0, Spec.Account.requestSet_eq, Spec.Account.requestGet_eq]
+            simp [Std.ExtTreeMap.get?_eq_getElem?, hl32]
+          step with Refines.JamAccount.min_balance_spec a as ⟨tt, htt⟩
+          rw [ha] at htt
+          have httb : tt.val < 2 ^ 64 := by
+            rw [htt, Spec.Account.minBalance_eq, hA0f.2.2.1, hA0f.2.2.2.1]; omega
+          step as ⟨t1, ht1⟩
+          have ht1v : t1.val = A0.minBalance := by
+            rw [ht1, UScalar.cast_val_eq, ← htt]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+          have hab : a.balance.val = 0 ∧ a.supervisor_balance.val = 0 := by
+            have h1 := congrArg JAM.ServiceAccount.balance ha
+            have h2 := congrArg JAM.ServiceAccount.supervisorBalance ha
+            simp only [accountOf] at h1 h2
+            exact ⟨h1.trans hA0f.1, h2.trans hA0f.2.1⟩
+          step with mode_to_bal_spec mode as ⟨b1, hb1⟩
+          step with (show (if b1 = true then ok (t1, a.supervisor_balance) else ok (a.balance, t1) : Result (U64 × U64)) ⦃ p =>
+              p.1.val = (if mode.val = 0 ∨ mode.val = 1 then A0.minBalance else 0) ∧
+              p.2.val = A0.minBalance - (if mode.val = 0 ∨ mode.val = 1 then A0.minBalance else 0) ⦄ from by
+            rw [hb1]
+            by_cases hm : mode.val = 0 ∨ mode.val = 1
+            · simp [hm, ht1v, hab.2]
+            · simp [hm, ht1v, hab.1]) as ⟨i5, i6, hi5, hi6⟩
+          step with mode_from_bal_spec mode as ⟨b2, hb2⟩
+          step with new_pay_spec sa1.balance sa1.supervisor_balance t1 smin b2 as ⟨o1, ho1⟩
+          rw [hb2, ht1v, hsmin] at ho1
+          simp only [decide_eq_true_eq] at ho1
+          have hsa : (accountOf sa1).balance = sa1.balance.val ∧ (accountOf sa1).supervisorBalance = sa1.supervisor_balance.val := ⟨rfl, rfl⟩
+          rw [hsa.1, hsa.2]
+          have hmode : ∀ (P : Prop) [Decidable P], ((if P then (1 : Int) else 0) = 1 ∨ (if P then (1 : Int) else 0) = 0) := by
+            intro P _; split <;> simp
+          clear hmode
+          by_cases hm : mode.val = 0 ∨ mode.val = 2 <;> simp only [hm, ↓reduceIte] at ho1 ⊢
+          all_goals
+            cases o1 with
+            | none =>
+              simp only [Option.map_none] at ho1
+              split at ho1
+              · rename_i hcash
+                rw [if_pos hcash]
+                step*
+              · simp at ho1
+            | some p =>
+              obtain ⟨bal, sbal⟩ := p
+              simp only [Option.map_some] at ho1
+              split at ho1
+              · simp at ho1
+              · rename_i hnc
+                rw [if_neg hnc]
+                simp only [Option.some.injEq, Prod.mk.injEq] at ho1
+                obtain ⟨hbal, hsbal⟩ := ho1
+                dsimp only
+                step with new_reg_pick_spec x i as ⟨rp, hrp⟩
+                step with new_full_spec x i rp hx as ⟨b3, hb3⟩
+                have hfull : ((implicationsOf x).id = (implicationsOf x).state.registrar ∧ i.val < 65536 ∧
+                    (implicationsOf x).state.accounts.contains i.val) ↔ b3 = true := by
+                  rw [hb3, hrp]; simp [and_assoc]
+                split
+                · rename_i hb3t
+                  rw [if_pos (hfull.mpr hb3t)]
+                  step*
+                · rename_i hb3f
+                  rw [if_neg (fun h => hb3f (hfull.mp h))]
+                  step with new_ids_spec x i rp hx (fun h => by rw [hrp] at h; simp at h; exact h.2)
+                    as ⟨nid, next, hids⟩
+                  have hcap1 : x.state.accounts.val.length < Usize.max :=
+                    Nat.lt_of_le_of_lt (sortedMap_u32_length _ hx.1.1.1) h64
+                  step with WP.spec_and
+                    (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines x.state.accounts nid
+                      { a with balance := i5, supervisor_balance := i6 } hx.1.1.1 hcap1)
+                    (sortedMap_insert_spec _ u32Nat _root_.id u32_keyRefines x.state.accounts nid
+                      { a with balance := i5, supervisor_balance := i6 } hx.1.1.1 hcap1)
+                    as ⟨sm2, hsm2, hsm2i, hsm2', _⟩
+                  have hcap2 : sm2.val.length < Usize.max := Nat.lt_of_le_of_lt (sortedMap_u32_length _ hsm2i) h64
+                  step with WP.spec_and
+                    (sortedMap_insert_spec _ u32Nat accountOf u32_keyRefines sm2 s1
+                      { sa1 with balance := bal, supervisor_balance := sbal } hsm2i hcap2)
+                    (sortedMap_insert_spec _ u32Nat _root_.id u32_keyRefines sm2 s1
+                      { sa1 with balance := bal, supervisor_balance := sbal } hsm2i hcap2)
+                    as ⟨sm3, hsm3, hsm3i, hsm3', _⟩
+                  step with sortedSet_insert_spec _ u32Nat u32_keyRefines x.modified s1 hx.2.2 (modified_cap x hx h64)
+                    as ⟨ss, hss, hssi⟩
+                  step as ⟨i7, hi7⟩
+                  have hids' : (nid.val, next.val) =
+                      (if (implicationsOf x).id = (implicationsOf x).state.registrar ∧ i.val < 65536 then
+                        (i.val, (implicationsOf x).nextFree)
+                      else ((implicationsOf x).nextFree,
+                        JAM.checkId (implicationsOf x).state.accounts ((implicationsOf x).state.accounts.size + 1)
+                          (65536 + ((implicationsOf x).nextFree - 65536 + 42) % (2 ^ 32 - 65536 - 2 ^ 8)))) := by
+                    rw [hids, hrp]; by_cases hc : (implicationsOf x).id = (implicationsOf x).state.registrar ∧ i.val < 65536 <;> simp [hc]
+                  have hsub2 := accounts_insert_sub _ _ hx.1.1.1 hsm2i _ _ hsm2'
+                  have hsub3 := accounts_insert_sub _ _ hsm2i hsm3i _ _ hsm3'
+                  refine ⟨?_, ?_, ?_⟩
+                  · rw [hi7, UScalar.cast_val_eq, Nat.mod_eq_of_lt (by have := nid.hBounds; simp_all [UScalarTy.numBits]; omega)]
+                    rw [← hids']
+                  · rw [← hids', Spec.Acc.putAcct_eq]
+                    simp only [← hbal, ← hsbal, Int.toNat_natCast]
+                    have hna : accountOf { a with balance := i5, supervisor_balance := i6 } =
+                        { A0 with balance := (if mode.val = 0 ∨ mode.val = 1 then A0.minBalance else 0),
+                                  supervisorBalance := A0.minBalance - (if mode.val = 0 ∨ mode.val = 1 then A0.minBalance else 0) } := by
+                      have h0 : accountOf { a with balance := i5, supervisor_balance := i6 } =
+                          { accountOf a with balance := i5.val, supervisorBalance := i6.val } := rfl
+                      rw [h0, ha, hi5, hi6]
+                    have hsa' : accountOf { sa1 with balance := bal, supervisor_balance := sbal } =
+                        { accountOf sa1 with balance := bal.val, supervisorBalance := sbal.val } := rfl
+                    simp only [implicationsOf, partialStateOf, accountsOf, hsm3, hsm2, hss, u32Nat, hna, hsa']
+                    try rfl
+                  · refine ⟨⟨⟨hsm3i, ?_⟩, hx.1.2⟩, hx.2.1, hssi⟩
+                    intro e he
+                    rcases hsub3 e he with ⟨e', he', hv⟩ | hv
+                    · rcases hsub2 e' he' with ⟨e'', he'', hv'⟩ | hv'
+                      · rw [← hv, ← hv']; exact hx.1.1.2 e'' he''
+                      · rw [← hv, hv']; exact hAa
+                    · rw [hv]; exact hAsa
+
 end Refines.JamAccumulate
