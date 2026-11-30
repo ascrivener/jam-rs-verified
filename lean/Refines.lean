@@ -58,4 +58,6 @@ import Bridge.JamAccSize
 import Refines.JamAccumulate.Handler
 import Refines.JamAccumulate.HandlerSim
 import Refines.JamBlock
+import Refines.JamAccumulate.StfModel
+import Spec.AccGas
 import Refines.JamSafrole
