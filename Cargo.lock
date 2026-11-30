@@ -106,6 +106,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-bandersnatch"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-bench"
 version = "0.0.0"
 dependencies = [
@@ -153,6 +160,7 @@ dependencies = [
  "jam-accumulate",
  "jam-assurances",
  "jam-authorization",
+ "jam-bandersnatch",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
