@@ -242,6 +242,76 @@ theorem transferAccts_contains (d : Accounts) (src dst mode amount o : Nat) (sa 
         simp [this]
     · exact h1
 
+/-- `transferCode`'s errors are the nonzero codes WHO, HUH, LOW, CASH. -/
+theorem transferCode_err (x : Implications) (src dst mode amount l o e : Nat)
+    (h : transferCode x src dst mode amount l o = .error e) :
+    e = Result.WHO ∨ e = Result.HUH ∨ e = Result.LOW ∨ e = Result.CASH := by
+  rw [transferCode_eq] at h
+  split at h
+  · split at h <;> (try split at h) <;> (try split at h) <;> (try split at h) <;>
+      simp only [Except.error.injEq, reduceCtorEq] at h <;> subst h <;> simp
+  · simp only [Except.error.injEq] at h; subst h; simp
+
+theorem transferCode_err_ne (x : Implications) (src dst mode amount l o e : Nat)
+    (h : transferCode x src dst mode amount l o = .error e) : e ≠ 0 := by
+  rcases transferCode_err x src dst mode amount l o e h with h | h | h | h <;> subst h <;> decide
+
+/-- A transfer that commits found both accounts, the debit covered, and $\mathbf{d}'$ as `transferAccts`. -/
+theorem transferCode_ok (x : Implications) (src dst mode amount l o : Nat) (d' : Accounts)
+    (h : transferCode x src dst mode amount l o = .ok d') :
+    ∃ A D, x.state.accounts.get? src = some A ∧ x.state.accounts.get? dst = some D ∧
+      debitOk A mode amount = true ∧ d' = transferAccts x.state.accounts src dst mode amount o A := by
+  rw [transferCode_eq] at h
+  split at h
+  · rename_i A D hA hD
+    refine ⟨A, D, hA, hD, ?_⟩
+    split at h
+    · simp at h
+    · split at h
+      · simp at h
+      · split at h
+        · simp at h
+        · rename_i hdo
+          split at h
+          · simp at h
+          · simp only [Except.ok.injEq] at h
+            exact ⟨by simpa using hdo, h.symm⟩
+  · simp at h
+
+/-- `transfer` keeps $x_s$ an account and never raises the total. -/
+theorem transfer_keeps (env : AccEnv) (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx)
+    (hs : (c.1.state.accounts.get? c.1.id).isSome) : KeepsX c.1 (transfer env gas ω μ c).ctx.1 := by
+  rw [transfer_eq]
+  dsimp only
+  generalize (if reg ω 12 = 0 then some [] else readMem μ (reg ω 12) env.params.memoSize) = mo
+  cases mo with
+  | none =>
+    unfold charged
+    by_cases hg : gas < 575 <;> simp only [hg, ↓reduceIte, AccHost.panic] <;> exact keepsX_refl _ hs
+  | some memo =>
+    dsimp only
+    cases hT : transferCode c.1 (tgt (reg ω 7) c.1.id) (tgt (reg ω 8) c.1.id) (reg ω 9) (reg ω 10)
+        (reg ω 11) (reg ω 12) with
+    | error e =>
+      dsimp only; unfold charged
+      by_cases hg : gas < 575 <;> simp only [hg, ↓reduceIte, r7] <;> exact keepsX_refl _ hs
+    | ok d' =>
+      dsimp only; unfold charged
+      by_cases hg : gas < 575 + if reg ω 12 = 0 then 0 else reg ω 11
+      · simp only [hg, ↓reduceIte]; exact keepsX_refl _ hs
+      · simp only [hg, ↓reduceIte]
+        obtain ⟨A, D, hA, hD, hdo, rfl⟩ := transferCode_ok _ _ _ _ _ _ _ _ hT
+        simp only [r7, updX]
+        refine ⟨rfl, ?_, ?_⟩
+        · show ((transferAccts _ _ _ _ _ _ A).get? c.1.id).isSome = true
+          rw [Std.ExtTreeMap.get?_eq_getElem?, Std.ExtTreeMap.isSome_getElem?_eq_contains,
+            transferAccts_contains _ _ _ _ _ _ _ hA, ← Std.ExtTreeMap.isSome_getElem?_eq_contains,
+            ← Std.ExtTreeMap.get?_eq_getElem?]
+          exact hs
+        · show total (transferAccts _ _ _ _ _ _ A) ≤ _
+          have := transferAccts_total _ _ _ _ _ (reg ω 12) _ hA hdo (by rw [hD]; rfl)
+          omega
+
 /-! ## query -/
 
 /-- $(\varphi'_7, \varphi'_8)$ of `query` for a request history (or none). -/

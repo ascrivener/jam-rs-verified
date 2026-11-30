@@ -498,4 +498,170 @@ theorem transfer_commit_spec (x : ctx.Implications) (src dst : U32) (mode amount
       simp only [ne_eq, ho, not_false_eq_true, ↓reduceIte, hsa1, hb]
       rfl
 
+/-- The memo read: none for $o = 0$, otherwise the $\mathsf{W}_T$ octets at $o$. -/
+theorem memo_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R)
+    (m : M) (μ : PVM.Memory) (hR : R m μ) (o : U64) (params : jam_work.Params) (h64 : 2 ^ 32 < Usize.max) :
+    (if o = 0#u64 then ok (some (alloc.vec.Vec.new U8))
+     else do
+       let i2 ← lift (UScalar.cast .U64 params.memo_size)
+       host.general.read_mem inst m o i2) ⦃ mo =>
+      mo.map bytes = if o.val = 0 then some [] else JAM.AccHost.readMem μ o.val params.memo_size.val ⦄ := by
+  split
+  · rename_i ho
+    have : o.val = 0 := by rw [ho]; rfl
+    simp [this, bytes, alloc.vec.Vec.new]
+  · rename_i ho
+    have : o.val ≠ 0 := fun h => ho (UScalar.eq_of_val_eq (by simpa using h))
+    simp only [this, ↓reduceIte, lift]
+    have hc : (UScalar.cast .U64 params.memo_size).val = params.memo_size.val := by
+      rw [UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by have := params.memo_size.hBounds; simp [UScalarTy.numBits] at *; omega)
+    have := read_mem_spec inst R hok m μ hR o (UScalar.cast .U64 params.memo_size) h64
+    rw [hc] at this
+    refine WP.spec_bind (Pₘ := fun y => y = UScalar.cast .U64 params.memo_size) (by simp [WP.spec_ok]) ?_
+    rintro _ rfl; exact this
+
+/-- `transfer` (Ω_T) on the context. Under `BalanceBound` the credit never saturates, so the Rust
+    agrees with jam-lean exactly; the result keeps `BalanceBound`. `hxf` is the capacity of the
+    deferred-transfer vector. -/
+theorem host_transfer_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (params : jam_work.Params) (env : JAM.AccEnv)
+    (henv : env.params = Bridge.Work.paramsOf params) (c : ctx.AccCtx) (hc : CtxInv c)
+    (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts)
+    (hxf : c.x.xfers.val.length < Usize.max) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_transfer inst gas regs m params c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.transfer env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ∧
+      Spec.Acc.BalanceBound (ctxOf r.2.2.2).1.state.accounts ⦄ := by
+  unfold host.accumulate.host_transfer
+  rw [Spec.Acc.transfer_eq]
+  have hms : env.params.memoSize = params.memo_size.val := by rw [henv]; rfl
+  rw [hms]
+  step as ⟨mode, hmode⟩
+  step as ⟨amount, hamount⟩
+  step as ⟨l, hl⟩
+  step as ⟨o, ho⟩
+  step as ⟨w7, hw7⟩
+  step with tgt_spec w7 c.x.id as ⟨src, hsrc⟩
+  step as ⟨w8, hw8⟩
+  step with tgt_spec w8 c.x.id as ⟨dst, hdst⟩
+  have hid : (ctxOf c).1.id = c.x.id.val := rfl
+  rw [reg7, reg8, reg9, reg10, reg11, reg12, ← hmode, ← hamount, ← hl, ← ho, ← hw7, ← hw8, hid, ← hsrc, ← hdst]
+  step with memo_spec inst R hok m μ hR o params h64 as ⟨mo, hmo⟩
+  cases mo with
+  | none =>
+    rw [← hmo]
+    step with charge_spec gas (some 575#u64) 575 (by simp [GasIs]) as ⟨cg, hcg⟩
+    rw [charged_of_charge hcg]
+    cases cg with
+    | none => simp [AgreesAcc, hostStatusOf, hR, hc, hbal]
+    | some left => simp [AgreesAcc, hostStatusOf, hR, hc, hbal, Spec.Acc.panic_eq]
+  | some memo =>
+    rw [← hmo]
+    simp only [Option.map_some]
+    step with transfer_check_spec c.x src dst mode amount l o hc.1 hbal as ⟨r, hr⟩
+    cases hT : JAM.AccHost.transferCode (ctxOf c).1 src.val dst.val mode.val amount.val l.val o.val with
+    | error e =>
+      have hT' : JAM.AccHost.transferCode (implicationsOf c.x) src.val dst.val mode.val amount.val l.val
+          o.val = .error e := hT
+      rw [hT', xferCode] at hr
+      have hne : r ≠ host.general.OK := by
+        intro h; rw [h] at hr
+        exact Spec.Acc.transferCode_err_ne _ _ _ _ _ _ _ e hT' (by simp [host.general.OK] at hr; omega)
+      simp only [hne, ↓reduceIte]
+      step with add_gas_spec 575#u64 (some 0#u64) 0 (by simp [GasIs]) as ⟨g1, hg1⟩
+      step with charge_spec gas g1 575 (by simpa using hg1) as ⟨cg, hcg⟩
+      rw [charged_of_charge hcg]
+      cases cg with
+      | none => simp [AgreesAcc, hostStatusOf, hR, hc, hbal]
+      | some left =>
+        simp only [↓reduceIte]
+        step as ⟨regs1, hregs1⟩
+        simp only [WP.spec_ok, AgreesAcc, hostStatusOf, true_and, Spec.Acc.r7_eq]
+        refine ⟨⟨by rw [hregs1, regsOf_set7, hr], hR, by simp⟩, hc, hbal⟩
+    | ok d' =>
+      have hT' : JAM.AccHost.transferCode (implicationsOf c.x) src.val dst.val mode.val amount.val l.val
+          o.val = .ok d' := hT
+      rw [hT', xferCode] at hr
+      have hrok : r = host.general.OK := UScalar.eq_of_val_eq (by rw [hr]; simp [host.general.OK, Spec.Acc.OK_eq])
+      obtain ⟨A, D, hA, hD, hdo, hd'⟩ := Spec.Acc.transferCode_ok _ _ _ _ _ _ _ _ hT'
+      simp only [hrok, ↓reduceIte]
+      have ht : (if o.val = 0 then 0 else l.val) =
+          (if o != 0#u64 then l else 0#u64 : U64).val := by
+        by_cases h0 : o = 0#u64
+        · subst h0; simp
+        · have : o.val ≠ 0 := fun h => h0 (UScalar.eq_of_val_eq (by simpa using h))
+          simp [h0, this]
+      have hite : (if o != 0#u64 then ok l else ok 0#u64 : Result U64) =
+          ok (if o != 0#u64 then l else 0#u64) := by split <;> rfl
+      rw [hite]
+      step with add_gas_spec 575#u64 (some (if o != 0#u64 then l else 0#u64))
+        (if o != 0#u64 then l else 0#u64 : U64).val (by simp [GasIs]) as ⟨g1, hg1⟩
+      step with charge_spec gas g1 (575#u64.val + (if o != 0#u64 then l else 0#u64 : U64).val) hg1 as ⟨cg, hcg⟩
+      rw [← ht] at hcg
+      rw [charged_of_charge hcg]
+      cases cg with
+      | none => simp [AgreesAcc, hostStatusOf, hR, hc, hbal]
+      | some left =>
+        simp only [↓reduceIte]
+        have hsl : src.val < 2 ^ 32 := by
+          by_contra hh
+          rw [show (implicationsOf c.x).state.accounts = accountsOf c.x.state.accounts from rfl,
+            accounts_get_large _ _ (by omega)] at hA
+          simp at hA
+        have hdl : dst.val < 2 ^ 32 := by
+          by_contra hh
+          rw [show (implicationsOf c.x).state.accounts = accountsOf c.x.state.accounts from rfl,
+            accounts_get_large _ _ (by omega)] at hD
+          simp at hD
+        step as ⟨s1, hs1⟩
+        step as ⟨d1, hd1⟩
+        have hs1v : s1.val = src.val := by
+          rw [hs1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+        have hd1v : d1.val = dst.val := by
+          rw [hd1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
+        rw [← hs1v] at hA; rw [← hd1v] at hD
+        step with transfer_commit_spec c.x s1 d1 mode amount l o memo hc.1 hbal h64 hxf A D hA hD hdo
+          as ⟨x', hx'1, hx'2⟩
+        step as ⟨regs1, hregs1⟩
+        simp only [WP.spec_ok, AgreesAcc, hostStatusOf, true_and, Spec.Acc.r7_eq, Spec.Acc.updX_eq]
+        have hctx : ctxOf { c with x := x' } = (implicationsOf x', (ctxOf c).2) := rfl
+        refine ⟨⟨by rw [hregs1, regsOf_set7]; simp [host.general.OK, Spec.Acc.OK_eq], hR, ?_⟩, ⟨hx'2, hc.2⟩, ?_⟩
+        · rw [hctx, hx'1, hd', hs1v, hd1v]
+          simp only [xferNew, xferMod]
+          by_cases h0 : o.val = 0
+          · simp [h0, ctxOf]; rfl
+          · simp [h0, ctxOf, vblob]; rfl
+        · rw [hctx]; simp only []
+          rw [hx'1]; dsimp only
+          unfold Spec.Acc.BalanceBound at hbal ⊢
+          have := Spec.Acc.transferAccts_total _ _ _ _ _ o.val _ hA hdo (by rw [hD]; rfl)
+          simp only [ctxOf] at hbal
+          omega
+
+/-- `transfer` also returns `SelfInv`. -/
+theorem host_transfer_keeps {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
+    (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
+    (hR : R m μ) (params : jam_work.Params) (env : JAM.AccEnv)
+    (henv : env.params = Bridge.Work.paramsOf params) (c : ctx.AccCtx) (hc : CtxInv c) (hself : SelfInv c.x)
+    (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts)
+    (hxf : c.x.xfers.val.length < Usize.max) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_transfer inst gas regs m params c ⦃ r =>
+      AgreesAcc R r (JAM.AccHost.transfer env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ∧
+      SelfInv r.2.2.2.x ∧ Spec.Acc.BalanceBound (ctxOf r.2.2.2).1.state.accounts ⦄ := by
+  apply WP.spec_mono (host_transfer_spec inst R hok gas regs m μ hR params env henv c hc hbal hxf h64)
+  rintro r ⟨hA, hC, _⟩
+  refine ⟨hA, hC, keeps_of_agree c r.2.2.2 _ (Or.inr (congrArg Prod.fst hA.2.2.2.2)) ?_ hbal⟩
+  exact Spec.Acc.transfer_keeps env gas.val (regsOf regs) μ (ctxOf c) hself
+
+/-- `transfer` at the page memory (a witness: `hbal` and `hxf` are about the context only). -/
+theorem host_transfer_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (params : jam_work.Params) (env : JAM.AccEnv)
+    (henv : env.params = Bridge.Work.paramsOf params) (c : ctx.AccCtx) (hc : CtxInv c)
+    (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts)
+    (hxf : c.x.xfers.val.length < Usize.max) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_transfer jam_pvm.memory.Memory.Insts.Jam_pvmMemMem gas regs m params c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.transfer env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ∧
+      Spec.Acc.BalanceBound (ctxOf r.2.2.2).1.state.accounts ⦄ :=
+  host_transfer_spec _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR params env henv c hc hbal hxf h64
+
 end Refines.JamAccumulate
