@@ -2,7 +2,10 @@
 -- [jam_block]: type definitions
 module
 public import Aeneas
+public import Generated.JamAccount.Types
 public import Generated.JamCodec.Types
+public import Generated.JamCollections.Types
+public import Generated.JamShuffle.Types
 public import Generated.JamBlock.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -23,7 +26,7 @@ set_option maxRecDepth 2048
 namespace jam_block
 
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 17:0-34:1
+    Source: 'crates/jam-block/src/lib.rs', lines 19:0-36:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -37,10 +40,16 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 37:0-42:1
+    Source: 'crates/jam-block/src/lib.rs', lines 39:0-44:1
     Visibility: public -/
 structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport
   acc_root : Array Std.U8 32#usize
+
+/-- [jam_block::serialize::Key31]
+    Source: 'crates/jam-block/src/serialize.rs', lines 15:0-15:36
+    Visibility: public -/
+@[reducible]
+def serialize.Key31 := Array Std.U8 31#usize
 
 end jam_block

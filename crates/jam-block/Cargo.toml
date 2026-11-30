@@ -6,4 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+jam-account = { path = "../jam-account" }
 jam-codec = { path = "../jam-codec" }
+jam-collections = { path = "../jam-collections" }
+jam-trie = { path = "../jam-trie" }

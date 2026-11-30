@@ -9,6 +9,8 @@
 //! $\sigma$, the chain of retained headers and the import function follow as the component crates
 //! land.
 
+pub mod serialize;
+
 use jam_codec::{Hash, WorkReport};
 
 /// Which header condition of §5 failed. jam-lean's `BlockError.header` carries a message; each

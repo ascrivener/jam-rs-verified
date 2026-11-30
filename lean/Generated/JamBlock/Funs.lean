@@ -3,6 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamBlock.Types
+public import Generated.JamBlock.FunsExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -25,35 +26,35 @@ noncomputable section
 namespace jam_block
 
 /-- [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}::clone]:
-    Source: 'crates/jam-block/src/lib.rs', lines 16:9-16:14
+    Source: 'crates/jam-block/src/lib.rs', lines 18:9-18:14
     Visibility: public -/
 def HeaderCheck.Insts.CoreCloneClone.clone
   (self : HeaderCheck) : Result HeaderCheck := do
   ok self
 
 /-- Trait implementation: [jam_block::{impl core::clone::Clone for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:9-16:14 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:9-18:14 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCloneClone : core.clone.Clone HeaderCheck := {
   clone := HeaderCheck.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_block::{impl core::marker::Copy for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:16-16:20 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:16-18:20 -/
 @[reducible]
 def HeaderCheck.Insts.CoreMarkerCopy : core.marker.Copy HeaderCheck := {
   cloneInst := HeaderCheck.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [jam_block::{impl core::marker::StructuralPartialEq for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:22-16:31 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31 -/
 @[reducible]
 def HeaderCheck.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq HeaderCheck := {
 }
 
 /-- [jam_block::{impl core::cmp::PartialEq<jam_block::HeaderCheck> for jam_block::HeaderCheck}::eq]:
-    Source: 'crates/jam-block/src/lib.rs', lines 16:22-16:31
+    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31
     Visibility: public -/
 def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck.eq
   (self : HeaderCheck) (other : HeaderCheck) : Result Bool := do
@@ -62,7 +63,7 @@ def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [jam_block::{impl core::cmp::PartialEq<jam_block::HeaderCheck> for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:22-16:31 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:22-18:31 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck : core.cmp.PartialEq
   HeaderCheck HeaderCheck := {
@@ -70,10 +71,525 @@ def HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [jam_block::{impl core::cmp::Eq for jam_block::HeaderCheck}]
-    Source: 'crates/jam-block/src/lib.rs', lines 16:33-16:35 -/
+    Source: 'crates/jam-block/src/lib.rs', lines 18:33-18:35 -/
 @[reducible]
 def HeaderCheck.Insts.CoreCmpEq : core.cmp.Eq HeaderCheck := {
   partialEqInst := HeaderCheck.Insts.CoreCmpPartialEqHeaderCheck
 }
+
+/-- [jam_block::serialize::{impl core::clone::Clone for jam_block::serialize::Key31}::clone]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 14:9-14:14
+    Visibility: public -/
+def serialize.Key31.Insts.CoreCloneClone.clone
+  (self : serialize.Key31) : Result serialize.Key31 := do
+  ok self
+
+/-- Trait implementation: [jam_block::serialize::{impl core::clone::Clone for jam_block::serialize::Key31}]
+    Source: 'crates/jam-block/src/serialize.rs', lines 14:9-14:14 -/
+@[reducible]
+def serialize.Key31.Insts.CoreCloneClone : core.clone.Clone serialize.Key31
+  := {
+  clone := serialize.Key31.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [jam_block::serialize::{impl core::marker::Copy for jam_block::serialize::Key31}]
+    Source: 'crates/jam-block/src/serialize.rs', lines 14:16-14:20 -/
+@[reducible]
+def serialize.Key31.Insts.CoreMarkerCopy : core.marker.Copy serialize.Key31
+  := {
+  cloneInst := serialize.Key31.Insts.CoreCloneClone
+}
+
+/-- [jam_block::serialize::{impl jam_collections::Key for jam_block::serialize::Key31}::key_cmp]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 20:8-31:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.Key31.Insts.Jam_collectionsKey.key_cmp_loop
+  (self : serialize.Key31) (other : serialize.Key31) (i : Std.Usize) :
+  Result Ordering
+  := do
+  if i < 31#usize
+  then
+    let i1 ← Array.index_usize self i
+    let i2 ← Array.index_usize other i
+    if i1 != i2
+    then if i1 < i2
+         then ok Ordering.lt
+         else ok Ordering.gt
+    else
+      let i3 ← i + 1#usize
+      serialize.Key31.Insts.Jam_collectionsKey.key_cmp_loop self other i3
+  else ok Ordering.eq
+partial_fixpoint
+
+/-- [jam_block::serialize::{impl jam_collections::Key for jam_block::serialize::Key31}::key_cmp]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 18:4-31:5
+    Visibility: public -/
+@[reducible]
+def serialize.Key31.Insts.Jam_collectionsKey.key_cmp
+  (self : serialize.Key31) (other : serialize.Key31) : Result Ordering := do
+  serialize.Key31.Insts.Jam_collectionsKey.key_cmp_loop self other 0#usize
+
+/-- Trait implementation: [jam_block::serialize::{impl jam_collections::Key for jam_block::serialize::Key31}]
+    Source: 'crates/jam-block/src/serialize.rs', lines 17:0-32:1 -/
+@[reducible]
+def serialize.Key31.Insts.Jam_collectionsKey : jam_collections.Key
+  serialize.Key31 := {
+  coremarkerCopyInst := serialize.Key31.Insts.CoreMarkerCopy
+  key_cmp := serialize.Key31.Insts.Jam_collectionsKey.key_cmp
+}
+
+/-- [jam_block::serialize::key_of_index]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 35:0-39:1
+    Visibility: public -/
+def serialize.key_of_index (i : Std.U8) : Result serialize.Key31 := do
+  let k := Array.repeat 31#usize 0#u8
+  let k1 ← Array.update k 0#usize i
+  ok k1
+
+/-- [jam_block::serialize::key_of_service]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 43:0-51:1
+    Visibility: public -/
+def serialize.key_of_service
+  (i : Std.U8) (s : Std.U32) : Result serialize.Key31 := do
+  let k := Array.repeat 31#usize 0#u8
+  let k1 ← Array.update k 0#usize i
+  let i1 ← lift (s &&& 255#u32)
+  let i2 ← lift (UScalar.cast .U8 i1)
+  let k2 ← Array.update k1 1#usize i2
+  let i3 ← s >>> 8#i32
+  let i4 ← lift (i3 &&& 255#u32)
+  let i5 ← lift (UScalar.cast .U8 i4)
+  let k3 ← Array.update k2 3#usize i5
+  let i6 ← s >>> 16#i32
+  let i7 ← lift (i6 &&& 255#u32)
+  let i8 ← lift (UScalar.cast .U8 i7)
+  let k4 ← Array.update k3 5#usize i8
+  let i9 ← s >>> 24#i32
+  let i10 ← lift (i9 &&& 255#u32)
+  let i11 ← lift (UScalar.cast .U8 i10)
+  let k5 ← Array.update k4 7#usize i11
+  ok k5
+
+/-- [jam_block::serialize::key_of_service_hash]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 66:4-69:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.key_of_service_hash_loop
+  (a : Array Std.U8 27#usize) (k : Array Std.U8 31#usize) (j : Std.Usize) :
+  Result (Array Std.U8 31#usize)
+  := do
+  if j < 27#usize
+  then
+    let i ← Array.index_usize a j
+    let i1 ← 4#usize + j
+    let a1 ← Array.update k i1 i
+    let j1 ← j + 1#usize
+    serialize.key_of_service_hash_loop a a1 j1
+  else ok k
+partial_fixpoint
+
+/-- [jam_block::serialize::key_of_service_hash]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 55:0-71:1
+    Visibility: public -/
+def serialize.key_of_service_hash
+  (s : Std.U32) (a : jam_account.Key27) : Result serialize.Key31 := do
+  let k := Array.repeat 31#usize 0#u8
+  let i ← lift (s &&& 255#u32)
+  let i1 ← lift (UScalar.cast .U8 i)
+  let k1 ← Array.update k 0#usize i1
+  let i2 ← Array.index_usize a 0#usize
+  let k2 ← Array.update k1 1#usize i2
+  let i3 ← s >>> 8#i32
+  let i4 ← lift (i3 &&& 255#u32)
+  let i5 ← lift (UScalar.cast .U8 i4)
+  let k3 ← Array.update k2 2#usize i5
+  let i6 ← Array.index_usize a 1#usize
+  let k4 ← Array.update k3 3#usize i6
+  let i7 ← s >>> 16#i32
+  let i8 ← lift (i7 &&& 255#u32)
+  let i9 ← lift (UScalar.cast .U8 i8)
+  let k5 ← Array.update k4 4#usize i9
+  let i10 ← Array.index_usize a 2#usize
+  let k6 ← Array.update k5 5#usize i10
+  let i11 ← s >>> 24#i32
+  let i12 ← lift (i11 &&& 255#u32)
+  let i13 ← lift (UScalar.cast .U8 i12)
+  let k7 ← Array.update k6 6#usize i13
+  let i14 ← Array.index_usize a 3#usize
+  let a1 ← Array.update k7 7#usize i14
+  let k8 ← serialize.key_of_service_hash_loop a a1 4#usize
+  ok k8
+
+/-- [jam_block::serialize::key_of_preimage]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 82:4-85:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.key_of_preimage_loop
+  (d : Array Std.U8 32#usize) (a : Array Std.U8 27#usize) (i : Std.Usize) :
+  Result (Array Std.U8 27#usize)
+  := do
+  if i < 27#usize
+  then
+    let i1 ← Array.index_usize d i
+    let a1 ← Array.update a i i1
+    let i2 ← i + 1#usize
+    serialize.key_of_preimage_loop d a1 i2
+  else ok a
+partial_fixpoint
+
+/-- [jam_block::serialize::key_of_preimage]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 75:0-87:1
+    Visibility: public -/
+def serialize.key_of_preimage
+  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H) (s : Std.U32)
+  (h : Array Std.U8 32#usize) :
+  Result serialize.Key31
+  := do
+  let i ← 1#u64 <<< 32#i32
+  let i1 ← i - 2#u64
+  let m ← jam_codec.encode_fixed 4#usize i1 (alloc.vec.Vec.new Std.U8)
+  let m1 ← jam_codec.encode_hash h m
+  let s1 := alloc.vec.Vec.deref m1
+  let d ← jam_shuffleHasherInst.hash256 s1
+  let a := Array.repeat 27#usize 0#u8
+  let a1 ← serialize.key_of_preimage_loop d a 0#usize
+  serialize.key_of_service_hash s a1
+
+/-- [jam_block::serialize::encode_hashes]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 92:4-95:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_hashes_loop
+  (hs : Slice (Array Std.U8 32#usize)) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len hs
+  if i < i1
+  then
+    let a ← Slice.index_usize hs i
+    let out1 ← jam_codec.encode_hash a out
+    let i2 ← i + 1#usize
+    serialize.encode_hashes_loop hs out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_hashes]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 90:0-96:1
+    Visibility: public -/
+@[reducible]
+def serialize.encode_hashes
+  (hs : Slice (Array Std.U8 32#usize)) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  serialize.encode_hashes_loop hs out 0#usize
+
+/-- [jam_block::serialize::encode_var_hashes]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 99:0-102:1
+    Visibility: public -/
+def serialize.encode_var_hashes
+  (hs : Slice (Array Std.U8 32#usize)) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len hs
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  serialize.encode_hashes hs out1
+
+/-- [jam_block::serialize::encode_auth_pools]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 107:4-110:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_auth_pools_loop
+  (a : Slice (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let v ← Slice.index_usize a i
+    let s := alloc.vec.Vec.deref v
+    let out1 ← serialize.encode_var_hashes s out
+    let i2 ← i + 1#usize
+    serialize.encode_auth_pools_loop a out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_auth_pools]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 105:0-111:1
+    Visibility: public -/
+@[reducible]
+def serialize.encode_auth_pools
+  (a : Slice (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  serialize.encode_auth_pools_loop a out 0#usize
+
+/-- [jam_block::serialize::encode_auth_queue]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 116:4-119:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_auth_queue_loop
+  (q : Slice (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len q
+  if i < i1
+  then
+    let v ← Slice.index_usize q i
+    let s := alloc.vec.Vec.deref v
+    let out1 ← serialize.encode_hashes s out
+    let i2 ← i + 1#usize
+    serialize.encode_auth_queue_loop q out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_auth_queue]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 114:0-120:1
+    Visibility: public -/
+@[reducible]
+def serialize.encode_auth_queue
+  (q : Slice (alloc.vec.Vec (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  serialize.encode_auth_queue_loop q out 0#usize
+
+/-- [jam_block::serialize::encode_keys]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 126:4-129:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_keys_loop
+  (k : Slice (Array Std.U8 336#usize)) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len k
+  if i < i1
+  then
+    let a ← Slice.index_usize k i
+    let s ← lift (Array.to_slice a)
+    let out1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+    let i2 ← i + 1#usize
+    serialize.encode_keys_loop k out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_keys]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 123:0-130:1
+    Visibility: public -/
+def serialize.encode_keys
+  (k : Slice (Array Std.U8 336#usize)) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len k
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  serialize.encode_keys_loop k out1 0#usize
+
+/-- [jam_block::serialize::encode_hash_set]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 133:0-135:1
+    Visibility: public -/
+def serialize.encode_hash_set
+  (s : jam_collections.SortedSet (Array Std.U8 32#usize))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s1 ←
+    jam_collections.SortedSet.as_slice jam_collections.ArrayU832.Insts.Jam_collectionsKey s
+  serialize.encode_var_hashes s1 out
+
+/-- [jam_block::serialize::encode_avail]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 140:4-149:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_avail_loop
+  (r : Slice (Option jam_codec.AvailAssignment)) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len r
+  if i < i1
+  then
+    let o ← Slice.index_usize r i
+    let out1 ←
+      match o with
+      | none => alloc.vec.Vec.push out 0#u8
+      | some a =>
+        do
+        let out2 ← alloc.vec.Vec.push out 1#u8
+        jam_codec.AvailAssignment.Insts.Jam_codecEncode.encode a out2
+    let i2 ← i + 1#usize
+    serialize.encode_avail_loop r out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_avail]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 138:0-150:1
+    Visibility: public -/
+@[reducible]
+def serialize.encode_avail
+  (r : Slice (Option jam_codec.AvailAssignment)) (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  serialize.encode_avail_loop r out 0#usize
+
+/-- [jam_block::serialize::encode_privileges]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 163:4-166:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_privileges_loop0
+  (assigners : Slice Std.U32) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len assigners
+  if i < i1
+  then
+    let i2 ← Slice.index_usize assigners i
+    let i3 ← lift (UScalar.cast .U64 i2)
+    let out1 ← jam_codec.encode_fixed 4#usize i3 out
+    let i4 ← i + 1#usize
+    serialize.encode_privileges_loop0 assigners out1 i4
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_privileges]: loop 1:
+    Source: 'crates/jam-block/src/serialize.rs', lines 172:4-176:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_privileges_loop1
+  (out : alloc.vec.Vec Std.U8)
+  (z : Slice (jam_collections.Entry Std.U32 Std.U64)) (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len z
+  if j < i
+  then
+    let e ← Slice.index_usize z j
+    let i1 ← lift (UScalar.cast .U64 e.key)
+    let out1 ← jam_codec.encode_fixed 4#usize i1 out
+    let out2 ← jam_codec.encode_fixed 8#usize e.value out1
+    let j1 ← j + 1#usize
+    serialize.encode_privileges_loop1 out2 z j1
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_privileges]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 153:0-177:1
+    Visibility: public -/
+def serialize.encode_privileges
+  (manager : Std.U32) (assigners : Slice Std.U32) (delegator : Std.U32)
+  (registrar : Std.U32)
+  (always_acc : jam_collections.SortedMap Std.U32 Std.U64)
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U64 manager)
+  let out1 ← jam_codec.encode_fixed 4#usize i out
+  let out2 ← serialize.encode_privileges_loop0 assigners out1 0#usize
+  let i1 ← lift (UScalar.cast .U64 delegator)
+  let out3 ← jam_codec.encode_fixed 4#usize i1 out2
+  let i2 ← lift (UScalar.cast .U64 registrar)
+  let out4 ← jam_codec.encode_fixed 4#usize i2 out3
+  let z ←
+    jam_collections.SortedMap.as_slice jam_collections.U32.Insts.Jam_collectionsKey always_acc
+  let i3 := Slice.len z
+  let i4 ← lift (UScalar.cast .U64 i3)
+  let out5 ← jam_codec.encode_nat i4 out4
+  serialize.encode_privileges_loop1 out5 z 0#usize
+
+/-- [jam_block::serialize::encode_accumulated]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 182:4-185:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_accumulated_loop
+  (x : Slice (jam_collections.SortedSet (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len x
+  if i < i1
+  then
+    let ss ← Slice.index_usize x i
+    let out1 ← serialize.encode_hash_set ss out
+    let i2 ← i + 1#usize
+    serialize.encode_accumulated_loop x out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_accumulated]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 180:0-186:1
+    Visibility: public -/
+@[reducible]
+def serialize.encode_accumulated
+  (x : Slice (jam_collections.SortedSet (Array Std.U8 32#usize)))
+  (out : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  serialize.encode_accumulated_loop x out 0#usize
+
+/-- [jam_block::serialize::encode_last_acc_out]: loop 0:
+    Source: 'crates/jam-block/src/serialize.rs', lines 192:4-196:5
+    Visibility: public -/
+@[rust_loop]
+def serialize.encode_last_acc_out_loop
+  (t : Slice (Std.U32 × (Array Std.U8 32#usize))) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len t
+  if i < i1
+  then
+    let (i2, a) ← Slice.index_usize t i
+    let i3 ← lift (UScalar.cast .U64 i2)
+    let out1 ← jam_codec.encode_fixed 4#usize i3 out
+    let out2 ← jam_codec.encode_hash a out1
+    let i4 ← i + 1#usize
+    serialize.encode_last_acc_out_loop t out2 i4
+  else ok out
+partial_fixpoint
+
+/-- [jam_block::serialize::encode_last_acc_out]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 189:0-197:1
+    Visibility: public -/
+def serialize.encode_last_acc_out
+  (t : Slice (Std.U32 × (Array Std.U8 32#usize))) (out : alloc.vec.Vec Std.U8)
+  :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len t
+  let i1 ← lift (UScalar.cast .U64 i)
+  let out1 ← jam_codec.encode_nat i1 out
+  serialize.encode_last_acc_out_loop t out1 0#usize
+
+/-- [jam_block::serialize::account_info]:
+    Source: 'crates/jam-block/src/serialize.rs', lines 200:0-217:1
+    Visibility: public -/
+def serialize.account_info
+  (a : jam_account.ServiceAccount) : Result (alloc.vec.Vec Std.U8) := do
+  let out ← jam_codec.encode_nat 0#u64 (alloc.vec.Vec.new Std.U8)
+  let out1 ← jam_codec.encode_hash a.code_hash out
+  let i ← lift (UScalar.cast .U64 a.supervisor)
+  let out2 ← jam_codec.encode_fixed 4#usize i out1
+  let i1 ← lift (UScalar.cast .U64 a.supervisor_created)
+  let out3 ← jam_codec.encode_fixed 4#usize i1 out2
+  let out4 ← jam_codec.encode_fixed 8#usize a.balance out3
+  let out5 ← jam_codec.encode_fixed 8#usize a.supervisor_balance out4
+  let out6 ← jam_codec.encode_fixed 8#usize a.min_acc_gas out5
+  let out7 ← jam_codec.encode_fixed 8#usize a.min_memo_gas out6
+  let out8 ← jam_codec.encode_fixed 8#usize a.octets out7
+  let out9 ← jam_codec.encode_fixed 8#usize a.gratis out8
+  let i2 ← lift (UScalar.cast .U64 a.items)
+  let out10 ← jam_codec.encode_fixed 4#usize i2 out9
+  let i3 ← lift (UScalar.cast .U64 a.created)
+  let out11 ← jam_codec.encode_fixed 4#usize i3 out10
+  let i4 ← lift (UScalar.cast .U64 a.last_acc)
+  let out12 ← jam_codec.encode_fixed 4#usize i4 out11
+  let i5 ← lift (UScalar.cast .U64 a.parent)
+  jam_codec.encode_fixed 4#usize i5 out12
 
 end jam_block
