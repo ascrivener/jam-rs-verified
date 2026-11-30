@@ -4,8 +4,9 @@ import Spec.StateInv.Disputes
 import Spec.StateInv.History
 import Spec.StateInv.Privileged
 import Spec.AccumulateTop
+import Spec.BlockStats
 
-/-! # The chain invariant `StateInv` (S5 `stats` pending) and its checker
+/-! # The chain invariant `StateInv` and its checker
 
 `StateInv params σ` collects the semantic bounds on jam-lean's `State` that block import keeps
 (docs/chain-invariant-handoff.md). `checkStateInv` decides it (`checkStateInv_iff`), using only core
@@ -19,8 +20,7 @@ example, a ψ set larger than 16τ (possible only if it was not reached block by
 state, e.g. a hand-made genesis with τ = 0 and a non-empty ψ) fails `StateInv` and
 `checkStateInv` returns `false` on it.
 
-**Not yet a field** (added when its predicate reaches main): S5 `StatsBound`
-(block-import-stages). Until then `StateInv` is incomplete. -/
+S4 `ready` and S5 `stats` are fields (#159's `ReadyBound`, #173's `StatsBound`). -/
 
 namespace Spec.StateInv
 
@@ -48,8 +48,7 @@ theorem readyBound_accView_iff (params : Params) (σ : JAM.State) (A : AccState)
     Spec.AccTop.ReadyBound params A ↔ Spec.AccTop.ReadyBound params (accView σ) := by
   unfold Spec.AccTop.ReadyBound; rw [h]; rfl
 
-/-- **The chain invariant** on jam-lean's state (semantic bounds), **incomplete**: S5 `StatsBound`
-    is not a field yet (see the module docstring). -/
+/-- **The chain invariant** on jam-lean's state (semantic bounds). -/
 structure StateInv (params : Params) (σ : JAM.State) : Prop where
   /-- S1: |ρ| = C and every pending report has ≤ I digests and ≤ J dependencies. -/
   rho : RhoBound params σ.avail
@@ -60,6 +59,9 @@ structure StateInv (params : Params) (σ : JAM.State) : Prop where
   /-- S4: ω has `E` slots, each with at most `C` entries whose reports have at most `I` digests
       (#159's `ReadyBound`). -/
   ready : Spec.AccTop.ReadyBound params (accView σ)
+  /-- S5: π_V's counters are at most `τ % E + 1` blocks' worth, π_L's at most `E + 1` (#173's
+      `StatsBound`). -/
+  stats : Spec.BlockStats.StatsBound params σ
   /-- S4a. -/
   readyDeps : ReadyDeps params σ.ready
   /-- S4b. -/
@@ -94,6 +96,14 @@ def checkReady (params : Params) (ω : List (List ReadyEntry)) : Bool :=
     ω.all fun q => decide (q.length ≤ params.coreCount) &&
       q.all fun e => decide (e.1.digests.length ≤ params.maxPackageItems)
 
+def checkRec (mt n : Nat) (r : ValidatorRecord) : Bool :=
+  decide (r.blocks ≤ n) && decide (r.tickets ≤ n * mt) && decide (r.preimages ≤ n * 256) &&
+    decide (r.preimagesSize ≤ n * 2 ^ 25) && decide (r.guarantees ≤ n) && decide (r.assurances ≤ n)
+
+def checkStats (params : Params) (σ : JAM.State) : Bool :=
+  σ.valStats.all (checkRec params.maxBlockTickets (σ.tau % params.epochLen + 1)) &&
+    σ.valStatsLast.all (checkRec params.maxBlockTickets (params.epochLen + 1))
+
 def checkReadyDeps (params : Params) (ω : List (List ReadyEntry)) : Bool :=
   ω.all fun q => q.all fun e => decide (e.2.size ≤ params.maxReportDeps)
 
@@ -111,7 +121,7 @@ def checkAccounts (d : Accounts) : Bool :=
 def checkStateInv (params : Params) (σ : JAM.State) : Bool :=
   checkRho params σ.avail && checkPsi σ.disputes σ.tau &&
     decide (σ.recent.belt.length ≤ σ.tau + 1) && checkReady params σ.ready &&
-    checkReadyDeps params σ.ready &&
+    checkStats params σ && checkReadyDeps params σ.ready &&
     checkAccumulated params σ.accumulated && checkAccounts σ.accounts &&
     decide (σ.alwaysAcc.size ≤ aaMax)
 
@@ -141,6 +151,19 @@ theorem checkReady_iff (params : Params) (σ : JAM.State) :
     checkReady params σ.ready = true ↔ Spec.AccTop.ReadyBound params (accView σ) := by
   unfold checkReady Spec.AccTop.ReadyBound accView
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+
+theorem checkRec_iff (mt n : Nat) (r : ValidatorRecord) :
+    checkRec mt n r = true ↔ Spec.BlockStats.RecBound mt n r := by
+  unfold checkRec
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · rintro ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩; exact ⟨h1, h2, h3, h4, h5, h6⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6⟩; exact ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩
+
+theorem checkStats_iff (params : Params) (σ : JAM.State) :
+    checkStats params σ = true ↔ Spec.BlockStats.StatsBound params σ := by
+  unfold checkStats Spec.BlockStats.StatsBound
+  simp only [Bool.and_eq_true, List.all_eq_true, checkRec_iff]
 
 theorem checkReadyDeps_iff (params : Params) (ω : List (List ReadyEntry)) :
     checkReadyDeps params ω = true ↔ ReadyDeps params ω := by
@@ -172,13 +195,13 @@ theorem checkAccounts_iff (d : Accounts) : checkAccounts d = true ↔
 theorem checkStateInv_iff (params : Params) (σ : JAM.State) :
     checkStateInv params σ = true ↔ StateInv params σ := by
   unfold checkStateInv
-  simp only [Bool.and_eq_true, decide_eq_true_eq, checkRho_iff, checkPsi_iff, checkReady_iff, checkReadyDeps_iff,
+  simp only [Bool.and_eq_true, decide_eq_true_eq, checkRho_iff, checkPsi_iff, checkReady_iff, checkStats_iff, checkReadyDeps_iff,
     checkAccumulated_iff, checkAccounts_iff]
   constructor
-  · rintro ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
-    exact ⟨h1, h2, h3, h0, h4, h5, h6, h7, h8, h9⟩
-  · rintro ⟨h1, h2, h3, h0, h4, h5, h6, h7, h8, h9⟩
-    exact ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
+  · rintro ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
+    exact ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9⟩
+  · rintro ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9⟩
+    exact ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
 
 theorem stateInv_of_check {params : Params} {σ : State} (h : checkStateInv params σ = true) :
     StateInv params σ := (checkStateInv_iff params σ).1 h
@@ -209,6 +232,8 @@ theorem stateInv_minimal (params : Params) : StateInv params (minimalState param
   belt := by unfold BeltBound; simp [minimalState]
   ready := ⟨List.length_replicate .., fun q hq => by
     simp only [accView, minimalState] at hq; rw [List.eq_of_mem_replicate hq]; simp⟩
+  stats := Spec.BlockStats.statsBound_of_zero _ _ (fun r hr => by simp [minimalState] at hr)
+    (fun r hr => by simp [minimalState] at hr)
   readyDeps := fun q hq e he => by
     simp only [minimalState] at hq; rw [List.eq_of_mem_replicate hq] at he; cases he
   accumulated := ⟨List.length_replicate .., fun x hx => by
