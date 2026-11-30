@@ -32,12 +32,17 @@ def XFrame (X X' : Implications) (b : Nat) : Prop :=
   X'.xfers = X.xfers ∧ X'.provisions = X.provisions ∧
     ∀ k a', X'.state.accounts.get? k = some a' → a'.entries.size ≤ entW X.state.accounts k + b
 
+/-- What a list of deferred transfers has cost at least: $\sum_{t} (\mathsf{M}_T + t_g)$, since
+    `transfer` charges $\mathsf{M}_T + l$ exactly when it appends a transfer with gas $l$. -/
+def xferW (l : List DeferredTransfer) : Nat := (l.map fun t => Constants.CgasT + t.gas).sum
+
 /-- A host output against the context and gas it started from. -/
 def Frame (c : AccCtx) (gas : Nat) (o : HostOut AccCtx) : Prop :=
   575 * o.ctx.1.xfers.length + 3980 * o.ctx.1.provisions.size + o.gas ≤
       575 * c.1.xfers.length + 3980 * c.1.provisions.size + gas ∧
-    ∀ k a', o.ctx.1.state.accounts.get? k = some a' →
-      a'.entries.size + o.gas / 2193 ≤ entW c.1.state.accounts k + gas / 2193
+    (∀ k a', o.ctx.1.state.accounts.get? k = some a' →
+      a'.entries.size + o.gas / 2193 ≤ entW c.1.state.accounts k + gas / 2193) ∧
+    xferW o.ctx.1.xfers + o.gas ≤ xferW c.1.xfers + gas
 
 theorem entW_of {d : Accounts} {k : Nat} {a : ServiceAccount} (h : d.get? k = some a) :
     entW d k = a.entries.size := by
@@ -50,7 +55,7 @@ theorem xframe_refl (X : Implications) (b : Nat) : XFrame X X b := by
 theorem frame_of {c : AccCtx} {gas : Nat} {o : HostOut AccCtx} {b : Nat} (hX : XFrame c.1 o.ctx.1 b)
     (hg : o.gas + 2193 * b ≤ gas) : Frame c gas o := by
   obtain ⟨h1, h2, h3⟩ := hX
-  refine ⟨by rw [h1, h2]; omega, fun k a' h => ?_⟩
+  refine ⟨by rw [h1, h2]; omega, fun k a' h => ?_, by rw [h1]; omega⟩
   have h4 := h3 k a' h
   have h5 : o.gas / 2193 + b ≤ gas / 2193 := by omega
   omega
@@ -408,10 +413,16 @@ theorem transfer_frame (env : AccEnv) (gas : Nat) (ω : Regs) (μ : Memory) (c :
       obtain ⟨A, D, hA, hD, hdo, rfl⟩ := transferCode_ok _ _ _ _ _ _ _ _ hT
       apply frame_charged; intro hg
       simp only [r7, updX]
-      refine ⟨?_, fun k a' h => ?_⟩
+      refine ⟨?_, fun k a' h => ?_, ?_⟩
       · by_cases ho : reg ω 12 = 0
         · simp only [ho, ↓reduceIte, List.append_nil]; omega
         · simp only [ho, ↓reduceIte, List.length_append, List.length_cons, List.length_nil]; omega
+      rotate_left
+      · by_cases ho : reg ω 12 = 0
+        · simp only [ho, ↓reduceIte, List.append_nil]; omega
+        · simp only [ho, ↓reduceIte] at hg
+          simp only [ho, ↓reduceIte, xferW, List.map_append, List.sum_append, List.map_cons, List.map_nil,
+            List.sum_cons, List.sum_nil, show Constants.CgasT = 575 from rfl]; omega
       · have h1 := transferAccts_entW _ _ (tgt (reg ω 8) c.1.id) (reg ω 9) (reg ω 10) (reg ω 12) _ hA k
         rw [entW_of h] at h1
         have := Nat.div_le_div_right (c := 2193)
@@ -440,11 +451,12 @@ theorem provide_frame (gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx) : Frame
     · frame_leaf
     · rename_i i _
       obtain ⟨h1, h2, h3⟩ := provideStep_parts c.1 (tgt (reg ω 7) c.1.id) i (reg ω 9)
-      refine ⟨?_, fun k a' h => ?_⟩
+      refine ⟨?_, fun k a' h => ?_, ?_⟩
       · dsimp only; rw [h1]; omega
       · dsimp only at h; rw [h2] at h; rw [entW_of h]
         have := Nat.div_le_div_right (c := 2193) (Nat.sub_le gas (3980 + memGas 2264 (reg ω 9)))
         dsimp only; omega
+      · dsimp only; rw [h1]; omega
 
 /-- **Per call**: $575 |x_\mathbf{t}| + 3980 |x_\mathbf{p}| + \varrho$ and each account's entries plus
     $\varrho / 2193$ never grow. -/
@@ -487,6 +499,11 @@ theorem dispatch_entries (env : AccEnv) (n gas : Nat) (ω : Regs) (μ : Memory) 
     (a' : ServiceAccount) (h : (dispatch env n gas ω μ c).ctx.1.state.accounts.get? k = some a') :
     a'.entries.size + (dispatch env n gas ω μ c).gas / 2193 ≤
       (match c.1.state.accounts.get? k with | some a => a.entries.size | none => 0) + gas / 2193 :=
-  (dispatch_frame env n gas ω μ c).2 k a' h
+  (dispatch_frame env n gas ω μ c).2.1 k a' h
+
+/-- **Per call**: $\sum_{t \in x_\mathbf{t}} (\mathsf{M}_T + t_g) + \varrho$ never grows. -/
+theorem dispatch_xferW (env : AccEnv) (n gas : Nat) (ω : Regs) (μ : Memory) (c : AccCtx) :
+    xferW (dispatch env n gas ω μ c).ctx.1.xfers + (dispatch env n gas ω μ c).gas ≤ xferW c.1.xfers + gas :=
+  (dispatch_frame env n gas ω μ c).2.2
 
 end Spec.Acc

@@ -1,5 +1,6 @@
 import Spec.AccumulateTop
 import Spec.JamAccumulate.AccPar
+import Spec.JamAccumulate.PsiAGas
 
 /-! # Gas accounting of $\Delta_+$: transfers and gas use are bounded by the block's gas
 
@@ -223,6 +224,12 @@ variable (params : Params) (entropy : List UInt8) (slot : Nat)
 def PsiAGasOK : Prop :=
   ∀ e s g inputs, (psiA params entropy e slot s g inputs).gasUsed ≤ g ∧
     xferCost (psiA params entropy e slot s g inputs).xfers ≤ (psiA params entropy e slot s g inputs).gasUsed
+
+/-- **`PsiAGasOK` holds** for every parameter set, entropy and slot: Ψ_A uses at most its gas
+    (`Spec.Acc.psiA_gasUsed_le`) and its deferred transfers cost at most the gas it used
+    (`Spec.Acc.psiA_xferW_le`; `xferW` is `xferCost`). -/
+theorem psiAGasOK_holds : PsiAGasOK params entropy slot := fun e s g inputs =>
+  ⟨Spec.Acc.psiA_gasUsed_le params entropy e slot s g inputs, Spec.Acc.psiA_xferW_le params entropy e slot s g inputs⟩
 
 /-- The gas $\Delta_1$ hands service `s`. -/
 def gOf (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) (s : Nat) : Nat :=
