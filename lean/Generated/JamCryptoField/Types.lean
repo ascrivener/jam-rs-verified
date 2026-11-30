@@ -51,10 +51,4 @@ structure mont.TsParams (N : Std.Usize) where
   half : Array Std.U64 N
   z : Array Std.U64 N
 
-/-- Trait declaration: [jam_crypto_field::Sha512]
-    Source: 'crates/jam-crypto-field/src/lib.rs', lines 21:0-24:1
-    Visibility: public -/
-structure Sha512 (Self : Type _) where
-  sha512 : Slice Std.U8 → Result (Array Std.U8 64#usize)
-
 end jam_crypto_field
