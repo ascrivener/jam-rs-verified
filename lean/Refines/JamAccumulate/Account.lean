@@ -613,4 +613,56 @@ theorem host_eject_spec (gas : U64) (regs : Std.Array U64 13#usize) (μ : PVM.Me
         simp only [ctxOf] at hbal ⊢
         rw [htot]; exact hbal
 
+theorem id_taken_spec (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (i : U64)
+    (hd : MapInv u32Nat d) :
+    host.accumulate.id_taken d i ⦃ b => b = (accountsOf d).contains i.val ⦄ := by
+  unfold host.accumulate.id_taken
+  step as ⟨i1, hi1⟩
+  have hi1v : i1.val = 2 ^ 32 - 1 := by
+    rw [hi1, UScalar.cast_val_eq]; simp [core.num.U32.MAX, U32.rMax]
+  split
+  · rename_i hgt
+    have hI : 2 ^ 32 ≤ i.val := by scalar_tac
+    have := accounts_get_large d i.val hI
+    rw [Std.ExtTreeMap.get?_eq_getElem?] at this
+    simp [Std.ExtTreeMap.contains_eq_isSome_getElem?, this]
+  · rename_i hle
+    step as ⟨i2, hi2⟩
+    have hi2v : i2.val = i.val := by
+      rw [hi2, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+    step with sortedMap_contains_spec _ u32Nat accountOf u32_keyRefines d i2 hd as ⟨b, hb⟩
+    rw [hb]; simp [accountsOf, u32Nat, hi2v]
+
+theorem check_id_loop_spec (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (i k : U64)
+    (hd : MapInv u32Nat d) (hi : i.val < 2 ^ 32) :
+    host.accumulate.check_id_loop d i k ⦃ r => r.val = JAM.checkId (accountsOf d) k.val i.val ∧ r.val < 2 ^ 32 ⦄ := by
+  unfold host.accumulate.check_id_loop
+  split
+  · rename_i hk
+    obtain ⟨k', hk'⟩ : ∃ k', k.val = k' + 1 := ⟨k.val - 1, by scalar_tac⟩
+    rw [hk', Spec.Acc.checkId_succ]
+    step with id_taken_spec d i hd as ⟨b, hb⟩
+    rw [← hb]
+    by_cases hbt : b = true
+    · simp only [hbt, ↓reduceIte, lift, host.accumulate.MIN_PUBLIC]
+      have hs : (core.num.U64.saturating_sub i 65536#u64).val = i.val - 65536 := by
+        simp only [core.num.U64.saturating_sub, UScalar.saturating_sub]
+        show (BitVec.ofNat 64 (max 0 (i.val - 65536))).toNat = _
+        simp only [BitVec.toNat_ofNat, Nat.zero_max]
+        exact Nat.mod_eq_of_lt (by scalar_tac)
+      clear hk hbt hb
+      step*
+      case hmax => rw [hs]; simp [U64.max, U64.numBits]; omega
+    · have hbf' : b = false := by simpa using hbt
+      subst hbf'
+      unfold host.accumulate.check_id_loop
+      simp only [show ¬ (0#u64 > 0#u64) from by simp, ↓reduceIte, WP.spec_ok, Bool.false_eq_true]
+      exact ⟨trivial, hi⟩
+  · rename_i hk
+    have : k.val = 0 := by scalar_tac
+    simp only [this, Spec.Acc.checkId_zero, WP.spec_ok, true_and]
+    omega
+termination_by k.val
+decreasing_by scalar_tac
+
 end Refines.JamAccumulate
