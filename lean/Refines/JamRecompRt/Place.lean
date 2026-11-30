@@ -62,7 +62,11 @@ theorem bases_ok_spec (cl dl : U64) (b : place.Bases) :
   have e4 : cl ≤ core.num.U64.wrapping_sub b.exit b.code ↔
       cl.val ≤ (b.exit.val + (2 ^ 64 - b.code.val)) % 2 ^ 64 := by
     rw [UScalar.le_equiv, core.num.U64.wrapping_sub_val_eq]; simp [UScalar.size, UScalarTy.numBits, U64.size, U64.numBits]
-  simp only [e1, e2, e3, e4, and_assoc]
+  have e5 : i5 = 0#u64 ↔ b.code.val % 4 = 0 := by
+    rw [← i5_post]; constructor
+    · intro h; rw [h]; rfl
+    · intro h; exact UScalar.eq_of_val_eq (by rw [h]; rfl)
+  simp only [e1, e2, e3, e4, e5, and_assoc, Nat.reduceMul]
 
 end Refines.JamRecompRt
 
@@ -193,7 +197,11 @@ theorem code_ok_spec (cl code exit : U64) :
   have e4 : cl ≤ core.num.U64.wrapping_sub exit code ↔
       cl.val ≤ (exit.val + (2 ^ 64 - code.val)) % 2 ^ 64 := by
     rw [UScalar.le_equiv, core.num.U64.wrapping_sub_val_eq]; simp [UScalar.size, UScalarTy.numBits, U64.size, U64.numBits]
-  simp only [ge_iff_le, e4]
+  have e5 : i2 = 0#u64 ↔ code.val % 4 = 0 := by
+    rw [← i2_post]; constructor
+    · intro h; rw [h]; rfl
+    · intro h; exact UScalar.eq_of_val_eq (by rw [h]; rfl)
+  simp only [ge_iff_le, e4, e5, and_assoc]
 
 theorem codeProp_iff (m : ModuleL) (code exit : U64) :
     (code.val + m.code.length ≤ 2 ^ 64 ∧
@@ -252,7 +260,7 @@ theorem place_ok_example (m : ModuleL) (hc : m.code.length < 2 ^ 30)
   have e4 : (1116691496960#u64).val = 1116691496960 := rfl
   have e5 : (1133871366144#u64).val = 1133871366144 := rfl
   have e6 : (549755813888#u64).val = 549755813888 := rfl
-  simp only [BasesProp, bases₀, e1, e2, e3, e4, e5, e6]
+  simp only [BasesProp, bases₀, e1, e2, e3, e4, e5, e6, and_true]
   omega
 
 end Refines.JamRecompRt
