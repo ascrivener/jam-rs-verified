@@ -1,9 +1,10 @@
-# Handoff: the safrole / disputes / history / serialize child (2026-11-30, updated 17:20 UTC)
+# Handoff: the safrole / disputes / history / serialize child (2026-11-30, updated 17:50 UTC)
 
 Session `session_01FAPLsdpHi9zLB6aFuJQTt2`, a child of the parent session `session_01FAPLsdKXq86WuSpB5fCYVg`.
 
 ## Merge rules (the parent, Adam; as of 16:21 UTC)
-- **Lanes.** The codec lane is serial: #117 → #129 → #123 (#123 also after #159, which touches jam-accumulate) → then crypto's #145. #132 (history) is in the parallel lane and merges as soon as it is green on a head with current main.
+- **HOLD #129 until #159 (block-import) merges** (parent, 17:31): #159 depends on jam-codec. Keep #129 green; merge it right after #159, re-merging main first.
+- **Lanes.** The codec lane is serial: #117 (merged 7ec9f50) → #129 → #123 (#123 also after #159, which touches jam-accumulate) → then crypto's #145. #132 (history) is in the parallel lane and merges as soon as it is green on a head with current main.
 - Before each merge: merge current main in, re-run `scripts/extract.sh`, get CI green on that head, read notifications, then merge. Check main's CI afterwards; if main goes red, HOLD and tell the parent.
 - Resolve `Cargo.toml` as a sorted union.
 - Lesson: a PR that edits a crate's `.rs` must regenerate `lean/Generated` against current main just before merging. The source-line comments are absolute line numbers.
@@ -12,11 +13,10 @@ Session `session_01FAPLsdpHi9zLB6aFuJQTt2`, a child of the parent session `sessi
 ## My open PRs (heads as of this note)
 | PR | Branch | Head | State |
 |---|---|---|---|
-| #117 disputes | claude/stf-disputes | 7c28ab6 | main f43200e merged in (after #144); CI running; merge when green |
-| #132 history (+E_M, Keccak corollary) | claude/stf-history | 80ced1b | main f43200e merged in; CI running; merge when green (parallel lane) |
-| #129 safrole (+BsVrf/BsRing +300 guard, hlen, #136 types reconciled) | claude/stf-safrole | 6b1e908 | refresh after #117 merges (codec lane); README/Refines.lean may need hand-resolution |
+| #132 history (+E_M, Keccak corollary) | claude/stf-history | b39d773 | main 7ec9f50 merged in; CI running; merge when green (parallel lane) |
+| #129 safrole (+BsVrf/BsRing +300 guard, hlen, #136 types reconciled) | claude/stf-safrole | 0e377a4 | main 7ec9f50 merged in (codec conflicts with #117 resolved by keeping both sides); CI running; HOLD until #159 |
 | #123 preimages | claude/stf-preimages-acc | 5b4a4c7 | after the Blake2b sweep switches jam-account: change the bound to `jam_hash::Blake2b256` and add `preimages_blake2b`. jam_codec::Preimage and Bridge.preimage are now on main (from #121), so drop #123's copies |
-Merged today: #146 (recompiler audit fixes, cb2373e) and #121 (service stats, caaaaf6). #166 was closed as a duplicate of #165; main was fixed by #167 instead.
+Merged today: #117 (disputes, 7ec9f50), #146 (recompiler audit fixes, cb2373e) and #121 (service stats, caaaaf6). #166 was closed as a duplicate of #165; main was fixed by #167 instead.
 
 **To refresh a branch:** `scratchpad/refresh.sh <branch…>` (scratchpad = /tmp/claude-0/-home-user-jam-rs-verified/648521e0-f867-5ca0-b0c0-c4509ac8b128/scratchpad). It merges origin/main and auto-resolves `Cargo.toml` (sorted union), `jam-difftest/src/main.rs`, `lean/DiffTest.lean`, top-level `lean/*.lean` import lists and README rows (`resolve.py`). It then re-extracts, builds, runs AxiomCheck, commits and pushes. A scratchpad can be lost; the logic is simple to rewrite.
 
