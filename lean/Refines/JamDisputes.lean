@@ -6,7 +6,9 @@ import Refines.JamDisputes.Main
 * `Basic`: the signed messages, one verdict's checks `check_verdict_spec`, the verdict list
   `verdicts_spec`.
 * `Main`: the posterior `posterior_spec`, the culprits' and faults' checks, $\rho^\ddagger$
-  `clear_non_positive_spec`, $\mathbf{H}_O$ `offenders_mark_spec`, and **`disputes_transition_spec`**
+  `clear_non_positive_spec` (and `clear_non_positive_spec_rho`: it keeps `RhoInv`), $\mathbf{H}_O$
+  `offenders_mark_spec`, and **`disputes_transition_spec`** (with `disputes_transition_spec_rho`,
+  which adds that ρ‡ keeps `RhoInv`)
   (= `JAM.disputesTransition params c`, under `hepoch`, `EdVerifyRefines`, `HashRefines`,
   `StateInv`, `StateCap` and `RhoInv`), with `disputes_transition_model` (the parameter hypotheses
   discharged by jam-lean's hashes and our proved Ed25519 for `JAM.crypto srs`) and `emptyState_inv`,
