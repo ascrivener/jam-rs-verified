@@ -45,4 +45,12 @@ theorem accOutOf_injective (o₁ o₂ : outer.AccOut) (h₁ : AccOutInv o₁) (h
   have e6 := sortedSet_injective provOf provOf_injective _ _ h₁.2.2 h₂.2.2 hp
   rw [e1, e2, e3, e4, e6, UScalar.eq_of_val_eq hu]
 
+/-- A gas use $(s, u)$ of $\mathbf{u}$, field by field. -/
+def gasUseOf (p : Std.U32 × Std.U64) : Nat × Nat := (p.1.val, p.2.val)
+
+theorem gasUseOf_injective : Function.Injective gasUseOf := by
+  rintro ⟨a, b⟩ ⟨c, d⟩ h
+  simp only [gasUseOf, Prod.mk.injEq] at h
+  rw [UScalar.eq_of_val_eq h.1, UScalar.eq_of_val_eq h.2]
+
 end Bridge.Acc

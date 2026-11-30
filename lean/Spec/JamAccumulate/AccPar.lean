@@ -35,21 +35,35 @@ def accOf (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport) (
   let E := effectiveSupervisor e.accounts
   discardIfBoth e s (E s) (oOf params entropy slot e t r f s) (oOf params entropy slot e t r f (E s))
 
-/-- Δ*'s merged state from the new accounts `n` (the part after $\mathbf{n}$). -/
-def parState (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat)
-    (n : Accounts) : PartialState :=
-  let ss := ssOf t r f
+/-- $\mathbf{m}$: $M(s)$ for every existing account $s$ that it keeps. -/
+def mOf (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) :
+    Accounts :=
   let d := e.accounts
   let E := effectiveSupervisor d
   let acc := accOf params entropy slot e t r f
   let M (s : Nat) : Option ServiceAccount :=
     if (acc s).modified.contains s then (acc s).state.accounts.get? s
     else (acc (E s)).state.accounts.get? s
-  let m : Accounts := d.keys.foldl (fun mm s => match M s with
+  d.keys.foldl (fun mm s => match M s with
     | some a => mm.insert s a
     | none => mm) ∅
-  let merged := n.foldl (fun mm k a => mm.insert k a) m
-  let accounts := integrateProvisions slot merged (ss.foldl (fun p s => p.union (acc s).provisions) ∅)
+
+/-- $\mathbf{m}$ with the new accounts $\mathbf{n}$ added. -/
+def mergedOf (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat)
+    (n : Accounts) : Accounts :=
+  n.foldl (fun mm k a => mm.insert k a) (mOf params entropy slot e t r f)
+
+/-- The union of the accumulated services' provisions. -/
+def provsOf (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat) :
+    Provisions :=
+  (ssOf t r f).foldl (fun p s => p.union (accOf params entropy slot e t r f s).provisions) ∅
+
+/-- Δ*'s merged state from the new accounts `n` (the part after $\mathbf{n}$). -/
+def parState (e : PartialState) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.ExtTreeMap Nat Nat)
+    (n : Accounts) : PartialState :=
+  let acc := accOf params entropy slot e t r f
+  let accounts := integrateProvisions slot (mergedOf params entropy slot e t r f n)
+    (provsOf params entropy slot e t r f)
   let eStar := (acc e.manager).state
   let assigners := (List.range e.assigners.length).map fun c =>
     let o := e.assigners.getD c 0
@@ -74,7 +88,7 @@ theorem accPar_eq (e : PartialState) (t : List DeferredTransfer) (r : List WorkR
           ss.filterMap (fun s => (acc s).yield.map (s, ·)), ss.map fun s => (s, (acc s).gasUsed)) := by
   unfold accPar
   simp only [bind, Except.bind, pure, Except.pure]
-  simp only [accOf, oOf, ssOf, neededOf, noOut]
+  simp only [accOf, oOf, ssOf, neededOf, noOut, parState, mergedOf, mOf, provsOf]
   generalize collectNew _ _ = c
   cases c <;> rfl
 
