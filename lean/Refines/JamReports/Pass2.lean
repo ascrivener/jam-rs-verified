@@ -255,13 +255,13 @@ decreasing_by scalar_decr_tac
 
 @[simp] theorem cast_u64_u32' (x : U32) : (UScalar.cast .U64 x).val = x.val := cast_u64_u32 x
 
-theorem second_pass_loop_spec {A : Type} (ainst : LookupAnchor A) (g : JAM.RefineContext → Bool)
-    (hA : AnchorRefines ainst.known g) (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
+theorem second_pass_loop_spec {A : Type} (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool)
+    (hA : AnchorRefines (ainst.known a) g) (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
     (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
     (p : jam_collections.SortedMap (Std.Array U8 32#usize) (Std.Array U8 32#usize))
     (hp : MapInv octets32 p) (xs : Slice jam_codec.Guarantee) (hall : ∀ x ∈ xs.val, GuaranteeOk x)
     (j : Usize) (hj : j.val ≤ xs.length) :
-    second_pass_loop ainst params i delta p xs j ⦃ res =>
+    second_pass_loop ainst params a i delta p xs j ⦃ res =>
       unitResult res = Spec.Reports.secondPass (paramsOf params) (reportsInput i g) (accountsOf delta)
         (hmap p) (recentPairs i.recent.val) ((xs.val.drop j.val).map (·.report) |>.map workReport) ⦄ := by
   unfold second_pass_loop
@@ -357,7 +357,7 @@ theorem second_pass_loop_spec {A : Type} (ainst : LookupAnchor A) (g : JAM.Refin
             by_cases hb5 : b4 = true
             · simp only [hb5, not_true_eq_false, ↓reduceIte]
               step as ⟨j1, hj1⟩
-              step with second_pass_loop_spec ainst g hA params i hi delta hd p hp xs hall j1
+              step with second_pass_loop_spec ainst a g hA params i hi delta hd p hp xs hall j1
                 (by scalar_tac) as ⟨res, hres⟩
               rw [hj1] at hres
               rw [← hres]; rfl
