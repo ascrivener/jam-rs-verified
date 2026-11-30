@@ -51,3 +51,13 @@ Updated 2026-11-30 13:58 UTC. This branch holds the note only. It is not meant t
   extrinsic/block vectors are v0.8.0 (assurance anchor), so they are unusable; use difftest instead. #170 @ ff152dd (probe reverted, main merged, numbers in body):
   merge on green. #138 @ f6ef88b (main merged for a README conflict with #129's safrole rows): merge on green.
   New lane rule (parent 20:21): a green PR may merge without re-merging main if there's no conflict and no dependency changed.
+- 2026-11-30 21:50: **#170 merged** (518d610); main CI on it is running (all green so far). **#177 path-skip** opened (claude/ci-path-skip,
+  worktree /home/user/jrv-skip): merge on green (Adam-approved). Then difftest-exe (claude/difftest-exe, /home/user/jrv-dt): rebase, PR, merge.
+  #138 @ f6ef88b and #175 @ 9ef3703: only the lean job is left; merge each on green (one at a time).
+  **Extrinsic/H_X PR** prepared at claude/block-extrinsic-hash 41993c4 (worktree /home/user/jrv-xh, stacked on #175; not pushed yet):
+  extrinsic/block encoders + extrinsic_hash_spec/_blake2b. Local build OK, AxiomCheck 7274; difftest of the block tags running. The parent approved
+  one PR for all of it, and the pub(crate) on jam-difftest/src/disputes.rs helpers. hfit (header + extrinsic) marked "to be derived from the block
+  decoder once it exists (Adam 2026-11-30: derive first)". Ordering finding: jam-lean BlockImport.lean 113–134 computes H_X before any limit.
+  ExtrinsicSorted: "undischarged until the block decoder establishes it". The limits corollaries were dropped (agreed with the parent).
+  NEXT after the CI items: **block/header/extrinsic decoder** in jam-codec (canonical; encode∘decode = id on accepted input; derive hfit). Statement first.
+  The parent moved me to keep-until-decoder.
