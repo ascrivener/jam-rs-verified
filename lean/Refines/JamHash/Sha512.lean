@@ -5,7 +5,7 @@ import Bridge.Sha512
 /-! # SHA-512: the Rust `jam_hash::sha512` equals jam-lean's `JAM.Sha512.hash`
 
 `sha512_spec`: for every input slice, the Rust `sha512` returns, without panicking, the 64 octets
-of `JAM.Sha512.hash`. `sha512_sha512Refines` restates it as `Bridge.Sha512Refines` of the function,
+of `JAM.Sha512.hash`. `sha512_sha512Refines` restates it as `Bridge.Sha512Refines` of the `Sha512Impl` instance,
 the witness that discharges that hypothesis by theorem.
 
 The Rust compresses the message's full blocks in place and pads only the tail, in a fixed 256-octet
@@ -659,9 +659,9 @@ theorem sha512_spec (msg : Slice U8) :
     rw [this]
     simp [sbyte]
 
-/-- The Rust `jam_hash::sha512::sha512` satisfies `Bridge.Sha512Refines`: the witness that discharges
-    that hypothesis by theorem, for any `Sha512` trait instance whose method is this function. -/
-theorem sha512_sha512Refines : Sha512Refines sha512.sha512 :=
+/-- The Rust `Sha512Impl` instance of `jam_hash::Sha512` satisfies `Bridge.Sha512Refines`: the
+    witness that discharges that hypothesis by theorem (Ed25519, the Bandersnatch VRFs). -/
+theorem sha512_sha512Refines : Sha512Refines sha512.Sha512Impl.Insts.Jam_hashSha512.sha512 :=
   fun m => exists_of_spec (sha512_spec m)
 
 end Refines.JamHash.Sha512

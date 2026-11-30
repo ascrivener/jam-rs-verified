@@ -605,8 +605,8 @@ def scalar.EIGHT : Array Std.U64 4#usize :=
     Source: 'crates/jam-ed25519/src/lib.rs', lines 39:0-61:1
     Visibility: public -/
 def verify
-  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
-  (key : Slice Std.U8) (msg : Slice Std.U8) (sig : Slice Std.U8) :
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (key : Slice Std.U8)
+  (msg : Slice Std.U8) (sig : Slice Std.U8) :
   Result Bool
   := do
   let i := Slice.len key
@@ -631,7 +631,7 @@ def verify
           | some r =>
             let v ← challenge_input key msg sig
             let s1 := alloc.vec.Vec.deref v
-            let h ← jam_crypto_fieldSha512Inst.sha512 s1
+            let h ← jam_hashSha512Inst.sha512 s1
             let k ← scalar.reduce_digest h
             let sb ← edwards.smul s edwards.B
             let ka ← edwards.smul k a
@@ -645,19 +645,18 @@ def verify
     Source: 'crates/jam-ed25519/src/lib.rs', lines 77:4-79:5
     Visibility: public -/
 def Zip215.Insts.Jam_ed25519EdVerify.ed_verify
-  {H : Type _} (jam_crypto_fieldSha512Inst : jam_crypto_field.Sha512 H)
-  (key : Slice Std.U8) (msg : Slice Std.U8) (sig : Slice Std.U8) :
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (key : Slice Std.U8)
+  (msg : Slice Std.U8) (sig : Slice Std.U8) :
   Result Bool
   := do
-  verify jam_crypto_fieldSha512Inst key msg sig
+  verify jam_hashSha512Inst key msg sig
 
 /-- Trait implementation: [jam_ed25519::{impl jam_ed25519::EdVerify for jam_ed25519::Zip215<H>}]
     Source: 'crates/jam-ed25519/src/lib.rs', lines 76:0-80:1 -/
 @[reducible]
-def Zip215.Insts.Jam_ed25519EdVerify {H : Type _} (jam_crypto_fieldSha512Inst :
-  jam_crypto_field.Sha512 H) : EdVerify (Zip215 H) := {
-  ed_verify := Zip215.Insts.Jam_ed25519EdVerify.ed_verify
-    jam_crypto_fieldSha512Inst
+def Zip215.Insts.Jam_ed25519EdVerify {H : Type _} (jam_hashSha512Inst :
+  jam_hash.Sha512 H) : EdVerify (Zip215 H) := {
+  ed_verify := Zip215.Insts.Jam_ed25519EdVerify.ed_verify jam_hashSha512Inst
 }
 
 end jam_ed25519

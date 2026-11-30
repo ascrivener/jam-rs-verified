@@ -198,6 +198,15 @@ pub fn sha512(msg: &[u8]) -> [u8; 64] {
     out
 }
 
+/// The proved SHA-512.
+pub struct Sha512Impl;
+
+impl crate::Sha512 for Sha512Impl {
+    fn sha512(m: &[u8]) -> [u8; 64] {
+        sha512(m)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

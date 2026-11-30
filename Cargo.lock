@@ -104,6 +104,9 @@ version = "0.0.0"
 [[package]]
 name = "jam-crypto-field"
 version = "0.0.0"
+dependencies = [
+ "jam-hash",
+]
 
 [[package]]
 name = "jam-difftest"

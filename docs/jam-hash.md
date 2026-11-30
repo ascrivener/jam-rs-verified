@@ -8,10 +8,10 @@ implementations that discharge their hypotheses.
 | `jam_hash::Blake2b256` (`hash256`) | `JAM.Blake2b.hash256` ($\mathcal{H}$, Blake2b-256) | `Bridge.HashRefines` | `jam_hash::Blake2b`: `Refines.JamHash.Blake2b.blake2b_hashRefines` |
 | `jam_hash::Keccak256` (`keccak256`) | `JAM.Keccak.keccak256` ($\mathcal{H}_K$, Keccak-256) | `Bridge.KeccakRefines` | `jam_hash::Keccak`: `Refines.JamHash.Keccak.keccak_keccakRefines` |
 
-SHA-512's trait (`Sha512`, hypothesis `Bridge.Sha512Refines`) still lives in `jam-crypto-field`. The
-proved function `jam_hash::sha512::sha512` already satisfies the hypothesis
-(`Refines.JamHash.Sha512.sha512_sha512Refines`); the trait moves here, with an instance by that
-function, in a later change coordinated with the crates that use it.
+| `jam_hash::Sha512` (`sha512`) | `JAM.Sha512.hash` (SHA-512) | `Bridge.Sha512Refines` | `jam_hash::Sha512Impl`: `Refines.JamHash.Sha512.sha512_sha512Refines` |
+
+`jam-crypto-field` re-exports `jam_hash::Sha512` (`pub use`), so its users' paths are unchanged; in
+Lean their statements name `jam_hash.Sha512`.
 
 ## Blake2b-256
 
@@ -110,9 +110,10 @@ against both the generated Lean and jam-lean's own `JAM.Keccak.keccak256` at the
 **`Refines.JamHash.Sha512.sha512_spec`** (no hypotheses): for every input slice `m`, the Rust
 `sha512 m` returns, without panicking, an array `b` with `abytes b = JAM.Sha512.hash (sbytes m)`.
 
-**`Refines.JamHash.Sha512.sha512_sha512Refines`**: `Bridge.Sha512Refines jam_hash::sha512::sha512`.
-Every theorem that takes a `Sha512` instance with that hypothesis (Ed25519, the Bandersnatch VRFs)
-holds with no SHA-512 hypothesis for an instance whose method is this function.
+**`Refines.JamHash.Sha512.sha512_sha512Refines`**: the `Sha512Impl` instance of `jam_hash::Sha512`
+satisfies `Bridge.Sha512Refines`. Every theorem that takes a `Sha512` instance with that hypothesis
+(Ed25519, the Bandersnatch VRFs) therefore holds with no SHA-512 hypothesis for it; for Ed25519,
+`Refines.JamEd25519.zip215_edVerifyRefines_sha512`.
 
 **No length hypothesis.** jam-lean builds the padded message and compresses its blocks. Building it
 in a `Vec` would need `|m| + 145 ≤ usize::MAX`, which `Bridge.Sha512Refines` (quantified over every
