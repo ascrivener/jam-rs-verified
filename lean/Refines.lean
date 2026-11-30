@@ -61,4 +61,5 @@ import Refines.JamAccumulate.HandlerSim
 import Refines.JamBlock
 import Refines.JamAccumulate.StfModel
 import Spec.AccGas
+import Refines.JamAccumulate.StfCap
 import Refines.JamSafrole
