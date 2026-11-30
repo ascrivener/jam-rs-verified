@@ -79,5 +79,11 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
   `Refines.JamAccumulate.Stf.accumulate_spec` therefore assumes `AccStatsFit` (each entry of jam-lean's
   $\mathbf{S}$ has $N, X < 2^{32}$ and $G < 2^{64}$). The provisional plan, pending Adam, is a per-block
   state hypothesis `AccGasBound` ($\mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z < 2^{32}$), checked by
-  `check_state_inv`, from which $G$ and $X$ follow ("gas used ≤ gas given", "each transfer costs ≥ 575");
-  $N$ follows from a ready-queue invariant and a parameter condition.
+  `check_state_inv`. $N$ follows from a ready-queue invariant and a parameter condition (proved:
+  `Stf.accDigestsFit_of`). For $X$ and $G$, note that $G(s) \le g$ does *not* hold. `transfer`
+  charges $\Omega_T + l$ to the sender (575 plus the transfer's gas), and $\Delta_+$ hands $l$ to the
+  recipient as new budget in a later round. Gas thus circulates, and two services passing a transfer
+  back and forth can each reach $G(s) \approx g^2/1150$. What holds is that every transfer dissipates
+  at least 575 of the block's budget, so there are at most $g/575$ transfers, giving
+  $X(s) \le g/575$ and $G(s) \le g + g \cdot \lfloor g/575 \rfloor$. Under `AccGasBound` these are
+  below $2^{32}$ and $2^{64}$ respectively.
