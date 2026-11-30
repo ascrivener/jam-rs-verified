@@ -64,6 +64,12 @@ pub fn inv(a: &Fq) -> Fq {
     pow(a, &P_MINUS_2)
 }
 
+/// $x^{-1}$ as jam-lean's `Fq.inv` computes it (`Field.invMod`, the extended Euclidean algorithm);
+/// 0 for 0. Equal to `inv` on every element, but proved against jam-lean's own definition.
+pub fn inv_euclid(a: &Fq) -> Fq {
+    Fq { l: mont::inv_euclid(&FQ, &a.l) }
+}
+
 /// The element of value $a$, for the integer $a < p$ given as limbs.
 pub fn from_int(a: &[u64; 6]) -> Fq {
     Fq { l: mont::from_int(&FQ, a) }
@@ -97,4 +103,58 @@ pub fn to_le(a: &Fq) -> [u8; 48] {
     let mut out = [0u8; 48];
     mont::limbs_to_le(&to_int(a), &mut out, 0);
     out
+}
+
+/// 0 (a function, so that other crates do not name the constant; see CLAUDE.md).
+pub fn zero() -> Fq {
+    ZERO
+}
+
+/// 1.
+pub fn one() -> Fq {
+    ONE
+}
+
+/// $(P - 1)/2$ (limbs).
+pub const HALF: [u64; 6] = [0xdcff7fffffffd555, 0x0f55ffff58a9ffff, 0xb39869507b587b12, 0xb23ba5c279c2895f, 0x258dd3db21a5d66b, 0x0d0088f51cbff34d];
+
+/// $(P + 1)/4$ (limbs): the square-root exponent ($P \equiv 3 \bmod 4$).
+pub const SQRT_EXP: [u64; 6] = [0xee7fbfffffffeaab, 0x07aaffffac54ffff, 0xd9cc34a83dac3d89, 0xd91dd2e13ce144af, 0x92c6e9ed90d2eb35, 0x0680447a8e5ff9a6];
+
+/// The value exceeds $(P - 1)/2$ (the zcash "lexicographically largest" flag).
+pub fn gt_half(a: &Fq) -> bool {
+    crate::limbs::lt_n(&HALF, &to_int(a))
+}
+
+/// $x^{(P+1)/4}$, the candidate square root (jam-lean `Field.powMod x ((P + 1) / 4) P`).
+pub fn sqrt_candidate(a: &Fq) -> Fq {
+    pow(a, &SQRT_EXP)
+}
+
+/// The element whose value is the 48-octet big-endian integer at `bs[off..]`, if it is below $P$.
+/// Requires `off + 48 <= bs.len()`.
+pub fn from_be_checked(bs: &[u8], off: usize) -> Option<Fq> {
+    let a: [u64; 6] = mont::limbs_from_be(bs, off);
+    if mont::is_canonical(&FQ, &a) {
+        Some(from_int(&a))
+    } else {
+        None
+    }
+}
+
+/// The 48-octet big-endian encoding of the value.
+pub fn to_be(a: &Fq) -> [u8; 48] {
+    let le = to_le(a);
+    let mut out = [0u8; 48];
+    let mut i = 0;
+    while i < 48 {
+        out[i] = le[47 - i];
+        i += 1;
+    }
+    out
+}
+
+/// The plain integer `a` (limbs) is below $P$.
+pub fn is_canonical(a: &[u64; 6]) -> bool {
+    mont::is_canonical(&FQ, a)
 }

@@ -138,6 +138,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-bls12381"
+version = "0.0.0"
+dependencies = [
+ "jam-crypto-field",
+]
+
+[[package]]
 name = "jam-codec"
 version = "0.0.0"
 dependencies = [
@@ -174,6 +181,7 @@ dependencies = [
  "jam-hash",
  "jam-pvm",
  "jam-reports",
+ "jam-ring",
  "jam-shuffle",
  "jam-statistics",
  "jam-trie",
@@ -247,6 +255,14 @@ dependencies = [
  "jam-ed25519",
  "jam-shuffle",
  "jam-work",
+]
+
+[[package]]
+name = "jam-ring"
+version = "0.0.0"
+dependencies = [
+ "jam-bls12381",
+ "jam-crypto-field",
 ]
 
 [[package]]
