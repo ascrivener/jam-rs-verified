@@ -19,13 +19,13 @@ The block-import child owns the Rust `State` type, `Bridge.Block.stateOf`, the s
 | Conjunct | Meaning | File / lemma | Status |
 |---|---|---|---|
 | S1 `RhoBound` | \|ρ\| = C; each pending report has ≤ I digests and ≤ J deps | `Spec/StateInv/Rho.lean`: `clearNonPositive_rhoBound`, `assurances_rhoBound` (also \|R\| ≤ C, R's reports `ReportOK`), `guarantees_rhoBound` | done; disputes wrapper needs #117's `disputesTransition_eq` |
-| S2 ψ growth | \|ψ_G\|, \|ψ_B\|, \|ψ_W\| ≤ 16τ; \|ψ_O\| ≤ 32τ | — | waiting on the parent: is n1 the small-STF child's? |
+| S2 ψ growth | \|ψ_G\|, \|ψ_B\|, \|ψ_W\| ≤ 16τ; \|ψ_O\| ≤ 32τ | `Spec/StateInv/Disputes.lean`: `posterior_growth`, `psiBound_step`, `psiBound_cap` (StateCap), `psiBound_empty`, `verdicts_length` | done on `disputesPosterior`; the step from `disputesTransition` (ok gives ψ′ = posterior with ≤ 16/16/16) needs #117's `disputesTransition_eq` |
 | S3 `BeltBound` | \|β_B\| ≤ τ + 1 | `Spec/StateInv/History.lean`: `mmr_append_length`, `beltBound_step` | done |
 | S4 `ReadyBound` (#159), S4a deps ≤ J, S4b \|ξ\| = E and ξ entries ≤ C(E+1) | queues | — | after #159 merges (reuse `accumulate_readyBound`) |
 | S5 `StatsBound` | block-import-stages | `statsBound_preserved` | exists (block-import-stages) |
 | S6a `BalanceBound` | total < 2^64 | #162 `accumulate_total_le` + `importBlockWith_balEq` | pending #162 |
 | S6b `DepositOK`, S6c `FootprintInv` | deposits, entries ≤ items | `Spec/StateInv/Accounts.lean`: `preimages_dep`, `preimages_footprint`; accumulation: `accumulate_dep` (#157), (A′) row | preimages done |
-| S6d `PreimageReq` | preimages have requests | — | proposed dropping it; the parent decides (option B: preimages' Cap stays physical capacity) |
+| S6d `PreimageReq` | preimages have requests | — | **dropped** (Adam, 2026-11-30, option B): preimages' `Cap post 256` is an undischarged physical-capacity precondition; (A′) is unchanged |
 | R1–R5 | sortedness, RhoInv | stage specs; new `disputes_rhoInv` (audit M1) | not started; disputes is on #117 |
 
 Not in StateInv: AccGasBound and BlockRoom (both per block), the (A′) trusted row, and per-run fits
