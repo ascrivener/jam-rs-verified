@@ -19,6 +19,9 @@ The findings are overclaims and gaps in the README and in the stated trusted fac
 **Status at the time of writing** (assignments by the parent session):
 - M3, m7 and m8 are fixed in the PR that adds this file; the difftest note is listed as open.
 - M1, M2 and m1–m6 go to the binary-spike / trusted-runtime work.
+- Since the audit, #131 (the trusted crate's trampoline and `ExecBuf` proofs) and #148 (`NativeRuntime`
+  implementing `Call`/`Runtime`) have landed. M1 is partly overtaken by them; the binary-spike child is
+  re-checking M1, M2 and m1–m6 against them.
 
 ## Major
 
