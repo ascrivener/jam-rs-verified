@@ -83,3 +83,12 @@ theorem dispatch_other (env : AccEnv) (n gas : Nat) (ω : Regs) (μ : Memory) (c
   split <;> first | omega | rfl
 
 end Spec.Acc
+
+namespace Spec.Acc
+open JAM PVM
+
+/-- `gas` touches no memory. -/
+theorem hostGas_mem {X : Type} (gas : Nat) (ω : Regs) (μ : Memory) (x : X) : (hostGas gas ω μ x).mem = μ := by
+  unfold hostGas charged; split <;> rfl
+
+end Spec.Acc

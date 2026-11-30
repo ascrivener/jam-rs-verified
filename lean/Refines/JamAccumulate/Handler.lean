@@ -3,6 +3,7 @@ import Refines.JamAccumulate.Requests
 import Refines.JamAccumulate.Provide
 import Bridge.JamAccHandler
 import Spec.JamAccumulate.DispatchEq
+import Spec.JamAccumulate.Dispatch
 
 /-! # The accumulate host-call handler $F$ (`handler::dispatch`) proved equal to jam-lean's
 
@@ -28,6 +29,57 @@ def DAgrees {M : Type} (R : M → PVM.Memory → Prop)
   hostStatusOf r.1.1 = o.status ∧ r.1.2.val = o.gas ∧ ctxOf r.2.1 = o.ctx ∧ regsOf r.2.2.1 = o.regs ∧
     R r.2.2.2 o.mem
 
+@[step] theorem WHAT_spec : host.general.WHAT ⦃ r => r.val = JAM.Result.WHAT ⦄ := by
+  unfold host.general.WHAT
+  step* <;> simp_all [core.num.U64.MAX, U64.rMax, U64.numBits, U64.max, JAM.Result.WHAT]
+
+/-- An unknown host-call id. -/
+theorem host_unknown_spec (gas : U64) (regs : Std.Array U64 13#usize) :
+    handler.host_unknown gas regs ⦃ r =>
+      hostStatusOf r.1.1 = (if gas.val < 1000 then .oog else .cont) ∧
+      r.1.2.val = (if gas.val < 1000 then 0 else gas.val - 1000) ∧
+      regsOf r.2 = JAM.setR7 (regsOf regs) JAM.Result.WHAT ⦄ := by
+  unfold handler.host_unknown
+  step*
+  · have : gas.val < 1000 := by scalar_tac
+    simp_all [hostStatusOf, regsOf_set7]
+  · have : ¬ gas.val < 1000 := by scalar_tac
+    simp_all [hostStatusOf, regsOf_set7]
+
+/-- `lookup`, `read` or `info` on $x_s = \mathbf{d}[x_s]$, present by `SelfInv`. -/
+theorem general_on_self_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+    (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (which gas : U64)
+    (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
+    (hc : CtxInv c) (hself : SelfInv c.x) (h64 : 2 ^ 32 < Usize.max) :
+    handler.general_on_self hs inst which gas regs m c ⦃ r =>
+      Agrees R r ((if which = 3#u64 then JAM.hostLookup else if which = 4#u64 then JAM.hostRead else JAM.hostInfo)
+        gas.val (regsOf regs) μ (ctxOf c).1.self (ctxOf c).1.state.accounts ()) ⦄ := by
+  unfold handler.general_on_self
+  step with WP.spec_and (accounts_get_spec c.x c.x.id hc.1) (sortedMap_get_mem_u32 c.x.state.accounts c.x.id hc.1.1.1.1)
+    as ⟨o, ho, hmem⟩
+  unfold SelfInv at hself
+  cases o with
+  | none => rw [← ho] at hself; simp at hself
+  | some a =>
+    obtain ⟨e0, he0, he0v⟩ := hmem a rfl
+    have hai : AcctInv a := he0v ▸ hc.1.1.1.2 e0 he0
+    have hselfa : (ctxOf c).1.self = accountOf a := by
+      rw [Spec.Acc.self_eq, Std.ExtTreeMap.getD_eq_getD_getElem?, ← Std.ExtTreeMap.get?_eq_getElem?]
+      show ((implicationsOf c.x).state.accounts.get? c.x.id.val).getD default = _
+      rw [← ho]; rfl
+    have hacc : (ctxOf c).1.state.accounts = accountsOf c.x.state.accounts := rfl
+    rw [hselfa, hacc]
+    dsimp only
+    by_cases h3 : which = 3#u64
+    · rw [if_pos h3, if_pos h3]
+      exact host_lookup_spec inst R hok gas regs m μ hR a c.x.state.accounts hai hc.1.1.1 h64
+    · rw [if_neg h3, if_neg h3]
+      by_cases h4 : which = 4#u64
+      · rw [if_pos h4, if_pos h4]
+        exact host_read_spec hs hH inst R hok gas regs m μ hR a c.x.state.accounts hai hc.1.1.1 h64
+      · rw [if_neg h4, if_neg h4]
+        exact host_info_spec inst R hok gas regs m μ hR a c.x.state.accounts hc.1.1.1.1
+
 theorem dispatch_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R)
     (e : handler.AccEnv) (c : ctx.AccCtx) (hd : DPre e c) (n gas : U64)
@@ -42,37 +94,60 @@ theorem dispatch_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefin
   · rw [if_pos h0]
     have hn : n.val = 0 := by rw [h0]; rfl
     rw [hn, Spec.Acc.dispatch_0]
-    sorry
+    step with host_gas_spec gas regs μ as ⟨p, regs1, h1, h2, h3⟩
+    rw [Spec.Acc.hostGas_ctx]
+    exact ⟨⟨h1, h2, rfl, h3, by show R m (JAM.hostGas gas.val (regsOf regs) μ ()).mem; rw [Spec.Acc.hostGas_mem]; exact hR⟩, hc⟩
   · rw [if_neg h0]
     by_cases h1 : n = 1#u64
     · rw [if_pos h1]
       have hn : n.val = 1 := by rw [h1]; rfl
       rw [hn, Spec.Acc.dispatch_1]
-      sorry
+      step with host_grow_heap_spec inst R hok gas regs m μ hR (alloc.vec.Vec.deref e.code) as ⟨p, regs1, m1, ha⟩
+      rw [Spec.Acc.hostGrowHeap_ctx]
+      have hcode : byteArray (alloc.vec.Vec.deref e.code) = (envOf e).code := by
+        simp [byteArray, envOf, Bridge.vblob, bytes, alloc.vec.Vec.deref]
+      rw [hcode] at ha
+      exact ⟨⟨ha.1, ha.2.1, rfl, ha.2.2.1, ha.2.2.2⟩, hc⟩
     · rw [if_neg h1]
       by_cases h2 : n = 2#u64
       · rw [if_pos h2]
         have hn : n.val = 2 := by rw [h2]; rfl
         rw [hn, Spec.Acc.dispatch_2]
-        sorry
+        step as ⟨s, hs⟩
+        have hf : accFetch e.params s (alloc.vec.Vec.deref e.inputs) =
+            { params := (envOf e).params, entropy := some (envOf e).entropy, accInputs := some (envOf e).inputs } := by
+          simp [accFetch, envOf, sbytes, octets32, hs, alloc.vec.Vec.deref]
+        step with host_fetch_spec inst R hok gas regs m μ hR e.params s (alloc.vec.Vec.deref e.inputs) (by simpa [EnvInv, alloc.vec.Vec.deref] using hei) as ⟨p, regs1, m1, ha⟩
+        rw [Spec.Acc.hostFetch_ctx]
+        rw [hf] at ha
+        exact ⟨⟨ha.1, ha.2.1, rfl, ha.2.2.1, ha.2.2.2⟩, hc⟩
       · rw [if_neg h2]
         by_cases h3 : n = 3#u64
         · rw [if_pos h3]
           have hn : n.val = 3 := by rw [h3]; rfl
           rw [hn, Spec.Acc.dispatch_3]
-          sorry
+          step with general_on_self_spec hs hH inst R hok n gas regs m μ hR c hc hself h64 as ⟨p, regs1, m1, ha⟩
+          simp only [h3, ↓reduceIte] at ha
+          rw [Spec.Acc.hostLookup_ctx]
+          exact ⟨⟨ha.1, ha.2.1, rfl, ha.2.2.1, ha.2.2.2⟩, hc⟩
         · rw [if_neg h3]
           by_cases h4 : n = 4#u64
           · rw [if_pos h4]
             have hn : n.val = 4 := by rw [h4]; rfl
             rw [hn, Spec.Acc.dispatch_4]
-            sorry
+            step with general_on_self_spec hs hH inst R hok n gas regs m μ hR c hc hself h64 as ⟨p, regs1, m1, ha⟩
+            simp only [h3, h4, ↓reduceIte] at ha
+            rw [Spec.Acc.hostRead_ctx]
+            exact ⟨⟨ha.1, ha.2.1, rfl, ha.2.2.1, ha.2.2.2⟩, hc⟩
           · rw [if_neg h4]
             by_cases h6 : n = 6#u64
             · rw [if_pos h6]
               have hn : n.val = 6 := by rw [h6]; rfl
               rw [hn, Spec.Acc.dispatch_6]
-              sorry
+              step with general_on_self_spec hs hH inst R hok n gas regs m μ hR c hc hself h64 as ⟨p, regs1, m1, ha⟩
+              simp only [h3, h4, ↓reduceIte] at ha
+              rw [Spec.Acc.hostInfo_ctx]
+              exact ⟨⟨ha.1, ha.2.1, rfl, ha.2.2.1, ha.2.2.2⟩, hc⟩
             · rw [if_neg h6]
               by_cases h5 : n = 5#u64
               · rw [if_pos h5]
@@ -179,6 +254,17 @@ theorem dispatch_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefin
                                             step with host_supervisor_spec gas regs μ c hc h64 as ⟨p, regs1, c1, h1, h2, h3, h4, h5, h6⟩
                                             exact ⟨⟨h1, h2, h5, h3, by rw [h4]; exact hR⟩, h6⟩
                                           · rw [if_neg h29]
-                                            sorry
+                                            have hnv : n.val ∉ [0, 1, 2, 3, 4, 5, 6, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] := by
+                                              simp only [List.mem_cons, List.not_mem_nil, or_false]
+                                              intro hh
+                                              rcases hh with hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh | hh <;>
+                                                first | exact h0 (UScalar.eq_of_val_eq hh) | exact h1 (UScalar.eq_of_val_eq hh) | exact h2 (UScalar.eq_of_val_eq hh) | exact h3 (UScalar.eq_of_val_eq hh) | exact h4 (UScalar.eq_of_val_eq hh) | exact h5 (UScalar.eq_of_val_eq hh) | exact h6 (UScalar.eq_of_val_eq hh) | exact h16 (UScalar.eq_of_val_eq hh) | exact h17 (UScalar.eq_of_val_eq hh) | exact h18 (UScalar.eq_of_val_eq hh) | exact h19 (UScalar.eq_of_val_eq hh) | exact h20 (UScalar.eq_of_val_eq hh) | exact h21 (UScalar.eq_of_val_eq hh) | exact h22 (UScalar.eq_of_val_eq hh) | exact h23 (UScalar.eq_of_val_eq hh) | exact h24 (UScalar.eq_of_val_eq hh) | exact h25 (UScalar.eq_of_val_eq hh) | exact h26 (UScalar.eq_of_val_eq hh) | exact h27 (UScalar.eq_of_val_eq hh) | exact h28 (UScalar.eq_of_val_eq hh) | exact h29 (UScalar.eq_of_val_eq hh)
+                                            rw [Spec.Acc.dispatch_other _ _ _ _ _ _ hnv]
+                                            step with host_unknown_spec gas regs as ⟨p, regs1, h1, h2, h3⟩
+                                            by_cases hg : gas.val < 1000
+                                            · simp only [hg, ↓reduceIte] at h1 h2 ⊢
+                                              exact ⟨⟨h1, h2, rfl, h3, hR⟩, hc⟩
+                                            · simp only [hg, ↓reduceIte] at h1 h2 ⊢
+                                              exact ⟨⟨h1, h2, rfl, h3, hR⟩, hc⟩
 
 end Refines.JamAccumulate
