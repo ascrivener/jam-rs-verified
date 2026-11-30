@@ -585,7 +585,7 @@ theorem acc_seq_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
     (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) :
-    ∀ (fuel : U64) (inv : I) (g : I128) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
+    ∀ (fuel : U128) (inv : I) (g : I128) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
       (e : ctx.PartialState) (f : jam_collections.SortedMap U32 U64),
       StateInv e → MapInv u32Nat f →
       Spec.Acc.SeqFits (paramsOf params) (octets32 entropy) slot.val fuel.val g.val (t.val.map transferOf)
