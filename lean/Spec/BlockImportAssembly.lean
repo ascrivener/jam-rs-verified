@@ -2,6 +2,7 @@ import Spec.BlockImport
 import Spec.BlockImportStages
 import Spec.BlockStats
 import Spec.StateInv.DisputesStage
+import Spec.Reports
 
 /-! # Characterisation lemmas for the block-import assembly
 
@@ -51,5 +52,26 @@ theorem throughGuarantees_avail {params : Params} {c : Crypto} {chain : Chain} {
   unfold assurancesStage at ha
   have := Spec.StateInv.assurances_rhoBound params c _ _ _ x.1 x.2 (Spec.BlockStats.mapError_ok ha) hρ1
   exact this.2
+
+/-- **An accepted block's guarantees are core-ascending, on valid cores, within the work-package
+    limits and with at most I digests**: from the guarantees stage's success
+    (`Spec.Reports.guarantees_ok_load`, `guarantees_ok_bounds`). -/
+theorem throughGuarantees_go {params : Params} {c : Crypto} {chain : Chain} {σ : State} {B : Block}
+    {p : Pre} (h : throughGuarantees params c chain σ B = .ok p) :
+    orderedUniqByNat (·.report.core) B.extrinsic.guarantees = true ∧
+    ∀ g ∈ B.extrinsic.guarantees, Spec.Reports.LoadOK params g.report ∧
+      g.report.core < params.coreCount ∧ g.report.digests.length ≤ params.maxPackageItems := by
+  rw [throughGuarantees_stages] at h
+  obtain ⟨-, -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨dOut, -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨saf', -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨-, -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨x, -, h⟩ := Spec.BlockStats.bind_ok' h
+  obtain ⟨g, hg, -⟩ := Spec.BlockStats.bind_ok' h
+  unfold guaranteesStage at hg
+  have hg := Spec.BlockStats.mapError_ok hg
+  obtain ⟨h1, h2⟩ := Spec.Reports.guarantees_ok_load _ _ _ _ _ _ _ hg
+  have h3 := Spec.Reports.guarantees_ok_bounds _ _ _ _ _ _ _ hg
+  exact ⟨h1, fun g hg => ⟨h2 g hg, h3 g hg⟩⟩
 
 end Spec.BlockImportAssembly
