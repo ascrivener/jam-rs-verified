@@ -486,4 +486,105 @@ theorem sort_outputs_spec (b : Slice Out) (hfit : b.length < Usize.max) :
       · exact ⟨y, by simpa using h, rfl⟩
   rw [hsets, toList_ofList_of_sorted_out _ ha]
 
+/-! ## The setup (`acc_prep`) -/
+
+/-- jam-lean's test for $\mathbf{R}^!$ on a bridged report is the Rust `no_deps`. -/
+theorem set_isEmpty_ofList (l : List (List UInt8)) :
+    (Std.ExtTreeSet.ofList l : JAM.OctetSet).isEmpty = l.isEmpty := by
+  rw [← Std.ExtTreeSet.isEmpty_toList]
+  cases l with
+  | nil => simp
+  | cons a t =>
+    have : a ∈ (Std.ExtTreeSet.ofList (a :: t) : JAM.OctetSet).toList := by
+      simp [Std.ExtTreeSet.mem_toList, Std.ExtTreeSet.mem_ofList]
+    cases h : (Std.ExtTreeSet.ofList (a :: t) : JAM.OctetSet).toList with
+    | nil => rw [h] at this; simp at this
+    | cons _ _ => rfl
+
+theorem dict_isEmpty_ofList (l : List (List UInt8 × List UInt8)) :
+    (Std.ExtTreeMap.ofList l : JAM.OctetDict).isEmpty = l.isEmpty := by
+  rw [← Std.ExtTreeMap.isEmpty_keys]
+  cases l with
+  | nil => simp
+  | cons a t =>
+    have : a.1 ∈ (Std.ExtTreeMap.ofList (a :: t) : JAM.OctetDict).keys := by
+      simp [Std.ExtTreeMap.mem_keys, Std.ExtTreeMap.mem_ofList]
+    cases h : (Std.ExtTreeMap.ofList (a :: t) : JAM.OctetDict).keys with
+    | nil => rw [h] at this; simp at this
+    | cons _ _ => rfl
+
+theorem noDeps_bridge (r : jam_codec.WorkReport) :
+    decide ((workReport r).context.prerequisites.isEmpty ∧ (workReport r).segmentRootLookup.isEmpty) =
+      decide (r.context.prerequisites.val = [] ∧ r.segment_root_lookup.val = []) := by
+  simp only [workReport, refineContext, hashSet, hashDict, set_isEmpty_ofList, dict_isEmpty_ofList,
+    List.isEmpty_iff, List.map_eq_nil_iff]
+
+/-- The Rust test for $\mathbf{R}^!$, as a `Bool`. -/
+def nd (r : jam_codec.WorkReport) : Bool :=
+  decide (r.context.prerequisites.val = [] ∧ r.segment_root_lookup.val = [])
+
+/-- The sizes a report's dependency set can reach. -/
+def depLen (r : jam_codec.WorkReport) : Nat :=
+  r.context.prerequisites.length + r.segment_root_lookup.length
+
+theorem acc_prep_loop0_spec (reports : Slice jam_codec.WorkReport) (rb : alloc.vec.Vec jam_codec.WorkReport)
+    (wd : alloc.vec.Vec accumulation.ReadyEntry) (i : Usize) (hi : i.val ≤ reports.length)
+    (hrep : ∀ r ∈ reports.val, ReportSorted r)
+    (hdep : ∀ r ∈ reports.val, depLen r + 1 ≤ Usize.max)
+    (hfit : rb.length + wd.length + (reports.length - i.val) < Usize.max) :
+    stf.acc_prep_loop0 reports rb wd i ⦃ x =>
+      x.1.val = rb.val ++ (reports.val.drop i.val).filter nd ∧
+      x.2.val.map Bridge.Acc.readyEntryOf = wd.val.map Bridge.Acc.readyEntryOf ++
+        ((reports.val.drop i.val).filter (fun r => !nd r)).map (fun r => JAM.deps (workReport r)) ∧
+      (∀ e ∈ x.2.val, e ∈ wd.val ∨ Bridge.Acc.ReadyInv e) ⦄ := by
+  unfold stf.acc_prep_loop0
+  simp only []
+  split
+  · have hlt : i.val < reports.val.length := by scalar_tac
+    have hd : reports.val.drop i.val = reports.val[i.val] :: reports.val.drop (i.val + 1) :=
+      List.drop_eq_getElem_cons hlt
+    step as ⟨w, hw⟩
+    have hwm : w ∈ reports.val := hw ▸ List.getElem_mem hlt
+    step with no_deps_spec w as ⟨b, hb⟩
+    have hnd : nd w = b := by
+      unfold nd; cases b <;> simp_all
+    split
+    · rename_i hbt
+      step with clone_report_spec w (hrep w hwm) as ⟨w1, hw1⟩
+      step as ⟨rb2, hrb2⟩
+      step as ⟨i2, hi2⟩
+      have hdec : reports.length - i2.val < reports.length - i.val := by scalar_tac
+      apply WP.spec_mono (acc_prep_loop0_spec reports rb2 wd i2 (by scalar_tac) hrep hdep
+        (by simp [alloc.vec.Vec.length, hrb2] at hfit ⊢; scalar_tac))
+      rintro ⟨x1, x2⟩ ⟨h1, h2, h3⟩
+      refine ⟨?_, ?_, h3⟩
+      · rw [h1, hrb2, hi2, hd, ← hw, hw1, List.filter_cons, hnd]; simp [hbt]
+      · rw [h2, hi2, hd, ← hw, List.filter_cons, hnd, hbt]; simp
+    · rename_i hbf
+      step with deps_spec w (hrep w hwm) (by have := hdep w hwm; unfold depLen at this; scalar_tac)
+        as ⟨e, he1, he2⟩
+      step as ⟨wd2, hwd2⟩
+      step as ⟨i2, hi2⟩
+      have hdec : reports.length - i2.val < reports.length - i.val := by scalar_tac
+      apply WP.spec_mono (acc_prep_loop0_spec reports rb wd2 i2 (by scalar_tac) hrep hdep
+        (by simp [alloc.vec.Vec.length, hwd2] at hfit ⊢; scalar_tac))
+      rintro ⟨x1, x2⟩ ⟨h1, h2, h3⟩
+      refine ⟨?_, ?_, fun e' he' => ?_⟩
+      · rw [h1, hi2, hd, ← hw, List.filter_cons, hnd]; simp [hbf]
+      · rw [h2, hwd2, hi2, hd, ← hw, List.filter_cons, hnd]; simp [hbf, he1]
+      · rcases h3 e' he' with h | h
+        · rw [hwd2] at h
+          simp only [List.mem_append, List.mem_singleton] at h
+          rcases h with h | rfl
+          · exact Or.inl h
+          · exact Or.inr he2
+        · exact Or.inr h
+  · simp only [WP.spec_ok]
+    have : reports.val.length ≤ i.val := by scalar_tac
+    simp only [List.drop_eq_nil_of_le this, List.filter_nil, List.append_nil, List.map_nil,
+      true_and]
+    exact fun e he => Or.inl he
+termination_by reports.length - i.val
+decreasing_by all_goals assumption
+
 end Refines.JamAccumulate.Stf
