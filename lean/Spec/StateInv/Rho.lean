@@ -16,14 +16,20 @@ namespace Spec.StateInv
 
 open JAM
 
-/-- **S1**: $|\rho| = \mathsf{C}$, and every pending report has at most $\mathsf{I}$ digests. -/
-def RhoBound (params : Params) (ρ : AvailAssignments) : Prop :=
-  ρ.length = params.coreCount ∧
-    ∀ o ∈ ρ, ∀ a : AvailAssignment, o = some a → a.guarantee.report.digests.length ≤ params.maxPackageItems
+/-- The per-report bounds `checkReportShape` enforces and the state needs: at most $\mathsf{I}$ digests
+    (`ReportsBound`, `ReadyBound`) and at most $\mathsf{J}$ dependencies (S4a: a ready entry's
+    dependency set). -/
+def ReportOK (params : Params) (r : WorkReport) : Prop :=
+  r.digests.length ≤ params.maxPackageItems ∧
+    r.segmentRootLookup.size + r.context.prerequisites.size ≤ params.maxReportDeps
 
-/-- The digest bound alone. -/
+/-- The per-report bound on every pending report. -/
 def DigestsOK (params : Params) (ρ : AvailAssignments) : Prop :=
-  ∀ o ∈ ρ, ∀ a : AvailAssignment, o = some a → a.guarantee.report.digests.length ≤ params.maxPackageItems
+  ∀ o ∈ ρ, ∀ a : AvailAssignment, o = some a → ReportOK params a.guarantee.report
+
+/-- **S1**: $|\rho| = \mathsf{C}$, and every pending report meets `ReportOK`. -/
+def RhoBound (params : Params) (ρ : AvailAssignments) : Prop :=
+  ρ.length = params.coreCount ∧ DigestsOK params ρ
 
 theorem getD_mem_or_none (ρ : AvailAssignments) (c : Nat) : ρ.getD c none ∈ ρ ∨ ρ.getD c none = none := by
   by_cases h : c < ρ.length
@@ -33,7 +39,7 @@ theorem getD_mem_or_none (ρ : AvailAssignments) (c : Nat) : ρ.getD c none ∈ 
 
 theorem digestsOK_getD (params : Params) (ρ : AvailAssignments) (h : DigestsOK params ρ) (c : Nat)
     (a : AvailAssignment) (ha : ρ.getD c none = some a) :
-    a.guarantee.report.digests.length ≤ params.maxPackageItems := by
+    ReportOK params a.guarantee.report := by
   rcases getD_mem_or_none ρ c with hm | hn
   · exact h _ hm a ha
   · rw [hn] at ha; cases ha
@@ -66,7 +72,7 @@ theorem availableReports_length (i : AssurancesInput) (ρ : AvailAssignments) (x
 
 theorem availableReports_digests (params : Params) (i : AssurancesInput) (ρ : AvailAssignments)
     (xs : List Assurance) (h : DigestsOK params ρ) :
-    ∀ r ∈ Spec.Assurances.availableReports i ρ xs, r.digests.length ≤ params.maxPackageItems := by
+    ∀ r ∈ Spec.Assurances.availableReports i ρ xs, ReportOK params r := by
   intro r hr
   simp only [Spec.Assurances.availableReports, List.mem_filterMap, List.mem_range] at hr
   obtain ⟨c, -, hc⟩ := hr
@@ -93,13 +99,13 @@ theorem postRho_rhoBound (params : Params) (i : AssurancesInput) (ρ : AvailAssi
     · cases hoa
     · cases hoa; exact digestsOK_getD params ρ h.2 c a ha
 
-/-- **Assurances keep S1**, and bound **R**: $|\mathbf{R}| \le \mathsf{C}$ and each report of **R** has at
-    most $\mathsf{I}$ digests (the accumulation's `ReportsBound`). -/
+/-- **Assurances keep S1**, and bound **R**: $|\mathbf{R}| \le \mathsf{C}$ and each report of **R** meets
+    `ReportOK` (so the accumulation's `ReportsBound`). -/
 theorem assurances_rhoBound (params : Params) (crypto : Crypto) (i : AssurancesInput)
     (ρ : AvailAssignments) (xs : List Assurance) (R : List WorkReport) (ρ' : AvailAssignments)
     (h : assurances params crypto i ρ xs = .ok (R, ρ')) (hρ : RhoBound params ρ) :
     RhoBound params ρ' ∧ R.length ≤ params.coreCount ∧
-      ∀ r ∈ R, r.digests.length ≤ params.maxPackageItems := by
+      ∀ r ∈ R, ReportOK params r := by
   rw [Spec.Assurances.assurances_eq] at h
   split at h
   · cases h
@@ -109,11 +115,14 @@ theorem assurances_rhoBound (params : Params) (crypto : Crypto) (i : AssurancesI
 
 /-! ## Guarantees: ρ′ = `postRho ρ xs slot` -/
 
-theorem checkReportShape_digests (params : Params) (r : WorkReport)
-    (h : checkReportShape params r = .ok ()) : r.digests.length ≤ params.maxPackageItems := by
+theorem checkReportShape_reportOK (params : Params) (r : WorkReport)
+    (h : checkReportShape params r = .ok ()) : ReportOK params r := by
   unfold checkReportShape at h
   by_cases h1 : 1 ≤ r.digests.length ∧ r.digests.length ≤ params.maxPackageItems
-  · exact h1.2
+  · by_cases h2 : r.segmentRootLookup.size + r.context.prerequisites.size ≤ params.maxReportDeps
+    · exact ⟨h1.2, h2⟩
+    · simp only [h1, h2] at h
+      cases h
   · simp only [h1] at h
     cases h
 
@@ -137,7 +146,7 @@ theorem guarantees_rhoBound (params : Params) (crypto : Crypto) (i : ReportsInpu
   split at hoa
   · rename_i g hg
     cases hoa
-    exact checkReportShape_digests params _ (hshape g (List.mem_of_find?_eq_some hg))
+    exact checkReportShape_reportOK params _ (hshape g (List.mem_of_find?_eq_some hg))
   · exact hρ.2 _ (List.getElem_mem hc) a hoa
 
 end Spec.StateInv
