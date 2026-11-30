@@ -7,13 +7,17 @@ doc or PR calls it "the chain invariant" without saying which are pending. S4 `r
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
 
-**Current status (2026-11-30, 18:40):** #171 (R-c, S6a block-level) is re-running CI after main
-moved (#117 disputes, #159 accumulation merged). `claude/chain-inv-3` (stacked on chain-inv-2) has
-`Spec/StateInv/Def.lean`: the `StateInv` structure (S1, S2, S3, S4 `ready` via #159's `ReadyBound`
-on `accView σ`, S4a, S4b, S6a–c, R-c; S5 pending), `checkStateInv` + `checkStateInv_iff`, and the
-witnesses `stateInv_witness_tiny/full` on `minimalState`; plus `Tools/StateInvTraces.lean` (not in
-the build; `--v081` for the real v0.8.1 traces). Trace results: real v0.8.1 (#117 head af66762)
-2008/2008 states pass (before S4 `ready` was added; re-run in progress).
+**Current status (2026-11-30, 21:10):** #171 merged (643f08c): R-c through block import and S6a
+at block level. `claude/chain-inv-3` (PR open) adds `Spec/StateInv/Def.lean`: the `StateInv`
+structure (S1, S2, S3, S4 `ready` via #159's `ReadyBound` on `accView σ`, S4a, S4b, S6a–c, R-c; S5
+pending until #173), `checkStateInv` + `checkStateInv_iff`, the witnesses `stateInv_witness_tiny/full`
+on `minimalState`; `Spec/StateInv/DisputesStage.lean` (S1 and S2 through the disputes stage); and
+`Tools/StateInvTraces.lean` (not in the build). Trace results with S4 included: real v0.8.1 (#117 head
+af66762) 2008/2008 states pass; upgraded v0.8.0 2008/2008. `Bridge.Block.StateInvR` agreed with the
+block-import child: one structure in their `Bridge/JamBlock/State.lean`, fields accounts/alwaysAcc (R1),
+disputes (R2), rho = full RhoInv (R3), recent (R4), ready/accumulated (R5), plus their serviceStats.
+Next: S5 field and S1–S3 block wrappers on #173; S4 at block level; `disputes_rhoInv`;
+`stateInv_preserved`.
 
 **Earlier status (17:30):** #164 merged (b28f21a). Branch `claude/chain-inv-2` (for the
 stateInv_preserved PR): R-c is proved through block import (`Spec/StateInv/Block.lean`: `alwaysAccSize_preserved`, via
