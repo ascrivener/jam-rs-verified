@@ -3,8 +3,9 @@ import Refines.JamAccumulate.Invoke
 /-! # The `Invoke` contract under a handler invariant
 
 `InvokeRefinesInv inv R` is `InvokeRefines inv R` (#125) for handlers that refine their jam-lean
-handler only on states satisfying an invariant `Inv` and keep it (`HostRefinesWithInv`), from a state
-satisfying `Inv`; the final handler state satisfies `Inv` too. Accumulation's handler needs it: its
+handler only on states satisfying an invariant `Inv` at the call's gas and keep it
+(`HostRefinesWithInv`), from a state satisfying `Inv` at the initial gas and below; the final
+handler state satisfies `Inv` at the remaining gas (initial gas less gas used) and below. Accumulation's handler needs it: its
 host functions are jam-lean's only on sorted contexts with bounded balances.
 
 It implies `InvokeRefines` (`invokeRefines_of_inv`, at `Inv := True`). Both instances meet it: the
@@ -20,18 +21,19 @@ open jam_accumulate jam_pvm Bridge.Pvm Refines.JamPvm
 /-- The contract of an `Invoke` instance over memory `M` with representation relation `R`, for
     handlers refining under an invariant. -/
 def InvokeRefinesInv {I M : Type} (inv : invoke.Invoke I M) (R : M → PVM.Memory → Prop) : Prop :=
-  ∀ {H : Type} (inst : psi_h.Host H M) (f : PVM.HostFn H) (Inv : H → Prop), f.GasNonIncreasing →
-    HostRefinesWithInv inst R Inv f →
-    ∀ (self : I) (b a : Slice U8) (i : Usize) (gas : U64) (x : H), Inv x →
+  ∀ {H : Type} (inst : psi_h.Host H M) (f : PVM.HostFn H) (Inv : H → Nat → Prop),
+    f.GasNonIncreasing → HostRefinesWithInv inst R Inv f →
+    ∀ (self : I) (b a : Slice U8) (i : Usize) (gas : U64) (x : H), InvBelow Inv x gas.val →
       inv.invoke inst self b i gas a x ⦃ r =>
         r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
-        r.2.2 = (psiMOf f b i gas a x).2.2 ∧ Inv r.2.2 ⦄
+        r.2.2 = (psiMOf f b i gas a x).2.2 ∧ InvBelow Inv r.2.2 (gas.val - r.1.1.val) ⦄
 
 /-- `InvokeRefinesInv` implies `InvokeRefines` (the invariant `True`). -/
 theorem invokeRefines_of_inv {I M : Type} {inv : invoke.Invoke I M} {R : M → PVM.Memory → Prop}
     (h : InvokeRefinesInv inv R) : InvokeRefines inv R := by
   intro H inst f hf hR self b a i gas x
-  exact WP.spec_mono (h inst f (fun _ => True) hf (hostRefinesWithInv_true hR) self b a i gas x trivial)
+  exact WP.spec_mono (h inst f (fun _ _ => True) hf (hostRefinesWithInv_true hR) self b a i gas x
+    (fun _ _ => trivial))
     fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1⟩
 
 /-- The interpreter meets the invariant contract on the page memory, through `memRel`. -/

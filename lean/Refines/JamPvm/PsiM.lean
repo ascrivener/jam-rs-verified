@@ -112,14 +112,16 @@ abbrev psiMOf {H : Type} (f : PVM.HostFn H) (b : Slice U8) (i : Usize) (gas : U6
   PVM.psiM (byteArray b) i.val (UInt64.ofNat gas.val) (byteArray a) f x
 
 /-- $\Psi_M$ under a handler invariant: as `psi_m_spec`, for a handler that refines `f` on states
-    satisfying `Inv` and keeps it (`HostRefinesInv`), from a state satisfying `Inv`; the final handler
-    state satisfies `Inv`. -/
+    satisfying `Inv` at the call's gas and keeps it (`HostRefinesInv`), from a state satisfying `Inv`
+    at the initial gas and below; the final handler state satisfies `Inv` at the remaining gas
+    (the initial gas less the gas used) and below. -/
 theorem psi_m_spec_inv {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
-    (hf : f.GasNonIncreasing) (Inv : H → Prop) (hhost : HostRefinesInv inst Inv f) (b a : Slice U8)
-    (i : Usize) (gas : U64) (x : H) (hx : Inv x) (h64 : 2 ^ 32 < Usize.max) :
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f)
+    (b a : Slice U8) (i : Usize) (gas : U64) (x : H) (hx : InvBelow Inv x gas.val)
+    (h64 : 2 ^ 32 < Usize.max) :
     psi_m.psi_m inst b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
-      r.2 = (psiMOf f b i gas a x).2.2 ∧ Inv r.2 ⦄ := by
+      r.2 = (psiMOf f b i gas a x).2.2 ∧ InvBelow Inv r.2 (gas.val - r.1.1.val) ⦄ := by
   unfold psi_m.psi_m
   simp only [psiMOf]
   rw [Spec.Pvm.PsiM.psiM_eq]
@@ -152,7 +154,8 @@ theorem psi_m_spec_inv {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.H
       rw [uint64_ofNat_toNat, hu', ← r_post2]
     have hctx : host1 = R.ctx := by assumption
     have hinv1 : MemInv mem1 := by assumption
-    have hxi : Inv host1 := by assumption
+    have hxi : InvBelow Inv host1 (gas.val - u.val) :=
+      (by assumption : InvBelow Inv host1 g.val).mono (by rw [hu']; omega)
     cases s1
     case Halt =>
       have hs : R.status = .halt := by rw [← r_post]; rfl
@@ -219,8 +222,8 @@ theorem psi_m_spec {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostF
     psi_m.psi_m inst b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
       r.2 = (psiMOf f b i gas a x).2.2 ⦄ :=
-  WP.spec_mono (psi_m_spec_inv inst f hf (fun _ => True) (hostRefinesInv_true hhost) b a i gas x trivial
-    h64) fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1⟩
+  WP.spec_mono (psi_m_spec_inv inst f hf (fun _ _ => True) (hostRefinesInv_true hhost) b a i gas x
+    (fun _ _ => trivial) h64) fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1⟩
 
 /-! ## Satisfiability witnesses -/
 

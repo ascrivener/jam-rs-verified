@@ -2,6 +2,7 @@ import PVM.Invocation
 import PVM.Theorems.Invocation
 import Spec.JamPvm.Exec
 import PVM.Theorems.BlobLimits
+import PVM.Theorems.Termination
 
 /-! # Characterisation of jam-lean's host-call invocation $\Psi_H$ (GP v0.8.1 §A.6)
 
@@ -127,5 +128,10 @@ theorem parse_code_le {p : ByteArray} {P : Program} (h : Blob.parse? p = some P)
 /-- Every blob that parses has at most $\mathsf{Z}_J = 2^{24}$ jump-table entries (jam-lean's `Blob.parse?_limits`). -/
 theorem parse_jump_le {p : ByteArray} {P : Program} (h : Blob.parse? p = some P) :
     P.jumpTable.size ≤ 2 ^ 24 := (Blob.parse?_limits h).2
+
+/-- **Ψ never adds gas** (jam-lean's `PVM.psi_gas_le`, restated). -/
+theorem psi_gas_le (p : ByteArray) (i : Nat) (gas : UInt64) (ch : Bool) (ω : Regs) (μ : Memory) :
+    (psi p i gas ch ω μ).gas.toNat ≤ gas.toNat :=
+  PVM.psi_gas_le p i gas ch ω μ
 
 end Spec.Pvm.PsiH

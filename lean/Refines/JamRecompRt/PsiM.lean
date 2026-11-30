@@ -47,15 +47,17 @@ def CompilerOK : Prop :=
     ∀ b, BasesOK (moduleOf m) b → CallSimulation T (place (moduleOf m) b) (byteArray blob) ⦄
 
 /-- **`psi_m_native_spec_inv`**: `psi_m_native_spec` for a handler refining `f` only on states
-    satisfying `Inv` and keeping it (`HostRefinesWithInv`), from a state satisfying `Inv`; the final
-    handler state satisfies `Inv`. -/
+    satisfying `Inv` at the call's gas and keeping it (`HostRefinesWithInv`), from a state satisfying
+    `Inv` at the initial gas and below; the final handler state satisfies `Inv` at the remaining gas
+    (the initial gas less the gas used) and below. -/
 theorem psi_m_native_spec_inv {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRuntime' T rtI)
     (hcomp : CompilerOK T) (inst : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H)
-    (hf : f.GasNonIncreasing) (Inv : H → Prop) (hhost : HostRefinesWithInv inst nativeRel Inv f) (rt : R)
-    (b a : Slice U8) (i : Usize) (gas : U64) (x : H) (hx : Inv x) (h64 : 2 ^ 32 < Usize.max) :
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesWithInv inst nativeRel Inv f)
+    (rt : R) (b a : Slice U8) (i : Usize) (gas : U64) (x : H) (hx : InvBelow Inv x gas.val)
+    (h64 : 2 ^ 32 < Usize.max) :
     psi_m.psi_m_native rtI inst rt b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
-      r.2.2 = (psiMOf f b i gas a x).2.2 ∧ Inv r.2.2 ⦄ := by
+      r.2.2 = (psiMOf f b i gas a x).2.2 ∧ InvBelow Inv r.2.2 (gas.val - r.1.1.val) ⦄ := by
   unfold psi_m.psi_m_native
   simp only [psiMOf]
   rw [Spec.Pvm.PsiM.psiM_eq]
@@ -108,6 +110,7 @@ theorem psi_m_native_spec_inv {R H : Type} (rtI : psi_m.Runtime R) (hrt : Native
         · step*
         · simp only [WP.spec_ok]; scalar_tac
       step with hu as ⟨u, hu'⟩
+      replace hxi : InvBelow Inv host1 (gas.val - u.val) := hxi.mono (by rw [hu']; omega)
       rw [Spec.Pvm.PsiM.invocationResult_eq]
       have hgas : (UInt64.ofNat gas.val).toNat - Rr.gas.toNat = u.val := by
         rw [uint64_ofNat_toNat, hu', hg]
@@ -178,7 +181,7 @@ theorem psi_m_native_spec {R H : Type} (rtI : psi_m.Runtime R) (hrt : NativeRunt
     psi_m.psi_m_native rtI inst rt b i gas a x ⦃ r =>
       r.1.1.val = (psiMOf f b i gas a x).1 ∧ invOutputOf r.1.2 = (psiMOf f b i gas a x).2.1 ∧
       r.2.2 = (psiMOf f b i gas a x).2.2 ⦄ :=
-  WP.spec_mono (psi_m_native_spec_inv T rtI hrt hcomp inst f hf (fun _ => True)
-    (hostRefinesWithInv_true hhost) rt b a i gas x trivial h64) fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1⟩
+  WP.spec_mono (psi_m_native_spec_inv T rtI hrt hcomp inst f hf (fun _ _ => True)
+    (hostRefinesWithInv_true hhost) rt b a i gas x (fun _ _ => trivial) h64) fun _ hr => ⟨hr.1, hr.2.1, hr.2.2.1⟩
 
 end Refines.JamRecompRt
