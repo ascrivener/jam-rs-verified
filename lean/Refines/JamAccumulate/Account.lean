@@ -243,4 +243,117 @@ theorem host_upgrade_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.M
           rw [hr2]
       · simp at hoh
 
+/-- `get` on the accounts, read through the bridge. -/
+theorem accounts_get_spec (x : ctx.Implications) (d : U32) (hx : ImplInv x) :
+    jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey x.state.accounts d ⦃ o =>
+      o.map accountOf = (implicationsOf x).state.accounts.get? d.val ⦄ := by
+  step with sortedMap_get_spec _ u32Nat accountOf u32_keyRefines x.state.accounts d hx.1.1.1 as ⟨o, ho⟩
+  rw [ho]; simp [implicationsOf, partialStateOf, accountsOf, Std.ExtTreeMap.get?_eq_getElem?, u32Nat]
+
+/-- `supervisor`'s checks and update on $x$. -/
+theorem supervisor_checked_spec (x : ctx.Implications) (d u : U32) (hx : ImplInv x)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.supervisor_checked x d u ⦃ r =>
+      r.1.val = (Spec.Acc.supervisorStep (implicationsOf x) d.val u.val).1 ∧
+      implicationsOf r.2 = (Spec.Acc.supervisorStep (implicationsOf x) d.val u.val).2 ∧
+      ImplInv r.2 ⦄ := by
+  unfold host.accumulate.supervisor_checked Spec.Acc.supervisorStep
+  step with accounts_contains_spec x d hx as ⟨b, hb⟩
+  cases hA : (implicationsOf x).state.accounts.get? d.val with
+  | none =>
+    rw [hA] at hb; simp only [Option.isSome_none] at hb
+    simp only [hb, Bool.false_eq_true, ↓reduceIte]
+    step*
+  | some A =>
+    rw [hA] at hb; simp only [Option.isSome_some] at hb
+    simp only [hb, ↓reduceIte]
+    step with accounts_get_spec x u hx as ⟨ou, hou⟩
+    rw [← hou]
+    cases ou with
+    | none => step*; simp_all
+    | some ua =>
+      simp only [Option.map_some]
+      step with Refines.JamAccount.effective_supervisor_spec x.state.accounts d hx.1.1.1 as ⟨es, hes⟩
+      have hacc : (implicationsOf x).state.accounts = accountsOf x.state.accounts := rfl
+      have hid : (implicationsOf x).id = x.id.val := rfl
+      rw [hacc, hid, ← hes]
+      split
+      · rename_i hne
+        have : x.id.val ≠ es.val := fun e => (by simpa using hne : x.id ≠ es) (UScalar.eq_of_val_eq e)
+        simp only [this, ne_eq, not_false_eq_true, ↓reduceIte]
+        step*
+      · rename_i heq
+        have : x.id.val = es.val := by simp at heq; rw [heq]
+        simp only [this, ne_eq, not_true_eq_false, ↓reduceIte]
+        apply WP.spec_mono (put_account_spec x d hx h64
+          (fun a => { a with supervisor := u, supervisor_created := ua.created })
+          (fun a ha => ha) A hA)
+        rintro r ⟨hr1, ⟨a, haA, _, hr2⟩, hr3⟩
+        refine ⟨by rw [hr1, Spec.Acc.OK_eq]; simp [host.general.OK], ?_, hr3⟩
+        rw [hr2, ← haA]; rfl
+
+/-- `supervisor` (Ω_V) on the context. -/
+theorem host_supervisor_spec (gas : U64) (regs : Std.Array U64 13#usize) (μ : PVM.Memory)
+    (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_supervisor gas regs c ⦃ r =>
+      hostStatusOf r.1.1 = (JAM.AccHost.supervisor gas.val (regsOf regs) μ (ctxOf c)).status ∧
+      r.1.2.val = (JAM.AccHost.supervisor gas.val (regsOf regs) μ (ctxOf c)).gas ∧
+      regsOf r.2.1 = (JAM.AccHost.supervisor gas.val (regsOf regs) μ (ctxOf c)).regs ∧
+      (JAM.AccHost.supervisor gas.val (regsOf regs) μ (ctxOf c)).mem = μ ∧
+      ctxOf r.2.2 = (JAM.AccHost.supervisor gas.val (regsOf regs) μ (ctxOf c)).ctx ∧ CtxInv r.2.2 ⦄ := by
+  unfold host.accumulate.host_supervisor
+  step with charge_spec gas (some 1000#u64) 1000 (by simp [GasIs]) as ⟨cg, hcg⟩
+  rw [Spec.Acc.supervisor_eq, charged_of_charge hcg]
+  cases cg with
+  | none => simp [hostStatusOf, hc]
+  | some left =>
+    dsimp only
+    step as ⟨w, hw⟩
+    step with tgt_spec w c.x.id as ⟨dd, hdd⟩
+    step as ⟨w2, hw2⟩
+    step with tgt_spec w2 c.x.id as ⟨uu, huu⟩
+    rw [reg7, reg8, ← hw, ← hw2]
+    have hid : (ctxOf c).1.id = c.x.id.val := rfl
+    rw [hid, ← hdd, ← huu]
+    step as ⟨i2, hi2⟩
+    have hi2v : i2.val = 2 ^ 32 - 1 := by
+      rw [hi2, UScalar.cast_val_eq]; simp [core.num.U32.MAX, U32.rMax]
+    have hacc : (ctxOf c).1.state.accounts = accountsOf c.x.state.accounts := rfl
+    split
+    · rename_i hgt
+      have hD : 2 ^ 32 ≤ dd.val := by scalar_tac
+      have hs : Spec.Acc.supervisorStep (ctxOf c).1 dd.val uu.val = (JAM.Result.WHO, (ctxOf c).1) := by
+        unfold Spec.Acc.supervisorStep; rw [hacc, accounts_get_large _ _ hD]
+      rw [hs]
+      step*
+      simp_all [regsOf_set7, hostStatusOf]
+    · rename_i hle
+      step as ⟨i5, hi5⟩
+      have hi5v : i5.val = 2 ^ 32 - 1 := by
+        rw [hi5, UScalar.cast_val_eq]; simp [core.num.U32.MAX, U32.rMax]
+      split
+      · rename_i hgt
+        have hU : 2 ^ 32 ≤ uu.val := by scalar_tac
+        have hs : Spec.Acc.supervisorStep (ctxOf c).1 dd.val uu.val = (JAM.Result.WHO, (ctxOf c).1) := by
+          unfold Spec.Acc.supervisorStep; rw [hacc, accounts_get_large _ uu.val hU]
+          split <;> simp_all
+        rw [hs]
+        step*
+        simp_all [regsOf_set7, hostStatusOf]
+      · rename_i hle2
+        step as ⟨d1, hd1⟩
+        step as ⟨u1, hu1⟩
+        have hd1v : d1.val = dd.val := by
+          rw [hd1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+        have hu1v : u1.val = uu.val := by
+          rw [hu1, UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; scalar_tac)
+        step with supervisor_checked_spec c.x d1 u1 hc.1 h64 as ⟨rr, hr1, hr2, hr3⟩
+        rw [hd1v, hu1v] at hr1 hr2
+        obtain ⟨r1, x'⟩ := rr
+        simp only at hr1 hr2 hr3 ⊢
+        step as ⟨regs1, hregs1⟩
+        refine ⟨rfl, by rw [hregs1, regsOf_set7, hr1]; rfl, ?_, ⟨hr3, hc.2⟩⟩
+        simp only [ctxOf] at hr2 ⊢
+        rw [hr2]
+
 end Refines.JamAccumulate
