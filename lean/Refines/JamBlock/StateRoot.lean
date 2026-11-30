@@ -344,4 +344,88 @@ theorem encode_recent_spec (h : Slice jam_codec.RecentBlock) (hP : ∀ x ∈ h.v
   step with encode_mmr_fit_spec b o1 (by omega) as ⟨o2, h2⟩
   rw [h2, h1, List.append_assoc]
 
+/-! ## $T(\sigma)$ and $M_\sigma(\sigma)$ -/
+
+open Bridge.Block in
+/-- The sixteen component encodings $C(1)$–$C(16)$ of a jam-lean state, as `JAM.State.serializeList`
+    gives them (`Spec.StateSerialize.serializeList_eq`). -/
+def components (σ : JAM.State) : List (List UInt8) :=
+  [JAM.Codec.seq (JAM.Codec.varSeq id) σ.authPools, JAM.Codec.seq (JAM.Codec.seq id) σ.authQueue,
+   JAM.Serialize.recent σ.recent, JAM.Serialize.gamma σ, JAM.Serialize.disputes σ.disputes,
+   JAM.Codec.seq id σ.eta, JAM.Serialize.keys σ.staging, JAM.Serialize.keys σ.active,
+   JAM.Serialize.keys σ.prev, JAM.Serialize.avail σ.avail, JAM.Codec.fixed 4 σ.tau,
+   JAM.Serialize.privileges σ, JAM.Serialize.stats σ, JAM.Serialize.ready σ.ready,
+   JAM.Serialize.accumulated σ.accumulated, JAM.Serialize.lastAccOut σ.lastAccOut]
+
+/-- **Physical capacity** (undischarged): each of the sixteen component encodings fits in a `usize`, and
+    so does the number of dictionary entries, $16 + \sum_{\text{accounts}} (1 + |\text{entries}| + |\text{preimages}|)$. -/
+structure SerialFits (s : jam_block.state.State) : Prop where
+  comps : ∀ c ∈ components (Bridge.Block.stateOf s), c.length ≤ Usize.max
+  dict : 16 + (s.accounts.val.map fun e => acctLoad e.value).sum ≤ Usize.max
+
+theorem ofList_insAll (l : List (List UInt8 × List UInt8)) : Std.ExtTreeMap.ofList l compare = insAll ∅ l := by
+  rw [Std.ExtTreeMap.ofList_eq_insertMany_empty, Std.ExtTreeMap.insertMany_list_eq_foldl]; rfl
+
+theorem deref_val {α : Type} (v : alloc.vec.Vec α) : (alloc.vec.Vec.deref v).val = v.val := by
+  simp [alloc.vec.Vec.deref]
+
+theorem bytes_new : bytes (alloc.vec.Vec.new U8) = [] := rfl
+theorem new_len : (alloc.vec.Vec.new U8).val.length = 0 := rfl
+
+section
+open Bridge.Block
+variable (s : jam_block.state.State)
+
+theorem c1_eq : JAM.Codec.seq (JAM.Codec.varSeq id) (stateOf s).authPools =
+    JAM.Codec.seq (JAM.Codec.varSeq id) ((alloc.vec.Vec.deref s.auth_pools).val.map (·.val.map hashList)) := by
+  simp [stateOf, pools, hashes, deref_val]
+theorem c2_eq : JAM.Codec.seq (JAM.Codec.seq id) (stateOf s).authQueue =
+    JAM.Codec.seq (JAM.Codec.seq id) ((alloc.vec.Vec.deref s.auth_queue).val.map (·.val.map hashList)) := by
+  simp [stateOf, pools, hashes, deref_val]
+theorem c3_eq : JAM.Serialize.recent (stateOf s).recent =
+    JAM.Codec.varSeq recentEnc ((alloc.vec.Vec.deref s.recent_history).val.map recentBlock) ++
+      JAM.MMR.encode (Bridge.History.mmr (alloc.vec.Vec.deref s.belt).val) := by
+  rw [recent_eq]; simp only [stateOf, deref_val]; rfl
+theorem c4_eq : JAM.Serialize.gamma (stateOf s) =
+    gammaEnc (alloc.vec.Vec.deref s.pending).val (alloc.vec.Vec.deref s.ring_root) s.seal_keys
+      (alloc.vec.Vec.deref s.accumulator).val := by
+  rw [gamma_eq]; simp [stateOf, gammaEnc, deref_val, bytes, sbytes]
+theorem c5_eq : JAM.Serialize.disputes (stateOf s).disputes = JAM.Serialize.disputes
+    ⟨sortedSet octets32 s.disputes.good, sortedSet octets32 s.disputes.bad,
+      sortedSet octets32 s.disputes.wonky, sortedSet octets32 s.disputes.offenders⟩ := rfl
+theorem c6_eq (e : Slice (Std.Array U8 32#usize)) (he : e.val = s.eta.val) :
+    JAM.Codec.seq id (stateOf s).eta = JAM.Codec.seq hashList e.val := by
+  rw [he]; exact seq_alist_hash _
+theorem c7_eq : JAM.Serialize.keys (stateOf s).staging =
+    JAM.Serialize.keys ((alloc.vec.Vec.deref s.staging).val.map key336) := by
+  simp [stateOf, deref_val, keys_alist]
+theorem c8_eq : JAM.Serialize.keys (stateOf s).active =
+    JAM.Serialize.keys ((alloc.vec.Vec.deref s.active).val.map key336) := by
+  simp [stateOf, deref_val, keys_alist]
+theorem c9_eq : JAM.Serialize.keys (stateOf s).prev =
+    JAM.Serialize.keys ((alloc.vec.Vec.deref s.prev).val.map key336) := by
+  simp [stateOf, deref_val, keys_alist]
+theorem c10_eq : JAM.Serialize.avail (stateOf s).avail =
+    JAM.Serialize.avail (availAssignments (alloc.vec.Vec.deref s.avail).val) := by
+  simp [stateOf, deref_val]
+theorem c12_eq : JAM.Serialize.privileges (stateOf s) =
+    privilegesEnc s.manager.val ((alloc.vec.Vec.deref s.assigners).val.map (·.val)) s.delegator.val
+      s.registrar.val (sortedMap u32Nat (fun g : Std.U64 => g.val) s.always_acc) := by
+  rw [privileges_eq]; simp [stateOf, privilegesEnc, deref_val]
+theorem c13_eq : JAM.Serialize.stats (stateOf s) =
+    statsEnc ((alloc.vec.Vec.deref s.val_stats).val.map vrec) ((alloc.vec.Vec.deref s.val_stats_last).val.map vrec)
+      ((alloc.vec.Vec.deref s.core_stats).val.map crec) (sortedMap u32Nat srec s.service_stats) := by
+  rw [stats_eq]; simp [stateOf, statsEnc, serviceStatsEnc, deref_val]
+theorem c14_eq : JAM.Serialize.ready (stateOf s).ready =
+    JAM.Serialize.ready ((alloc.vec.Vec.deref s.ready).val.map fun q => q.val.map Bridge.Acc.readyEntryOf) := by
+  simp [stateOf, deref_val]
+theorem c15_eq : JAM.Serialize.accumulated (stateOf s).accumulated =
+    JAM.Serialize.accumulated ((alloc.vec.Vec.deref s.accumulated).val.map Bridge.hashSet) := by
+  simp [stateOf, deref_val]
+theorem c16_eq : JAM.Serialize.lastAccOut (stateOf s).lastAccOut =
+    JAM.Serialize.lastAccOut ((alloc.vec.Vec.deref s.last_acc_out).val.map fun p => (p.1.val, hashList p.2)) := by
+  simp [stateOf, deref_val, Bridge.Acc.outputOf, Bridge.Acc.octetsOf, hashList]
+
+end
+
 end Refines.JamBlock.StateRoot
