@@ -27,6 +27,12 @@ No JAM or PVM implementation other than jam-lean was consulted.
   if and only if the Aeneas function fails.
 - Only `propext`, `Classical.choice` and `Quot.sound` are used.
 
+**Phase 2: the runtime's trusted crate** (§6).
+- Proved at binary level:
+  - the entry trampoline (`tramp_enter`, `tramp_return`);
+  - `ExecBuf`'s two computed steps, `page_len` and `copy_bytes` (E1, E2).
+- Trusted, as the OS interface: four libc calls and `abort`.
+
 **Costs.**
 - About 10 Lean lines per machine instruction once the shared lemmas exist (about 300 lines,
   written once).
@@ -347,18 +353,51 @@ after about 1 month building the automation.
 
 ## 6. Phase 2: the runtime's trusted part
 
-Target (Adam, via @parent):
-- the ~25-instruction trampoline: save the callee-saved registers, load X20–X23 from the bases
-  array, set X24 = exitAddr, branch to the entry stub, restore, `ret`;
-- plus `ExecBuf`, the call cast and the pointer conversions (~40 Rust lines);
-- all proved against `NativeCall′`.
+Target (Adam, via @parent): the trampoline, `ExecBuf`, the call and the pointer conversions, proved
+against the call clause `NativeCall′`, with libc's calls trusted as the OS interface.
 
-libc and the C library's `mmap` stay trusted as the OS interface.
+**The crate** (`crates/jam-recomp-native`, `no_std`, AArch64 only; one dependency, `libc` 0.2.190):
 
-Status: waiting for the core child's file paths and the final `NativeCall′` statement. The Phase-1
-method applies directly. The trampoline is the decode_le pattern: a frame, register moves, no loop.
-The Rust parts are short leaves around `extern "C"` calls, whose effects become hypotheses (the OS
-contract).
+| Item | Status |
+|---|---|
+| `jam_trampoline` (22 instructions, `global_asm!`) | proved: `BinarySpike.Trampoline.tramp_enter`, `tramp_return` |
+| `call(bases, call_addr)`, `exit_addr()` = trampoline + 52, `ptr_u64` | trusted (one call, an address computation, a cast) |
+| `page_len(n)`: `None` for `0` or on overflow, else `n` rounded up to 4 KiB | proved: `BinarySpike.ExecBuf.page_len_binary` (E1) |
+| `copy_bytes(dst, src)`: a byte loop with volatile stores (no `memcpy`) | proved: `BinarySpike.ExecBuf.copy_bytes_binary` (E2) |
+| `ExecBuf::new` = `page_len`, `mmap` RW, `copy_bytes`, `mprotect` RX, `__clear_cache`; `Drop` = `munmap` | the libc calls trusted (README, trusted base) |
+| `install(slot, code) -> (code base, exit)`: aborts if `ExecBuf::new` returns `None` (decision D-a) | trusted (`abort` is a process-level failure, never a wrong result) |
+
+**The trampoline.** It saves x19–x30 in a 96-byte frame and loads X20–X23 from the bases array
+`[region, page table, djump table, context]`. It sets X24 = its return label, stores the frame's
+address in **context word 20**, and branches to the entry stub. At the return label it reloads `sp`
+from context word 20, restores the registers and returns. It assumes nothing about `sp` at
+exitAddr, because the core does not prove `sp` preserved. Context word 20 is outside what native
+code may write. `BinarySpike.Trampoline.ctx_slot_not_writable` checks it against
+`RecompilerCore.ctxWords` = 20 (`Layout.Writable`, lean/Recomp/Core/Relation.lean), so widening
+`Writable` breaks the build. No proved Rust writes context words ≥ 20: the host loop writes words
+0–18 only (`host_loop.rs`, constant indices), and words 20–21 belong to the trusted crate (`Ctx`
+becomes `[u64; 22]` with the core child's restated clause).
+
+**Composition** (the argument behind the trusted clause; a Lean statement is the core child's
+restated `NativeCallAt`):
+1. `tramp_enter` gives a `Fixed` state at the call address. The Rust `call` derives the four bases
+   from the buffers it passes, and `install` returns the code base (`ExecBuf::addr`) and exit
+   (`exit_addr()`).
+2. The core's `CallSimulation`/`Segment` runs the native code to the first arrival at exitAddr,
+   leaving every byte outside `L.Writable` unchanged and X23 = the context base (`Fixed`).
+3. Then `tramp_return` applies: context word 20 is outside `Writable`, and so is the frame, given one
+   OS fact: at each native call, the trampoline's 96-byte stack frame is disjoint from the Writable region (the PVM region and ctx words 0–19); an OS non-overlap fact, trusted. Used where `tramp_return` composes with `NativeCallAt`.
+
+**`ExecBuf`.** Two statements are proved. E1 (`page_len_binary`, 6 instructions, no loop) returns
+rustc's two-register `Option<usize>`: tag in `x0`, payload in `x1`. E2 (`copy_bytes_binary`,
+7 instructions, one loop) is proved by induction on the bytes left, with an invariant at the loop
+head (`Inv`): bytes `dst + k` for `k < i` copied, every other byte as at entry. Its disjointness
+hypothesis is `mmap`'s freshness. The code buffer is never written after `mprotect`. That is what
+makes LNSym's fixed program map, separate from data memory, a faithful model of the installed code.
+
+**Cost.** Trampoline 475 lines, E1 and E2 together 434 lines of Lean. Each proof uses the
+Phase-1 method unchanged (one semantics lemma per instruction, `stepi_at`, `Reaches`), with no new
+LNSym instructions.
 
 ## Files
 
@@ -370,6 +409,7 @@ contract).
 | `extract.py`, `gencode.py` | code by symbol, and the generated `Code/*.lean` |
 | `coverage.py` | LNSym coverage measurement |
 | `Basic.lean` | the theorem shape (`WordsAt`, `Reaches`, `Returns`, `Panics`, `Outcome`) |
-| `DecodeLe.lean`, `DivS64.lean`, `LeadingOnes.lean` | the proofs |
+| `DecodeLe.lean`, `DivS64.lean`, `LeadingOnes.lean` | the Phase-1 proofs |
+| `Trampoline.lean`, `ExecBuf.lean` | Phase 2: the trusted crate's trampoline, `page_len`, `copy_bytes` |
 
 `lean-isa/lakefile.lean` gains the `BinarySpike` library. `lean-isa/AxiomCheck.lean` checks it.
