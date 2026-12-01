@@ -84,7 +84,7 @@ is the statistics stage's.
 take, each conjunct naming its theorem: I·C·(E+1) < 2^32 and 0 < I (`accumulate_spec_cap`'s
 `hpar`), K < 2^32 (`RecBound.lt_u64`), C·(G_R + W_M + W_X + T + W_I + I) < 2^64 (`serviceLim`,
 `serviceStats_fits`'s `hlim`), C < 2^16 (`coreBound`, core indices are `u16`; it gives the lemma `ParamsOK.validators`, 3C < 2^32, so validator-set lengths fit a `u32`), and
-2 ≤ C (`cores`, without which 𝕍 is empty), J < 2^32 (`reportDeps`, for the setup's `PrepCap`), and 3C + 257 ≤ 2^16 (`ringFits`: the Bandersnatch ring domain for 3C keys lies in the range 257 ≤ dom ≤ 2^16 that the proved ring instance supports; used by the closed theorems at `cryptoFor srs (ringDomainOf P)`). `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` by
+2 ≤ C (`cores`, without which 𝕍 is empty), J < 2^32 (`reportDeps`, for the setup's `PrepCap`), and 3C + 257 ≤ 2^16 (`ringFits`: the Bandersnatch ring domain for 3C keys lies in the range 257 ≤ dom ≤ 2^16 that the proved ring instance supports; used by the closed theorems at `cryptoFor srs (ringDomainOf P)`), and (H + E(E+1) + E + 1)·C < 2^64 (`knownLim`: the known work packages of β_H, ξ, ω and ρ fit a 64-bit vector, for `KnownFits`). `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` by
 `decide`. G_T < 2^32 is not a conjunct: no component theorem takes it, and the per-block
 `AccGasBound` implies it.
 
