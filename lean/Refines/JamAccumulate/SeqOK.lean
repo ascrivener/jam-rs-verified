@@ -2,6 +2,7 @@ import Spec.JamAccumulate.AccPar
 import Spec.JamAccumulate.Fits
 import Spec.JamAccumulate.PsiA
 import Spec.JamAccumulate.Deposit
+import Spec.JamAccumulate.RunOut
 import Aeneas
 
 /-! # The outer accumulation's hypotheses on jam-lean's run
@@ -69,15 +70,19 @@ def GasFit (g : Int) (t : List DeferredTransfer) (r : List WorkReport) (f : Std.
 /-- **`SeqOK`**: along jam-lean's `accSeq` run from these arguments, every round satisfies `RoundOK`
     (discharges listed there), its gas arithmetic fits `i128` (`GasFit`, and the post-round sum: block
     limits), and the round's vectors (the report and transfer counts with `svcs`, the next transfers) and
-    the run's outputs fit vectors (physical capacity). -/
+    the run's outputs fit vectors (physical capacity). The outputs are counted by `runOut`, over the
+    rounds that complete, so they fit even on a run that a later round fails: the Rust loop appends each
+    round's outputs before it runs the next round. On a run that succeeds this is the result's lengths
+    (`Spec.Acc.runOut_of_ok`). -/
 def SeqOK (params : Params) (entropy : List UInt8) (slot : Nat) :
     Nat → Int → List DeferredTransfer → List WorkReport → PartialState → Std.ExtTreeMap Nat Nat → Prop
   | 0, _, _, _, _, _ => True
   | fuel + 1, g, t, r, e, f =>
     GasFit g t r f ∧
     r.length + t.length + (r.flatMap fun w => w.digests.map (·.service)).length + f.size ≤ Usize.max ∧
-    (∀ res, accSeq params entropy slot (fuel + 1) g t r e f = .ok res →
-      res.2.2.1.length ≤ Usize.max ∧ res.2.2.2.1.length ≤ Usize.max ∧ res.2.2.2.2.length ≤ Usize.max) ∧
+    ((runOut params entropy slot (fuel + 1) g t r e f).1 ≤ Usize.max ∧
+      (runOut params entropy slot (fuel + 1) g t r e f).2.1 ≤ Usize.max ∧
+      (runOut params entropy slot (fuel + 1) g t r e f).2.2 ≤ Usize.max) ∧
     (match roundSplit g t r e f with
      | (i, tBang, tQ, n) =>
        n = 0 ∨

@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.SeqOK
 import Spec.AccCap
+import Spec.AccCap.RunOut
 
 /-! # `SeqOK` from block limits
 
@@ -104,10 +105,9 @@ theorem seqOK_of (h64 : 2 ^ 32 < Usize.max) (K : Nat) (hK : K < 2 ^ 32) :
     · -- the round's counts
       rw [← digcount_eq]
       rw [hU]; omega
-    · -- the run's outputs
-      intro res hres'
-      obtain ⟨h1, h2⟩ := accSeq_out_len params entropy slot (fuel + 1) g t r e f res hres'
-      obtain ⟨c, hc1, hc2, -⟩ := accSeq_gas params entropy slot hR (fuel + 1) g t r e f res hres' hinv
+    · -- the outputs of the run's completed rounds, including those before a failing round
+      have hx := runOut_xfers_le params entropy slot (fuel + 1) g t r e f K hinv hK'
+      obtain ⟨h1, h2⟩ := runOut_le params entropy slot (fuel + 1) g t r e f K hinv hK'
       rw [hU]
       refine ⟨by omega, by omega, by omega⟩
     · -- the round

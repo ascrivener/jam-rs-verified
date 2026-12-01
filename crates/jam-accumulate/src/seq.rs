@@ -153,8 +153,23 @@ pub fn append_gas(a: Vec<(u32, u64)>, b: &[(u32, u64)]) -> Vec<(u32, u64)> {
 /// uses and the transfers accumulated.
 pub type SeqOut = (usize, PartialState, Vec<(u32, [u8; 32])>, Vec<(u32, u64)>, Vec<DeferredTransfer>);
 
+/// `a ++ b` for transfers, appending to `a` in place.
+pub fn append_xfers(a: Vec<DeferredTransfer>, b: &[DeferredTransfer]) -> Vec<DeferredTransfer> {
+    let mut a = a;
+    let mut k: usize = 0;
+    while k < b.len() {
+        a.push(b[k].clone());
+        k += 1;
+    }
+    a
+}
+
 /// $\Delta_+(g, \mathbf{t}, \mathbf{r}, \mathbf{e}, \mathbf{f})$ (GP v0.8.1 eq. `accseq`) with at most `fuel`
 /// rounds: `FuelExhausted` when it runs out (jam-lean note A47).
+///
+/// A loop over the rounds, not recursion (one stack frame per round overflowed on long blocks): the
+/// outputs of the rounds so far are kept in `b_acc`, `u_acc` and `t_acc`, and each round's are
+/// appended after it, so the result is the recursion's `b* ++ b` (and so on) in the same order.
 ///
 /// Refines `JAM.accSeq params entropy slot fuel g t r e f`.
 pub fn acc_seq<I: Invoke<M>, M: Mem, H: Blake2b256>(
@@ -169,31 +184,44 @@ pub fn acc_seq<I: Invoke<M>, M: Mem, H: Blake2b256>(
     e: PartialState,
     f: &SortedMap<u32, u64>,
 ) -> Result<SeqOut, AccumulationError> {
-    if fuel == 0 {
-        return Err(AccumulationError::FuelExhausted);
-    }
-    let fixed = fixed_gas(t, f);
-    let i = reports_that_fit(r, fixed, g);
-    let svcs = round_services(r, i, f);
-    let (bang, q) = partition_xfers(&svcs, &e.accounts, t);
-    let n = i + bang.len() + f.len();
-    if n == 0 {
-        return Ok((0, e, Vec::new(), Vec::new(), Vec::new()));
-    }
-    let (e_star, t_star, b_star, u_star) = match acc_par::<I, M, H>(inv, params, entropy, slot, &e, &bang, &r[0..i], f) {
-        Ok(x) => x,
-        Err(err) => return Err(err),
-    };
-    let g_star = gas_after(g, &t_star, &u_star);
-    let t_next = concat_xfers(&q, &t_star);
     let empty: SortedMap<u32, u64> = SortedMap::empty();
-    let (j, e2, b, u, t_dagger) =
-        match acc_seq::<I, M, H>(inv, params, entropy, slot, fuel - 1, g_star, &t_next, &r[i..r.len()], e_star, &empty) {
+    let mut fuel = fuel;
+    let mut g = g;
+    let mut tc: Vec<DeferredTransfer> = append_xfers(Vec::new(), t);
+    let mut ofs: usize = 0;
+    let mut e = e;
+    let mut first = true;
+    let mut j_acc: usize = 0;
+    let mut b_acc: Vec<(u32, [u8; 32])> = Vec::new();
+    let mut u_acc: Vec<(u32, u64)> = Vec::new();
+    let mut t_acc: Vec<DeferredTransfer> = Vec::new();
+    loop {
+        if fuel == 0 {
+            return Err(AccumulationError::FuelExhausted);
+        }
+        let fc: &SortedMap<u32, u64> = if first { f } else { &empty };
+        let rc = &r[ofs..r.len()];
+        let fixed = fixed_gas(&tc, fc);
+        let i = reports_that_fit(rc, fixed, g);
+        let svcs = round_services(rc, i, fc);
+        let (bang, q) = partition_xfers(&svcs, &e.accounts, &tc);
+        let n = i + bang.len() + fc.len();
+        if n == 0 {
+            return Ok((j_acc, e, b_acc, u_acc, t_acc));
+        }
+        let (e_star, t_star, b_star, u_star) = match acc_par::<I, M, H>(inv, params, entropy, slot, &e, &bang, &rc[0..i], fc) {
             Ok(x) => x,
             Err(err) => return Err(err),
         };
-    let b_all = append_yields(b_star, &b);
-    let u_all = append_gas(u_star, &u);
-    let t_all = concat_xfers(&bang, &t_dagger);
-    Ok((i + j, e2, b_all, u_all, t_all))
+        g = gas_after(g, &t_star, &u_star);
+        tc = concat_xfers(&q, &t_star);
+        b_acc = append_yields(b_acc, &b_star);
+        u_acc = append_gas(u_acc, &u_star);
+        t_acc = append_xfers(t_acc, &bang);
+        j_acc += i;
+        ofs += i;
+        e = e_star;
+        first = false;
+        fuel -= 1;
+    }
 }
