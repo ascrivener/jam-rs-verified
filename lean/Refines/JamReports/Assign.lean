@@ -163,7 +163,7 @@ theorem byteArr_to_slice (e : Std.Array U8 32#usize) : byteArr (Std.Array.to_sli
 
 /-- **$P(v, e, t)$** (jam-lean `permute`), for a Blake2b instance satisfying `HashRefines` and
     $t < 2^{32}$. -/
-@[step] theorem permute_spec {H : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+@[step] theorem permute_spec {H : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (params : jam_work.Params) (v : Usize) (e : Std.Array U8 32#usize) (t : U64) (ht : t.val < 2 ^ 32) :
     assign.permute hinst params v e t ⦃ r =>
       nats r.val = JAM.permute (paramsOf params) v.val (ablob e) t.val ⦄ := by
@@ -252,7 +252,7 @@ def AssignAgrees (m : assign.Assignments) (a : JAM.Assignments) : Prop :=
   nats m.cores.val = a.cores ∧ m.keys.val.map octets32 = a.keys
 
 /-- **$\mathbf{M}$** (jam-lean `assignments`). -/
-@[step] theorem assignments_spec {H : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+@[step] theorem assignments_spec {H : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (params : jam_work.Params) (i : ReportsInput) (g : JAM.RefineContext → Bool)
     (hinv : SetInv octets32 i.offenders) :
     assign.assignments hinst params i ⦃ m =>
@@ -268,7 +268,7 @@ def AssignAgrees (m : assign.Assignments) (a : JAM.Assignments) : Prop :=
   trivial
 
 /-- **$\mathbf{M}^\ast$** (jam-lean `priorAssignments`). -/
-@[step] theorem prior_assignments_spec {H : Type} (hinst : jam_shuffle.Hasher H)
+@[step] theorem prior_assignments_spec {H : Type} (hinst : jam_hash.Blake2b256 H)
     (hH : HashRefines hinst.hash256) (params : jam_work.Params) (i : ReportsInput)
     (g : JAM.RefineContext → Bool) (hinv : SetInv octets32 i.offenders) :
     assign.prior_assignments hinst params i ⦃ m =>

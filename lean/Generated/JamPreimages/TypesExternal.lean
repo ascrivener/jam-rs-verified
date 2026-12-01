@@ -4,4 +4,4 @@ module
 public import Generated.JamAccount.Types
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
-public import Generated.JamShuffle.Types
+public import Generated.JamHash.Types

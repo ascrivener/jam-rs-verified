@@ -33,8 +33,9 @@ nothing here.
 
 **`Refines.JamHash.Blake2b.blake2b_hashRefines`**: the `Blake2b` instance of `Blake2b256` satisfies
 `Bridge.HashRefines`. Every theorem that takes a `Blake2b256` instance with that hypothesis
-therefore holds, with no hash hypothesis, for this instance. (The consumers move from their own
-`Hasher` traits to `Blake2b256`, with such corollaries, in their own changes.)
+therefore holds, with no hash hypothesis, for this instance. Every consumer now takes `Blake2b256`
+(jam-shuffle's and jam-account's `Hasher` traits are gone), with `*_blake2b` corollaries where a
+model witness exists.
 
 **Bridges.** Only `Bridge.byteArr` (Aeneas `u8` list → `ByteArray`, octet by octet; injective,
 `Bridge.byteArr_injective`). Inside the proof, `toU` reads an Aeneas `u64` as a `UInt64` (the same

@@ -17,7 +17,7 @@ theorem X_GUARANTEE_bytes :
 /-- The message a guarantor signs, $\mathsf{X}_G \frown \mathcal{H}(\mathcal{E}(r))$, for a Blake2b
     instance satisfying `HashRefines`, a report carrying its order invariants, and an encoding that
     fits in a `usize`. -/
-@[step] theorem guarantee_message_spec {Hs : Type} (hinst : jam_shuffle.Hasher Hs)
+@[step] theorem guarantee_message_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
     (hH : HashRefines hinst.hash256) (r : jam_codec.WorkReport) (hs : ReportSorted r)
     (hfit : (workReport r).encode.length ≤ Usize.max) :
     guarantee_message hinst r ⦃ m =>
@@ -309,7 +309,7 @@ decreasing_by scalar_decr_tac
 
 /-- **One guarantee's conditions** (jam-lean `checkGuarantee`), given $\mathbf{M}$ and $\mathbf{M}^\ast$,
     for a report carrying its order invariants whose encoding fits in a `usize`. -/
-@[step] theorem check_guarantee_spec {H E : Type} (hinst : jam_shuffle.Hasher H)
+@[step] theorem check_guarantee_spec {H E : Type} (hinst : jam_hash.Blake2b256 H)
     (hH : HashRefines hinst.hash256) (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (params : jam_work.Params) (i : ReportsInput)
     (g : JAM.RefineContext → Bool) (cur prior : assign.Assignments)

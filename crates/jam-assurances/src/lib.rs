@@ -4,13 +4,13 @@
 //!
 //! The errors and their order are jam-lean's: each assurance in turn, the assurer index's range,
 //! the strict order of assurers, the signature, then the bits. Cryptography is a parameter: Ed25519
-//! through [`EdVerify`], Blake2b-256 through jam-shuffle's [`Hasher`].
+//! through [`EdVerify`], Blake2b-256 through [`jam_hash::Blake2b256`].
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains, no `dyn`.
 
 use jam_codec::{encode_bits, encode_hash, Assurance, AvailAssignment, Encode, WorkReport};
 use jam_ed25519::EdVerify;
-use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 
 /// What the transition reads besides $\rho$ and $\mathbf{E}_A$ (jam-lean `AssurancesInput`).
 pub struct AssurancesInput {
@@ -45,7 +45,7 @@ fn bit_at(bs: &[bool], i: usize) -> bool {
 }
 
 /// $\mathsf{X}_A \frown \mathcal{H}(\mathcal{E}(\mathbf{H}_P, f))$ (GP eq. `assurancesig`).
-pub fn assurance_message<Hs: Hasher>(parent: &[u8; 32], bits: &[bool]) -> Vec<u8> {
+pub fn assurance_message<Hs: Blake2b256>(parent: &[u8; 32], bits: &[bool]) -> Vec<u8> {
     let mut e: Vec<u8> = Vec::new();
     encode_hash(parent, &mut e);
     encode_bits(bits, &mut e);
@@ -71,7 +71,7 @@ fn bits_on_empty_core(rho: &[Option<AvailAssignment>], bits: &[bool]) -> bool {
 }
 
 /// One assurance's conditions (jam-lean `checkAssurance`); `prev` is the previous assurer.
-pub fn check_assurance<Hs: Hasher, E: EdVerify>(
+pub fn check_assurance<Hs: Blake2b256, E: EdVerify>(
     i: &AssurancesInput,
     rho: &[Option<AvailAssignment>],
     prev: Option<u16>,
@@ -99,7 +99,7 @@ pub fn check_assurance<Hs: Hasher, E: EdVerify>(
 }
 
 /// Checks every assurance in turn.
-fn check_all<Hs: Hasher, E: EdVerify>(
+fn check_all<Hs: Blake2b256, E: EdVerify>(
     i: &AssurancesInput,
     rho: &[Option<AvailAssignment>],
     xs: &[Assurance],
@@ -200,7 +200,7 @@ fn available_encodings(rho: &[Option<AvailAssignment>], xs: &[Assurance], valida
 /// reports of the cores, in core order, that more than two thirds of $|\kappa|$ assure) and $\rho$
 /// after assurances, which clears a core when its report is in $\mathbf{R}$ (compared by encoding), it
 /// timed out ($\mathbf{H}_T \ge t + \mathsf{U}$) or $|\kappa| \ne |\kappa'|$. `timeout` is $\mathsf{U}$.
-pub fn assurances<Hs: Hasher, E: EdVerify>(
+pub fn assurances<Hs: Blake2b256, E: EdVerify>(
     timeout: u32,
     i: &AssurancesInput,
     rho: Vec<Option<AvailAssignment>>,

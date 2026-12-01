@@ -4,7 +4,7 @@ module
 public import Aeneas
 public import Generated.JamAccount.Types
 public import Generated.JamCollections.Types
-public import Generated.JamShuffle.Types
+public import Generated.JamHash.Types
 public import Generated.JamCodec.Types
 public import Generated.JamPvm.Types
 public import Generated.JamWork.Types
@@ -115,7 +115,7 @@ structure ctx.AccCtx where
   y : ctx.Implications
 
 /-- [jam_accumulate::outer::AccOut]
-    Source: 'crates/jam-accumulate/src/outer.rs', lines 14:0-21:1
+    Source: 'crates/jam-accumulate/src/outer.rs', lines 15:0-22:1
     Visibility: public -/
 structure outer.AccOut where
   state : ctx.PartialState
@@ -126,7 +126,7 @@ structure outer.AccOut where
   provisions : alloc.vec.Vec ctx.Provision
 
 /-- [jam_accumulate::delta::Outcome]
-    Source: 'crates/jam-accumulate/src/delta.rs', lines 81:0-84:1
+    Source: 'crates/jam-accumulate/src/delta.rs', lines 82:0-85:1
     Visibility: public -/
 structure delta.Outcome where
   service : Std.U32
@@ -142,7 +142,7 @@ structure invoke.Invoke (Self : Type _) (M : Type _) where
     Result ((Std.U64 × jam_pvm.psi_m.InvOutput) × Self × H)
 
 /-- [jam_accumulate::handler::AccEnv]
-    Source: 'crates/jam-accumulate/src/handler.rs', lines 21:0-27:1
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 22:0-28:1
     Visibility: public -/
 structure handler.AccEnv where
   params : jam_work.Params
@@ -152,7 +152,7 @@ structure handler.AccEnv where
   code : alloc.vec.Vec Std.U8
 
 /-- [jam_accumulate::handler::AccHandler]
-    Source: 'crates/jam-accumulate/src/handler.rs', lines 30:0-34:1
+    Source: 'crates/jam-accumulate/src/handler.rs', lines 31:0-35:1
     Visibility: public -/
 structure handler.AccHandler (Hs : Type _) where
   env : handler.AccEnv

@@ -33,7 +33,7 @@ theorem accJ_eq (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (sl
     `accPar` result: the post-state, $\mathbf{t}'$, $\mathbf{b}$ and $\mathbf{u}$ through the bridges, or
     the same conflict. The post-state satisfies `StateInv`. -/
 theorem acc_par_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max)
     (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)

@@ -14,13 +14,8 @@ use jam_codec::{Assurance, AvailAssignment, Encode};
 use crate::blocks::{bits_text, rr, gen_guarantee, hash, join, rho_encoding, rho_text, sig};
 use crate::{hex, Lcg};
 
-pub struct Blake2b256;
-impl jam_shuffle::Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
+/// The proved Blake2b-256 (`jam_hash::Blake2b`) as the hash parameter.
+pub use jam_hash::Blake2b as Blake2b256;
 
 /// Accepts exactly when the signature's first octet equals the key's.
 pub struct StubEd;
