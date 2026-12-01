@@ -269,9 +269,37 @@ pub fn ready(r: &[ReadyEntry]) -> Vec<WorkReport> {
     out
 }
 
+/// `out` followed by clones of `g`.
+fn extend_reports(out: Vec<WorkReport>, g: &[WorkReport]) -> Vec<WorkReport> {
+    let mut out = out;
+    let mut i: usize = 0;
+    while i < g.len() {
+        out.push(clone_report(&g[i]));
+        i += 1;
+    }
+    out
+}
+
+/// `out` followed by $Q(\mathbf{q})$: the loop of `ready_order`.
+fn ready_order_from(out: Vec<WorkReport>, q: Vec<ReadyEntry>) -> Vec<WorkReport> {
+    let mut out = out;
+    let mut q = q;
+    loop {
+        let g = ready(&q);
+        if g.is_empty() {
+            return out;
+        }
+        let p = pkgs(&g);
+        let q2 = edit_queue(&q, &p);
+        out = extend_reports(out, &g);
+        q = q2;
+    }
+}
+
 /// $Q(\mathbf{r})$: the ready reports, then $Q$ of the queue edited by their packages, until none is
 /// ready. Each round removes at least one entry (jam-lean's `editQueue_length_lt`), so the loop
-/// ends.
+/// ends. A loop, not recursion: the number of rounds grows with the queue, which a chain of
+/// dependent packages can make long, so a recursive form could overflow the stack.
 ///
 /// Refines `JAM.readyOrder`.
 pub fn ready_order(r: &[ReadyEntry]) -> Vec<WorkReport> {
@@ -281,12 +309,71 @@ pub fn ready_order(r: &[ReadyEntry]) -> Vec<WorkReport> {
     }
     let p = pkgs(&g);
     let q = edit_queue(r, &p);
-    let mut out = g;
-    let rest = ready_order(&q);
-    let mut i: usize = 0;
-    while i < rest.len() {
-        out.push(clone_report(&rest[i]));
-        i += 1;
+    ready_order_from(g, q)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jam_codec::{AvailabilitySpec, HashDict, RefineContext};
+
+    fn hash(k: u32) -> Hash {
+        let mut h = [0u8; 32];
+        h[28..].copy_from_slice(&k.to_be_bytes());
+        h
     }
-    out
+
+    fn report(k: u32) -> WorkReport {
+        WorkReport {
+            spec: AvailabilitySpec {
+                package_hash: hash(k),
+                bundle_length: 0,
+                erasure_root: [0; 32],
+                erasure_shards: 0,
+                segment_root: [0; 32],
+                segment_count: 0,
+            },
+            context: RefineContext {
+                anchor_hash: [0; 32],
+                anchor_slot: 0,
+                anchor_state_root: [0; 32],
+                anchor_acc_out_log: [0; 32],
+                lookup_anchor_hash: [0; 32],
+                lookup_anchor_slot: 0,
+                lookup_anchor_state_root: [0; 32],
+                prerequisites: HashSet::empty(),
+            },
+            core: 0,
+            authorizer_hash: [0; 32],
+            auth_gas_used: 0,
+            auth_trace: Vec::new(),
+            segment_root_lookup: HashDict::empty(),
+            digests: Vec::new(),
+        }
+    }
+
+    /// Regression: a long dependency chain on a 2 MB stack. Entry k depends on the package of
+    /// entry k − 1, so $Q$ takes one round per entry; a recursive `ready_order` (one frame per
+    /// round) overflowed this stack.
+    #[test]
+    fn long_chain_on_small_stack() {
+        const N: u32 = 6_000;
+        let out = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let mut r = Vec::new();
+                for k in 0..N {
+                    let deps = if k == 0 { HashSet::empty() } else { HashSet::from_sorted(vec![hash(k - 1)]).unwrap() };
+                    r.push(ReadyEntry { report: report(k), deps });
+                }
+                ready_order(&r)
+            })
+            .unwrap()
+            .join()
+            .expect("ready_order overflowed a 2 MB stack");
+        assert_eq!(out.len(), N as usize);
+        for (k, w) in out.iter().enumerate() {
+            assert_eq!(w.spec.package_hash, hash(k as u32));
+        }
+    }
 }
