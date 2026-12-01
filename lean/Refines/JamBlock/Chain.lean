@@ -13,8 +13,8 @@ from any per-block refinement theorem that also returns `StateInvR` of the poste
 
 What carries from one block to the next: `StateInvR` (the step theorem's postcondition) and jam-lean's
 `StateInv` (`Discharge.stateInv_preserved_of`, which needs `0 < E`). What stays per block, at jam-lean's
-intermediate state: `BlockAccOK`, `AcctCap`, the disputes sets' room (`DisputesCapJ`) and the root's
-correctness. What stays per block on the block alone: `hxh`, `BlockSorted`, the size bounds and
+intermediate state: `BlockAccOK`, `AcctCap` and the root's correctness. The disputes sets' room
+(`Bridge.StateCap`) is not a hypothesis: `Discharge.stateCap_of_inv` derives it from `StateInv`. What stays per block on the block alone: `hxh`, `BlockSorted`, the size bounds and
 `GuaranteeOk`. -/
 
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Spec.BlockImportClosed
@@ -150,20 +150,6 @@ def importChainR {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_h
   runChain (fun inv anc s bx =>
     import.import_block_with hB kI eI vI rI invI memI rp ring inv anc (rootOf s) bx.2 s bx.1) (·.1)
 
-/-- Room in ψ for one block's insertions, on jam-lean's ψ: `Bridge.StateCap` stated on the sets' sizes
-    (`stateCap_of` converts under `StateInvR`). -/
-def DisputesCapJ (d : JAM.DisputesState) : Prop :=
-  d.good.size + 16 ≤ Usize.max ∧ d.bad.size + 16 ≤ Usize.max ∧ d.wonky.size + 16 ≤ Usize.max ∧
-    d.offenders.size + 32 ≤ Usize.max
-
-theorem stateCap_of {s : state.State} (hs : StateInvR s) (h : DisputesCapJ (stateOf s).disputes) :
-    Bridge.StateCap s.disputes := by
-  obtain ⟨h1, h2, h3, h4⟩ := hs.disputes
-  simp only [DisputesCapJ, stateOf, disputesState,
-    Bridge.JamCollections.sortedSet_size _ _ h1, Bridge.JamCollections.sortedSet_size _ _ h2,
-    Bridge.JamCollections.sortedSet_size _ _ h3, Bridge.JamCollections.sortedSet_size _ _ h4] at h
-  exact h
-
 /-- The block-level refinement a chain is built from: jam-lean's `importBlockWith` through `Lifts`,
     and `StateInvR` of the posterior Rust state, under `import_block_spec_pvm`'s hypotheses. -/
 def StepSpec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_hash.Keccak256 K)
@@ -175,7 +161,7 @@ def StepSpec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_hash.
     chain.ancestors = ancestors.val.map header →
     (∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max) →
     hashList root = (stateOf s).root → hashList xh = (blockOf b).extrinsic.hash →
-    BlockSorted b → StateInvR s → Bridge.StateCap s.disputes →
+    BlockSorted b → StateInvR s →
     (header b.header).encodeUnsigned.length + 300 ≤ Usize.max →
     (∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g) →
     Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s) →
@@ -197,17 +183,16 @@ def BlockOK (bx : jam_codec.Block × Std.Array U8 32#usize) : Prop :=
     (blockOf bx.1).extrinsic.encode.length ≤ Usize.max
 
 /-- The per-block hypotheses at jam-lean's intermediate state `σ` with retained headers `ch`, in order:
-    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)), `hcap`
-    (`DisputesCapJ`, room in ψ; a physical-capacity row) and `hroot` (the caller's `rootOf` is the
-    state root `σ.root` at every Rust state bridging to `σ`). -/
+    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)) and `hroot` (the
+    caller's `rootOf` is the state root `σ.root` at every Rust state bridging to `σ`). -/
 def StepOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array U8 32#usize)
     (ch : JAM.Chain) (σ : JAM.State) (b : jam_codec.Block) : Prop :=
   Discharge.BlockAccOK P c ch σ (blockOf b) ∧ Discharge.AcctCap P c ch σ (blockOf b) ∧
-    DisputesCapJ σ.disputes ∧ (∀ s', StateInvR s' → stateOf s' = σ → hashList (rootOf s') = σ.root)
+    (∀ s', StateInvR s' → stateOf s' = σ → hashList (rootOf s') = σ.root)
 
 /-- The chain-level hypotheses at every block: for each split `blocks = pre ++ bx :: post` such that
     jam-lean accepts `pre`, `StepOK` holds at the state and retained headers `pre` leads to, i.e.
-    `hBA`, `hAC`, `hcap` (`DisputesCapJ`) and `hroot` at block `bx` (`ChainOKG`). -/
+    `hBA`, `hAC` and `hroot` at block `bx` (`ChainOKG`). -/
 def ChainOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array U8 32#usize)
     (chain : JAM.Chain) (σ : JAM.State) (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) : Prop :=
   ChainOKG P c (·.1) (fun ch σ bx => StepOK P c rootOf ch σ bx.1) chain σ blocks
@@ -237,9 +222,9 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
   runChain_spec _ (·.1) (Work.paramsOf rp) c BlockOK (fun ch σ bx => StepOK (Work.paramsOf rp) c rootOf ch σ bx.1)
     (fun inv chain anc s bx hanc hfit hs hI hQ hPre => by
       obtain ⟨hxh, hsort, hu, hall, hxfit⟩ := hQ
-      obtain ⟨hBA, hAC, hcap, hroot⟩ := hPre
+      obtain ⟨hBA, hAC, hroot⟩ := hPre
       exact step inv chain anc (rootOf s) bx.2 s bx.1 hanc hfit (hroot s hs rfl) hxh hsort hs
-        (stateCap_of hs hcap) hu hall hI hBA hAC hxfit)
+        hu hall hI hBA hAC hxfit)
     (fun _ _ _ h => ⟨h.1, h.2.1⟩) hE
 
 /-- **Block import along a chain, crypto a parameter.** `import_chain_core` with the block-level step
@@ -248,7 +233,7 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
     that do not depend on the block (the instance refinements, `h64`, `ParamsOK`), `0 < E`, `StateInvR`
     and `StateInv` of the starting state, `hanc`, `hlen` (the ancestors stay a slice), `hfit` over every
     header, `BlockOK` for every block and `ChainOK` (at every block, at jam-lean's intermediate state:
-    `hBA`, `hAC`, `hcap`, `hroot`). Ancestors are never truncated (`Spec.BlockImport.importChainWith`). -/
+    `hBA`, `hAC`, `hroot`). Ancestors are never truncated (`Spec.BlockImport.importChainWith`). -/
 theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
@@ -272,7 +257,7 @@ theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
         (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
           (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
   import_chain_core hB kI einst vinst rinst invI memI rp ring c
-    (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hcap hu hall hI hBA hAC hxfit =>
+    (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hu hall hI hBA hAC hxfit =>
       Discharge.import_block_with_spec_inv hB kI einst vinst rinst invI memI hHB rp ring inv c chain
         ancestors hanc root xh s b hfit hroot hxh hsort hs hE' hR hV hu Rm hinv hok hK h64 hP hall hI
         hBA hAC hxfit)
@@ -307,7 +292,7 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
           (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
           (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
   import_chain_core _ _ _ _ _ invI memI rp _ _
-    (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hcap hu hall hI hBA hAC hxfit =>
+    (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hu hall hI hBA hAC hxfit =>
       Closed.import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b
         hfit hroot hxh hsort hs hu Rm hinv hok h64 hP hall hI hBA hAC hxfit)
     hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
@@ -356,15 +341,8 @@ theorem witness_chainOK (c : JAM.Crypto) :
     obtain ⟨rfl, -⟩ := hb
     simp only [List.map_nil, Spec.BlockImport.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
     obtain ⟨rfl, -⟩ := hr
-    refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_, ?_⟩
-    · obtain ⟨h1, h2, h3, h4⟩ := witness_hs.disputes
-      have hc := witness_hcap
-      simp only [Bridge.StateCap] at hc
-      simp only [DisputesCapJ, stateOf, disputesState,
-        Bridge.JamCollections.sortedSet_size _ _ h1, Bridge.JamCollections.sortedSet_size _ _ h2,
-        Bridge.JamCollections.sortedSet_size _ _ h3, Bridge.JamCollections.sortedSet_size _ _ h4]
-      exact hc
-    · intro s' _ _; exact witness_hroot
+    refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_⟩
+    intro s' _ _; exact witness_hroot
   | _ :: pre', hb =>
     have := congrArg List.length hb
     simp at this

@@ -9,9 +9,9 @@ the wrapper fixes the proved crypto and computes the prior state root (`state_ro
 root or hash. `import_chain_spec_interp` is the headline: Ψ_M the proved PVM interpreter.
 
 What carries from one block to the next: `StateInvR` and jam-lean's `StateInv` (`0 < E`). Per block on
-the block alone (`WBlockOK`): `hsort`, `hu`, `hall`, `hxparts`; `hfit` over every header. Per block at
-jam-lean's intermediate state σ (`WStepOK`): `hBA`, `hAC`, `hcap` (`DisputesCapJ`) and `hser`
-(`SerialFits` of the Rust state bridging to σ). Ancestors are never truncated
+the block alone (`WBlockOK`): `hsort`, `hu`, `hgfit`, `hxparts`; `hfit` over every header. Per block at
+jam-lean's intermediate state σ (`WStepOK`): `hBA`, `hAC` and `hser` (`SerialFits` of the Rust state
+bridging to σ). The disputes sets' room is derived from `StateInv` (`Discharge.stateCap_of_inv`). Ancestors are never truncated
 (`Spec.BlockImport.importChainWith`). -/
 
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Spec.BlockImportClosed Refines.JamBlock.Chain
@@ -29,23 +29,23 @@ def importChain {I M : Type} (invI : jam_accumulate.invoke.Invoke I M) (memI : j
   runChain (fun inv anc s b => import.import_block invI memI rp S h k inv anc s b) id
 
 /-- The per-block hypotheses that depend on the block only, in order: `hsort` (`BlockSorted`), `hu` (the
-    unsigned header's encoding fits), `hall` (`GuaranteeOk` for every guarantee) and `hxparts` (the
+    unsigned header's encoding fits), `hgfit` (every guaranteed report's encoding fits) and `hxparts` (the
     extrinsic hash's parts and the extrinsic's encoding fit). -/
 def WBlockOK (b : jam_codec.Block) : Prop :=
   BlockSorted b ∧ (header b.header).encodeUnsigned.length + 300 ≤ Usize.max ∧
-    (∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g) ∧
+    (∀ g ∈ b.extrinsic.guarantees.val, (Bridge.workReport g.report).encode.length ≤ Usize.max) ∧
     ((blockOf b).extrinsic.hashParts.map List.length).sum + (blockOf b).extrinsic.encode.length ≤ Usize.max
 
 /-- The per-block hypotheses at jam-lean's intermediate state `σ` with retained headers `ch`, in order:
-    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)), `hcap`
-    (`DisputesCapJ`, room in ψ; physical capacity) and `hser` (`StateRoot.SerialFits` of every Rust state
-    with `StateInvR` bridging to σ, which is unique by `stateOf_injective`; physical capacity). -/
+    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)) and `hser`
+    (`StateRoot.SerialFits` of every Rust state with `StateInvR` bridging to σ, which is unique by
+    `stateOf_injective`; physical capacity). -/
 def WStepOK (P : JAM.Params) (c : JAM.Crypto) (ch : JAM.Chain) (σ : JAM.State) (b : jam_codec.Block) : Prop :=
   Discharge.BlockAccOK P c ch σ (blockOf b) ∧ Discharge.AcctCap P c ch σ (blockOf b) ∧
-    DisputesCapJ σ.disputes ∧ (∀ s', StateInvR s' → stateOf s' = σ → StateRoot.SerialFits s')
+    (∀ s', StateInvR s' → stateOf s' = σ → StateRoot.SerialFits s')
 
 /-- The chain-level hypotheses at every block (`ChainOKG`): for each split `blocks = pre ++ b :: post`
-    such that jam-lean accepts `pre`, `WStepOK` (`hBA`, `hAC`, `hcap`, `hser`) at the state and retained
+    such that jam-lean accepts `pre`, `WStepOK` (`hBA`, `hAC`, `hser`) at the state and retained
     headers `pre` leads to. -/
 def WChainOK (P : JAM.Params) (c : JAM.Crypto) (chain : JAM.Chain) (σ : JAM.State)
     (blocks : List jam_codec.Block) : Prop :=
@@ -79,10 +79,10 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
           (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ⦄ :=
   runChain_spec _ id (Work.paramsOf rp) _ WBlockOK (WStepOK _ _)
     (fun inv chain anc s b hanc hfit hs hI hQ hPre => by
-      obtain ⟨hsort, hu, hall, hxparts⟩ := hQ
-      obtain ⟨hBA, hAC, hcap, hser⟩ := hPre
+      obtain ⟨hsort, hu, hgfit, hxparts⟩ := hQ
+      obtain ⟨hBA, hAC, hser⟩ := hPre
       exact Wrapper.import_block_spec_pvm invI memI hSrs h k rp inv chain anc hanc s b hfit hsort hs
-        (hser s hs rfl) hxparts hu Rm hinv hok h64 hP (fun g hg => (hall g hg).2) hI hBA hAC)
+        (hser s hs rfl) hxparts hu Rm hinv hok h64 hP hgfit hI hBA hAC)
     (fun _ _ _ h => ⟨h.1, h.2.1⟩) hE blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
 /-- **Block import along a chain, the headline**: `import_chain_spec_pvm` with Ψ_M the proved PVM
@@ -125,17 +125,10 @@ theorem witness_wchainOK (c : JAM.Crypto) :
     obtain ⟨rfl, -⟩ := hb
     simp only [List.map_nil, Spec.BlockImport.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
     obtain ⟨rfl, -⟩ := hr
-    refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_, ?_⟩
-    · obtain ⟨h1, h2, h3, h4⟩ := witness_hs.disputes
-      have hc := witness_hcap
-      simp only [Bridge.StateCap] at hc
-      simp only [DisputesCapJ, stateOf, disputesState,
-        Bridge.JamCollections.sortedSet_size _ _ h1, Bridge.JamCollections.sortedSet_size _ _ h2,
-        Bridge.JamCollections.sortedSet_size _ _ h3, Bridge.JamCollections.sortedSet_size _ _ h4]
-      exact hc
-    · intro s' hs' he
-      rw [Bridge.Block.stateOf_injective hs' witness_hs he]
-      exact Wrapper.witness_hser
+    refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_⟩
+    intro s' hs' he
+    rw [Bridge.Block.stateOf_injective hs' witness_hs he]
+    exact Wrapper.witness_hser
   | _ :: pre', hb =>
     have := congrArg List.length hb
     simp at this
@@ -163,7 +156,7 @@ theorem import_chain_wrapper_witness (h64 : 2 ^ 32 < Usize.max) :
     (fun g hg => witness_hfit g (by simpa using hg))
     (fun b hb => by
       simp only [List.mem_singleton] at hb; subst hb
-      exact ⟨witness_hsort, witness_hu, witness_hall, Wrapper.witness_hxparts⟩)
+      exact ⟨witness_hsort, witness_hu, fun g hg => (witness_hall g hg).2, Wrapper.witness_hxparts⟩)
     hC
   rwa [paramsOf_rpTiny] at this
 

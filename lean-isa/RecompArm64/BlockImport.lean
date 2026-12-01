@@ -34,7 +34,7 @@ theorem import_block_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime R) (hrt 
     (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
     (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
@@ -68,7 +68,7 @@ theorem import_block_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs
     (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
     (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
     (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
@@ -86,7 +86,7 @@ theorem import_block_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ⦄ :=
   import_block_spec _ (Model.modelRuntime_ok h64) hSrs dom h k rp inv hd chain ancestors hanc root xh s b
-    hfit hroot hxh hsort hs hcap hu h64 hP hall hI hBA hAC hxfit
+    hfit hroot hxh hsort hs hu h64 hP hall hI hBA hAC hxfit
 
 /-- **Block import along a chain, Ψ_M on the ARM64 native recompiler.**
     `Refines.JamBlock.Chain.import_chain_spec_pvm` with Ψ_M the recompiler over `rtI` meeting
@@ -140,14 +140,14 @@ theorem import_block_wrapper_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime 
     (hanc : chain.ancestors = ancestors.val.map header)
     (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hser : Refines.JamBlock.StateRoot.SerialFits s)
     (hxparts : ((blockOf b).extrinsic.hashParts.map List.length).sum +
       (blockOf b).extrinsic.encode.length ≤ Usize.max)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
-    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hgfit : ∀ g ∈ b.extrinsic.guarantees.val, (Bridge.workReport g.report).encode.length ≤ Usize.max)
     (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
     (hBA : Refines.JamBlock.Discharge.BlockAccOK (Work.paramsOf rp)
       (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blockOf b))
@@ -161,7 +161,7 @@ theorem import_block_wrapper_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime 
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   Refines.JamBlock.Wrapper.import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs
     hser hxparts hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
-    Refines.JamRecompRt.native_memOK h64 hP (fun g hg => (hall g hg).2) hI hBA hAC
+    Refines.JamRecompRt.native_memOK h64 hP hgfit hI hBA hAC
 
 /-- **`import_block_wrapper_spec` over the model runtime**: `hrt` discharged by
     `Recomp.Arm64.Model.modelRuntime_ok`, so the runtime hypothesis is satisfiable. -/
@@ -173,13 +173,13 @@ theorem import_block_wrapper_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.
     (hanc : chain.ancestors = ancestors.val.map header)
     (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hser : Refines.JamBlock.StateRoot.SerialFits s)
     (hxparts : ((blockOf b).extrinsic.hashParts.map List.length).sum +
       (blockOf b).extrinsic.encode.length ≤ Usize.max)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
-    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hgfit : ∀ g ∈ b.extrinsic.guarantees.val, (Bridge.workReport g.report).encode.length ≤ Usize.max)
     (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
     (hBA : Refines.JamBlock.Discharge.BlockAccOK (Work.paramsOf rp)
       (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blockOf b))
@@ -193,7 +193,7 @@ theorem import_block_wrapper_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.
           chain (stateOf s) (blockOf b)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   import_block_wrapper_spec _ (Model.modelRuntime_ok h64) hSrs h k rp inv chain ancestors hanc s b hfit
-    hsort hs hcap hser hxparts hu h64 hP hall hI hBA hAC
+    hsort hs hser hxparts hu h64 hP hgfit hI hBA hAC
 
 /-- **Block import along a chain through the wrapper, Ψ_M on the ARM64 native recompiler.**
     `Refines.JamBlock.ChainWrapper.import_chain_spec_pvm` with the recompiler over `rtI` meeting
