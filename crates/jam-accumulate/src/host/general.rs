@@ -6,7 +6,8 @@
 //! Each function returns the exit reason and the gas left, and updates `regs` and `mem` in place.
 //! Proved equal to jam-lean in `lean/Refines/JamAccumulate/General.lean`.
 
-use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_account::{Accounts, ServiceAccount};
+use jam_hash::Blake2b256;
 use jam_codec::{encode_fixed, encode_var_seq, Encode};
 use jam_pvm::mem::{read_n, write_n, Mem};
 use jam_pvm::memory::Perm;
@@ -381,7 +382,7 @@ pub fn host_lookup<M: Mem>(
 /// account, $g = \mathsf{M}_{R,c} + \mathcal{G}(\mathsf{M}_{R,k,\ell}, \varphi_9) + \mathcal{G}(\mathsf{M}_{R,v,\ell}, \varphi_{12})$.
 ///
 /// Refines `JAM.hostRead`.
-pub fn host_read<Hs: Hasher, M: Mem>(
+pub fn host_read<Hs: Blake2b256, M: Mem>(
     gas: u64,
     regs: &mut Regs,
     m: &mut M,

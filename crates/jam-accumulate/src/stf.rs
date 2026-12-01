@@ -5,10 +5,10 @@
 //! Refinement: `Refines.JamAccumulate.Stf.accumulate_spec`.
 
 use crate::accumulation::{AccResult, AccStat, AccState, AccumulationError, ReadyEntry};
+use jam_hash::Blake2b256;
 use crate::invoke::Invoke;
 use crate::queue::{clone_report, clone_set, edit_queue, hash_lt, insert_sorted, pkgs, ready_order, set_of, deps};
 use crate::seq::acc_seq;
-use jam_account::Hasher;
 use jam_codec::{Hash, HashSet, WorkReport};
 use jam_pvm::mem::Mem;
 use jam_work::Params;
@@ -224,7 +224,7 @@ pub fn acc_stats(
 /// run $\Delta_+$ once and update $\omega$, $\xi$, the accounts' last-accumulation slots, and $\theta$.
 ///
 /// Refines `JAM.accumulate`.
-pub fn accumulate<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn accumulate<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     pre: AccState,

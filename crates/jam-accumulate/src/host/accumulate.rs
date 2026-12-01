@@ -5,7 +5,8 @@
 //!
 //! Proved equal to jam-lean in `lean/Refines/JamAccumulate/Accumulate.lean`.
 
-use jam_account::{effective_supervisor, threshold, Accounts, Hasher, ServiceAccount, REQUEST_LEN_BOUND};
+use jam_account::{effective_supervisor, threshold, Accounts, ServiceAccount, REQUEST_LEN_BOUND};
+use jam_hash::Blake2b256;
 use jam_pvm::mem::Mem;
 use jam_pvm::program::Regs;
 use jam_pvm::psi_h::HostStatus;
@@ -44,7 +45,7 @@ pub fn may_modify(x: &Implications, d: u32) -> bool {
 /// $g = \mathsf{M}_{W,c} + \mathcal{G}(\mathsf{M}_{W,k,\ell}, k_Z) + \mathcal{G}(\mathsf{M}_{W,v,\ell}, v_Z)$.
 ///
 /// Refines `JAM.AccHost.write`.
-pub fn host_write<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_write<Hs: Blake2b256, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
     let (ko, kz, vo, vz) = (regs[8], regs[9], regs[10], regs[11]);
     let g = match add_gas(2442, mem_gas(3358, kz)) {
         None => None,
@@ -75,7 +76,7 @@ pub fn host_write<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &
 }
 
 /// `write`'s checks and commit on $x$ for a service id $d$: WHO, HUH, FULL or the previous length.
-fn write_checked<Hs: Hasher>(x: &mut Implications, d: u32, k: &[u8], v: &[u8]) -> u64 {
+fn write_checked<Hs: Blake2b256>(x: &mut Implications, d: u32, k: &[u8], v: &[u8]) -> u64 {
     let (key, counts, old, gratis, funds) = match x.state.accounts.get(&d) {
         None => return WHO,
         Some(a) => {
@@ -645,7 +646,7 @@ fn new_refused(x: &Implications, s: u32, mode: u64, f: u64) -> bool {
 /// $a_t$; FULL if the registrar's chosen id is taken; otherwise $\varphi'_7$ is the new id. $g = 3855$.
 ///
 /// Refines `JAM.AccHost.new` at the timeslot `slot` ($\mathbf{H}_T$).
-pub fn host_new<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_new<Hs: Blake2b256, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
     let (i, mode, o) = (regs[8], regs[9], regs[10]);
     match charge(gas, Some(3855)) {
         None => (HostStatus::Oog, 0),
@@ -711,7 +712,7 @@ fn new_ids(x: &Implications, i: u64, reg_pick: bool) -> (u32, u32) {
 }
 
 /// `new` on $x$ once the 60 octets `e` are read.
-fn new_checked<Hs: Hasher>(x: &mut Implications, s: u64, i: u64, mode: u64, e: &[u8], slot: u32) -> u64 {
+fn new_checked<Hs: Blake2b256>(x: &mut Implications, s: u64, i: u64, mode: u64, e: &[u8], slot: u32) -> u64 {
     let ch = hash32(e);
     let l = decode_le(e, 32, 4);
     let g = decode_le(e, 36, 8);
@@ -1012,7 +1013,7 @@ pub fn host_transfer<M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, params: &Para
 /// result is WHO, where jam-lean reads its default account.
 ///
 /// Refines `JAM.AccHost.query`.
-pub fn host_query<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_query<Hs: Blake2b256, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
     let (o, z) = (regs[8], regs[9]);
     match charge(gas, Some(643)) {
         None => (HostStatus::Oog, 0),
@@ -1036,7 +1037,7 @@ pub fn host_query<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &
 
 /// $(\varphi'_7, \varphi'_8)$ of $\Omega_Q$ for service $d$: WHO (with $\varphi_8$ kept) if $d$ is not a
 /// service, otherwise as [`query_regs`].
-fn query_lookup<Hs: Hasher>(accts: &Accounts, d: u32, h: &[u8; 32], z: u64, r8: u64) -> (u64, u64) {
+fn query_lookup<Hs: Blake2b256>(accts: &Accounts, d: u32, h: &[u8; 32], z: u64, r8: u64) -> (u64, u64) {
     match accts.get(&d) {
         None => (WHO, r8),
         Some(a) => query_regs(a.request_get::<Hs>(h, z)),
@@ -1101,7 +1102,7 @@ fn solicit_history(t: Option<Vec<u32>>, slot: u32) -> Option<Vec<u32>> {
 /// $g = 2193$.
 ///
 /// Refines `JAM.AccHost.solicit`.
-pub fn host_solicit<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_solicit<Hs: Blake2b256, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, slot: u32, c: &mut AccCtx) -> (HostStatus, u64) {
     let (o, z) = (regs[8], regs[9]);
     match charge(gas, Some(2193)) {
         None => (HostStatus::Oog, 0),
@@ -1122,7 +1123,7 @@ pub fn host_solicit<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, sl
 }
 
 /// `solicit`'s checks and commit on $x$ for a service id $d$.
-fn solicit_checked<Hs: Hasher>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32, slot: u32) -> u64 {
+fn solicit_checked<Hs: Blake2b256>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32, slot: u32) -> u64 {
     let (t, key, counts, gratis, funds) = match x.state.accounts.get(&d) {
         None => return WHO,
         Some(a) => {
@@ -1194,7 +1195,7 @@ fn forget_action(t: Option<Vec<u32>>, slot: u32, d: u32) -> (u8, Vec<u32>) {
 /// and $d$ joins $x_\mathbf{w}$. $g = 3250$.
 ///
 /// Refines `JAM.AccHost.forget`.
-pub fn host_forget<Hs: Hasher, M: Mem>(
+pub fn host_forget<Hs: Blake2b256, M: Mem>(
     gas: u64,
     regs: &mut Regs,
     m: &mut M,
@@ -1226,7 +1227,7 @@ pub fn host_forget<Hs: Hasher, M: Mem>(
 }
 
 /// `forget`'s checks and commit on $x$ for a service id $d$.
-fn forget_checked<Hs: Hasher>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32, slot: u32, period: u32) -> u64 {
+fn forget_checked<Hs: Blake2b256>(x: &mut Implications, d: u32, h: &[u8; 32], z: u32, slot: u32, period: u32) -> u64 {
     let (act, t) = match x.state.accounts.get(&d) {
         None => return WHO,
         Some(a) => forget_action(a.request_get::<Hs>(h, z as u64), slot, period),
@@ -1292,7 +1293,7 @@ pub fn prov_find(p: &[Provision], s: u32, b: &[u8]) -> (bool, usize) {
 /// $g = \mathsf{M}_{\text{♈},c} + \mathcal{G}(\mathsf{M}_{\text{♈},\ell}, z)$.
 ///
 /// Refines `JAM.AccHost.provide`.
-pub fn host_provide<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
+pub fn host_provide<Hs: Blake2b256, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c: &mut AccCtx) -> (HostStatus, u64) {
     let (o, z) = (regs[8], regs[9]);
     match charge(gas, add_gas(3980, mem_gas(2264, z))) {
         None => (HostStatus::Oog, 0),
@@ -1313,7 +1314,7 @@ pub fn host_provide<Hs: Hasher, M: Mem>(gas: u64, regs: &mut Regs, m: &mut M, c:
 }
 
 /// `provide`'s checks and commit on $x$ for a service id $s$.
-fn provide_checked<Hs: Hasher>(x: &mut Implications, s: u32, i: Vec<u8>, z: u64) -> u64 {
+fn provide_checked<Hs: Blake2b256>(x: &mut Implications, s: u32, i: Vec<u8>, z: u64) -> u64 {
     let h = Hs::hash256(&i);
     let empty = match x.state.accounts.get(&s) {
         None => return WHO,

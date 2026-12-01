@@ -4,7 +4,7 @@
 //! computed.
 //!
 //! Errors and their order are jam-lean's (documented at `JAM.guarantees`). Cryptography is a
-//! parameter: Ed25519 through [`EdVerify`], Blake2b-256 through jam-shuffle's [`Hasher`]. The
+//! parameter: Ed25519 through [`EdVerify`], Blake2b-256 through [`jam_hash::Blake2b256`]. The
 //! ancestor-set condition on lookup anchors is a parameter too ([`LookupAnchor`]), as in jam-lean.
 //!
 //! Arithmetic follows jam-lean's natural numbers exactly: truncated subtraction, division and
@@ -17,7 +17,7 @@ use jam_account::ServiceAccount;
 use jam_codec::{AvailAssignment, Encode, Guarantee, Hash, RefineContext, WorkDigest, WorkReport};
 use jam_collections::{SortedMap, SortedSet};
 use jam_ed25519::EdVerify;
-use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 use jam_work::Params;
 
 pub mod checks;
@@ -28,7 +28,7 @@ pub use jam_codec::RecentBlock;
 /// The ancestor-set condition on a lookup anchor (GP v0.8.1 eq. 11.38), a parameter as in jam-lean
 /// (`ReportsInput.lookupAnchorKnown`).
 pub trait LookupAnchor {
-    fn known(x: &RefineContext) -> bool;
+    fn known(&self, x: &RefineContext) -> bool;
 }
 
 /// What the transition reads besides $\rho$, $\mathbf{E}_G$ and the accounts (jam-lean `ReportsInput`).
@@ -104,7 +104,7 @@ use checks::{check_anchor, check_report_load, check_report_shape, sums};
 pub const X_GUARANTEE: [u8; 13] = [106, 97, 109, 95, 103, 117, 97, 114, 97, 110, 116, 101, 101];
 
 /// $\mathsf{X}_G \frown \mathcal{H}(\mathcal{E}(r))$: the message a guarantor signs.
-pub fn guarantee_message<H: Hasher>(r: &WorkReport) -> Vec<u8> {
+pub fn guarantee_message<H: Blake2b256>(r: &WorkReport) -> Vec<u8> {
     let mut e: Vec<u8> = Vec::new();
     r.encode(&mut e);
     let h = H::hash256(&e);
@@ -186,7 +186,7 @@ fn check_credentials<E: EdVerify>(
 
 /// The conditions on one guarantee (jam-lean `checkGuarantee`); returns the signers' keys.
 /// `cur` and `prior` are $\mathbf{M}$ and $\mathbf{M}^\ast$.
-pub fn check_guarantee<H: Hasher, E: EdVerify>(
+pub fn check_guarantee<H: Blake2b256, E: EdVerify>(
     params: &Params,
     i: &ReportsInput,
     cur: &Assignments,
@@ -277,7 +277,7 @@ fn core_free(rho: &[Option<AvailAssignment>], c: usize) -> bool {
 
 /// The first pass over $\mathbf{E}_G$ (jam-lean's first loop of `guarantees`): the per-guarantee
 /// conditions; returns the reporters.
-fn first_pass<H: Hasher, E: EdVerify>(
+fn first_pass<H: Blake2b256, E: EdVerify>(
     params: &Params,
     i: &ReportsInput,
     delta: &SortedMap<u32, ServiceAccount>,
@@ -409,6 +409,7 @@ fn code_hashes_ok(delta: &SortedMap<u32, ServiceAccount>, ds: &[WorkDigest]) -> 
 /// The second pass over the reports (jam-lean's second loop of `guarantees`).
 fn second_pass<A: LookupAnchor>(
     params: &Params,
+    anchor: &A,
     i: &ReportsInput,
     delta: &SortedMap<u32, ServiceAccount>,
     p: &SortedMap<Hash, Hash>,
@@ -424,7 +425,7 @@ fn second_pass<A: LookupAnchor>(
         if (r.context.lookup_anchor_slot as u64) + (params.max_lookup_anchor_age as u64) < i.slot as u64 {
             return Err(ReportsError::LookupAnchorNotRecent);
         }
-        if !A::known(&r.context) {
+        if !anchor.known(&r.context) {
             return Err(ReportsError::LookupAnchorNotRecent);
         }
         if i.known.contains(&r.spec.package_hash) {
@@ -507,8 +508,9 @@ fn post_rho(rho: Vec<Option<AvailAssignment>>, xs: Vec<Guarantee>, slot: u32) ->
 }
 
 /// The guarantees transition (jam-lean `guarantees`), conditions in jam-lean's order.
-pub fn guarantees<H: Hasher, E: EdVerify, A: LookupAnchor>(
+pub fn guarantees<H: Blake2b256, E: EdVerify, A: LookupAnchor>(
     params: &Params,
+    anchor: &A,
     i: &ReportsInput,
     delta: &SortedMap<u32, ServiceAccount>,
     rho: Vec<Option<AvailAssignment>>,
@@ -525,7 +527,7 @@ pub fn guarantees<H: Hasher, E: EdVerify, A: LookupAnchor>(
     if p.len() != xs.len() {
         return Err(ReportsError::DuplicatePackage);
     }
-    match second_pass::<A>(params, i, delta, &p, &xs) {
+    match second_pass::<A>(params, anchor, i, delta, &p, &xs) {
         Ok(()) => {}
         Err(e) => return Err(e),
     }

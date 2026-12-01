@@ -4,7 +4,7 @@
 use crate::ReportsInput;
 use jam_codec::Hash;
 use jam_collections::SortedSet;
-use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 use jam_work::Params;
 
 /// $a / b$ on natural numbers, 0 for $b = 0$ (jam-lean `Nat` division).
@@ -56,7 +56,7 @@ fn thirds(v: usize) -> Vec<u64> {
 }
 
 /// $P(v, e, t)$: $\mathcal{F}([\lfloor i/3 \rfloor], e)$ rotated by $\lfloor (t \bmod \mathsf{E}) / \mathsf{R} \rfloor$.
-pub fn permute<H: Hasher>(params: &Params, v: usize, e: &Hash, t: u64) -> Vec<u64> {
+pub fn permute<H: Blake2b256>(params: &Params, v: usize, e: &Hash, t: u64) -> Vec<u64> {
     let s = jam_shuffle::shuffle_hash::<u64, H>(thirds(v), e);
     let n = nat_div(nat_mod(t, params.epoch_len as u64), params.rotation_period as u64);
     rotate(&s, n)
@@ -84,7 +84,7 @@ pub struct Assignments {
 }
 
 /// $\mathbf{M} = (P(|\kappa'|, \eta'_2, \tau'), \Phi(\kappa'))$.
-pub fn assignments<H: Hasher>(params: &Params, i: &ReportsInput) -> Assignments {
+pub fn assignments<H: Blake2b256>(params: &Params, i: &ReportsInput) -> Assignments {
     Assignments {
         cores: permute::<H>(params, i.active_ed.len(), &i.entropy2, i.slot as u64),
         keys: blacklist(&i.offenders, &i.active_ed),
@@ -93,7 +93,7 @@ pub fn assignments<H: Hasher>(params: &Params, i: &ReportsInput) -> Assignments 
 
 /// $\mathbf{M}^\ast$: $\mathbf{M}$ under the previous rotation, with $(\kappa', \eta'_2)$ when
 /// $\tau' - \mathsf{R}$ (truncated at 0) is in $\tau'$'s epoch, $(\lambda', \eta'_3)$ otherwise.
-pub fn prior_assignments<H: Hasher>(params: &Params, i: &ReportsInput) -> Assignments {
+pub fn prior_assignments<H: Blake2b256>(params: &Params, i: &ReportsInput) -> Assignments {
     let r = params.rotation_period as u64;
     let slot = i.slot as u64;
     let t = if slot >= r { slot - r } else { 0 };

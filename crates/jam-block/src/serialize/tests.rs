@@ -89,7 +89,7 @@ fn dict_entries_in_key_order() {
 #[test]
 fn put_account_inserts_info_entries_preimages() {
     struct Toy;
-    impl Hasher for Toy {
+    impl jam_hash::Blake2b256 for Toy {
         fn hash256(data: &[u8]) -> [u8; 32] {
             let mut h = [data.len() as u8; 32];
             for (i, b) in data.iter().enumerate() {
@@ -125,13 +125,8 @@ fn put_account_inserts_info_entries_preimages() {
     assert_eq!(d.get(&key_of_preimage::<Toy>(7, &[5; 32])), Some(&vec![3]));
 }
 
-/// The proved Blake2b for both hash parameters.
+/// The proved Blake2b.
 struct B2;
-impl Hasher for B2 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        <jam_hash::Blake2b as jam_hash::Blake2b256>::hash256(m)
-    }
-}
 impl jam_hash::Blake2b256 for B2 {
     fn hash256(m: &[u8]) -> [u8; 32] {
         <jam_hash::Blake2b as jam_hash::Blake2b256>::hash256(m)

@@ -110,7 +110,7 @@ decreasing_by scalar_decr_tac
   rw [List.drop_eq_getElem_cons (by simp)]; simp
 
 /-- The key of preimage `h` of service `s`: $C(s, \mathcal{E}_4(2^{32}-2) \frown h)$. -/
-@[step] theorem key_of_preimage_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+@[step] theorem key_of_preimage_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (s : U32) (h : Std.Array U8 32#usize) :
     key_of_preimage inst s h ⦃ k =>
       key31 k = JAM.Trie.keyOfServiceData s.val (JAM.Codec.fixed 4 (2 ^ 32 - 2) ++ octets32 h) ⦄ := by
@@ -1055,7 +1055,7 @@ theorem put_account_loop0_spec (d : jam_collections.SortedMap Key31 (alloc.vec.V
 termination_by e.val.length - i.val
 decreasing_by scalar_decr_tac
 
-theorem put_account_loop1_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem put_account_loop1_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (s : U32)
     (p : Slice (jam_collections.Entry (Std.Array U8 32#usize) (alloc.vec.Vec U8))) (j : Usize)
     (hd : MapInv key31 d) (hcap : d.val.length + (p.val.length - j.val) ≤ Usize.max) :
@@ -1083,7 +1083,7 @@ termination_by p.val.length - j.val
 decreasing_by scalar_decr_tac
 
 /-- One account's pairs, inserted into a state dictionary: jam-lean's `Serialize.account`, in order. -/
-theorem put_account_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem put_account_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8)) (s : U32) (a : jam_account.ServiceAccount)
     (hd : MapInv key31 d) (ha : AcctInv a)
     (hcap : d.val.length + 1 + a.entries.val.length + a.preimages.val.length ≤ Usize.max) :
@@ -1126,7 +1126,7 @@ def acctsPairs (l : List (jam_collections.Entry Std.U32 jam_account.ServiceAccou
     List (List UInt8 × List UInt8) :=
   l.flatMap fun e => JAM.Serialize.account e.key.val (accountOf e.value)
 
-theorem put_accounts_loop_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem put_accounts_loop_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8))
     (s : Slice (jam_collections.Entry Std.U32 jam_account.ServiceAccount)) (i : Usize)
     (hd : MapInv key31 d) (hs : ∀ e ∈ s.val, AcctInv e.value)
@@ -1161,7 +1161,7 @@ decreasing_by scalar_decr_tac
 /-- All accounts' pairs, inserted in ascending service order: jam-lean's
     `s.accounts.toList.flatMap fun (i, a) => Serialize.account i a`, for an accounts dictionary
     satisfying `AccountsInv`. -/
-theorem put_accounts_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem put_accounts_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap Key31 (alloc.vec.Vec U8))
     (accts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
     (hd : MapInv key31 d) (ha : AccountsInv accts)

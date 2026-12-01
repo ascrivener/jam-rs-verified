@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.Account
 import Spec.JamAccumulate.RestInv
+import Refines.JamHash.Blake2b
 
 /-! # `query`, `solicit` and `forget` refine jam-lean's (accumulation PR6)
 
@@ -110,7 +111,7 @@ theorem regsOf_set78_same (r : Std.Array U64 13#usize) (a : U64) :
     · simp [Ne.symm h7, Ne.symm h8]
 
 /-- `query`'s registers for service $d$ (WHO with $\varphi_8$ kept if absent). -/
-theorem query_lookup_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem query_lookup_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (x : ctx.Implications) (d : U32) (h : Std.Array U8 32#usize) (z r8 : U64) (hx : ImplInv x) :
     host.accumulate.query_lookup hs x.state.accounts d h z r8 ⦃ r =>
       match (implicationsOf x).state.accounts.get? d.val with
@@ -156,7 +157,7 @@ theorem contains_of_selfInv (c : ctx.AccCtx) (hself : SelfInv c.x) :
   exact hself
 
 /-- $\Omega_Q$, `query`. -/
-theorem host_query_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_query_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
     (hc : CtxInv c) (hself : SelfInv c.x) (h64 : 2 ^ 32 < Usize.max) :
@@ -275,7 +276,7 @@ theorem solicit_history_spec (t : Option (alloc.vec.Vec U32)) (slot : U32) :
       rcases hl : v.val with _ | ⟨a, _ | ⟨b, _ | ⟨c, l⟩⟩⟩ <;> simp_all [Spec.Acc.solicitHistory, slotsOf]
 
 /-- `solicit`'s checks and commit on $x$. -/
-theorem solicit_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem solicit_checked_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (x : ctx.Implications) (d : U32) (h : Std.Array U8 32#usize) (z slot : U32) (hx : ImplInv x)
     (hcap : XCap x) (h64 : 2 ^ 32 < Usize.max) :
     host.accumulate.solicit_checked hs x d h z slot ⦃ r =>
@@ -407,7 +408,7 @@ theorem solicit_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : Hash
         step*
 
 /-- $\Omega_S$, `solicit`. -/
-theorem host_solicit_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_solicit_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c) (hcap : XCap c.x)
@@ -538,7 +539,7 @@ theorem entries_insert_present_spec (m : jam_collections.SortedMap jam_account.K
 
 /-- `request_set` on a request that exists: jam-lean's `requestSet`, with no capacity bound (the
     dictionary does not grow and the footprint is unchanged). -/
-theorem request_set_present_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_set_present_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : jam_account.ServiceAccount) (h : Std.Array U8 32#usize) (z : U32) (t : Slice U32) (ha : AcctInv a)
     (hex : ((accountOf a).requestGet (octets32 h) z.val).isSome) (ht : 9 + 4 * t.val.length ≤ Usize.max) :
     jam_account.ServiceAccount.request_set inst a h z t ⦃ r =>
@@ -676,7 +677,7 @@ theorem forget_act_cases (A : JAM.ServiceAccount) (h : List UInt8) (z slot d : U
   · exact Or.inl ⟨hact, trivial⟩
 
 /-- `forget`'s update of the account, once the action is known not to be HUH. -/
-theorem forget_update_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem forget_update_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (a : jam_account.ServiceAccount) (h : Std.Array U8 32#usize) (z slot d : U32) (act : U8)
     (t : alloc.vec.Vec U32) (ha : AcctInv a) (htl : t.val.length ≤ 3) (h64 : 2 ^ 32 < Usize.max)
     (hcase :
@@ -726,7 +727,7 @@ theorem forget_update_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRe
     rw [hF, ha3]; simp [alloc.vec.Vec.deref, Slice.from_val]
 
 /-- `forget`'s checks and commit on $x$. -/
-theorem forget_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem forget_checked_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (x : ctx.Implications) (d : U32) (h : Std.Array U8 32#usize) (z slot period : U32) (hx : ImplInv x)
     (h64 : 2 ^ 32 < Usize.max) :
     host.accumulate.forget_checked hs x d h z slot period ⦃ r =>
@@ -818,7 +819,7 @@ theorem forget_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashR
         step*
 
 /-- $\Omega_F$, `forget`. -/
-theorem host_forget_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_forget_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (params : jam_work.Params) (env : JAM.AccEnv) (henv : env.params = Bridge.Work.paramsOf params)
@@ -908,7 +909,7 @@ theorem host_forget_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRe
 /-! ## `SelfInv` and `BalanceBound` are kept -/
 
 /-- `query` returns `SelfInv` and `BalanceBound` (it changes no context). -/
-theorem host_query_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_query_keeps {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
     (hc : CtxInv c) (hself : SelfInv c.x) (hbal : Spec.Acc.BalanceBound (ctxOf c).1.state.accounts)
@@ -922,7 +923,7 @@ theorem host_query_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRe
   exact Spec.Acc.query_keeps gas.val (regsOf regs) μ (ctxOf c) hself
 
 /-- `solicit` returns `SelfInv` and `BalanceBound`. -/
-theorem host_solicit_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_solicit_keeps {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c) (hcap : XCap c.x)
@@ -937,7 +938,7 @@ theorem host_solicit_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : Hash
   exact Spec.Acc.solicit_keeps env gas.val (regsOf regs) μ (ctxOf c) hself
 
 /-- `forget` returns `SelfInv` and `BalanceBound`. -/
-theorem host_forget_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_forget_keeps {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (params : jam_work.Params) (env : JAM.AccEnv) (henv : env.params = Bridge.Work.paramsOf params)
@@ -962,6 +963,16 @@ theorem host_query_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pv
       AgreesAcc memRel r (JAM.AccHost.query gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
   host_query_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR c hc hself h64
 
+
+/-- `host_query_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_query_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (c : ctx.AccCtx) (hc : CtxInv c) (hself : SelfInv c.x)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_query jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+      gas regs m c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.query gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_query_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR c hc hself h64
 theorem host_solicit_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
     (μ : PVM.Memory) (hR : memRel m μ) (slot : U32) (env : JAM.AccEnv) (henv : env.slot = slot.val)
     (c : ctx.AccCtx) (hc : CtxInv c) (hcap : XCap c.x) (h64 : 2 ^ 32 < Usize.max) :
@@ -971,6 +982,17 @@ theorem host_solicit_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_
   host_solicit_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot env henv c hc
     hcap h64
 
+
+/-- `host_solicit_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_solicit_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (slot : U32) (env : JAM.AccEnv) (henv : env.slot = slot.val)
+    (c : ctx.AccCtx) (hc : CtxInv c) (hcap : XCap c.x) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_solicit jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+      gas regs m slot c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.solicit env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_solicit_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot env henv c hc
+    hcap h64
 theorem host_forget_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
     (μ : PVM.Memory) (hR : memRel m μ) (slot : U32) (params : jam_work.Params) (env : JAM.AccEnv)
     (henv : env.params = Bridge.Work.paramsOf params) (hslot : env.slot = slot.val)
@@ -981,4 +1003,16 @@ theorem host_forget_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_p
   host_forget_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot params env
     henv hslot c hc h64
 
+
+/-- `host_forget_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_forget_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (slot : U32) (params : jam_work.Params) (env : JAM.AccEnv)
+    (henv : env.params = Bridge.Work.paramsOf params) (hslot : env.slot = slot.val)
+    (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_forget jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+      gas regs m slot params c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.forget env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_forget_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot params env
+    henv hslot c hc h64
 end Refines.JamAccumulate

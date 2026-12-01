@@ -5,6 +5,7 @@ import Refines.JamPvm.PsiH
 import Refines.JamPvm.Init
 import Refines.JamAccount
 import Refines.JamWork
+import Refines.JamHash.Blake2b
 
 /-! # The general host functions refine jam-lean's (GP v0.8.1 Appendix B)
 
@@ -719,7 +720,7 @@ theorem usize_max_of_h64 (h64 : 2 ^ 32 < Usize.max) : Usize.max = 2 ^ 64 - 1 := 
 
 open Bridge.Account Bridge.JamCollections in
 /-- $\Omega_R$, `read`. -/
-theorem host_read_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_read_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
     (hok : MemOK inst R) (gas : U64) (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory)
     (hR : R m μ) (this : jam_account.ServiceAccount)
@@ -1156,5 +1157,18 @@ theorem host_read_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm
       Agrees memRel r (JAM.hostRead gas.val (regsOf regs) μ (accountOf this) (accountsOf d) ()) ⦄ :=
   host_read_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR this d
     hthis hd h64
+
+open Bridge.Account Bridge.JamCollections in
+/-- `host_read_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_read_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (this : jam_account.ServiceAccount)
+    (d : jam_collections.SortedMap U32 jam_account.ServiceAccount)
+    (hthis : AcctInv this) (hd : AccountsInv d) (h64 : 2 ^ 32 < Usize.max) :
+    host.general.host_read jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem gas regs m this d ⦃ r =>
+      Agrees memRel r (JAM.hostRead gas.val (regsOf regs) μ (accountOf this) (accountsOf d) ()) ⦄ :=
+  host_read_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK
+    gas regs m μ hR this d hthis hd h64
 
 end Refines.JamAccumulate

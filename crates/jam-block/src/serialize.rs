@@ -7,7 +7,8 @@
 
 use core::cmp::Ordering;
 use jam_accumulate::accumulation::ReadyEntry;
-use jam_account::{state_key_hash, Hasher, Key27, ServiceAccount};
+use jam_account::{state_key_hash, Key27, ServiceAccount};
+use jam_hash::Blake2b256;
 use jam_codec::{encode_fixed, encode_hash, encode_nat, encode_seq, AvailAssignment, Encode, Hash, HashSet};
 use jam_codec::RecentBlock;
 use jam_collections::{Key, SortedMap, SortedSet};
@@ -79,7 +80,7 @@ pub fn key_of_service_hash(s: u32, a: &Key27) -> Key31 {
 
 /// The key of preimage $h$ of service $s$: $C(s, \mathcal{E}_4(2^{32} - 2) \frown h)$.
 /// Refines `JAM.Trie.keyOfServiceData s (fixed 4 (2^32 - 2) ++ h)`.
-pub fn key_of_preimage<H: Hasher>(s: u32, h: &Hash) -> Key31 {
+pub fn key_of_preimage<H: Blake2b256>(s: u32, h: &Hash) -> Key31 {
     let mut m: Vec<u8> = Vec::new();
     encode_fixed(4, (1u64 << 32) - 2, &mut m);
     encode_hash(h, &mut m);
@@ -333,7 +334,7 @@ pub fn account_info(a: &ServiceAccount) -> Vec<u8> {
 /// Adds one account's key-value pairs to a serialized state (jam-lean `Serialize.account`): $C(255, s)$ with
 /// the account information, every storage and request entry under its 27-octet hash part, and every
 /// preimage under $C(s, \mathcal{E}_4(2^{32} - 2) \frown h)$, inserted in that order.
-pub fn put_account<H: Hasher>(d: &mut SortedMap<Key31, Vec<u8>>, s: u32, a: &ServiceAccount) {
+pub fn put_account<H: Blake2b256>(d: &mut SortedMap<Key31, Vec<u8>>, s: u32, a: &ServiceAccount) {
     d.insert(key_of_service(255, s), account_info(a));
     let e = a.entries.as_slice();
     let mut i = 0;
@@ -350,7 +351,7 @@ pub fn put_account<H: Hasher>(d: &mut SortedMap<Key31, Vec<u8>>, s: u32, a: &Ser
 }
 
 /// Adds every account's pairs, in ascending service order (jam-lean's `flatMap` over $\delta$).
-pub fn put_accounts<H: Hasher>(d: &mut SortedMap<Key31, Vec<u8>>, accounts: &SortedMap<u32, ServiceAccount>) {
+pub fn put_accounts<H: Blake2b256>(d: &mut SortedMap<Key31, Vec<u8>>, accounts: &SortedMap<u32, ServiceAccount>) {
     let s = accounts.as_slice();
     let mut i = 0;
     while i < s.len() {
@@ -460,7 +461,7 @@ pub fn encode_recent(h: &[RecentBlock], belt: &[Option<Hash>], out: &mut Vec<u8>
 
 /// $T(\sigma)$ (GP v0.8.1 §D.1, jam-lean `JAM.State.serialize`): $C(1)$ to $C(16)$, then every account's
 /// pairs, inserted in jam-lean's `serializeList` order into a dictionary of state keys.
-pub fn serialize_state<H: Hasher>(s: &State) -> SortedMap<Key31, Vec<u8>> {
+pub fn serialize_state<H: Blake2b256>(s: &State) -> SortedMap<Key31, Vec<u8>> {
     let mut d: SortedMap<Key31, Vec<u8>> = SortedMap::empty();
     let mut c1: Vec<u8> = Vec::new();
     put_seq(&s.auth_pools, &mut c1);
@@ -515,7 +516,7 @@ pub fn serialize_state<H: Hasher>(s: &State) -> SortedMap<Key31, Vec<u8>> {
 }
 
 /// $M_\sigma(\sigma) = M(T(\sigma))$ (GP v0.8.1 §D.2, jam-lean `JAM.State.root`), the state root.
-pub fn state_root<H: Hasher + jam_hash::Blake2b256>(s: &State) -> Hash {
+pub fn state_root<H: Blake2b256>(s: &State) -> Hash {
     dict_root::<H>(&serialize_state::<H>(s))
 }
 

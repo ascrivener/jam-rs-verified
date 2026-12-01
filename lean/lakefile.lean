@@ -45,3 +45,7 @@ lean_lib Refines where
 @[default_target]
 lean_lib Recomp where
   globs := #[.andSubmodules `Recomp]
+
+/-- The differential test (`DiffTest.lean`), compiled: `lake exe difftest CASES`. -/
+lean_exe difftest where
+  root := `DiffTest

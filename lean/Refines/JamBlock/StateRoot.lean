@@ -456,11 +456,11 @@ theorem c16_eq : JAM.Serialize.lastAccOut (stateOf s).lastAccOut =
 end
 
 open Bridge.Block in
-/-- **$T(\sigma)$.** For a `jam_shuffle::Hasher` refining Blake2b-256 (the account keys' hash), a state
+/-- **$T(\sigma)$.** For a `jam_hash::Blake2b256` instance refining Blake2b-256 (the account keys' hash), a state
     carrying its representation invariants and fitting in memory, `serialize_state` returns (without
     panicking) a dictionary with ascending keys that reads as jam-lean's `JAM.State.serialize` of the
     bridged state. -/
-theorem serialize_state_spec {T : Type} (ish : jam_shuffle.Hasher T) (hH : HashRefines ish.hash256)
+theorem serialize_state_spec {T : Type} (ish : jam_hash.Blake2b256 T) (hH : HashRefines ish.hash256)
     (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
     serialize_state ish s ⦃ d => MapInv key31 d ∧ sortedMap key31 bytes d = (stateOf s).serialize ⦄ := by
   have f1 := hf.c1
@@ -584,39 +584,32 @@ def components (σ : JAM.State) : List Nat :=
    (JAM.Serialize.accumulated σ.accumulated).length, (JAM.Serialize.lastAccOut σ.lastAccOut).length]
 
 open Bridge.Block in
-/-- **$M_\sigma(\sigma)$.** For a `jam_shuffle::Hasher` and a `jam_hash::Blake2b256` instance that both
-    refine Blake2b-256, a state carrying its representation invariants and fitting in memory,
+/-- **$M_\sigma(\sigma)$.** For a `jam_hash::Blake2b256` instance that refines Blake2b-256, a state carrying its representation invariants and fitting in memory,
     `state_root` returns (without panicking) jam-lean's `JAM.State.root` of the bridged state. -/
-theorem state_root_spec {T : Type} (ish : jam_shuffle.Hasher T) (ib : jam_hash.Blake2b256 T)
-    (hH : HashRefines ish.hash256) (hB : HashRefines ib.hash256)
+theorem state_root_spec {T : Type} (ib : jam_hash.Blake2b256 T) (hB : HashRefines ib.hash256)
     (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
-    state_root ish ib s ⦃ r => octets r.val = (stateOf s).root ⦄ := by
+    state_root ib s ⦃ r => octets r.val = (stateOf s).root ⦄ := by
   unfold state_root
-  step with serialize_state_spec ish hH s hs hf as ⟨d, hdi, hde⟩
+  step with serialize_state_spec ib hB s hs hf as ⟨d, hdi, hde⟩
   step with dict_root_spec ib hB d hdi as ⟨r, hr⟩
   rw [hr, hde, root_eq]
 
 /-! ## The hypotheses are satisfiable -/
 
-/-- The proved Blake2b-256 (`jam_hash::Blake2b`) as the account-key hasher too, as the Rust
-    tests' `B2` instance does. -/
-def blake2bShuffle : jam_shuffle.Hasher jam_hash.blake2b.Blake2b :=
-  ⟨jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256.hash256⟩
-
 open Bridge.Block in
-/-- `state_root` with the proved Blake2b-256 for both hashes: no hash hypothesis. -/
+/-- `state_root` with the proved Blake2b-256: no hash hypothesis. -/
 theorem state_root_blake2b (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
-    state_root blake2bShuffle jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 s ⦃ r =>
+    state_root jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 s ⦃ r =>
       octets r.val = (stateOf s).root ⦄ :=
-  state_root_spec _ _ Refines.JamHash.Blake2b.blake2b_hashRefines Refines.JamHash.Blake2b.blake2b_hashRefines
+  state_root_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines
     s hs hf
 
 open Bridge.Block in
-/-- `state_root` with jam-lean's own Blake2b-256 (`Bridge.model`) for both hashes. -/
+/-- `state_root` with jam-lean's own Blake2b-256 (`Bridge.model`). -/
 theorem state_root_model (s : jam_block.state.State) (hs : StateInvR s) (hf : SerialFits s) :
-    state_root (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit) (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit) s ⦃ r =>
+    state_root (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit) s ⦃ r =>
       octets r.val = (stateOf s).root ⦄ :=
-  state_root_spec _ _ Bridge.hashRefines_model Bridge.hashRefines_model s hs hf
+  state_root_spec _ Bridge.hashRefines_model s hs hf
 
 theorem usize_max_ge' : 2 ^ 32 - 1 ≤ Usize.max := by
   rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp [U32.max, U64.max, U32.numBits, U64.numBits]
@@ -703,7 +696,7 @@ theorem emptyState_fits : SerialFits emptyState := by
 open Bridge.Block in
 /-- Every hypothesis of `state_root_spec` holds together: the empty state, with the proved Blake2b-256. -/
 theorem state_root_empty :
-    state_root blake2bShuffle jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 emptyState ⦃ r =>
+    state_root jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 emptyState ⦃ r =>
       octets r.val = (stateOf emptyState).root ⦄ :=
   state_root_blake2b emptyState emptyState_inv emptyState_fits
 

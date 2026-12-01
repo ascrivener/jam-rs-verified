@@ -23,11 +23,13 @@ hash hypothesis.
 
 **Hypotheses.**
 - `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`header_hash_blake2b`).
-- `hfit : (header h).encode.length ≤ usize::MAX`: a physical bound (memory capacity), not
-  discharged. jam-lean v0.8.1's `JAM/Constants.lean` and `JAM/BlockImport.lean` show no
-  total-size limit, only per-component ones (tickets eq. 6.32, disputes eq. 10.2, preimages
-  eqs. 12.35 and 12.38). `importBlockWith` computes and checks the hashes (H_P, H_X) before any
-  component limit (`BlockImport.lean`, ahead of `disputesTransition`).
+- `hfit : (header h).encode.length ≤ usize::MAX`: a physical bound (memory capacity), **to be derived
+  from the block decoder once it exists (Adam 2026-11-30: derive first)**. Per-component limits cannot
+  discharge it where the hash is needed. jam-lean v0.8.1's `importBlockWith` (`JAM/BlockImport.lean`
+  113–134) hashes the last ancestor (H_P) and computes and checks H_X before any component limit
+  (tickets eq. 6.32, disputes eq. 10.2, preimages `xtpreimages` and `maxxtpreimagesdatasize`). The Rust
+  `import_block_with` keeps that order, so that it returns the same header error. A block decoded
+  canonically from n ≤ usize::MAX octets re-encodes to those octets, which bounds it.
 
 **Spec layer.** `Spec.BlockEncode.header_hash_eq`: `JAM.Header.hash h` is Blake2b-256 of
 `h.encode`.
@@ -35,12 +37,54 @@ hash hypothesis.
 **Bridges.** `Bridge.header` (`header_injective`) and `Bridge.JamCollections.octets32`
 (`octets32_injective`).
 
-**What is not proved.** That a header's `extrinsic_hash` field equals the extrinsic's hash, or its
+**What is not proved (`header_hash`).** That a header's `extrinsic_hash` field equals the extrinsic's hash, or its
 `parent` the parent's hash: those are checks of `importBlockWith`, in the assembly.
+
+## `extrinsic_hash`
+
+`extrinsic_hash<H: Blake2b256>(x: &Extrinsic) -> Hash` is $\mathbf{H}_X = \mathcal{H}(\mathcal{E}(\mathcal{H}^\#(\mathbf{a})))$
+(GP v0.8.1 eq. `extrinsichash`), with
+$\mathbf{a} = [\mathcal{E}_T(\mathbf{E}_T), \mathbf{p}, \mathbf{g}, \mathcal{E}_A(\mathbf{E}_A), \mathcal{E}_D(\mathbf{E}_D)]$ as in
+jam-lean's `Extrinsic.hashParts`. $\mathcal{E}_T$, $\mathcal{E}_A$ and $\mathcal{E}_D$ use jam-codec's proved
+encoders. `preimage_part` writes $\mathbf{p}$ (each preimage's service and the hash of its data), and
+`guarantee_part` writes $\mathbf{g}$ (each guarantee with its report replaced by the report's hash).
+Each part is hashed into a 160-octet buffer, which is hashed for the result.
+
+**`Refines.JamBlock.extrinsic_hash_spec`**: for a `Blake2b256` instance with `HashRefines`, an extrinsic
+with `ExtrinsicSorted`, and `hfit`, `extrinsic_hash` returns, without panicking,
+`octets32 r = JAM.Extrinsic.hash (extrinsic x)`. Building blocks: `preimage_part_loop_spec`,
+`preimage_part_spec`, `guarantee_part_loop_spec`, `guarantee_part_spec`, `hash_vec_spec`.
+
+**`Refines.JamBlock.extrinsic_hash_blake2b`**: the same for the proved `jam_hash::Blake2b`, with no
+hash hypothesis.
+
+**Hypotheses.**
+- `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`extrinsic_hash_blake2b`).
+- `ExtrinsicSorted x`: every guaranteed report carries `Bridge.ReportSorted`. This type invariant holds
+  for every report built through the API (the `HashSet`/`HashDict` constructors), as for jam-codec's
+  guarantee encoder. For a block received from the network it is **undischarged until the block
+  decoder establishes it**.
+- `hfit`: the parts' lengths plus the encoding's length fit in a `usize`. It is a physical bound
+  (memory capacity), **to be derived from the block decoder once it exists (Adam 2026-11-30: derive
+  first)**, for the ordering reason given under `header_hash`: H_X is computed before any component
+  limit is checked. It bounds every buffer the function builds. A bound on the encoding alone would
+  not do: $\mathbf{p}$ replaces a preimage shorter than 32 octets by its 32-octet hash. The part
+  hashes add at most 32 octets per preimage and guarantee to the decoded length.
+
+**Spec layer.** `Spec.BlockEncode.extrinsic_hash_eq`, `hashParts_eq`, `pPart`, `gPart`.
+
+**Bridges.** `Bridge.extrinsic` (field by field; `extrinsic_injective_of_sorted`), and through it
+`ticketProof`, `preimageItem`, `guarantee`, `assurance` and `disputes`.
+
+**What is not proved (`extrinsic_hash`).** That the header's `extrinsic_hash` field equals it: that is
+a check of `importBlockWith`, in the assembly.
 
 **Tests.** Unit tests (`src/tests.rs`): the hash covers the whole encoding, seal included, and
 equals Blake2b-256 of the encoding. Difftest tag `header_hash`: random headers (as for jam-codec's
-`header` tag), checked against both the generated `header_hash` and jam-lean's `JAM.Header.hash`.
+`header` tag), checked against both the generated `header_hash` and jam-lean's `JAM.Header.hash`. Difftest tag `extrinsic`: random
+extrinsics (tickets, preimages, guarantees, assurances and disputes), whose encoding and hash are
+checked against the generated code and jam-lean's `Extrinsic.encode` / `Extrinsic.hash`. Tag `block`:
+a random header and extrinsic, whose `Block::encode` is checked against jam-lean's `Block.encode`.
 
 ## `stats_bound_ok` (statistics counters bound)
 
@@ -82,7 +126,9 @@ is the statistics stage's.
 
 `ParamsOK` (`Refines/JamBlock/Params.lean`) collects the parameter bounds the component theorems
 take, each conjunct naming its theorem: I·C·(E+1) < 2^32 and 0 < I (`accumulate_spec_cap`'s
-`hpar`), K < 2^32 (`RecBound.lt_u64`). `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` by
+`hpar`), K < 2^32 (`RecBound.lt_u64`), C·(G_R + W_M + W_X + T + W_I + I) < 2^64 (`serviceLim`,
+`serviceStats_fits`'s `hlim`), C < 2^16 (`coreBound`, core indices are `u16`; it gives the lemma `ParamsOK.validators`, 3C < 2^32, so validator-set lengths fit a `u32`), and
+2 ≤ C (`cores`, without which 𝕍 is empty), J < 2^32 (`reportDeps`, for the setup's `PrepCap`), and 3C + 257 ≤ 2^16 (`ringFits`: the Bandersnatch ring domain for 3C keys lies in the range 257 ≤ dom ≤ 2^16 that the proved ring instance supports; used by the closed theorems at `cryptoFor srs (ringDomainOf P)`), and (H + E(E+1) + E + 1)·C < 2^64 (`knownLim`: the known work packages of β_H, ξ, ω and ρ fit a 64-bit vector, for `KnownFits`). `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` by
 `decide`. G_T < 2^32 is not a conjunct: no component theorem takes it, and the per-block
 `AccGasBound` implies it.
 
@@ -93,14 +139,12 @@ sixteen component encodings C(1)–C(16) under `key_of_index(i)`, in jam-lean's 
 then each account's pairs (`put_accounts`). `state_root` is `dict_root` of it: the Merkle root
 $M_\sigma(\sigma) = M(T(\sigma))$ (GP §D.2).
 
-- **`serialize_state_spec`**: under `HashRefines` on the `jam_shuffle::Hasher` instance (the account
-  keys' hash), `StateInvR s` and `SerialFits s`, `serialize_state` returns, without panicking, a
+- **`serialize_state_spec`**: under `HashRefines` on the `jam_hash::Blake2b256` instance (the account
+  keys' hash and the trie's), `StateInvR s` and `SerialFits s`, `serialize_state` returns, without panicking, a
   dictionary with ascending keys whose bridge `sortedMap key31 bytes` is jam-lean's
   `JAM.State.serialize (stateOf s)`. Inserting in list order equals `ofList` (`ofList_insAll`).
-- **`state_root_spec`**: adding `HashRefines` on the `jam_hash::Blake2b256` instance (the trie's
-  hash), `state_root` returns jam-lean's `JAM.State.root (stateOf s)`.
-- Witnesses: `state_root_blake2b` (both hashes the proved `jam_hash::Blake2b`; `blake2bShuffle` uses
-  it as the `jam_shuffle::Hasher` too, as the Rust tests' `B2` does), `state_root_model`
+- **`state_root_spec`**: under the same `HashRefines`, `state_root` returns jam-lean's `JAM.State.root (stateOf s)`.
+- Witnesses: `state_root_blake2b` (the proved `jam_hash::Blake2b`), `state_root_model`
   (`Bridge.model`), `state_root_empty` (the empty state with every hypothesis discharged).
 - `SerialFits` is the physical capacity bound: each component encoding has length ≤ `Usize.max`
   (field `c1`…`c16`), and so does the dictionary's entry count, 16 + Σ (1 + |entries| + |preimages|).
@@ -115,8 +159,7 @@ $M_\sigma(\sigma) = M(T(\sigma))$ (GP §D.2).
 - jam-lean is reached only through `Spec.StateSerialize` (`serializeList_eq`, `serialize_eq`, `root_eq`,
   `gamma_eq`, `serviceRecord_eq`, and the component restatements). No new bridges.
 - **Not proved:** that block import calls `state_root` (the block-import wrapper's theorem); anything
-  about efficiency. Once jam-account moves to `jam_hash::Blake2b256` (#138), the `jam_shuffle::Hasher`
-  bound and its hypothesis go.
+  about efficiency.
 
 ## Facts about jam-lean's block import (Spec layer)
 

@@ -2323,7 +2323,7 @@ def control.is_block_start_int
       control.is_block_start prog i1
 
 /-- [jam_pvm::control::block_start_of]: loop 0:
-    Source: 'crates/jam-pvm/src/control.rs', lines 88:4-95:1
+    Source: 'crates/jam-pvm/src/control.rs', lines 92:4-99:1
     Visibility: public -/
 @[rust_loop]
 def control.block_start_of_loop
@@ -2342,15 +2342,18 @@ def control.block_start_of_loop
 partial_fixpoint
 
 /-- [jam_pvm::control::block_start_of]:
-    Source: 'crates/jam-pvm/src/control.rs', lines 86:0-95:1
+    Source: 'crates/jam-pvm/src/control.rs', lines 90:0-99:1
     Visibility: public -/
-@[reducible]
 def control.block_start_of
   (prog : program.Program) (i : Std.Usize) : Result Std.Usize := do
-  control.block_start_of_loop prog.code prog.mask prog.jump_table i
+  let i1 := Slice.len prog.code
+  let n ← if i < i1
+            then ok i
+            else ok (Slice.len prog.code)
+  control.block_start_of_loop prog.code prog.mask prog.jump_table n
 
 /-- [jam_pvm::control::sjump]:
-    Source: 'crates/jam-pvm/src/control.rs', lines 100:0-106:1
+    Source: 'crates/jam-pvm/src/control.rs', lines 104:0-110:1
     Visibility: public -/
 def control.sjump
   (prog : program.Program) (i : Std.Usize) (b : Std.I128) :
@@ -2363,7 +2366,7 @@ def control.sjump
   else ok (exec.Status.Panic, i)
 
 /-- [jam_pvm::control::branch]:
-    Source: 'crates/jam-pvm/src/control.rs', lines 112:0-121:1
+    Source: 'crates/jam-pvm/src/control.rs', lines 116:0-125:1
     Visibility: public -/
 def control.branch
   (prog : program.Program) (i : Std.Usize) (b : Std.I128) (c : Bool) :
@@ -2384,7 +2387,7 @@ def control.branch
   else ok (exec.Status.Panic, i)
 
 /-- [jam_pvm::control::djump]:
-    Source: 'crates/jam-pvm/src/control.rs', lines 127:0-140:1
+    Source: 'crates/jam-pvm/src/control.rs', lines 131:0-144:1
     Visibility: public -/
 def control.djump
   (prog : program.Program) (i : Std.Usize) (a : Std.U64) :

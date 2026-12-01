@@ -33,11 +33,11 @@ jobs:
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
-        run: lake build DiffTestLib
+        run: lake build difftest
       - name: Differential test, full counts
         env:
           DIFFTEST_SCALE: full
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c | sort -rn | head -50
-          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
+          lake exe difftest "$RUNNER_TEMP/cases.txt"

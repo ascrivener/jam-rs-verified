@@ -70,22 +70,20 @@ dependencies = [
 name = "jam-account"
 version = "0.0.0"
 dependencies = [
- "blake2",
  "jam-codec",
  "jam-collections",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]
 name = "jam-accumulate"
 version = "0.0.0"
 dependencies = [
- "blake2",
  "jam-account",
  "jam-codec",
  "jam-collections",
+ "jam-hash",
  "jam-pvm",
- "jam-shuffle",
  "jam-work",
 ]
 
@@ -95,7 +93,7 @@ version = "0.0.0"
 dependencies = [
  "jam-codec",
  "jam-ed25519",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]
@@ -236,11 +234,10 @@ dependencies = [
 name = "jam-preimages"
 version = "0.0.0"
 dependencies = [
- "blake2",
  "jam-account",
  "jam-codec",
  "jam-collections",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]
@@ -284,6 +281,7 @@ dependencies = [
  "jam-codec",
  "jam-collections",
  "jam-ed25519",
+ "jam-hash",
  "jam-shuffle",
  "jam-work",
 ]
@@ -292,23 +290,28 @@ dependencies = [
 name = "jam-ring"
 version = "0.0.0"
 dependencies = [
+ "jam-bandersnatch",
  "jam-bls12381",
  "jam-crypto-field",
+ "jam-hash",
 ]
 
 [[package]]
 name = "jam-safrole"
 version = "0.0.0"
 dependencies = [
+ "jam-bandersnatch",
  "jam-codec",
+ "jam-crypto-field",
  "jam-hash",
+ "jam-ring",
 ]
 
 [[package]]
 name = "jam-shuffle"
 version = "0.0.0"
 dependencies = [
- "blake2",
+ "jam-hash",
 ]
 
 [[package]]
@@ -333,6 +336,12 @@ version = "0.0.0"
 dependencies = [
  "jam-authorization",
  "jam-codec",
+ "jam-collections",
+ "jam-crypto-field",
+ "jam-disputes",
+ "jam-ed25519",
+ "jam-hash",
+ "jam-safrole",
 ]
 
 [[package]]

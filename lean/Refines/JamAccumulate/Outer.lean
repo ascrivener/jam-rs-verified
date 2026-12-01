@@ -466,7 +466,7 @@ abbrev provAcct (a : JAM.ServiceAccount) (h : List UInt8) (i : List UInt8) (slot
     JAM.ServiceAccount :=
   { a.requestSet h i.length [slot] with preimages := a.preimages.insert h i }
 
-theorem provided_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem provided_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : jam_account.ServiceAccount) (slot : U32) (h : Std.Array U8 32#usize) (blob : Slice U8)
     (ha : AcctInv a) (hcapE : a.entries.val.length < Usize.max)
     (hcapP : a.preimages.val.length < Usize.max) :
@@ -558,7 +558,7 @@ theorem provided_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines
 def ProvCap (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (k : Nat) : Prop :=
   ∀ e ∈ d.val, e.value.entries.val.length < Usize.max ∧ e.value.preimages.val.length + k < Usize.max
 
-theorem provided_in_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem provided_in_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (slot : U32) (p : ctx.Provision)
     (hd : AccountsInv d) (hcap : ProvCap d 1) :
     outer.provided_in inst d slot p ⦃ o =>
@@ -603,7 +603,7 @@ theorem ProvCap.mono {d : jam_collections.SortedMap U32 jam_account.ServiceAccou
     (h : ProvCap d k) (hk : k' ≤ k) : ProvCap d k' :=
   fun e he => ⟨(h e he).1, by have := (h e he).2; omega⟩
 
-theorem integrate_provisions_loop_spec {T : Type} (inst : jam_shuffle.Hasher T)
+theorem integrate_provisions_loop_spec {T : Type} (inst : jam_hash.Blake2b256 T)
     (hH : HashRefines inst.hash256) (slot : U32) (p : Slice ctx.Provision)
     (out : jam_collections.SortedMap U32 jam_account.ServiceAccount) (k : Usize)
     (hk : k.val ≤ p.length) (hd : AccountsInv out) (hcap : ProvCap out (p.length - k.val))
@@ -668,7 +668,7 @@ decreasing_by all_goals scalar_decr_tac
 /-- **`integrate_provisions` refines `JAM.integrateProvisions`'s fold** ($I$, GP v0.8.1 §12.2):
     on accounts satisfying `AccountsInv`, with room for the provisions (`ProvCap`), the result is
     jam-lean's fold of `provStep` over the bridged provisions, in order, and keeps `AccountsInv`. -/
-theorem integrate_provisions_spec {T : Type} (inst : jam_shuffle.Hasher T)
+theorem integrate_provisions_spec {T : Type} (inst : jam_hash.Blake2b256 T)
     (hH : HashRefines inst.hash256) (d : jam_collections.SortedMap U32 jam_account.ServiceAccount)
     (slot : U32) (p : Slice ctx.Provision) (hd : AccountsInv d) (hcap : ProvCap d p.length)
     (h64 : 2 ^ 32 < Usize.max) :
