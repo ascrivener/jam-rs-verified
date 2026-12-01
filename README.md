@@ -263,8 +263,12 @@ controls is therefore written as a loop: `gas::run` (one simulated transition pe
 regression test on a 2 MB-stack thread. One such recursion remains: `acc_seq` (Δ+, `seq.rs`) takes
 one frame per accumulation round, at most |r*| plus the rounds that only carry transfers (its fuel
 is |r*| + g/575 + 2). Its loop form needs a bound on the outputs accumulated before a later round
-fails, which the current hypotheses do not give; until then a node should run accumulation on a
-thread with a large stack. The other recursions have small depth: merge sort and the history
+fails, which the current hypotheses do not give. The realistic worst case is large: with a block's
+accumulation gas around 22.5M and 575 gas per transfer, Δ+ can run about 39,000 transfer-only rounds
+(plus |r*|). An x86-64 release build's `acc_seq` frame is about 816 bytes (760-byte frame, six saved
+registers and the return address), so that depth needs about 32 MB of stack, more than the usual 8 MB
+main-thread default (2 MB for spawned threads). **A node must run accumulation on a thread with a large
+stack** (64 MB leaves a margin) until `acc_seq` is a loop. The other recursions have small depth: merge sort and the history
 Merkle node ⌈log₂ n⌉, the trie at most 248.
 
 **The ring VRF's SRS is data, not proved.** The ring theorems hold for any SRS the Rust parser
