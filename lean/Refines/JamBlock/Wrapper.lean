@@ -31,7 +31,9 @@ theorem extrinsicOf_eq (x : jam_codec.Extrinsic) : extrinsicOf x = extrinsic x :
     (ringDomainOf P))`, and on success its post-state keeps `StateInvR`. Compared with
     `Closed.import_block_spec_pvm_inv`, the state root, the extrinsic hash and the ring domain are
     computed by the Rust, so `hroot`, `hxh` and `hd` are gone; `hser` (`state_root`'s capacity bound)
-    and `hxparts` (`extrinsic_hash`'s, which implies `hxfit`) take their place. -/
+    and `hxparts` (`extrinsic_hash`'s, which implies `hxfit`) take their place. `StateCap` is derived
+    (`Discharge.stateCap_of_inv`), and of `GuaranteeOk` only the size part `hgfit` is assumed: its
+    `ReportSorted` part is `hsort`. -/
 theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke I M)
     (memI : jam_pvm.mem.Mem M) {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (h : jam_hash.sha512.Sha512Impl)
@@ -49,7 +51,7 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
-    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hgfit : ∀ g ∈ b.extrinsic.guarantees.val, (Bridge.workReport g.report).encode.length ≤ Usize.max)
     (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
     (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
       chain (stateOf s) (blockOf b))
@@ -76,7 +78,7 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
   step with ring_domain_spec rp hP i1 (by simp_all) as ⟨dom, hd⟩
   exact import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit
     (by rw [hashList_eq_octets32]; exact hroot) (by rw [hashList_eq_octets32]; exact hxh) hsort hs hu
-    Rm hinv hok h64 hP hall hI hBA hAC hxfit
+    Rm hinv hok h64 hP (fun g hg => ⟨hsort g hg, hgfit g hg⟩) hI hBA hAC hxfit
 
 end Refines.JamBlock.Wrapper
 
@@ -103,7 +105,7 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
-    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hgfit : ∀ g ∈ b.extrinsic.guarantees.val, (Bridge.workReport g.report).encode.length ≤ Usize.max)
     (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
     (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
       chain (stateOf s) (blockOf b))
@@ -117,7 +119,7 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hser hxparts hu
     Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64) Refines.JamPvm.memory_memOK h64
-    hP hall hI hBA hAC
+    hP hgfit hI hBA hAC
 
 /-! ## The witness -/
 
@@ -152,7 +154,7 @@ theorem import_block_spec_witness (h64 : 2 ^ 32 < Usize.max) :
     rw [paramsOf_rpTiny]; exact witness_hI
   have := import_block_spec_interp Refines.JamRing.srsRepr_empty ⟨⟩ ⟨⟩ rpTiny () chain0 anc0 witness_hanc
     s0 b0 witness_hfit witness_hsort witness_hs witness_hser witness_hxparts witness_hu h64 hP
-    witness_hall hI (by rw [paramsOf_rpTiny]; exact witness_hBA _ chain0)
+    (fun g hg => (witness_hall g hg).2) hI (by rw [paramsOf_rpTiny]; exact witness_hBA _ chain0)
     (by rw [paramsOf_rpTiny]; exact witness_hAC _ chain0)
   rwa [paramsOf_rpTiny] at this
 

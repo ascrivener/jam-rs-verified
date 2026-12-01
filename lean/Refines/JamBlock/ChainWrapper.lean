@@ -82,7 +82,7 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
       obtain ⟨hsort, hu, hall, hxparts⟩ := hQ
       obtain ⟨hBA, hAC, hcap, hser⟩ := hPre
       exact Wrapper.import_block_spec_pvm invI memI hSrs h k rp inv chain anc hanc s b hfit hsort hs
-        (hser s hs rfl) hxparts hu Rm hinv hok h64 hP hall hI hBA hAC)
+        (hser s hs rfl) hxparts hu Rm hinv hok h64 hP (fun g hg => (hall g hg).2) hI hBA hAC)
     (fun _ _ _ h => ⟨h.1, h.2.1⟩) hE blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
 /-- **Block import along a chain, the headline**: `import_chain_spec_pvm` with Ψ_M the proved PVM

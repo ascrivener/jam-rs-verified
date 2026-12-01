@@ -182,7 +182,7 @@ theorem witness_hall : ∀ g ∈ b0.extrinsic.guarantees.val, Refines.JamReports
   simp [b0, x0]
 
 theorem ablob_length {n : Usize} (a : Std.Array U8 n) : (JAM.Codec.blob (ablob a)).length = n.val := by
-  simp [JAM.Codec.blob]
+  simp [Spec.Codec.blob_eq]
 
 theorem header_h0_encodeUnsigned_length : (header h0).encodeUnsigned.length = 201 := by
   simp only [header, h0, JAM.Header.encodeUnsigned, JAM.encodeEpochMark, List.length_append, ablob_length,
@@ -200,7 +200,7 @@ theorem witness_hfit : ∀ g ∈ anc0.val ++ [b0.header], (header g).encode.leng
   simp only [anc0, Slice.new_val, List.nil_append, List.mem_singleton] at hg
   subst hg
   simp only [b0, JAM.Header.encode, List.length_append, header_h0_encodeUnsigned_length]
-  simp [header, h0, JAM.Codec.blob]
+  simp [header, h0, Spec.Codec.blob_eq]
   omega
 
 theorem witness_hu : (header b0.header).encodeUnsigned.length + 300 ≤ Usize.max := by

@@ -161,7 +161,7 @@ theorem import_block_wrapper_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime 
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   Refines.JamBlock.Wrapper.import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs
     hser hxparts hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
-    Refines.JamRecompRt.native_memOK h64 hP hall hI hBA hAC
+    Refines.JamRecompRt.native_memOK h64 hP (fun g hg => (hall g hg).2) hI hBA hAC
 
 /-- **`import_block_wrapper_spec` over the model runtime**: `hrt` discharged by
     `Recomp.Arm64.Model.modelRuntime_ok`, so the runtime hypothesis is satisfiable. -/
