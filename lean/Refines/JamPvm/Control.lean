@@ -267,8 +267,22 @@ decreasing_by
 /-- $\mathfrak{L}(\imath)$. -/
 theorem block_start_of_spec (prog : program.Program) (i : Usize)
     (hc : prog.code.length + 25 ≤ Usize.max) :
-    control.block_start_of prog i ⦃ r => r.val = (programOf prog).blockStartOf i.val ⦄ :=
-  block_start_of_loop_spec prog i hc
+    control.block_start_of prog i ⦃ r => r.val = (programOf prog).blockStartOf i.val ⦄ := by
+  unfold control.block_start_of
+  by_cases hi : i < Slice.len prog.code
+  · simp only [hi, ↓reduceIte]
+    exact WP.spec_bind (Pₘ := fun n => n = i) (by simp)
+      (fun n hn => hn ▸ block_start_of_loop_spec prog i hc)
+  · simp only [hi, ↓reduceIte]
+    have h := block_start_of_loop_spec prog (Slice.len prog.code) hc
+    have e : (programOf prog).blockStartOf (Slice.len prog.code).val
+        = (programOf prog).blockStartOf i.val := by
+      rw [← Spec.Pvm.blockStartOf_min_size (programOf prog) i.val, code_size]
+      congr 1
+      simp only [Slice.len_val]
+      scalar_tac
+    rw [e] at h
+    exact WP.spec_bind (Pₘ := fun n => n = Slice.len prog.code) (by simp) (fun n hn => hn ▸ h)
 
 /-- A block-start target is a nonnegative index into $\mathbf{c}$. -/
 theorem bsi_bounds (prog : program.Program) (b : Int)

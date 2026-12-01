@@ -855,6 +855,10 @@ mod control {
             [0, 1, 2, 3, 4, 5, 100].map(|i| block_start_of(p, i)),
             [0, 1, 1, 1, 4, 4, 4]
         );
+        // An index far past the code returns at once (regression: the walk used to start
+        // at i itself, so this took about 2^64 steps; found by the difftest RNG fix).
+        assert_eq!(block_start_of(p, usize::MAX), 4);
+        assert_eq!(block_start_of(p, usize::MAX - 1), 4);
     }
 
     #[test]
