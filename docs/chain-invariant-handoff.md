@@ -8,7 +8,12 @@ rule no longer applies.
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
 
-**Current status (2026-11-30, 21:10):** #171 merged (643f08c): R-c through block import and S6a
+**Status (2026-11-30, late):** `claude/chain-inv-6` (stacked on `claude/chain-inv-5`) adds L1–L8
+(`Spec/StateInv/AccLengths.lean`, `Spec/StateInv/Lengths.lean`, field `lengths`), preserved through
+block import with no hypotheses (`lengths_preserved`). `StateInv` now needs C ≥ 2 (`two_le_of_stateInv`);
+`stateInv_minimal` takes `2 ≤ C`. Still to do: S1–S4 block wrappers, then `stateInv_preserved`.
+
+**Earlier status (2026-11-30, 21:10):** #171 merged (643f08c): R-c through block import and S6a
 at block level. `claude/chain-inv-3` (PR open) adds `Spec/StateInv/Def.lean`: the `StateInv`
 structure (S1, S2, S3, S4 `ready` via #159's `ReadyBound` on `accView σ`, S4a, S4b, S6a–c, R-c; S5
 pending until #173), `checkStateInv` + `checkStateInv_iff`, the witnesses `stateInv_witness_tiny/full`
