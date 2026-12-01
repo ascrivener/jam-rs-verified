@@ -30,3 +30,4 @@ import RecompArm64.Templates.MiscEndToEnd
 import RecompArm64.EndToEndFinal
 import RecompArm64.Runtime
 import RecompArm64.ModelCall
+import RecompArm64.BlockImport
