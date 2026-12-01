@@ -219,11 +219,15 @@ impl jam_recomp_rt::host_loop::Call for NativeRuntime {
         dj: &[u64],
         call_addr: u64,
     ) {
+        // The native code writes the region and the context block (and the page table is ours
+        // to lend mutably too), so their pointers come from `&mut` borrows (`as_mut_ptr`): a
+        // pointer from `as_ptr` is derived from a shared borrow, and writing through it is
+        // undefined behaviour in Rust's aliasing model. The djump table is only read.
         let bases = [
-            ptr_u64(mem.region.as_ptr()),
-            ptr_u64(mem.perms.as_ptr()),
+            ptr_u64(mem.region.as_mut_ptr()),
+            ptr_u64(mem.perms.as_mut_ptr()),
             ptr_u64(dj.as_ptr()),
-            ptr_u64(ctx.w.as_ptr()),
+            ptr_u64(ctx.w.as_mut_ptr()),
         ];
         // SAFETY: `call_addr` is the entry stub of the code `install` mapped into `self.code`,
         // placed against these buffers by the proved `place`; the buffers are borrowed for the
