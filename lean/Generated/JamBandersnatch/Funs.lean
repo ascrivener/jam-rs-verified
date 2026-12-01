@@ -867,37 +867,61 @@ def h2c.hash_to_curve
       then ok (some p3)
       else ok none
 
-/-- [jam_bandersnatch::transcript::TAG_THIN_VRF]
-    Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 12:0-12:34
+/-- [jam_bandersnatch::pedersen::TAG_PEDERSEN_VRF]
+    Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 14:0-14:38
     Visibility: public -/
-@[global_simps, irreducible] def transcript.TAG_THIN_VRF : Std.U8 := 1#u8
+@[global_simps, irreducible] def pedersen.TAG_PEDERSEN_VRF : Std.U8 := 2#u8
 
-/-- [jam_bandersnatch::thin::vrf_transcript]:
-    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 13:0-24:1 -/
-def thin.vrf_transcript
-  (y : edwards.Point) (i : edwards.Point) (o : edwards.Point)
-  (ad : Slice Std.U8) :
-  Result (alloc.vec.Vec Std.U8)
+/-- [jam_bandersnatch::pedersen::blinding_base]:
+    Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 18:0-23:1
+    Visibility: public -/
+def pedersen.blinding_base : Result edwards.Point := do
+  let f ←
+    jam_crypto_field.fr.from_int
+      (Array.make 4#usize [
+        3121529370336447809#u64, 15600011935099917622#u64,
+        4787032623124093047#u64, 3717589538106194601#u64
+        ])
+  let f1 ←
+    jam_crypto_field.fr.from_int
+      (Array.make 4#usize [
+        1043083975960702443#u64, 8073942131173689680#u64,
+        3485764211234375820#u64, 884518813686713695#u64
+        ])
+  edwards.of_affine f f1
+
+/-- [jam_bandersnatch::pedersen::proof_decode]:
+    Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 27:0-52:1
+    Visibility: public -/
+def pedersen.proof_decode
+  (bs : Slice Std.U8) :
+  Result (Option (edwards.Point × edwards.Point × edwards.Point × (Array
+    Std.U64 4#usize) × (Array Std.U64 4#usize)))
   := do
-  let t ←
-    alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) transcript.TAG_THIN_VRF
-  let t1 ← bytes.push_u64_le t 2#u64
-  let a ← codec.encode edwards.G
-  let s ← lift (Array.to_slice a)
-  let t2 ← bytes.push_all t1 s
-  let a1 ← codec.encode y
-  let s1 ← lift (Array.to_slice a1)
-  let t3 ← bytes.push_all t2 s1
-  let a2 ← codec.encode i
-  let s2 ← lift (Array.to_slice a2)
-  let t4 ← bytes.push_all t3 s2
-  let a3 ← codec.encode o
-  let s3 ← lift (Array.to_slice a3)
-  let t5 ← bytes.push_all t4 s3
-  let i1 := Slice.len ad
-  let i2 ← lift (UScalar.cast .U64 i1)
-  let t6 ← bytes.push_u64_le t5 i2
-  bytes.push_all t6 ad
+  let i := Slice.len bs
+  if i != 160#usize
+  then ok none
+  else
+    let o ← codec.decode_at bs 0#usize
+    match o with
+    | none => ok none
+    | some p =>
+      let o1 ← codec.decode_at bs 32#usize
+      match o1 with
+      | none => ok none
+      | some p1 =>
+        let o2 ← codec.decode_at bs 64#usize
+        match o2 with
+        | none => ok none
+        | some p2 =>
+          let o3 ← codec.decode_scalar_at bs 96#usize
+          match o3 with
+          | none => ok none
+          | some s =>
+            let o4 ← codec.decode_scalar_at bs 128#usize
+            match o4 with
+            | none => ok none
+            | some s1 => ok (some (p, p1, p2, s, s1))
 
 /-- [jam_bandersnatch::transcript::squeeze]: loop 0:
     Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 27:4-34:5
@@ -968,6 +992,132 @@ def transcript.squeeze
       Std.U8) 0#usize
   transcript.squeeze_loop1 n out (alloc.vec.Vec.new Std.U8) 0#usize
 
+/-- [jam_bandersnatch::transcript::TAG_CHALLENGE]
+    Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 15:0-15:35
+    Visibility: public -/
+@[global_simps, irreducible] def transcript.TAG_CHALLENGE : Std.U8 := 64#u8
+
+/-- [jam_bandersnatch::pedersen::proof_challenge]:
+    Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 56:0-70:1 -/
+def pedersen.proof_challenge
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (i : edwards.Point)
+  (o : edwards.Point) (ad : Slice Std.U8) (pk : edwards.Point)
+  (r : edwards.Point) (ok1 : edwards.Point) :
+  Result (Array Std.U64 4#usize)
+  := do
+  let t ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) pedersen.TAG_PEDERSEN_VRF
+  let t1 ← bytes.push_u64_le t 1#u64
+  let a ← codec.encode i
+  let s ← lift (Array.to_slice a)
+  let t2 ← bytes.push_all t1 s
+  let a1 ← codec.encode o
+  let s1 ← lift (Array.to_slice a1)
+  let t3 ← bytes.push_all t2 s1
+  let i1 := Slice.len ad
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let t4 ← bytes.push_u64_le t3 i2
+  let t5 ← bytes.push_all t4 ad
+  let a2 ← codec.encode pk
+  let s2 ← lift (Array.to_slice a2)
+  let t6 ← bytes.push_all t5 s2
+  let t7 ← alloc.vec.Vec.push t6 transcript.TAG_CHALLENGE
+  let a3 ← codec.encode r
+  let s3 ← lift (Array.to_slice a3)
+  let t8 ← bytes.push_all t7 s3
+  let a4 ← codec.encode ok1
+  let s4 ← lift (Array.to_slice a4)
+  let t9 ← bytes.push_all t8 s4
+  let s5 := alloc.vec.Vec.deref t9
+  let h ← transcript.squeeze jam_hashSha512Inst s5 16#usize
+  let s6 := alloc.vec.Vec.deref h
+  codec.decode_scalar16_at s6 0#usize
+
+/-- [jam_bandersnatch::pedersen::verify]:
+    Source: 'crates/jam-bandersnatch/src/pedersen.rs', lines 75:0-95:1
+    Visibility: public -/
+def pedersen.verify
+  {H : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H) (i : edwards.Point)
+  (o : edwards.Point) (ad : Slice Std.U8) (pk : edwards.Point)
+  (r : edwards.Point) (ok1 : edwards.Point) (s : Array Std.U64 4#usize)
+  (sb : Array Std.U64 4#usize) :
+  Result Bool
+  := do
+  let b ← edwards.is_zero pk
+  if b
+  then ok false
+  else
+    let b1 ← edwards.is_zero i
+    if b1
+    then ok false
+    else
+      let b2 ← edwards.is_zero o
+      if b2
+      then ok false
+      else
+        let c ← pedersen.proof_challenge jam_hashSha512Inst i o ad pk r ok1
+        let p ← edwards.smul c o
+        let l0 ← edwards.add ok1 p
+        let r0 ← edwards.smul s i
+        let p1 ← edwards.smul c pk
+        let l1 ← edwards.add r p1
+        let p2 ← edwards.smul s edwards.G
+        let p3 ← pedersen.blinding_base
+        let p4 ← edwards.smul sb p3
+        let r1 ← edwards.add p2 p4
+        let b3 ← edwards.valid l0
+        if b3
+        then
+          let b4 ← edwards.valid r0
+          if b4
+          then
+            let b5 ← edwards.valid l1
+            if b5
+            then
+              let b6 ← edwards.valid r1
+              if b6
+              then
+                let b7 ← edwards.eq l0 r0
+                if b7
+                then edwards.eq l1 r1
+                else ok false
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+
+/-- [jam_bandersnatch::transcript::TAG_THIN_VRF]
+    Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 12:0-12:34
+    Visibility: public -/
+@[global_simps, irreducible] def transcript.TAG_THIN_VRF : Std.U8 := 1#u8
+
+/-- [jam_bandersnatch::thin::vrf_transcript]:
+    Source: 'crates/jam-bandersnatch/src/thin.rs', lines 13:0-24:1 -/
+def thin.vrf_transcript
+  (y : edwards.Point) (i : edwards.Point) (o : edwards.Point)
+  (ad : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let t ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) transcript.TAG_THIN_VRF
+  let t1 ← bytes.push_u64_le t 2#u64
+  let a ← codec.encode edwards.G
+  let s ← lift (Array.to_slice a)
+  let t2 ← bytes.push_all t1 s
+  let a1 ← codec.encode y
+  let s1 ← lift (Array.to_slice a1)
+  let t3 ← bytes.push_all t2 s1
+  let a2 ← codec.encode i
+  let s2 ← lift (Array.to_slice a2)
+  let t4 ← bytes.push_all t3 s2
+  let a3 ← codec.encode o
+  let s3 ← lift (Array.to_slice a3)
+  let t5 ← bytes.push_all t4 s3
+  let i1 := Slice.len ad
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let t6 ← bytes.push_u64_le t5 i2
+  bytes.push_all t6 ad
+
 /-- [jam_bandersnatch::transcript::TAG_DELINEARIZE]
     Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 14:0-14:37
     Visibility: public -/
@@ -985,11 +1135,6 @@ def thin.delinearize
   let h ← transcript.squeeze jam_hashSha512Inst s 16#usize
   let s1 := alloc.vec.Vec.deref h
   codec.decode_scalar16_at s1 0#usize
-
-/-- [jam_bandersnatch::transcript::TAG_CHALLENGE]
-    Source: 'crates/jam-bandersnatch/src/transcript.rs', lines 15:0-15:35
-    Visibility: public -/
-@[global_simps, irreducible] def transcript.TAG_CHALLENGE : Std.U8 := 64#u8
 
 /-- [jam_bandersnatch::thin::challenge]:
     Source: 'crates/jam-bandersnatch/src/thin.rs', lines 36:0-43:1 -/

@@ -14,6 +14,7 @@ pub mod bytes;
 pub mod codec;
 pub mod edwards;
 pub mod h2c;
+pub mod pedersen;
 pub mod thin;
 pub mod transcript;
 
