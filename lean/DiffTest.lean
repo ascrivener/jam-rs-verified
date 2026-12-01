@@ -79,9 +79,19 @@ def runLine (line : String) : Option Bool := do
   run ws
 
 /-- One result per line, in order: `some true` (same as the Rust), `some false` (different), or
-    `none` (no checker or does not parse). -/
-def runLines (lines : Array String) : Array (Option Bool) :=
-  lines.map runLine
+    `none` (no checker or does not parse), with the nanoseconds the line took (`IO.lazyPure` keeps
+    the check between the two clock reads). -/
+def runLines (lines : Array String) : IO (Array (Option Bool × Nat)) :=
+  lines.mapM fun line => do
+    let t0 ← IO.monoNanosNow
+    let r ← IO.lazyPure fun _ => runLine line
+    let t1 ← IO.monoNanosNow
+    pure (r, t1 - t0)
+
+/-- Nanoseconds as seconds with one decimal. -/
+def secs (ns : Nat) : String :=
+  let ds := ns / 100000000
+  s!"{ds / 10}.{ds % 10}"
 
 def main (args : List String) : IO UInt32 := do
   let [path] := args | IO.eprintln "usage: difftest CASES"; return 2
@@ -91,26 +101,31 @@ def main (args : List String) : IO UInt32 := do
   let jobs := max 1 (((← IO.getEnv "DIFFTEST_JOBS").bind String.toNat?).getD 4)
   let shards := (List.range jobs).toArray.map fun k =>
     (List.range lines.size).toArray.filter (· % jobs == k) |>.map (lines[·]!)
-  let tasks := shards.map fun sh => Task.spawn (prio := .dedicated) fun _ => runLines sh
-  let results := tasks.map Task.get
+  let tasks ← shards.mapM fun sh => IO.asTask (prio := .dedicated) (runLines sh)
+  let results ← tasks.mapM fun t => do IO.ofExcept (← IO.wait t)
   let mut bad := 0
   let mut checked := 0
-  -- Per tag: (cases, passes), printed so runs can be compared tag by tag.
-  let mut counts : Std.HashMap String (Nat × Nat) := {}
+  -- Per tag: (cases, passes, nanoseconds), printed so runs can be compared tag by tag and CI's
+  -- shards balanced by time (scripts/difftest-shards.py).
+  let mut counts : Std.HashMap String (Nat × Nat × Nat) := {}
   for (sh, rs) in shards.zip results do
-    for (line, r) in sh.zip rs do
+    for (line, (r, ns)) in sh.zip rs do
       checked := checked + 1
       let tag := (line.splitOn " ").headD ""
-      let (n, ok) := counts.getD tag (0, 0)
+      let (n, ok, t) := counts.getD tag (0, 0, 0)
       match r with
-      | some true => counts := counts.insert tag (n + 1, ok + 1)
+      | some true => counts := counts.insert tag (n + 1, ok + 1, t + ns)
       | some false =>
-        counts := counts.insert tag (n + 1, ok); bad := bad + 1; IO.eprintln s!"MISMATCH {line}"
+        counts := counts.insert tag (n + 1, ok, t + ns); bad := bad + 1
+        IO.eprintln s!"MISMATCH {line}"
       | none =>
-        counts := counts.insert tag (n + 1, ok); bad := bad + 1; IO.eprintln s!"UNPARSED {line}"
+        counts := counts.insert tag (n + 1, ok, t + ns); bad := bad + 1
+        IO.eprintln s!"UNPARSED {line}"
   if checked != lines.size then
     IO.eprintln s!"internal error: {checked} results for {lines.size} cases"; return 1
-  for (tag, (n, ok)) in counts.toList.mergeSort (fun a b => a.1 ≤ b.1) do
-    IO.println s!"  {tag}: {ok}/{n} passed"
+  -- The time is summed over the tag's cases (task time, so about `jobs` times its share of the
+  -- wall time).
+  for (tag, (n, ok, t)) in counts.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+    IO.println s!"  {tag}: {ok}/{n} passed, {secs t} s"
   IO.println s!"{lines.size} cases, {bad} failures ({jobs} parallel tasks)"
   return if bad == 0 && lines.size > 0 then 0 else 1
