@@ -102,3 +102,24 @@ fn divmod_two_limbs() {
     assert_eq!(log2_n(&[0u64, 0]), 0);
     assert_eq!(divmod_n(&limbs(u128::MAX), &limbs(1 << 127)), (limbs(1), limbs((1 << 127) - 1)));
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): the big-endian decoding and the
+/// canonicity test at the boundary P - 1 / P.
+#[test]
+fn fq_from_be_checked_and_is_canonical_at_p() {
+    let pm1 = jam_crypto_field::fq::neg(&jam_crypto_field::fq::one());
+    let pm1_be = jam_crypto_field::fq::to_be(&pm1);
+    let got = jam_crypto_field::fq::from_be_checked(&pm1_be, 0).expect("P - 1 is canonical");
+    assert!(jam_crypto_field::fq::eq(&got, &pm1));
+    let mut p_be = pm1_be;
+    p_be[47] += 1; // P (P - 1 ends in 0xaa)
+    assert!(jam_crypto_field::fq::from_be_checked(&p_be, 0).is_none());
+    let mut padded = [0u8; 50];
+    padded[2..].copy_from_slice(&pm1_be);
+    assert!(jam_crypto_field::fq::from_be_checked(&padded, 2).is_some());
+    let pm1_int = jam_crypto_field::fq::to_int(&pm1);
+    assert!(jam_crypto_field::fq::is_canonical(&pm1_int));
+    let mut p_int = pm1_int;
+    p_int[0] += 1;
+    assert!(!jam_crypto_field::fq::is_canonical(&p_int));
+}
