@@ -11,6 +11,10 @@ Each theorem says: **for every chain state and block meeting the hypotheses belo
 (`JAM.importBlockWith`) returns.** On success that is the same new state σ′ and the same import
 trace. On failure it is the same block error.
 
+**Scope: one block.** The theorems cover one block imported from a state satisfying the chain
+invariant (`StateInv`) and the Rust representation invariant (`StateInvR`). That every block keeps
+these invariants, so the result extends to a whole chain, is **in progress, not yet proved**.
+
 | Theorem | Ψ_M (running service code) | Crypto | Lean project | Trusts, beyond the common base |
 |---|---|---|---|---|
 | `Refines.JamBlock.Closed.import_block_spec_interp` *(planned)* | the PVM **interpreter** (`jam-pvm`), proved | the proved instances (below) | `lean/` | nothing extra |
@@ -60,9 +64,9 @@ Categories:
 | `hall : GuaranteeOk g` (each guarantee) | each report is sorted and its encoding fits a `usize` | type invariant + physical | `ReportSorted` by the API constructors; the size part is physical |
 | `hP : ParamsOK P` | 8 parameter bounds: I·C·(E+1) < 2^32, 0 < I, K < 2^32, C·(G_R+W_M+W_X+T+W_I+I) < 2^64, C < 2^16, 2 ≤ C, J < 2^32, 3C+257 ≤ 2^16 | parameter fact | `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` (by `decide`) |
 | `h64 : 2^32 < usize::MAX` | the target is 64-bit | physical (target) | **open for Adam's decision** |
-| `hfit`, `hu`, `hxfit` | the encodings of the retained headers, the unsigned header (+300) and the extrinsic fit a `usize` | physical | not derivable (jam-lean has no total block-size limit); `hxfit` is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
-| `KnownFits s` | the known-package lists (β_H, ξ, ω, ρ), concatenated, fit a `usize` | physical | **to be derived** from the length invariants (Adam: derive first) |
-| `StateCap s.disputes` | the dispute sets ψ fit `usize` collections | physical | τ-dependent (ψ is never pruned): holds while 32τ < 2^64 (`PsiBound`) |
+| `hfit`, `hu`, `hxfit` | the encodings of the retained headers, the unsigned header (+300) and the extrinsic fit a `usize` | physical | not derivable from jam-lean (it has no total block-size limit). **Decoder, in progress:** for decoded blocks, `decode_header_hfit` (the hash child's header decoder) discharges the header bounds. `hxfit` becomes the decoder's residue "encoded block ≤ usize::MAX / 9", and is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
+| `KnownFits s` | the known-package lists (β_H, ξ, ω, ρ), concatenated, fit a `usize` | physical | **being derived** (in this work) from `StateInv`: L8 `RecentBound` (#189: \|β_H\| ≤ H, each block's reported ≤ C), S4/S4b (ω, ξ sizes) and S1 (\|ρ\| = C) |
+| `StateCap s.disputes` | the dispute sets ψ fit `usize` collections | physical | τ-dependent (ψ is never pruned): holds while 32τ < 2^64 (`PsiBound`), i.e. for τ < 2^59 slots, about 10^11 years at 6 s per slot. Not a practical limit |
 | state_root's `SerialFits` (#176) | the serialized state's entries fit `usize` | physical | per-component reasons in README (#176) |
 | `hBA : BlockAccOK P c chain σ B` | for this block's accumulation: (1) total accumulation gas < 2^32; (2) balance growth keeps every round's total < 2^64; (3) each round's service inputs fit memory, and the accounts have room for the round's provisions; (4) the final accounts have room for 256 more preimages | **assumed** (per block) | not implied by the chain invariant or the block limits; R4 checks (1)–(2) on the v0.8.1 trace vectors. **Its definition is open for Adam's decision.** The entry-count part was removed (now derived: `accumulate_entries_lt_usize`) |
 | `hAC : AcctCap P c chain σ B` | no account's storage plus requests ever exceed its `items` count during the block's accumulation (`FootprintInv` at every round) | **trusted (crypto)**: no 27-octet state-key collision between storage and request keys (Blake2b collision resistance) | Adam, 2026-11-30, final; jam-lean upstream note v0.8.1-A79 |
@@ -99,7 +103,7 @@ theorem is visibly non-vacuous. R4 adds non-empty blocks from the v0.8.1 trace v
   preservation). In progress; until then the theorem covers one block from a state satisfying the
   invariant, not a whole chain.
 - **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is checked, not derived from
-  block limits; `StateCap` holds only while it fits.
+  block limits; `StateCap` holds only while it fits (τ < 2^59 slots, about 10^11 years).
 - **The block decoder.** `BlockSorted` is assumed until the decoder is proved to establish it.
 - **jam-lean = the Gray Paper.** jam-lean is trusted as the model of v0.8.1. We prove agreement with
   jam-lean, not with any other implementation. Only v0.8.1.
