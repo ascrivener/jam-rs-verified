@@ -1,4 +1,5 @@
 import Refines.JamBlock.Assembly
+import Refines.JamAccumulate.FinalEntries
 import Spec.StateInv.Def
 import Spec.BlockImportAssembly
 
@@ -149,8 +150,9 @@ open Spec.Acc Refines.JamAccumulate.Seq Refines.JamAccumulate.SeqCap Aeneas.Std 
     2. `BlockRoom`: every round's balance growth leaves the total below $2^{64}$;
     3. `AllJ`: at every round, each needed service's inputs encoding fits a `usize` (`OneOKJ`) and the
        merged accounts' dictionaries have room for the round's provisions (`PreimageCap`, option B);
-    4. the final accounts' dictionaries have room for the block's preimages ($+256$, `PreimageCap`) and
-       fewer than `usize::MAX` entries. -/
+    4. the final accounts' dictionaries have room for the block's preimages ($+256$, `PreimageCap`).
+    (The final accounts' entry counts below `usize::MAX` are derived, not assumed:
+    `Refines.JamAccumulate.Seq.accumulate_entries_lt_usize`, in `preimageCap_of`.) -/
 def BlockAccOK (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block) : Prop :=
   ∀ p, throughGuarantees P c chain σ B = .ok p →
     let A := accPreOf σ p
@@ -159,8 +161,7 @@ def BlockAccOK (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block
     AllJ P A.entropy slot (accPrep P A slot p.avail).2.2 (accPrep P A slot p.avail).2.1 []
       (accPrep P A slot p.avail).1 A.pstate A.pstate.alwaysAcc ∧
     ∀ res, JAM.accumulate P A slot p.avail = .ok res →
-      ∀ k a, res.state.pstate.accounts.get? k = some a →
-        a.entries.size < Usize.max ∧ a.preimages.size + 256 ≤ Usize.max
+      ∀ k a, res.state.pstate.accounts.get? k = some a → a.preimages.size + 256 ≤ Usize.max
 
 open Spec.Acc in
 /-- **`AcctCap`** (the trusted row (A′)): `FootprintInv` (each account's dictionary has at most `items`
@@ -197,12 +198,15 @@ theorem allRes_of_block (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) (h
   exact allRes_of P _ _ _ _ _ _ _ _ (hB p hp).2.2.1
     (Refines.JamAccumulate.Seq.entriesFit_allRounds P _ _ _ _ _ _ _ _ hI.deposit (hA p hp) hfits)
 
-theorem preimageCap_of (hB : BlockAccOK P c chain σ B) :
+theorem preimageCap_of (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B)
+    (h64 : 2 ^ 32 < Aeneas.Std.Usize.max) :
     ∀ p res, throughGuarantees P c chain σ B = .ok p →
       JAM.accumulate P (accPreOf σ p) B.header.slot p.avail = .ok res →
       ∀ k a, res.state.pstate.accounts.get? k = some a →
         a.entries.size < Aeneas.Std.Usize.max ∧ a.preimages.size + 256 ≤ Aeneas.Std.Usize.max :=
-  fun p res hp hr => (hB p hp).2.2.2 res hr
+  fun p res hp hr k a h =>
+    ⟨Refines.JamAccumulate.Seq.accumulate_entries_lt_usize P _ _ _ hI.deposit (hA p hp) (accFits_of hI hB p hp)
+      h64 res hr k a h, (hB p hp).2.2.2 res hr k a h⟩
 
 end
 
@@ -246,7 +250,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall hκ
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
-    (allRes_of_block hI hBA hAC) (preimageCap_of hBA) hI.stats
+    (allRes_of_block hI hBA hAC) (preimageCap_of hI hBA hAC h64) hI.stats
     (fun _ h => (Spec.BlockImportAssembly.throughGuarantees_avail h hI.rho).1)
     (fun _ h => Spec.BlockImportAssembly.throughGuarantees_go h) hxfit
 
