@@ -249,17 +249,28 @@ merged: PR #199 (`claude/block-import-fn`) is a draft, "DO NOT MERGE: awaiting A
   - `hSrs` (the SRS represents jam-lean's);
   - the recompiler/interpreter instance hypotheses (`Rm`, `hinv`, `hok`).
 
-**Adam's open decisions (#199 is not merged until these are made):**
-1. **h64**: keep `2^32 < Usize.max` as a hypothesis (true on every 64-bit target), or rework the
-   proofs to avoid it.
-2. **The physical-capacity category**: whether size bounds like `hxparts` (an extrinsic's encoded
-   parts fit in usize; cf. `decode_extrinsic_hfit`), `hgfit` and `hfit` may stand as named
-   undischarged physical preconditions, as the preimage count did under option B.
-3. **BlockAccOK's definition**: AccGasBound ∧ BlockRoom ∧ PreimageCap, as approved in the assembly
-   statement, accepted as the per-block accumulation hypothesis.
-4. Optionally, an **accepting wrapper witness** (a block that imports successfully under the
-   hypotheses). The audit asked only that witnesses be described as reject-path, so none is planned
-   unless Adam asks.
+**Adam's open decisions.** #199 is not merged until items 1–4 are decided.
+1. **h64.** Keep `2^32 < Usize.max` as a hypothesis (it holds on every 64-bit target), or rework the
+   proofs so they don't need it.
+2. **The physical-capacity category.** May these size bounds stand as named, undischarged physical
+   preconditions, as the preimage count did under option B?
+   - `SerialFits` (`hser`): the serialized state fits in usize;
+   - `hfit`: every retained header's encoding fits;
+   - `hu`: the unsigned header plus 300 octets fits;
+   - `hxparts`: the extrinsic's encoded parts fit; cf. `decode_extrinsic_hfit`;
+   - `hgfit`: each guarantee's report encoding fits;
+   - `hlen`: for the chain theorems (core child).
+3. **BlockAccOK's definition.** Accept AccGasBound ∧ BlockRoom ∧ PreimageCap, as approved in the
+   assembly statement, as the per-block accumulation hypothesis.
+4. **hE (0 < E).** Keep it as a separate hypothesis, or fold it into `ParamsOK`. The parent
+   recommends keeping it separate.
+5. **An accepting wrapper witness** (optional): a block that imports successfully under the
+   hypotheses. The audit asked only that the witnesses be described as reject-path, so none is
+   planned unless Adam asks.
+6. **Creating a jam-rs-verified-target repo.** This is outward-facing, so it is Adam's call.
+7. **Archiving the small-STF child.**
+8. **The jam-lean `blockStartOf` fix.** A small jam-lean PR after step 1, followed by a
+   jam-lean-target pin bump.
 
 **Next (block-import child):** R4, a tests-only PR that runs the v0.8.1 trace-vector blocks (and the
 real genesis for StateInv) through `import_block`, checking that the hypotheses hold on them and the
