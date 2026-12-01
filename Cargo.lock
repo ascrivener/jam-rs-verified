@@ -336,6 +336,7 @@ dependencies = [
  "jam-disputes",
  "jam-ed25519",
  "jam-hash",
+ "jam-safrole",
 ]
 
 [[package]]
