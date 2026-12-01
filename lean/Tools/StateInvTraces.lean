@@ -29,7 +29,12 @@ def failing (p : Params) (σ : State) : List String :=
     ["S6b deposit: " ++ toString (σ.accounts.toList.filter (fun q => !(decide (q.2.minBalance ≤ q.2.balance + q.2.supervisorBalance) && decide (q.2.gratis < 2 ^ 64)))
       |>.map (fun q => (q.1, q.2.minBalance, q.2.balance, q.2.supervisorBalance, q.2.gratis)))]) ++
   (if σ.accounts.toList.all (fun q => decide (q.2.entries.size ≤ q.2.items)) then [] else ["S6c footprint"]) ++
-  (if decide (σ.alwaysAcc.size ≤ aaMax) then [] else ["R-c alwaysAcc"])
+  (if decide (σ.alwaysAcc.size ≤ aaMax) then [] else ["R-c alwaysAcc"]) ++
+  (if checkLengths p σ then [] else
+    [s!"L1-L8 lengths (|κ|={σ.active.length}, |λ|={σ.prev.length}, |ι|={σ.staging.length}, " ++
+      s!"|γP|={σ.pending.length}, |α|={σ.authPools.length}, |φ|={σ.authQueue.length}, " ++
+      s!"|χA|={σ.assigners.length}, |γA|={σ.accumulator.length}, |γS|={σ.sealKeys.length}, " ++
+      s!"|η|={σ.eta.length}, |βH|={σ.recent.history.length})"])
 
 def checkRaw (p : Params) (what : String) (raw : RawState) : IO Bool := do
   match decodeState p raw.kvs with
