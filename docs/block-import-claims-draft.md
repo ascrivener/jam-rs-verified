@@ -62,10 +62,9 @@ Categories:
 | `hs : Bridge.Block.StateInvR s` | the Rust state's sorted collections really are sorted (representation invariant) | type invariant | each field by its type's checked constructor (`from_sorted`); kept across blocks: **not yet proved** (the chain-invariant work) |
 | `hsort : BlockSorted b` | each guaranteed report's sets are sorted | type invariant | **undischarged until the block decoder proves it** (hash child's decoder item) |
 | `hall : GuaranteeOk g` (each guarantee) | each report is sorted and its encoding fits a `usize` | type invariant + physical | `ReportSorted` by the API constructors; the size part is physical |
-| `hP : ParamsOK P` | 8 parameter bounds: I·C·(E+1) < 2^32, 0 < I, K < 2^32, C·(G_R+W_M+W_X+T+W_I+I) < 2^64, C < 2^16, 2 ≤ C, J < 2^32, 3C+257 ≤ 2^16 | parameter fact | `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` (by `decide`) |
+| `hP : ParamsOK P` | 9 parameter bounds: I·C·(E+1) < 2^32, 0 < I, K < 2^32, C·(G_R+W_M+W_X+T+W_I+I) < 2^64, C < 2^16, 2 ≤ C, J < 2^32, 3C+257 ≤ 2^16, (H+E(E+1)+E+1)·C < 2^64 | parameter fact | `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` (by `decide`) |
 | `h64 : 2^32 < usize::MAX` | the target is 64-bit | physical (target) | **open for Adam's decision** |
 | `hfit`, `hu`, `hxfit` | the encodings of the retained headers, the unsigned header (+300) and the extrinsic fit a `usize` | physical | not derivable from jam-lean (it has no total block-size limit). **Decoder, in progress:** for decoded blocks, `decode_header_hfit` (the hash child's header decoder) discharges the header bounds. `hxfit` becomes the decoder's residue "encoded block ≤ usize::MAX / 9", and is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
-| `KnownFits s` | the known-package lists (β_H, ξ, ω, ρ), concatenated, fit a `usize` | physical | **being derived** (in this work) from `StateInv`: L8 `RecentBound` (#189: \|β_H\| ≤ H, each block's reported ≤ C), S4/S4b (ω, ξ sizes) and S1 (\|ρ\| = C) |
 | `StateCap s.disputes` | the dispute sets ψ fit `usize` collections | physical | τ-dependent (ψ is never pruned): holds while 32τ < 2^64 (`PsiBound`), i.e. for τ < 2^59 slots, about 10^11 years at 6 s per slot. Not a practical limit |
 | state_root's `SerialFits` (#176) | the serialized state's entries fit `usize` | physical | per-component reasons in README (#176) |
 | `hBA : BlockAccOK P c chain σ B` | for this block's accumulation: (1) total accumulation gas < 2^32; (2) balance growth keeps every round's total < 2^64; (3) each round's service inputs fit memory, and the accounts have room for the round's provisions; (4) the final accounts have room for 256 more preimages | **assumed** (per block) | not implied by the chain invariant or the block limits; R4 checks (1)–(2) on the v0.8.1 trace vectors. **Its definition is open for Adam's decision.** The entry-count part was removed (now derived: `accumulate_entries_lt_usize`) |
@@ -82,6 +81,7 @@ Categories:
 - the final accounts' entry counts (`accumulate_entries_lt_usize`);
 - the stage invariants ρ‡ and ψ′ (`StageInv`);
 - \|κ′\| < 2^32 (`hκ`: `safroleStage_active_lt`, from L1 and `ParamsOK.validators`);
+- `KnownFits` (`knownFits_of_inv`, from L8, S4, S4b, S1 and `ParamsOK.knownLim`);
 - the ring domain (computed);
 - H_P and H_X (the wrapper computes `state_root` (#176) and `extrinsic_hash` (#182)).
 
@@ -116,5 +116,5 @@ theorem is visibly non-vacuous. R4 adds non-empty blocks from the v0.8.1 trace v
 
 1. `h64`: keep "64-bit target" as a hypothesis, or fix the target.
 2. The residual **physical-capacity** category (`hfit`, `hu`, `hxfit`, `hall`'s size part,
-   `StateCap`, `SerialFits`, `KnownFits` until derived): accept as stated.
+   `StateCap`, `SerialFits`): accept as stated.
 3. `BlockAccOK`'s definition: conjuncts (1)–(4) above.

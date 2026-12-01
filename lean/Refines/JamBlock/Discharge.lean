@@ -212,6 +212,67 @@ end
 
 /-! ## `import_block_with_spec` -/
 
+private theorem flatMap_len_le {α β : Type} (l : List α) (f : α → List β) (k : Nat)
+    (h : ∀ a ∈ l, (f a).length ≤ k) : (l.flatMap f).length ≤ l.length * k := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
+    have := h a List.mem_cons_self
+    have := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    omega
+
+open Aeneas Aeneas.Std in
+/-- **`KnownFits` from the chain invariant**: the known-package lists hold at most
+    $(\mathsf{H} + \mathsf{E}(\mathsf{E}+1) + \mathsf{E} + 1)\mathsf{C}$ hashes: β_H by L8, ξ by S4b, ω by S4, ρ by S1;
+    `ParamsOK.knownLim` puts that below $2^{64}$. -/
+theorem knownFits_of_inv {P : Params} (s : jam_block.state.State) (hI : StateInv P (Bridge.Block.stateOf s))
+    (hs : Bridge.Block.StateInvR s) (hP : Refines.JamBlock.ParamsOK P) (h64 : 2 ^ 32 < Usize.max) : Refines.JamBlock.Import.KnownFits s := by
+  have hH := hI.lengths.history
+  have hR := hI.lengths.reported
+  obtain ⟨hωl, hω⟩ := hI.ready
+  obtain ⟨hξl, hξ⟩ := hI.accumulated
+  obtain ⟨hρl, -⟩ := hI.rho
+  simp only [Bridge.Block.stateOf, List.length_map, List.forall_mem_map, accView] at hH hR hωl hω hξl hξ
+  simp only [Bridge.Block.stateOf, Bridge.availAssignments, List.length_map] at hρl
+  have h1 : (s.recent_history.val.flatMap (fun b => b.reported.val.map (·.key))).length ≤
+      s.recent_history.val.length * P.coreCount := by
+    refine flatMap_len_le _ _ _ (fun b hb => ?_)
+    have := hR b hb
+    simp only [Bridge.recentBlock] at this
+    rw [Bridge.JamCollections.sortedMap_size _ _ _ (hs.recent b hb)] at this
+    simpa using this
+  have h2 : (s.accumulated.val.flatMap (·.val)).length ≤
+      s.accumulated.val.length * (P.coreCount * (P.epochLen + 1)) := by
+    refine flatMap_len_le _ _ _ (fun x hx => ?_)
+    have := hξ x hx
+    have e : (Bridge.hashSet x).size = x.val.length := by
+      unfold Bridge.hashSet
+      rw [Std.ExtTreeSet.size_ofList, List.length_map]
+      exact (hs.accumulated x hx).imp (fun hab => by rw [hab]; simp)
+    omega
+  have h3 : (s.ready.val.flatMap (fun q => q.val.map (·.report.spec.package_hash))).length ≤
+      s.ready.val.length * P.coreCount := by
+    refine flatMap_len_le _ _ _ (fun q hq => ?_)
+    have := (hω q hq).1
+    simpa using this
+  have h4 : (s.avail.val.filterMap (·.map (·.guarantee.report.spec.package_hash))).length ≤
+      s.avail.val.length := List.length_filterMap_le _ _
+  have hL := hP.knownLim
+  have hU : Usize.max = 2 ^ 64 - 1 := by
+    rcases Usize.bounds_eq with h | h <;> simp [h, U32.max, U64.max, U32.numBits, U64.numBits] at h64 ⊢
+  unfold Refines.JamBlock.Import.KnownFits Refines.JamBlock.Import.pkList
+  simp only [List.length_append]
+  rw [hU, hωl] at *
+  rw [hξl] at h2
+  rw [hρl] at h4
+  have : s.recent_history.val.length * P.coreCount ≤ P.recentHistoryLen * P.coreCount :=
+    Nat.mul_le_mul_right _ hH
+  have e : (P.recentHistoryLen + P.epochLen * (P.epochLen + 1) + P.epochLen + 1) * P.coreCount =
+      P.recentHistoryLen * P.coreCount + P.epochLen * (P.coreCount * (P.epochLen + 1)) +
+      P.epochLen * P.coreCount + P.coreCount := by ring
+  omega
+
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollections Refines.JamBlock.Import in
 /-- **Block import, from the chain invariant** (parametric crypto). `import_block_with_spec_run` with its
     run-level hypotheses discharged from `StateInv` (ω, ξ, ρ, χ_Z, β_B, balances, deposits),
@@ -227,7 +288,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
     (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hk : KnownFits s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
     (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (hHS : HashRefines hS.hash256) (Rm : M → PVM.Memory → Prop)
@@ -243,7 +304,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ :=
   Assembly.import_block_with_spec_run hB hS kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
-    hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall
+    hanc root xh s b hfit hroot hxh hsort hs (knownFits_of_inv s hI hs hP h64) hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall
     (fun _ _ _ h => Spec.BlockImportAssembly.safroleStage_active_lt h hI.lengths hP.validators)
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
