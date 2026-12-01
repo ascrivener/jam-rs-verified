@@ -594,5 +594,7 @@ pub fn seal_valid<V: BsVrf>(
         )
 }
 
+pub mod instances;
+
 #[cfg(test)]
 mod tests;

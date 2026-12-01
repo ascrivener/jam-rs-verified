@@ -14,6 +14,7 @@ import Spec.JamAccumulate.Conservation.Block
 import Spec.JamAccumulate.Conservation.Debit
 import Bridge.JamAccOut
 import Refines.JamAccumulate.SeqOK
+import Refines.JamAccumulate.FinalEntries
 import Spec.JamAccumulate.Deposit
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.AccPar
@@ -54,6 +55,7 @@ import Refines.JamAuthorization
 import Refines.JamStatistics
 import Refines.JamStatisticsService
 import Refines.JamStatisticsFits
+import Refines.JamStatisticsServiceFits
 import Refines.JamHistory
 import Refines.JamRecompArm64
 import Refines.JamRecompRt
