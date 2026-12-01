@@ -30,9 +30,8 @@ Theorems in scope:
 - **Not read:** LNSym's sources (not present locally). The two sub-reports (bridges; ARM64 chain)
   were written by sub-agents; I re-read the definitions behind each finding I repeat here, except
   where marked "(sub-audit, not re-checked)".
-- **`claude/block-import-trace-sorted`.** The brief asked me to compare this branch's README with
-  main's. The branch does not exist on `origin` (not in `git ls-remote`; the only open PR is #204,
-  `claude/block-import-r4`). No comparison was made. Everything below is about `main`.
+- **`claude/block-import-trace-sorted`** (at `35454af`, not merged) was compared with main; see
+  §5.1. Unless marked otherwise, everything in this document is about `main`.
 
 ## Summary of findings
 
@@ -290,7 +289,7 @@ Shortfalls:
 
 | # | Shortfall | Rule broken | Severity |
 |---|---|---|---|
-| B1 | The returned `ImportTrace` is read through `hashSet`/`hashDict`. `importTrace_injective_of_sorted` needs `ReportSorted` of its reports, and no headline states that for the returned trace. The fact is proved internally (`StageInv.lean:40`) but not exported. (Prior audit M5.) | `ofList` only under the invariant | medium |
+| B1 | (Fixed for W on `claude/block-import-trace-sorted`, §5.1.) The returned `ImportTrace` is read through `hashSet`/`hashDict`. `importTrace_injective_of_sorted` needs `ReportSorted` of its reports, and no headline states that for the returned trace. The fact is proved internally (`StageInv.lean:40`) but not exported. (Prior audit M5.) | `ofList` only under the invariant | medium |
 | B2 | Ch exports neither `StateInvR` of the final state nor sortedness of the traces. Both outputs are read through `ofList`. | same | medium |
 | B3 | `SrsRepr` (`Refines/JamRing/Srs.lean:18`) plays the role of a bridge but is a relation involving Montgomery reduction, lives outside `Bridge/`, and has no lemma that it relates each Rust SRS to at most one jam-lean SRS. Mathematically it does; unproved. | logic-free; proved injective | medium |
 | B4 | `StateInvR.rho` (`RhoInv`) contains a capacity bound (report encoding fits `usize`) as well as the order invariant. The injectivity proof ignores it. It is a capacity hypothesis filed under a representation invariant. | invariant should be the ordering only | low |
@@ -298,6 +297,47 @@ Shortfalls:
 | B6 | `extrinsicOf` has no injectivity lemma of its own (covered inside `blockOf_injective`). `Lifts` has none (it is a relation). | naming/coverage | low |
 | B7 | `headerMsg` is a table of eight strings copied from jam-lean. Injective and nothing computed; a jam-lean wording change breaks the proof, so it cannot drift silently. | none; noted | low |
 | B8 | Two parallel bridges for blocks (`Bridge.block` and `Bridge.Block.blockOf`), and five copies of the 32-octet reading. Related by `rfl` lemmas where used. | none; maintenance | low |
+
+### 3.1 Size of the bridge layer, and whether to generate it
+
+Counts are from a script over `lean/Bridge/*.lean` on main (32 files, 3164 lines, which includes
+PVM and recompiler bridges the interpreter headlines do not use). They are approximate.
+
+| Kind | Declarations | Lines |
+|---|---|---|
+| Definitions (bridge functions, plus the invariant predicates they are injective under) | about 170 | about 770 |
+| Injectivity lemmas | about 135 | about 1000 |
+| Other lemmas | about 50 | about 200 |
+
+- **What a reader must review** is the definitions, not the proofs: about 770 lines, of which the
+  block-import statements reach roughly 55 functions and 20 invariant predicates. The injectivity
+  proofs are checked by the kernel and by AxiomCheck; a reader needs only their statements.
+- **Mechanical versus judgement.** Of the roughly 55 functions in the headlines' closure:
+  - about 45 are mechanical: structure field-by-field, enum constructor-by-constructor, or a scalar
+    or byte-array reading;
+  - about 8 read through `ofList` under an order invariant (`sortedMap`, `sortedSet`, `hashSet`,
+    `hashDict`, and the account, disputes and recent-block bridges built on them). These need
+    judgement: which invariant, and where it is established;
+  - 2 involve a choice of representation: `headerMsg` (a string table) and `blockErrorOf`
+    (`Internal ↦ none`);
+  - `SrsRepr` and `Lifts` are relations, outside the mechanical pattern entirely.
+- **Would a generator or `deriving` handler help?** Somewhat, and less than the line count
+  suggests.
+  - It would remove about 1000 lines of injectivity proofs from maintenance, and stop a class of
+    slips (a forgotten field, a swapped pair of same-typed fields is *not* caught by injectivity,
+    but a dropped field is).
+  - It would not cut the review that matters. A reviewer still has to check that Rust field `x`
+    maps to jam-lean field `y`; that pairing is the content of the claim, and the generator would
+    need it as input (names differ between the two sides, and several Rust structs split or merge
+    jam-lean fields, e.g. `recent_history` and `belt` into `recent`).
+  - The judgement cases, which are where all eight shortfalls above sit, would stay hand-written.
+  - It adds meta code to the trusted tooling unless its output is committed and checked like
+    Generated code.
+  - A cheaper step with most of the benefit: a small `deriving`-style tactic for the injectivity
+    *proofs* only (definitions stay hand-written and visible), and merging the duplicate bridges
+    (B8). Days, not weeks.
+- **View.** Not worth a full generator now. The risk in the bridge layer is concentrated in a
+  dozen non-mechanical places, and the mechanical part is small enough to read in an hour or two.
 
 ## 4. What could be removed, and at what cost
 
@@ -352,6 +392,38 @@ Costs are rough. "Adam" marks a change to what a theorem assumes.
 | Line 27: "Not proved: … that block import preserves `StateInvR`" | W and D export it; README's own preconditions table says so. |
 | "Not proved" list | Omits: allocation failure, starting state, 32-bit targets, the chain loop being Lean, trace sortedness. (Prior audit M7.) |
 | R4 evidence cited | PR #204 is an open draft; not on main. (Prior audit M4.) |
+
+### 5.1 What `claude/block-import-trace-sorted` changes (at `35454af`, not on main)
+
+Fixed there:
+
+- **B1 for W.** New `Refines.JamBlock.TraceSorted.import_block_trace_sorted` and
+  `import_block_lift_injective`: on `Ok`, the returned trace's reports are sorted, and jam-lean's
+  result determines the Rust result among invariant-carrying values. Stated for the wrapper only;
+  C, D and the chain theorems (B2) have no such corollary. I read the statements in the README row
+  and the theorem list, not the proofs, and did not build the branch.
+- The trusted-base paragraph (prior audit M6): now says cryptography is not trusted on the
+  block-import path and `blake2` is test-only.
+- The chain row now says the loop is a Lean model of a caller, not Rust (prior audit M1).
+- The `hI` row now says "assumed of the start state; preservation proved", and that the #204 check
+  is testing.
+- The `hBA` row now states the permanent-failure mode of the gas clause.
+- The headline row adds the ARM64 sentence, which says plainly that `_model` shows `hrt` is
+  satisfiable and does not prove the real runtime meets it.
+
+Still wrong or missing on the branch:
+
+- `BlockAccOK` clause (2) is still described as a balance bound, in README and in the
+  `Discharge.lean` docstring.
+- The new headline text says "No cryptographic hypothesis … Collision resistance is a security
+  property … the `hAC` row's discharge rests on it." This sharpens the problem in §1.3: `hAC` is
+  not discharged by anything, and collision resistance appears nowhere in Lean. The accurate
+  wording is "`hAC` is assumed; we believe it holds unless state keys collide".
+- The stale `SerialFits` row and the stale line-27 "Not proved" text are unchanged.
+- Nothing there addresses the `NativeRuntime'` quantifier (§1.6).
+
+`claude/decoder-negative-tests` (at `e20a7f4`) adds Rust tests to `jam-codec` only. It does not
+change any hypothesis discussed here.
 
 Smaller: `Bridge/JamAccumulation.lean:16` says no theorem uses those bridges (stale); Rust sources
 cite `docs/recompiler-runtime.md`, which does not exist; `docs/spike-binary.md:366` names a
