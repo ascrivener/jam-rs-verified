@@ -60,6 +60,12 @@ with `ExtrinsicSorted`, and `hfit`, `extrinsic_hash` returns, without panicking,
 **`Refines.JamBlock.extrinsic_hash_blake2b`**: the same for the proved `jam_hash::Blake2b`, with no
 hash hypothesis.
 
+**`Refines.JamBlock.decode_extrinsic_hash_blake2b`**: for an extrinsic `x` the Rust decoder accepts
+(`decode_extrinsic bs c = ok (some x)`, with `hp : p.coreCount = c` and `hcap : 9 * bs.len ≤ usize::MAX`),
+`extrinsic_hash` with the proved Blake2b returns jam-lean's `JAM.Extrinsic.hash` of the bridged
+extrinsic. Neither `ExtrinsicSorted` nor `hfit` is assumed: both come from the decoder
+(`decode_extrinsic_spec`, `decode_extrinsic_hfit`).
+
 **Hypotheses.**
 - `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`extrinsic_hash_blake2b`).
 - `ExtrinsicSorted x`: every guaranteed report carries `Bridge.ReportSorted`. This type invariant holds
