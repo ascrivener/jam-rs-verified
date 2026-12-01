@@ -95,7 +95,7 @@ fn b(v: bool) -> u8 {
     v as u8
 }
 
-fn verdicts_s(vs: &[Verdict]) -> String {
+pub(crate) fn verdicts_s(vs: &[Verdict]) -> String {
     if vs.is_empty() {
         return "-".to_string();
     }
@@ -112,14 +112,14 @@ fn verdicts_s(vs: &[Verdict]) -> String {
         .join(",")
 }
 
-fn culprits_s(cs: &[Culprit]) -> String {
+pub(crate) fn culprits_s(cs: &[Culprit]) -> String {
     if cs.is_empty() {
         return "-".to_string();
     }
     cs.iter().map(|c| format!("{}/{}/{}", hex(&c.target), hex(&c.key), hex(&c.signature))).collect::<Vec<_>>().join(",")
 }
 
-fn faults_s(fs: &[Fault]) -> String {
+pub(crate) fn faults_s(fs: &[Fault]) -> String {
     if fs.is_empty() {
         return "-".to_string();
     }

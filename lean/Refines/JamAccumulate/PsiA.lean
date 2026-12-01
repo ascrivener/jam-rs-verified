@@ -273,7 +273,7 @@ theorem hash_of_spec (out : Slice U8) (hout : out.val.length = 32) :
 
 /-! ## The initial implications -/
 
-theorem init_implications_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem init_implications_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (e : ctx.PartialState) (s slot : U32) (entropy : Std.Array U8 32#usize)
     (m : jam_collections.SortedSet U32) (he : StateInv e) (hm : SetInv u32Nat m) :
     psi_a.init_implications inst e s slot entropy m ⦃ x =>
@@ -363,7 +363,7 @@ abbrev envAt (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot 
     inputs := inputs.val.map inputOf, code := vblob c }
 
 theorem psi_a_run_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max)
     (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (st : ctx.PartialState)
@@ -528,7 +528,7 @@ theorem psi_a_run_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm
     * `henv`: the encoded inputs fit `usize` (the fetch bound, `EnvInv`);
     * `hcap`: each account's storage entries leave room for what the gas could add (`HInv`'s term). -/
 theorem psi_a_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max)
     (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (e : ctx.PartialState)
@@ -960,7 +960,7 @@ theorem acc_inputs_spec (t : Slice jam_work.DeferredTransfer) (r : Slice jam_cod
     Hypotheses beyond `psi_a_spec`'s: `hf` (the free-gas map ascending) and `hlen` (the transfers and
     digests fit a vector). -/
 theorem acc_one_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max)
     (inv : I) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)

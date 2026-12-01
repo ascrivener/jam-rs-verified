@@ -29,6 +29,7 @@ import Spec.StateInv.DisputesStage
 import Spec.StateInv.Privileged
 import Spec.StateInv.Block
 import Spec.StateInv.Def
+import Spec.StateInv.Preserved
 import Refines.JamAccumulate.PsiA
 import Refines.JamAccumulate.Accumulate
 import Refines.JamAccumulate.Privileged
@@ -37,6 +38,7 @@ import Refines.JamAccumulate.Transfer
 import Refines.JamAccumulate.Requests
 import Refines.JamAccumulate.Provide
 import Refines.JamCodec
+import Refines.JamCodec.Extrinsic
 import Refines.JamShuffle
 import Refines.JamPvm
 import Refines.JamRecompArm64

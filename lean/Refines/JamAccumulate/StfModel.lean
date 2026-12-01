@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.Stf
 import Refines.JamAccumulate.Models
+import Refines.JamHash.Blake2b
 
 /-! # The accumulation STF: the result bridge and the parameter witness
 
@@ -41,7 +42,7 @@ theorem outcomeOf_injective (x y : core.result.Result accumulation.AccResult acc
 
 /-- **`accumulate_spec` through the result bridge.** -/
 theorem accumulate_spec' {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI Rm) (hok : MemOK memI Rm) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
     (slot : U32) (reports : Slice jam_codec.WorkReport)
@@ -77,4 +78,20 @@ theorem accumulate_model (h64 : 2 ^ 32 < Usize.max) (inv : _) (params : jam_work
   accumulate_spec' _ _ _ memRel (invokeRefinesInv_interp h64) memory_memOK hashRefines_model h64 inv params pre
     slot reports hpre hrep hfit hseq hcap hst
 
+
+/-- `accumulate_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem accumulate_blake2b (h64 : 2 ^ 32 < Usize.max) (inv : _) (params : jam_work.Params)
+    (pre : accumulation.AccState) (slot : U32) (reports : Slice jam_codec.WorkReport)
+    (hpre : AccStateInv pre) (hrep : ∀ r ∈ reports.val, ReportSorted r)
+    (hfit : Spec.Acc.AccFits (paramsOf params) (accStateOf pre) slot.val (reports.val.map workReport))
+    (hseq : AccSeqOK (paramsOf params) (accStateOf pre) slot.val (reports.val.map workReport))
+    (hcap : PrepCap pre reports ∧ AccRunCap (paramsOf params) (accStateOf pre) slot.val (reports.val.map workReport))
+    (hst : AccStatsFit (paramsOf params) (accStateOf pre) slot.val (reports.val.map workReport)) :
+    stf.accumulate invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+        jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 inv params pre slot reports ⦃ x =>
+      outcomeOf x.1 = JAM.accumulate (paramsOf params) (accStateOf pre) slot.val (reports.val.map workReport) ∧
+      ∀ res, x.1 = .Ok res → AccStateInv res.state ∧ AscO res.outputs.val ⦄ :=
+  accumulate_spec' _ _ _ memRel (invokeRefinesInv_interp h64) memory_memOK Refines.JamHash.Blake2b.blake2b_hashRefines h64 inv params pre
+    slot reports hpre hrep hfit hseq hcap hst
 end Refines.JamAccumulate.Stf

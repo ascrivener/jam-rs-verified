@@ -104,3 +104,9 @@ the empty ψ satisfies `StateInv` and `StateCap`. `rhoInv_empty` shows that an a
 - The difftest (`crates/jam-difftest/src/disputes.rs`, `lean/DiffTest/JamDisputes.lean`) builds
   valid extrinsics, mostly with one random mutation each, and runs the full transition on both
   sides with the same toy signature. ρ is all-empty there, so the Blake2b parameter is not called.
+- The davxy `stf/disputes` vectors (tag v0.8.0, pinned as in jam-lean;
+  `crates/jam-vectors/tests/disputes.rs`) run `disputes_transition` with the real primitives on
+  every tiny and full case. The signatures are checked by the proved `jam_ed25519::Zip215` instance,
+  and 𝓗(ℰ(r)) of each report in ρ uses jam-hash's proved `Blake2b`. The output (𝐇_O, or the error
+  by the vectors' name) and the post-state's ψ and ρ must match. jam-lean records no v0.8.1 change
+  to §10 that alters these expected outputs, so they apply unedited.

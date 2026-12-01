@@ -4,7 +4,7 @@
 //! computed.
 //!
 //! Errors and their order are jam-lean's (documented at `JAM.guarantees`). Cryptography is a
-//! parameter: Ed25519 through [`EdVerify`], Blake2b-256 through jam-shuffle's [`Hasher`]. The
+//! parameter: Ed25519 through [`EdVerify`], Blake2b-256 through [`jam_hash::Blake2b256`]. The
 //! ancestor-set condition on lookup anchors is a parameter too ([`LookupAnchor`]), as in jam-lean.
 //!
 //! Arithmetic follows jam-lean's natural numbers exactly: truncated subtraction, division and
@@ -17,7 +17,7 @@ use jam_account::ServiceAccount;
 use jam_codec::{AvailAssignment, Encode, Guarantee, Hash, RefineContext, WorkDigest, WorkReport};
 use jam_collections::{SortedMap, SortedSet};
 use jam_ed25519::EdVerify;
-use jam_shuffle::Hasher;
+use jam_hash::Blake2b256;
 use jam_work::Params;
 
 pub mod checks;
@@ -104,7 +104,7 @@ use checks::{check_anchor, check_report_load, check_report_shape, sums};
 pub const X_GUARANTEE: [u8; 13] = [106, 97, 109, 95, 103, 117, 97, 114, 97, 110, 116, 101, 101];
 
 /// $\mathsf{X}_G \frown \mathcal{H}(\mathcal{E}(r))$: the message a guarantor signs.
-pub fn guarantee_message<H: Hasher>(r: &WorkReport) -> Vec<u8> {
+pub fn guarantee_message<H: Blake2b256>(r: &WorkReport) -> Vec<u8> {
     let mut e: Vec<u8> = Vec::new();
     r.encode(&mut e);
     let h = H::hash256(&e);
@@ -186,7 +186,7 @@ fn check_credentials<E: EdVerify>(
 
 /// The conditions on one guarantee (jam-lean `checkGuarantee`); returns the signers' keys.
 /// `cur` and `prior` are $\mathbf{M}$ and $\mathbf{M}^\ast$.
-pub fn check_guarantee<H: Hasher, E: EdVerify>(
+pub fn check_guarantee<H: Blake2b256, E: EdVerify>(
     params: &Params,
     i: &ReportsInput,
     cur: &Assignments,
@@ -277,7 +277,7 @@ fn core_free(rho: &[Option<AvailAssignment>], c: usize) -> bool {
 
 /// The first pass over $\mathbf{E}_G$ (jam-lean's first loop of `guarantees`): the per-guarantee
 /// conditions; returns the reporters.
-fn first_pass<H: Hasher, E: EdVerify>(
+fn first_pass<H: Blake2b256, E: EdVerify>(
     params: &Params,
     i: &ReportsInput,
     delta: &SortedMap<u32, ServiceAccount>,
@@ -508,7 +508,7 @@ fn post_rho(rho: Vec<Option<AvailAssignment>>, xs: Vec<Guarantee>, slot: u32) ->
 }
 
 /// The guarantees transition (jam-lean `guarantees`), conditions in jam-lean's order.
-pub fn guarantees<H: Hasher, E: EdVerify, A: LookupAnchor>(
+pub fn guarantees<H: Blake2b256, E: EdVerify, A: LookupAnchor>(
     params: &Params,
     anchor: &A,
     i: &ReportsInput,
