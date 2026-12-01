@@ -8,3 +8,4 @@ publish = false
 [dependencies]
 jam-codec = { path = "../jam-codec" }
 jam-hash = { path = "../jam-hash" }
+jam-statistics = { path = "../jam-statistics" }

@@ -36,7 +36,7 @@ theorem workResult_length (x : jam_codec.WorkResult) :
   · simp only [workResult, Spec.Codec.workResult_ok, Spec.Codec.var_eq, List.length_append,
       JAM.resultSize, vblob_size, vblob_toList, bytes_def, List.length_map]
     have := Spec.Codec.length_nat_le 0; have := Spec.Codec.length_nat_le o.val.length; omega
-  · simp only [workResult, Spec.Codec.workResult_err, JAM.resultSize]
+  · simp only [workResult, Spec.Codec.workResult_err, Spec.Reports.resultSize_err]
     exact le_trans (Spec.Codec.length_nat_le _) (by omega)
 
 theorem workDigest_length (d : jam_codec.WorkDigest) :
@@ -201,12 +201,12 @@ decreasing_by all_goals (simp_wf; scalar_tac)
 /-- Every entry of the Rust transition's ρ′ is an entry of ρ or one of the guarantees. -/
 theorem guarantees_mem {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
-    (ainst : LookupAnchor A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines ainst.known g)
+    (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
     (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
     (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
-    guarantees hinst einst ainst params i delta rho xs ⦃ r => ∀ o, r = .Ok o →
+    guarantees hinst einst ainst params a i delta rho xs ⦃ r => ∀ o, r = .Ok o →
       ∀ e ∈ o.assignments.val, e ∈ rho.val ∨ ∃ x ∈ xs.val, e = some { guarantee := x, time := i.slot } ⦄ := by
   unfold guarantees
   step with cores_ordered_spec (alloc.vec.Vec.deref xs) as ⟨b, hb⟩
@@ -236,7 +236,7 @@ theorem guarantees_mem {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashR
       split
       · simp
       · unfold second_pass
-        step with second_pass_loop_spec ainst g hA params i hi delta hd p hpinv (alloc.vec.Vec.deref xs)
+        step with second_pass_loop_spec ainst a g hA params i hi delta hd p hpinv (alloc.vec.Vec.deref xs)
           (by simpa using hall) 0#usize (by simp) as ⟨r2, _⟩
         rcases r2 with u | e2
         · unfold post_rho
@@ -258,15 +258,15 @@ theorem guarantees_mem {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashR
     shape check through `encode_length_of_shape`, not from `GuaranteeOk`. -/
 theorem guarantees_rhoInv {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
-    (ainst : LookupAnchor A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines ainst.known g)
+    (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
     (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
     (hall : ∀ x ∈ xs.val, GuaranteeOk x) (hρ : RhoInv rho.val)
     (hK : reportBound (paramsOf params) ≤ Usize.max) :
-    guarantees hinst einst ainst params i delta rho xs ⦃ r => ∀ o, r = .Ok o → RhoInv o.assignments.val ⦄ := by
-  have h1 := guarantees_spec hinst hH einst c hE ainst g hA params i hi delta hd rho xs hall
-  have h2 := guarantees_mem hinst hH einst c hE ainst g hA params i hi delta hd rho xs hall
+    guarantees hinst einst ainst params a i delta rho xs ⦃ r => ∀ o, r = .Ok o → RhoInv o.assignments.val ⦄ := by
+  have h1 := guarantees_spec hinst hH einst c hE ainst a g hA params i hi delta hd rho xs hall
+  have h2 := guarantees_mem hinst hH einst c hE ainst a g hA params i hi delta hd rho xs hall
   apply WP.spec_mono (WP.spec_and h1 h2)
   rintro r ⟨hr1, hr2⟩ o rfl
   have hshape := Spec.Reports.guarantees_ok_shape _ _ _ _ _ _ _ (by rw [← hr1]; rfl)
