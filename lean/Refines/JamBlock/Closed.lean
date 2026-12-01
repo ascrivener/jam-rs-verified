@@ -61,6 +61,49 @@ theorem ring_domain_spec (rp : jam_work.Params) (hP : Refines.JamBlock.ParamsOK 
   intro r hr
   rw [hr, hn]; rfl
 
+/-- `import_block_spec_pvm` (below), also exporting `StateInvR` of the Rust post-state, for chaining
+    blocks (`Discharge.import_block_with_spec_inv`). -/
+theorem import_block_spec_pvm_inv {I M : Type} (invI : jam_accumulate.invoke.Invoke I M)
+    (memI : jam_pvm.mem.Mem M) {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
+    (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
+    (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : I)
+    (hd : dom.val = ringDomainOf (Work.paramsOf rp))
+    (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
+    (hanc : chain.ancestors = ancestors.val.map header)
+    (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
+    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
+    (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
+    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+      chain (stateOf s) (blockOf b))
+    (hAC : Discharge.AcctCap (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+      chain (stateOf s) (blockOf b))
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
+    import.import_block_with blakeProved keccakProved edProved vrfProved ringProved invI memI rp
+        ⟨S, dom, h, k⟩ inv ancestors root xh s b ⦃ p =>
+      Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+          chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
+  have hR := Refines.JamSafrole.ring_refines_proved hSrs dom (domOK_of hP dom hd) h k
+  rw [hd] at hR
+  have hE : EdVerifyRefines edProved.ed_verify (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) := by
+    have := Refines.JamEd25519.zip215_edVerifyRefines_sha512 srs
+    unfold EdVerifyRefines at this ⊢
+    rwa [cryptoFor_edVerify]
+  exact Discharge.import_block_with_spec_inv blakeProved keccakProved edProved vrfProved ringProved invI memI
+    Refines.JamHash.Blake2b.blake2b_hashRefines rp ⟨S, dom, h, k⟩ inv _ chain ancestors hanc root xh s b
+    hfit hroot hxh hsort hs hcap hE hR
+    (Refines.JamSafrole.vrf_refines_proved srs _) hu Rm hinv hok
+    Refines.JamHash.Keccak.keccak_keccakRefines h64 hP hall hI hBA hAC hxfit
+
 /-- **Block import, every cryptographic primitive proved** (Ψ_M a parameter). The Rust
     `import_block_with`, instantiated with the proved Blake2b, Keccak, Ed25519, Thin VRF and ring
     VRF instances over the parsed SRS `S` and the ring domain `dom`, returns jam-lean's
@@ -94,18 +137,40 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
         ⟨S, dom, h, k⟩ inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
-          chain (stateOf s) (blockOf b)) ⦄ := by
-  have hR := Refines.JamSafrole.ring_refines_proved hSrs dom (domOK_of hP dom hd) h k
-  rw [hd] at hR
-  have hE : EdVerifyRefines edProved.ed_verify (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) := by
-    have := Refines.JamEd25519.zip215_edVerifyRefines_sha512 srs
-    unfold EdVerifyRefines at this ⊢
-    rwa [cryptoFor_edVerify]
-  exact Discharge.import_block_with_spec blakeProved keccakProved edProved vrfProved ringProved invI memI
-    Refines.JamHash.Blake2b.blake2b_hashRefines rp ⟨S, dom, h, k⟩ inv _ chain ancestors hanc root xh s b
-    hfit hroot hxh hsort hs hcap hE hR
-    (Refines.JamSafrole.vrf_refines_proved srs _) hu Rm hinv hok
-    Refines.JamHash.Keccak.keccak_keccakRefines h64 hP hall hI hBA hAC hxfit
+          chain (stateOf s) (blockOf b)) ⦄ :=
+  WP.spec_mono (import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs hcap hu Rm hinv hok h64 hP hall hI hBA hAC hxfit) (fun _ h => h.1)
+
+/-- `import_block_spec_interp` (below), also exporting `StateInvR` of the Rust post-state. -/
+theorem import_block_spec_interp_inv {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
+    (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
+    (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : jam_accumulate.invoke.Interp)
+    (hd : dom.val = ringDomainOf (Work.paramsOf rp))
+    (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
+    (hanc : chain.ancestors = ancestors.val.map header)
+    (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
+    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
+    (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
+    (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+      chain (stateOf s) (blockOf b))
+    (hAC : Discharge.AcctCap (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+      chain (stateOf s) (blockOf b))
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
+    import.import_block_with blakeProved keccakProved edProved vrfProved ringProved
+        jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+        jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ inv ancestors root xh s b ⦃ p =>
+      Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+          chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
+  import_block_spec_pvm_inv _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
+    hcap hu Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
+    Refines.JamPvm.memory_memOK h64 hP hall hI hBA hAC hxfit
 
 /-- **Block import, fully closed (the PVM interpreter).** As `import_block_spec_pvm`, with Ψ_M the
     proved PVM interpreter (`jam-pvm`) on the page memory: `invokeRefinesInv_interp` and
@@ -137,8 +202,6 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ⦄ :=
-  import_block_spec_pvm _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
-    hcap hu Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
-    Refines.JamPvm.memory_memOK h64 hP hall hI hBA hAC hxfit
+  WP.spec_mono (import_block_spec_interp_inv hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs hcap hu h64 hP hall hI hBA hAC hxfit) (fun _ h => h.1)
 
 end Refines.JamBlock.Closed

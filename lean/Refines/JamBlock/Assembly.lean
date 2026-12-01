@@ -28,7 +28,7 @@ macro "stage " h:ident " as " a:ident : tactic =>
              swap
              · obtain ⟨_y, _hy, _he⟩ := $h:ident
                simp only [WP.spec_ok, _he, err_bind']
-               exact ⟨_y, _hy, rfl⟩
+               exact ⟨⟨_y, _hy, rfl⟩, fun _ h => by cases h⟩
              simp only [Lifts] at $h:ident
              simp only [$h:ident, ok_bind']))
 
@@ -141,7 +141,8 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
     import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × ImportTrace => (stateOf st.1, importTrace st.2)) p.1
-        (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ := by
+        (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
   rw [Spec.BlockImport.importBlockWith_eq, Spec.BlockImport.throughGuarantees_stages]
   unfold import.import_block_with
   step with Inputs.collect_inputs_spec b.extrinsic hsort as ⟨inp, hinp, hinp2, hinp3, hinp4, hinp5⟩
@@ -284,6 +285,6 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     hres' (fun res h => hpc' res h) hSB hC'
     hgo' hxfit)
   intro x hx
-  exact hx.1
+  exact hx
 
 end Refines.JamBlock.Assembly
