@@ -112,9 +112,13 @@ jobs:
           args=()
           for f in $FILES; do case "$f" in "crates/$CRATE/"*) args+=(--file "$f");; esac; done
           # The whole run sits in a cgroup with a memory ceiling, so if tests together still
-          # exhaust memory, the kernel kills a test process rather than the runner.
-          sudo -E env "PATH=$PATH" systemd-run --scope --quiet -p MemoryMax=13G -p MemorySwapMax=0 \
+          # exhaust memory, the kernel kills a test process (OOMPolicy=continue: only that process)
+          # rather than the runner. sudo drops the environment, so `env` passes on what cargo needs.
+          sudo systemd-run --scope --quiet -p MemoryMax=13G -p MemorySwapMax=0 -p OOMPolicy=continue \
             --uid="$(id -u)" --gid="$(id -g)" -- \
+            env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" \
+            "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" \
+            "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER" \
             cargo mutants --package "$CRATE" --test-package "$TESTS" "${args[@]}" \
             --shard "$SHARD" --test-tool nextest --profile mutants --in-place \
             --timeout 120 --build-timeout 1200 --no-shuffle -vV || true
