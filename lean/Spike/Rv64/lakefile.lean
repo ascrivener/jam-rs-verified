@@ -12,7 +12,7 @@ package «rv64-spike» where
 
 -- jam-lean at the commit the main project pins (only `PVM` is used).
 require «jam-lean» from git
-  "https://github.com/ascrivener/jam-lean" @ "de9fc64afcac6c9ab4605949f3118048f2285a73"
+  "https://github.com/ascrivener/jam-lean" @ "8a129dc72a5be43074792c3d1c9a8cc1c704237b"
 
 -- The generated Sail RISC-V model (RV64), which itself requires lean-sail at a pinned commit.
 require Lean_RV64D from ".gen/Lean_RV64D"

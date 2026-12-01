@@ -1,6 +1,6 @@
 import Refines.JamBlock.Closed
 import Refines.JamBlock.StateInvChain
-import Spec.BlockImportChain
+import JAM.BlockImport
 import Bridge.JamAccSize
 
 /-! # Block import along a chain of blocks
@@ -8,7 +8,7 @@ import Bridge.JamAccSize
 `importChainR` is the Rust `import_block_with` called block by block, as a caller would: the
 `&mut inv` threaded through, the ancestors grown by each imported header, the prior state root from a
 caller function `rootOf`, each block paired with its extrinsic hash, stopping at the first `Err`.
-`import_chain_core` proves it returns jam-lean's `Spec.BlockImport.importChainWith` through `Lifts`,
+`import_chain_core` proves it returns jam-lean's `JAM.importChainWith` through `Lifts`,
 from any per-block refinement theorem that also returns `StateInvR` of the posterior state.
 
 What carries from one block to the next: `StateInvR` (the step theorem's postcondition) and jam-lean's
@@ -51,7 +51,7 @@ def runChain {β I : Type}
 def ChainOKG {β : Type} (P : JAM.Params) (c : JAM.Crypto) (blk : β → jam_codec.Block)
     (Pre : JAM.Chain → JAM.State → β → Prop) (chain : JAM.Chain) (σ : JAM.State) (xs : List β) : Prop :=
   ∀ pre x post σ' ts, xs = pre ++ x :: post →
-    Spec.BlockImport.importChainWith P c chain σ (pre.map (fun x => blockOf (blk x))) = .ok (σ', ts) →
+    JAM.importChainWith P c chain σ (pre.map (fun x => blockOf (blk x))) = .ok (σ', ts) →
     Pre ⟨chain.ancestors ++ pre.map (fun x => header (blk x).header)⟩ σ' x
 
 theorem chainOKG_head {β : Type} {P c} {blk : β → jam_codec.Block} {Pre chain σ x xs}
@@ -65,8 +65,8 @@ theorem chainOKG_tail {β : Type} {P c} {blk : β → jam_codec.Block} {Pre chai
     ChainOKG P c blk Pre ⟨chain.ancestors ++ [header (blk x).header]⟩ σ' xs := by
   intro pre y post σ'' ts hb hr
   have := h (x :: pre) y post σ'' (t :: ts) (by simp [hb])
-    (by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hi]
-        show Except.map _ (Spec.BlockImport.importChainWith P c ⟨chain.ancestors ++ [header (blk x).header]⟩ σ' _) = _
+    (by rw [List.map_cons, JAM.importChainWith_cons_ok _ hi]
+        show Except.map _ (JAM.importChainWith P c ⟨chain.ancestors ++ [header (blk x).header]⟩ σ' _) = _
         rw [hr]; rfl)
   simpa using this
 
@@ -98,10 +98,10 @@ theorem runChain_spec {β I : Type}
       (∀ x ∈ xs, Q x) → ChainOKG P c blk Pre chain (stateOf s) xs →
       runChain step blk inv anc s xs ⦃ p =>
         Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-          (Spec.BlockImport.importChainWith P c chain (stateOf s) (xs.map (fun x => blockOf (blk x)))) ∧
+          (JAM.importChainWith P c chain (stateOf s) (xs.map (fun x => blockOf (blk x)))) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄
   | [], inv, chain, anc, s, _, hs, _, _, _, _, _ => by
-    simp only [runChain, WP.spec_ok, List.map_nil, Spec.BlockImport.importChainWith_nil]
+    simp only [runChain, WP.spec_ok, List.map_nil, JAM.importChainWith_nil]
     refine ⟨rfl, ?_⟩
     rintro ⟨s', ts⟩ hst
     have hst' : (core.result.Result.Ok (s, ([] : List jam_block.ImportTrace)) :
@@ -124,7 +124,7 @@ theorem runChain_spec {β I : Type}
     | Err e =>
       rw [WP.spec_ok]
       obtain ⟨y, hy, he⟩ := hL
-      refine ⟨⟨y, hy, by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_error _ he]⟩, ?_⟩
+      refine ⟨⟨y, hy, by rw [List.map_cons, JAM.importChainWith_cons_error _ he]⟩, ?_⟩
       intro st' h
       have h' : (core.result.Result.Err e :
           core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError) = .Ok st' := h
@@ -141,7 +141,7 @@ theorem runChain_spec {β I : Type}
         (fun y hy => hQ y (by simp [hy]))
         (chainOKG_tail hC hL)) ?_
       rintro ⟨r', inv''⟩ ⟨hL', hR'⟩
-      rw [WP.spec_ok, List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hL]
+      rw [WP.spec_ok, List.map_cons, JAM.importChainWith_cons_ok _ hL]
       cases r' with
       | Ok r =>
         have : _ = _ := hL'
@@ -248,7 +248,7 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
       ChainOK (Work.paramsOf rp) c rootOf chain (stateOf s) blocks →
       importChainR hB kI eI vI rI invI memI rp ring rootOf inv anc s blocks ⦃ p =>
         Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-          (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
+          (JAM.importChainWith (Work.paramsOf rp) c chain (stateOf s)
             (blocks.map (fun bx => blockOf bx.1))) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   runChain_spec _ (·.1) (Work.paramsOf rp) c BlockOK (fun ch σ bx => StepOK (Work.paramsOf rp) c rootOf ch σ bx.1)
@@ -265,7 +265,7 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
     that do not depend on the block (the instance refinements, `h64`, `ParamsOK`), `0 < E`, `StateInvR`
     and `StateInv` of the starting state, `hanc`, `hlen` (the ancestors stay a slice), `hfit` over every
     header, `BlockOK` for every block and `ChainOK` (at every block, at jam-lean's intermediate state:
-    `hBA`, `hAC`, `hroot`). Ancestors are never truncated (`Spec.BlockImport.importChainWith`). -/
+    `hBA`, `hAC`, `hroot`). Ancestors are never truncated (`JAM.importChainWith`). -/
 theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
@@ -286,7 +286,7 @@ theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (hC : ChainOK (Work.paramsOf rp) c rootOf chain (stateOf s) blocks) :
     importChainR hB kI einst vinst rinst invI memI rp ring rootOf inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
+        (JAM.importChainWith (Work.paramsOf rp) c chain (stateOf s)
           (blocks.map (fun bx => blockOf bx.1))) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_core hB kI einst vinst rinst invI memI rp ring c
@@ -298,12 +298,12 @@ theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
 
 /-- **Block import along a chain, every cryptographic primitive proved** (Ψ_M a parameter):
     `import_chain_core` with `Closed.import_block_spec_pvm_inv`, targeting jam-lean's
-    `importChainWith P (cryptoFor srs (ringDomainOf P))`. -/
+    `importChainWith P (cryptoFor srs (JAM.ringDomainOf P))`. -/
 theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke I M)
     (memI : jam_pvm.mem.Mem M) {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params)
-    (hd : dom.val = ringDomainOf (Work.paramsOf rp))
+    (hd : dom.val = JAM.ringDomainOf (Work.paramsOf rp))
     (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (h64 : 2 ^ 32 < Usize.max)
@@ -316,13 +316,13 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
     (hlen : anc.length + blocks.length ≤ Usize.max)
     (hfit : ∀ g ∈ anc ++ blocks.map (fun bx => bx.1.header), (header g).encode.length ≤ Usize.max)
     (hblk : ∀ bx ∈ blocks, BlockOK bx)
-    (hC : ChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) rootOf chain
+    (hC : ChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) rootOf chain
       (stateOf s) blocks) :
     importChainR Closed.blakeProved Closed.keccakProved Closed.edProved Closed.vrfProved Closed.ringProved
         invI memI rp ⟨S, dom, h, k⟩ rootOf inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
+        (JAM.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
           (blocks.map (fun bx => blockOf bx.1))) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_core _ _ _ _ _ invI memI rp _ _
@@ -336,7 +336,7 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
 theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params)
-    (hd : dom.val = ringDomainOf (Work.paramsOf rp)) (h64 : 2 ^ 32 < Usize.max)
+    (hd : dom.val = JAM.ringDomainOf (Work.paramsOf rp)) (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hE : 0 < (Work.paramsOf rp).epochLen)
     (rootOf : state.State → Std.Array U8 32#usize)
     (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) (inv : jam_accumulate.invoke.Interp)
@@ -346,14 +346,14 @@ theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
     (hlen : anc.length + blocks.length ≤ Usize.max)
     (hfit : ∀ g ∈ anc ++ blocks.map (fun bx => bx.1.header), (header g).encode.length ≤ Usize.max)
     (hblk : ∀ bx ∈ blocks, BlockOK bx)
-    (hC : ChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) rootOf chain
+    (hC : ChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) rootOf chain
       (stateOf s) blocks) :
     importChainR Closed.blakeProved Closed.keccakProved Closed.edProved Closed.vrfProved Closed.ringProved
         jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ rootOf inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
+        (JAM.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
           (blocks.map (fun bx => blockOf bx.1))) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_spec_pvm _ _ hSrs dom h k rp hd Bridge.Pvm.memRel
@@ -374,7 +374,7 @@ theorem witness_chainOK (c : JAM.Crypto) :
   | [], hb =>
     simp only [List.nil_append, List.cons.injEq] at hb
     obtain ⟨rfl, -⟩ := hb
-    simp only [List.map_nil, Spec.BlockImport.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
+    simp only [List.map_nil, JAM.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
     obtain ⟨rfl, -⟩ := hr
     refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_⟩
     intro s' _ _; exact witness_hroot
@@ -390,7 +390,7 @@ theorem import_chain_spec_witness (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 3
       jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () (fun _ => root0) () anc0.val s0 [(b0, xh0)] ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith JAM.Params.tiny c chain0 (stateOf s0) [blockOf b0]) ∧
+        (JAM.importChainWith JAM.Params.tiny c chain0 (stateOf s0) [blockOf b0]) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
     rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny

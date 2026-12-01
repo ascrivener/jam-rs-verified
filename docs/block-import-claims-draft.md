@@ -18,7 +18,8 @@ child) keeps `StateInv`. The chain theorems (core child, README's chain row; hea
 `Refines.JamBlock.ChainWrapper.import_chain_spec_interp`, over the wrapper) fold these over a list of
 blocks. **The chain loop is a Lean model of a caller, not Rust**: `Chain.runChain` is written by hand in
 Lean and the crate has no chain function. The chain theorems say that a caller which threads the state,
-appends each imported header and stops at the first error, as `runChain` does, gets jam-lean's fold;
+appends each imported header and stops at the first error, as `runChain` does, gets jam-lean's fold of its `importBlockWith`
+(`JAM.importChainWith`, `JAM/BlockImport.lean`);
 the caller itself is unverified.
 
 **The returned trace.** `importTrace` is injective only on traces whose reports are `ReportSorted`.
@@ -37,9 +38,10 @@ the headline's 14 hypotheses (audit M5).
 
 The wrapper theorems also prove that on success σ′ keeps `StateInvR` (their second conjunct).
 
-The crypto is fixed to jam-lean's closed model `JAM.cryptoFor srs (ringDomainOf P)`, where the ring
-domain is sized by the chain's validator count, `ringDomainOf P = domainSize (3·C)`: 512 for tiny and
-fuzz, 2048 for full. The `import_block` wrapper computes the domain itself
+The crypto is fixed to `JAM.cryptoFor srs (ringDomainOf P)`: jam-lean's GP v0.8.1 primitives (with its
+`.vectors` reading of the ring-VRF draft and ZIP-215), with the ring domain `JAM.ringDomainOf P = domainSize
+(3·C)`, jam-lean's (`JAM/Model.lean`, reading v0.8.1-A5; 3C is V for the full, tiny and fuzz chains): 512 for tiny and fuzz,
+2048 for full, where it is jam-lean's closed model `JAM.crypto srs` (`cryptoFor_full`). The `import_block` wrapper computes the domain itself
 (`jam_ring::root::domain_size(3C)`); `Refines.JamBlock.Closed.ring_domain_spec` proves the result is
 `ringDomainOf P` for **every** parameter set with `ParamsOK` (through `ringFits`, 3C + 257 ≤ 2^16, inside
 `domain_size_spec`'s range), not only at full or tiny. So the caller supplies no domain. The crypto
@@ -54,7 +56,10 @@ instances and their theorems:
 These theorems have no hypotheses, except the ring VRF, which needs `SrsRepr` and the domain range.
 
 **Common trusted base** (README "Trusted base"): rustc/LLVM, Charon, Aeneas and its standard-library
-models, Lean's kernel, and jam-lean as a faithful model of the Gray Paper v0.8.1. Every theorem passes
+models, Lean's kernel, and jam-lean as a faithful model of the Gray Paper v0.8.1, including its readings
+of the cryptography and of the ring size (`JAM.ringDomainOf`); the statements use only jam-lean's
+definitions (`JAM.ringDomainOf` and, for the chain, `JAM.importChainWith` are jam-lean's since pin
+`8a129dc`). Every theorem passes
 `#print axioms` with only `propext`, `Classical.choice` and `Quot.sound`.
 
 The announcement leads with the interpreter headline, which trusts neither LNSym nor the native
@@ -77,7 +82,7 @@ Categories:
 
 | Hypothesis | Plain meaning | Category | Discharge / status |
 |---|---|---|---|
-| `hI : StateInv P σ` | the chain state satisfies the chain invariant S1–S5, R1–R5 and L1–L8: bounded ρ, ψ, β, ready queue, ξ, balances, deposits, statistics, validator-set lengths, … | assumed of the start state, preservation proved | satisfiable (`Spec.StateInv.stateInv_minimal`, a synthetic minimal state); not proved for a real genesis or loaded state (#204 ran the decidable checker on the v0.8.1 traces' 2008 states: testing); checkable (`checkStateInv_iff`); kept by a block: `Spec.StateInv.stateInv_preserved`, at the Rust level `Refines.JamBlock.Discharge.stateInv_preserved_of` |
+| `hI : StateInv P σ` | the chain state satisfies the chain invariant S1–S5, S4a, S4b, S6a, R-c and L1–L8: bounded ρ, ψ, β, ready queue and its dependencies, ξ, total balance (< 2^64), statistics, \|χ_Z\|, validator-set and other lengths | assumed of the start state, preservation proved | satisfiable (`Spec.StateInv.stateInv_minimal`, a synthetic minimal state); not proved for a real genesis or loaded state (#204 ran the decidable checker on the v0.8.1 traces' 2008 states: testing); checkable (`checkStateInv_iff`); kept by a block jam-lean accepts, given `0 < E` and the block's `BlockAccOK`: `Spec.StateInv.stateInv_preserved`, at the Rust level `Refines.JamBlock.Discharge.stateInv_preserved_of`; the block headline exports `StateInvR` only, the chain theorems carry `StateInv` |
 | `hs : Bridge.Block.StateInvR s` | the Rust state's sorted collections really are sorted (representation invariant) | type invariant | each field by its type's checked constructor (`from_sorted`); kept by a block: **proved** (the wrapper theorems' second conjunct) |
 | `hsort : BlockSorted b` | each guaranteed report's sets are sorted | type invariant | **discharged for a decoded block**: in `Refines.JamBlock.Decoded.import_block_spec_decoded` it is not a hypothesis (`decode_block_sorted`, from `decode_block_spec`); it remains a hypothesis of `import_block_spec_interp`, which takes any Rust block |
 | `hgfit` (each guarantee) | each guaranteed report's encoding fits a `usize` (`GuaranteeOk`'s size part; its `ReportSorted` part is `hsort`) | physical | **accepted as physical (Adam, 2026-12-01)**; **discharged for a decoded block**, with no capacity hypothesis, in `Refines.JamBlock.Decoded.import_block_spec_decoded` (`decode_block_hgfit`: each report's encoding is part of the input) |
@@ -88,7 +93,7 @@ Categories:
 | `hser : SerialFits s` (#176) | the serialized state's components and entry count fit `usize` | physical | per-component reasons in README (#176) **accepted as physical (Adam, 2026-12-01)** |
 | `hBA : BlockAccOK P c chain σ B` | for this block's accumulation: (1) total accumulation gas < 2^36 (loosened from 2^32 on 2026-12-01; what the proofs need); (2) `BlockRoom`: every Δ₁ run of every round has room for `new`'s service-id search (`IdRoom`, findings F8); the round balance totals < 2^64 are derived from it and `StateInv`'s `BalanceBound` (`accFits_of_total`), not assumed; (3) each round's service inputs fit memory, and the accounts have room for the round's provisions; (4) the final accounts have room for 256 more preimages | **assumed** (per block) | not implied by the chain invariant or the block limits. #204 (R4: testing, `#[ignore]`, not in CI, vectors not pinned) measured only the gas g of (1) and the total balance (a consequence of (2) with `BalanceBound`, not (2) itself) on 1000 trace blocks; (2), (3) and (4) were not looked at. (1) depends on the state's χ_Z, not on the block: once a `bless` pushes g over 2^36 it fails at every later block. **Its definition is accepted (Adam, 2026-12-01).** The entry-count part was removed (now derived: `accumulate_entries_lt_usize`) |
 | `hAC : AcctCap P c chain σ B` | no account holds more than about 1.8 × 10^19 storage entries at any round of the block's accumulation (`EntriesFit` at every round) | **physical capacity, assumed per block** | Since 2026-12-01; before, it was `FootprintInv` at every round (entry count ≤ `items`), an invariant nothing in Lean establishes (it fails only by a `forget` after a storage/request state-key collision, findings R2). The proofs only ever used the capacity bound it implied, so that bound replaced it |
-| `hSrs : SrsRepr S srs` | the parsed SRS is jam-lean's `srs` | **trusted input: the SRS bytes** | `srs_parse_spec` gives `SrsRepr` for any SRS `srs::parse` returns; that the bytes are the published Zcash powers-of-τ SRS is trusted |
+| `hSrs : SrsRepr S srs` | the parsed SRS is jam-lean's `srs` | **trusted input: the SRS bytes** | `srs_parse_spec` gives `SrsRepr` for any SRS `srs::parse` returns; the bytes are checked in CI (`scripts/check-srs.sh`) to be ark-vrf's published file (`https://github.com/davxy/ark-vrf` tag v0.1.0, commit `bf2d1cf`, `data/srs/bls12-381-srs-2-11-uncompressed-zcash.bin`; sha256 `1d7d27e4…3c7d`); that ark-vrf's file is the Zcash ceremony's output is trusted |
 | `hanc : chain.ancestors = ancestors.map header` | names jam-lean's chain: its retained headers are the ones the Rust receives | definitional | satisfiable for every input |
 | chain only: `hE : 0 < E` | the epoch length is positive (needed to carry `StateInv` from block to block, `stateInv_preserved`) | parameter fact | kept separate from `ParamsOK` (Adam, 2026-12-01); true for full, tiny and fuzz |
 | chain only: `hlen : \|anc\| + \|blocks\| ≤ usize::MAX` | the retained headers stay a `&[Header]` slice as the chain grows | physical | accepted as physical (Adam, 2026-12-01); `runChain` is defined to panic on a longer list |
@@ -124,8 +129,9 @@ crypto, a real seal) is not built: the R4 trace evidence stands in for it (Adam,
 - **Security of the cryptography.** We prove that the Rust Blake2b, Keccak, Ed25519 and Bandersnatch
   code computes the same function as jam-lean's model of it. We do not prove that the schemes are
   secure: collision resistance, unforgeability, VRF uniqueness or anonymity.
-- **The shipped SRS.** That the SRS bytes are the published Zcash powers-of-τ ceremony output is
-  trusted (`hSrs`).
+- **The shipped SRS.** CI checks that the SRS file is byte-equal to ark-vrf's published file (tag
+  v0.1.0, sha256 `1d7d27e4…3c7d`, `scripts/check-srs.sh`). That ark-vrf's file is the Zcash
+  powers-of-τ ceremony's output is trusted (`hSrs`).
 - **`AcctCap`.** A capacity bound (fewer than about 1.8 × 10^19 storage entries per account), assumed
   per block. No collision-resistance assumption remains.
 - **`BlockAccOK`, per block.** Assumed; not checked as a stated predicate (#204 measured only g and the
@@ -136,7 +142,7 @@ crypto, a real seal) is not built: the R4 trace evidence stands in for it (Adam,
   memory; a failed allocation aborts, and Aeneas does not model it.
 - **The start state.** The theorems hold for any starting state satisfying the invariant: `hI`
   (`StateInv`) and `hs` (`StateInvR`) are stated assumptions on the state the theorem starts from
-  (Adam, 2026-12-01; no proved state checker before the announcement). Their preservation is proved; that a real genesis or loaded state satisfies
+  (Adam, 2026-12-01; no proved state checker before the announcement). Their preservation is proved (`StateInv`'s given `0 < E` and the block's `BlockAccOK`); that a real genesis or loaded state satisfies
   them is not (only the synthetic `stateInv_minimal` and `s0`).
 - **32-bit targets.** `h64` excludes them; the crates refuse to compile for them.
 - **Stack depth.** Aeneas does not model the stack; input-controlled recursion is written as loops,
@@ -149,9 +155,12 @@ crypto, a real seal) is not built: the R4 trace evidence stands in for it (Adam,
 - **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is part of the chain
   invariant; with the Rust slot a `u32` (τ < 2^32) it gives `StateCap` (`stateCap_of_inv`).
 - **The block decoder.** `BlockSorted` is a hypothesis of `import_block_spec_interp`; for decoded blocks it is discharged in `Refines.JamBlock.Decoded.import_block_spec_decoded`. That corollary is about a block the Rust decoder returned (`ok (some b)`): it says nothing when the decoder returns `none` (including the `CoresFit` case, a core index of 2^16 or more, which the Rust decoder rejects and jam-lean decodes and then rejects), it does not compose `decode_block_spec` into its statement, and no Rust function decodes and then imports.
-- **jam-lean = the Gray Paper.** jam-lean is trusted as the model of v0.8.1. We prove agreement with
-  jam-lean, not with any other implementation. Only v0.8.1. jam-lean's own audit of that link is
-  `docs/audits/2026-12-01-gp-v0.8.1-block-import.md` in the jam-lean repository.
+- **jam-lean = the Gray Paper.** jam-lean is trusted as the model of v0.8.1, including its readings of
+  the cryptography (`.vectors`, ZIP-215). We prove agreement with jam-lean, not with any other
+  implementation. Only v0.8.1. jam-lean's audit `docs/audits/2026-12-01-gp-v0.8.1-block-import.md`
+  (model commit `44eb090`, our pin `de9fc64` plus a `Params.fuzz` change) found no deviation in block
+  import and the block codecs; it does not cover the PVM instruction semantics or JamCrypto, and it
+  lists paper ambiguities the model resolves by one reading.
 - **Anything outside block import:** networking, block authoring, fork choice and finality (GRANDPA),
   work-package refinement and auditing, availability/erasure coding, timing, performance.
 - **The recompiler headline only:** LNSym's ARM64 semantics and the native runtime contract (H6) are

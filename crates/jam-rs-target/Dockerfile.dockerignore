@@ -1,0 +1,8 @@
+# The build needs only the Cargo workspace: every member's sources (cargo resolves the whole
+# workspace) and the SRS under crates/jam-bls12381/data.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+crates/**/vendor
+crates/**/target

@@ -23,7 +23,7 @@ import Refines.JamBlock.Wrapper
 import Refines.JamBlock.StateInvChain
 import Refines.JamBlock.Chain
 import Refines.JamBlock.ChainWrapper
-import Spec.BlockImportChain
+import JAM.BlockImport
 import Bridge.JamBlockState
 import Bridge.JamBlockError
 import Bridge.JamBlockType
