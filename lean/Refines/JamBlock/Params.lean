@@ -37,14 +37,18 @@ structure ParamsOK (p : JAM.Params) : Prop where
       prerequisite and lookup counts plus one fit a 64-bit vector length
       (`Refines.JamBlock.Discharge.prepFits_of_inv`, for the accumulation setup's `PrepCap`). -/
   reportDeps : p.maxReportDeps < 2 ^ 32
+  /-- $3\mathsf{C} + 257 \le 2^{16}$: the Bandersnatch ring domain for $3\mathsf{C}$ keys
+      (`Spec.BlockImportClosed.ringDomainOf`) lies within the range `257 ≤ dom ≤ 2^16` the proved ring
+      instance supports. -/
+  ringFits : 3 * p.coreCount + 257 ≤ 2 ^ 16
 
 /-- $3\mathsf{C} < 2^{32}$ (from `coreBound`): |κ|, |λ|, |ι|, |γ_P| ∈ 𝕍 ⊆ [6, 3C] (the `StateInv` length
     invariant, GP eq. valcount and Ω_D), so each validator set's length fits a `u32` (piece A's `hκ`). -/
 theorem ParamsOK.validators {p : JAM.Params} (h : ParamsOK p) : 3 * p.coreCount < 2 ^ 32 := by
   have := h.coreBound; omega
 
-theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
 
 end Refines.JamBlock
