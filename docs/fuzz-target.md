@@ -88,9 +88,11 @@ aarch64 and do not cover this image.
   (`crates/jam-vectors/tests/traces.rs`, 1000/1000 blocks); their pin is an open decision, so CI does
   not fetch them.
 
-Measured on an Apple M-series laptop (native, release): the 102-request `no_forks` session takes
-about 29 s and `forks` about 20 s, between 3 ms and 2.8 s per block. That is no faster than
-jam-lean's target on these sessions; where the time goes has not been profiled.
+Speed. In CI (the image on GitHub's ubuntu-latest amd64 runner, through the socket) both
+official sessions together (204 requests, about 200 blocks) take about 19 s, roughly 0.1 s per block,
+against 0.2–0.3 s per block for jam-lean's target. On an Apple M-series laptop (native, release,
+in-process) the same sessions take about 49 s, between 3 ms and 2.8 s per block. Where the time goes
+has not been profiled.
 
 ## Running
 
