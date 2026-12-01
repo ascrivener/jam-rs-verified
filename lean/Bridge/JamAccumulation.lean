@@ -14,8 +14,8 @@ field by field (CLAUDE.md, "Bridges are part of the claim"):
 * `accErrorOf`: the error, constructor by constructor.
 
 `accStatOf`, `outputOf` and `accErrorOf` are injective outright; `readyEntryOf`, `accStateOf` and
-`accResultOf` under the order invariants `ReadyInv` and `AccStateInv`. No theorem uses these bridges
-yet; the accumulation STF (a later PR) will establish the invariants of its result. -/
+`accResultOf` under the order invariants `ReadyInv` and `AccStateInv`. Block import uses them through
+`Bridge.Block.stateOf` (ω, θ) and `Bridge.Block.blockErrorOf` (`accErrorOf`). -/
 
 open Aeneas Aeneas.Std
 

@@ -11,6 +11,13 @@ README's claims are not changed for the announcement until a fresh independent a
 parent then sequences the README framing. The binary proof (step 2 below) continues afterwards as a
 later result.
 
+**Pre-announcement audit done (2026-12-01).** `docs/audits/2026-12-01-pre-announcement.md` (#216): no
+blocker. Its should-fix findings S1–S5 and the doc nits (N1, N2, N4, N5, N8, N9) are applied in the
+follow-up docs PR, with the announcement text drafted in `docs/announcement-draft.md` for Adam to post.
+Still open, none blocking: N3 (`SrsRepr` has no uniqueness lemma), N6 (the jam-lean pin's `Params.fuzz`
+predates jam-fuzzing PR 225; a pin-bump PR), N7 (no Rust `Params` value shown to bridge to
+`Params.full`; an `rpFull` with `paramsOf rpFull = Params.full` by `rfl` would close it).
+
 **Longer-term goal (Adam, 2026-11-29): a block-import binary that is itself proved equal to
 jam-lean's `importBlock`**, running PVM code through the proved ARM64 recompiler.
 
