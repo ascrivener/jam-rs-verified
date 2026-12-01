@@ -21,28 +21,134 @@ open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Spec.BlockImportClos
 
 namespace Refines.JamBlock.Chain
 
+/-- **The generic chain run.** `step inv anc s x` imports block `blk x` with the retained headers `anc`
+    on the Rust state `s`; the run imports the list element by element, `anc` grown by each imported
+    header, `inv` threaded, stopping at the first `Err`. A list of ancestors longer than `Usize.max`
+    (not a slice) fails. `importChainR` (caller-supplied root and extrinsic hash) and
+    `Refines.JamBlock.ChainWrapper.importChain` (the `import_block` wrapper) are instances. -/
+def runChain {β I : Type}
+    (step : I → Slice jam_codec.Header → state.State → β →
+      Result (core.result.Result (state.State × jam_block.ImportTrace) import.BlockError × I))
+    (blk : β → jam_codec.Block) :
+    I → List jam_codec.Header → state.State → List β →
+    Result (core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError × I)
+  | inv, _, s, [] => ok (.Ok (s, []), inv)
+  | inv, anc, s, x :: xs =>
+    if h : anc.length ≤ Usize.max then
+      Std.bind (step inv (Slice.from anc h) s x)
+        fun p => match p.1 with
+          | .Err e => ok (.Err e, p.2)
+          | .Ok st =>
+            Std.bind (runChain step blk p.2 (anc ++ [(blk x).header]) st.1 xs)
+              fun q => ok (match q.1 with
+                | .Ok r => .Ok (r.1, st.2 :: r.2)
+                | .Err e => .Err e, q.2)
+    else fail .panic
+
+/-- The generic per-block hypotheses at jam-lean's intermediate states: for each split
+    `xs = pre ++ x :: post` such that jam-lean accepts `pre`, `Pre` holds at the retained headers and the
+    state `pre` leads to. -/
+def ChainOKG {β : Type} (P : JAM.Params) (c : JAM.Crypto) (blk : β → jam_codec.Block)
+    (Pre : JAM.Chain → JAM.State → β → Prop) (chain : JAM.Chain) (σ : JAM.State) (xs : List β) : Prop :=
+  ∀ pre x post σ' ts, xs = pre ++ x :: post →
+    Spec.BlockImport.importChainWith P c chain σ (pre.map (fun x => blockOf (blk x))) = .ok (σ', ts) →
+    Pre ⟨chain.ancestors ++ pre.map (fun x => header (blk x).header)⟩ σ' x
+
+theorem chainOKG_head {β : Type} {P c} {blk : β → jam_codec.Block} {Pre chain σ x xs}
+    (h : ChainOKG P c blk Pre chain σ (x :: xs)) : Pre chain σ x := by
+  have := h [] x xs σ [] rfl rfl
+  simpa using this
+
+theorem chainOKG_tail {β : Type} {P c} {blk : β → jam_codec.Block} {Pre chain σ σ' t x xs}
+    (h : ChainOKG P c blk Pre chain σ (x :: xs))
+    (hi : JAM.importBlockWith P c chain σ (blockOf (blk x)) = .ok (σ', t)) :
+    ChainOKG P c blk Pre ⟨chain.ancestors ++ [header (blk x).header]⟩ σ' xs := by
+  intro pre y post σ'' ts hb hr
+  have := h (x :: pre) y post σ'' (t :: ts) (by simp [hb])
+    (by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hi]
+        show Except.map _ (Spec.BlockImport.importChainWith P c ⟨chain.ancestors ++ [header (blk x).header]⟩ σ' _) = _
+        rw [hr]; rfl)
+  simpa using this
+
+/-- **The generic chain refinement.** If every step returns jam-lean's `importBlockWith` through `Lifts`
+    and `StateInvR` of the posterior, under `hanc`, `hfit`, `StateInvR`, `StateInv`, a block-only
+    hypothesis `Q` and a hypothesis `Pre` at jam-lean's state that gives `BlockAccOK` and `AcctCap`
+    (`hacc`), then the run returns jam-lean's `importChainWith` through `Lifts`, under `0 < E`, `hanc`,
+    `StateInvR` and `StateInv` of the starting state, `hlen`, `hfit` over every header, `Q` at every
+    block and `ChainOKG … Pre`. -/
+theorem runChain_spec {β I : Type}
+    (step : I → Slice jam_codec.Header → state.State → β →
+      Result (core.result.Result (state.State × jam_block.ImportTrace) import.BlockError × I))
+    (blk : β → jam_codec.Block) (P : JAM.Params) (c : JAM.Crypto) (Q : β → Prop)
+    (Pre : JAM.Chain → JAM.State → β → Prop)
+    (hstep : ∀ inv chain (anc : Slice jam_codec.Header) s x, chain.ancestors = anc.val.map header →
+      (∀ g ∈ anc.val ++ [(blk x).header], (header g).encode.length ≤ Usize.max) → StateInvR s →
+      Spec.StateInv.StateInv P (stateOf s) → Q x → Pre chain (stateOf s) x →
+      step inv anc s x ⦃ p =>
+        Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+          (JAM.importBlockWith P c chain (stateOf s) (blockOf (blk x))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄)
+    (hacc : ∀ chain σ x, Pre chain σ x →
+      Discharge.BlockAccOK P c chain σ (blockOf (blk x)) ∧ Discharge.AcctCap P c chain σ (blockOf (blk x)))
+    (hE : 0 < P.epochLen) :
+    ∀ (xs : List β) (inv : I) (chain : JAM.Chain) (anc : List jam_codec.Header) (s : state.State),
+      chain.ancestors = anc.map header → StateInvR s → Spec.StateInv.StateInv P (stateOf s) →
+      anc.length + xs.length ≤ Usize.max →
+      (∀ g ∈ anc ++ xs.map (fun x => (blk x).header), (header g).encode.length ≤ Usize.max) →
+      (∀ x ∈ xs, Q x) → ChainOKG P c blk Pre chain (stateOf s) xs →
+      runChain step blk inv anc s xs ⦃ p =>
+        Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
+          (Spec.BlockImport.importChainWith P c chain (stateOf s) (xs.map (fun x => blockOf (blk x)))) ⦄
+  | [], inv, chain, anc, s, _, _, _, _, _, _, _ => by
+    simp only [runChain, WP.spec_ok, List.map_nil, Spec.BlockImport.importChainWith_nil]; rfl
+  | x :: xs, inv, chain, anc, s, hanc, hs, hI, hlen, hfit, hQ, hC => by
+    have hl : anc.length ≤ Usize.max := by simp at hlen; omega
+    have hpre := chainOKG_head hC
+    obtain ⟨hBA, hAC⟩ := hacc _ _ _ hpre
+    rw [runChain, dite_eq_left_of_eq_true (eq_true hl)]
+    refine WP.spec_bind (hstep inv chain (Slice.from anc hl) s x
+      (by rw [Slice.from_val]; exact hanc)
+      (fun g hg => hfit g (by rw [Slice.from_val] at hg; simp at hg ⊢; tauto)) hs hI
+      (hQ x (by simp)) hpre) ?_
+    rintro ⟨r, inv'⟩ ⟨hL, hR⟩
+    cases r with
+    | Err e =>
+      rw [WP.spec_ok]
+      obtain ⟨y, hy, he⟩ := hL
+      exact ⟨y, hy, by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_error _ he]⟩
+    | Ok st =>
+      have hL : JAM.importBlockWith P c chain (stateOf s) (blockOf (blk x)) =
+          .ok (stateOf st.1, importTrace st.2) := hL
+      have hs' := hR st rfl
+      have hI' := Discharge.stateInv_preserved_of hE hL hI hBA hAC
+      refine WP.spec_bind (runChain_spec step blk P c Q Pre hstep hacc hE xs inv'
+        ⟨chain.ancestors ++ [header (blk x).header]⟩ (anc ++ [(blk x).header]) st.1 (by simp [hanc]) hs' hI'
+        (by simp at hlen ⊢; omega)
+        (fun g hg => hfit g (by simp at hg ⊢; tauto))
+        (fun y hy => hQ y (by simp [hy]))
+        (chainOKG_tail hC hL)) ?_
+      rintro ⟨r', inv''⟩ hL'
+      rw [WP.spec_ok, List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hL]
+      cases r' with
+      | Ok r =>
+        have : _ = _ := hL'
+        simp only [Lifts]; rw [show (blockOf (blk x)).header = header (blk x).header from rfl, this]; rfl
+      | Err e =>
+        obtain ⟨y, hy, he⟩ := hL'
+        refine ⟨y, hy, ?_⟩
+        rw [show (blockOf (blk x)).header = header (blk x).header from rfl, he]; rfl
+
 /-- The Rust import over a list of blocks: block `i` is imported with the headers retained so far
     (`anc`, grown by each imported header), the prior state root `rootOf s` of the current Rust state,
-    and its paired extrinsic hash; `inv` is threaded; the first `Err` ends the run. A list of ancestors
-    longer than `Usize.max` (not a slice) fails. -/
+    and its paired extrinsic hash; `inv` is threaded; the first `Err` ends the run (`runChain`). -/
 def importChainR {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_hash.Keccak256 K)
     (eI : jam_ed25519.EdVerify E) (vI : jam_safrole.BsVrf V) (rI : jam_safrole.BsRing R)
     (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M) (rp : jam_work.Params)
     (ring : R) (rootOf : state.State → Std.Array U8 32#usize) :
     I → List jam_codec.Header → state.State → List (jam_codec.Block × Std.Array U8 32#usize) →
-    Result (core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError × I)
-  | inv, _, s, [] => ok (.Ok (s, []), inv)
-  | inv, anc, s, (b, xh) :: bs =>
-    if h : anc.length ≤ Usize.max then
-      Std.bind (import.import_block_with hB kI eI vI rI invI memI rp ring inv (Slice.from anc h) (rootOf s) xh s b)
-        fun p => match p.1 with
-          | .Err e => ok (.Err e, p.2)
-          | .Ok st =>
-            Std.bind (importChainR hB kI eI vI rI invI memI rp ring rootOf p.2 (anc ++ [b.header]) st.1 bs)
-              fun q => ok (match q.1 with
-                | .Ok r => .Ok (r.1, st.2 :: r.2)
-                | .Err e => .Err e, q.2)
-    else fail .panic
+    Result (core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError × I) :=
+  runChain (fun inv anc s bx =>
+    import.import_block_with hB kI eI vI rI invI memI rp ring inv anc (rootOf s) bx.2 s bx.1) (·.1)
 
 /-- Room in ψ for one block's insertions, on jam-lean's ψ: `Bridge.StateCap` stated on the sets' sizes
     (`stateCap_of` converts under `StateInvR`). -/
@@ -101,34 +207,16 @@ def StepOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array
 
 /-- The chain-level hypotheses at every block: for each split `blocks = pre ++ bx :: post` such that
     jam-lean accepts `pre`, `StepOK` holds at the state and retained headers `pre` leads to, i.e.
-    `hBA`, `hAC`, `hcap` (`DisputesCapJ`) and `hroot` at block `bx`. -/
+    `hBA`, `hAC`, `hcap` (`DisputesCapJ`) and `hroot` at block `bx` (`ChainOKG`). -/
 def ChainOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array U8 32#usize)
     (chain : JAM.Chain) (σ : JAM.State) (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) : Prop :=
-  ∀ pre bx post σ' ts, blocks = pre ++ bx :: post →
-    Spec.BlockImport.importChainWith P c chain σ (pre.map (fun bx => blockOf bx.1)) = .ok (σ', ts) →
-    StepOK P c rootOf ⟨chain.ancestors ++ pre.map (fun bx => header bx.1.header)⟩ σ' bx.1
-
-theorem chainOK_head {P c rootOf chain σ} {bx : jam_codec.Block × Std.Array U8 32#usize} {bs}
-    (h : ChainOK P c rootOf chain σ (bx :: bs)) : StepOK P c rootOf chain σ bx.1 := by
-  have := h [] bx bs σ [] rfl rfl
-  simpa using this
-
-theorem chainOK_tail {P c rootOf chain σ σ' t} {bx : jam_codec.Block × Std.Array U8 32#usize} {bs}
-    (h : ChainOK P c rootOf chain σ (bx :: bs))
-    (hi : JAM.importBlockWith P c chain σ (blockOf bx.1) = .ok (σ', t)) :
-    ChainOK P c rootOf ⟨chain.ancestors ++ [header bx.1.header]⟩ σ' bs := by
-  intro pre by' post σ'' ts hb hr
-  have := h (bx :: pre) by' post σ'' (t :: ts) (by simp [hb])
-    (by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hi]
-        show Except.map _ (Spec.BlockImport.importChainWith P c ⟨chain.ancestors ++ [header bx.1.header]⟩ σ' _) = _
-        rw [hr]; rfl)
-  simpa using this
+  ChainOKG P c (·.1) (fun ch σ bx => StepOK P c rootOf ch σ bx.1) chain σ blocks
 
 /-- **The chain refinement, from any block-level step theorem.** If `step` gives the block-level
     refinement with `StateInvR` of the posterior (`StepSpec`), the Rust chain run returns jam-lean's
     `importChainWith` through `Lifts`, from a Rust state with `StateInvR` and `StateInv`, under `0 < E`,
     the per-block hypotheses on the blocks (`BlockOK`, `hfit`, `hlen`) and at jam-lean's intermediate
-    states (`ChainOK`). -/
+    states (`ChainOK`). `runChain_spec` at `importChainR`. -/
 theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_hash.Keccak256 K)
     (eI : jam_ed25519.EdVerify E) (vI : jam_safrole.BsVrf V) (rI : jam_safrole.BsRing R)
     (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M) (rp : jam_work.Params)
@@ -145,44 +233,14 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
       importChainR hB kI eI vI rI invI memI rp ring rootOf inv anc s blocks ⦃ p =>
         Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
           (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
-            (blocks.map (fun bx => blockOf bx.1))) ⦄
-  | [], inv, chain, anc, s, _, _, _, _, _, _, _ => by
-    simp only [importChainR, WP.spec_ok, List.map_nil, Spec.BlockImport.importChainWith_nil]; rfl
-  | (b, xh) :: bs, inv, chain, anc, s, hanc, hs, hI, hlen, hfit, hblk, hC => by
-    have hl : anc.length ≤ Usize.max := by simp at hlen; omega
-    obtain ⟨hBA, hAC, hcap, hroot⟩ := chainOK_head hC
-    obtain ⟨hxh, hsort, hu, hall, hxfit⟩ := hblk (b, xh) (by simp)
-    rw [importChainR, dite_eq_left_of_eq_true (eq_true hl)]
-    refine WP.spec_bind (step inv chain (Slice.from anc hl) (rootOf s) xh s b
-      (by rw [Slice.from_val]; exact hanc)
-      (fun g hg => hfit g (by rw [Slice.from_val] at hg; simp at hg ⊢; tauto)) (hroot s hs rfl) hxh hsort hs
-      (stateCap_of hs hcap) hu hall hI hBA hAC hxfit) ?_
-    rintro ⟨r, inv'⟩ ⟨hL, hR⟩
-    cases r with
-    | Err e =>
-      rw [WP.spec_ok]
-      obtain ⟨y, hy, he⟩ := hL
-      exact ⟨y, hy, by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_error _ he]⟩
-    | Ok st =>
-      have hL : JAM.importBlockWith _ c chain (stateOf s) (blockOf b) = .ok (stateOf st.1, importTrace st.2) := hL
-      have hs' := hR st rfl
-      have hI' := Discharge.stateInv_preserved_of hE hL hI hBA hAC
-      refine WP.spec_bind (import_chain_core hB kI eI vI rI invI memI rp ring c step hE rootOf bs inv'
-        ⟨chain.ancestors ++ [header b.header]⟩ (anc ++ [b.header]) st.1 (by simp [hanc]) hs' hI'
-        (by simp at hlen ⊢; omega)
-        (fun g hg => hfit g (by simp at hg ⊢; tauto))
-        (fun bx hbx => hblk bx (by simp [hbx]))
-        (chainOK_tail (bx := (b, xh)) hC hL)) ?_
-      rintro ⟨r', inv''⟩ hL'
-      rw [WP.spec_ok, List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hL]
-      cases r' with
-      | Ok r =>
-        have : _ = _ := hL'
-        simp only [Lifts]; rw [show (blockOf b).header = header b.header from rfl, this]; rfl
-      | Err e =>
-        obtain ⟨y, hy, he⟩ := hL'
-        refine ⟨y, hy, ?_⟩
-        rw [show (blockOf b).header = header b.header from rfl, he]; rfl
+            (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+  runChain_spec _ (·.1) (Work.paramsOf rp) c BlockOK (fun ch σ bx => StepOK (Work.paramsOf rp) c rootOf ch σ bx.1)
+    (fun inv chain anc s bx hanc hfit hs hI hQ hPre => by
+      obtain ⟨hxh, hsort, hu, hall, hxfit⟩ := hQ
+      obtain ⟨hBA, hAC, hcap, hroot⟩ := hPre
+      exact step inv chain anc (rootOf s) bx.2 s bx.1 hanc hfit (hroot s hs rfl) hxh hsort hs
+        (stateCap_of hs hcap) hu hall hI hBA hAC hxfit)
+    (fun _ _ _ h => ⟨h.1, h.2.1⟩) hE
 
 /-- **Block import along a chain, crypto a parameter.** `import_chain_core` with the block-level step
     `Discharge.import_block_with_spec_inv`: the Rust run of `import_block_with` over `blocks` returns

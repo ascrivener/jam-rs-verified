@@ -14,14 +14,14 @@ trace. On failure it is the same block error.
 **Scope: one block.** The theorems cover one block imported from a state satisfying the chain
 invariant (`StateInv`) and the Rust representation invariant (`StateInvR`). On success the
 wrapper theorems prove σ′ keeps `StateInvR`; `Refines.JamBlock.Discharge.stateInv_preserved_of` (core
-child) keeps `StateInv`. The chain theorems `Refines.JamBlock.Chain.*` (core child, README's chain row)
-fold these over a list of blocks, today over `import_block_with`; the chain headline over the wrapper is
-*(planned, core child)*.
+child) keeps `StateInv`. The chain theorems (core child, README's chain row; headline
+`Refines.JamBlock.ChainWrapper.import_chain_spec_interp`, over the wrapper) fold these over a list of
+blocks.
 
 | Theorem | Ψ_M (running service code) | Crypto | Lean project | Trusts, beyond the common base |
 |---|---|---|---|---|
 | **`Refines.JamBlock.Wrapper.import_block_spec_interp`** (headline) | the PVM **interpreter** (`jam-pvm`), proved | the proved instances (below) | `lean/` | nothing extra |
-| ARM64 wrapper corollary *(planned, core child)* | the **ARM64 recompiler** (`jam-recomp-rt`), proved | the proved instances | `lean-isa/` (LNSym) | the **LNSym ARM64 model**, and `hrt : NativeRuntime'` (H6, the trusted native runtime contract) |
+| `Recomp.Arm64.import_block_wrapper_spec` (core child) | the **ARM64 recompiler** (`jam-recomp-rt`), proved | the proved instances | `lean-isa/` (LNSym) | the **LNSym ARM64 model**, and `hrt : NativeRuntime'` (H6, the trusted native runtime contract) |
 | `Refines.JamBlock.Wrapper.import_block_spec_pvm` | any `Invoke`/`Mem` instance meeting `InvokeRefinesInv`/`MemOK` | the proved instances | `lean/` | (a building block for the two above) |
 | `Refines.JamBlock.Closed.import_block_spec_pvm`/`_interp` (and `_inv`); `Recomp.Arm64.import_block_spec` | as above | the proved instances | `lean/`, `lean-isa/` | intermediate layer: `import_block_with`, with the state root, H_X and the ring domain as inputs (`hroot`, `hxh`, `hd`) |
 | `Refines.JamBlock.Discharge.import_block_with_spec` (and `_inv`) | parameter | parameters (`HashRefines`, `EdVerifyRefines`, `BsRingRefines`, `BsVrfRefines`, `KeccakRefines`) | `lean/` | (the parametric core) |
@@ -111,10 +111,9 @@ R4 adds non-empty blocks from the v0.8.1 trace vectors.
   trusted (`hSrs`).
 - **`AcctCap` / `FootprintInv`.** Trusted, via the absence of state-key collisions.
 - **`BlockAccOK`, per block.** Assumed; R4 checks it on the test vectors only.
-- **A chain of blocks, over the wrapper.** The single-block theorems cover one block from a state
-  satisfying the invariants; the chain theorems (core child) carry `StateInvR` and `StateInv` from
-  block to block, under per-block hypotheses (`BlockAccOK`, `AcctCap`, the physical bounds) at every
-  intermediate state. The chain headline over the wrapper is planned.
+- **Per-block hypotheses along a chain.** The chain theorems (core child) carry `StateInvR` and
+  `StateInv` from block to block, but still assume the per-block hypotheses (`BlockAccOK`, `AcctCap`,
+  the physical bounds) at every intermediate state.
 - **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is checked, not derived from
   block limits; `StateCap` holds only while it fits (τ < 2^59 slots, about 10^11 years).
 - **The block decoder.** `BlockSorted` is assumed until the decoder is proved to establish it.
