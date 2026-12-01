@@ -1482,3 +1482,15 @@ fn imm19_lit_out_of_range() {
 fn imm26_lit_out_of_range() {
     let _ = Imm26::lit(std::hint::black_box(1 << 26));
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): the short-branch helpers, which have
+/// no caller yet. `B #8`, `B.EQ #8` and `CBZ X0, #8` from 0, and out of range.
+#[test]
+fn short_branch_helpers() {
+    assert_eq!(b_short(0, 8).map(|i| encode(&i)), Some(0x1400_0002));
+    assert_eq!(bcond_short(Cond::Eq, 0, 8).map(|i| encode(&i)), Some(0x5400_0040));
+    assert_eq!(cbz_short(Sf::X, false, Gpr::X0, 0, 8).map(|i| encode(&i)), Some(0xb400_0040));
+    assert!(b_short(0, 1 << 40).is_none());
+    assert!(bcond_short(Cond::Eq, 0, 1 << 30).is_none());
+    assert!(cbz_short(Sf::X, false, Gpr::X0, 0, 1 << 30).is_none());
+}
