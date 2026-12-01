@@ -10,8 +10,13 @@ dispatched from `claude/mutation-triage` (the workflow of #218) at `main` 252119
   the tests of the crate and of every workspace crate that depends on it. These are the only tests
   that can observe one of its mutants. Tests run under nextest in the `mutants` profile (opt-level
   1, overflow checks and debug assertions on), with a 120s test timeout and shards of 120 mutants.
-- **Doctests are not run** (nextest skips them). Each survivor below was checked against the
-  crate's doctests by hand. <!-- DOCTESTS -->
+- **Doctests are not run** (nextest skips them). That loses nothing here: the workspace has no
+  doctests. `cargo test --doc --workspace` runs 0 tests in every crate, and no doc comment holds a
+  code block.
+- **Memory.** A `+= 1` → `*= 1` mutant of a loop counter loops forever while pushing to a vector. On
+  2026-12-01 such mutants exhausted the runner's memory and took about half the shards down with
+  them. Test binaries now run with RLIMIT_DATA at 6 GiB (`scripts/mutants-runner.sh`), inside a
+  cgroup with `MemoryMax=13G`, so such a mutant fails its own test.
 - **The earlier run is void.** In run 46683063554 (main, 2026-12-01) almost every mutant timed out:
   cargo-mutants set a 20s timeout from a baseline that tests only the mutated crate, but each mutant
   then ran the whole workspace suite (about 8 minutes in debug). Its failed jobs lost their runners.
@@ -34,6 +39,43 @@ mutated Rust would give different Generated Lean, and the proof would no longer 
 That holds only for inputs inside the theorem's hypotheses (`CtxInv`, `BalanceBound`, …). So this
 triage adds a Rust test wherever one is cheap, and it reads the theorem statement only where a test
 is impractical.
+
+## Findings
+
+1. **No survivor shows a theorem that fails to constrain what it should.** Every survivor that no
+   test now catches is either equivalent (E) or inside a function whose refinement theorem
+   determines its output (P). Each P theorem is a full functional statement: it equates the
+   function with jam-lean's definition, or with an explicit value. Nothing went to Adam (A).
+2. **The block-import and accumulation pipeline are checked by proofs only.** The P survivors are
+   almost all in `jam-block/src/import.rs` (the stages of Υ), `jam-block/src/serialize.rs` and
+   `jam-block/src/encode.rs` (state and extrinsic encodings), and `jam-accumulate`'s `psi_a.rs`,
+   `seq.rs`, `delta.rs`, `outer.rs` and `stf.rs`. They include whole-function mutants such as
+   `header_stage -> Ok(())` and `extrinsic_hash -> Default::default()`. Rust tests don't reach
+   these paths: the v0.8.1 trace vectors that would (`jam-vectors/tests/traces.rs`) are `#[ignore]`d,
+   because their pin is an open decision. The proofs `import_block_spec_*` and `psi_a_spec` and the
+   per-stage `_spec` theorems still rule every one of these mutants out. Pinning the traces would
+   give the pipeline test coverage independent of the proofs; that decision is Adam's.
+3. **Gaps the tests had, now closed (T).** Recurring patterns:
+   - **Service ids at 2^32.** Every host call that reads a service id (`transfer`, `eject`, `query`,
+     `solicit`, `forget`, `provide`, `new`, `supervisor`, `upgrade`, `write`, `assign`, and
+     `named_account`) was tested above 2^32 only with `1 << 40`. Its low 32 bits name no service, so
+     a mutant that dropped the bound or moved it by one went unnoticed. The new tests use
+     `2^32 + d`, whose low bits name an existing service, and the id 2^32 − 1 itself.
+   - **Boundaries met exactly**: `charge`, `add_gas`, `mul_gas`, `range_ok` at 2^32, `write_value`'s
+     clamps, `fixed_at`, the deposit footprints, CASH and `new`'s payment at equality, the memo-gas
+     bound, and the transfer/new/assign mode 3.
+   - **Constants and tables**: the host-call result codes, `fetch_gas`'s 16 cases,
+     `REQUEST_LEN_BOUND`, and heap bounds (Z_I).
+   - **Hashes**: Keccak/SHA3 had no message of 136 octets or more, so its full-block path was
+     untested. The new vectors come from Python's `hashlib`. SHA-512 now has a message whose padding
+     ends just before the length field, and the `Keccak256` trait instance has its own test.
+   - **Crypto rejections**: a G1 point outside the subgroup; non-canonical coordinates for G1 and
+     for G2's x.c0; the tower's equalities on elements that differ in one component; and an `Fq`
+     inverse whose Euclid run needs 413 steps, which a fuel of ⌊log2 p⌋ + 6 would not cover.
+   - **PVM**: a table of every branch condition, unsigned and signed.
+   - **Rounding**: the dispute verdict's ⌊2k/3⌋ + 1 and assurances' ⌊2v/3⌋ for k, v not divisible
+     by 3. The vectors use 6 and 1023, where the rounding term vanishes.
+4. **The workflow measured nothing before #218.** See "How the run was made".
 
 <!-- COUNTS -->
 ## Counts
