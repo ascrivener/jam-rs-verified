@@ -1,5 +1,6 @@
 import JamCrypto.ThinVrf
 import JamCrypto.RingRoot
+import JamCrypto.RingVerify081
 
 /-! # The crypto oracle
 
@@ -14,6 +15,8 @@ strings as `-`) and checks the Rust's result against jam-lean's reference functi
   not parse or the root is empty.
 * `ring_decode <key> <xy>`: `Ring.Curve.decode key`, coordinates as 32 little-endian octets each.
 * `ring_interp <evals> <coeffs>`: `Ring.interpolate`, elements as 32 little-endian octets each.
+* `ring_verify <srs> <ring_size> <root> <ctx> <msg> <proof> <0|1>`: `Ring.verify081 s ring_size root
+  ctx msg proof .vectors` for `s` = `Ring.Srs.parse srs` (`0` if the SRS does not parse).
 
 Lines with other tags are skipped (and counted). Exit code 1 if any case disagrees or does not
 parse. -/
@@ -70,6 +73,14 @@ def check (ws : List String) : Option (Option Bool) :=
     let ev := ((List.range (eb.length / 32)).map fun i => Field.ofLE ((eb.drop (32 * i)).take 32)).toArray
     let out := (Ring.interpolate ev).toList.map (Field.toLE 32 ·)
     pure (some out.flatten == parseHex c)
+  | ["ring_verify", s, n, r, c, m, p, b] => some do
+    let sb ← parseHex s
+    let rs ← n.toNat?
+    match Ring.Srs.parse ⟨sb.toArray⟩ with
+    | .error _ => pure (b == "0")
+    | .ok srs =>
+      let v := Ring.verify081 srs rs (← parseHex r) (← parseHex c) (← parseHex m) (← parseHex p) .vectors
+      pure ((if v then "1" else "0") == b)
   | _ => none
 
 end Oracle
