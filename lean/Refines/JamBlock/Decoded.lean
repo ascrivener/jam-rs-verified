@@ -136,14 +136,14 @@ theorem import_block_spec_decoded {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.S
     (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
     (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
-    (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+    (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp)))
       chain (stateOf s) (blockOf b))
-    (hAC : Discharge.AcctCap (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+    (hAC : Discharge.AcctCap (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp)))
       chain (stateOf s) (blockOf b)) :
     import.import_block jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp S h k inv ancestors s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
-        (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+        (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ := by
   have hf := decode_block_hfit _ bs e c he hc hcap b hd
@@ -264,7 +264,7 @@ theorem witness_decoded (h64 : 2 ^ 32 < Usize.max) :
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny ⟨alloc.vec.Vec.new _, alloc.vec.Vec.new _⟩
         ⟨⟩ ⟨⟩ () anc0 s0 b1 ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
-        (JAM.importBlockWith JAM.Params.tiny (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf JAM.Params.tiny))
+        (JAM.importBlockWith JAM.Params.tiny (JAM.cryptoFor ⟨#[], #[], []⟩ (JAM.ringDomainOf JAM.Params.tiny))
           chain0 (stateOf s0) (blockOf b1)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by

@@ -16,8 +16,10 @@ blocker. Its should-fix findings S1–S5 and the doc nits (N1, N2, N4, N5, N8, N
 follow-up docs PR, with the announcement text drafted in `docs/announcement-draft.md` for Adam to post.
 The SRS file is checked in CI against ark-vrf's published copy (tag v0.1.0, `scripts/check-srs.sh`);
 what stays trusted is that ark-vrf's file is the Zcash ceremony's output (no ceremony-side hash of the
-extract exists). Still open, none blocking: N3 (`SrsRepr` has no uniqueness lemma), N6 (the jam-lean pin's `Params.fuzz`
-predates jam-fuzzing PR 225; a pin-bump PR), N7 (no Rust `Params` value shown to bridge to
+extract exists). jam-lean pin `8a129dc` (jam-lean #388): S2/S3 closed at the source, since
+`JAM.ringDomainOf` and `JAM.importChainWith` are jam-lean's and the local copies are gone
+(`Spec.BlockImportClosed` keeps only `ringDomainOf_eq`); N6 closed (`Params.fuzz` has PR 225's gas
+values). Still open, none blocking: N3 (`SrsRepr` has no uniqueness lemma), N7 (no Rust `Params` value shown to bridge to
 `Params.full`; an `rpFull` with `paramsOf rpFull = Params.full` by `rfl` would close it).
 
 **Longer-term goal (Adam, 2026-11-29): a block-import binary that is itself proved equal to
@@ -242,7 +244,7 @@ merged: PR #199 (`claude/block-import-fn`) is a draft, "DO NOT MERGE: awaiting A
   (`crates/jam-block/src/import.rs`). It takes a decoded block, computes the state root and H_X
   (Blake2b) and the ring domain itself, and runs block import with the proved crypto (Blake2b,
   Keccak, Ed25519 with SHA-512, the Bandersnatch VRF and Ring VRF). Its result lifts to
-  `JAM.importBlockWith P (JAM.cryptoFor srs (ringDomainOf P)) chain (stateOf s) (blockOf b)`, and
+  `JAM.importBlockWith P (JAM.cryptoFor srs (JAM.ringDomainOf P)) chain (stateOf s) (blockOf b)`, and
   an accepted post-state satisfies `StateInvR`.
 - **Parametric layer** (`Discharge.lean`, `Closed.lean`): `import_block_with_spec` (crypto as a
   parameter) and the closed `import_block_spec_pvm/_interp`. Both have `_inv` variants that also

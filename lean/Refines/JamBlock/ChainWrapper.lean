@@ -12,7 +12,7 @@ What carries from one block to the next: `StateInvR` and jam-lean's `StateInv` (
 the block alone (`WBlockOK`): `hsort`, `hu`, `hgfit`, `hxparts`; `hfit` over every header. Per block at
 jam-lean's intermediate state σ (`WStepOK`): `hBA`, `hAC` and `hser` (`SerialFits` of the Rust state
 bridging to σ). The disputes sets' room is derived from `StateInv` (`Discharge.stateCap_of_inv`). Ancestors are never truncated
-(`Spec.BlockImport.importChainWith`). -/
+(`JAM.importChainWith`). -/
 
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Spec.BlockImportClosed Refines.JamBlock.Chain
 
@@ -52,7 +52,7 @@ def WChainOK (P : JAM.Params) (c : JAM.Crypto) (chain : JAM.Chain) (σ : JAM.Sta
   ChainOKG P c id (WStepOK P c) chain σ blocks
 
 /-- **Block import along a chain through the wrapper** (Ψ_M a parameter): the Rust `import_block` run
-    over `blocks` returns jam-lean's `importChainWith P (cryptoFor srs (ringDomainOf P))` through
+    over `blocks` returns jam-lean's `importChainWith P (cryptoFor srs (JAM.ringDomainOf P))` through
     `Lifts`. Hypotheses: `hSrs`, the Ψ_M refinements (`hinv`, `hok`), `h64`, `ParamsOK`, `0 < E`;
     `hanc`, `StateInvR` and `StateInv` of the starting state; `hlen`, `hfit` over every header,
     `WBlockOK` at every block and `WChainOK` (at every block, at jam-lean's intermediate state). -/
@@ -71,12 +71,12 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
     (hlen : anc.length + blocks.length ≤ Usize.max)
     (hfit : ∀ g ∈ anc ++ blocks.map (·.header), (header g).encode.length ≤ Usize.max)
     (hblk : ∀ b ∈ blocks, WBlockOK b)
-    (hC : WChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain
+    (hC : WChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) chain
       (stateOf s) blocks) :
     importChain invI memI rp S h k inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
+        (JAM.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   runChain_spec _ id (Work.paramsOf rp) _ WBlockOK (WStepOK _ _)
     (fun inv chain anc s b hanc hfit hs hI hQ hPre => by
@@ -88,7 +88,7 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
 
 /-- **Block import along a chain, the headline**: `import_chain_spec_pvm` with Ψ_M the proved PVM
     interpreter on the page memory. The Rust wrapper `import_block`, called block by block, returns
-    jam-lean's `importChainWith P (cryptoFor srs (ringDomainOf P))` through `Lifts`. -/
+    jam-lean's `importChainWith P (cryptoFor srs (JAM.ringDomainOf P))` through `Lifts`. -/
 theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params) (h64 : 2 ^ 32 < Usize.max)
@@ -100,13 +100,13 @@ theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
     (hlen : anc.length + blocks.length ≤ Usize.max)
     (hfit : ∀ g ∈ anc ++ blocks.map (·.header), (header g).encode.length ≤ Usize.max)
     (hblk : ∀ b ∈ blocks, WBlockOK b)
-    (hC : WChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain
+    (hC : WChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) chain
       (stateOf s) blocks) :
     importChain jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp S h k inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
+        (JAM.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (JAM.ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_spec_pvm _ _ hSrs h k rp Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
     Refines.JamPvm.memory_memOK h64 hP hE blocks inv chain anc s hanc hs hI hlen hfit hblk hC
@@ -125,7 +125,7 @@ theorem witness_wchainOK (c : JAM.Crypto) :
   | [], hb =>
     simp only [List.nil_append, List.cons.injEq] at hb
     obtain ⟨rfl, -⟩ := hb
-    simp only [List.map_nil, Spec.BlockImport.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
+    simp only [List.map_nil, JAM.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
     obtain ⟨rfl, -⟩ := hr
     refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_⟩
     intro s' hs' he
@@ -143,14 +143,14 @@ theorem import_chain_wrapper_witness (h64 : 2 ^ 32 < Usize.max) :
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny ⟨alloc.vec.Vec.new _, alloc.vec.Vec.new _⟩
         ⟨⟩ ⟨⟩ () anc0.val s0 [b0] ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith JAM.Params.tiny
-          (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf JAM.Params.tiny)) chain0 (stateOf s0) [blockOf b0]) ∧
+        (JAM.importChainWith JAM.Params.tiny
+          (JAM.cryptoFor ⟨#[], #[], []⟩ (JAM.ringDomainOf JAM.Params.tiny)) chain0 (stateOf s0) [blockOf b0]) ∧
         ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
     rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
   have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by
     rw [paramsOf_rpTiny]; exact witness_hI
-  have hC : WChainOK (Work.paramsOf rpTiny) (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf (Work.paramsOf rpTiny)))
+  have hC : WChainOK (Work.paramsOf rpTiny) (JAM.cryptoFor ⟨#[], #[], []⟩ (JAM.ringDomainOf (Work.paramsOf rpTiny)))
       chain0 (stateOf s0) [b0] := by
     rw [paramsOf_rpTiny]; exact witness_wchainOK _
   have := import_chain_spec_interp Refines.JamRing.srsRepr_empty ⟨⟩ ⟨⟩ rpTiny h64 hP

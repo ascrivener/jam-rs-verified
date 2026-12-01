@@ -9,7 +9,7 @@ Standalone: not part of `lean/`'s build or AxiomCheck. Every theorem here is wri
 jam-lean is fetched at the commit `lean/` pins; nothing else is required. -/
 
 require «jam-lean» from git
-  "https://github.com/ascrivener/jam-lean" @ "de9fc64afcac6c9ab4605949f3118048f2285a73"
+  "https://github.com/ascrivener/jam-lean" @ "8a129dc72a5be43074792c3d1c9a8cc1c704237b"
 
 package «recompiler-core» where
   leanOptions := #[⟨`autoImplicit, false⟩]

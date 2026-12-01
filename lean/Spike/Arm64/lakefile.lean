@@ -14,7 +14,7 @@ require lnsym from git
 
 -- jam-lean at the commit `lean/` pins.
 require «jam-lean» from git
-  "https://github.com/ascrivener/jam-lean" @ "de9fc64afcac6c9ab4605949f3118048f2285a73"
+  "https://github.com/ascrivener/jam-lean" @ "8a129dc72a5be43074792c3d1c9a8cc1c704237b"
 
 package «spike-arm64» where
   leanOptions := #[⟨`autoImplicit, false⟩]

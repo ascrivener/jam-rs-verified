@@ -18,8 +18,8 @@ child) keeps `StateInv`. The chain theorems (core child, README's chain row; hea
 `Refines.JamBlock.ChainWrapper.import_chain_spec_interp`, over the wrapper) fold these over a list of
 blocks. **The chain loop is a Lean model of a caller, not Rust**: `Chain.runChain` is written by hand in
 Lean and the crate has no chain function. The chain theorems say that a caller which threads the state,
-appends each imported header and stops at the first error, as `runChain` does, gets this repository's fold of jam-lean's `importBlockWith`
-(`Spec.BlockImport.importChainWith`);
+appends each imported header and stops at the first error, as `runChain` does, gets jam-lean's fold of its `importBlockWith`
+(`JAM.importChainWith`, `JAM/BlockImport.lean`);
 the caller itself is unverified.
 
 **The returned trace.** `importTrace` is injective only on traces whose reports are `ReportSorted`.
@@ -39,8 +39,8 @@ the headline's 14 hypotheses (audit M5).
 The wrapper theorems also prove that on success σ′ keeps `StateInvR` (their second conjunct).
 
 The crypto is fixed to `JAM.cryptoFor srs (ringDomainOf P)`: jam-lean's GP v0.8.1 primitives (with its
-`.vectors` reading of the ring-VRF draft and ZIP-215), with the ring domain `ringDomainOf P = domainSize
-(3·C)`, defined in this repository (3C is V for the full, tiny and fuzz chains): 512 for tiny and fuzz,
+`.vectors` reading of the ring-VRF draft and ZIP-215), with the ring domain `JAM.ringDomainOf P = domainSize
+(3·C)`, jam-lean's (`JAM/Model.lean`, reading v0.8.1-A5; 3C is V for the full, tiny and fuzz chains): 512 for tiny and fuzz,
 2048 for full, where it is jam-lean's closed model `JAM.crypto srs` (`cryptoFor_full`). The `import_block` wrapper computes the domain itself
 (`jam_ring::root::domain_size(3C)`); `Refines.JamBlock.Closed.ring_domain_spec` proves the result is
 `ringDomainOf P` for **every** parameter set with `ParamsOK` (through `ringFits`, 3C + 257 ≤ 2^16, inside
@@ -57,8 +57,9 @@ These theorems have no hypotheses, except the ring VRF, which needs `SrsRepr` an
 
 **Common trusted base** (README "Trusted base"): rustc/LLVM, Charon, Aeneas and its standard-library
 models, Lean's kernel, and jam-lean as a faithful model of the Gray Paper v0.8.1, including its readings
-of the cryptography; plus this repository's definitions in the statements, `ringDomainOf` and (chain
-only) `importChainWith`. Every theorem passes
+of the cryptography and of the ring size (`JAM.ringDomainOf`); the statements use only jam-lean's
+definitions (`JAM.ringDomainOf` and, for the chain, `JAM.importChainWith` are jam-lean's since pin
+`8a129dc`). Every theorem passes
 `#print axioms` with only `propext`, `Classical.choice` and `Quot.sound`.
 
 The announcement leads with the interpreter headline, which trusts neither LNSym nor the native

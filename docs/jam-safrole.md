@@ -91,7 +91,7 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
   (jam-ring) over a parsed SRS and a ring domain `dom`; its ring size is `keyset_size(dom)`.
 - `vrf_refines` and `ring_refines` close `BsVrfRefines` / `BsRingRefines` at jam-lean's
   `JAM.cryptoFor s dom`, through `Spec.Instances` (field lemmas by `rfl`). The ring instance needs
-  `DomOK dom` (`257 ≤ dom ≤ 2^16`). The chain's domain is `ringDomainOf p = domainSize (3 · C)`;
+  `DomOK dom` (`257 ≤ dom ≤ 2^16`). The chain's domain is jam-lean's `JAM.ringDomainOf p = domainSize (3 · C)`;
   `Spec.Instances.domainSize_bounds` gives `DomOK` for it when `3 · C + 257 ≤ 2^16`
   (tiny, fuzz and full: `domainSize_bounds_tiny`, `_fuzz`, `_full`).
 - `safrole_real`, `seal_valid_real`, their `_model` and `_proved` versions, and the `_crypto`
