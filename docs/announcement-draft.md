@@ -20,8 +20,9 @@ below 2^36 (a property of the state that, once exceeded, stays exceeded), room i
 and account dictionaries, and sizes that fit a 64-bit word. Every theorem uses only Lean's three
 standard axioms. We trust rustc and LLVM, Charon, Aeneas and its models of `Vec` and slices (which do
 not model running out of memory or stack), and the Lean kernel; that jam-lean models the paper
-faithfully, including its readings of the ring-VRF draft and Ed25519; and that the SRS file is the
-published one. We have not proved that a real genesis or loaded state satisfies the invariant (each
+faithfully, including its readings of the ring-VRF draft and Ed25519; and that the SRS file, which CI checks byte for
+byte against the Bandersnatch VRF library ark-vrf's published copy, is the Zcash powers-of-τ ceremony's
+output. We have not proved that a real genesis or loaded state satisfies the invariant (each
 block jam-lean accepts preserves it, given the per-block assumptions), nor anything about
 cryptographic security, and accepted blocks under the real cryptography are tested, not proved: the
 compiled Rust reproduces all 1000 blocks of the v0.8.1 trace vectors. A variant runs the PVM through a

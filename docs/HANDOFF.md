@@ -14,7 +14,9 @@ later result.
 **Pre-announcement audit done (2026-12-01).** `docs/audits/2026-12-01-pre-announcement.md` (#216): no
 blocker. Its should-fix findings S1–S5 and the doc nits (N1, N2, N4, N5, N8, N9) are applied in the
 follow-up docs PR, with the announcement text drafted in `docs/announcement-draft.md` for Adam to post.
-Still open, none blocking: N3 (`SrsRepr` has no uniqueness lemma), N6 (the jam-lean pin's `Params.fuzz`
+The SRS file is checked in CI against ark-vrf's published copy (tag v0.1.0, `scripts/check-srs.sh`);
+what stays trusted is that ark-vrf's file is the Zcash ceremony's output (no ceremony-side hash of the
+extract exists). Still open, none blocking: N3 (`SrsRepr` has no uniqueness lemma), N6 (the jam-lean pin's `Params.fuzz`
 predates jam-fuzzing PR 225; a pin-bump PR), N7 (no Rust `Params` value shown to bridge to
 `Params.full`; an `rpFull` with `paramsOf rpFull = Params.full` by `rfl` would close it).
 
