@@ -2,7 +2,7 @@ import Spec.Disputes
 import Spec.StateInv.Disputes
 import Spec.StateInv.Rho
 
-/-! # StateInv S1 and S2 through the disputes stage (S5 `stats` pending)
+/-! # StateInv S1 and S2 through the disputes stage
 
 A successful `JAM.disputesTransition` returns ψ′ = `disputesPosterior ψ v x` and
 ρ† = `clearNonPositive ρ v` for some verdict list **v** with |**v**| = |E_V| ≤ 16, and at most 16

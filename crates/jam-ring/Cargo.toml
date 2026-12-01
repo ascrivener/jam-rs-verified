@@ -8,3 +8,5 @@ publish = false
 [dependencies]
 jam-crypto-field = { path = "../jam-crypto-field" }
 jam-bls12381 = { path = "../jam-bls12381" }
+jam-bandersnatch = { path = "../jam-bandersnatch" }
+jam-hash = { path = "../jam-hash" }

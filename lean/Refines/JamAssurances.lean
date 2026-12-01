@@ -1,5 +1,6 @@
 import Refines.JamAssurances.Basic
 import Refines.JamAssurances.Main
+import Refines.JamAssurances.Inv
 
 /-! # `crates/jam-assurances` refines jam-lean's assurances transition (GP v0.8.1 §11.2)
 

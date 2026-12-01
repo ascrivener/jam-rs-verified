@@ -1518,4 +1518,1019 @@ def srs.parse (bs : Slice Std.U8) : Result (Option srs.Srs) := do
             ok (some { g1 := pts, g2 })
         else ok none
 
+/-- [jam_ring::verify::push_all]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 31:4-34:5 -/
+@[rust_loop]
+def verify.push_all_loop
+  (v : alloc.vec.Vec Std.U8) (s : Slice Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let i2 ← Slice.index_usize s i
+    let v1 ← alloc.vec.Vec.push v i2
+    let i3 ← i + 1#usize
+    verify.push_all_loop v1 s i3
+  else ok v
+partial_fixpoint
+
+/-- [jam_ring::verify::push_all]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 29:0-35:1 -/
+@[reducible]
+def verify.push_all
+  (v : alloc.vec.Vec Std.U8) (s : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  verify.push_all_loop v s 0#usize
+
+/-- [jam_ring::verify::separate]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 38:0-48:1
+    Visibility: public -/
+def verify.separate (t : verify.Transcript) : Result verify.Transcript := do
+  if t.open
+  then
+    let i ← t.len >>> 24#i32
+    let i1 ← i % 256#usize
+    let i2 ← lift (UScalar.cast .U8 i1)
+    let v ← alloc.vec.Vec.push t.buf i2
+    let i3 ← t.len >>> 16#i32
+    let i4 ← i3 % 256#usize
+    let i5 ← lift (UScalar.cast .U8 i4)
+    let v1 ← alloc.vec.Vec.push v i5
+    let i6 ← t.len >>> 8#i32
+    let i7 ← i6 % 256#usize
+    let i8 ← lift (UScalar.cast .U8 i7)
+    let v2 ← alloc.vec.Vec.push v1 i8
+    let i9 ← t.len % 256#usize
+    let i10 ← lift (UScalar.cast .U8 i9)
+    let v3 ← alloc.vec.Vec.push v2 i10
+    ok { buf := v3, «open» := false, len := 0#usize }
+  else ok t
+
+/-- [jam_ring::verify::write]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 51:0-56:1
+    Visibility: public -/
+def verify.write
+  (t : verify.Transcript) (bs : Slice Std.U8) : Result verify.Transcript := do
+  let v ← verify.push_all t.buf bs
+  let l ← if t.open
+            then ok t.len
+            else ok 0#usize
+  let i := Slice.len bs
+  let i1 ← l + i
+  ok { buf := v, «open» := true, len := i1 }
+
+/-- [jam_ring::verify::label]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 59:0-63:1
+    Visibility: public -/
+def verify.label
+  (t : verify.Transcript) (l : Slice Std.U8) : Result verify.Transcript := do
+  let t1 ← verify.separate t
+  let t2 ← verify.write t1 l
+  verify.separate t2
+
+/-- [jam_ring::verify::new_transcript]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 66:0-70:1
+    Visibility: public -/
+def verify.new_transcript (l : Slice Std.U8) : Result verify.Transcript := do
+  verify.label
+    { buf := (alloc.vec.Vec.new Std.U8), «open» := false, len := 0#usize } l
+
+/-- [jam_ring::verify::CHALLENGE]
+    Source: 'crates/jam-ring/src/verify.rs', lines 73:0-73:75
+    Visibility: public -/
+@[global_simps, irreducible]
+def verify.CHALLENGE : Array Std.U8 9#usize :=
+  Array.make 9#usize [
+    99#u8, 104#u8, 97#u8, 108#u8, 108#u8, 101#u8, 110#u8, 103#u8, 101#u8
+    ]
+
+/-- [jam_ring::verify::challenge]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 76:0-82:1
+    Visibility: public -/
+def verify.challenge
+  {K : Type _} (jam_hashShake128Inst : jam_hash.Shake128 K)
+  (t : verify.Transcript) (l : Slice Std.U8) (n : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U8) × verify.Transcript)
+  := do
+  let t1 ← verify.label t l
+  let s ← lift (Array.to_slice verify.CHALLENGE)
+  let t2 ← verify.write t1 s
+  let s1 := alloc.vec.Vec.deref t2.buf
+  let out ← jam_hashShake128Inst.shake128 s1 n
+  let t3 ← verify.separate t2
+  ok (out, t3)
+
+/-- [jam_ring::verify::fr_challenge]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 85:0-88:1
+    Visibility: public -/
+def verify.fr_challenge
+  {K : Type _} (jam_hashShake128Inst : jam_hash.Shake128 K)
+  (t : verify.Transcript) (l : Slice Std.U8) :
+  Result (jam_crypto_field.fr.Fr × verify.Transcript)
+  := do
+  let (bs, t1) ← verify.challenge jam_hashShake128Inst t l 48#usize
+  let s := alloc.vec.Vec.deref bs
+  let f ← jam_bandersnatch.h2c.field_from_be48 s 0#usize
+  ok (f, t1)
+
+/-- [jam_ring::verify::fr_challenges]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 94:4-97:5
+    Visibility: public -/
+@[rust_loop]
+def verify.fr_challenges_loop
+  {K : Type _} (jam_hashShake128Inst : jam_hash.Shake128 K)
+  (t : verify.Transcript) (l : Slice Std.U8) (n : Std.Usize)
+  (out : alloc.vec.Vec jam_crypto_field.fr.Fr) (i : Std.Usize) :
+  Result ((alloc.vec.Vec jam_crypto_field.fr.Fr) × verify.Transcript)
+  := do
+  if i < n
+  then
+    let (f, t1) ← verify.fr_challenge jam_hashShake128Inst t l
+    let out1 ← alloc.vec.Vec.push out f
+    let i1 ← i + 1#usize
+    verify.fr_challenges_loop jam_hashShake128Inst t1 l n out1 i1
+  else ok (out, t)
+partial_fixpoint
+
+/-- [jam_ring::verify::fr_challenges]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 91:0-99:1
+    Visibility: public -/
+@[reducible]
+def verify.fr_challenges
+  {K : Type _} (jam_hashShake128Inst : jam_hash.Shake128 K)
+  (t : verify.Transcript) (l : Slice Std.U8) (n : Std.Usize) :
+  Result ((alloc.vec.Vec jam_crypto_field.fr.Fr) × verify.Transcript)
+  := do
+  verify.fr_challenges_loop jam_hashShake128Inst t l n (alloc.vec.Vec.new
+    jam_crypto_field.fr.Fr) 0#usize
+
+/-- [jam_ring::verify::g1_at]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 118:4-121:5 -/
+@[rust_loop]
+def verify.g1_at_loop
+  (bs : Slice Std.U8) (off : Std.Usize) (b : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if i < 48#usize
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize bs i1
+    let b1 ← alloc.vec.Vec.push b i2
+    let i3 ← i + 1#usize
+    verify.g1_at_loop bs off b1 i3
+  else ok b
+partial_fixpoint
+
+/-- [jam_ring::verify::g1_at]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 115:0-123:1 -/
+def verify.g1_at
+  (bs : Slice Std.U8) (off : Std.Usize) :
+  Result (Option jam_bls12381.g1.Aff)
+  := do
+  let b ← verify.g1_at_loop bs off (alloc.vec.Vec.new Std.U8) 0#usize
+  let s := alloc.vec.Vec.deref b
+  jam_bls12381.g1.decompress s
+
+/-- [jam_ring::verify::fr_at]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 126:0-128:1 -/
+def verify.fr_at
+  (bs : Slice Std.U8) (off : Std.Usize) :
+  Result (Option jam_crypto_field.fr.Fr)
+  := do
+  jam_crypto_field.fr.from_le_checked bs off
+
+/-- [jam_ring::verify::decode_ring_proof]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 142:4-148:5
+    Visibility: public -/
+@[rust_loop]
+def verify.decode_ring_proof_loop
+  (bs : Slice Std.U8) (evals : alloc.vec.Vec jam_crypto_field.fr.Fr)
+  (okv : Bool) (k : Std.Usize) :
+  Result ((alloc.vec.Vec jam_crypto_field.fr.Fr) × Bool)
+  := do
+  if k < 7#usize
+  then
+    if okv
+    then
+      let i ← 32#usize * k
+      let i1 ← 192#usize + i
+      let o ← verify.fr_at bs i1
+      let (evals1, okv1) ←
+        match o with
+        | none => ok (evals, false)
+        | some e =>
+          do
+          let evals2 ← alloc.vec.Vec.push evals e
+          ok (evals2, okv)
+      let k1 ← k + 1#usize
+      verify.decode_ring_proof_loop bs evals1 okv1 k1
+    else ok (evals, okv)
+  else ok (evals, okv)
+partial_fixpoint
+
+/-- [jam_ring::verify::decode_ring_proof]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 131:0-157:1
+    Visibility: public -/
+def verify.decode_ring_proof
+  (bs : Slice Std.U8) : Result (Option verify.RingProof) := do
+  let i := Slice.len bs
+  if i != 592#usize
+  then ok none
+  else
+    let o ← verify.g1_at bs 0#usize
+    match o with
+    | none => ok none
+    | some p =>
+      let o1 ← verify.g1_at bs 48#usize
+      match o1 with
+      | none => ok none
+      | some p1 =>
+        let o2 ← verify.g1_at bs 96#usize
+        match o2 with
+        | none => ok none
+        | some p2 =>
+          let o3 ← verify.g1_at bs 144#usize
+          match o3 with
+          | none => ok none
+          | some p3 =>
+            let (evals, okv) ←
+              verify.decode_ring_proof_loop bs (alloc.vec.Vec.new
+                jam_crypto_field.fr.Fr) true 0#usize
+            if okv
+            then
+              let o4 ← verify.g1_at bs 416#usize
+              match o4 with
+              | none => ok none
+              | some p4 =>
+                let o5 ← verify.fr_at bs 464#usize
+                match o5 with
+                | none => ok none
+                | some e =>
+                  let o6 ← verify.g1_at bs 496#usize
+                  match o6 with
+                  | none => ok none
+                  | some p5 =>
+                    let o7 ← verify.g1_at bs 544#usize
+                    match o7 with
+                    | none => ok none
+                    | some p6 =>
+                      ok (some
+                        {
+                          c_bits := p,
+                          c_ipa := p1,
+                          c_ax := p2,
+                          c_ay := p3,
+                          evals,
+                          c_quot := p4,
+                          lin := e,
+                          p_zeta := p5,
+                          p_zeta_omega := p6
+                        })
+            else ok none
+
+/-- [jam_ring::verify::combine]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 164:4-167:5 -/
+@[rust_loop]
+def verify.combine_loop
+  (pts : Slice jam_bls12381.g1.Aff) (ks : Slice jam_crypto_field.fr.Fr)
+  (n : Std.Usize) (acc : jam_bls12381.g1.Jac) (i : Std.Usize) :
+  Result jam_bls12381.g1.Jac
+  := do
+  if i < n
+  then
+    let a ← Slice.index_usize pts i
+    let j ← jam_bls12381.g1.aff_to_jac a
+    let f ← Slice.index_usize ks i
+    let a1 ← jam_crypto_field.fr.to_int f
+    let j1 ← jam_bls12381.g1.smul j a1
+    let acc1 ← jam_bls12381.g1.add_j acc j1
+    let i1 ← i + 1#usize
+    verify.combine_loop pts ks n acc1 i1
+  else ok acc
+partial_fixpoint
+
+/-- [jam_ring::verify::combine]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 160:0-169:1 -/
+def verify.combine
+  (pts : Slice jam_bls12381.g1.Aff) (ks : Slice jam_crypto_field.fr.Fr) :
+  Result jam_bls12381.g1.Jac
+  := do
+  let i := Slice.len pts
+  let i1 := Slice.len ks
+  let n ← if i < i1
+            then ok (Slice.len pts)
+            else ok (Slice.len ks)
+  let acc ← jam_bls12381.g1.jac_zero
+  verify.combine_loop pts ks n acc 0#usize
+
+/-- [jam_ring::verify::L_VK]
+    Source: 'crates/jam-ring/src/verify.rs', lines 172:0-172:33 -/
+@[global_simps, irreducible]
+def verify.L_VK : Array Std.U8 2#usize := Array.make 2#usize [ 118#u8, 107#u8 ]
+
+/-- [jam_ring::verify::L_INSTANCE]
+    Source: 'crates/jam-ring/src/verify.rs', lines 173:0-173:67 -/
+@[global_simps, irreducible]
+def verify.L_INSTANCE : Array Std.U8 8#usize :=
+  Array.make 8#usize [
+    105#u8, 110#u8, 115#u8, 116#u8, 97#u8, 110#u8, 99#u8, 101#u8
+    ]
+
+/-- [jam_ring::verify::L_COMMITTED]
+    Source: 'crates/jam-ring/src/verify.rs', lines 174:0-174:98 -/
+@[global_simps, irreducible]
+def verify.L_COMMITTED : Array Std.U8 14#usize :=
+  Array.make 14#usize [
+    99#u8, 111#u8, 109#u8, 109#u8, 105#u8, 116#u8, 116#u8, 101#u8, 100#u8,
+    95#u8, 99#u8, 111#u8, 108#u8, 115#u8
+    ]
+
+/-- [jam_ring::verify::L_AGG]
+    Source: 'crates/jam-ring/src/verify.rs', lines 175:0-175:135 -/
+@[global_simps, irreducible]
+def verify.L_AGG : Array Std.U8 23#usize :=
+  Array.make 23#usize [
+    99#u8, 111#u8, 110#u8, 115#u8, 116#u8, 114#u8, 97#u8, 105#u8, 110#u8,
+    116#u8, 115#u8, 95#u8, 97#u8, 103#u8, 103#u8, 114#u8, 101#u8, 103#u8,
+    97#u8, 116#u8, 105#u8, 111#u8, 110#u8
+    ]
+
+/-- [jam_ring::verify::L_QUOT]
+    Source: 'crates/jam-ring/src/verify.rs', lines 176:0-176:65 -/
+@[global_simps, irreducible]
+def verify.L_QUOT : Array Std.U8 8#usize :=
+  Array.make 8#usize [
+    113#u8, 117#u8, 111#u8, 116#u8, 105#u8, 101#u8, 110#u8, 116#u8
+    ]
+
+/-- [jam_ring::verify::L_EVAL_POINT]
+    Source: 'crates/jam-ring/src/verify.rs', lines 177:0-177:109 -/
+@[global_simps, irreducible]
+def verify.L_EVAL_POINT : Array Std.U8 16#usize :=
+  Array.make 16#usize [
+    101#u8, 118#u8, 97#u8, 108#u8, 117#u8, 97#u8, 116#u8, 105#u8, 111#u8,
+    110#u8, 95#u8, 112#u8, 111#u8, 105#u8, 110#u8, 116#u8
+    ]
+
+/-- [jam_ring::verify::L_REG_EVALS]
+    Source: 'crates/jam-ring/src/verify.rs', lines 178:0-178:128 -/
+@[global_simps, irreducible]
+def verify.L_REG_EVALS : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    114#u8, 101#u8, 103#u8, 105#u8, 115#u8, 116#u8, 101#u8, 114#u8, 95#u8,
+    101#u8, 118#u8, 97#u8, 108#u8, 117#u8, 97#u8, 116#u8, 105#u8, 111#u8,
+    110#u8, 115#u8
+    ]
+
+/-- [jam_ring::verify::L_SHIFTED]
+    Source: 'crates/jam-ring/src/verify.rs', lines 179:0-179:183 -/
+@[global_simps, irreducible]
+def verify.L_SHIFTED : Array Std.U8 32#usize :=
+  Array.make 32#usize [
+    115#u8, 104#u8, 105#u8, 102#u8, 116#u8, 101#u8, 100#u8, 95#u8, 108#u8,
+    105#u8, 110#u8, 101#u8, 97#u8, 114#u8, 105#u8, 122#u8, 97#u8, 116#u8,
+    105#u8, 111#u8, 110#u8, 95#u8, 101#u8, 118#u8, 97#u8, 108#u8, 117#u8,
+    97#u8, 116#u8, 105#u8, 111#u8, 110#u8
+    ]
+
+/-- [jam_ring::verify::L_KZG_AGG]
+    Source: 'crates/jam-ring/src/verify.rs', lines 180:0-180:101 -/
+@[global_simps, irreducible]
+def verify.L_KZG_AGG : Array Std.U8 15#usize :=
+  Array.make 15#usize [
+    107#u8, 122#u8, 103#u8, 95#u8, 97#u8, 103#u8, 103#u8, 114#u8, 101#u8,
+    103#u8, 97#u8, 116#u8, 105#u8, 111#u8, 110#u8
+    ]
+
+/-- [jam_ring::verify::L_KZG_ZETA]
+    Source: 'crates/jam-ring/src/verify.rs', lines 181:0-181:97 -/
+@[global_simps, irreducible]
+def verify.L_KZG_ZETA : Array Std.U8 14#usize :=
+  Array.make 14#usize [
+    107#u8, 122#u8, 103#u8, 95#u8, 112#u8, 114#u8, 111#u8, 111#u8, 102#u8,
+    95#u8, 122#u8, 101#u8, 116#u8, 97#u8
+    ]
+
+/-- [jam_ring::verify::L_KZG_ZETA_OMEGA]
+    Source: 'crates/jam-ring/src/verify.rs', lines 182:0-182:131 -/
+@[global_simps, irreducible]
+def verify.L_KZG_ZETA_OMEGA : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    107#u8, 122#u8, 103#u8, 95#u8, 112#u8, 114#u8, 111#u8, 111#u8, 102#u8,
+    95#u8, 122#u8, 101#u8, 116#u8, 97#u8, 95#u8, 111#u8, 109#u8, 101#u8,
+    103#u8, 97#u8
+    ]
+
+/-- [jam_ring::verify::L_RNG]
+    Source: 'crates/jam-ring/src/verify.rs', lines 183:0-183:92 -/
+@[global_simps, irreducible]
+def verify.L_RNG : Array Std.U8 14#usize :=
+  Array.make 14#usize [
+    116#u8, 114#u8, 97#u8, 110#u8, 115#u8, 99#u8, 114#u8, 105#u8, 112#u8,
+    116#u8, 95#u8, 114#u8, 110#u8, 103#u8
+    ]
+
+/-- [jam_ring::verify::SUITE_LABEL]
+    Source: 'crates/jam-ring/src/verify.rs', lines 185:0-185:152
+    Visibility: public -/
+@[global_simps, irreducible]
+def verify.SUITE_LABEL : Array Std.U8 27#usize :=
+  Array.make 27#usize [
+    66#u8, 97#u8, 110#u8, 100#u8, 101#u8, 114#u8, 115#u8, 110#u8, 97#u8,
+    116#u8, 99#u8, 104#u8, 45#u8, 83#u8, 72#u8, 65#u8, 53#u8, 49#u8, 50#u8,
+    45#u8, 69#u8, 76#u8, 76#u8, 50#u8, 45#u8, 118#u8, 49#u8
+    ]
+
+/-- [jam_ring::verify::sub]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 191:4-194:5 -/
+@[rust_loop]
+def verify.sub_loop
+  (bs : Slice Std.U8) (off : Std.Usize) (n : Std.Usize)
+  (v : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if i < n
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize bs i1
+    let v1 ← alloc.vec.Vec.push v i2
+    let i3 ← i + 1#usize
+    verify.sub_loop bs off n v1 i3
+  else ok v
+partial_fixpoint
+
+/-- [jam_ring::verify::sub]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 188:0-196:1 -/
+@[reducible]
+def verify.sub
+  (bs : Slice Std.U8) (off : Std.Usize) (n : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  verify.sub_loop bs off n (alloc.vec.Vec.new Std.U8) 0#usize
+
+/-- [jam_ring::verify::arr32]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 202:4-205:5 -/
+@[rust_loop]
+def verify.arr32_loop
+  (bs : Slice Std.U8) (off : Std.Usize) (a : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  if i < 32#usize
+  then
+    let i1 ← off + i
+    let i2 ← Slice.index_usize bs i1
+    let a1 ← Array.update a i i2
+    let i3 ← i + 1#usize
+    verify.arr32_loop bs off a1 i3
+  else ok a
+partial_fixpoint
+
+/-- [jam_ring::verify::arr32]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 199:0-207:1 -/
+def verify.arr32
+  (bs : Slice Std.U8) (off : Std.Usize) : Result (Array Std.U8 32#usize) := do
+  let a := Array.repeat 32#usize 0#u8
+  verify.arr32_loop bs off a 0#usize
+
+/-- [jam_ring::verify::push_frs]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 212:4-215:5 -/
+@[rust_loop]
+def verify.push_frs_loop
+  (v : alloc.vec.Vec Std.U8) (xs : Slice jam_crypto_field.fr.Fr)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len xs
+  if i < i1
+  then
+    let f ← Slice.index_usize xs i
+    let a ← jam_crypto_field.fr.to_le f
+    let s ← lift (Array.to_slice a)
+    let v1 ← verify.push_all v s
+    let i2 ← i + 1#usize
+    verify.push_frs_loop v1 xs i2
+  else ok v
+partial_fixpoint
+
+/-- [jam_ring::verify::push_frs]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 210:0-216:1 -/
+@[reducible]
+def verify.push_frs
+  (v : alloc.vec.Vec Std.U8) (xs : Slice jam_crypto_field.fr.Fr) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  verify.push_frs_loop v xs 0#usize
+
+/-- [jam_ring::verify::dot]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 223:4-226:5 -/
+@[rust_loop]
+def verify.dot_loop
+  (a : Slice jam_crypto_field.fr.Fr) (b : Slice jam_crypto_field.fr.Fr)
+  (n : Std.Usize) (acc : jam_crypto_field.fr.Fr) (i : Std.Usize) :
+  Result jam_crypto_field.fr.Fr
+  := do
+  if i < n
+  then
+    let f ← Slice.index_usize a i
+    let f1 ← Slice.index_usize b i
+    let f2 ← jam_crypto_field.fr.mul f f1
+    let acc1 ← jam_crypto_field.fr.add acc f2
+    let i1 ← i + 1#usize
+    verify.dot_loop a b n acc1 i1
+  else ok acc
+partial_fixpoint
+
+/-- [jam_ring::verify::dot]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 219:0-228:1 -/
+def verify.dot
+  (a : Slice jam_crypto_field.fr.Fr) (b : Slice jam_crypto_field.fr.Fr) :
+  Result jam_crypto_field.fr.Fr
+  := do
+  let i := Slice.len a
+  let i1 := Slice.len b
+  let n ← if i < i1
+            then ok (Slice.len a)
+            else ok (Slice.len b)
+  let acc ← jam_crypto_field.fr.zero
+  verify.dot_loop a b n acc 0#usize
+
+/-- [jam_ring::verify::ring_challenges]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 233:0-281:1
+    Visibility: public -/
+def verify.ring_challenges
+  {K : Type _} (jam_hashShake128Inst : jam_hash.Shake128 K) (sr : srs.Srs)
+  (label_ : Slice Std.U8) (cx : jam_bls12381.g1.Aff) (cy : jam_bls12381.g1.Aff)
+  (csel : jam_bls12381.g1.Aff) (result : curve.Aff) (p : verify.RingProof) :
+  Result ((alloc.vec.Vec jam_crypto_field.fr.Fr) × jam_crypto_field.fr.Fr ×
+    (alloc.vec.Vec jam_crypto_field.fr.Fr) × (Array Std.U64 4#usize))
+  := do
+  let a ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      jam_bls12381.g1.Aff) sr.g1 0#usize
+  let a1 ← jam_bls12381.g1.encode_uncompressed a
+  let s ← lift (Array.to_slice a1)
+  let vk ← verify.push_all (alloc.vec.Vec.new Std.U8) s
+  let a2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+      192#usize)) sr.g2 0#usize
+  let s1 ← lift (Array.to_slice a2)
+  let vk1 ← verify.push_all vk s1
+  let a3 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+      192#usize)) sr.g2 1#usize
+  let s2 ← lift (Array.to_slice a3)
+  let vk2 ← verify.push_all vk1 s2
+  let a4 ← jam_bls12381.g1.encode_uncompressed cx
+  let s3 ← lift (Array.to_slice a4)
+  let vk3 ← verify.push_all vk2 s3
+  let a5 ← jam_bls12381.g1.encode_uncompressed cy
+  let s4 ← lift (Array.to_slice a5)
+  let vk4 ← verify.push_all vk3 s4
+  let a6 ← jam_bls12381.g1.encode_uncompressed csel
+  let s5 ← lift (Array.to_slice a6)
+  let vk5 ← verify.push_all vk4 s5
+  let t ← verify.new_transcript label_
+  let s6 ← lift (Array.to_slice verify.L_VK)
+  let t1 ← verify.label t s6
+  let s7 := alloc.vec.Vec.deref vk5
+  let t2 ← verify.label t1 s7
+  let s8 ← lift (Array.to_slice verify.L_INSTANCE)
+  let t3 ← verify.label t2 s8
+  let a7 ← jam_crypto_field.fr.to_le result.x
+  let s9 ← lift (Array.to_slice a7)
+  let inst ← verify.push_all (alloc.vec.Vec.new Std.U8) s9
+  let a8 ← jam_crypto_field.fr.to_le result.y
+  let s10 ← lift (Array.to_slice a8)
+  let inst1 ← verify.push_all inst s10
+  let s11 := alloc.vec.Vec.deref inst1
+  let t4 ← verify.label t3 s11
+  let s12 ← lift (Array.to_slice verify.L_COMMITTED)
+  let t5 ← verify.label t4 s12
+  let a9 ← jam_bls12381.g1.encode_uncompressed p.c_bits
+  let s13 ← lift (Array.to_slice a9)
+  let cc ← verify.push_all (alloc.vec.Vec.new Std.U8) s13
+  let a10 ← jam_bls12381.g1.encode_uncompressed p.c_ipa
+  let s14 ← lift (Array.to_slice a10)
+  let cc1 ← verify.push_all cc s14
+  let a11 ← jam_bls12381.g1.encode_uncompressed p.c_ax
+  let s15 ← lift (Array.to_slice a11)
+  let cc2 ← verify.push_all cc1 s15
+  let a12 ← jam_bls12381.g1.encode_uncompressed p.c_ay
+  let s16 ← lift (Array.to_slice a12)
+  let cc3 ← verify.push_all cc2 s16
+  let s17 := alloc.vec.Vec.deref cc3
+  let t6 ← verify.label t5 s17
+  let s18 ← lift (Array.to_slice verify.L_AGG)
+  let (alphas, t7) ← verify.fr_challenges jam_hashShake128Inst t6 s18 7#usize
+  let s19 ← lift (Array.to_slice verify.L_QUOT)
+  let t8 ← verify.label t7 s19
+  let a13 ← jam_bls12381.g1.encode_uncompressed p.c_quot
+  let s20 ← lift (Array.to_slice a13)
+  let t9 ← verify.label t8 s20
+  let s21 ← lift (Array.to_slice verify.L_EVAL_POINT)
+  let (zeta, t10) ← verify.fr_challenge jam_hashShake128Inst t9 s21
+  let s22 ← lift (Array.to_slice verify.L_REG_EVALS)
+  let t11 ← verify.label t10 s22
+  let s23 := alloc.vec.Vec.deref p.evals
+  let ev ← verify.push_frs (alloc.vec.Vec.new Std.U8) s23
+  let s24 := alloc.vec.Vec.deref ev
+  let t12 ← verify.label t11 s24
+  let s25 ← lift (Array.to_slice verify.L_SHIFTED)
+  let t13 ← verify.label t12 s25
+  let a14 ← jam_crypto_field.fr.to_le p.lin
+  let s26 ← lift (Array.to_slice a14)
+  let t14 ← verify.label t13 s26
+  let s27 ← lift (Array.to_slice verify.L_KZG_AGG)
+  let (nus, t15) ← verify.fr_challenges jam_hashShake128Inst t14 s27 8#usize
+  let s28 ← lift (Array.to_slice verify.L_KZG_ZETA)
+  let t16 ← verify.label t15 s28
+  let a15 ← jam_bls12381.g1.encode_uncompressed p.p_zeta
+  let s29 ← lift (Array.to_slice a15)
+  let t17 ← verify.label t16 s29
+  let s30 ← lift (Array.to_slice verify.L_KZG_ZETA_OMEGA)
+  let t18 ← verify.label t17 s30
+  let a16 ← jam_bls12381.g1.encode_uncompressed p.p_zeta_omega
+  let s31 ← lift (Array.to_slice a16)
+  let t19 ← verify.label t18 s31
+  let s32 ← lift (Array.to_slice verify.L_RNG)
+  let (rbs, _) ← verify.challenge jam_hashShake128Inst t19 s32 16#usize
+  let s33 := alloc.vec.Vec.deref rbs
+  let i ← srs.u64_le s33 0#usize
+  let s34 := alloc.vec.Vec.deref rbs
+  let i1 ← srs.u64_le s34 8#usize
+  ok (alphas, zeta, nus, Array.make 4#usize [ i, i1, 0#u64, 0#u64 ])
+
+/-- [jam_ring::verify::domain_at]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 286:0-301:1
+    Visibility: public -/
+def verify.domain_at
+  (dom : Std.Usize) (zeta : jam_crypto_field.fr.Fr) :
+  Result (jam_crypto_field.fr.Fr × jam_crypto_field.fr.Fr ×
+    jam_crypto_field.fr.Fr × jam_crypto_field.fr.Fr × jam_crypto_field.fr.Fr)
+  := do
+  let one ← jam_crypto_field.fr.one
+  let om ← ntt.omega dom
+  let om_inv ← jam_crypto_field.fr.inv_euclid om
+  let i ← lift (UScalar.cast .U64 dom)
+  let f ← ntt.pow_u64 zeta i
+  let zn1 ← jam_crypto_field.fr.sub f one
+  let f1 ← jam_crypto_field.fr.sub zeta om_inv
+  let f2 ← ntt.pow_u64 om_inv 2#u64
+  let f3 ← jam_crypto_field.fr.sub zeta f2
+  let f4 ← jam_crypto_field.fr.mul f1 f3
+  let f5 ← ntt.pow_u64 om_inv 3#u64
+  let f6 ← jam_crypto_field.fr.sub zeta f5
+  let prod ← jam_crypto_field.fr.mul f4 f6
+  let f7 ← ntt.pow_u64 om_inv 4#u64
+  let not_last ← jam_crypto_field.fr.sub zeta f7
+  let f8 ← jam_crypto_field.fr.inv_euclid zn1
+  let van_inv ← jam_crypto_field.fr.mul prod f8
+  let f9 ← ntt.of_usize dom
+  let f10 ← jam_crypto_field.fr.inv_euclid f9
+  let zn_n ← jam_crypto_field.fr.mul zn1 f10
+  let f11 ← jam_crypto_field.fr.sub zeta one
+  let f12 ← jam_crypto_field.fr.inv_euclid f11
+  let l_first ← jam_crypto_field.fr.mul zn_n f12
+  let f13 ← ntt.pow_u64 om 4#u64
+  let f14 ← jam_crypto_field.fr.mul f13 zeta
+  let f15 ← jam_crypto_field.fr.sub f14 one
+  let f16 ← jam_crypto_field.fr.inv_euclid f15
+  let l_last ← jam_crypto_field.fr.mul zn_n f16
+  ok (om, not_last, van_inv, l_first, l_last)
+
+/-- [jam_ring::verify::constraints_at]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 305:0-320:1
+    Visibility: public -/
+def verify.constraints_at
+  (seed : curve.Aff) (result : curve.Aff) (e : Slice jam_crypto_field.fr.Fr)
+  (not_last : jam_crypto_field.fr.Fr) (l_first : jam_crypto_field.fr.Fr)
+  (l_last : jam_crypto_field.fr.Fr) :
+  Result (alloc.vec.Vec jam_crypto_field.fr.Fr)
+  := do
+  let one ← jam_crypto_field.fr.one
+  let px ← Slice.index_usize e 0#usize
+  let py ← Slice.index_usize e 1#usize
+  let sel ← Slice.index_usize e 2#usize
+  let b ← Slice.index_usize e 3#usize
+  let ipa ← Slice.index_usize e 4#usize
+  let ax ← Slice.index_usize e 5#usize
+  let ay ← Slice.index_usize e 6#usize
+  let e1 ← curve.to_ext seed
+  let e2 ← curve.to_ext result
+  let e3 ← curve.add_e e1 e2
+  let sr ← curve.to_aff e3
+  let nb ← jam_crypto_field.fr.sub one b
+  let axay ← jam_crypto_field.fr.mul ax ay
+  let pxpy ← jam_crypto_field.fr.mul px py
+  let f ← jam_crypto_field.fr.neg ipa
+  let f1 ← jam_crypto_field.fr.mul sel b
+  let f2 ← jam_crypto_field.fr.sub f f1
+  let c0 ← jam_crypto_field.fr.mul f2 not_last
+  let f3 ← jam_crypto_field.fr.add axay pxpy
+  let f4 ← jam_crypto_field.fr.mul b f3
+  let f5 ← jam_crypto_field.fr.neg f4
+  let f6 ← jam_crypto_field.fr.mul nb ax
+  let f7 ← jam_crypto_field.fr.sub f5 f6
+  let c1 ← jam_crypto_field.fr.mul f7 not_last
+  let f8 ← jam_crypto_field.fr.sub axay pxpy
+  let f9 ← jam_crypto_field.fr.mul b f8
+  let f10 ← jam_crypto_field.fr.neg f9
+  let f11 ← jam_crypto_field.fr.mul nb ay
+  let f12 ← jam_crypto_field.fr.sub f10 f11
+  let c2 ← jam_crypto_field.fr.mul f12 not_last
+  let c3 ← jam_crypto_field.fr.mul b nb
+  let f13 ← jam_crypto_field.fr.sub ax seed.x
+  let f14 ← jam_crypto_field.fr.mul f13 l_first
+  let f15 ← jam_crypto_field.fr.sub ax sr.x
+  let f16 ← jam_crypto_field.fr.mul f15 l_last
+  let c4 ← jam_crypto_field.fr.add f14 f16
+  let f17 ← jam_crypto_field.fr.sub ay seed.y
+  let f18 ← jam_crypto_field.fr.mul f17 l_first
+  let f19 ← jam_crypto_field.fr.sub ay sr.y
+  let f20 ← jam_crypto_field.fr.mul f19 l_last
+  let c5 ← jam_crypto_field.fr.add f18 f20
+  let f21 ← jam_crypto_field.fr.mul ipa l_first
+  let f22 ← jam_crypto_field.fr.sub ipa one
+  let f23 ← jam_crypto_field.fr.mul f22 l_last
+  let c6 ← jam_crypto_field.fr.add f21 f23
+  let y ←
+    lift (Std.Array.to_slice (Array.make 7#usize [ c0, c1, c2, c3, c4, c5, c6 ]
+      : Array jam_crypto_field.fr.Fr 7#usize))
+  ok (alloc.slice.Slice.into_vec y)
+
+/-- [jam_ring::verify::lin_scalars]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 324:0-333:1
+    Visibility: public -/
+def verify.lin_scalars
+  (alphas : Slice jam_crypto_field.fr.Fr) (e : Slice jam_crypto_field.fr.Fr)
+  (not_last : jam_crypto_field.fr.Fr) :
+  Result (alloc.vec.Vec jam_crypto_field.fr.Fr)
+  := do
+  let px ← Slice.index_usize e 0#usize
+  let py ← Slice.index_usize e 1#usize
+  let b ← Slice.index_usize e 3#usize
+  let ax ← Slice.index_usize e 5#usize
+  let ay ← Slice.index_usize e 6#usize
+  let f ← jam_crypto_field.fr.one
+  let nb ← jam_crypto_field.fr.sub f b
+  let f1 ← jam_crypto_field.fr.mul ay py
+  let f2 ← curve.a
+  let f3 ← jam_crypto_field.fr.mul ax px
+  let f4 ← jam_crypto_field.fr.mul f2 f3
+  let f5 ← jam_crypto_field.fr.add f1 f4
+  let f6 ← jam_crypto_field.fr.mul b f5
+  let f7 ← jam_crypto_field.fr.add f6 nb
+  let c_acc_x1 ← jam_crypto_field.fr.mul f7 not_last
+  let f8 ← jam_crypto_field.fr.mul ax py
+  let f9 ← jam_crypto_field.fr.mul px ay
+  let f10 ← jam_crypto_field.fr.sub f8 f9
+  let f11 ← jam_crypto_field.fr.mul b f10
+  let f12 ← jam_crypto_field.fr.add f11 nb
+  let c_acc_y2 ← jam_crypto_field.fr.mul f12 not_last
+  let f13 ← Slice.index_usize alphas 0#usize
+  let f14 ← jam_crypto_field.fr.mul f13 not_last
+  let f15 ← Slice.index_usize alphas 1#usize
+  let f16 ← jam_crypto_field.fr.mul f15 c_acc_x1
+  let f17 ← Slice.index_usize alphas 2#usize
+  let f18 ← jam_crypto_field.fr.mul f17 c_acc_y2
+  let y ←
+    lift (Std.Array.to_slice (Array.make 3#usize [ f14, f16, f18 ] : Array
+      jam_crypto_field.fr.Fr 3#usize))
+  ok (alloc.slice.Slice.into_vec y)
+
+/-- [jam_ring::verify::kzg_ok]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 339:0-364:1
+    Visibility: public -/
+def verify.kzg_ok
+  (g : jam_bls12381.g1.Aff) (g2 : jam_bls12381.pairing.G2)
+  (tg2 : jam_bls12381.pairing.G2) (cl : jam_bls12381.g1.Jac)
+  (lin : jam_bls12381.g1.Jac) (p : verify.RingProof)
+  (zeta : jam_crypto_field.fr.Fr) (zeta_omega : jam_crypto_field.fr.Fr)
+  (agg_y : jam_crypto_field.fr.Fr) (rnd : Array Std.U64 4#usize) :
+  Result Bool
+  := do
+  let rnd_fr ← jam_crypto_field.fr.from_int rnd
+  let pz ← jam_bls12381.g1.aff_to_jac p.p_zeta
+  let pzo ← jam_bls12381.g1.aff_to_jac p.p_zeta_omega
+  let j ← jam_bls12381.g1.aff_to_jac g
+  let f ← jam_crypto_field.fr.mul rnd_fr p.lin
+  let f1 ← jam_crypto_field.fr.add agg_y f
+  let a ← jam_crypto_field.fr.to_int f1
+  let j1 ← jam_bls12381.g1.smul j a
+  let a1 ← jam_crypto_field.fr.to_int zeta
+  let j2 ← jam_bls12381.g1.smul pz a1
+  let j3 ← jam_bls12381.g1.add_j j2 cl
+  let a2 ← jam_crypto_field.fr.to_int zeta_omega
+  let j4 ← jam_bls12381.g1.smul pzo a2
+  let j5 ← jam_bls12381.g1.add_j j4 lin
+  let j6 ← jam_bls12381.g1.smul j5 rnd
+  let j7 ← jam_bls12381.g1.add_j j3 j6
+  let j8 ← jam_bls12381.g1.neg_j j7
+  let acc_a ← jam_bls12381.g1.add_j j1 j8
+  let j9 ← jam_bls12381.g1.smul pzo rnd
+  let acc_p ← jam_bls12381.g1.add_j pz j9
+  let a3 ← jam_bls12381.g1.to_aff acc_a
+  let a4 ← jam_bls12381.g1.to_aff acc_p
+  let y ←
+    lift (Std.Array.to_slice (Array.make 2#usize [ (a3, g2), (a4, tg2) ] :
+      Array (jam_bls12381.g1.Aff × jam_bls12381.pairing.G2) 2#usize))
+  let ret := alloc.slice.Slice.into_vec y
+  let s := alloc.vec.Vec.deref ret
+  jam_bls12381.pairing.pairing_check s
+
+/-- [jam_ring::verify::ring_proof_ok]: loop 0:
+    Source: 'crates/jam-ring/src/verify.rs', lines 394:4-397:5
+    Visibility: public -/
+@[rust_loop]
+def verify.ring_proof_ok_loop
+  (v : alloc.vec.Vec jam_crypto_field.fr.Fr)
+  (ys : alloc.vec.Vec jam_crypto_field.fr.Fr) (i : Std.Usize) :
+  Result (alloc.vec.Vec jam_crypto_field.fr.Fr)
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if i < i1
+  then
+    let f ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        jam_crypto_field.fr.Fr) v i
+    let ys1 ← alloc.vec.Vec.push ys f
+    let i2 ← i + 1#usize
+    verify.ring_proof_ok_loop v ys1 i2
+  else ok ys
+partial_fixpoint
+
+/-- [jam_ring::verify::ring_proof_ok]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 371:0-402:1
+    Visibility: public -/
+def verify.ring_proof_ok
+  {K : Type _} (jam_hashShake128Inst : jam_hash.Shake128 K) (srs : srs.Srs)
+  (dom : Std.Usize) (label_ : Slice Std.U8) (seed : curve.Aff)
+  (cx : jam_bls12381.g1.Aff) (cy : jam_bls12381.g1.Aff)
+  (csel : jam_bls12381.g1.Aff) (result : curve.Aff) (p : verify.RingProof) :
+  Result Bool
+  := do
+  let i := alloc.vec.Vec.len srs.g2
+  if i < 2#usize
+  then ok false
+  else
+    let b ← alloc.vec.Vec.is_empty srs.g1
+    if b
+    then ok false
+    else
+      let a ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array
+          Std.U8 192#usize)) srs.g2 0#usize
+      let s ← lift (Array.to_slice a)
+      let o ← jam_bls12381.pairing.g2_decode s
+      match o with
+      | none => ok false
+      | some q =>
+        let a1 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array
+            Std.U8 192#usize)) srs.g2 1#usize
+        let s1 ← lift (Array.to_slice a1)
+        let o1 ← jam_bls12381.pairing.g2_decode s1
+        match o1 with
+        | none => ok false
+        | some q1 =>
+          let (alphas, zeta, nus, rnd) ←
+            verify.ring_challenges jam_hashShake128Inst srs label_ cx cy csel
+              result p
+          let (om, not_last, van_inv, l_first, l_last) ←
+            verify.domain_at dom zeta
+          let s2 := alloc.vec.Vec.deref p.evals
+          let cs ←
+            verify.constraints_at seed result s2 not_last l_first l_last
+          let s3 := alloc.vec.Vec.deref alphas
+          let s4 := alloc.vec.Vec.deref cs
+          let f ← verify.dot s3 s4
+          let f1 ← jam_crypto_field.fr.add f p.lin
+          let q_zeta ← jam_crypto_field.fr.mul f1 van_inv
+          let y ←
+            lift (Std.Array.to_slice
+              (Array.make 8#usize [
+                 cx, cy, csel, p.c_bits, p.c_ipa, p.c_ax, p.c_ay, p.c_quot
+                 ] : Array jam_bls12381.g1.Aff 8#usize))
+          let ret := alloc.slice.Slice.into_vec y
+          let ys ←
+            verify.ring_proof_ok_loop p.evals (alloc.vec.Vec.new
+              jam_crypto_field.fr.Fr) 0#usize
+          let ys1 ← alloc.vec.Vec.push ys q_zeta
+          let s5 := alloc.vec.Vec.deref ret
+          let s6 := alloc.vec.Vec.deref nus
+          let cl ← verify.combine s5 s6
+          let s7 ←
+            lift (Array.to_slice
+              (Array.make 3#usize [ p.c_ipa, p.c_ax, p.c_ay ]))
+          let s8 := alloc.vec.Vec.deref alphas
+          let s9 := alloc.vec.Vec.deref p.evals
+          let v ← verify.lin_scalars s8 s9 not_last
+          let s10 := alloc.vec.Vec.deref v
+          let lin ← verify.combine s7 s10
+          let a2 ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+              jam_bls12381.g1.Aff) srs.g1 0#usize
+          let f2 ← jam_crypto_field.fr.mul zeta om
+          let s11 := alloc.vec.Vec.deref nus
+          let s12 := alloc.vec.Vec.deref ys1
+          let f3 ← verify.dot s11 s12
+          verify.kzg_ok a2 q q1 cl lin p zeta f2 f3 rnd
+
+/-- [jam_ring::verify::verify081]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 406:0-438:1
+    Visibility: public -/
+def verify.verify081
+  {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  (jam_hashShake128Inst : jam_hash.Shake128 K) (srs : srs.Srs)
+  (ring_size : Std.Usize) (root_ : Slice Std.U8) (ctx : Slice Std.U8)
+  (msg : Slice Std.U8) (proof : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len root_
+  if i != 144#usize
+  then ok false
+  else
+    let i1 := Slice.len proof
+    if i1 != 784#usize
+    then ok false
+    else
+      let v ← verify.sub root_ 0#usize 48#usize
+      let s := alloc.vec.Vec.deref v
+      let o ← jam_bls12381.g1.decompress s
+      match o with
+      | none => ok false
+      | some p =>
+        let v1 ← verify.sub root_ 48#usize 48#usize
+        let s1 := alloc.vec.Vec.deref v1
+        let o1 ← jam_bls12381.g1.decompress s1
+        match o1 with
+        | none => ok false
+        | some p1 =>
+          let v2 ← verify.sub root_ 96#usize 48#usize
+          let s2 := alloc.vec.Vec.deref v2
+          let o2 ← jam_bls12381.g1.decompress s2
+          match o2 with
+          | none => ok false
+          | some p2 =>
+            let o3 ← jam_bandersnatch.codec.decode_at proof 0#usize
+            match o3 with
+            | none => ok false
+            | some p3 =>
+              let v3 ← verify.sub proof 32#usize 160#usize
+              let s3 := alloc.vec.Vec.deref v3
+              let o4 ← jam_bandersnatch.pedersen.proof_decode s3
+              match o4 with
+              | none => ok false
+              | some x =>
+                let (pk, r, ok1, s4, sb) := x
+                let v4 ← verify.sub proof 192#usize 592#usize
+                let s5 := alloc.vec.Vec.deref v4
+                let o5 ← verify.decode_ring_proof s5
+                match o5 with
+                | none => ok false
+                | some x1 =>
+                  let o6 ←
+                    jam_bandersnatch.h2c.hash_to_curve jam_hashSha512Inst ctx
+                  match o6 with
+                  | none => ok false
+                  | some p4 =>
+                    let b ←
+                      jam_bandersnatch.pedersen.verify jam_hashSha512Inst p4 p3
+                        msg pk r ok1 s4 sb
+                    if b
+                    then
+                      let a ← verify.arr32 proof 32#usize
+                      let o7 ← curve.decode a
+                      match o7 with
+                      | none => ok false
+                      | some p5 =>
+                        let dom ← root.domain_size ring_size
+                        let i2 := alloc.vec.Vec.len srs.g1
+                        if i2 < dom
+                        then ok false
+                        else
+                          let s6 ← lift (Array.to_slice verify.SUITE_LABEL)
+                          let a1 ← curve.accumulator_base
+                          verify.ring_proof_ok jam_hashShake128Inst srs dom s6
+                            a1 p p1 p2 p5 x1
+                    else ok false
+
+/-- [jam_ring::verify::verify]:
+    Source: 'crates/jam-ring/src/verify.rs', lines 441:0-443:1
+    Visibility: public -/
+def verify.verify
+  {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
+  (jam_hashShake128Inst : jam_hash.Shake128 K) (srs : srs.Srs)
+  (root_ : Slice Std.U8) (ctx : Slice Std.U8) (msg : Slice Std.U8)
+  (proof : Slice Std.U8) :
+  Result Bool
+  := do
+  let i ← root.keyset_size 2048#usize
+  verify.verify081 jam_hashSha512Inst jam_hashShake128Inst srs i root_ ctx msg
+    proof
+
 end jam_ring

@@ -136,6 +136,21 @@ theorem assurances_eq (params : Params) (crypto : Crypto) (i : AssurancesInput) 
   unfold assurances
   exact forIn_checks crypto i ρ xs none _ (fun _ => rfl)
 
+/-- $|\mathbf{R}| \leq |\rho|$: an accepted assurances extrinsic makes at most one report available per slot
+    of $\rho$ (STF audit M2: bounds the availability load of $\pi'_C$). -/
+theorem assurances_ok_length (params : Params) (crypto : Crypto) (i : AssurancesInput) (ρ : AvailAssignments)
+    (xs : List Assurance) (R : List WorkReport) (ρ' : AvailAssignments)
+    (h : assurances params crypto i ρ xs = .ok (R, ρ')) : R.length ≤ ρ.length := by
+  rw [assurances_eq] at h
+  split at h
+  · cases h
+  · cases h
+    unfold availableReports
+    have := List.length_filterMap_le (fun c =>
+      if 3 * (xs.filter fun a => a.bitfield.getD c false).length > 2 * i.activeEd.length then
+        (ρ.getD c none).map (·.guarantee.report) else none) (List.range ρ.length)
+    simpa using this
+
 /-- $\mathsf{X}_A$: the 13 octets of "jam_available". -/
 theorem Xavailable_eq : Xavailable = [106, 97, 109, 95, 97, 118, 97, 105, 108, 97, 98, 108, 101] := by
   decide +kernel

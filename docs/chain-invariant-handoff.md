@@ -2,7 +2,8 @@
 
 **Wording rule (parent, 2026-11-30):** until S4 `ready` and S5 `stats` are fields of `StateInv`, no
 doc or PR calls it "the chain invariant" without saying which are pending. S4 `ready` is a field on
-`claude/chain-inv-3`; S5 `stats` is still pending (block-import-stages).
+main (#178); S5 `stats` is a field on `claude/chain-inv-5` (stacked on #173). Once that merges the
+rule no longer applies.
 
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.
@@ -60,7 +61,7 @@ Not in StateInv: AccGasBound and BlockRoom (both per block), the (A′) trusted 
 
 ## Next steps
 1. S2, once ownership is settled.
-2. Done on chain-inv-3: `Spec/StateInv/DisputesStage.lean` (S1 to ρ†, S2 through disputes). Still to do: `disputes_rhoInv` (R3, Rust side).
+2. Done on chain-inv-3: `Spec/StateInv/DisputesStage.lean` (S1 to ρ†, S2 through disputes). R3 through disputes: `Refines.JamDisputes.disputes_transition_spec_rho` (claude/chain-inv-4 PR; parent chose option (a), additive, old spec kept as a corollary).
 3. S4, S4a, S4b at block level (#159's `accumulate_readyBound`, with `importBlockWith_acc` and
    `readyBound_accView_iff`; needs `ReportsBound` of the available reports from `assurances_rhoBound`).
 4. Combine all of these into `stateInv_preserved` (with the block-import-stages stage split).

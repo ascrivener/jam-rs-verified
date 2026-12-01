@@ -22,7 +22,7 @@ env:
   BANDERSNATCH_TAGS: bs_h2c,bs_verify,bs_output
   # The ring tags (`crates/jam-ring`) run with them: key decoding and interpolation, about 4 minutes
   # in the interpreted generated Lean; whole roots only nightly (DIFFTEST_SCALE=full) and in the oracle.
-  RING_TAGS: ring_decode,ring_interp,ring_root
+  RING_TAGS: ring_decode,ring_interp,ring_root,ring_verify
 
 jobs:
   # Which of the Lean jobs a pull request needs (scripts/ci-changes.py; Adam, 2026-11-30): a PR that
@@ -187,7 +187,8 @@ jobs:
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build
-        run: lake build
+        # Also the compiled differential test (`lean_exe difftest`), so the cache below holds it.
+        run: lake build && lake build difftest
       # Saved even when the build fails (a partial build is still hash-checked), but not on cancel.
       - name: Save the Lean build cache
         if: ${{ !cancelled() && steps.build-cache.outputs.cache-hit != 'true' }}
@@ -205,7 +206,7 @@ jobs:
           DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
-          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
+          lake exe difftest "$RUNNER_TEMP/cases.txt"
 
   difftest-pvm:
     name: differential test (memory-heavy PVM tags)
@@ -248,14 +249,14 @@ jobs:
       - name: Fetch the Mathlib cache
         run: lake exe cache get
       - name: lake build (the generated Lean and the checkers)
-        run: lake build DiffTestLib
+        run: lake build difftest
       - name: Differential test (memory-heavy PVM tags and the Bandersnatch Thin VRF)
         env:
           DIFFTEST_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
         run: |
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
           cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
-          lake env lean --run DiffTest.lean "$RUNNER_TEMP/cases.txt"
+          lake exe difftest "$RUNNER_TEMP/cases.txt"
 
   lean-isa:
     name: lean-isa (LNSym) lake build + axiom check

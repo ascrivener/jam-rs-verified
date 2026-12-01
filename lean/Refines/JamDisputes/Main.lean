@@ -641,15 +641,25 @@ def clearF (V : List (List UInt8 × JAM.Outcome)) : Option JAM.AvailAssignment �
   | some a => if Spec.Disputes.negative V (JAM.Blake2b.hash256 ⟨a.guarantee.report.encode.toArray⟩).toList
       then none else some a
 
+theorem mem_push_of {α : Type} {rho0 : List (Option α)} {out out2 : alloc.vec.Vec (Option α)}
+    {x : Option α} (hmem : ∀ a, some a ∈ out.val → some a ∈ rho0) (h2 : out2.val = out.val ++ [x])
+    (hx : ∀ a, x = some a → some a ∈ rho0) : ∀ a, some a ∈ out2.val → some a ∈ rho0 := by
+  intro a h
+  rw [h2, List.mem_append, List.mem_singleton] at h
+  rcases h with h | h
+  · exact hmem a h
+  · exact hx a h.symm
+
 theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
     (hH : HashRefines hinst.hash256) (v : Slice (Std.Array U8 32#usize × Outcome))
     (rho0 : List (Option jam_codec.AvailAssignment)) (rho out : alloc.vec.Vec (Option jam_codec.AvailAssignment))
     (c : Usize) (hinv : RhoInv rho0) (hlen : rho.val.length = rho0.length)
     (hdrop : rho.val.drop c.val = rho0.drop c.val) (hc : c.val ≤ rho0.length)
     (hout : availAssignments out.val = (availAssignments (rho0.take c.val)).map (clearF (v.val.map verdictEntry)))
-    (hol : out.val.length = c.val) :
+    (hol : out.val.length = c.val) (hmem : ∀ a, some a ∈ out.val → some a ∈ rho0) :
     clear_non_positive_loop hinst v rho out c ⦃ res =>
-      availAssignments res.val = (availAssignments rho0).map (clearF (v.val.map verdictEntry)) ⦄ := by
+      availAssignments res.val = (availAssignments rho0).map (clearF (v.val.map verdictEntry)) ∧
+      ∀ a, some a ∈ res.val → some a ∈ rho0 ⦄ := by
   unfold clear_non_positive_loop
   dsimp only
   split
@@ -683,8 +693,8 @@ theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs
         (by
           rw [hc1, htake, hout2]; simp only [availAssignments, List.map_append] at hout ⊢
           rw [hout, ← ho]; rfl)
-        (by simp [hout2, hol, hc1]) as ⟨r, hr⟩
-      exact hr
+        (by simp [hout2, hol, hc1]) (mem_push_of hmem hout2 (fun _ h => by cases h)) as ⟨r, hr, hm⟩
+      exact ⟨hr, hm⟩
     · simp only [core.mem.replace]
       have hpm : some a ∈ rho0 := by rw [ho]; exact List.getElem_mem _
       obtain ⟨hs, hfit⟩ := hinv _ hpm a rfl
@@ -714,8 +724,8 @@ theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs
           (by
             rw [hc1, htake, hout2]; simp only [availAssignments, List.map_append] at hout ⊢
             rw [hout, ← ho]; simp only [List.map_cons, List.map_nil, Option.map_some, hF, if_pos hbt]; rfl)
-          (by simp [hout2, hol, hc1]) as ⟨r, hr⟩
-        exact hr
+          (by simp [hout2, hol, hc1]) (mem_push_of hmem hout2 (fun _ h => by cases h)) as ⟨r, hr, hm⟩
+        exact ⟨hr, hm⟩
       · simp only [hbt, Bool.false_eq_true, ↓reduceIte]
         step as ⟨out2, hout2⟩
         step as ⟨c1, hc1⟩
@@ -724,26 +734,39 @@ theorem clear_non_positive_loop_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs
           (by
             rw [hc1, htake, hout2]; simp only [availAssignments, List.map_append] at hout ⊢
             rw [hout, ← ho]; simp only [List.map_cons, List.map_nil, Option.map_some, hF, if_neg hbt])
-          (by simp [hout2, hol, hc1]) as ⟨r, hr⟩
-        exact hr
+          (by simp [hout2, hol, hc1]) (mem_push_of hmem hout2 (fun _ h => by cases h; exact hpm)) as ⟨r, hr, hm⟩
+        exact ⟨hr, hm⟩
   · rename_i hge
     have hc' : c.val = rho0.length := by have := hlen; scalar_tac
     simp only [WP.spec_ok]
+    refine ⟨?_, hmem⟩
     rw [hout, hc', List.take_length]
 termination_by rho0.length - c.val
 decreasing_by all_goals scalar_decr_tac
+
+/-- $\rho^\ddagger$: the Rust `clear_non_positive` is jam-lean's `clearNonPositive`, and keeps `RhoInv` (every report it
+    leaves is one of ρ's). -/
+theorem clear_non_positive_spec_rho {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
+    (hH : HashRefines hinst.hash256) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
+    (hinv : RhoInv rho.val) (v : Slice (Std.Array U8 32#usize × Outcome)) :
+    clear_non_positive hinst rho v ⦃ res =>
+      availAssignments res.val = JAM.clearNonPositive (availAssignments rho.val) (v.val.map verdictEntry) ∧
+      RhoInv res.val ⦄ := by
+  unfold clear_non_positive
+  step with clear_non_positive_loop_spec hinst hH v rho.val rho (alloc.vec.Vec.new _) 0#usize hinv rfl
+    rfl (by simp) (by simp [availAssignments]) (by simp) (by simp) as ⟨r, hr, hm⟩
+  refine ⟨?_, fun o ho a hoa => ?_⟩
+  · rw [hr, Spec.Disputes.clearNonPositive_eq]
+    congr 1
+  · subst hoa; exact hinv _ (hm a ho) a rfl
 
 /-- $\rho^\ddagger$: the Rust `clear_non_positive` is jam-lean's `clearNonPositive`. -/
 @[step] theorem clear_non_positive_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
     (hH : HashRefines hinst.hash256) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
     (hinv : RhoInv rho.val) (v : Slice (Std.Array U8 32#usize × Outcome)) :
     clear_non_positive hinst rho v ⦃ res =>
-      availAssignments res.val = JAM.clearNonPositive (availAssignments rho.val) (v.val.map verdictEntry) ⦄ := by
-  unfold clear_non_positive
-  step with clear_non_positive_loop_spec hinst hH v rho.val rho (alloc.vec.Vec.new _) 0#usize hinv rfl
-    rfl (by simp) (by simp [availAssignments]) (by simp) as ⟨r, hr⟩
-  rw [hr, Spec.Disputes.clearNonPositive_eq]
-  congr 1
+      availAssignments res.val = JAM.clearNonPositive (availAssignments rho.val) (v.val.map verdictEntry) ⦄ :=
+  WP.spec_mono (clear_non_positive_spec_rho hinst hH rho hinv v) (fun _ h => h.1)
 
 theorem offenders_mark_loop0_spec (x : jam_codec.Disputes) (m : alloc.vec.Vec (Std.Array U8 32#usize))
     (c : Usize) (hc : c.val ≤ x.culprits.length) (hcl : x.culprits.length ≤ 16)
@@ -817,10 +840,10 @@ theorem length_of_mapM_some {α β : Type} (f : α → Option β) (l : List α) 
       | none => simp [hfa, hl] at h
       | some w' => simp [hfa, hl] at h; subst h; simp [ih w' hl]
 
-/-- **The disputes transition** (jam-lean `JAM.disputesTransition`): the Rust `disputes_transition`
-    returns jam-lean's result under the bridges, with the same error in the same order, and keeps
-    the sets' invariant. -/
-theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
+/-- **The disputes transition, with ρ†'s invariant** (jam-lean `JAM.disputesTransition`): as
+    `disputes_transition_spec`, and moreover a successful result's ρ† keeps `RhoInv` (StateInv R3):
+    `clear_non_positive` only clears cores, so every report left in ρ† is one of ρ's. -/
+theorem disputes_transition_spec_rho {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
     (einst : jam_ed25519.EdVerify E) (hH : HashRefines hinst.hash256) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (params : JAM.Params) (epoch_len slot : U32)
     (hepoch : params.epochLen = epoch_len.val)
@@ -831,7 +854,7 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
     disputes_transition hinst einst epoch_len slot active_ed previous_ed psi rho x ⦃ r =>
       disputesResult r = JAM.disputesTransition params c (disputesInput slot active_ed previous_ed)
         (disputesState psi) (availAssignments rho.val) (disputes x) ∧
-      ∀ o, r = .Ok o → StateInv o.state ⦄ := by
+      (∀ o, r = .Ok o → StateInv o.state) ∧ ∀ o, r = .Ok o → RhoInv o.assignments.val ⦄ := by
   rw [Spec.Disputes.disputesTransition_eq]
   unfold disputes_transition
   have hlv : (disputes x).verdicts.length = x.verdicts.length := by simp [disputes]
@@ -842,21 +865,21 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   split
   · rename_i h; have : x.verdicts.length > 16 := by scalar_tac
     simp only [this, ↓reduceIte]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   rename_i h1
   have h1' : ¬ x.verdicts.length > 16 := by scalar_tac
   simp only [h1', ↓reduceIte]
   split
   · rename_i h; have : x.culprits.length > 16 := by scalar_tac
     simp only [this, ↓reduceIte]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   rename_i h2
   have h2' : ¬ x.culprits.length > 16 := by scalar_tac
   simp only [h2', ↓reduceIte]
   split
   · rename_i h; have : x.faults.length > 16 := by scalar_tac
     simp only [this, ↓reduceIte]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   rename_i h3
   have h3' : ¬ x.faults.length > 16 := by scalar_tac
   simp only [h3', ↓reduceIte]
@@ -871,7 +894,7 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   rw [← hb]
   cases b
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [↓reduceIte, Bool.true_eq_false]
   step with check_verdicts_loop_spec einst c hE params epoch_len slot hepoch active_ed previous_ed psi hψ
     (alloc.vec.Vec.deref x.verdicts) 0#usize (by simp) as ⟨r, hr⟩
@@ -880,7 +903,7 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   rcases r with ⟨⟩ | err
   swap
   · simp only [disputesUnit]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [disputesUnit]
   step with verdicts_spec params epoch_len slot hepoch active_ed previous_ed (alloc.vec.Vec.deref x.verdicts)
     as ⟨o, ho⟩
@@ -888,7 +911,7 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   rw [← ho]
   rcases o with _ | v
   · simp only [Option.map_none]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [Option.map_some]
   have hvl : v.val.length = x.verdicts.length := by
     have h := ho.symm
@@ -906,7 +929,7 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   rw [← hb1]
   cases b1
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [↓reduceIte, Bool.true_eq_false]
   step with check_culprits_loop_spec einst c hE slot active_ed previous_ed psi post hψ hp1
     (alloc.vec.Vec.deref x.culprits) 0#usize (by simp) as ⟨r1, hr1⟩
@@ -915,14 +938,14 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   rcases r1 with ⟨⟩ | err
   swap
   · simp only [disputesUnit]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [disputesUnit]
   step with faults_ordered_spec (alloc.vec.Vec.deref x.faults) as ⟨b2, hb2⟩
   rw [hdf, ← hxf] at hb2
   rw [← hb2]
   cases b2
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [↓reduceIte, Bool.true_eq_false]
   step with check_faults_loop_spec einst c hE slot active_ed previous_ed psi post hψ hp1
     (alloc.vec.Vec.deref x.faults) 0#usize (by simp) as ⟨r2, hr2⟩
@@ -931,7 +954,7 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
   rcases r2 with ⟨⟩ | err
   swap
   · simp only [disputesUnit]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
   simp only [disputesUnit]
   step with enough_faults_loop_spec (alloc.vec.Vec.deref v) (alloc.vec.Vec.deref x.faults) 0#usize
     (by simp) as ⟨b3, hb3⟩
@@ -944,15 +967,34 @@ theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
       (fun p => p.2 == .good && !(x.faults.val.map fault).any (·.target.toList == p.1))
   · have : b3 = true := by rw [hb3, hany]; rfl
     simp only [this, ↓reduceIte, Bool.false_eq_true]
-    step with clear_non_positive_spec hinst hH rho hρ (alloc.vec.Vec.deref v) as ⟨v1, hv1⟩
+    step with clear_non_positive_spec_rho hinst hH rho hρ (alloc.vec.Vec.deref v) as ⟨v1, hv1, hr1⟩
     rw [hdvv] at hv1
     step with offenders_mark_spec x (by scalar_tac) (by scalar_tac) as ⟨v2, hv2⟩
-    refine ⟨?_, fun o ho => ?_⟩
+    refine ⟨?_, fun o ho => ?_, fun o ho => ?_⟩
     · simp only [disputesResult, disputesOutput, hp2, hv1, hv2]
     · cases ho; exact hp1
+    · cases ho; exact hr1
   · have : b3 = false := by rw [hb3, hany]; rfl
     simp only [this, ↓reduceIte, Bool.false_eq_true]
-    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => by cases ho⟩
+    rw [WP.spec_ok]; exact ⟨rfl, fun o ho => (by cases ho), fun o ho => (by cases ho)⟩
+
+/-- **The disputes transition** (jam-lean `JAM.disputesTransition`): the Rust `disputes_transition`
+    returns jam-lean's result under the bridges, with the same error in the same order, and keeps
+    the sets' invariant. A corollary of `disputes_transition_spec_rho`. -/
+theorem disputes_transition_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
+    (einst : jam_ed25519.EdVerify E) (hH : HashRefines hinst.hash256) (c : JAM.Crypto)
+    (hE : EdVerifyRefines einst.ed_verify c) (params : JAM.Params) (epoch_len slot : U32)
+    (hepoch : params.epochLen = epoch_len.val)
+    (active_ed previous_ed : Slice (Std.Array U8 32#usize)) (psi : DisputesState)
+    (hψ : StateInv psi) (hcap : StateCap psi)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (hρ : RhoInv rho.val)
+    (x : jam_codec.Disputes) :
+    disputes_transition hinst einst epoch_len slot active_ed previous_ed psi rho x ⦃ r =>
+      disputesResult r = JAM.disputesTransition params c (disputesInput slot active_ed previous_ed)
+        (disputesState psi) (availAssignments rho.val) (disputes x) ∧
+      ∀ o, r = .Ok o → StateInv o.state ⦄  :=
+  WP.spec_mono (disputes_transition_spec_rho hinst einst hH c hE params epoch_len slot hepoch
+    active_ed previous_ed psi hψ hcap rho hρ x) (fun _ h => ⟨h.1, h.2.1⟩)
 
 /-- **The hypotheses are satisfiable**, two of them by proved instances: with jam-hash's proved Blake2b
     (`blake2b_hashRefines`), the proved `Zip215`

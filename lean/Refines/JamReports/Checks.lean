@@ -27,18 +27,18 @@ def rsize (d : jam_codec.WorkDigest) : Nat := JAM.resultSize (workResult d.resul
 theorem rsize_le (d : jam_codec.WorkDigest) : rsize d ≤ Usize.max := by
   unfold rsize
   rcases d.result with o | e
-  · simp only [workResult, JAM.resultSize, vblob_size]; have := o.property; scalar_tac
-  · simp [workResult, JAM.resultSize]
+  · simp only [workResult, Spec.Reports.resultSize_ok, vblob_size]; have := o.property; scalar_tac
+  · simp [workResult, Spec.Reports.resultSize_err]
 
 @[step] theorem result_size_spec (r : jam_codec.WorkResult) :
     checks.result_size r ⦃ x => x.val = JAM.resultSize (workResult r) ⦄ := by
   unfold checks.result_size
   rcases r with o | e
-  · simp only [workResult, JAM.resultSize, vblob_size, WP.spec_ok]
+  · simp only [workResult, Spec.Reports.resultSize_ok, vblob_size, WP.spec_ok]
     simp [UScalar.cast_val_eq, alloc.vec.Vec.len]
     have := o.property; have := usize_max_le
     omega
-  · simp [workResult, JAM.resultSize]
+  · simp [workResult, Spec.Reports.resultSize_err]
 
 theorem sum_le_mul {α : Type} (l : List α) (f : α → Nat) (B : Nat) (h : ∀ a ∈ l, f a ≤ B) :
     (l.map f).sum ≤ l.length * B := by

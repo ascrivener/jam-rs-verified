@@ -3,3 +3,4 @@
 module
 public import Generated.JamCodec.Funs
 public import Generated.JamHash.Funs
+public import Generated.JamStatistics.Funs
