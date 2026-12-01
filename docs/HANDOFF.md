@@ -14,10 +14,12 @@ later result.
 **Pre-announcement audit done (2026-12-01).** `docs/audits/2026-12-01-pre-announcement.md` (#216): no
 blocker. Its should-fix findings S1–S5 and the doc nits (N1, N2, N4, N5, N8, N9) are applied in the
 follow-up docs PR, with the announcement text drafted in `docs/announcement-draft.md` for Adam to post.
-jam-lean pin `8a129dc` (jam-lean #388): S2/S3 closed at the source, since `JAM.ringDomainOf` and
-`JAM.importChainWith` are jam-lean's and the local copies are gone (`Spec.BlockImportClosed` keeps only
-`ringDomainOf_eq`); N6 closed (`Params.fuzz` has PR 225's gas values). Still open, none blocking: N3
-(`SrsRepr` has no uniqueness lemma), N7 (no Rust `Params` value shown to bridge to
+The SRS file is checked in CI against ark-vrf's published copy (tag v0.1.0, `scripts/check-srs.sh`);
+what stays trusted is that ark-vrf's file is the Zcash ceremony's output (no ceremony-side hash of the
+extract exists). jam-lean pin `8a129dc` (jam-lean #388): S2/S3 closed at the source, since
+`JAM.ringDomainOf` and `JAM.importChainWith` are jam-lean's and the local copies are gone
+(`Spec.BlockImportClosed` keeps only `ringDomainOf_eq`); N6 closed (`Params.fuzz` has PR 225's gas
+values). Still open, none blocking: N3 (`SrsRepr` has no uniqueness lemma), N7 (no Rust `Params` value shown to bridge to
 `Params.full`; an `rpFull` with `paramsOf rpFull = Params.full` by `rfl` would close it).
 
 **Longer-term goal (Adam, 2026-11-29): a block-import binary that is itself proved equal to

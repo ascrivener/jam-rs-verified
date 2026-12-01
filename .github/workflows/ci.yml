@@ -57,6 +57,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The ring SRS is ark-vrf's published file (hSrs)
+        # sha256 1d7d27e4…3c7d, and byte-equal to https://github.com/davxy/ark-vrf at tag v0.1.0
+        # (commit bf2d1cf8ec648cf57b0eb1252639798481e05a29), data/srs/; see the script's header.
+        run: scripts/check-srs.sh
       - name: Fetch the davxy codec vectors (pinned as in jam-lean)
         run: scripts/fetch-vectors.sh
       - name: Install LLVM (llvm-mc, for the ARM64 encoder cross-check)
