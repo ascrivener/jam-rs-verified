@@ -481,6 +481,38 @@ theorem concat_xfers_spec (a b : Slice jam_work.DeferredTransfer) (hc : a.length
         rw [h1, show ((0#usize : Usize).val) = 0 from rfl, Nat.sub_zero]; exact hc))
   intro x hx; rw [hx, hv', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero]
 
+theorem append_xfers_loop_spec (b : Slice jam_work.DeferredTransfer) :
+    ∀ (v : alloc.vec.Vec jam_work.DeferredTransfer) (k : Usize), k.val ≤ b.length →
+      v.length + (b.val.length - k.val) ≤ Usize.max →
+      seq.append_xfers_loop b v k ⦃ x => x.val = v.val ++ b.val.drop k.val ⦄ := by
+  intro v k hk hc
+  unfold seq.append_xfers_loop
+  simp only []
+  split
+  · have hlt : k.val < b.val.length := by scalar_tac
+    have hd := List.drop_eq_getElem_cons hlt
+    step as ⟨d, hd'⟩
+    have hcl : jam_work.DeferredTransfer.Insts.CoreCloneClone.clone d = ok d := cloneId_transfer d
+    simp only [hcl, bind_ok]
+    step with alloc.vec.Vec.push_spec v d (by simp only [alloc.vec.Vec.length] at hc; scalar_tac) as ⟨v1, hv1⟩
+    step as ⟨k1, hk1⟩
+    apply WP.spec_mono (append_xfers_loop_spec b v1 k1 (by scalar_tac)
+      (by simp only [alloc.vec.Vec.length, hv1, hk1, List.length_append, List.length_singleton] at hc ⊢;
+          scalar_tac))
+    intro x hx; rw [hx, hv1, hk1, hd', hd]; try simp only [List.append_assoc, List.singleton_append]
+  · simp only [WP.spec_ok]
+    rw [List.drop_of_length_le (by scalar_tac)]; simp
+termination_by v k => b.length - k.val
+decreasing_by scalar_decr_tac
+
+theorem append_xfers_spec (a : alloc.vec.Vec jam_work.DeferredTransfer) (b : Slice jam_work.DeferredTransfer)
+    (hc : a.length + b.length ≤ Usize.max) :
+    seq.append_xfers a b ⦃ x => x.val = a.val ++ b.val ⦄ := by
+  unfold seq.append_xfers
+  apply WP.spec_mono (append_xfers_loop_spec b a 0#usize (by simp)
+    (by rw [show ((0#usize : Usize).val) = 0 from rfl, Nat.sub_zero]; simpa [Slice.length] using hc))
+  intro x hx; rw [hx, show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero]
+
 /-- A yield $(s, h)$. -/
 abbrev YieldT := U32 × Std.Array U8 32#usize
 
@@ -577,10 +609,237 @@ theorem roundSplit_eq (g : Int) (T : List JAM.DeferredTransfer) (Rr : List JAM.W
       let p := JAM.partitionXfers svcs E.accounts T []
       (fitJ g T Rr F, p.1, p.2, fitJ g T Rr F + p.1.length + F.size) := rfl
 
+/-- **The round loop of Δ+.** From a state with the outputs so far in `bacc`, `uacc`, `tacc` (and `jacc`
+    reports accumulated, which is the offset `ofs` into `r`), the loop returns jam-lean's `accSeq` of the
+    remaining run, with its outputs appended to the accumulators; the accumulators have room for the
+    remaining run's completed rounds (`runOut`). The round's free-gas services are `f` on the first
+    round and the empty map `em` after it. -/
+private theorem acc_seq_loop_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
+    (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
+    (h64 : 2 ^ 32 < Usize.max) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32)
+    (r : Slice jam_codec.WorkReport) (f em : jam_collections.SortedMap U32 U64)
+    (hf : MapInv u32Nat f) (hemi : MapInv u32Nat em) (hem : sortedMap u32Nat (·.val) em = ∅) :
+    ∀ (n : Nat) (fuel : U128) (inv : I) (g : I128) (tc : alloc.vec.Vec jam_work.DeferredTransfer) (ofs : Usize)
+      (e : ctx.PartialState) (first : Bool) (jacc : Usize) (bacc : alloc.vec.Vec YieldT)
+      (uacc : alloc.vec.Vec (U32 × U64)) (tacc : alloc.vec.Vec jam_work.DeferredTransfer),
+      fuel.val = n → ofs.val ≤ r.length → jacc.val = ofs.val →
+      StateInv e →
+      Spec.Acc.SeqFits (paramsOf params) (octets32 entropy) slot.val n g.val (tc.val.map transferOf)
+        ((r.val.map workReport).drop ofs.val) (partialStateOf e)
+        (if first then sortedMap u32Nat (·.val) f else ∅) →
+      SeqOK (paramsOf params) (octets32 entropy) slot.val n g.val (tc.val.map transferOf)
+        ((r.val.map workReport).drop ofs.val) (partialStateOf e)
+        (if first then sortedMap u32Nat (·.val) f else ∅) →
+      (let o := Spec.Acc.runOut (paramsOf params) (octets32 entropy) slot.val n g.val (tc.val.map transferOf)
+        ((r.val.map workReport).drop ofs.val) (partialStateOf e) (if first then sortedMap u32Nat (·.val) f else ∅)
+       bacc.length + o.1 ≤ Usize.max ∧ uacc.length + o.2.1 ≤ Usize.max ∧ tacc.length + o.2.2 ≤ Usize.max) →
+      seq.acc_seq_loop invI memI inst inv params entropy slot r f em fuel g tc ofs e first jacc bacc uacc tacc ⦃ x =>
+        match x.1 with
+        | .Ok (j, e', b, u, td) =>
+          ∃ res, JAM.accSeq (paramsOf params) (octets32 entropy) slot.val n g.val (tc.val.map transferOf)
+              ((r.val.map workReport).drop ofs.val) (partialStateOf e)
+              (if first then sortedMap u32Nat (·.val) f else ∅) = .ok res ∧
+            j.val = jacc.val + res.1 ∧ partialStateOf e' = res.2.1 ∧
+            b.val.map outputOf = bacc.val.map outputOf ++ res.2.2.1 ∧
+            u.val.map gasUseOf = uacc.val.map gasUseOf ++ res.2.2.2.1 ∧
+            td.val.map transferOf = tacc.val.map transferOf ++ res.2.2.2.2 ∧
+            StateInv e' ∧ res.1 ≤ r.length - ofs.val
+        | .Err err =>
+          JAM.accSeq (paramsOf params) (octets32 entropy) slot.val n g.val (tc.val.map transferOf)
+              ((r.val.map workReport).drop ofs.val) (partialStateOf e)
+              (if first then sortedMap u32Nat (·.val) f else ∅) = .error (accErrorOf err) ⦄ := by
+  intro n
+  induction n with
+  | zero =>
+    intro fuel inv g tc ofs e first jacc bacc uacc tacc hfu _ _ _ _ _ _
+    unfold seq.acc_seq_loop
+    have : fuel = 0#u128 := by scalar_tac
+    simp only [this, ↓reduceIte, WP.spec_ok, JAM.accSeq]
+    rfl
+  | succ n ih =>
+    intro fuel inv g tc ofs e first jacc bacc uacc tacc hfu hofs hj he hfits hseq hacc
+    obtain ⟨fc, hfcE, hfc⟩ : ∃ fc : jam_collections.SortedMap U32 U64,
+        (if first = true then ok f else ok em : Result _) = ok fc ∧ MapInv u32Nat fc ∧
+          sortedMap u32Nat (·.val) fc = (if first then sortedMap u32Nat (·.val) f else ∅) := by
+      cases first <;> simp [hf, hemi, hem]
+    obtain ⟨hfcI, hfcV⟩ := hfc
+    rw [← hfcV] at hfits hseq hacc ⊢
+    generalize (if first then sortedMap u32Nat (·.val) f else ∅) = FF at hfcV
+    unfold seq.acc_seq_loop
+    have hf0 : fuel ≠ 0#u128 := by intro h; rw [h] at hfu; simp at hfu
+    simp only [hf0, ↓reduceIte, hfcE, bind_ok]
+    simp only [Spec.Acc.SeqFits] at hfits
+    simp only [SeqOK] at hseq
+    obtain ⟨hsupply, hfits'⟩ := hfits
+    obtain ⟨hgas, hvec, -, hround⟩ := hseq
+    step with slice_range_spec' r ofs (Slice.len r) (by simpa using hofs) (by simp) as ⟨rc, hrc⟩
+    have hrcm : rc.val.map workReport = (r.val.map workReport).drop ofs.val := by
+      rw [hrc]; simp [List.map_drop, Slice.length]
+    have hrcl : rc.length = r.length - ofs.val := by
+      simp only [Slice.length]; rw [hrc]; simp [Slice.length]
+    rw [← hrcm] at hgas hvec hround hfits' hacc ⊢
+    have hTv : (alloc.vec.Vec.deref tc).val = tc.val := by simp [alloc.vec.Vec.deref]
+    rw [← hTv] at hgas hvec hround hfits' hacc hsupply ⊢
+    generalize alloc.vec.Vec.deref tc = t at hgas hvec hround hfits' hacc hsupply ⊢
+    have hTg : ((t.val.map transferOf).map (·.gas)) = t.val.map (·.gas.val) := by simp [transferOf]
+    have hFv := values_sortedMap fc hfcI
+    have hFs : (sortedMap u32Nat (·.val) fc).size = fc.val.length :=
+      (Outer.mapInv_length_size u32Nat (·.val) fc hfcI).symm
+    have hRl : ((rc.val.map workReport).flatMap fun w => w.digests.map (·.gasLimit)).sum =
+        (rc.val.flatMap fun w => w.digests.val.map (·.gas_limit.val)).sum := by
+      simp [List.flatMap_map, workReport, workDigest, Function.comp_def]
+    have hRs : ((rc.val.map workReport).flatMap fun w => w.digests.map (·.service)).length =
+        (digestSvcs rc.val).length := by
+      simp [digestSvcs, List.flatMap_map, workReport, workDigest, Function.comp_def]
+    unfold GasFit at hgas
+    rw [hTg, hFv, hRl] at hgas
+    rw [hRs, hFs] at hvec
+    simp only [List.length_map] at hvec
+    step with fixed_gas_spec t fc hfcI (by omega) as ⟨fixed, hfixed⟩
+    have hfx0 : 0 ≤ fixed.val := by rw [hfixed]; positivity
+    have hpre : prefixJ (rc.val.map workReport) rc.length =
+        (((rc.val.flatMap fun w => w.digests.val.map (·.gas_limit.val)).sum : Nat) : Int) := by
+      rw [prefixJ_eq, show rc.length = (rc.val.map workReport).length by simp [Slice.length], List.take_length]
+      rw [← hRl]
+    have hfxv : fixed.val = (((t.val.map (·.gas.val)).sum + (fc.val.map (·.value.val)).sum : Nat) : Int) := by
+      rw [hfixed, fixedJ, hTg, hFv]
+    step with reports_that_fit_spec rc fixed g hfx0 (by rw [hpre, hfxv]; norm_cast; omega) _ _ hfixed
+      as ⟨i, hi⟩
+    have hile : i.val ≤ rc.length := by
+      have := fitJ_le g.val (t.val.map transferOf) (rc.val.map workReport) (sortedMap u32Nat (·.val) fc)
+      rw [hi]; simpa [Slice.length] using this
+    step with round_services_spec rc i hile fc hfcI (by omega) as ⟨svcs, hsvcs⟩
+    step with Outer.partition_xfers_spec (alloc.vec.Vec.deref svcs) e.accounts he.1.1 t as ⟨bang, q, hbq⟩
+    have hsv : (alloc.vec.Vec.deref svcs).val = svcs.val := by simp [alloc.vec.Vec.deref]
+    rw [hsv, hsvcs] at hbq
+    have hrs := roundSplit_eq g.val (t.val.map transferOf) (rc.val.map workReport) (partialStateOf e)
+      (sortedMap u32Nat (·.val) fc)
+    simp only [← hi] at hrs
+    have hbq' : (bang.val.map transferOf, q.val.map transferOf) = _ := hbq
+    rw [Prod.mk.injEq] at hbq'
+    clear hbq
+    have hbq := hbq'
+    have hpl := partitionXfers_length (((rc.val.map workReport).take i.val).flatMap (fun w => w.digests.map (·.service)) ++
+      (sortedMap u32Nat (·.val) fc).keys) (accountsOf e.accounts) (t.val.map transferOf) []
+    rw [← hbq.1, ← hbq.2] at hpl
+    simp only [List.length_map] at hpl
+    step as ⟨i2, hi2⟩
+    step with sortedMap_len_spec _ u32Nat (·.val) fc hfcI as ⟨i3, hi3⟩
+    step as ⟨nn, hnn⟩
+    have hbl : (alloc.vec.Vec.len bang).val = bang.val.length := by simp
+    have hrs' : Spec.Acc.roundSplit g.val (t.val.map transferOf) (rc.val.map workReport) (partialStateOf e)
+        (sortedMap u32Nat (·.val) fc) = (i.val, bang.val.map transferOf, q.val.map transferOf, nn.val) := by
+      rw [hrs, show (partialStateOf e).accounts = accountsOf e.accounts from rfl, ← hbq.1, ← hbq.2]
+      simp only [hnn, hi2, hi3, hbl, List.length_map, Prod.mk.injEq, true_and]
+    rw [hrs'] at hround hfits'
+    simp only [] at hround hfits'
+    rw [Spec.Acc.accSeq_succ_eq, hrs']
+    rw [Spec.Acc.runOut, hrs'] at hacc
+    simp only [] at hacc ⊢
+    split
+    · rename_i hz
+      have hz' : nn.val = 0 := by rw [hz]; rfl
+      simp only [WP.spec_ok, hz', ↓reduceIte]
+      exact ⟨_, rfl, by simp, rfl, by simp, by simp, by simp, he, by simp⟩
+    · rename_i hz
+      have hz' : nn.val ≠ 0 := by intro h; apply hz; scalar_tac
+      simp only [hz', ↓reduceIte, false_or] at hround hfits' hacc ⊢
+      obtain ⟨hrok, hrest⟩ := hround
+      have hbv : (alloc.vec.Vec.deref bang).val = bang.val := by simp [alloc.vec.Vec.deref]
+      have hsup : Spec.Acc.supply (accountsOf e.accounts) ((alloc.vec.Vec.deref bang).val.map transferOf) <
+          2 ^ 64 := by
+        have := Spec.Acc.supply_tBang_le g.val (t.val.map transferOf) (rc.val.map workReport) (partialStateOf e)
+          (sortedMap u32Nat (·.val) fc)
+        rw [hrs'] at this
+        rw [hbv]; exact lt_of_le_of_lt this hsupply
+      step with slice_range_spec' rc 0#usize i (by simp) hile as ⟨s2, hs2⟩
+      have hs2' : s2.val.map workReport = (rc.val.map workReport).take i.val := by
+        rw [hs2]; simp [List.map_take]
+      step with AccPar.acc_par_spec invI memI inst R hinv hok hH h64 inv params entropy slot e
+        (alloc.vec.Vec.deref bang) s2 fc he hfcI hsup (by rw [hbv, hs2']; exact hrok) as ⟨res1, inv1, hres1⟩
+      rw [hbv, hs2'] at hres1
+      cases res1 with
+      | Err err =>
+        simp only [WP.spec_ok]
+        rw [hres1]; rfl
+      | Ok x =>
+        obtain ⟨eS, tS, bS, uS⟩ := x
+        obtain ⟨hpar, heS⟩ := hres1
+        rw [hpar] at hrest hfits' hacc
+        simp only [] at hrest hfits' hacc
+        obtain ⟨hg2, hql, hseq'⟩ := hrest
+        simp only []
+        have htg : ((tS.val.map transferOf).map (·.gas)) = tS.val.map (·.gas.val) := by simp [transferOf]
+        have hug : ((uS.val.map gasUseOf).map (·.2)) = uS.val.map (·.2.val) := by simp [gasUseOf]
+        have htv : (alloc.vec.Vec.deref tS).val = tS.val := by simp [alloc.vec.Vec.deref]
+        have huv : (alloc.vec.Vec.deref uS).val = uS.val := by simp [alloc.vec.Vec.deref]
+        have hqv : (alloc.vec.Vec.deref q).val = q.val := by simp [alloc.vec.Vec.deref]
+        have hbSv : (alloc.vec.Vec.deref bS).val = bS.val := by simp [alloc.vec.Vec.deref]
+        rw [htg, hug] at hg2 hseq' hfits' hacc
+        simp only [List.length_map] at hacc
+        obtain ⟨ha1, ha2, ha3⟩ := hacc
+        step with gas_after_spec g (alloc.vec.Vec.deref tS) (alloc.vec.Vec.deref uS)
+          (by rw [htv, huv]; omega) as ⟨gS, hgS⟩
+        rw [htv, huv] at hgS
+        step with concat_xfers_spec (alloc.vec.Vec.deref q) (alloc.vec.Vec.deref tS)
+          (by simp only [Slice.length, hqv, htv]; simp at hql; omega) as ⟨tn, htn⟩
+        rw [hqv, htv] at htn
+        unfold seq.append_yields
+        step with append_yields_loop_spec (alloc.vec.Vec.deref bS) bacc 0#usize (by simp)
+          (by rw [hbSv, show ((0#usize : Usize).val) = 0 from rfl, Nat.sub_zero]
+              simp only [alloc.vec.Vec.length] at ha1 ⊢; omega) as ⟨ba, hba⟩
+        unfold seq.append_gas
+        step with append_gas_loop_spec (alloc.vec.Vec.deref uS) uacc 0#usize (by simp)
+          (by rw [huv, show ((0#usize : Usize).val) = 0 from rfl, Nat.sub_zero]
+              simp only [alloc.vec.Vec.length] at ha2 ⊢; omega) as ⟨ua, hua⟩
+        step with append_xfers_spec tacc (alloc.vec.Vec.deref bang)
+          (by simp only [Slice.length, hbv]; simp only [alloc.vec.Vec.length] at ha3 ⊢; omega) as ⟨ta, hta⟩
+        simp only [hbSv, huv, show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero] at hba hua
+        rw [hbv] at hta
+        have hir : ofs.val + i.val ≤ r.length := by rw [hrcl] at hile; omega
+        step as ⟨j1, hj1⟩
+        step as ⟨o1, ho1⟩
+        step as ⟨fu1, hfu1⟩
+        have hfu1' : fu1.val = n := by scalar_tac
+        have hdrop : (r.val.map workReport).drop o1.val = (rc.val.map workReport).drop i.val := by
+          rw [hrcm, List.drop_drop, ho1, Nat.add_comm]
+        have htn' : tn.val.map transferOf = q.val.map transferOf ++ tS.val.map transferOf := by
+          simp [htn]
+        have hif : (if false = true then sortedMap u32Nat (·.val) f else ∅) = (∅ : Std.ExtTreeMap Nat Nat) := rfl
+        have hseq'' := hseq'
+        rw [← hgS, ← htn', ← hdrop] at hseq'' hfits'
+        apply WP.spec_mono (ih fu1 inv1 gS tn o1 eS false j1 ba ua ta hfu1' (by omega) (by omega) heS
+          (by rw [hif]; exact hfits') (by rw [hif]; exact hseq'')
+          (by
+            simp only [hif, hgS, htn', hdrop]
+            simp only [hba, hua, hta, alloc.vec.Vec.length, List.length_append, List.length_map] at ha1 ha2 ha3 ⊢
+            refine ⟨?_, ?_, ?_⟩ <;> omega))
+        intro x hx
+        rw [hif, hdrop, hgS, htn'] at hx
+        rcases x with ⟨res2, inv2⟩
+        simp only [hpar, Bind.bind, Except.bind, htg, hug]
+        cases res2 with
+        | Err a =>
+          simp only [] at hx ⊢
+          rw [hx]
+        | Ok x1 =>
+          obtain ⟨j, e2, b, u, td⟩ := x1
+          obtain ⟨res, hres, hjr, her, hbr, hur, htr, he2, hrl⟩ := hx
+          simp only [] at hres ⊢
+          rw [hres]
+          refine ⟨_, rfl, ?_, her, ?_, ?_, ?_, he2, ?_⟩
+          · simp only []; rw [hjr, hj1]; omega
+          · rw [hbr, hba]; simp
+          · rw [hur, hua]; simp
+          · rw [htr, hta]; simp
+          · simp only []; rw [ho1] at hrl; rw [hrcl] at hile; omega
+
 /-- **Δ+ refines jam-lean's `accSeq`.** Given the invoker, memory and hasher refinements, the state and
     free-gas invariants, `SeqFits` (every round's supply below $2^{64}$) and `SeqOK` on jam-lean's run,
     `acc_seq` returns jam-lean's `accSeq` result through the bridges (and accumulates at most `r`'s
-    reports), or the same error. The post-state satisfies `StateInv`. -/
+    reports), or the same error. The post-state satisfies `StateInv`. The Rust is a loop over the rounds
+    (`acc_seq_loop_spec`); `SeqOK`'s output condition (`runOut`) gives its accumulators room. -/
 theorem acc_seq_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
@@ -604,169 +863,43 @@ theorem acc_seq_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
               (r.val.map workReport) (partialStateOf e) (sortedMap u32Nat (·.val) f) = .error (accErrorOf err) ⦄ := by
   intro fuel inv g t r e f he hf hfits hseq
   unfold seq.acc_seq
-  split
-  · rename_i h0
-    have : fuel.val = 0 := by scalar_tac
-    simp only [WP.spec_ok, this, JAM.accSeq]
-    rfl
-  · rename_i h0
-    obtain ⟨n, hn⟩ : ∃ n, fuel.val = n + 1 := ⟨fuel.val - 1, by scalar_tac⟩
-    rw [hn] at hfits hseq
-    simp only [Spec.Acc.SeqFits] at hfits
-    simp only [SeqOK] at hseq
-    obtain ⟨hsupply, hfits'⟩ := hfits
-    obtain ⟨hgas, hvec, hout, hround⟩ := hseq
-    have hTg : ((t.val.map transferOf).map (·.gas)) = t.val.map (·.gas.val) := by simp [transferOf]
-    have hFv := values_sortedMap f hf
-    have hFs : (sortedMap u32Nat (·.val) f).size = f.val.length :=
-      (Outer.mapInv_length_size u32Nat (·.val) f hf).symm
-    have hRl : ((r.val.map workReport).flatMap fun w => w.digests.map (·.gasLimit)).sum =
-        (r.val.flatMap fun w => w.digests.val.map (·.gas_limit.val)).sum := by
-      simp [List.flatMap_map, workReport, workDigest, Function.comp_def]
-    have hRs : ((r.val.map workReport).flatMap fun w => w.digests.map (·.service)).length =
-        (digestSvcs r.val).length := by
-      simp [digestSvcs, List.flatMap_map, workReport, workDigest, Function.comp_def]
-    unfold GasFit at hgas
-    rw [hTg, hFv, hRl] at hgas
-    rw [hRs, hFs] at hvec
-    simp only [List.length_map] at hvec
-    step with fixed_gas_spec t f hf (by omega) as ⟨fixed, hfixed⟩
-    have hfx0 : 0 ≤ fixed.val := by rw [hfixed]; positivity
-    have hpre : prefixJ (r.val.map workReport) r.length =
-        (((r.val.flatMap fun w => w.digests.val.map (·.gas_limit.val)).sum : Nat) : Int) := by
-      rw [prefixJ_eq, show r.length = (r.val.map workReport).length by simp [Slice.length], List.take_length]
-      rw [← hRl]
-    have hfxv : fixed.val = (((t.val.map (·.gas.val)).sum + (f.val.map (·.value.val)).sum : Nat) : Int) := by
-      rw [hfixed, fixedJ, hTg, hFv]
-    step with reports_that_fit_spec r fixed g hfx0 (by rw [hpre, hfxv]; norm_cast; omega) _ _ hfixed
-      as ⟨i, hi⟩
-    have hile : i.val ≤ r.length := by
-      have := fitJ_le g.val (t.val.map transferOf) (r.val.map workReport) (sortedMap u32Nat (·.val) f)
-      rw [hi]; simpa [Slice.length] using this
-    step with round_services_spec r i hile f hf (by omega) as ⟨svcs, hsvcs⟩
-    step with Outer.partition_xfers_spec (alloc.vec.Vec.deref svcs) e.accounts he.1.1 t as ⟨bang, q, hbq⟩
-    have hsv : (alloc.vec.Vec.deref svcs).val = svcs.val := by simp [alloc.vec.Vec.deref]
-    rw [hsv, hsvcs] at hbq
-    have hrs := roundSplit_eq g.val (t.val.map transferOf) (r.val.map workReport) (partialStateOf e)
-      (sortedMap u32Nat (·.val) f)
-    simp only [← hi] at hrs
-    have hbq' : (bang.val.map transferOf, q.val.map transferOf) = _ := hbq
-    rw [Prod.mk.injEq] at hbq'
-    clear hbq
-    have hbq := hbq'
-    have hpl := partitionXfers_length (((r.val.map workReport).take i.val).flatMap (fun w => w.digests.map (·.service)) ++
-      (sortedMap u32Nat (·.val) f).keys) (accountsOf e.accounts) (t.val.map transferOf) []
-    rw [← hbq.1, ← hbq.2] at hpl
-    simp only [List.length_map] at hpl
-    step as ⟨i2, hi2⟩
-    step with sortedMap_len_spec _ u32Nat (·.val) f hf as ⟨i3, hi3⟩
-    step as ⟨nn, hnn⟩
-    have hbl : (alloc.vec.Vec.len bang).val = bang.val.length := by simp
-    have hrs' : Spec.Acc.roundSplit g.val (t.val.map transferOf) (r.val.map workReport) (partialStateOf e)
-        (sortedMap u32Nat (·.val) f) = (i.val, bang.val.map transferOf, q.val.map transferOf, nn.val) := by
-      rw [hrs, show (partialStateOf e).accounts = accountsOf e.accounts from rfl, ← hbq.1, ← hbq.2]
-      simp only [hnn, hi2, hi3, hbl, List.length_map, Prod.mk.injEq, true_and]
-    rw [hrs'] at hround hfits'
-    simp only [] at hround hfits'
-    rw [hn, Spec.Acc.accSeq_succ_eq, hrs']
-    simp only []
-    split
-    · rename_i hz
-      have hz' : nn.val = 0 := by rw [hz]; rfl
-      simp only [WP.spec_ok, hz', ↓reduceIte]
-      refine ⟨rfl, he, by simp⟩
-    · rename_i hz
-      have hz' : nn.val ≠ 0 := by intro h; apply hz; scalar_tac
-      simp only [hz', ↓reduceIte, false_or] at hround hfits' ⊢
-      obtain ⟨hrok, hrest⟩ := hround
-      have hbv : (alloc.vec.Vec.deref bang).val = bang.val := by simp [alloc.vec.Vec.deref]
-      have hsup : Spec.Acc.supply (accountsOf e.accounts) ((alloc.vec.Vec.deref bang).val.map transferOf) <
-          2 ^ 64 := by
-        have := Spec.Acc.supply_tBang_le g.val (t.val.map transferOf) (r.val.map workReport) (partialStateOf e)
-          (sortedMap u32Nat (·.val) f)
-        rw [hrs'] at this
-        rw [hbv]; exact lt_of_le_of_lt this hsupply
-      step with slice_range_spec' r 0#usize i (by simp) hile as ⟨s2, hs2⟩
-      have hs2' : s2.val.map workReport = (r.val.map workReport).take i.val := by
-        rw [hs2]; simp [List.map_take]
-      step with AccPar.acc_par_spec invI memI inst R hinv hok hH h64 inv params entropy slot e
-        (alloc.vec.Vec.deref bang) s2 f he hf hsup (by rw [hbv, hs2']; exact hrok) as ⟨res1, inv1, hres1⟩
-      rw [hbv, hs2'] at hres1
-      cases res1 with
-      | Err err =>
-        simp only [WP.spec_ok]
-        rw [hres1]; rfl
-      | Ok x =>
-        obtain ⟨eS, tS, bS, uS⟩ := x
-        obtain ⟨hpar, heS⟩ := hres1
-        rw [hpar] at hrest hfits'
-        simp only [] at hrest hfits'
-        obtain ⟨hg2, hql, hseq'⟩ := hrest
-        simp only []
-        have htg : ((tS.val.map transferOf).map (·.gas)) = tS.val.map (·.gas.val) := by simp [transferOf]
-        have hug : ((uS.val.map gasUseOf).map (·.2)) = uS.val.map (·.2.val) := by simp [gasUseOf]
-        have htv : (alloc.vec.Vec.deref tS).val = tS.val := by simp [alloc.vec.Vec.deref]
-        have huv : (alloc.vec.Vec.deref uS).val = uS.val := by simp [alloc.vec.Vec.deref]
-        have hqv : (alloc.vec.Vec.deref q).val = q.val := by simp [alloc.vec.Vec.deref]
-        rw [htg, hug] at hg2 hseq' hfits'
-        step with gas_after_spec g (alloc.vec.Vec.deref tS) (alloc.vec.Vec.deref uS)
-          (by rw [htv, huv]; omega) as ⟨gS, hgS⟩
-        rw [htv, huv] at hgS
-        step with concat_xfers_spec (alloc.vec.Vec.deref q) (alloc.vec.Vec.deref tS)
-          (by simp only [Slice.length, hqv, htv]; simp at hql; omega) as ⟨tn, htn⟩
-        rw [hqv, htv] at htn
-        step with sortedMap_empty_spec _ u32Nat (fun x : U64 => x.val) as ⟨em, hem, hemi⟩
-        step as ⟨i4, hi4⟩
-        step with slice_range_spec' r i (Slice.len r) hile (by simp) as ⟨s8, hs8⟩
-        have hs8' : s8.val.map workReport = (r.val.map workReport).drop i.val := by
-          rw [hs8]; simp [List.map_drop, Slice.length]
-        have hi4' : i4.val = n := by scalar_tac
-        have htn' : (alloc.vec.Vec.deref tn).val.map transferOf = q.val.map transferOf ++ tS.val.map transferOf := by
-          simp [alloc.vec.Vec.deref, htn]
-        rw [← hgS, ← hi4', ← hs8', ← htn', ← hem] at hseq' hfits'
-        step with acc_seq_spec invI memI inst R hinv hok hH h64 params entropy slot i4 inv1 gS
-          (alloc.vec.Vec.deref tn) s8 eS em heS hemi hfits' hseq' as ⟨res2, inv2, hres2⟩
-        rw [hi4', hgS, htn', hs8', hem] at hres2
-        simp only [hpar, Bind.bind, Except.bind, htg, hug]
-        cases res2 with
-        | Err a =>
-          simp only [WP.spec_ok]
-          rw [hres2]
-        | Ok x1 =>
-          obtain ⟨j, e2, b, u, td⟩ := x1
-          obtain ⟨hseqJ, he2, hjl⟩ := hres2
-          have hfull : JAM.accSeq (paramsOf params) (octets32 entropy) slot.val (n + 1) g.val (t.val.map transferOf)
-              (r.val.map workReport) (partialStateOf e) (sortedMap u32Nat (·.val) f) =
-              .ok (i.val + j.val, partialStateOf e2, bS.val.map outputOf ++ b.val.map outputOf,
-                uS.val.map gasUseOf ++ u.val.map gasUseOf, bang.val.map transferOf ++ td.val.map transferOf) := by
-            rw [Spec.Acc.accSeq_succ_eq, hrs']
-            simp only [hz', ↓reduceIte, hpar, Bind.bind, Except.bind, htg, hug, hseqJ]
-            rfl
-          obtain ⟨hl1, hl2, hl3⟩ := hout _ hfull
-          simp only [List.length_append, List.length_map] at hl1 hl2 hl3
-          simp only []
-          have hbv' : (alloc.vec.Vec.deref b).val = b.val := by simp [alloc.vec.Vec.deref]
-          have huv' : (alloc.vec.Vec.deref u).val = u.val := by simp [alloc.vec.Vec.deref]
-          have htdv : (alloc.vec.Vec.deref td).val = td.val := by simp [alloc.vec.Vec.deref]
-          unfold seq.append_yields
-          step with append_yields_loop_spec (alloc.vec.Vec.deref b) bS 0#usize (by simp)
-            (by show bS.val.length + ((alloc.vec.Vec.deref b).val.length - (0#usize : Usize).val) ≤ Usize.max
-                rw [hbv', show ((0#usize : Usize).val) = 0 from rfl]; omega) as ⟨ba, hba⟩
-          unfold seq.append_gas
-          step with append_gas_loop_spec (alloc.vec.Vec.deref u) uS 0#usize (by simp)
-            (by show uS.val.length + ((alloc.vec.Vec.deref u).val.length - (0#usize : Usize).val) ≤ Usize.max
-                rw [huv', show ((0#usize : Usize).val) = 0 from rfl]; omega) as ⟨ua, hua⟩
-          step with concat_xfers_spec (alloc.vec.Vec.deref bang) (alloc.vec.Vec.deref td)
-            (by show (alloc.vec.Vec.deref bang).val.length + (alloc.vec.Vec.deref td).val.length ≤ Usize.max
-                rw [hbv, htdv]; omega) as ⟨ta, hta⟩
-          have hs8l : s8.length = r.length - i.val := by
-            simp only [Slice.length]; rw [hs8]; simp [Slice.length]
-          step as ⟨i6, hi6⟩
-          refine ⟨?_, he2, by rw [hi6]; omega⟩
-          rw [hseqJ]
-          simp only [hba, hua, hta, hbv', huv', htdv, hbv, hi6, List.drop_zero,
-            show ((0#usize : Usize).val) = 0 from rfl, List.map_append]
-          rfl
-termination_by fuel => fuel.val
+  step with sortedMap_empty_spec _ u32Nat (fun x : U64 => x.val) as ⟨em, hem, hemi⟩
+  step with append_xfers_spec (alloc.vec.Vec.new _) t
+    (by have h0 : (alloc.vec.Vec.new jam_work.DeferredTransfer).length = 0 := rfl
+        rw [h0]; scalar_tac) as ⟨tc, htc⟩
+  have htc' : tc.val = t.val := by rw [htc]; simp [alloc.vec.Vec.new]
+  have hacc :
+      let o := Spec.Acc.runOut (paramsOf params) (octets32 entropy) slot.val fuel.val g.val
+          (tc.val.map transferOf) ((r.val.map workReport).drop (0#usize : Usize).val) (partialStateOf e)
+          (if true then sortedMap u32Nat (·.val) f else ∅)
+      (alloc.vec.Vec.new YieldT).length + o.1 ≤ Usize.max ∧
+        (alloc.vec.Vec.new (U32 × U64)).length + o.2.1 ≤ Usize.max ∧
+        (alloc.vec.Vec.new jam_work.DeferredTransfer).length + o.2.2 ≤ Usize.max := by
+    simp only [htc', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, ite_true]
+    have hl : ∀ {α : Type}, (alloc.vec.Vec.new α).length = 0 := fun {_} => rfl
+    simp only [hl, Nat.zero_add]
+    obtain ⟨k, hk⟩ : ∃ k, fuel.val = k := ⟨_, rfl⟩
+    rw [hk] at hseq ⊢
+    cases k with
+    | zero => simp [Spec.Acc.runOut]
+    | succ k => simp only [SeqOK] at hseq; exact hseq.2.2.1
+  apply WP.spec_mono (acc_seq_loop_spec invI memI inst R hinv hok hH h64 params entropy slot r f em hf hemi hem
+    fuel.val fuel inv g tc 0#usize e true 0#usize (alloc.vec.Vec.new _) (alloc.vec.Vec.new _) (alloc.vec.Vec.new _)
+    rfl (by simp) rfl he
+    (by simpa [htc', show ((0#usize : Usize).val) = 0 from rfl] using hfits)
+    (by simpa [htc', show ((0#usize : Usize).val) = 0 from rfl] using hseq) hacc)
+  intro x hx
+  rcases x with ⟨res2, inv2⟩
+  simp only [htc', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, ite_true] at hx ⊢
+  cases res2 with
+  | Err a => exact hx
+  | Ok x1 =>
+    obtain ⟨j, e2, b, u, td⟩ := x1
+    obtain ⟨res, hres, hjr, her, hbr, hur, htr, he2, hrl⟩ := hx
+    have hnv : ∀ {α : Type}, (alloc.vec.Vec.new α).val = [] := fun {_} => by simp [alloc.vec.Vec.new]
+    simp only [hnv, List.map_nil, List.nil_append, Nat.zero_add] at hjr hbr hur htr hrl ⊢
+    refine ⟨?_, he2, ?_⟩
+    · rw [hres, hjr, her, hbr, hur, htr]
+    · rw [hjr]; simpa [Slice.length] using hrl
 
 end Refines.JamAccumulate.SeqR
