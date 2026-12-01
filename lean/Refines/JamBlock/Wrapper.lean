@@ -34,6 +34,53 @@ theorem extrinsicOf_eq (x : jam_codec.Extrinsic) : extrinsicOf x = extrinsic x :
     and `hxparts` (`extrinsic_hash`'s, which implies `hxfit`) take their place. `StateCap` is derived
     (`Discharge.stateCap_of_inv`), and of `GuaranteeOk` only the size part `hgfit` is assumed: its
     `ReportSorted` part is `hsort`. -/
+theorem import_block_spec_pvm_tr {I M : Type} (invI : jam_accumulate.invoke.Invoke I M)
+    (memI : jam_pvm.mem.Mem M) {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
+    (hSrs : Refines.JamRing.SrsRepr S srs) (h : jam_hash.sha512.Sha512Impl)
+    (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : I)
+    (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
+    (hanc : chain.ancestors = ancestors.val.map header)
+    (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (hsort : BlockSorted b) (hs : StateInvR s)
+    (hser : StateRoot.SerialFits s)
+    (hxparts : ((blockOf b).extrinsic.hashParts.map List.length).sum +
+      (blockOf b).extrinsic.encode.length ≤ Usize.max)
+    (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
+    (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
+    (hgfit : ∀ g ∈ b.extrinsic.guarantees.val, (Bridge.workReport g.report).encode.length ≤ Usize.max)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hBA : Discharge.BlockAccOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+      chain (stateOf s) (blockOf b))
+    (hAC : Discharge.AcctCap (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+      chain (stateOf s) (blockOf b)) :
+    import.import_block invI memI rp S h k inv ancestors s b ⦃ p =>
+      Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
+          chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, ReportSorted r ⦄ := by
+  have hxs : ExtrinsicSorted b.extrinsic := hsort
+  have hxp : ((extrinsic b.extrinsic).hashParts.map List.length).sum +
+      (extrinsic b.extrinsic).encode.length ≤ Usize.max := hxparts
+  have hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max := by
+    simp only [blockOf, extrinsicOf_eq]; omega
+  have hC := hP.coreBound
+  simp only [Work.paramsOf] at hC
+  unfold import.import_block
+  step with StateRoot.state_root_blake2b s hs hser as ⟨root, hroot⟩
+  step with Refines.JamBlock.extrinsic_hash_spec jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 Refines.JamHash.Blake2b.blake2b_hashRefines b.extrinsic hxs hxp
+    as ⟨xh, hxh⟩
+  step as ⟨i, hi⟩
+  step as ⟨i1, hi1⟩
+  step with ring_domain_spec rp hP i1 (by simp_all) as ⟨dom, hd⟩
+  exact import_block_spec_pvm_inv_tr invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit
+    (by rw [hashList_eq_octets32]; exact hroot) (by rw [hashList_eq_octets32]; exact hxh) hsort hs hu
+    Rm hinv hok h64 hP (fun g hg => ⟨hsort g hg, hgfit g hg⟩) hI hBA hAC hxfit
+
+/-- `import_block_spec_pvm_tr` without the trace conjunct (the original statement). -/
 theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke I M)
     (memI : jam_pvm.mem.Mem M) {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (h : jam_hash.sha512.Sha512Impl)
@@ -61,24 +108,8 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
-  have hxs : ExtrinsicSorted b.extrinsic := hsort
-  have hxp : ((extrinsic b.extrinsic).hashParts.map List.length).sum +
-      (extrinsic b.extrinsic).encode.length ≤ Usize.max := hxparts
-  have hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max := by
-    simp only [blockOf, extrinsicOf_eq]; omega
-  have hC := hP.coreBound
-  simp only [Work.paramsOf] at hC
-  unfold import.import_block
-  step with StateRoot.state_root_blake2b s hs hser as ⟨root, hroot⟩
-  step with Refines.JamBlock.extrinsic_hash_spec jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 Refines.JamHash.Blake2b.blake2b_hashRefines b.extrinsic hxs hxp
-    as ⟨xh, hxh⟩
-  step as ⟨i, hi⟩
-  step as ⟨i1, hi1⟩
-  step with ring_domain_spec rp hP i1 (by simp_all) as ⟨dom, hd⟩
-  exact import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit
-    (by rw [hashList_eq_octets32]; exact hroot) (by rw [hashList_eq_octets32]; exact hxh) hsort hs hu
-    Rm hinv hok h64 hP (fun g hg => ⟨hsort g hg, hgfit g hg⟩) hI hBA hAC hxfit
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄  :=
+  WP.spec_mono (import_block_spec_pvm_tr invI memI hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hser hxparts hu Rm hinv hok h64 hP hgfit hI hBA hAC) (fun _ h => ⟨h.1, fun st hst => (h.2 st hst).1⟩)
 
 end Refines.JamBlock.Wrapper
 

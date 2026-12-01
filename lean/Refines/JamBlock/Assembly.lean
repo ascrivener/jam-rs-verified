@@ -86,7 +86,7 @@ theorem prepCap_of_fits (pre : jam_accumulate.accumulation.AccState) (reports : 
 local notation "TG" => Spec.BlockImport.throughGuarantees
 
 set_option maxHeartbeats 1000000 in
-theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
+theorem import_block_with_spec_run_tr {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (hHB : HashRefines hB.hash256)
@@ -142,7 +142,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, ReportSorted r ⦄ := by
   rw [Spec.BlockImport.importBlockWith_eq, Spec.BlockImport.throughGuarantees_stages]
   unfold import.import_block_with
   step with Inputs.collect_inputs_spec b.extrinsic hsort as ⟨inp, hinp, hinp2, hinp3, hinp4, hinp5⟩
@@ -270,7 +270,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
       omega
   rw [show ∀ {α β : Type} (a : α) (f : α → Except JAM.BlockError β), (Except.pure a >>= f) = f a
     from fun _ _ => rfl]
-  apply WP.spec_mono (StagesPost.after_guarantees_spec hB kI invI memI Rm hinv hok hHB hK h64 rp hP inv
+  apply WP.spec_mono (StagesPost.after_guarantees_spec_tr hB kI invI memI Rm hinv hok hHB hK h64 rp hP inv
     s b hs inp ⟨hinp, hinp2, hinp3, hinp4, hinp5⟩ tc htc'
     ⟨rd, r1.state, r2, avail, r7⟩
     { recentDagger := JAM.Recent.withParentRoot (stateOf s).recent.history
@@ -285,6 +285,66 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     hres' (fun res h => hpc' res h) hSB hC'
     hgo' hxfit)
   intro x hx
-  exact hx
+  exact ⟨hx.1, fun st hst => ⟨(hx.2 st hst).1, fun r hr => hav r (by have e := (hx.2 st hst).2; rw [e] at hr; exact hr)⟩⟩
+
+/-- `import_block_with_spec_run_tr` without the trace conjunct (the original statement). -/
+theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
+    (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
+    (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (hHB : HashRefines hB.hash256)
+    (rp : jam_work.Params) (ring : R) (inv : I) (c : JAM.Crypto)
+    (chain : JAM.Chain) (ancestors : Slice jam_codec.Header)
+    (hanc : chain.ancestors = ancestors.val.map header)
+    (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
+    (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
+    (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
+    (hsort : BlockSorted b) (hs : StateInvR s) (hk : KnownFits s) (hcap : Bridge.StateCap s.disputes)
+    (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
+    (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
+    (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
+    (hκ : ∀ d saf', Spec.BlockImport.disputesStage (Work.paramsOf rp) c (stateOf s) (blockOf b) = .ok d →
+      Spec.BlockImport.safroleStage (Work.paramsOf rp) c (stateOf s) (blockOf b) d = .ok saf' →
+      saf'.active.length < 2 ^ 32)
+    (hbelt : s.belt.length < Usize.max)
+    (hfitR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Spec.Acc.AccFits (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot p.avail)
+    (hgR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Refines.JamAccumulate.Stf.AccGasBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p)
+        (blockOf b).header.slot p.avail)
+    (hAR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Spec.AccTop.ReadyBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p))
+    (hRR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      Spec.AccTop.ReportsBound (Work.paramsOf rp) p.avail)
+    (hprepR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      PrepFits (Spec.StateInv.accPreOf (stateOf s) p) p.avail)
+    (hfree : (stateOf s).alwaysAcc.size < 2 ^ 32)
+    (hresR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      let P := Work.paramsOf rp; let A := Spec.StateInv.accPreOf (stateOf s) p
+      let slot := (blockOf b).header.slot
+      Refines.JamAccumulate.SeqCap.AllRes P A.entropy slot (Spec.Acc.accPrep P A slot p.avail).2.2
+        (Spec.Acc.accPrep P A slot p.avail).2.1 [] (Spec.Acc.accPrep P A slot p.avail).1
+        A.pstate A.pstate.alwaysAcc)
+    (hpcR : ∀ p res, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.accumulate (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot
+        p.avail = .ok res →
+      ∀ k a, res.state.pstate.accounts.get? k = some a →
+        a.entries.size < Usize.max ∧ a.preimages.size + 256 ≤ Usize.max)
+    (hSB : Spec.BlockStats.StatsBound (Work.paramsOf rp) (stateOf s))
+    (hRlen : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      p.avail.length ≤ (Work.paramsOf rp).coreCount)
+    (hgoR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
+      JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
+      ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK (Work.paramsOf rp) g.report ∧
+        g.report.core < (Work.paramsOf rp).coreCount ∧
+        g.report.digests.length ≤ (Work.paramsOf rp).maxPackageItems)
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
+    import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
+      Lifts (fun st : state.State × ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄  :=
+  WP.spec_mono (import_block_with_spec_run_tr hB kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu Rm hinv hok hK h64 hP hall hκ hbelt hfitR hgR hAR hRR hprepR hfree hresR hpcR hSB hRlen hgoR hxfit) (fun _ h => ⟨h.1, fun st hst => (h.2 st hst).1⟩)
 
 end Refines.JamBlock.Assembly

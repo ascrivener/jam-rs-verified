@@ -237,7 +237,7 @@ pre-state invariant, `collect_inputs_spec`'s and the earlier stages' postconditi
 (`hhdr`, `hbelt`, `hfit`, `hprep`, `hg`, `hA`, `hR`, `hfree`, `hres`, `hpc`), and the statistics'
 fit hypotheses (`hSB`, `hC`); π′_S's fit is derived from the guarantees stage's postconditions (`hgo`)
 and the extrinsic encoding's size (`hxfit`) by `sfits_of`. -/
-theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
+theorem after_guarantees_spec_tr {H K I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (Rm : M → PVM.Memory → Prop) (hinv : InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hHB : HashRefines hB.hash256) (hK : KeccakRefines kI.keccak256)
@@ -296,7 +296,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
       (alloc.vec.Vec.deref b.extrinsic.preimages) ticket_count inp ⦃ x =>
       Lifts (fun (st : jam_block.state.State × jam_block.ImportTrace) => (stateOf st.1, importTrace st.2)) x.1
         (Spec.BlockImport.afterGuarantees (Bridge.Work.paramsOf rp) (stateOf s) (blockOf b) p) ∧
-      ∀ st, x.1 = .Ok st → StateInvR st.1 ⦄ := by
+      ∀ st, x.1 = .Ok st → StateInvR st.1 ∧ st.2.available = pre.avail ⦄ := by
   unfold import.after_guarantees
   simp only [keptOf]
   step as ⟨e0, he0⟩
@@ -436,7 +436,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
       swap
       · rintro st hst
         cases hst
-        exact ⟨hr1inv a3 rfl, hainv.2.2.2, hminv, hpsi, hro, hrhinv hrd, hainv.1, hainv.2.1⟩
+        exact ⟨⟨hr1inv a3 rfl, hainv.2.2.2, hminv, hpsi, hro, hrhinv hrd, hainv.1, hainv.2.1⟩, rfl⟩
       show Spec.BlockImport.afterGuarantees _ _ _ _ = _
       simp only [Spec.BlockImport.afterGuarantees, hp3, hp4, hbs, hxp]
       rw [hacc]
@@ -525,5 +525,69 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
     refine ⟨_, rfl, ?_⟩
     simp only [Spec.BlockImport.afterGuarantees, hp3, hp4, hbs]
     rw [hr]; rfl
+
+open Refines.JamAccumulate Refines.JamAccumulate.Stf Refines.JamAccumulate.StfCap Bridge.Block Bridge.JamCollections in
+/-- `after_guarantees_spec_tr` without the trace conjunct (the original statement). -/
+theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
+    (kI : jam_hash.Keccak256 K) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (Rm : M → PVM.Memory → Prop) (hinv : InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hHB : HashRefines hB.hash256) (hK : KeccakRefines kI.keccak256)
+    (h64 : 2 ^ 32 < Usize.max)
+    (rp : jam_work.Params) (hP : Refines.JamBlock.ParamsOK (Bridge.Work.paramsOf rp)) (inv : I)
+    (s : jam_block.state.State) (b : jam_codec.Block) (hs : StateInvR s)
+    (inp : import.Inputs)
+    (hinp : inp.reported.val = b.extrinsic.guarantees.val.map Inputs.repOf ∧
+      inp.used.val = b.extrinsic.guarantees.val.map Inputs.usedOf ∧
+      inp.incoming.val = b.extrinsic.guarantees.val.map (·.report) ∧
+      inp.assurers.val = b.extrinsic.assurances.val.map (·.assurer) ∧
+      inp.bitfields.val = b.extrinsic.assurances.val.map (·.bitfield))
+    (ticket_count : U64) (htc : ticket_count.val = b.extrinsic.tickets.val.length)
+    (pre : import.Pre) (p : Spec.BlockImport.Pre)
+    (hp1 : p.recentDagger = pre.recent_dagger.val.map recentBlock)
+    (hp2 : p.dOut.state = disputesState pre.psi)
+    (hp3 : p.saf' = Bridge.JamSafrole.state pre.saf)
+    (hp4 : p.avail = pre.avail.val.map workReport)
+    (hp5 : p.gOut = reportsOutput pre.g_out)
+    -- postconditions of the earlier stages
+    (hpsi : Bridge.StateInv pre.psi) (hro : RhoInv pre.g_out.assignments.val)
+    (hrep : SetInv octets32 pre.g_out.reporters)
+    (hrd : ∀ x ∈ pre.recent_dagger.val, MapInv octets32 x.reported)
+    (hav : ∀ r ∈ pre.avail.val, ReportSorted r)
+    (hslot : s.tau.val < b.header.slot.val)
+    (htk : b.extrinsic.tickets.val.length ≤ (Bridge.Work.paramsOf rp).maxBlockTickets)
+    -- component hypotheses
+    (hhdr : (header b.header).encode.length ≤ Usize.max)
+    (hbelt : s.belt.length < Usize.max)
+    (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf rp) (Bridge.Acc.accStateOf (accPreR s pre.saf))
+      b.header.slot.val (pre.avail.val.map workReport))
+    (hprep : PrepCap (accPreR s pre.saf) (alloc.vec.Vec.deref pre.avail))
+    (hg : AccGasBound (Bridge.Work.paramsOf rp) (Bridge.Acc.accStateOf (accPreR s pre.saf))
+      b.header.slot.val (pre.avail.val.map workReport))
+    (hA : Spec.AccTop.ReadyBound (Bridge.Work.paramsOf rp) (Bridge.Acc.accStateOf (accPreR s pre.saf)))
+    (hR : Spec.AccTop.ReportsBound (Bridge.Work.paramsOf rp) (pre.avail.val.map workReport))
+    (hfree : (Bridge.Acc.accStateOf (accPreR s pre.saf)).pstate.alwaysAcc.size < 2 ^ 32)
+    (hres : let P := Bridge.Work.paramsOf rp; let A := Bridge.Acc.accStateOf (accPreR s pre.saf)
+      let R := pre.avail.val.map workReport
+      SeqCap.AllRes P A.entropy b.header.slot.val (Spec.Acc.accPrep P A b.header.slot.val R).2.2
+        (Spec.Acc.accPrep P A b.header.slot.val R).2.1 [] (Spec.Acc.accPrep P A b.header.slot.val R).1
+        A.pstate A.pstate.alwaysAcc)
+    (hpc : ∀ res, JAM.accumulate (Bridge.Work.paramsOf rp) (Bridge.Acc.accStateOf (accPreR s pre.saf))
+        b.header.slot.val (pre.avail.val.map workReport) = .ok res →
+      ∀ k a, res.state.pstate.accounts.get? k = some a →
+        a.entries.size < Usize.max ∧ a.preimages.size + 256 ≤ Usize.max)
+    (hSB : Spec.BlockStats.StatsBound (Bridge.Work.paramsOf rp) (stateOf s))
+    (hC : ∀ r ∈ JAM.coreStats (Bridge.Work.paramsOf rp) (b.extrinsic.guarantees.val.map (workReport ·.report))
+        (pre.avail.val.map workReport) (b.extrinsic.assurances.val.map (·.bitfield.val)), CFits r)
+    (hgo : JAM.orderedUniqByNat (·.report.core) (blockOf b).extrinsic.guarantees = true ∧
+      ∀ g ∈ (blockOf b).extrinsic.guarantees, Spec.Reports.LoadOK (Bridge.Work.paramsOf rp) g.report ∧
+        g.report.core < (Bridge.Work.paramsOf rp).coreCount ∧
+        g.report.digests.length ≤ (Bridge.Work.paramsOf rp).maxPackageItems)
+    (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
+    import.after_guarantees hB kI invI memI rp inv (keptOf s) pre b.header
+      (alloc.vec.Vec.deref b.extrinsic.preimages) ticket_count inp ⦃ x =>
+      Lifts (fun (st : jam_block.state.State × jam_block.ImportTrace) => (stateOf st.1, importTrace st.2)) x.1
+        (Spec.BlockImport.afterGuarantees (Bridge.Work.paramsOf rp) (stateOf s) (blockOf b) p) ∧
+      ∀ st, x.1 = .Ok st → StateInvR st.1 ⦄  :=
+  WP.spec_mono (after_guarantees_spec_tr hB kI invI memI Rm hinv hok hHB hK h64 rp hP inv s b hs inp hinp ticket_count htc pre p hp1 hp2 hp3 hp4 hp5 hpsi hro hrep hrd hav hslot htk hhdr hbelt hfit hprep hg hA hR hfree hres hpc hSB hC hgo hxfit) (fun _ h => ⟨h.1, fun st hst => (h.2 st hst).1⟩)
 
 end Refines.JamBlock.StagesPost
