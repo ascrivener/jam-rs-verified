@@ -3,7 +3,7 @@
 //! $I(\mathbf{e}, \mathbf{m}, s)$, run the service's code under $\Psi_M$ with the accumulate handler
 //! $F$, and take the regular or the exceptional dimension by the output.
 //!
-//! $\Psi_M$ is a parameter (`Invoke`), the hash $\mathcal{H}$ too (`Hasher`). Proved equal to jam-lean
+//! $\Psi_M$ is a parameter (`Invoke`), the hash $\mathcal{H}$ too (`Blake2b256`). Proved equal to jam-lean
 //! in `lean/Refines/JamAccumulate/PsiA.lean`.
 
 use core::marker::PhantomData;
@@ -13,7 +13,8 @@ use crate::handler::{AccEnv, AccHandler};
 use crate::host::accumulate::check_id;
 use crate::invoke::Invoke;
 use crate::outer::AccOut;
-use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_account::{Accounts, ServiceAccount};
+use jam_hash::Blake2b256;
 use jam_codec::{decode_le, encode_nat};
 use jam_collections::{SortedMap, SortedSet};
 use jam_codec::{WorkDigest, WorkReport};
@@ -65,7 +66,7 @@ pub fn clone_params(p: &Params) -> Params {
 /// $\text{check}((\mathcal{E}_4^{-1}(\mathcal{H}(\mathcal{E}(s, \eta'_0, \mathbf{H}_T))) \bmod (2^{32} - \mathsf{S} - 2^8)) + \mathsf{S})$.
 ///
 /// Refines `JAM.initImplications e s slot entropy m`.
-pub fn init_implications<H: Hasher>(e: PartialState, s: u32, slot: u32, entropy: &[u8; 32], m: SortedSet<u32>) -> Implications {
+pub fn init_implications<H: Blake2b256>(e: PartialState, s: u32, slot: u32, entropy: &[u8; 32], m: SortedSet<u32>) -> Implications {
     let mut buf: Vec<u8> = Vec::new();
     encode_nat(s as u64, &mut buf);
     buf.extend_from_slice(entropy);
@@ -217,7 +218,7 @@ fn unchanged(st: PartialState, m: SortedSet<u32>) -> AccOut {
 
 /// $\Psi_A$ from the state `st` with the incoming transfers credited and the modified set `m`: look
 /// up $s$'s code and run it (jam-lean's `psiARun`). `g` is $\min(g, 2^{64} - 1)$.
-pub fn psi_a_run<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn psi_a_run<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     entropy: &[u8; 32],
@@ -272,7 +273,7 @@ pub fn psi_a_run<I: Invoke<M>, M: Mem, H: Hasher>(
 /// run $s$'s code ([`psi_a_run`]). `g` is $\min(g, 2^{64} - 1)$.
 ///
 /// Refines `JAM.psiA params entropy e slot s g inputs`.
-pub fn psi_a<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn psi_a<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     entropy: &[u8; 32],
@@ -398,7 +399,7 @@ pub fn acc_gas(t: &[DeferredTransfer], r: &[WorkReport], f: &SortedMap<u32, u64>
 /// with its transfers and operands as inputs and their gas plus its free gas.
 ///
 /// Refines `JAM.accOne params entropy slot e t r f s`.
-pub fn acc_one<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn acc_one<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     entropy: &[u8; 32],

@@ -12,6 +12,8 @@
 # each is textually identical (modulo the namespace prefix) to the dependency's own declaration, and
 # imports the dependency's Types, so the crate uses the dependency's proved definitions. Both steps
 # are automated and deterministic; lean/Generated is never edited by hand.
+# Limitation: an impl of a crate's own trait on a dependency's type (e.g. jam-block's `Component` for
+# jam_codec::HashSet) is rejected as a re-declared dependency impl; write such code as a plain function.
 #
 # The pinned versions are in tools/aeneas-pin. charon and aeneas are taken from tools/bin if
 # present, else from PATH; the versions they report must match the pins.

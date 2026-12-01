@@ -6,11 +6,11 @@
 //! Proved equal to jam-lean in `lean/Refines/JamAccumulate/Seq.lean`.
 
 use crate::accumulation::AccumulationError;
+use jam_hash::Blake2b256;
 use crate::ctx::PartialState;
 use crate::delta::acc_par;
 use crate::invoke::Invoke;
 use crate::outer::partition_xfers;
-use jam_account::Hasher;
 use jam_codec::WorkReport;
 use jam_collections::SortedMap;
 use jam_pvm::mem::Mem;
@@ -157,7 +157,7 @@ pub type SeqOut = (usize, PartialState, Vec<(u32, [u8; 32])>, Vec<(u32, u64)>, V
 /// rounds: `FuelExhausted` when it runs out (jam-lean note A47).
 ///
 /// Refines `JAM.accSeq params entropy slot fuel g t r e f`.
-pub fn acc_seq<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn acc_seq<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     entropy: &[u8; 32],

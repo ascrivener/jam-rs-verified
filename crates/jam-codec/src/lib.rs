@@ -1255,7 +1255,7 @@ mod tests {
         let mut x: u64 = 0;
         for _ in 0..100_000 {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
+            let y = x >> (x >> 58); // shift from the high bits: the low 6 bits cycle with period 64
             assert_eq!(nat(y), nat_ref(y));
         }
     }
@@ -1290,7 +1290,7 @@ mod tests {
         }
         for _ in 0..100_000 {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
+            let y = x >> (x >> 58); // shift from the high bits: the low 6 bits cycle with period 64
             let bs = nat(y);
             assert_eq!(decode_nat(&bs, 0), Some((y, bs.len())));
         }
@@ -1344,7 +1344,7 @@ mod tests {
         let mut x: u64 = 1;
         for _ in 0..10_000 {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
+            let y = x >> (x >> 58); // shift from the high bits: the low 6 bits cycle with period 64
             for l in 0..12usize {
                 let r: Vec<u8> = (0..l)
                     .map(|k| ((y as u128 >> (8 * k as u32)) & 0xff) as u8)

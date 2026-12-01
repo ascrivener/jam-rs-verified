@@ -31,7 +31,7 @@ theorem X_AVAILABLE_bytes :
 
 /-- $\mathsf{X}_A \frown \mathcal{H}(\mathcal{E}(\mathbf{H}_P, f))$, for a Blake2b instance satisfying
     `HashRefines`. -/
-@[step] theorem assurance_message_spec {Hs : Type} (hinst : jam_shuffle.Hasher Hs)
+@[step] theorem assurance_message_spec {Hs : Type} (hinst : jam_hash.Blake2b256 Hs)
     (hH : HashRefines hinst.hash256) (parent : Std.Array U8 32#usize) (bits : Slice Bool)
     (hb : 32 + (JAM.Codec.bits bits.val).length ≤ Usize.max) :
     assurance_message hinst parent bits ⦃ m =>
@@ -112,7 +112,7 @@ theorem bits_fit (bits : Slice Bool) : 32 + (JAM.Codec.bits bits.val).length ≤
   scalar_tac
 
 /-- **One assurance's conditions** (jam-lean `checkAssurance`), in jam-lean's order. -/
-@[step] theorem check_assurance_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs)
+@[step] theorem check_assurance_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs)
     (einst : jam_ed25519.EdVerify E) (hH : HashRefines hinst.hash256) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (i : AssurancesInput)
     (rho : Slice (Option jam_codec.AvailAssignment)) (prev : Option U16) (a : jam_codec.Assurance) :

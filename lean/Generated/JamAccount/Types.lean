@@ -3,7 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamCollections.Types
-public import Generated.JamShuffle.Types
+public import Generated.JamHash.Types
 public import Generated.JamAccount.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -24,13 +24,13 @@ set_option maxRecDepth 2048
 namespace jam_account
 
 /-- [jam_account::Key27]
-    Source: 'crates/jam-account/src/lib.rs', lines 26:0-26:31
+    Source: 'crates/jam-account/src/lib.rs', lines 24:0-24:31
     Visibility: public -/
 @[reducible]
 def Key27 := Array Std.U8 27#usize
 
 /-- [jam_account::ServiceAccount]
-    Source: 'crates/jam-account/src/lib.rs', lines 59:0-90:1
+    Source: 'crates/jam-account/src/lib.rs', lines 57:0-88:1
     Visibility: public -/
 structure ServiceAccount where
   entries : jam_collections.SortedMap Key27 (alloc.vec.Vec Std.U8)

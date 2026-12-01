@@ -9,9 +9,7 @@ publish = false
 jam-account = { path = "../jam-account" }
 jam-codec = { path = "../jam-codec" }
 jam-collections = { path = "../jam-collections" }
+jam-hash = { path = "../jam-hash" }
 jam-pvm = { path = "../jam-pvm" }
-jam-shuffle = { path = "../jam-shuffle" }
 jam-work = { path = "../jam-work" }
 
-[dev-dependencies]
-blake2 = "=0.10.6"

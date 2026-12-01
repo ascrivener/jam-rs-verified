@@ -26,27 +26,27 @@ noncomputable section
 namespace jam_account
 
 /-- [jam_account::{impl core::clone::Clone for jam_account::Key27}::clone]:
-    Source: 'crates/jam-account/src/lib.rs', lines 25:9-25:14
+    Source: 'crates/jam-account/src/lib.rs', lines 23:9-23:14
     Visibility: public -/
 def Key27.Insts.CoreCloneClone.clone (self : Key27) : Result Key27 := do
   ok self
 
 /-- Trait implementation: [jam_account::{impl core::clone::Clone for jam_account::Key27}]
-    Source: 'crates/jam-account/src/lib.rs', lines 25:9-25:14 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 23:9-23:14 -/
 @[reducible]
 def Key27.Insts.CoreCloneClone : core.clone.Clone Key27 := {
   clone := Key27.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [jam_account::{impl core::marker::Copy for jam_account::Key27}]
-    Source: 'crates/jam-account/src/lib.rs', lines 25:16-25:20 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 23:16-23:20 -/
 @[reducible]
 def Key27.Insts.CoreMarkerCopy : core.marker.Copy Key27 := {
   cloneInst := Key27.Insts.CoreCloneClone
 }
 
 /-- [jam_account::{impl jam_collections::Key for jam_account::Key27}::key_cmp]: loop 0:
-    Source: 'crates/jam-account/src/lib.rs', lines 32:8-43:5
+    Source: 'crates/jam-account/src/lib.rs', lines 30:8-41:5
     Visibility: public -/
 @[rust_loop]
 def Key27.Insts.Jam_collectionsKey.key_cmp_loop
@@ -66,7 +66,7 @@ def Key27.Insts.Jam_collectionsKey.key_cmp_loop
 partial_fixpoint
 
 /-- [jam_account::{impl jam_collections::Key for jam_account::Key27}::key_cmp]:
-    Source: 'crates/jam-account/src/lib.rs', lines 30:4-43:5
+    Source: 'crates/jam-account/src/lib.rs', lines 28:4-41:5
     Visibility: public -/
 @[reducible]
 def Key27.Insts.Jam_collectionsKey.key_cmp
@@ -74,7 +74,7 @@ def Key27.Insts.Jam_collectionsKey.key_cmp
   Key27.Insts.Jam_collectionsKey.key_cmp_loop self other 0#usize
 
 /-- Trait implementation: [jam_account::{impl jam_collections::Key for jam_account::Key27}]
-    Source: 'crates/jam-account/src/lib.rs', lines 29:0-44:1 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 27:0-42:1 -/
 @[reducible]
 def Key27.Insts.Jam_collectionsKey : jam_collections.Key Key27 := {
   coremarkerCopyInst := Key27.Insts.CoreMarkerCopy
@@ -82,22 +82,22 @@ def Key27.Insts.Jam_collectionsKey : jam_collections.Key Key27 := {
 }
 
 /-- [jam_account::ITEM_DEPOSIT]
-    Source: 'crates/jam-account/src/lib.rs', lines 48:0-48:33
+    Source: 'crates/jam-account/src/lib.rs', lines 46:0-46:33
     Visibility: public -/
 @[global_simps, irreducible] def ITEM_DEPOSIT : Std.U64 := 10#u64
 
 /-- [jam_account::BYTE_DEPOSIT]
-    Source: 'crates/jam-account/src/lib.rs', lines 50:0-50:32
+    Source: 'crates/jam-account/src/lib.rs', lines 48:0-48:32
     Visibility: public -/
 @[global_simps, irreducible] def BYTE_DEPOSIT : Std.U64 := 1#u64
 
 /-- [jam_account::BASE_DEPOSIT]
-    Source: 'crates/jam-account/src/lib.rs', lines 52:0-52:34
+    Source: 'crates/jam-account/src/lib.rs', lines 50:0-50:34
     Visibility: public -/
 @[global_simps, irreducible] def BASE_DEPOSIT : Std.U64 := 100#u64
 
 /-- [jam_account::REQUEST_LEN_BOUND]
-    Source: 'crates/jam-account/src/lib.rs', lines 55:0-55:52
+    Source: 'crates/jam-account/src/lib.rs', lines 53:0-53:52
     Visibility: public -/
 @[global_simps, irreducible]
 def REQUEST_LEN_BOUND : Result Std.U64 := do
@@ -105,7 +105,7 @@ def REQUEST_LEN_BOUND : Result Std.U64 := do
   i - 2#u64
 
 /-- [jam_account::{impl core::clone::Clone for jam_account::ServiceAccount}::clone]:
-    Source: 'crates/jam-account/src/lib.rs', lines 95:4-113:5
+    Source: 'crates/jam-account/src/lib.rs', lines 93:4-111:5
     Visibility: public -/
 def ServiceAccount.Insts.CoreCloneClone.clone
   (self : ServiceAccount) : Result ServiceAccount := do
@@ -120,14 +120,14 @@ def ServiceAccount.Insts.CoreCloneClone.clone
   ok { self with entries := sm, preimages := sm1 }
 
 /-- Trait implementation: [jam_account::{impl core::clone::Clone for jam_account::ServiceAccount}]
-    Source: 'crates/jam-account/src/lib.rs', lines 94:0-114:1 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 92:0-112:1 -/
 @[reducible]
 def ServiceAccount.Insts.CoreCloneClone : core.clone.Clone ServiceAccount := {
   clone := ServiceAccount.Insts.CoreCloneClone.clone
 }
 
 /-- [jam_account::state_key_hash]: loop 0:
-    Source: 'crates/jam-account/src/lib.rs', lines 123:4-126:5
+    Source: 'crates/jam-account/src/lib.rs', lines 121:4-124:5
     Visibility: public -/
 @[rust_loop]
 def state_key_hash_loop
@@ -144,23 +144,23 @@ def state_key_hash_loop
 partial_fixpoint
 
 /-- [jam_account::state_key_hash]:
-    Source: 'crates/jam-account/src/lib.rs', lines 119:0-128:1
+    Source: 'crates/jam-account/src/lib.rs', lines 117:0-126:1
     Visibility: public -/
 def state_key_hash
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (x : Slice Std.U8) :
   Result Key27
   := do
-  let h ← jam_shuffleHasherInst.hash256 x
+  let h ← jam_hashBlake2b256Inst.hash256 x
   let out := Array.repeat 27#usize 0#u8
   let out1 ← state_key_hash_loop h out 0#usize
   ok out1
 
 /-- [jam_account::storage_key]:
-    Source: 'crates/jam-account/src/lib.rs', lines 133:0-138:1
+    Source: 'crates/jam-account/src/lib.rs', lines 131:0-136:1
     Visibility: public -/
 def storage_key
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (k : Slice Std.U8) :
   Result Key27
   := do
@@ -168,13 +168,13 @@ def storage_key
     jam_codec.encode_fixed 4#usize 4294967295#u64 (alloc.vec.Vec.new Std.U8)
   let x1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 x k
   let s := alloc.vec.Vec.deref x1
-  state_key_hash jam_shuffleHasherInst s
+  state_key_hash jam_hashBlake2b256Inst s
 
 /-- [jam_account::request_key]:
-    Source: 'crates/jam-account/src/lib.rs', lines 143:0-148:1
+    Source: 'crates/jam-account/src/lib.rs', lines 141:0-146:1
     Visibility: public -/
 def request_key
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (h : Array Std.U8 32#usize) (z : Std.U32) :
   Result Key27
   := do
@@ -183,10 +183,10 @@ def request_key
   let s ← lift (Array.to_slice h)
   let x1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 x s
   let s1 := alloc.vec.Vec.deref x1
-  state_key_hash jam_shuffleHasherInst s1
+  state_key_hash jam_hashBlake2b256Inst s1
 
 /-- [jam_account::encode_slots]: loop 0:
-    Source: 'crates/jam-account/src/lib.rs', lines 157:4-160:5
+    Source: 'crates/jam-account/src/lib.rs', lines 155:4-158:5
     Visibility: public -/
 @[rust_loop]
 def encode_slots_loop
@@ -205,7 +205,7 @@ def encode_slots_loop
 partial_fixpoint
 
 /-- [jam_account::encode_slots]:
-    Source: 'crates/jam-account/src/lib.rs', lines 153:0-162:1
+    Source: 'crates/jam-account/src/lib.rs', lines 151:0-160:1
     Visibility: public -/
 def encode_slots (t : Slice Std.U32) : Result (alloc.vec.Vec Std.U8) := do
   let i := Slice.len t
@@ -214,13 +214,13 @@ def encode_slots (t : Slice Std.U32) : Result (alloc.vec.Vec Std.U8) := do
   encode_slots_loop t out 0#usize
 
 /-- [jam_account::slot_at]:
-    Source: 'crates/jam-account/src/lib.rs', lines 165:0-167:1 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 163:0-165:1 -/
 def slot_at (v : Slice Std.U8) (pos : Std.Usize) : Result Std.U32 := do
   let i ← jam_codec.decode_le v pos 4#usize
   ok (UScalar.cast .U32 i)
 
 /-- [jam_account::decode_slots]: loop 0:
-    Source: 'crates/jam-account/src/lib.rs', lines 187:4-190:5
+    Source: 'crates/jam-account/src/lib.rs', lines 185:4-188:5
     Visibility: public -/
 @[rust_loop]
 def decode_slots_loop
@@ -240,7 +240,7 @@ def decode_slots_loop
 partial_fixpoint
 
 /-- [jam_account::decode_slots]:
-    Source: 'crates/jam-account/src/lib.rs', lines 173:0-192:1
+    Source: 'crates/jam-account/src/lib.rs', lines 171:0-190:1
     Visibility: public -/
 def decode_slots
   (v : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U32)) := do
@@ -262,7 +262,7 @@ def decode_slots
         ok (some t)
 
 /-- [jam_account::write_footprint]:
-    Source: 'crates/jam-account/src/lib.rs', lines 199:0-223:1
+    Source: 'crates/jam-account/src/lib.rs', lines 197:0-221:1
     Visibility: public -/
 def write_footprint
   (items : Std.U32) (octets : Std.U64) (klen : Std.U64) (old : Option Std.U64)
@@ -303,7 +303,7 @@ def write_footprint
                ok (some (i3, i4))
 
 /-- [jam_account::request_footprint]:
-    Source: 'crates/jam-account/src/lib.rs', lines 228:0-240:1
+    Source: 'crates/jam-account/src/lib.rs', lines 226:0-238:1
     Visibility: public -/
 def request_footprint
   (items : Std.U32) (octets : Std.U64) («exists» : Bool) (z : Std.U32) :
@@ -326,7 +326,7 @@ def request_footprint
            ok (some (i3, i4))
 
 /-- [jam_account::threshold]:
-    Source: 'crates/jam-account/src/lib.rs', lines 247:0-255:1
+    Source: 'crates/jam-account/src/lib.rs', lines 245:0-253:1
     Visibility: public -/
 def threshold
   (items : Std.U32) (octets : Std.U64) (gratis : Std.U64) :
@@ -347,7 +347,7 @@ def threshold
   else ok 0#u128
 
 /-- [jam_account::len_of]:
-    Source: 'crates/jam-account/src/lib.rs', lines 258:0-263:1 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 256:0-261:1 -/
 def len_of (o : Option (alloc.vec.Vec Std.U8)) : Result (Option Std.U64) := do
   match o with
   | none => ok none
@@ -357,7 +357,7 @@ def len_of (o : Option (alloc.vec.Vec Std.U8)) : Result (Option Std.U64) := do
     ok (some i1)
 
 /-- [jam_account::available_at]:
-    Source: 'crates/jam-account/src/lib.rs', lines 269:0-280:1
+    Source: 'crates/jam-account/src/lib.rs', lines 267:0-278:1
     Visibility: public -/
 def available_at (l : Slice Std.U32) (t : Std.U32) : Result Bool := do
   let n := Slice.len l
@@ -388,31 +388,31 @@ def available_at (l : Slice Std.U32) (t : Std.U32) : Result Bool := do
       else ok false
 
 /-- [jam_account::{jam_account::ServiceAccount}::min_balance]:
-    Source: 'crates/jam-account/src/lib.rs', lines 286:4-288:5
+    Source: 'crates/jam-account/src/lib.rs', lines 284:4-286:5
     Visibility: public -/
 def ServiceAccount.min_balance (self : ServiceAccount) : Result Std.U128 := do
   threshold self.items self.octets self.gratis
 
 /-- [jam_account::{jam_account::ServiceAccount}::storage_get]:
-    Source: 'crates/jam-account/src/lib.rs', lines 293:4-295:5
+    Source: 'crates/jam-account/src/lib.rs', lines 291:4-293:5
     Visibility: public -/
 def ServiceAccount.storage_get
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (k : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  let k1 ← storage_key jam_shuffleHasherInst k
+  let k1 ← storage_key jam_hashBlake2b256Inst k
   jam_collections.SortedMap.get Key27.Insts.Jam_collectionsKey self.entries k1
 
 /-- [jam_account::{jam_account::ServiceAccount}::storage_write_counts]:
-    Source: 'crates/jam-account/src/lib.rs', lines 300:4-304:5
+    Source: 'crates/jam-account/src/lib.rs', lines 298:4-302:5
     Visibility: public -/
 def ServiceAccount.storage_write_counts
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (k : Slice Std.U8) (v : Slice Std.U8) :
   Result (Key27 × (Option (Std.U32 × Std.U64)))
   := do
-  let key ← storage_key jam_shuffleHasherInst k
+  let key ← storage_key jam_hashBlake2b256Inst k
   let o ←
     jam_collections.SortedMap.get Key27.Insts.Jam_collectionsKey self.entries
       key
@@ -425,7 +425,7 @@ def ServiceAccount.storage_write_counts
   ok (key, o1)
 
 /-- [jam_account::{jam_account::ServiceAccount}::storage_commit]:
-    Source: 'crates/jam-account/src/lib.rs', lines 308:4-318:5
+    Source: 'crates/jam-account/src/lib.rs', lines 306:4-316:5
     Visibility: public -/
 def ServiceAccount.storage_commit
   (self : ServiceAccount) (key : Key27) (v : Slice Std.U8) (items : Std.U32)
@@ -449,15 +449,15 @@ def ServiceAccount.storage_commit
     ok { self with entries := sm, items, octets }
 
 /-- [jam_account::{jam_account::ServiceAccount}::storage_write]:
-    Source: 'crates/jam-account/src/lib.rs', lines 324:4-333:5
+    Source: 'crates/jam-account/src/lib.rs', lines 322:4-331:5
     Visibility: public -/
 def ServiceAccount.storage_write
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (k : Slice Std.U8) (v : Slice Std.U8) :
   Result (Bool × ServiceAccount)
   := do
   let (key, c) ←
-    ServiceAccount.storage_write_counts jam_shuffleHasherInst self k v
+    ServiceAccount.storage_write_counts jam_hashBlake2b256Inst self k v
   match c with
   | none => ok (false, self)
   | some p =>
@@ -466,10 +466,10 @@ def ServiceAccount.storage_write
     ok (true, self1)
 
 /-- [jam_account::{jam_account::ServiceAccount}::request_get]:
-    Source: 'crates/jam-account/src/lib.rs', lines 339:4-347:5
+    Source: 'crates/jam-account/src/lib.rs', lines 337:4-345:5
     Visibility: public -/
 def ServiceAccount.request_get
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (h : Array Std.U8 32#usize) (z : Std.U64) :
   Result (Option (alloc.vec.Vec Std.U32))
   := do
@@ -478,7 +478,7 @@ def ServiceAccount.request_get
   then ok none
   else
     let i1 ← lift (UScalar.cast .U32 z)
-    let k ← request_key jam_shuffleHasherInst h i1
+    let k ← request_key jam_hashBlake2b256Inst h i1
     let o ←
       jam_collections.SortedMap.get Key27.Insts.Jam_collectionsKey self.entries
         k
@@ -488,34 +488,34 @@ def ServiceAccount.request_get
                 decode_slots s
 
 /-- [jam_account::{jam_account::ServiceAccount}::request_exists]:
-    Source: 'crates/jam-account/src/lib.rs', lines 350:4-355:5 -/
+    Source: 'crates/jam-account/src/lib.rs', lines 348:4-353:5 -/
 def ServiceAccount.request_exists
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (h : Array Std.U8 32#usize) (z : Std.U32) :
   Result Bool
   := do
   let i ← lift (UScalar.cast .U64 z)
-  let o ← ServiceAccount.request_get jam_shuffleHasherInst self h i
+  let o ← ServiceAccount.request_get jam_hashBlake2b256Inst self h i
   match o with
   | none => ok false
   | some _ => ok true
 
 /-- [jam_account::{jam_account::ServiceAccount}::request_set_counts]:
-    Source: 'crates/jam-account/src/lib.rs', lines 359:4-362:5
+    Source: 'crates/jam-account/src/lib.rs', lines 357:4-360:5
     Visibility: public -/
 def ServiceAccount.request_set_counts
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (h : Array Std.U8 32#usize) (z : Std.U32) :
   Result (Key27 × (Option (Std.U32 × Std.U64)))
   := do
   let «exists» ←
-    ServiceAccount.request_exists jam_shuffleHasherInst self h z
-  let k ← request_key jam_shuffleHasherInst h z
+    ServiceAccount.request_exists jam_hashBlake2b256Inst self h z
+  let k ← request_key jam_hashBlake2b256Inst h z
   let o ← request_footprint self.items self.octets «exists» z
   ok (k, o)
 
 /-- [jam_account::{jam_account::ServiceAccount}::request_commit]:
-    Source: 'crates/jam-account/src/lib.rs', lines 365:4-369:5
+    Source: 'crates/jam-account/src/lib.rs', lines 363:4-367:5
     Visibility: public -/
 def ServiceAccount.request_commit
   (self : ServiceAccount) (key : Key27) (t : Slice Std.U32) (items : Std.U32)
@@ -529,16 +529,16 @@ def ServiceAccount.request_commit
   ok { self with entries := sm, items, octets }
 
 /-- [jam_account::{jam_account::ServiceAccount}::request_set]:
-    Source: 'crates/jam-account/src/lib.rs', lines 375:4-384:5
+    Source: 'crates/jam-account/src/lib.rs', lines 373:4-382:5
     Visibility: public -/
 def ServiceAccount.request_set
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (h : Array Std.U8 32#usize) (z : Std.U32)
   (t : Slice Std.U32) :
   Result (Bool × ServiceAccount)
   := do
   let (key, c) ←
-    ServiceAccount.request_set_counts jam_shuffleHasherInst self h z
+    ServiceAccount.request_set_counts jam_hashBlake2b256Inst self h z
   match c with
   | none => ok (false, self)
   | some p =>
@@ -547,17 +547,17 @@ def ServiceAccount.request_set
     ok (true, self1)
 
 /-- [jam_account::{jam_account::ServiceAccount}::request_erase]:
-    Source: 'crates/jam-account/src/lib.rs', lines 390:4-396:5
+    Source: 'crates/jam-account/src/lib.rs', lines 388:4-394:5
     Visibility: public -/
 def ServiceAccount.request_erase
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (h : Array Std.U8 32#usize) (z : Std.U32) :
   Result ServiceAccount
   := do
-  let b ← ServiceAccount.request_exists jam_shuffleHasherInst self h z
+  let b ← ServiceAccount.request_exists jam_hashBlake2b256Inst self h z
   if b
   then
-    let k ← request_key jam_shuffleHasherInst h z
+    let k ← request_key jam_hashBlake2b256Inst h z
     let (_, sm) ←
       jam_collections.SortedMap.remove Key27.Insts.Jam_collectionsKey
         (core.clone.CloneallocvecVec core.clone.CloneU8) self.entries k
@@ -569,10 +569,10 @@ def ServiceAccount.request_erase
   else ok self
 
 /-- [jam_account::{jam_account::ServiceAccount}::historical_lookup]:
-    Source: 'crates/jam-account/src/lib.rs', lines 402:4-416:5
+    Source: 'crates/jam-account/src/lib.rs', lines 400:4-414:5
     Visibility: public -/
 def ServiceAccount.historical_lookup
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (self : ServiceAccount) (t : Std.U32) (h : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
@@ -584,7 +584,7 @@ def ServiceAccount.historical_lookup
   | some p =>
     let i := alloc.vec.Vec.len p
     let i1 ← lift (UScalar.cast .U64 i)
-    let o1 ← ServiceAccount.request_get jam_shuffleHasherInst self h i1
+    let o1 ← ServiceAccount.request_get jam_hashBlake2b256Inst self h i1
     match o1 with
     | none => ok none
     | some l =>
@@ -595,7 +595,7 @@ def ServiceAccount.historical_lookup
       else ok none
 
 /-- [jam_account::effective_supervisor]:
-    Source: 'crates/jam-account/src/lib.rs', lines 427:0-441:1
+    Source: 'crates/jam-account/src/lib.rs', lines 425:0-439:1
     Visibility: public -/
 def effective_supervisor
   (d : jam_collections.SortedMap Std.U32 ServiceAccount) (s : Std.U32) :

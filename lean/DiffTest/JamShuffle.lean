@@ -15,8 +15,8 @@ def tags : List String :=
   ["shuffle", "seq_from_hash", "shuffle_hash"]
 
 /-- The hash parameter of `jam_shuffle` on the Lean side: jam-lean's own $\mathcal{H}$
-    (`JAM.Blake2b.hash256`), so these cases also check the Rust `blake2` crate against it. -/
-def blake2bInst : jam_shuffle.Hasher Unit where
+    (`JAM.Blake2b.hash256`), so these cases also check the proved Rust `jam_hash::Blake2b` against it. -/
+def blake2bInst : jam_hash.Blake2b256 Unit where
   hash256 m :=
     let d := (JAM.Blake2b.hash256
       ⟨(m.val.map fun b => UInt8.ofNat b.val).toArray⟩).toList.map

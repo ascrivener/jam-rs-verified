@@ -10,7 +10,7 @@ use jam_work::Params;
 
 /// A stand-in hash: the first 32 octets of the input, zero-padded.
 struct StubHash;
-impl jam_shuffle::Hasher for StubHash {
+impl jam_hash::Blake2b256 for StubHash {
     fn hash256(m: &[u8]) -> [u8; 32] {
         let mut h = [0u8; 32];
         for i in 0..32.min(m.len()) {

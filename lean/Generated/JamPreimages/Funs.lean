@@ -26,17 +26,17 @@ noncomputable section
 namespace jam_preimages
 
 /-- [jam_preimages::MAX_PREIMAGES]
-    Source: 'crates/jam-preimages/src/lib.rs', lines 24:0-24:37
+    Source: 'crates/jam-preimages/src/lib.rs', lines 25:0-25:37
     Visibility: public -/
 @[global_simps, irreducible] def MAX_PREIMAGES : Std.Usize := 256#usize
 
 /-- [jam_preimages::MAX_DATA]
-    Source: 'crates/jam-preimages/src/lib.rs', lines 26:0-26:35
+    Source: 'crates/jam-preimages/src/lib.rs', lines 27:0-27:35
     Visibility: public -/
 @[global_simps, irreducible] def MAX_DATA : Std.U64 := 33554432#u64
 
 /-- [jam_preimages::bytes_lt]: loop 0:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 1:0-41:1 -/
+    Source: 'crates/jam-preimages/src/lib.rs', lines 1:0-42:1 -/
 @[rust_loop]
 def bytes_lt_loop
   (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) : Result Bool := do
@@ -64,13 +64,13 @@ def bytes_lt_loop
 partial_fixpoint
 
 /-- [jam_preimages::bytes_lt]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 29:0-41:1 -/
+    Source: 'crates/jam-preimages/src/lib.rs', lines 30:0-42:1 -/
 @[reducible]
 def bytes_lt (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   bytes_lt_loop a b 0#usize
 
 /-- [jam_preimages::preimage_lt]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 44:0-52:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 45:0-53:1
     Visibility: public -/
 def preimage_lt
   (a : jam_codec.Preimage) (b : jam_codec.Preimage) : Result Bool := do
@@ -85,7 +85,7 @@ def preimage_lt
     else ok false
 
 /-- [jam_preimages::ordered]: loop 0:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 57:4-64:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 58:4-65:1
     Visibility: public -/
 @[rust_loop]
 def ordered_loop
@@ -105,14 +105,14 @@ def ordered_loop
 partial_fixpoint
 
 /-- [jam_preimages::ordered]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 55:0-64:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 56:0-65:1
     Visibility: public -/
 @[reducible]
 def ordered (xs : Slice jam_codec.Preimage) : Result Bool := do
   ordered_loop xs 1#usize
 
 /-- [jam_preimages::data_fits]: loop 0:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 70:4-79:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 71:4-80:1
     Visibility: public -/
 @[rust_loop]
 def data_fits_loop
@@ -135,29 +135,29 @@ def data_fits_loop
 partial_fixpoint
 
 /-- [jam_preimages::data_fits]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 67:0-79:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 68:0-80:1
     Visibility: public -/
 @[reducible]
 def data_fits (xs : Slice jam_codec.Preimage) : Result Bool := do
   data_fits_loop xs 0#u64 0#usize
 
 /-- [jam_preimages::request_empty]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 82:0-87:1 -/
+    Source: 'crates/jam-preimages/src/lib.rs', lines 83:0-88:1 -/
 def request_empty
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (a : jam_account.ServiceAccount) (h : Array Std.U8 32#usize) (z : Std.U64) :
   Result Bool
   := do
-  let o ← jam_account.ServiceAccount.request_get jam_shuffleHasherInst a h z
+  let o ← jam_account.ServiceAccount.request_get jam_hashBlake2b256Inst a h z
   match o with
   | none => ok false
   | some t => alloc.vec.Vec.is_empty t
 
 /-- [jam_preimages::providable]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 90:0-95:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 91:0-96:1
     Visibility: public -/
 def providable
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (s : Std.U32) (i : Slice Std.U8) :
   Result Bool
@@ -166,17 +166,17 @@ def providable
   match o with
   | none => ok false
   | some a =>
-    let a1 ← jam_shuffleHasherInst.hash256 i
+    let a1 ← jam_hashBlake2b256Inst.hash256 i
     let i1 := Slice.len i
     let i2 ← lift (UScalar.cast .U64 i1)
-    request_empty jam_shuffleHasherInst a a1 i2
+    request_empty jam_hashBlake2b256Inst a a1 i2
 
 /-- [jam_preimages::all_providable]: loop 0:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 100:4-107:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 101:4-108:1
     Visibility: public -/
 @[rust_loop]
 def all_providable_loop
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (xs : Slice jam_codec.Preimage) (i : Std.Usize) :
   Result Bool
@@ -186,38 +186,38 @@ def all_providable_loop
   then
     let p ← Slice.index_usize xs i
     let s := alloc.vec.Vec.deref p.blob
-    let b ← providable jam_shuffleHasherInst d p.requester s
+    let b ← providable jam_hashBlake2b256Inst d p.requester s
     if b
     then
       let i2 ← i + 1#usize
-      all_providable_loop jam_shuffleHasherInst d xs i2
+      all_providable_loop jam_hashBlake2b256Inst d xs i2
     else ok false
   else ok true
 partial_fixpoint
 
 /-- [jam_preimages::all_providable]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 98:0-107:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 99:0-108:1
     Visibility: public -/
 @[reducible]
 def all_providable
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (xs : Slice jam_codec.Preimage) :
   Result Bool
   := do
-  all_providable_loop jam_shuffleHasherInst d xs 0#usize
+  all_providable_loop jam_hashBlake2b256Inst d xs 0#usize
 
 /-- [jam_preimages::integrate_one]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 110:0-122:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 111:0-123:1
     Visibility: public -/
 def integrate_one
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (slot : Std.U32) (p : jam_codec.Preimage) :
   Result (jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   := do
   let s := alloc.vec.Vec.deref p.blob
-  let h ← jam_shuffleHasherInst.hash256 s
+  let h ← jam_hashBlake2b256Inst.hash256 s
   let i := alloc.vec.Vec.len p.blob
   let z ← lift (UScalar.cast .U64 i)
   let (o, get_mut_back) ←
@@ -226,13 +226,13 @@ def integrate_one
   match o with
   | none => ok (get_mut_back none)
   | some a =>
-    let b ← request_empty jam_shuffleHasherInst a h z
+    let b ← request_empty jam_hashBlake2b256Inst a h z
     if b
     then
       let i1 ← lift (UScalar.cast .U32 z)
       let s1 ← lift (Array.to_slice (Array.make 1#usize [ slot ]))
       let (_, a1) ←
-        jam_account.ServiceAccount.request_set jam_shuffleHasherInst a h i1 s1
+        jam_account.ServiceAccount.request_set jam_hashBlake2b256Inst a h i1 s1
       let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 p.blob
       let sm ←
         jam_collections.SortedMap.insert jam_collections.ArrayU832.Insts.Jam_collectionsKey
@@ -241,11 +241,11 @@ def integrate_one
     else ok (get_mut_back o)
 
 /-- [jam_preimages::preimages]: loop 0:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 141:4-144:5
+    Source: 'crates/jam-preimages/src/lib.rs', lines 142:4-145:5
     Visibility: public -/
 @[rust_loop]
 def preimages_loop
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (xs : Slice jam_codec.Preimage) (slot : Std.U32)
   (d : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (i : Std.Usize) :
@@ -255,17 +255,17 @@ def preimages_loop
   if i < i1
   then
     let p ← Slice.index_usize xs i
-    let d1 ← integrate_one jam_shuffleHasherInst d slot p
+    let d1 ← integrate_one jam_hashBlake2b256Inst d slot p
     let i2 ← i + 1#usize
-    preimages_loop jam_shuffleHasherInst xs slot d1 i2
+    preimages_loop jam_hashBlake2b256Inst xs slot d1 i2
   else ok d
 partial_fixpoint
 
 /-- [jam_preimages::preimages]:
-    Source: 'crates/jam-preimages/src/lib.rs', lines 126:0-146:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 127:0-147:1
     Visibility: public -/
 def preimages
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (prior : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (post_acc : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
   (xs : Slice jam_codec.Preimage) (slot : Std.U32) :
@@ -282,11 +282,11 @@ def preimages
       let b1 ← ordered xs
       if b1
       then
-        let b2 ← all_providable jam_shuffleHasherInst prior xs
+        let b2 ← all_providable jam_hashBlake2b256Inst prior xs
         if b2
         then
           let d ←
-            preimages_loop jam_shuffleHasherInst xs slot post_acc 0#usize
+            preimages_loop jam_hashBlake2b256Inst xs slot post_acc 0#usize
           ok (core.result.Result.Ok d)
         else ok (core.result.Result.Err PreimageError.Unneeded)
       else ok (core.result.Result.Err PreimageError.NotSortedUnique)

@@ -6,7 +6,7 @@ use jam_codec::{Assurance, AvailAssignment, AvailabilitySpec, Guarantee, HashDic
 
 /// A stand-in hash: the first 32 octets of the input, zero-padded (any function will do here).
 struct StubHash;
-impl jam_shuffle::Hasher for StubHash {
+impl jam_hash::Blake2b256 for StubHash {
     fn hash256(m: &[u8]) -> [u8; 32] {
         let mut h = [0u8; 32];
         let mut i = 0;

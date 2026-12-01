@@ -582,7 +582,7 @@ theorem roundSplit_eq (g : Int) (T : List JAM.DeferredTransfer) (Rr : List JAM.W
     `acc_seq` returns jam-lean's `accSeq` result through the bridges (and accumulates at most `r`'s
     reports), or the same error. The post-state satisfies `StateInv`. -/
 theorem acc_seq_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (R : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (R : M → PVM.Memory → Prop)
     (hinv : InvokeRefinesInv invI R) (hok : MemOK memI R) (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (params : jam_work.Params) (entropy : Std.Array U8 32#usize) (slot : U32) :
     ∀ (fuel : U128) (inv : I) (g : I128) (t : Slice jam_work.DeferredTransfer) (r : Slice jam_codec.WorkReport)
