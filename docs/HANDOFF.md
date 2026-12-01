@@ -323,8 +323,9 @@ Adam wound the sessions down on 2026-12-01. These are for the next session to pi
     (`claude/trust-hypotheses-fixes`): `AcctCap` is `AllRounds … EntriesFit`; `StateInv` lost S6b/S6c.
   - (2) Fix the description of `BlockAccOK`'s `BlockRoom` clause. Done in #211: it is service-id room
     (`IdRoom`), not a balance bound; `hAC` is described as undischarged, not trusted (crypto).
-  - (3) Starting-state checker: **pending Adam**. Either announce "for states satisfying the
-    invariant" now, or build a proved checker first.
+  - (3) Starting state: **decided (Adam, 2026-12-01)**: announce "for any starting state satisfying
+    the invariant"; `hI` (`StateInv`) and `hs` (`StateInvR`) stay stated assumptions. No proved state
+    checker before the announcement (a possible later follow-up).
   - (4) Give `NativeRuntime'` the premise `compile blob = ok m`. **Done** (same branch).
   - (5) Loosen `AccGasBound` from 2^32 to what is needed (about 2^36). **Done**: 2^36 (the need is
     g + g·⌊g/575⌋ < 2^64, about 2^36.58, and ⌊g/575⌋ < 2^32).

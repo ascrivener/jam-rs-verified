@@ -134,8 +134,9 @@ crypto, a real seal) is not built: the R4 trace evidence stands in for it (Adam,
   parameters), it fails at every later block, and the theorems say nothing about those blocks.
 - **Memory exhaustion.** The physical bounds compare sizes with `usize::MAX`, not with available
   memory; a failed allocation aborts, and Aeneas does not model it.
-- **The start state.** `hI` (`StateInv`) and `hs` (`StateInvR`) are assumptions on the state the
-  theorem starts from. Their preservation is proved; that a real genesis or loaded state satisfies
+- **The start state.** The theorems hold for any starting state satisfying the invariant: `hI`
+  (`StateInv`) and `hs` (`StateInvR`) are stated assumptions on the state the theorem starts from
+  (Adam, 2026-12-01; no proved state checker before the announcement). Their preservation is proved; that a real genesis or loaded state satisfies
   them is not (only the synthetic `stateInv_minimal` and `s0`).
 - **32-bit targets.** `h64` excludes them; the crates refuse to compile for them.
 - **Stack depth.** Aeneas does not model the stack; input-controlled recursion is written as loops,
