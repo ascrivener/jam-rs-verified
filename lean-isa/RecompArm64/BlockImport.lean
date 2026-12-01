@@ -1,6 +1,7 @@
 import RecompArm64.Runtime
 import RecompArm64.ModelCall
 import Refines.JamBlock.Closed
+import Refines.JamBlock.Chain
 
 /-! # Block import, fully closed, with Ψ_M on the ARM64 native recompiler
 
@@ -85,5 +86,39 @@ theorem import_block_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs
           chain (stateOf s) (blockOf b)) ⦄ :=
   import_block_spec _ (Model.modelRuntime_ok h64) hSrs dom h k rp inv hd chain ancestors hanc root xh s b
     hfit hroot hxh hsort hs hcap hu h64 hP hall hI hBA hAC hxfit
+
+/-- **Block import along a chain, Ψ_M on the ARM64 native recompiler.**
+    `Refines.JamBlock.Chain.import_chain_spec_pvm` with Ψ_M the recompiler over `rtI` meeting
+    `NativeRuntime′` (H6, trusted) on the native memory; as `import_chain_spec_interp` plus `hrt`. Also
+    trusts the LNSym AArch64 model. -/
+theorem import_chain_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime R)
+    (hrt : Refines.JamRecompRt.NativeRuntime' target rtI)
+    {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
+    (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
+    (k : jam_hash.shake.Shake) (rp : jam_work.Params)
+    (hd : dom.val = ringDomainOf (Work.paramsOf rp)) (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hE : 0 < (Work.paramsOf rp).epochLen)
+    (rootOf : state.State → Std.Array U8 32#usize)
+    (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) (inv : jam_recomp_rt.invoke.Recomp R)
+    (chain : JAM.Chain) (anc : List jam_codec.Header) (s : state.State)
+    (hanc : chain.ancestors = anc.map header) (hs : StateInvR s)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hlen : anc.length + blocks.length ≤ Usize.max)
+    (hfit : ∀ g ∈ anc ++ blocks.map (fun bx => bx.1.header), (header g).encode.length ≤ Usize.max)
+    (hblk : ∀ bx ∈ blocks, Refines.JamBlock.Chain.BlockOK bx)
+    (hC : Refines.JamBlock.Chain.ChainOK (Work.paramsOf rp)
+      (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) rootOf chain (stateOf s) blocks) :
+    Refines.JamBlock.Chain.importChainR Refines.JamBlock.Closed.blakeProved
+        Refines.JamBlock.Closed.keccakProved Refines.JamBlock.Closed.edProved
+        Refines.JamBlock.Closed.vrfProved Refines.JamBlock.Closed.ringProved
+        (jam_recomp_rt.invoke.Recomp.Insts.Jam_accumulateInvokeInvokeNativeMem rtI)
+        jam_recomp_rt.native_mem.NativeMem.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ rootOf inv anc s blocks ⦃ p =>
+      Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
+        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
+          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+  Refines.JamBlock.Chain.import_chain_spec_pvm _ _ hSrs dom h k rp hd Refines.JamRecompRt.nativeRel
+    (invokeRefinesInv_recomp_arm64 rtI hrt h64) Refines.JamRecompRt.native_memOK h64 hP hE rootOf blocks
+    inv chain anc s hanc hs hI hlen hfit hblk hC
 
 end Recomp.Arm64
