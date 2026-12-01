@@ -376,34 +376,95 @@ end
 
 /-! ## The witness corollary -/
 
-open jam_block Refines.JamBlock.Import in
-/-- **`import_block_with_spec` at the witness**: every hypothesis except the 64-bit target `h64` is
-    discharged, for the state `s0`, the block `b0` and the tiny parameters, with the model crypto
-    instances computing `c0` and the PVM interpreter over the page memory for Ψ_M. So the theorem's
+open jam_block Refines.JamBlock.Import Spec.BlockImport
+
+/-- **`import_block_with_spec` at the witness, for any shape crypto `c`**: every hypothesis except the
+    64-bit target `h64` is discharged, for the state `s0`, the block `b0` and the tiny parameters, with
+    model instances computing `c` and the PVM interpreter over the page memory for Ψ_M. So the theorem's
     hypotheses are jointly satisfiable. -/
+theorem witness_spec (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max) :
+    import.import_block_with blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c) (modelVrf c) (modelRing c)
+      jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () () anc0 root0 xh0 s0 b0 ⦃ p =>
+      Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
+        (JAM.importBlockWith JAM.Params.tiny c chain0 (stateOf s0) (blockOf b0)) ⦄ := by
+  have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
+    rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
+  have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by
+    rw [paramsOf_rpTiny]; exact witness_hI
+  have hBA : Refines.JamBlock.Discharge.BlockAccOK (Work.paramsOf rpTiny) c chain0 (stateOf s0) (blockOf b0) := by
+    rw [paramsOf_rpTiny]; exact witness_hBA c chain0
+  have hAC : Refines.JamBlock.Discharge.AcctCap (Work.paramsOf rpTiny) c chain0 (stateOf s0) (blockOf b0) := by
+    rw [paramsOf_rpTiny]; exact witness_hAC c chain0
+  have hκ := witness_hκ c
+  rw [← paramsOf_rpTiny] at hκ
+  have := Refines.JamBlock.Discharge.import_block_with_spec blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c)
+    (modelVrf c) (modelRing c) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+    jam_pvm.memory.Memory.Insts.Jam_pvmMemMem hashRefines_model rpTiny () () c chain0 anc0 witness_hanc
+    root0 xh0 s0 b0 witness_hfit witness_hroot witness_hxh witness_hsort witness_hs witness_hk witness_hcap
+    (modelEd_refines c) (bsRingRefines_model c hc) (bsVrfRefines_model c hc)
+    witness_hu hashRefines_model Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
+    Refines.JamPvm.memory_memOK keccakRefines_model h64 hP witness_hall hI hBA hAC hκ witness_hxfit
+  rwa [paramsOf_rpTiny] at this
+
+/-- **The witness, rejecting variant**: the shape witness crypto `c0`, whose verifiers return false (so
+    jam-lean rejects b0 at the seal check). Hypotheses that only constrain accepted imports hold here
+    without being exercised; see the accepting variant below. -/
 theorem import_block_with_spec_witness (h64 : 2 ^ 32 < Usize.max) :
     import.import_block_with blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c0) (modelVrf c0) (modelRing c0)
       jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () () anc0 root0 xh0 s0 b0 ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
-        (JAM.importBlockWith JAM.Params.tiny c0 chain0 (stateOf s0) (blockOf b0)) ⦄ := by
-  have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
-    rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
-  have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by
-    rw [paramsOf_rpTiny]; exact witness_hI
-  have hBA : Refines.JamBlock.Discharge.BlockAccOK (Work.paramsOf rpTiny) c0 chain0 (stateOf s0) (blockOf b0) := by
-    rw [paramsOf_rpTiny]; exact witness_hBA c0 chain0
-  have hAC : Refines.JamBlock.Discharge.AcctCap (Work.paramsOf rpTiny) c0 chain0 (stateOf s0) (blockOf b0) := by
-    rw [paramsOf_rpTiny]; exact witness_hAC c0 chain0
-  have hκ := witness_hκ c0
-  rw [← paramsOf_rpTiny] at hκ
-  have := Refines.JamBlock.Discharge.import_block_with_spec blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c0)
-    (modelVrf c0) (modelRing c0) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
-    jam_pvm.memory.Memory.Insts.Jam_pvmMemMem hashRefines_model rpTiny () () c0 chain0 anc0 witness_hanc
-    root0 xh0 s0 b0 witness_hfit witness_hroot witness_hxh witness_hsort witness_hs witness_hk witness_hcap
-    (modelEd_refines c0) (bsRingRefines_model c0 shapeWitness_shape) (bsVrfRefines_model c0 shapeWitness_shape)
-    witness_hu hashRefines_model Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
-    Refines.JamPvm.memory_memOK keccakRefines_model h64 hP witness_hall hI hBA hAC hκ witness_hxfit
-  rwa [paramsOf_rpTiny] at this
+        (JAM.importBlockWith JAM.Params.tiny c0 chain0 (stateOf s0) (blockOf b0)) ⦄ :=
+  witness_spec c0 shapeWitness_shape h64
+
+/-! ## Accepting variant -/
+
+/-- An accepting shape crypto: every signature and VRF proof verifies; VRF outputs and the ring root are
+    the shape witness's fixed-length zeros. -/
+def cA : JAM.Crypto :=
+  { shapeWitness with
+    edVerify := fun _ _ _ => true
+    bsVerify := fun _ _ _ _ => true
+    bsRingVerify := fun _ _ _ _ => true }
+
+theorem cA_shape : BsShape cA :=
+  ⟨fun _ => by simp [cA, shapeWitness], fun _ => by simp [cA, shapeWitness],
+   fun _ => by simp [cA, shapeWitness]⟩
+
+/-- The header stage accepts b0 (it does not use the crypto). -/
+theorem hdr_ok : headerStage chain0 (stateOf s0) (blockOf b0) = .ok () := by
+  have h1 := witness_hroot
+  have h2 := witness_hxh
+  simp only [hashList, blockOf] at h1 h2
+  unfold headerStage hdr
+  simp [chain0, blockOf, b0, h0, header, h1, h2]
+  rfl
+
+/-- **jam-lean's import accepts (σ0, b0) under `cA`**. After the header stage (`hdr_ok`, which discharges
+    H_R and H_X without evaluating a hash), the remaining stages are decided by the kernel. -/
+theorem import_isOk :
+    (JAM.importBlockWith JAM.Params.tiny cA chain0 (stateOf s0) (blockOf b0)).isOk = true := by
+  rw [importBlockWith_eq, throughGuarantees_stages, hdr_ok]
+  decide +kernel
+
+theorem lifts_ok {α β : Type} {f : α → β} {r : core.result.Result α jam_block.import.BlockError}
+    {e : Except JAM.BlockError β} (h : Lifts f r e) (he : e.isOk = true) :
+    ∃ a, r = .Ok a ∧ e = .ok (f a) := by
+  cases r with
+  | Ok a => exact ⟨a, rfl, h⟩
+  | Err x =>
+    obtain ⟨y, -, rfl⟩ := h
+    simp [Except.isOk, Except.toBool] at he
+
+/-- **The witness, accepting variant**: under the accepting crypto `cA`, with model instances computing it,
+    the Rust import of b0 on s0 returns `Ok st`, and jam-lean's import is `ok` with the bridged `st`. -/
+theorem import_block_with_spec_witness_accepting (h64 : 2 ^ 32 < Usize.max) :
+    import.import_block_with blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd cA) (modelVrf cA)
+      (modelRing cA) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () () anc0 root0 xh0 s0 b0 ⦃ p =>
+      ∃ st, p.1 = .Ok st ∧ JAM.importBlockWith JAM.Params.tiny cA chain0 (stateOf s0) (blockOf b0)
+        = .ok (stateOf st.1, importTrace st.2) ⦄ :=
+  WP.spec_mono (witness_spec cA cA_shape h64) fun _ h => lifts_ok h import_isOk
 
 end Refines.JamBlock.Witness
