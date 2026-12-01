@@ -56,7 +56,7 @@ def instances.Vrf.Insts.Jam_safroleBsVrf {H : Type _} (jam_hashSha512Inst :
 }
 
 /-- [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}::ring_output]:
-    Source: 'crates/jam-safrole/src/instances.rs', lines 44:4-46:5
+    Source: 'crates/jam-safrole/src/instances.rs', lines 55:4-57:5
     Visibility: public -/
 def instances.Ring.Insts.Jam_safroleBsRing.ring_output
   {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
@@ -67,7 +67,7 @@ def instances.Ring.Insts.Jam_safroleBsRing.ring_output
   jam_bandersnatch.thin.output jam_hashSha512Inst proof
 
 /-- [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}::ring_verify]:
-    Source: 'crates/jam-safrole/src/instances.rs', lines 39:4-41:5
+    Source: 'crates/jam-safrole/src/instances.rs', lines 49:4-52:5
     Visibility: public -/
 def instances.Ring.Insts.Jam_safroleBsRing.ring_verify
   {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
@@ -76,11 +76,12 @@ def instances.Ring.Insts.Jam_safroleBsRing.ring_verify
   (proof : Slice Std.U8) :
   Result Bool
   := do
-  jam_ring.verify.verify jam_hashSha512Inst jam_hashShake128Inst self.srs root
-    ctx msg proof
+  let ring_size ← jam_ring.root.keyset_size self.dom
+  jam_ring.verify.verify081 jam_hashSha512Inst jam_hashShake128Inst self.srs
+    ring_size root ctx msg proof
 
 /-- [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}::ring_root]:
-    Source: 'crates/jam-safrole/src/instances.rs', lines 35:4-37:5
+    Source: 'crates/jam-safrole/src/instances.rs', lines 38:4-47:5
     Visibility: public -/
 def instances.Ring.Insts.Jam_safroleBsRing.ring_root
   {H : Type _} {K : Type _} (jam_hashSha512Inst : jam_hash.Sha512 H)
@@ -88,10 +89,13 @@ def instances.Ring.Insts.Jam_safroleBsRing.ring_root
   (keys : Slice (Array Std.U8 32#usize)) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  jam_ring.root.root self.srs keys
+  let ring_size ← jam_ring.root.keyset_size self.dom
+  let a ← jam_ring.curve.padding
+  let a1 ← jam_ring.curve.blinding_base
+  jam_ring.root.root_with self.srs ring_size keys a a1
 
 /-- Trait implementation: [jam_safrole::instances::{impl jam_safrole::BsRing for jam_safrole::instances::Ring<H, K>}]
-    Source: 'crates/jam-safrole/src/instances.rs', lines 34:0-47:1 -/
+    Source: 'crates/jam-safrole/src/instances.rs', lines 37:0-58:1 -/
 @[reducible]
 def instances.Ring.Insts.Jam_safroleBsRing {H : Type _} {K : Type _}
   (jam_hashSha512Inst : jam_hash.Sha512 H) (jam_hashShake128Inst :

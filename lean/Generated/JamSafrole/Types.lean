@@ -40,10 +40,11 @@ structure BsVrf (Self : Type _) where
   bs_output : Slice Std.U8 → Result (Array Std.U8 32#usize)
 
 /-- [jam_safrole::instances::Ring]
-    Source: 'crates/jam-safrole/src/instances.rs', lines 28:0-32:1
+    Source: 'crates/jam-safrole/src/instances.rs', lines 30:0-35:1
     Visibility: public -/
 structure instances.Ring (H : Type _) (K : Type _) where
   srs : jam_ring.srs.Srs
+  dom : Std.Usize
   h : H
   k : K
 

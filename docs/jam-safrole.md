@@ -86,6 +86,19 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
   crypto child's proved Rust ring VRF will replace it. Its `thin::output` already proves
   `bsRingOut` (`Thin.vrfOutput`).
 
+**Proved instances** (`src/instances.rs`, `lean/Refines/JamSafrole/Instances.lean`).
+- `Vrf<H>` is the proved Thin VRF (jam-bandersnatch). `Ring<H, K>` is the proved ring VRF
+  (jam-ring) over a parsed SRS and a ring domain `dom`; its ring size is `keyset_size(dom)`.
+- `vrf_refines` and `ring_refines` close `BsVrfRefines` / `BsRingRefines` at jam-lean's
+  `JAM.cryptoFor s dom`, through `Spec.Instances` (field lemmas by `rfl`). The ring instance needs
+  `DomOK dom` (`257 ≤ dom ≤ 2^16`). The chain's domain is `ringDomainOf p = domainSize (3 · C)`;
+  `Spec.Instances.domainSize_bounds` gives `DomOK` for it when `3 · C + 257 ≤ 2^16`
+  (tiny, fuzz and full: `domainSize_bounds_tiny`, `_fuzz`, `_full`).
+- `safrole_real`, `seal_valid_real`, their `_model` and `_proved` versions, and the `_crypto`
+  corollaries at `JAM.crypto s` (`dom = 2048`).
+- Tested in `tests/instances.rs` against the Draft 35 ring vectors at two domains: 2048 (ring size
+  1791) and 512 (ring size 255).
+
 **Building blocks:**
 - keys `key_bs_spec`, `key_ed_spec`, `null_key_spec`;
 - hashes `hash_eq_spec`, `hash_lt_spec` (= `octetLt`), `contains_hash_spec`;

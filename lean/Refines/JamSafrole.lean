@@ -14,6 +14,7 @@ import Refines.JamSafrole.Instances
   `ParamsAgree`), **`seal_valid_spec`** (= `JAM.sealValid params c`, under `BsVrfRefines`), and the
   witness corollaries `safrole_model`, `seal_valid_model`.
 * `Instances`: the proved Bandersnatch instances (`instances.rs`): **`vrf_refines`** (the Thin VRF
-  refines `JAM.crypto s`), **`ring_refines`** (the ring VRF over a parsed SRS refines `JAM.crypto s`),
-  and `safrole_real`, `seal_valid_real` (Safrole and the seal check against the closed model's crypto),
-  with hash witnesses `safrole_real_model`, `seal_valid_real_model`. -/
+  refines `JAM.cryptoFor s dom`), **`ring_refines`** (the ring VRF over a parsed SRS and a ring domain
+  in `[257, 2^16]` refines `JAM.cryptoFor s dom`), and `safrole_real`, `seal_valid_real` (Safrole and
+  the seal check against the closed model's crypto), with hash witnesses `safrole_real_model`,
+  `seal_valid_real_model`, and the `JAM.crypto s` corollaries (`dom = 2048`). -/
