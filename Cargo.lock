@@ -140,6 +140,7 @@ dependencies = [
  "jam-history",
  "jam-safrole",
  "jam-statistics",
+ "jam-trie",
 ]
 
 [[package]]

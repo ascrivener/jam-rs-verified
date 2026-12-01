@@ -10,3 +10,4 @@ public import Generated.JamHash.Funs
 public import Generated.JamHistory.Funs
 public import Generated.JamSafrole.Funs
 public import Generated.JamStatistics.Funs
+public import Generated.JamTrie.Funs
