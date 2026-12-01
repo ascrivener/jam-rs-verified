@@ -3,20 +3,13 @@
 use super::accumulate::*;
 use super::general::{CASH, FULL, HUH, OK, WHO};
 use crate::ctx::{AccCtx, Implications, PartialState};
-use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_account::{Accounts, ServiceAccount};
 use jam_collections::{SortedMap, SortedSet};
 use jam_pvm::mem::Mem;
 use jam_pvm::memory::{Memory, Perm};
 use jam_pvm::psi_h::HostStatus;
 
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
-type B = Blake2b256;
+type B = jam_hash::Blake2b;
 
 fn account(balance: u64) -> ServiceAccount {
     ServiceAccount {

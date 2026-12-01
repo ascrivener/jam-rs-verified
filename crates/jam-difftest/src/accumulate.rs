@@ -22,7 +22,8 @@
 
 use std::io::{self, Write};
 
-use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_account::{Accounts, ServiceAccount};
+use jam_hash::Blake2b256;
 use jam_accumulate::host::general::{count_writable, heap_bounds, host_fetch, host_gas, host_info, host_lookup, host_read};
 use jam_codec::{WorkError, WorkResult};
 use jam_collections::SortedMap;
@@ -33,15 +34,9 @@ use jam_work::{AccumulateInput, DeferredTransfer, OperandTuple, Params};
 
 use crate::{hex, Lcg};
 
-/// Blake2b-256 from the `blake2` crate; the Lean side uses jam-lean's own `JAM.Blake2b.hash256`.
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
-type B = Blake2b256;
+/// The proved Blake2b-256 (`jam_hash::Blake2b`); the Lean side uses jam-lean's own
+/// `JAM.Blake2b.hash256`.
+type B = jam_hash::Blake2b;
 
 /// The first page of the window the cases point at.
 const BASE: u32 = 0x10000;

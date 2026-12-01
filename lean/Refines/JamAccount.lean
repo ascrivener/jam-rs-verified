@@ -5,6 +5,7 @@ import Spec.JamAccount
 import Spec.ByteArray
 import Refines.JamCodec
 import Refines.JamCollections
+import Refines.JamHash.Blake2b
 
 /-! # The Rust service accounts refine jam-lean's (GP v0.8.1 §9)
 
@@ -15,7 +16,7 @@ without panicking and returns exactly jam-lean's value, read through the bridges
 `Bridge/JamAccount.lean`, and keeps the accounts' invariant `AcctInv`.
 
 **Hypotheses.**
-* `HashRefines inst.hash256` for functions taking a `Hasher`: the instance computes Blake2b-256
+* `HashRefines inst.hash256` for functions taking a `jam_hash::Blake2b256` instance: the instance computes Blake2b-256
   (shared with jam-trie; witness `Bridge.hashRefines_model`, applied in `storage_write_model`).
 * Physical size bounds, as for jam-collections' `hcap`: a key or value shorter than
   `usize::MAX − 4` octets (`hk`), and a dictionary with fewer than `usize::MAX` entries (`hcap`).
@@ -107,7 +108,7 @@ theorem hash_sbytes {f : Slice U8 → Result (Std.Array U8 32#usize)} (hH : Hash
   rw [octets_eq_byteArr, hro, Spec.toList_eq_data]; rfl
 
 /-- The first 27 octets of $\mathcal{H}(\mathbf{x})$. -/
-theorem state_key_hash_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem state_key_hash_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (x : Slice U8) :
     state_key_hash inst x ⦃ k => key27 k = JAM.ServiceAccount.stateKeyHash (sbytes x) ⦄ := by
   obtain ⟨d, hd, hdo⟩ := hash_sbytes hH x
@@ -119,7 +120,7 @@ theorem state_key_hash_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashR
   simp [octets, List.map_take]
 
 /-- The octets of `x ++ k`, hashed: the state-key hash of a prefix and a slice. -/
-theorem key_of_prefix_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem key_of_prefix_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (l : Usize) (x : U64) (k : Slice U8) (hl : l.val = 4) (hk : k.val.length + 4 ≤ Usize.max) :
     (do
       let v ← jam_codec.encode_fixed l x (alloc.vec.Vec.new Std.U8)
@@ -141,7 +142,7 @@ theorem key_of_prefix_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRe
   simp [bytes, hl]
 
 /-- $C(s, \mathcal{E}_4(2^{32}-1) \frown \mathbf{k})$'s hash part. -/
-theorem storage_key_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem storage_key_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (k : Slice U8) (hk : k.val.length + 4 ≤ Usize.max) :
     storage_key inst k ⦃ r => key27 r = JAM.ServiceAccount.storageKey (sbytes k) ⦄ := by
   unfold storage_key
@@ -150,7 +151,7 @@ theorem storage_key_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefi
   simpa using this
 
 /-- $C(s, \mathcal{E}_4(z) \frown h)$'s hash part. -/
-theorem request_key_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_key_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (h : Std.Array U8 32#usize) (z : U32) :
     request_key inst h z ⦃ r => key27 r = JAM.ServiceAccount.requestKey (octets32 h) z.val ⦄ := by
   unfold request_key
@@ -368,7 +369,7 @@ theorem threshold_spec (items : U32) (octets gratis : U64) :
 /-! ## Storage -/
 
 /-- $\mathbf{s}[\mathbf{k}]$. -/
-theorem storage_get_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem storage_get_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (k : Slice U8) (ha : AcctInv a) (hk : k.val.length + 4 ≤ Usize.max) :
     ServiceAccount.storage_get inst a k ⦃ r =>
       r.map bytes = (accountOf a).storageGet (sbytes k) ⦄ := by
@@ -390,7 +391,7 @@ theorem len_of_spec (o : Option (alloc.vec.Vec U8)) :
     exact this
 
 /-- The state-key hash of $\mathbf{k}$ and the footprint after writing $\mathbf{v}$ under it. -/
-theorem storage_write_counts_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem storage_write_counts_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (k v : Slice U8) (ha : AcctInv a) (hk : k.val.length + 4 ≤ Usize.max) :
     ServiceAccount.storage_write_counts inst a k v ⦃ r =>
       key27 r.1 = JAM.ServiceAccount.storageKey (sbytes k) ∧
@@ -465,7 +466,7 @@ theorem storage_commit_spec (a : ServiceAccount) (key : Key27) (v : Slice U8) (i
 /-- The account after $\Omega_W$ writes $\mathbf{v}$ under $\mathbf{k}$: either `true` and jam-lean's
     `storageWrite`, or `false`, the account unchanged, and jam-lean's result has $a_i \ge 2^{32}$ or
     $a_o \ge 2^{64}$ (so $\Omega_W$ answers FULL there). -/
-theorem storage_write_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem storage_write_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (k v : Slice U8) (ha : AcctInv a) (hk : k.val.length + 4 ≤ Usize.max)
     (hcap : a.entries.val.length < Usize.max) :
     ServiceAccount.storage_write inst a k v ⦃ r =>
@@ -505,7 +506,7 @@ theorem sbytes_deref (v : alloc.vec.Vec U8) : sbytes (alloc.vec.Vec.deref v) = b
   simp [sbytes, bytes, alloc.vec.Vec.deref]
 
 /-- $\mathbf{l}[h, z]$. -/
-theorem request_get_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_get_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (h : Std.Array U8 32#usize) (z : U64) (ha : AcctInv a) :
     ServiceAccount.request_get inst a h z ⦃ r =>
       r.map (fun t => slotsOf t.val) = (accountOf a).requestGet (octets32 h) z.val ⦄ := by
@@ -531,7 +532,7 @@ theorem request_get_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefi
       exact this
 
 /-- Whether $\mathbf{l}[h, z]$ is defined. -/
-theorem request_exists_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_exists_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (h : Std.Array U8 32#usize) (z : U32) (ha : AcctInv a) :
     ServiceAccount.request_exists inst a h z ⦃ r =>
       r = ((accountOf a).requestGet (octets32 h) z.val).isSome ⦄ := by
@@ -544,7 +545,7 @@ theorem request_exists_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashR
   cases o <;> simp
 
 /-- The state-key hash of $(h, z)$ and the footprint after setting $\mathbf{l}[h, z]$. -/
-theorem request_set_counts_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_set_counts_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (h : Std.Array U8 32#usize) (z : U32) (ha : AcctInv a) :
     ServiceAccount.request_set_counts inst a h z ⦃ r =>
       key27 r.1 = JAM.ServiceAccount.requestKey (octets32 h) z.val ∧
@@ -579,7 +580,7 @@ theorem request_commit_spec (a : ServiceAccount) (key : Key27) (t : Slice U32) (
 
 /-- The account with $\mathbf{l}[h, z]$ set to `t`: either `true` and jam-lean's `requestSet`, or
     `false`, the account unchanged, and jam-lean's result has $a_i \ge 2^{32}$ or $a_o \ge 2^{64}$. -/
-theorem request_set_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_set_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (h : Std.Array U8 32#usize) (z : U32) (t : Slice U32) (ha : AcctInv a)
     (hcap : a.entries.val.length < Usize.max) (ht : 9 + 4 * t.val.length ≤ Usize.max) :
     ServiceAccount.request_set inst a h z t ⦃ r =>
@@ -607,7 +608,7 @@ theorem request_set_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefi
     by_cases hx : ((accountOf a).requestGet (octets32 h) z.val).isSome <;> simp_all [accountOf]
 
 /-- The account with $(h, z)$ removed from $\mathbf{l}$: jam-lean's `requestErase`. -/
-theorem request_erase_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_erase_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (h : Std.Array U8 32#usize) (z : U32) (ha : AcctInv a) :
     ServiceAccount.request_erase inst a h z ⦃ r =>
       accountOf r = (accountOf a).requestErase (octets32 h) z.val ∧ AcctInv r ⦄ := by
@@ -667,7 +668,7 @@ theorem min_balance_spec (a : ServiceAccount) :
   rfl
 
 /-- $\Lambda(a, t, h)$. -/
-theorem historical_lookup_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem historical_lookup_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : ServiceAccount) (t : U32) (h : Std.Array U8 32#usize) (ha : AcctInv a) :
     ServiceAccount.historical_lookup inst a t h ⦃ r =>
       r.map bytes = (accountOf a).historicalLookup t.val (octets32 h) ⦄ := by
@@ -723,8 +724,8 @@ theorem effective_supervisor_spec (d : jam_collections.SortedMap U32 ServiceAcco
 
 /-! ## Witnesses: the hash hypothesis is satisfiable, and the theorems apply to it -/
 
-/-- The `Hasher` instance computing jam-lean's own Blake2b-256 (`Bridge.model`). -/
-def modelHasher : jam_shuffle.Hasher Unit := { hash256 := Bridge.model }
+/-- The `Blake2b256` instance computing jam-lean's own Blake2b-256 (`Bridge.model`). -/
+def modelHasher : jam_hash.Blake2b256 Unit := { hash256 := Bridge.model }
 
 /-- `storage_write_spec` at the model hash: `HashRefines` is satisfiable, so the theorem is not
     vacuous. -/
@@ -755,5 +756,36 @@ theorem historical_lookup_model (a : ServiceAccount) (t : U32) (h : Std.Array U8
     ServiceAccount.historical_lookup modelHasher a t h ⦃ r =>
       r.map bytes = (accountOf a).historicalLookup t.val (octets32 h) ⦄ :=
   historical_lookup_spec modelHasher hashRefines_model a t h ha
+
+/-! ## The proved Blake2b: `jam_hash::Blake2b` discharges the hash hypothesis by theorem -/
+
+/-- `storage_write_spec` at `jam_hash::Blake2b`, with no hash hypothesis left. -/
+theorem storage_write_blake2b (a : ServiceAccount) (k v : Slice U8) (ha : AcctInv a)
+    (hk : k.val.length + 4 ≤ Usize.max) (hcap : a.entries.val.length < Usize.max) :
+    ServiceAccount.storage_write jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 a k v ⦃ r =>
+      (r.1 = true ∧ accountOf r.2 = (accountOf a).storageWrite (sbytes k) (sbytes v) ∧ AcctInv r.2) ∨
+      (r.1 = false ∧ r.2 = a ∧
+        (2 ^ 32 ≤ ((accountOf a).storageWrite (sbytes k) (sbytes v)).items ∨
+         2 ^ 64 ≤ ((accountOf a).storageWrite (sbytes k) (sbytes v)).octets)) ⦄ :=
+  storage_write_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines a k v ha hk hcap
+
+/-- `request_set_spec` at `jam_hash::Blake2b`. -/
+theorem request_set_blake2b (a : ServiceAccount) (h : Std.Array U8 32#usize) (z : U32)
+    (t : Slice U32) (ha : AcctInv a) (hcap : a.entries.val.length < Usize.max)
+    (ht : 9 + 4 * t.val.length ≤ Usize.max) :
+    ServiceAccount.request_set jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 a h z t ⦃ r =>
+      (r.1 = true ∧
+        accountOf r.2 = (accountOf a).requestSet (octets32 h) z.val (slotsOf t.val) ∧ AcctInv r.2) ∨
+      (r.1 = false ∧ r.2 = a ∧
+        (2 ^ 32 ≤ ((accountOf a).requestSet (octets32 h) z.val (slotsOf t.val)).items ∨
+         2 ^ 64 ≤ ((accountOf a).requestSet (octets32 h) z.val (slotsOf t.val)).octets)) ⦄ :=
+  request_set_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines a h z t ha hcap ht
+
+/-- `historical_lookup_spec` at `jam_hash::Blake2b`. -/
+theorem historical_lookup_blake2b (a : ServiceAccount) (t : U32) (h : Std.Array U8 32#usize)
+    (ha : AcctInv a) :
+    ServiceAccount.historical_lookup jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 a t h ⦃ r =>
+      r.map bytes = (accountOf a).historicalLookup t.val (octets32 h) ⦄ :=
+  historical_lookup_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines a t h ha
 
 end Refines.JamAccount

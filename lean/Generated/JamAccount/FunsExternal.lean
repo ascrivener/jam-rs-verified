@@ -3,4 +3,4 @@
 module
 public import Generated.JamCodec.Funs
 public import Generated.JamCollections.Funs
-public import Generated.JamShuffle.Funs
+public import Generated.JamHash.Funs
