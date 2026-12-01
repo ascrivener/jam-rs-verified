@@ -305,6 +305,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-rs-target"
+version = "0.1.0"
+dependencies = [
+ "jam-account",
+ "jam-accumulate",
+ "jam-block",
+ "jam-codec",
+ "jam-collections",
+ "jam-disputes",
+ "jam-hash",
+ "jam-ring",
+ "jam-safrole",
+ "jam-statistics",
+ "jam-work",
+]
+
+[[package]]
 name = "jam-safrole"
 version = "0.0.0"
 dependencies = [

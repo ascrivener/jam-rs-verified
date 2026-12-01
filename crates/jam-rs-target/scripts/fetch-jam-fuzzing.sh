@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fetch jam-conformance/jam-fuzzing's fuzz-proto/ (the protocol, minifuzz and the official GP v0.8.1
+# fuzzer sessions) at the pinned commit, as jam-lean's target pins it, into DEST (default
+# crates/jam-rs-target/vendor/jam-fuzzing). A shallow, sparse fetch: the repository's fuzz-reports/
+# is gigabytes.
+set -euo pipefail
+REPO=https://github.com/jam-conformance/jam-fuzzing
+COMMIT=15f206d7e79b3db5f70eea6512766bf7aed665fb   # [0.8.1] minifuzz examples
+DEST="${1:-$(dirname "$0")/../vendor/jam-fuzzing}"
+if [ "$(git -C "$DEST" rev-parse HEAD 2>/dev/null || true)" != "$COMMIT" ]; then
+  rm -rf "$DEST"
+  mkdir -p "$DEST"
+  git -C "$DEST" init --quiet
+  git -C "$DEST" remote add origin "$REPO"
+  git -C "$DEST" sparse-checkout set fuzz-proto
+  git -C "$DEST" fetch --quiet --depth 1 --filter=blob:none origin "$COMMIT"
+  git -C "$DEST" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+fi
+echo "jam-fuzzing at $(git -C "$DEST" rev-parse HEAD)"
