@@ -4,6 +4,8 @@ import Spec.BlockBalance
 import Bridge.JamBlock
 import Refines.JamBlock.Inv
 import Refines.JamBlock.Encode
+import Refines.JamBlock.Params
+import Bridge.JamBlockState
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
 
