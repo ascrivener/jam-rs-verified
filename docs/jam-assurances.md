@@ -10,7 +10,8 @@ $\rho$ after assurances are computed.
   `AssurancesInput` and `AssurancesError` live here; the errors are jam-lean's (the vectors' names).
 - **Crypto is a parameter.**
   - Ed25519 comes through `jam_ed25519::EdVerify`. The `Zip215<H: Sha512>` instance is the proved one.
-  - Blake2b comes through jam-shuffle's `Hasher`.
+  - Blake2b comes through `jam_hash::Blake2b256`; `assurances_blake2b` applies the theorem to the
+    proved `jam_hash::Blake2b`, with no hash hypothesis.
 - **Order of checks.** jam-lean's order: each assurance in turn, then within it the assurer index's
   range, the strict order of assurers, the signature over
   $\mathsf{X}_A \frown \mathcal{H}(\mathcal{E}(\mathbf{H}_P, f))$, and finally the bits.

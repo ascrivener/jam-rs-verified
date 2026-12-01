@@ -1,5 +1,6 @@
 import Refines.JamReports.Pass2
 import Refines.JamEd25519.Verify
+import Refines.JamHash.Blake2b
 
 /-! # Reports (`crates/jam-reports`): the guarantees transition (jam-lean `JAM.guarantees`) -/
 
@@ -167,7 +168,7 @@ theorem length_le_of_pairwise_lt (l : List Nat) (h : l.Pairwise (· < ·)) (M N 
 /-- **The guarantees transition** (jam-lean `JAM.guarantees`, GP §11.3–11.5): the Rust `guarantees`
     returns, without panicking, jam-lean's result on the bridged inputs (the same error, in jam-lean's
     check order, or the same ρ′, reporters and reported packages). -/
-theorem guarantees_spec {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+theorem guarantees_spec {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
@@ -265,12 +266,28 @@ theorem guarantees_model (srs : JamCrypto.Ring.Srs) (b : Bool) (params : jam_wor
     (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
     (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
     (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
-    guarantees (⟨Bridge.model⟩ : jam_shuffle.Hasher Unit)
+    guarantees (⟨Bridge.model⟩ : jam_hash.Blake2b256 Unit)
       (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params () i
       delta rho xs ⦃ r =>
       reportsResult r = JAM.guarantees (paramsOf params) (JAM.crypto srs) (reportsInput i (fun _ => b))
         (accountsOf delta) (availAssignments rho.val) (xs.val.map guarantee) ⦄ :=
   guarantees_spec _ Bridge.hashRefines_model _ _ (Refines.JamEd25519.zip215_edVerifyRefines_model srs)
+    _ () _ (anchorConst_refines b) params i hi delta hd rho xs hall
+
+/-- `guarantees_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem guarantees_blake2b (srs : JamCrypto.Ring.Srs) (b : Bool) (params : jam_work.Params)
+    (i : ReportsInput) (hi : InputInv i)
+    (delta : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv delta)
+    (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment)) (xs : alloc.vec.Vec jam_codec.Guarantee)
+    (hall : ∀ x ∈ xs.val, GuaranteeOk x) :
+    guarantees jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
+      (jam_ed25519.Zip215.Insts.Jam_ed25519EdVerify Bridge.sha512Inst) (anchorConst b) params () i delta
+      rho xs ⦃ r =>
+      reportsResult r = JAM.guarantees (paramsOf params) (JAM.crypto srs) (reportsInput i (fun _ => b))
+        (accountsOf delta) (availAssignments rho.val) (xs.val.map guarantee) ⦄ :=
+  guarantees_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ _
+    (Refines.JamEd25519.zip215_edVerifyRefines_model srs)
     _ () _ (anchorConst_refines b) params i hi delta hd rho xs hall
 
 end Refines.JamReports

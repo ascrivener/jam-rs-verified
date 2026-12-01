@@ -16,7 +16,8 @@
 
 use std::io::{self, Write};
 
-use jam_account::{Hasher, ServiceAccount};
+use jam_account::ServiceAccount;
+use jam_hash::Blake2b256;
 use jam_accumulate::accumulation::AccumulationError;
 use jam_accumulate::ctx::PartialState;
 use jam_accumulate::invoke::Interp;
@@ -32,14 +33,14 @@ use jam_work::{DeferredTransfer, Params};
 use crate::{hex, Lcg};
 
 /// Blake2b-256 from the `blake2` crate; the Lean side uses jam-lean's own `JAM.Blake2b.hash256`.
-struct Blake2b256;
-impl Hasher for Blake2b256 {
+struct RefBlake2b;
+impl Blake2b256 for RefBlake2b {
     fn hash256(m: &[u8]) -> [u8; 32] {
         use blake2::Digest;
         blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
     }
 }
-type B = Blake2b256;
+type B = RefBlake2b;
 
 const MEMO: u32 = 8;
 

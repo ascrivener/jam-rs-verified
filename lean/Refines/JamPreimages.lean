@@ -256,7 +256,7 @@ theorem get_account_spec (d : jam_collections.SortedMap U32 jam_account.ServiceA
   obtain ⟨e, he, rfl⟩ := h2 a ha
   exact hd.2 e he
 
-theorem request_empty_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem request_empty_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (a : jam_account.ServiceAccount) (ha : AcctInv a) (h : Std.Array U8 32#usize) (z : U64) :
     request_empty inst a h z ⦃ b => b = ((accountOf a).requestGet (octets32 h) z.val == some []) ⦄ := by
   unfold request_empty
@@ -269,7 +269,7 @@ theorem request_empty_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRe
     by_cases h0 : t.val = [] <;> simp [slotsOf, h0, alloc.vec.Vec.len]
 
 /-- $Y(\mathbf{d}, s, \mathbf{i})$. -/
-@[step] theorem providable_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+@[step] theorem providable_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv d) (s : U32)
     (i : Slice U8) :
     providable inst d s i ⦃ b => b = JAM.providable (accountsOf d) s.val (sbytes i) ⦄ := by
@@ -290,7 +290,7 @@ theorem request_empty_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRe
     have : octets32 hh = (JAM.Blake2b.hash256 ⟨(sbytes i).toArray⟩).toList := hho
     rw [this]
 
-theorem all_providable_loop_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem all_providable_loop_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv d)
     (xs : Slice jam_codec.Preimage) (i : Usize) :
     all_providable_loop inst d xs i ⦃ b =>
@@ -342,7 +342,7 @@ theorem clone_blob (v : alloc.vec.Vec U8) : alloc.vec.CloneVec.clone core.clone.
   simpa [core.clone.CloneallocvecVec] using this
 
 /-- One step of $I$: `integrate_one` is `Spec.Preimages.integStep`, keeping the invariants. -/
-theorem integrate_one_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem integrate_one_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (hd : AccountsInv d) (n : Nat)
     (hc : Cap d (n + 1)) (slot : U32) (p : jam_codec.Preimage) :
     integrate_one inst d slot p ⦃ d' => AccountsInv d' ∧ Cap d' n ∧
@@ -491,7 +491,7 @@ theorem integrate_one_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRe
           exact h1
         · rfl
 
-theorem preimages_loop_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem preimages_loop_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (xs : Slice jam_codec.Preimage) (slot : U32)
     (d : jam_collections.SortedMap U32 jam_account.ServiceAccount) (i : Usize) (hd : AccountsInv d)
     (hc : Cap d (xs.length - i.val)) :
@@ -518,7 +518,7 @@ decreasing_by scalar_decr_tac
 /-- **The preimage transition** (jam-lean `JAM.preimages`, GP v0.8.1 §12.4): the Rust `preimages`
     returns, without panicking, jam-lean's result on the bridged inputs (the same error, in
     jam-lean's check order, or the same accounts), and keeps the accounts' invariant. -/
-theorem preimages_spec {T : Type} (inst : jam_shuffle.Hasher T) (hH : HashRefines inst.hash256)
+theorem preimages_spec {T : Type} (inst : jam_hash.Blake2b256 T) (hH : HashRefines inst.hash256)
     (prior post : jam_collections.SortedMap U32 jam_account.ServiceAccount)
     (hprior : AccountsInv prior) (hpost : AccountsInv post) (hcap : Cap post 256)
     (xs : Slice jam_codec.Preimage) (slot : U32) :

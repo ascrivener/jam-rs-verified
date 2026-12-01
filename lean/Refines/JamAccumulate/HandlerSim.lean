@@ -3,6 +3,7 @@ import Refines.JamAccumulate.InvokeInv
 import Spec.JamAccumulate.DispatchGas
 import Bridge.JamAccSize
 import JAM.Theorems.HostGas
+import Refines.JamHash.Blake2b
 
 /-! # The accumulate handler refines jam-lean's `accHostFn` under the handler invariant
 
@@ -125,7 +126,7 @@ theorem dpre_of_hinv {Hs : Type} (env : JAM.AccEnv) (h : handler.AccHandler Hs) 
 
 /-- **The Rust accumulate handler refines `accHandlerFn env` under `HInv env`** (the contract
     `HostRefinesWithInv` of #147, for any memory meeting `MemOK`). -/
-theorem acc_handler_refines {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem acc_handler_refines {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R)
     (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
     HostRefinesWithInv (handler.AccHandler.Insts.Jam_pvmPsi_hHost hs inst) R (HInv env) (accHandlerFn env) := by
@@ -207,7 +208,7 @@ theorem HInv_mono {Hs : Type} {env : JAM.AccEnv} {h : handler.AccHandler Hs} {g 
 /-- **The handler steps as jam-lean's `accHostFn env`** under `HInv env`: the body of #147's (and
     `Spec.Pvm.StepSim`'s, gas-indexed) step simulation for `accHandlerFn env`, `accHostFn env` and
     `π h := ctxOf h.ctx`. -/
-theorem acc_handler_step {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem acc_handler_step {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
     ∀ n gas ω μ (h : handler.AccHandler Hs), HInv env h gas.toNat →
       (accHandlerFn env n gas ω μ h).status = (JAM.accHostFn env n gas ω μ (ctxOf h.ctx)).status ∧
@@ -267,6 +268,13 @@ theorem acc_handler_model (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem) memRel (HInv env) (accHandlerFn env) :=
   acc_handler_refines _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK env h64
 
+
+/-- `acc_handler_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem acc_handler_blake2b (env : JAM.AccEnv) (h64 : 2 ^ 32 < Usize.max) :
+    HostRefinesWithInv (handler.AccHandler.Insts.Jam_pvmPsi_hHost jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem) memRel (HInv env) (accHandlerFn env) :=
+  acc_handler_refines _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK env h64
 private def vnil {α : Type} : alloc.vec.Vec α := alloc.vec.Vec.from [] (by simp)
 private def z32 : Array U8 32#usize := Array.repeat 32#usize 0#u8
 

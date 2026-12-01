@@ -1,6 +1,7 @@
 import Refines.JamAccumulate.Account
 import Spec.JamAccumulate.Rest
 import Spec.JamAccumulate.ProvideInv
+import Refines.JamHash.Blake2b
 
 /-! # `provide` (Ω_♈) proved equal to jam-lean's
 
@@ -255,7 +256,7 @@ theorem prov_insert (v : alloc.vec.Vec ctx.Provision) (x : ctx.Provision) (r : B
 
 /-- `provide`'s checks and commit on $x$ for a service id $s$ and the blob $\mathbf{i}$.
     `hpv`: the provisions vector can take one more element (physical capacity). -/
-theorem provide_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem provide_checked_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (x : ctx.Implications) (s : U32) (i : alloc.vec.Vec U8) (z : U64) (hx : ImplInv x)
     (hpv : x.provisions.val.length < Usize.max) :
     host.accumulate.provide_checked hs x s i z ⦃ r =>
@@ -348,7 +349,7 @@ theorem provide_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : Hash
       step*
 
 /-- `provide` (Ω_♈) on the context. `hpv`: the provisions vector can take one more element. -/
-theorem host_provide_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_provide_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
     (hc : CtxInv c) (hpv : c.x.provisions.val.length < Usize.max) (h64 : 2 ^ 32 < Usize.max) :
@@ -435,7 +436,7 @@ theorem host_provide_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashR
         · simp at hoi
 
 /-- `provide` keeps $x_s$ an account and the total balance (it changes only the provisions). -/
-theorem host_provide_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_provide_keeps {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
     (hc : CtxInv c) (hpv : c.x.provisions.val.length < Usize.max) (hself : SelfInv c.x)
@@ -458,4 +459,14 @@ theorem host_provide_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_
       AgreesAcc memRel r (JAM.AccHost.provide gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
   host_provide_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR c hc hpv h64
 
+
+/-- `host_provide_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_provide_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (c : ctx.AccCtx) (hc : CtxInv c)
+    (hpv : c.x.provisions.val.length < Usize.max) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_provide jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+      gas regs m c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.provide gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_provide_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR c hc hpv h64
 end Refines.JamAccumulate

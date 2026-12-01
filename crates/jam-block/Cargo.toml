@@ -6,6 +6,13 @@ license.workspace = true
 publish = false
 
 [dependencies]
+jam-account = { path = "../jam-account" }
+jam-accumulate = { path = "../jam-accumulate" }
 jam-codec = { path = "../jam-codec" }
+jam-collections = { path = "../jam-collections" }
+jam-disputes = { path = "../jam-disputes" }
 jam-hash = { path = "../jam-hash" }
+jam-history = { path = "../jam-history" }
+jam-safrole = { path = "../jam-safrole" }
 jam-statistics = { path = "../jam-statistics" }
+jam-trie = { path = "../jam-trie" }

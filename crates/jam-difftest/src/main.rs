@@ -58,11 +58,18 @@ fn full_scale() -> bool {
 }
 
 /// A fixed-seed 64-bit LCG (Knuth's MMIX constants), so the cases are reproducible.
+///
+/// `next` returns the state through splitmix64's finaliser. The raw state is not usable directly:
+/// its bit k repeats with period 2^(k+1), so `next() % 2` would alternate, and a generator that draws
+/// a fixed number of values between two `% 2` choices would always take the same branch.
 struct Lcg(u64);
 impl Lcg {
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        self.0
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
     }
     /// A value whose bit length is spread over 0..=64, so small and large values both occur.
     fn spread(&mut self) -> u64 {

@@ -199,7 +199,7 @@ termination_by xs.length - j.val
 decreasing_by all_goals (simp_wf; scalar_tac)
 
 /-- Every entry of the Rust transition's ρ′ is an entry of ρ or one of the guarantees. -/
-theorem guarantees_mem {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+theorem guarantees_mem {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)
@@ -256,7 +256,7 @@ theorem guarantees_mem {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashR
     does, every guarantee's report carries its order invariants, and `reportBound params` fits in a
     `usize`, then the ρ′ of a successful transition does. The placed reports' `hfit` comes from their
     shape check through `encode_length_of_shape`, not from `GuaranteeOk`. -/
-theorem guarantees_rhoInv {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+theorem guarantees_rhoInv {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)

@@ -130,5 +130,23 @@ extrinsic E_T and the accumulator γ′_A; and the header's seal and entropy-sou
 The difftest (`saf`, `sealv`) runs the extracted Lean, with a toy crypto identical on both sides,
 through the model instances.
 
-Not yet run: the davxy `stf/safrole` vectors, which need the real Bandersnatch primitives (or an
-oracle, as jam-lean uses).
+The davxy `stf/safrole` vectors (tag v0.8.0, pinned as in jam-lean; `crates/jam-vectors/tests/safrole.rs`)
+run `safrole` on every tiny and full case. Each run checks the output (H_E and H_W, or the error by
+name) and the whole posterior state; on an error, the state must be unchanged.
+- Blake2b is jam-hash's proved `Blake2b`.
+- The ring VRF is a closed-world oracle built from each chain's vectors, as in jam-lean's model run:
+  - 𝒪 maps γ′_P's Bandersnatch keys to γ′_Z for each epoch-changing success case;
+  - verification is true exactly on the accepted tickets' (γ′_Z, `$jam_ticket_seal` ⌢ η′_2 ⌢ attempt,
+    proof) triples;
+  - 𝒴 maps each accepted proof to its identifier in γ′_A.
+
+  The oracle's root keys and contexts are written out in the test, not taken from the code under test.
+- So the vectors check everything in §6 except the Bandersnatch arithmetic, including that the Rust
+  asks the ring the right questions.
+- One edit follows GP v0.8.1's null key (#543), as jam-lean's `nullTo081` does. It applies only in
+  `enact-epoch-change-with-padding-1`, and the test asserts that.
+
+The proved ring instance (`instances::Ring`) is not used on these vectors. They were made with the
+GP v0.8.0 ring VRF, and under the v0.8.1 instance none of their ticket proofs verifies and no epoch
+change's γ′_Z matches. davxy publishes no v0.8.1 Safrole vectors yet; the v0.8.1 ring is checked by
+the Draft 35 ring vectors in `tests/instances.rs`.
