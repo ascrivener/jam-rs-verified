@@ -9,6 +9,13 @@
 //!   each, little endian, concatenated (`-` if none).
 //! * `ring_interp <evals> <coeffs>`: interpolation over $\langle\omega\rangle$ (`Ring.interpolate`),
 //!   elements as 32 octets each, little endian, concatenated.
+//! * `ring_verify <srs> <ring_size> <root> <ctx> <msg> <proof> <0|1>`: ring VRF verification
+//!   (`Ring.verify081 … .vectors`) with the SRS octets parsed; SHA-512 and SHAKE128 are the crate
+//!   tests' (FIPS 180-4, FIPS 202) here and jam-lean's in the Lean (`Bridge.sha512Inst`,
+//!   `Bridge.shake128Inst`). By default two cheap rejections with a one-point SRS (a short proof, a
+//!   root that does not decompress); `DIFFTEST_SCALE=full` adds the first Draft 35 proof vector
+//!   (SRS cut to 512 points; slow interpreted); the oracle checks all 15 proof lines, each with 7
+//!   one-bit changes.
 //!
 //! The components run at every scale (they are cheap): the Draft 35 keys, the same with one octet
 //! changed, the all-0xff key ($y \ge r$), and interpolation of 8 pseudo-random values.
@@ -26,10 +33,28 @@ use std::io::{self, Write};
 
 use crate::{full_scale, hex, Lcg};
 use jam_crypto_field::fr;
-use jam_ring::{curve, ntt, root, srs};
+use jam_ring::{curve, ntt, root, srs, verify};
+
+#[allow(dead_code)]
+#[path = "../../jam-ring/tests/common/mod.rs"]
+mod hashes;
+use hashes::{TestSha, TestShake};
 
 const SRS: &[u8] = include_bytes!("../../jam-bls12381/data/bls12-381-srs-2-11-uncompressed-zcash.bin");
 const VECTORS: &str = include_str!("../../jam-ring/tests/data/ring-root-d35.txt");
+const PROOFS: &str = include_str!("../../jam-ring/tests/data/ring-proof-d35.txt");
+
+fn hx(b: &[u8]) -> String {
+    if b.is_empty() { "-".to_string() } else { hex(b) }
+}
+
+fn verify_case(w: &mut impl Write, srs_bytes: &[u8], ring_size: usize, rt: &[u8], ctx: &[u8], msg: &[u8], proof: &[u8]) -> io::Result<()> {
+    let b = match srs::parse(srs_bytes) {
+        None => false,
+        Some(s) => verify::verify081::<TestSha, TestShake>(&s, ring_size, rt, ctx, msg, proof),
+    };
+    writeln!(w, "ring_verify {} {} {} {} {} {} {}", hex(srs_bytes), ring_size, hx(rt), hx(ctx), hx(msg), hx(proof), b as u8)
+}
 
 fn unhex(s: &str) -> Vec<u8> {
     let s = s.trim_start_matches("0x");
@@ -97,6 +122,40 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     decode_case(w, &big)?;
     interp_case(w, rng, 8)?;
     interp_case(w, rng, 4)?;
+    let pv: Vec<(usize, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>)> = PROOFS
+        .lines()
+        .filter(|l| l.starts_with("proof081 "))
+        .map(|l| {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            let opt = |x: &str| if x == "-" { Vec::new() } else { unhex(x) };
+            (f[1].parse().unwrap(), unhex(f[2]), opt(f[3]), opt(f[4]), unhex(f[5]))
+        })
+        .collect();
+    {
+        // Rejected before the SRS is read, so a one-point SRS (cheap to parse interpreted) suffices.
+        let s1 = small_srs(1);
+        let (rs, rt, ctx, msg, proof) = &pv[0];
+        verify_case(w, &s1, *rs, rt, ctx, msg, &proof[..783])?;
+        let mut bad = rt.clone();
+        bad[0] &= 0x7f;
+        verify_case(w, &s1, *rs, &bad, ctx, msg, proof)?;
+    }
+    if full {
+        for (idx, (rs, rt, ctx, msg, proof)) in pv.iter().enumerate() {
+            if !oracle && idx > 0 {
+                break;
+            }
+            let srs_bytes = if *rs == 255 { &s } else if oracle { &s2048 } else { continue };
+            verify_case(w, srs_bytes, *rs, rt, ctx, msg, proof)?;
+            if oracle {
+                for k in [0usize, 40, 100, 200, 300, 500, 700] {
+                    let mut p2 = proof.clone();
+                    p2[k] ^= 1;
+                    verify_case(w, srs_bytes, *rs, rt, ctx, msg, &p2)?;
+                }
+            }
+        }
+    }
     if !full {
         return Ok(());
     }
