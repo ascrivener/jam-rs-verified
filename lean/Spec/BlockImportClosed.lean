@@ -34,4 +34,10 @@ theorem cryptoFor_full (srs : JamCrypto.Ring.Srs) :
     cryptoFor srs (ringDomainOf Params.full) = crypto srs := by
   rw [ringDomainOf_full, crypto_eq_cryptoFor]
 
+/-- The Ed25519 verifier of `cryptoFor srs dom` does not depend on the ring domain: it is jam-lean's
+    `crypto srs`'s (ZIP-215). -/
+theorem cryptoFor_edVerify (srs : JamCrypto.Ring.Srs) (dom : Nat) :
+    (cryptoFor srs dom).edVerify = (crypto srs).edVerify := by
+  rw [crypto_eq_cryptoFor]; simp only [cryptoFor, JamCrypto.withSignatures]
+
 end Spec.BlockImportClosed
