@@ -132,3 +132,14 @@ fn fq_to_le_of_a_full_limb() {
     assert_eq!(&le[..8], &[0xff; 8]);
     assert_eq!(&le[8..], &[0u8; 40][..]);
 }
+
+/// Mutation triage: an element near p/φ, whose Euclid run on (p, a) takes 413 steps (many quotients
+/// of 1). `inv_euclid`'s fuel 2·⌊log2 p⌋ + 4 = 764 covers it; a fuel of ⌊log2 p⌋ + 6 = 386 would not.
+#[test]
+fn fq_inverse_of_a_long_euclid_input() {
+    let hex = "10124ba6c1fb0b0be6abb6169495f63e47dd493bc753c2d3fb9eab100ad2e789ac3283dfa4245ec4b88cb2566a202739";
+    let be: Vec<u8> = (0..48).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
+    let a = fq::from_be_checked(&be, 0).expect("below p");
+    let ai = fq::inv_euclid(&a);
+    assert!(fq::eq(&fq::mul(&a, &ai), &fq::one()));
+}

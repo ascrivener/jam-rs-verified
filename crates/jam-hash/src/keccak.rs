@@ -235,4 +235,33 @@ mod tests {
             "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
         );
     }
+
+    /// Mutation triage (docs/audits/2026-12-mutation-triage.md): messages of one rate (136 octets)
+    /// and more, so that full blocks are absorbed, checked through SHA3-256 (the same sponge with
+    /// domain 0x06) against Python's `hashlib.sha3_256`; message octet i is (7i + 3) mod 251.
+    #[test]
+    fn sha3_multi_block() {
+        let msg = |n: usize| -> Vec<u8> { (0..n).map(|i| ((i * 7 + 3) % 251) as u8).collect() };
+        let want = [
+            (135, "85e5237fae868d854727dc7198be474a9f936dac8667509dc5b9c9cb2d7e4b13"),
+            (136, "6065e86eb159dde7a3398f681de6441718586bf27eeaefbd9c6071d5e5dab5a0"),
+            (137, "be26448c730e9b8c4888991c350839af94d1c94c590fc1f8613af327b2436198"),
+            (271, "03078c3be7cfabac88fefe92142d91005af48724e4e98664e0f6d620a1d4a6bf"),
+            (272, "b7b78bd19936748e68e2adbabed1a893d08f47b1fade50b6948d360c43db5c3b"),
+            (300, "d2ff68245a87c9302b0e23bc5a1d921f6e23326a3938de49a0bc8c91f931aa82"),
+        ];
+        for (n, h) in want {
+            assert_eq!(hex(&sponge256(0x06, &msg(n))), h, "length {n}");
+        }
+    }
+
+    /// The `Keccak256` instance is `keccak256`.
+    #[test]
+    fn trait_instance_is_keccak256() {
+        assert_eq!(<Keccak as crate::Keccak256>::keccak256(b"abc"), keccak256(b"abc"));
+        assert_eq!(
+            hex(&<Keccak as crate::Keccak256>::keccak256(b"")),
+            "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+        );
+    }
 }
