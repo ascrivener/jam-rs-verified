@@ -1,0 +1,25 @@
+[package]
+name = "jam-rs-target"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The JAM conformance-fuzzer target (fuzzer protocol v1) around the proved jam_block::import_block"
+
+[dependencies]
+jam-account = { path = "../jam-account" }
+jam-accumulate = { path = "../jam-accumulate" }
+jam-block = { path = "../jam-block" }
+jam-codec = { path = "../jam-codec" }
+jam-collections = { path = "../jam-collections" }
+jam-disputes = { path = "../jam-disputes" }
+jam-hash = { path = "../jam-hash" }
+jam-ring = { path = "../jam-ring" }
+jam-safrole = { path = "../jam-safrole" }
+jam-statistics = { path = "../jam-statistics" }
+jam-work = { path = "../jam-work" }
+
+# Glue around the proved code, not proved itself: not extracted to Lean by scripts/extract.sh, and
+# skipped by crate-order.py and the mutants workflow, like the jam-vectors harness.
+[package.metadata.jam]
+harness = true
