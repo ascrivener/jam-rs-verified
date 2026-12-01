@@ -132,6 +132,35 @@ take, each conjunct naming its theorem: I·C·(E+1) < 2^32 and 0 < I (`accumulat
 `decide`. G_T < 2^32 is not a conjunct: no component theorem takes it, and the per-block
 `AccGasBound` implies it.
 
+## The state root (`serialize.rs`, `Refines/JamBlock/Serialize.lean`, `Refines/JamBlock/StateRoot.lean`)
+
+`serialize_state` builds $T(\sigma)$ (GP §D.1) as a `SortedMap<Key31, Vec<u8>>`: it inserts the
+sixteen component encodings C(1)–C(16) under `key_of_index(i)`, in jam-lean's `serializeList` order,
+then each account's pairs (`put_accounts`). `state_root` is `dict_root` of it: the Merkle root
+$M_\sigma(\sigma) = M(T(\sigma))$ (GP §D.2).
+
+- **`serialize_state_spec`**: under `HashRefines` on the `jam_hash::Blake2b256` instance (the account
+  keys' hash and the trie's), `StateInvR s` and `SerialFits s`, `serialize_state` returns, without panicking, a
+  dictionary with ascending keys whose bridge `sortedMap key31 bytes` is jam-lean's
+  `JAM.State.serialize (stateOf s)`. Inserting in list order equals `ofList` (`ofList_insAll`).
+- **`state_root_spec`**: under the same `HashRefines`, `state_root` returns jam-lean's `JAM.State.root (stateOf s)`.
+- Witnesses: `state_root_blake2b` (the proved `jam_hash::Blake2b`), `state_root_model`
+  (`Bridge.model`), `state_root_empty` (the empty state with every hypothesis discharged).
+- `SerialFits` is the physical capacity bound: each component encoding has length ≤ `Usize.max`
+  (field `c1`…`c16`), and so does the dictionary's entry count, 16 + Σ (1 + |entries| + |preimages|).
+  `serialFits_of_lt` gives it when the total is below 2^32; Aeneas keeps `usize`'s width abstract, so
+  a 64-bit bound is not available. It is a named hypothesis for now. Adam (2026-11-30) asked for it to be derived first; most of it
+  does not derive from today's invariants (README's preconditions row gives the reason per component:
+  missing length invariants on the `Vec` components, bounds only in τ for β_B and ψ, which at τ < 2^32
+  exceed a 2^32 − 1 address space, or no invariant at all). Pieces are derived as the length
+  invariants land. The belt's encoding uses `encode_mmr_fit_spec`, an exact-fit
+  version of jam-history's `encode_mmr_spec` (whose bound has slack 9 + 33·|β_B| that `SerialFits`
+  does not give).
+- jam-lean is reached only through `Spec.StateSerialize` (`serializeList_eq`, `serialize_eq`, `root_eq`,
+  `gamma_eq`, `serviceRecord_eq`, and the component restatements). No new bridges.
+- **Not proved:** that block import calls `state_root` (the block-import wrapper's theorem); anything
+  about efficiency.
+
 ## Facts about jam-lean's block import (Spec layer)
 
 - **`Spec.BlockImport.throughGuarantees_stages`**: the prefix `throughGuarantees` (everything before
