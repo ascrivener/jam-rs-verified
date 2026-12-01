@@ -38,7 +38,7 @@ structure ParamsOK (p : JAM.Params) : Prop where
       (`Refines.JamBlock.Discharge.prepFits_of_inv`, for the accumulation setup's `PrepCap`). -/
   reportDeps : p.maxReportDeps < 2 ^ 32
   /-- $3\mathsf{C} + 257 \le 2^{16}$: the Bandersnatch ring domain for $3\mathsf{C}$ keys
-      (`Spec.BlockImportClosed.ringDomainOf`) lies within the range `257 ≤ dom ≤ 2^16` the proved ring
+      (`JAM.ringDomainOf`) lies within the range `257 ≤ dom ≤ 2^16` the proved ring
       instance supports. -/
   ringFits : 3 * p.coreCount + 257 ≤ 2 ^ 16
   /-- $(\mathsf{H} + \mathsf{E}(\mathsf{E}+1) + \mathsf{E} + 1)\mathsf{C} < 2^{64}$: the known work packages
