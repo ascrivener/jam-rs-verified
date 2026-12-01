@@ -1,9 +1,12 @@
 import DiffTest.Common
 import Generated.JamRing.Funs
+import Bridge.Shake128
 
 /-! Differential cases for `crates/jam-ring` (written by `crates/jam-difftest/src/ring.rs`):
 `ring_root <srs> <ring_size> <keys> <root>`, the SRS parsed by the generated `srs.parse` and the
-root computed by `root.root_with` with the GP v0.8.1 constants. Empty octet strings are `-`. -/
+root computed by `root.root_with` with the GP v0.8.1 constants; `ring_verify <srs> <ring_size> <root>
+<ctx> <msg> <proof> <0|1>`, the generated `verify.verify081` with jam-lean's SHA-512 and SHAKE128
+(`Bridge.sha512Inst`, `Bridge.shake128Inst`). Empty octet strings are `-`. -/
 
 open Aeneas Aeneas.Std
 
@@ -12,7 +15,7 @@ namespace DiffTest.JamRing
 open DiffTest jam_ring
 
 /-- The case tags this module checks. -/
-def tags : List String := ["ring_root", "ring_decode", "ring_interp"]
+def tags : List String := ["ring_root", "ring_decode", "ring_interp", "ring_verify"]
 
 /-- 32-octet keys from concatenated octets. -/
 def keysOf (bs : List Nat) : Option (Slice (Std.Array U8 32#usize)) := do
@@ -72,6 +75,22 @@ def runCase (ws : List String) : Option Bool :=
       let out ← v.val.mapM leOf
       pure (some out.flatten == parseHex c)
     | _ => some false
+  | ["ring_verify", s, n, r, c, m, p, b] => do
+    let ss ← sliceOf (← parseHex s)
+    let rs ← n.toNat?
+    let rb ← sliceOf (← parseHex r)
+    let cb ← sliceOf (← parseHex c)
+    let mb ← sliceOf (← parseHex m)
+    let pb ← sliceOf (← parseHex p)
+    if h : rs ≤ Usize.max then
+      match (srs.parse ss).match with
+      | .ok none => pure (b == "0")
+      | .ok (some S) =>
+        match (verify.verify081 Bridge.sha512Inst Bridge.shake128Inst S ⟨BitVec.ofNat _ rs⟩ rb cb mb pb).match with
+        | .ok v => pure ((if v then "1" else "0") == b)
+        | _ => some false
+      | _ => some false
+    else none
   | _ => none
 
 end DiffTest.JamRing
