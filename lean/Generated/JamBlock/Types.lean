@@ -7,7 +7,18 @@ public import Generated.JamCollections.Types
 public import Generated.JamHash.Types
 public import Generated.JamCodec.Types
 public import Generated.JamAccumulate.Types
+public import Generated.JamPvm.Types
+public import Generated.JamWork.Types
+public import Generated.JamAssurances.Types
+public import Generated.JamEd25519.Types
+public import Generated.JamAuthorization.Types
+public import Generated.JamCryptoField.Types
+public import Generated.JamBls12381.Types
 public import Generated.JamDisputes.Types
+public import Generated.JamHistory.Types
+public import Generated.JamPreimages.Types
+public import Generated.JamReports.Types
+public import Generated.JamRing.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
 public import Generated.JamBlock.TypesExternal
@@ -29,8 +40,24 @@ set_option maxRecDepth 2048
 
 namespace jam_block
 
+/-- [jam_block::anchor::AncEntry]
+    Source: 'crates/jam-block/src/anchor.rs', lines 18:0-27:1
+    Visibility: public -/
+structure anchor.AncEntry where
+  slot : Std.U32
+  hash : Array Std.U8 32#usize
+  parent : Array Std.U8 32#usize
+  prior_state_root : Array Std.U8 32#usize
+
+/-- [jam_block::anchor::Ancestry]
+    Source: 'crates/jam-block/src/anchor.rs', lines 30:0-33:1
+    Visibility: public -/
+structure anchor.Ancestry where
+  entries : alloc.vec.Vec anchor.AncEntry
+  own : anchor.AncEntry
+
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 21:0-38:1
+    Source: 'crates/jam-block/src/lib.rs', lines 23:0-40:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -43,24 +70,21 @@ inductive HeaderCheck where
 | AuthorIndex : HeaderCheck
 | Seal : HeaderCheck
 
-/-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 41:0-46:1
+/-- [jam_block::import::BlockError]
+    Source: 'crates/jam-block/src/import.rs', lines 41:0-50:1
     Visibility: public -/
-structure ImportTrace where
-  available : alloc.vec.Vec jam_codec.WorkReport
-  acc_root : Array Std.U8 32#usize
-
-/-- [jam_block::serialize::Key31]
-    Source: 'crates/jam-block/src/serialize.rs', lines 23:0-23:36
-    Visibility: public -/
-@[reducible]
-def serialize.Key31 := Array Std.U8 31#usize
-
-/-- Trait declaration: [jam_block::serialize::Component]
-    Source: 'crates/jam-block/src/serialize.rs', lines 93:0-95:1
-    Visibility: public -/
-structure serialize.Component (Self : Type _) where
-  put : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
+@[discriminant isize]
+inductive import.BlockError where
+| Header : HeaderCheck → import.BlockError
+| Disputes : jam_disputes.DisputesError → import.BlockError
+| Safrole : jam_safrole.SafroleError → import.BlockError
+| Assurances : jam_assurances.AssurancesError → import.BlockError
+| Reports : jam_reports.ReportsError → import.BlockError
+| Preimages : jam_preimages.PreimageError → import.BlockError
+| Accumulation :
+  jam_accumulate.accumulation.AccumulationError →
+  import.BlockError
+| Internal : import.BlockError
 
 /-- [jam_block::state::State]
     Source: 'crates/jam-block/src/state.rs', lines 22:0-79:1
@@ -95,5 +119,64 @@ structure state.State where
     jam_statistics.ServiceRecord
   ready : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry)
   accumulated : alloc.vec.Vec jam_codec.HashSet
+
+/-- [jam_block::import::Inputs]
+    Source: 'crates/jam-block/src/import.rs', lines 211:0-222:1
+    Visibility: public -/
+structure import.Inputs where
+  reported : alloc.vec.Vec jam_history.Reported
+  used : alloc.vec.Vec jam_authorization.UsedAuth
+  incoming : alloc.vec.Vec jam_codec.WorkReport
+  assurers : alloc.vec.Vec Std.U16
+  bitfields : alloc.vec.Vec (alloc.vec.Vec Bool)
+
+/-- [jam_block::import::Kept]
+    Source: 'crates/jam-block/src/import.rs', lines 405:0-421:1
+    Visibility: public -/
+structure import.Kept where
+  tau : Std.U32
+  auth_pools : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
+  auth_queue : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 32#usize))
+  belt : alloc.vec.Vec (Option (Array Std.U8 32#usize))
+  accounts : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount
+  staging : alloc.vec.Vec (Array Std.U8 336#usize)
+  manager : Std.U32
+  assigners : alloc.vec.Vec Std.U32
+  delegator : Std.U32
+  registrar : Std.U32
+  always_acc : jam_collections.SortedMap Std.U32 Std.U64
+  val_stats : alloc.vec.Vec jam_statistics.ValidatorRecord
+  val_stats_last : alloc.vec.Vec jam_statistics.ValidatorRecord
+  ready : alloc.vec.Vec (alloc.vec.Vec jam_accumulate.accumulation.ReadyEntry)
+  accumulated : alloc.vec.Vec jam_codec.HashSet
+
+/-- [jam_block::import::Pre]
+    Source: 'crates/jam-block/src/import.rs', lines 425:0-431:1
+    Visibility: public -/
+structure import.Pre where
+  recent_dagger : alloc.vec.Vec jam_codec.RecentBlock
+  psi : jam_disputes.DisputesState
+  saf : jam_safrole.SafroleState
+  avail : alloc.vec.Vec jam_codec.WorkReport
+  g_out : jam_reports.ReportsOutput
+
+/-- [jam_block::ImportTrace]
+    Source: 'crates/jam-block/src/lib.rs', lines 43:0-48:1
+    Visibility: public -/
+structure ImportTrace where
+  available : alloc.vec.Vec jam_codec.WorkReport
+  acc_root : Array Std.U8 32#usize
+
+/-- Trait declaration: [jam_block::serialize::Component]
+    Source: 'crates/jam-block/src/serialize.rs', lines 93:0-95:1
+    Visibility: public -/
+structure serialize.Component (Self : Type _) where
+  put : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
+
+/-- [jam_block::serialize::Key31]
+    Source: 'crates/jam-block/src/serialize.rs', lines 23:0-23:36
+    Visibility: public -/
+@[reducible]
+def serialize.Key31 := Array Std.U8 31#usize
 
 end jam_block

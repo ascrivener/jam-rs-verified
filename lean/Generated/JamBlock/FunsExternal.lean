@@ -3,11 +3,19 @@
 module
 public import Generated.JamAccount.Funs
 public import Generated.JamAccumulate.Funs
+public import Generated.JamAssurances.Funs
+public import Generated.JamAuthorization.Funs
 public import Generated.JamCodec.Funs
 public import Generated.JamCollections.Funs
 public import Generated.JamDisputes.Funs
+public import Generated.JamEd25519.Funs
 public import Generated.JamHash.Funs
 public import Generated.JamHistory.Funs
+public import Generated.JamPreimages.Funs
+public import Generated.JamPvm.Funs
+public import Generated.JamReports.Funs
+public import Generated.JamRing.Funs
 public import Generated.JamSafrole.Funs
 public import Generated.JamStatistics.Funs
 public import Generated.JamTrie.Funs
+public import Generated.JamWork.Funs
