@@ -304,6 +304,34 @@ README "what's proved" and preconditions rows for block import are on #199.
   in this repository (e.g. `crates/jam-rs-target`), not in a separate repo; jam-lean-target is being
   merged into jam-lean. The empty jam-rs-verified-target repo is left for Adam to archive.
 
+## Open items (wind-down, 2026-12-01)
+
+Adam wound the sessions down on 2026-12-01. These are for the next session to pick up.
+
+- **Announcement** (Adam, 2026-12-01): at the Aeneas level (see Goal). The README framing for it
+  comes after a fresh independent audit; until then the README's claims are not reframed.
+- **Mutation triage.** `mutants.yml` was dispatched on main on 2026-12-01. The 2026-11-30 run had
+  failing jobs for jam-recomp-arm64, jam-authorization, jam-reports and jam-statistics. For each
+  surviving mutant: strengthen a test, the statement or the bridge, or explain why it is equivalent,
+  and record the result in a doc. Not started.
+- **Trust and hypotheses analysis** (#210, `docs/audits/2026-12-01-trust-and-hypotheses.md`), with
+  these decisions:
+  - **Bug, fix first:** `NativeRuntime::call` uses `as_ptr()` where it should use `as_mut_ptr()`
+    (`crates/jam-recomp-native/src/lib.rs`, lines 222–226).
+  - (1) Replace `AcctCap`/`FootprintInv` with the capacity bound it is used for (a weakening).
+  - (2) Fix the description of `BlockAccOK`'s `BlockRoom` clause.
+  - (3) Starting-state checker: **pending Adam**. Either announce "for states satisfying the
+    invariant" now, or build a proved checker first.
+  - (4) Give `NativeRuntime'` the premise `compile blob = ok m`.
+  - (5) Loosen `AccGasBound` from 2^32 to what is needed (about 2^36).
+  - (6) Add a Rust compile-time 64-bit guard.
+  - (7) Export `ReportSorted` (done for the trace by `Refines.JamBlock.TraceSorted`) and the final
+    `StateInvR`.
+  - (8) Announcement wording per §6 of the analysis.
+- **Deferred:** C2 (the decoder round-trip theorem). C1 (one negative test per rejection path of
+  `decode_block`) is its own PR; `seq_len_at`'s length check cannot be isolated through
+  `decode_block` (an early exit) and is tested at the function level.
+
 ## Open items noted
 
 - `Layout.CodeHas` hard-codes 4-byte alignment (#84). Both ARM64 and RISC-V have 4-byte
