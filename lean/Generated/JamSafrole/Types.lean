@@ -2,8 +2,11 @@
 -- [jam_safrole]: type definitions
 module
 public import Aeneas
-public import Generated.JamCodec.Types
 public import Generated.JamHash.Types
+public import Generated.JamCryptoField.Types
+public import Generated.JamBls12381.Types
+public import Generated.JamCodec.Types
+public import Generated.JamRing.Types
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -22,6 +25,12 @@ set_option maxRecDepth 2048
 
 namespace jam_safrole
 
+/-- [jam_safrole::instances::Vrf]
+    Source: 'crates/jam-safrole/src/instances.rs', lines 13:0-15:1
+    Visibility: public -/
+structure instances.Vrf (H : Type _) where
+  h : H
+
 /-- Trait declaration: [jam_safrole::BsVrf]
     Source: 'crates/jam-safrole/src/lib.rs', lines 19:0-24:1
     Visibility: public -/
@@ -29,6 +38,15 @@ structure BsVrf (Self : Type _) where
   bs_verify : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Slice Std.U8
     → Result Bool
   bs_output : Slice Std.U8 → Result (Array Std.U8 32#usize)
+
+/-- [jam_safrole::instances::Ring]
+    Source: 'crates/jam-safrole/src/instances.rs', lines 30:0-35:1
+    Visibility: public -/
+structure instances.Ring (H : Type _) (K : Type _) where
+  srs : jam_ring.srs.Srs
+  dom : Std.Usize
+  h : H
+  k : K
 
 /-- Trait declaration: [jam_safrole::BsRing]
     Source: 'crates/jam-safrole/src/lib.rs', lines 27:0-34:1
