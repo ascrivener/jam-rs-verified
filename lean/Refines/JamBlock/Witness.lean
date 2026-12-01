@@ -289,7 +289,7 @@ theorem acctCap_empty (hr : ∀ q ∈ A.ready, q = []) (ha : A.pstate.alwaysAcc 
 
 end
 
-/-! ## `BlockAccOK`, `AcctCap` and `hκ` at the witness -/
+/-! ## `BlockAccOK` and `AcctCap` at the witness -/
 
 section
 open Spec.BlockImport Spec.StateInv Refines.JamBlock.Discharge
@@ -323,11 +323,6 @@ theorem witness_hAC (c : JAM.Crypto) (chain : JAM.Chain) :
   intro k a h
   simp only [accPreOf, JAM.State.partialState, s0_accounts] at h
   simp at h
-
-theorem witness_hκ (c : JAM.Crypto) : ∀ d saf', disputesStage JAM.Params.tiny c (stateOf s0) (blockOf b0) = .ok d →
-    safroleStage JAM.Params.tiny c (stateOf s0) (blockOf b0) d = .ok saf' → saf'.active.length < 2 ^ 32 := by
-  intro d saf' _ hs
-  rcases Spec.BlockWitness.safroleStage_active hs with h | h <;> rw [h] <;> simp [stateOf, s0]
 
 end
 
@@ -399,15 +394,13 @@ theorem witness_spec (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max
     rw [paramsOf_rpTiny]; exact witness_hBA c chain0
   have hAC : Refines.JamBlock.Discharge.AcctCap (Work.paramsOf rpTiny) c chain0 (stateOf s0) (blockOf b0) := by
     rw [paramsOf_rpTiny]; exact witness_hAC c chain0
-  have hκ := witness_hκ c
-  rw [← paramsOf_rpTiny] at hκ
   have := Refines.JamBlock.Discharge.import_block_with_spec blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c)
     (modelVrf c) (modelRing c) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
     jam_pvm.memory.Memory.Insts.Jam_pvmMemMem hashRefines_model rpTiny () () c chain0 anc0 witness_hanc
     root0 xh0 s0 b0 witness_hfit witness_hroot witness_hxh witness_hsort witness_hs witness_hk witness_hcap
     (modelEd_refines c) (bsRingRefines_model c hc) (bsVrfRefines_model c hc)
     witness_hu hashRefines_model Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
-    Refines.JamPvm.memory_memOK keccakRefines_model h64 hP witness_hall hI hBA hAC hκ witness_hxfit
+    Refines.JamPvm.memory_memOK keccakRefines_model h64 hP witness_hall hI hBA hAC witness_hxfit
   rwa [paramsOf_rpTiny] at this
 
 /-- **The witness, rejecting variant**: the shape witness crypto `c0`, whose verifiers return false (so
