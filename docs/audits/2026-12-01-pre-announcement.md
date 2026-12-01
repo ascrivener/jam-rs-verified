@@ -5,6 +5,9 @@ An independent read of what jam-rs-verified claims about block import, at `main`
 pinned jam-lean (`de9fc64`) and CI. It is the gate before the README framing and the announcement.
 Read-only: no README, Lean or Rust was changed.
 
+**Follow-up.** S1–S5 and N1, N2, N4, N5, N8, N9 were applied in the docs PR after #216; N3, N6 and N7
+remain open (`docs/HANDOFF.md`).
+
 ## Method and limits
 
 - Read first, in this order: README rows 24–32 and the jam-block preconditions rows (101–142), the

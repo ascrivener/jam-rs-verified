@@ -2,7 +2,7 @@ import Refines.JamBlock.Wrapper
 import Refines.JamCodec.DecodeExtrinsic
 import Spec.BlockDecodeLen
 
-/-! # Block import from the received octets
+/-! # Block import of a block the Rust decoder returned
 
 `Refines.JamBlock.Wrapper.import_block_spec_interp` takes a Rust `Block` and assumes five things about it
 that a block received from the network gets from decoding: `BlockSorted b` (`hsort`), the block's own
@@ -115,11 +115,13 @@ theorem decode_block_hgfit (p : JAM.Params) (bs : Slice U8) (e c : Usize)
   simp only [guarantee] at hr
   omega
 
-/-- **Block import from the received octets, every cryptographic primitive and Ψ_M proved.** For a block
+/-- **Block import of a block the Rust decoder returned, every cryptographic primitive and Ψ_M proved.** For a block
 `b` that `jam_codec::decode_block` returned for the input `bs`, the Rust `import_block` returns jam-lean's
 `importBlockWith` (as `import_block_spec_interp`). Of `import_block_spec_interp`'s hypotheses, `hsort`,
 `hxparts`, `hu`, `hgfit` and the block's own header in `hfit` are gone; in their place are the
-decoder's parameters (`he`, `hc`) and the physical bound `hcap` on the input's length. -/
+decoder's parameters (`he`, `hc`) and the physical bound `hcap` on the input's length. Not covered: the
+decoder returning `none`, and that `blockOf b` is what jam-lean's decoder reads from `bs` (that is
+`Refines.JamCodec.decode_block_spec`, not composed here). -/
 theorem import_block_spec_decoded {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : jam_accumulate.invoke.Interp)

@@ -1,0 +1,51 @@
+# Announcement (draft for Adam to post)
+
+**Status: draft.** Adam posts it himself. It comes from the pre-announcement audit
+(`docs/audits/2026-12-01-pre-announcement.md`, proposed paragraph), updated for the README fixes that
+followed it. Before posting, fill in the commit and recheck that CI's axiom check passed on it.
+
+---
+
+jam-rs-verified (commit `<fill in>`; the proofs were audited at `a30593b`) is a Rust implementation of
+JAM block import with a machine-checked Lean 4 proof that its `import_block` function computes exactly
+what jam-lean, a Lean model of Gray Paper v0.8.1 (commit `de9fc64`), computes with `importBlockWith`.
+The proof is about the Rust as translated to Lean by Charon and Aeneas. The cryptography is not
+assumed: Blake2b, Keccak, SHA-512, Ed25519 (ZIP-215) and the Bandersnatch Thin and ring VRFs are this
+repository's own Rust, proved equal to jam-lean's Lean implementations, and the PVM is a proved
+interpreter. On a 64-bit target, for protocol parameters meeting nine stated bounds (the full, tiny and
+fuzz sets do), for any starting state that satisfies the stated chain invariant, and for any block the
+Rust decoder returns, the function returns without panicking, with the same post-state and trace, or
+the same error, as jam-lean. This holds under further per-block assumptions: accumulation's gas limit
+below 2^36 (a property of the state that, once exceeded, stays exceeded), room in the service-id space
+and account dictionaries, and sizes that fit a 64-bit word. Every theorem uses only Lean's three
+standard axioms. We trust rustc and LLVM, Charon, Aeneas and its models of `Vec` and slices (which do
+not model running out of memory or stack), and the Lean kernel; that jam-lean models the paper
+faithfully, including its readings of the ring-VRF draft and Ed25519; and that the SRS file is the
+published one. We have not proved that a real genesis or loaded state satisfies the invariant (each
+block jam-lean accepts preserves it, given the per-block assumptions), nor anything about
+cryptographic security, and accepted blocks under the real cryptography are tested, not proved: the
+compiled Rust reproduces all 1000 blocks of the v0.8.1 trace vectors. A variant runs the PVM through a
+proved ARM64 recompiler; it also trusts an ARM64 model (our fork of LNSym) and a contract for the small
+unverified runtime that maps and calls the generated code.
+
+---
+
+## Notes for whoever posts it
+
+- **Where each sentence comes from.** The block statement is
+  `Refines.JamBlock.Wrapper.import_block_spec_interp`; "any block the Rust decoder returns" is
+  `Refines.JamBlock.Decoded.import_block_spec_decoded`; the ARM64 variant is
+  `Recomp.Arm64.import_block_wrapper_spec`. README row "block import" lists the 14 hypotheses, each with
+  a preconditions row.
+- **"The stated chain invariant"** is `StateInv` and `StateInvR` (`hI`, `hs`), stated as assumptions on
+  the start state (Adam, 2026-12-01). Do not shorten the next sentence away: the per-block assumptions
+  (`BlockAccOK`, `AcctCap`, the size bounds) are hypotheses too, and the gas one depends on the state.
+- **Preservation.** `StateInvR` is in the block theorem's postcondition; `StateInv` is kept by
+  `stateInv_preserved_of`, given `0 < E` and the block's `BlockAccOK`, and the chain theorems carry both.
+- **The paper link.** jam-lean's audit of block import against the paper does not cover the PVM
+  instruction semantics or the cryptography; do not cite it as covering the whole model.
+- **Parameter sets.** At full parameters the target is jam-lean's closed model with `JAM.crypto srs`
+  (`cryptoFor_full`); at tiny and fuzz the ring domain (512) is this repository's choice, matching the
+  test vectors. The pinned jam-lean's `Params.fuzz` predates jam-fuzzing PR 225's gas values.
+- **Testing, not proof.** The 1000-block trace run is `#[ignore]`, not in CI, and the vectors are not
+  pinned (README).
