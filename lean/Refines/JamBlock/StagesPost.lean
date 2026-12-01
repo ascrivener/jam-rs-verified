@@ -587,7 +587,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
       (alloc.vec.Vec.deref b.extrinsic.preimages) ticket_count inp ⦃ x =>
       Lifts (fun (st : jam_block.state.State × jam_block.ImportTrace) => (stateOf st.1, importTrace st.2)) x.1
         (Spec.BlockImport.afterGuarantees (Bridge.Work.paramsOf rp) (stateOf s) (blockOf b) p) ∧
-      ∀ st, x.1 = .Ok st → StateInvR st.1 ⦄  :=
+      ∀ st, x.1 = .Ok st → StateInvR st.1 ⦄ :=
   WP.spec_mono (after_guarantees_spec_tr hB kI invI memI Rm hinv hok hHB hK h64 rp hP inv s b hs inp hinp ticket_count htc pre p hp1 hp2 hp3 hp4 hp5 hpsi hro hrep hrd hav hslot htk hhdr hbelt hfit hprep hg hA hR hfree hres hpc hSB hC hgo hxfit) (fun _ h => ⟨h.1, fun st hst => (h.2 st hst).1⟩)
 
 end Refines.JamBlock.StagesPost

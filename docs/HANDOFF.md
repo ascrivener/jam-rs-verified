@@ -285,6 +285,16 @@ adversarial audit before any claim, then step 2 (binary).
 `claude/handoff-block-import`. The chain invariant is in `docs/chain-invariant-handoff.md`. The
 README "what's proved" and preconditions rows for block import are on #199.
 
+## Update 2026-12-01, later (block-import child)
+
+- #199, #207 and #204 have merged. **#199's squash commit on main (`f3340ea1`) has the subject
+  "… (DO NOT MERGE: awaiting Adam)"**: the title still carried the hold text when it was merged,
+  after Adam's decisions. The commit is the approved assembly; the subject is wrong and is left as
+  is (history is not rewritten).
+- The block-import claims audit (`docs/audits/2026-12-01-block-import-claims.md`, #209) is fixed by
+  the PR adding `lean/Refines/JamBlock/TraceSorted.lean` (M5) and the README/claims-draft wording
+  (M1–M4, M6–M9, NITs).
+
 ## Open items noted
 
 - `Layout.CodeHas` hard-codes 4-byte alignment (#84). Both ARM64 and RISC-V have 4-byte

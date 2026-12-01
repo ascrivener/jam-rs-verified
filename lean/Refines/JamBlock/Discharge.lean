@@ -356,7 +356,7 @@ theorem import_block_with_spec_inv {H K E V R I M : Type} (hB : jam_hash.Blake2b
     import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄  :=
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   WP.spec_mono (import_block_with_spec_inv_tr hB kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors hanc root xh s b hfit hroot hxh hsort hs hE hR hV hu Rm hinv hok hK h64 hP hall hI hBA hAC hxfit) (fun _ h => ⟨h.1, fun st hst => (h.2 st hst).1⟩)
 
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollections Refines.JamBlock.Import in

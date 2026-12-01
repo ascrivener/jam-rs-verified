@@ -108,7 +108,7 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄  :=
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   WP.spec_mono (import_block_spec_pvm_tr invI memI hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hser hxparts hu Rm hinv hok h64 hP hgfit hI hBA hAC) (fun _ h => ⟨h.1, fun st hst => (h.2 st hst).1⟩)
 
 end Refines.JamBlock.Wrapper
