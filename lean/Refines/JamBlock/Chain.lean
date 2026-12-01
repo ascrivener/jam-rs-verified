@@ -87,7 +87,7 @@ theorem runChain_spec {β I : Type}
       step inv anc s x ⦃ p =>
         Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
           (JAM.importBlockWith P c chain (stateOf s) (blockOf (blk x))) ∧
-        ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄)
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, ReportSorted r ⦄)
     (hacc : ∀ chain σ x, Pre chain σ x →
       Discharge.BlockAccOK P c chain σ (blockOf (blk x)) ∧ Discharge.AcctCap P c chain σ (blockOf (blk x)))
     (hE : 0 < P.epochLen) :
@@ -98,13 +98,22 @@ theorem runChain_spec {β I : Type}
       (∀ x ∈ xs, Q x) → ChainOKG P c blk Pre chain (stateOf s) xs →
       runChain step blk inv anc s xs ⦃ p =>
         Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-          (Spec.BlockImport.importChainWith P c chain (stateOf s) (xs.map (fun x => blockOf (blk x)))) ⦄
-  | [], inv, chain, anc, s, _, _, _, _, _, _, _ => by
-    simp only [runChain, WP.spec_ok, List.map_nil, Spec.BlockImport.importChainWith_nil]; rfl
+          (Spec.BlockImport.importChainWith P c chain (stateOf s) (xs.map (fun x => blockOf (blk x)))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄
+  | [], inv, chain, anc, s, _, hs, _, _, _, _, _ => by
+    simp only [runChain, WP.spec_ok, List.map_nil, Spec.BlockImport.importChainWith_nil]
+    refine ⟨rfl, ?_⟩
+    rintro ⟨s', ts⟩ hst
+    have hst' : (core.result.Result.Ok (s, ([] : List jam_block.ImportTrace)) :
+        core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError) = .Ok (s', ts) := hst
+    injection hst' with h
+    injection h with h1 h2
+    subst h1 h2
+    exact ⟨hs, fun tr htr => by simp at htr⟩
   | x :: xs, inv, chain, anc, s, hanc, hs, hI, hlen, hfit, hQ, hC => by
     have hl : anc.length ≤ Usize.max := by simp at hlen; omega
     have hpre := chainOKG_head hC
-    obtain ⟨hBA, hAC⟩ := hacc _ _ _ hpre
+    obtain ⟨hBA, -⟩ := hacc _ _ _ hpre
     rw [runChain, dite_eq_left_of_eq_true (eq_true hl)]
     refine WP.spec_bind (hstep inv chain (Slice.from anc hl) s x
       (by rw [Slice.from_val]; exact hanc)
@@ -115,28 +124,50 @@ theorem runChain_spec {β I : Type}
     | Err e =>
       rw [WP.spec_ok]
       obtain ⟨y, hy, he⟩ := hL
-      exact ⟨y, hy, by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_error _ he]⟩
+      refine ⟨⟨y, hy, by rw [List.map_cons, Spec.BlockImport.importChainWith_cons_error _ he]⟩, ?_⟩
+      intro st' h
+      have h' : (core.result.Result.Err e :
+          core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError) = .Ok st' := h
+      cases h'
     | Ok st =>
       have hL : JAM.importBlockWith P c chain (stateOf s) (blockOf (blk x)) =
           .ok (stateOf st.1, importTrace st.2) := hL
-      have hs' := hR st rfl
-      have hI' := Discharge.stateInv_preserved_of hE hL hI hBA hAC
+      obtain ⟨hs', hst⟩ := hR st rfl
+      have hI' := Discharge.stateInv_preserved_of hE hL hI hBA
       refine WP.spec_bind (runChain_spec step blk P c Q Pre hstep hacc hE xs inv'
         ⟨chain.ancestors ++ [header (blk x).header]⟩ (anc ++ [(blk x).header]) st.1 (by simp [hanc]) hs' hI'
         (by simp at hlen ⊢; omega)
         (fun g hg => hfit g (by simp at hg ⊢; tauto))
         (fun y hy => hQ y (by simp [hy]))
         (chainOKG_tail hC hL)) ?_
-      rintro ⟨r', inv''⟩ hL'
+      rintro ⟨r', inv''⟩ ⟨hL', hR'⟩
       rw [WP.spec_ok, List.map_cons, Spec.BlockImport.importChainWith_cons_ok _ hL]
       cases r' with
       | Ok r =>
         have : _ = _ := hL'
-        simp only [Lifts]; rw [show (blockOf (blk x)).header = header (blk x).header from rfl, this]; rfl
+        refine ⟨?_, ?_⟩
+        · simp only [Lifts]; rw [show (blockOf (blk x)).header = header (blk x).header from rfl, this]; rfl
+        · rintro ⟨s', ts⟩ h
+          have h' : (core.result.Result.Ok (r.1, st.2 :: r.2) :
+              core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError) =
+              .Ok (s', ts) := h
+          injection h' with h''
+          injection h'' with h1 h2
+          subst h1 h2
+          obtain ⟨hr1, hr2⟩ := hR' r rfl
+          refine ⟨hr1, fun tr htr => ?_⟩
+          rcases List.mem_cons.mp htr with rfl | htr
+          · exact hst
+          · exact hr2 tr htr
       | Err e =>
-        obtain ⟨y, hy, he⟩ := hL'
-        refine ⟨y, hy, ?_⟩
-        rw [show (blockOf (blk x)).header = header (blk x).header from rfl, he]; rfl
+        refine ⟨?_, ?_⟩
+        · obtain ⟨y, hy, he⟩ := hL'
+          refine ⟨y, hy, ?_⟩
+          rw [show (blockOf (blk x)).header = header (blk x).header from rfl, he]; rfl
+        · intro st' h
+          have h' : (core.result.Result.Err e :
+              core.result.Result (state.State × List jam_block.ImportTrace) import.BlockError) = .Ok st' := h
+          cases h'
 
 /-- The Rust import over a list of blocks: block `i` is imported with the headers retained so far
     (`anc`, grown by each imported header), the prior state root `rootOf s` of the current Rust state,
@@ -171,7 +202,7 @@ def StepSpec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_hash.
     import.import_block_with hB kI eI vI rI invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, ReportSorted r ⦄
 
 /-- The per-block hypotheses that depend on the block only, in order: `hxh` (the paired hash is the
     extrinsic's hash), `hsort` (`BlockSorted`), `hu` (the unsigned header's encoding fits),
@@ -218,7 +249,8 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
       importChainR hB kI eI vI rI invI memI rp ring rootOf inv anc s blocks ⦃ p =>
         Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
           (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
-            (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+            (blocks.map (fun bx => blockOf bx.1))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   runChain_spec _ (·.1) (Work.paramsOf rp) c BlockOK (fun ch σ bx => StepOK (Work.paramsOf rp) c rootOf ch σ bx.1)
     (fun inv chain anc s bx hanc hfit hs hI hQ hPre => by
       obtain ⟨hxh, hsort, hu, hall, hxfit⟩ := hQ
@@ -255,10 +287,11 @@ theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     importChainR hB kI einst vinst rinst invI memI rp ring rootOf inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
-          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+          (blocks.map (fun bx => blockOf bx.1))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_core hB kI einst vinst rinst invI memI rp ring c
     (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hu hall hI hBA hAC hxfit =>
-      Discharge.import_block_with_spec_inv hB kI einst vinst rinst invI memI hHB rp ring inv c chain
+      Discharge.import_block_with_spec_inv_tr hB kI einst vinst rinst invI memI hHB rp ring inv c chain
         ancestors hanc root xh s b hfit hroot hxh hsort hs hE' hR hV hu Rm hinv hok hK h64 hP hall hI
         hBA hAC hxfit)
     hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
@@ -290,10 +323,11 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp)
           (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
-          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+          (blocks.map (fun bx => blockOf bx.1))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_core _ _ _ _ _ invI memI rp _ _
     (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hu hall hI hBA hAC hxfit =>
-      Closed.import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b
+      Closed.import_block_spec_pvm_inv_tr invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b
         hfit hroot hxh hsort hs hu Rm hinv hok h64 hP hall hI hBA hAC hxfit)
     hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
@@ -320,7 +354,8 @@ theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp)
           (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
-          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+          (blocks.map (fun bx => blockOf bx.1))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_spec_pvm _ _ hSrs dom h k rp hd Bridge.Pvm.memRel
     (Refines.JamAccumulate.invokeRefinesInv_interp h64) Refines.JamPvm.memory_memOK h64 hP hE rootOf blocks
     inv chain anc s hanc hs hI hlen hfit hblk hC
@@ -355,7 +390,8 @@ theorem import_chain_spec_witness (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 3
       jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () (fun _ => root0) () anc0.val s0 [(b0, xh0)] ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
-        (Spec.BlockImport.importChainWith JAM.Params.tiny c chain0 (stateOf s0) [blockOf b0]) ⦄ := by
+        (Spec.BlockImport.importChainWith JAM.Params.tiny c chain0 (stateOf s0) [blockOf b0]) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
     rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
   have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by

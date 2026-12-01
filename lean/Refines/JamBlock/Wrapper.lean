@@ -121,7 +121,9 @@ open Refines.JamBlock.Closed
     proved PVM interpreter (`jam-pvm`) on the page memory (`invokeRefinesInv_interp`, `memory_memOK`).
     Every cryptographic primitive, Ψ_M, the state root, the extrinsic hash and the ring domain are the
     Rust's own, proved; the hypotheses left are the state, block, parameter and capacity ones (README
-    preconditions). -/
+    preconditions). On success it also exports the invariants the bridges are injective under:
+    `StateInvR` of the post-state and `ReportSorted` of every report in the trace (so jam-lean's result
+    determines the Rust result, `TraceSorted.import_block_lift_injective`). -/
 theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : jam_accumulate.invoke.Interp)
@@ -147,8 +149,8 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
-  import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hser hxparts hu
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
+  import_block_spec_pvm_tr _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hser hxparts hu
     Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64) Refines.JamPvm.memory_memOK h64
     hP hgfit hI hBA hAC
 
@@ -178,7 +180,7 @@ theorem import_block_spec_witness (h64 : 2 ^ 32 < Usize.max) :
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith JAM.Params.tiny (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf JAM.Params.tiny))
           chain0 (stateOf s0) (blockOf b0)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
     rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
   have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by

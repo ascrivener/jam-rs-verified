@@ -440,7 +440,7 @@ theorem model_nativeCallAt (M : ModuleL) (hM : ModOK M) (h64 : 2 ^ 32 < Usize.ma
 open Refines.JamRecompArm64 Bridge.Recomp in
 /-- **`NativeRuntime′` is satisfiable**: the model runtime meets it, given only h64. -/
 theorem modelRuntime_ok (h64 : 2 ^ 32 < Usize.max) : NativeRuntime' target (modelRuntime h64) := by
-  intro c code m hcode hM
+  intro c code m _ _ hcode hM
   simp only [modelRuntime, WP.spec_ok]
   have hb := model_basesOK (moduleOf m) hM
   refine ⟨hb.2, (· = (moduleOf m).code), hcode, ?_⟩

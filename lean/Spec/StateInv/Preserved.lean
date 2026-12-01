@@ -114,7 +114,7 @@ theorem ready_preserved (h : importBlockWith params c chain σ B = .ok (σ', t))
     ⟨hRl, fun r hr => (hRok r hr).1⟩
   exact (readyBound_accView_iff params σ' acc.state e_ready.symm).mp hpost
 
-/-- **Block import keeps S6b** (`StateInv.deposit`): every account keeps its threshold balance and its
+/-- **Block import keeps S6b** (`DepositOK`; not a `StateInv` field since 2026-12-01): every account keeps its threshold balance and its
     gratis offset fits 64 bits. -/
 theorem deposit_preserved (h : importBlockWith params c chain σ B = .ok (σ', t))
     (hd : Spec.Acc.DepositOK σ.accounts) : Spec.Acc.DepositOK σ'.accounts := by

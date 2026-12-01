@@ -319,16 +319,19 @@ Adam wound the sessions down on 2026-12-01. These are for the next session to pi
   these decisions:
   - **Bug, fix first:** `NativeRuntime::call` uses `as_ptr()` where it should use `as_mut_ptr()`
     (`crates/jam-recomp-native/src/lib.rs`, lines 222–226).
-  - (1) Replace `AcctCap`/`FootprintInv` with the capacity bound it is used for (a weakening).
+  - (1) Replace `AcctCap`/`FootprintInv` with the capacity bound it is used for (a weakening). **Done**
+    (`claude/trust-hypotheses-fixes`): `AcctCap` is `AllRounds … EntriesFit`; `StateInv` lost S6b/S6c.
   - (2) Fix the description of `BlockAccOK`'s `BlockRoom` clause. Done in #211: it is service-id room
     (`IdRoom`), not a balance bound; `hAC` is described as undischarged, not trusted (crypto).
   - (3) Starting-state checker: **pending Adam**. Either announce "for states satisfying the
     invariant" now, or build a proved checker first.
-  - (4) Give `NativeRuntime'` the premise `compile blob = ok m`.
-  - (5) Loosen `AccGasBound` from 2^32 to what is needed (about 2^36).
-  - (6) Add a Rust compile-time 64-bit guard.
+  - (4) Give `NativeRuntime'` the premise `compile blob = ok m`. **Done** (same branch).
+  - (5) Loosen `AccGasBound` from 2^32 to what is needed (about 2^36). **Done**: 2^36 (the need is
+    g + g·⌊g/575⌋ < 2^64, about 2^36.58, and ⌊g/575⌋ < 2^32).
+  - (6) Add a Rust compile-time 64-bit guard. **Done**: `compile_error!` in `jam-collections`, `jam-hash`,
+    `jam-block`.
   - (7) Export `ReportSorted` (done for the trace by `Refines.JamBlock.TraceSorted`) and the final
-    `StateInvR`.
+    `StateInvR`. **Done**: in the postconditions of W, C, D, the ARM64 forms and every chain theorem.
   - (8) Announcement wording per §6 of the analysis.
 - **Deferred:** C2 (the decoder round-trip theorem). C1 (one negative test per rejection path of
   `decode_block`) is its own PR; `seq_len_at`'s length check cannot be isolated through

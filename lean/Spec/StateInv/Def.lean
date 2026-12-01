@@ -74,11 +74,9 @@ structure StateInv (params : Params) (σ : JAM.State) : Prop where
   accumulated : AccumulatedBound params σ.accumulated
   /-- S6a: the total balance is below 2^64 (an economic assumption at genesis). -/
   balance : Spec.Acc.BalanceBound σ.accounts
-  /-- S6b: every account keeps its threshold balance, and its gratis offset fits 64 bits. -/
-  deposit : Spec.Acc.DepositOK σ.accounts
-  /-- S6c: every account's dictionary has at most `items` entries. Redundant for now:
-      `stateInv_preserved` derives σ′'s from the `AcctCap` row, whose round-0 conjunct contains σ's. -/
-  footprint : Spec.Acc.FootprintInv σ.accounts
+  -- S6b (`DepositOK`) and S6c (`FootprintInv`) were fields until 2026-12-01. Block import used them only
+  -- to derive the `AcctCap` row's capacity bound, which it now assumes directly, so they were dropped.
+  -- `deposit_preserved` and `footprint_preserved` still state that import keeps them.
   /-- R-c: |χ_Z| ≤ ⌊2^32/12⌋. -/
   alwaysAccSize : σ.alwaysAcc.size ≤ aaMax
   /-- **L1–L8**: the validator sets' sizes in 𝕍, and the lengths of α, φ, χ_A, γ_A, γ_S, η and β_H
@@ -122,10 +120,7 @@ def checkAccumulated (params : Params) (ξ : List OctetSet) : Bool :=
     ξ.all fun x => decide (x.size ≤ params.coreCount * (params.epochLen + 1))
 
 def checkAccounts (d : Accounts) : Bool :=
-  decide (Spec.Acc.total d < 2 ^ 64) &&
-    d.toList.all fun p =>
-      decide (p.2.minBalance ≤ p.2.balance + p.2.supervisorBalance) && decide (p.2.gratis < 2 ^ 64) &&
-        decide (p.2.entries.size ≤ p.2.items)
+  decide (Spec.Acc.total d < 2 ^ 64)
 
 def checkLengths (p : Params) (σ : JAM.State) : Bool :=
   JAM.AccHost.validKeyCount p.coreCount σ.active.length &&
@@ -197,21 +192,9 @@ theorem checkAccumulated_iff (params : Params) (ξ : List OctetSet) :
   unfold checkAccumulated AccumulatedBound
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
 
-theorem checkAccounts_iff (d : Accounts) : checkAccounts d = true ↔
-    Spec.Acc.BalanceBound d ∧ Spec.Acc.DepositOK d ∧ Spec.Acc.FootprintInv d := by
-  unfold checkAccounts Spec.Acc.BalanceBound Spec.Acc.DepositOK Spec.Acc.FootprintInv Spec.Acc.AcctOK
-  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-  have hm : ∀ k a, (k, a) ∈ d.toList ↔ d.get? k = some a := fun k a => by
-    rw [Std.ExtTreeMap.mem_toList_iff_getElem?_eq_some, Std.ExtTreeMap.get?_eq_getElem?]
-  constructor
-  · rintro ⟨hb, h⟩
-    refine ⟨hb, fun k a hk => ?_, fun k a hk => ?_⟩
-    · have := h (k, a) ((hm k a).2 hk); exact ⟨this.1.1, this.1.2⟩
-    · exact (h (k, a) ((hm k a).2 hk)).2
-  · rintro ⟨hb, hd, hf⟩
-    refine ⟨hb, fun p hp => ?_⟩
-    have hk := (hm p.1 p.2).1 hp
-    exact ⟨⟨(hd _ _ hk).1, (hd _ _ hk).2⟩, hf _ _ hk⟩
+theorem checkAccounts_iff (d : Accounts) : checkAccounts d = true ↔ Spec.Acc.BalanceBound d := by
+  unfold checkAccounts Spec.Acc.BalanceBound
+  simp only [decide_eq_true_eq]
 
 theorem checkLengths_iff (p : Params) (σ : JAM.State) : checkLengths p σ = true ↔ Lengths p σ := by
   unfold checkLengths
@@ -229,10 +212,10 @@ theorem checkStateInv_iff (params : Params) (σ : JAM.State) :
   simp only [Bool.and_eq_true, decide_eq_true_eq, checkRho_iff, checkPsi_iff, checkReady_iff, checkStats_iff, checkReadyDeps_iff,
     checkAccumulated_iff, checkAccounts_iff, checkLengths_iff]
   constructor
-  · rintro ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩, hl⟩
-    exact ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9, hl⟩
-  · rintro ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9, hl⟩
-    exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩, hl⟩
+  · rintro ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, h6⟩, h9⟩, hl⟩
+    exact ⟨h1, h2, h3, h0, hs, h4, h5, h6, h9, hl⟩
+  · rintro ⟨h1, h2, h3, h0, hs, h4, h5, h6, h9, hl⟩
+    exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, h6⟩, h9⟩, hl⟩
 
 theorem stateInv_of_check {params : Params} {σ : State} (h : checkStateInv params σ = true) :
     StateInv params σ := (checkStateInv_iff params σ).1 h
@@ -289,8 +272,6 @@ theorem stateInv_minimal (params : Params) (hC : 2 ≤ params.coreCount) :
   balance := by
     unfold Spec.Acc.BalanceBound Spec.Acc.total; simp only [minimalState]
     rw [Std.ExtTreeMap.toList_eq_nil_iff.mpr rfl]; decide
-  deposit := fun k a h => by simp [minimalState] at h
-  footprint := fun k a h => by simp [minimalState] at h
   alwaysAccSize := by simp [minimalState]
   lengths := by
     have h6 := validKeyCount_six hC

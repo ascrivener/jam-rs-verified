@@ -146,7 +146,7 @@ end
 open Spec.Acc Refines.JamAccumulate.Seq Refines.JamAccumulate.SeqCap Aeneas.Std in
 /-- **`BlockAccOK`**: per-block conditions on the block's accumulation, from σ over the prefix's **R**
     (none is implied by the chain invariant or the block limits):
-    1. `AccGasBound`: the block's accumulation gas is below $2^{32}$;
+    1. `AccGasBound`: the block's accumulation gas is below $2^{36}$;
     2. `BlockRoom`: every Δ₁ run of every round has room for `new`'s service-id search (`IdRoom`,
        findings F8). The round balance totals below $2^{64}$ are not assumed: `accFits_of_total`
        derives them from `BlockRoom` and `StateInv`'s `BalanceBound` (`accFits_of`);
@@ -166,15 +166,18 @@ def BlockAccOK (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block
       ∀ k a, res.state.pstate.accounts.get? k = some a → a.preimages.size + 256 ≤ Usize.max
 
 open Spec.Acc in
-/-- **`AcctCap`** (row (A′), an **undischarged hypothesis**): `FootprintInv` (each account's dictionary
-    has at most `items` entries) at every round's starting state of the block's accumulation. No
-    collision-resistance statement exists in Lean, so nothing discharges it; that it can fail only after
-    a storage/request state-key collision is informal motivation. -/
+/-- **`AcctCap`** (row (A′), a **capacity hypothesis**, undischarged): at every round's starting state of
+    the block's accumulation, every account's storage-entry count plus $\lfloor(2^{64}-1)/2193\rfloor$
+    is below $2^{64}-1$ (`Refines.JamAccumulate.Seq.EntriesFit`), i.e. no account holds more than about
+    $1.8 \cdot 10^{19}$ entries. This is the only thing the proofs use it for. (Until 2026-12-01 it was
+    `FootprintInv` at every round, which with `StateInv`'s former deposit and footprint fields implies
+    this, `Refines.JamAccumulate.Seq.entriesFit_allRounds`; that form assumed an invariant nothing in
+    Lean establishes.) -/
 def AcctCap (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block) : Prop :=
   ∀ p, throughGuarantees P c chain σ B = .ok p →
     let A := accPreOf σ p
     let slot := B.header.slot
-    AllRounds P A.entropy slot (fun e => FootprintInv e.accounts) (accPrep P A slot p.avail).2.2
+    AllRounds P A.entropy slot Refines.JamAccumulate.Seq.EntriesFit (accPrep P A slot p.avail).2.2
       (accPrep P A slot p.avail).2.1 [] (accPrep P A slot p.avail).1 A.pstate A.pstate.alwaysAcc
 
 section
@@ -190,27 +193,23 @@ theorem accGas_of (hB : BlockAccOK P c chain σ B) :
       Refines.JamAccumulate.Stf.AccGasBound P (accPreOf σ p) B.header.slot p.avail :=
   fun p hp => (hB p hp).1
 
-theorem allRes_of_block (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B) :
+theorem allRes_of_block (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B) :
     ∀ p, throughGuarantees P c chain σ B = .ok p →
       let A := accPreOf σ p; let slot := B.header.slot
       Refines.JamAccumulate.SeqCap.AllRes P A.entropy slot (Spec.Acc.accPrep P A slot p.avail).2.2
         (Spec.Acc.accPrep P A slot p.avail).2.1 [] (Spec.Acc.accPrep P A slot p.avail).1
-        A.pstate A.pstate.alwaysAcc := by
-  intro p hp
-  have hfits := accFits_of hI hB p hp
-  unfold Spec.Acc.AccFits at hfits
-  exact allRes_of P _ _ _ _ _ _ _ _ (hB p hp).2.2.1
-    (Refines.JamAccumulate.Seq.entriesFit_allRounds P _ _ _ _ _ _ _ _ hI.deposit (hA p hp) hfits)
+        A.pstate A.pstate.alwaysAcc :=
+  fun p hp => allRes_of P _ _ _ _ _ _ _ _ (hB p hp).2.2.1 (hA p hp)
 
-theorem preimageCap_of (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B)
+theorem preimageCap_of (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B)
     (h64 : 2 ^ 32 < Aeneas.Std.Usize.max) :
     ∀ p res, throughGuarantees P c chain σ B = .ok p →
       JAM.accumulate P (accPreOf σ p) B.header.slot p.avail = .ok res →
       ∀ k a, res.state.pstate.accounts.get? k = some a →
         a.entries.size < Aeneas.Std.Usize.max ∧ a.preimages.size + 256 ≤ Aeneas.Std.Usize.max :=
   fun p res hp hr k a h =>
-    ⟨Refines.JamAccumulate.Seq.accumulate_entries_lt_usize P _ _ _ hI.deposit (hA p hp) (accFits_of hI hB p hp)
-      h64 res hr k a h, (hB p hp).2.2.2 res hr k a h⟩
+    ⟨Refines.JamAccumulate.Seq.accumulate_entries_lt_usize_of_fit P _ _ _ (hA p hp) h64 res hr k a h,
+      (hB p hp).2.2.2 res hr k a h⟩
 
 end
 
@@ -329,7 +328,7 @@ theorem import_block_with_spec_inv_tr {H K E V R I M : Type} (hB : jam_hash.Blak
     (fun _ _ _ h => Spec.BlockImportAssembly.safroleStage_active_lt h hI.lengths hP.validators)
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
-    (allRes_of_block hI hBA hAC) (preimageCap_of hI hBA hAC h64) hI.stats
+    (allRes_of_block hBA hAC) (preimageCap_of hBA hAC h64) hI.stats
     (fun _ h => (Spec.BlockImportAssembly.throughGuarantees_avail h hI.rho).1)
     (fun _ h => Spec.BlockImportAssembly.throughGuarantees_go h) hxfit
 

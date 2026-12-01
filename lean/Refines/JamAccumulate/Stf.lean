@@ -1798,20 +1798,24 @@ theorem accDigestsFit_of (hA : Spec.AccTop.ReadyBound P A) (hR : Spec.AccTop.Rep
     (hp : P.maxPackageItems * P.coreCount * (P.epochLen + 1) < 2 ^ 32) : AccDigestsFit A R :=
   Nat.lt_of_le_of_lt (Spec.AccTop.digests_le_of_bounds P A R hA hR) hp
 
-/-- **`AccGasBound`** (a per-block state assumption, Adam 2026-11-30): the block's accumulation gas
-    $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ is below $2^{32}$. -/
-def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 32
+/-- **`AccGasBound`** (a per-block state assumption, Adam 2026-11-30; loosened from $2^{32}$ on
+    2026-12-01): the block's accumulation gas $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} +
+    \sum \chi_Z)$ is below $2^{36}$. What the proofs need: the statistics' gas sum
+    $G \le g + g \lfloor g/575 \rfloor < 2^{64}$ (`accStatsFitTG_of`, so about $g < 2^{36.58}$) and
+    $\lfloor g/575 \rfloor < 2^{32}$ (`StfCap.accSeqOK_of`); $2^{36}$ is the round bound below both. -/
+def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 36
 
-/-- **`AccStatsFitTG` from the handler facts and `AccGasBound`**: $575 T \le g < 2^{32}$ and
-    $G \le g + g \lfloor g/575 \rfloor < 2^{64}$ (`Spec.AccGas.stats_TG_le`). -/
+/-- **`AccStatsFitTG` from the handler facts and `AccGasBound`**: $575 T \le g < 2^{36}$ (so $T < 2^{27}$)
+    and $G \le g + g \lfloor g/575 \rfloor < 2^{36} + 2^{36} \cdot 2^{17} < 2^{64}$
+    (`Spec.AccGas.stats_TG_le`). -/
 theorem accStatsFitTG_of (hP : Spec.AccGas.PsiAGasOK P A.entropy slot) (hg : AccGasBound P A slot R) :
     AccStatsFitTG P A slot R := by
   intro res hres x hx
   obtain ⟨hT, hG⟩ := Spec.AccGas.stats_TG_le P A slot R hP res hres x hx
   unfold AccGasBound at hg
   generalize (Spec.Acc.accPrep P A slot R).2.1 = g at hg hT hG
-  have h1 : g / 575 < 2 ^ 23 := by omega
-  have h2 : g * (g / 575) ≤ g * 2 ^ 23 := Nat.mul_le_mul_left _ (Nat.le_of_lt h1)
+  have h1 : g / 575 < 2 ^ 17 := by omega
+  have h2 : g * (g / 575) ≤ g * 2 ^ 17 := Nat.mul_le_mul_left _ (Nat.le_of_lt h1)
   constructor <;> omega
 
 /-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $T$, $G$ parts.** -/
