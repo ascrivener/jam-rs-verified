@@ -720,6 +720,10 @@ private theorem acc_seq_loop_spec {I M T : Type} (invI : invoke.Invoke I M) (mem
     rw [Prod.mk.injEq] at hbq'
     clear hbq
     have hbq := hbq'
+    have hpl := partitionXfers_length (((rc.val.map workReport).take i.val).flatMap (fun w => w.digests.map (·.service)) ++
+      (sortedMap u32Nat (·.val) fc).keys) (accountsOf e.accounts) (t.val.map transferOf) []
+    rw [← hbq.1, ← hbq.2] at hpl
+    simp only [List.length_map] at hpl
     step as ⟨i2, hi2⟩
     step with sortedMap_len_spec _ u32Nat (·.val) fc hfcI as ⟨i3, hi3⟩
     step as ⟨nn, hnn⟩
@@ -730,8 +734,8 @@ private theorem acc_seq_loop_spec {I M T : Type} (invI : invoke.Invoke I M) (mem
       simp only [hnn, hi2, hi3, hbl, List.length_map, Prod.mk.injEq, true_and]
     rw [hrs'] at hround hfits'
     simp only [] at hround hfits'
-    rw [hfu, Spec.Acc.accSeq_succ_eq, hrs']
-    rw [hfu, Spec.Acc.runOut, hrs'] at hacc
+    rw [Spec.Acc.accSeq_succ_eq, hrs']
+    rw [Spec.Acc.runOut, hrs'] at hacc
     simp only [] at hacc ⊢
     split
     · rename_i hz
@@ -791,8 +795,7 @@ private theorem acc_seq_loop_spec {I M T : Type} (invI : invoke.Invoke I M) (mem
               simp only [alloc.vec.Vec.length] at ha2 ⊢; omega) as ⟨ua, hua⟩
         step with append_xfers_spec tacc (alloc.vec.Vec.deref bang)
           (by simp only [Slice.length, hbv]; simp only [alloc.vec.Vec.length] at ha3 ⊢; omega) as ⟨ta, hta⟩
-        rw [hbSv, show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero] at hba
-        rw [huv, show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero] at hua
+        simp only [hbSv, huv, show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero] at hba hua
         rw [hbv] at hta
         have hir : ofs.val + i.val ≤ r.length := by rw [hrcl] at hile; omega
         step as ⟨j1, hj1⟩
@@ -809,7 +812,7 @@ private theorem acc_seq_loop_spec {I M T : Type} (invI : invoke.Invoke I M) (mem
         apply WP.spec_mono (ih fu1 inv1 gS tn o1 eS false j1 ba ua ta hfu1' (by omega) (by omega) heS
           (by rw [hif]; exact hfits') (by rw [hif]; exact hseq'')
           (by
-            rw [hif, ← hgS, ← htn', ← hdrop]
+            simp only [hif, hgS, htn', hdrop]
             simp only [hba, hua, hta, alloc.vec.Vec.length, List.length_append, List.length_map] at ha1 ha2 ha3 ⊢
             refine ⟨?_, ?_, ?_⟩ <;> omega))
         intro x hx
@@ -865,19 +868,20 @@ theorem acc_seq_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
     (by have h0 : (alloc.vec.Vec.new jam_work.DeferredTransfer).length = 0 := rfl
         rw [h0]; scalar_tac) as ⟨tc, htc⟩
   have htc' : tc.val = t.val := by rw [htc]; simp [alloc.vec.Vec.new]
-  have hacc : let o := Spec.Acc.runOut (paramsOf params) (octets32 entropy) slot.val fuel.val g.val
-      (tc.val.map transferOf) ((r.val.map workReport).drop (0#usize : Usize).val) (partialStateOf e)
-      (if true then sortedMap u32Nat (·.val) f else ∅)
+  have hacc :
+      let o := Spec.Acc.runOut (paramsOf params) (octets32 entropy) slot.val fuel.val g.val
+          (tc.val.map transferOf) ((r.val.map workReport).drop (0#usize : Usize).val) (partialStateOf e)
+          (if true then sortedMap u32Nat (·.val) f else ∅)
       (alloc.vec.Vec.new YieldT).length + o.1 ≤ Usize.max ∧
         (alloc.vec.Vec.new (U32 × U64)).length + o.2.1 ≤ Usize.max ∧
         (alloc.vec.Vec.new jam_work.DeferredTransfer).length + o.2.2 ≤ Usize.max := by
-    simp only [htc', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, if_true]
+    simp only [htc', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, ite_true]
     have hl : ∀ {α : Type}, (alloc.vec.Vec.new α).length = 0 := fun {_} => rfl
     simp only [hl, Nat.zero_add]
     obtain ⟨k, hk⟩ : ∃ k, fuel.val = k := ⟨_, rfl⟩
     rw [hk] at hseq ⊢
     cases k with
-    | zero => simp [Spec.Acc.runOut]; scalar_tac
+    | zero => simp [Spec.Acc.runOut]
     | succ k => simp only [SeqOK] at hseq; exact hseq.2.2.1
   apply WP.spec_mono (acc_seq_loop_spec invI memI inst R hinv hok hH h64 params entropy slot r f em hf hemi hem
     fuel.val fuel inv g tc 0#usize e true 0#usize (alloc.vec.Vec.new _) (alloc.vec.Vec.new _) (alloc.vec.Vec.new _)
@@ -886,13 +890,14 @@ theorem acc_seq_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.m
     (by simpa [htc', show ((0#usize : Usize).val) = 0 from rfl] using hseq) hacc)
   intro x hx
   rcases x with ⟨res2, inv2⟩
-  simp only [htc', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, if_true] at hx ⊢
+  simp only [htc', show ((0#usize : Usize).val) = 0 from rfl, List.drop_zero, ite_true] at hx ⊢
   cases res2 with
   | Err a => exact hx
   | Ok x1 =>
     obtain ⟨j, e2, b, u, td⟩ := x1
     obtain ⟨res, hres, hjr, her, hbr, hur, htr, he2, hrl⟩ := hx
-    simp only [alloc.vec.Vec.new, List.map_nil, List.nil_append, Nat.zero_add] at hjr hbr hur htr hrl ⊢
+    have hnv : ∀ {α : Type}, (alloc.vec.Vec.new α).val = [] := fun {_} => by simp [alloc.vec.Vec.new]
+    simp only [hnv, List.map_nil, List.nil_append, Nat.zero_add] at hjr hbr hur htr hrl ⊢
     refine ⟨?_, he2, ?_⟩
     · rw [hres, hjr, her, hbr, hur, htr]
     · rw [hjr]; simpa [Slice.length] using hrl

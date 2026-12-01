@@ -144,7 +144,7 @@ theorems that carry it and how it is (or will be) discharged:
 | `jam-accumulate` | `hP : Spec.AccGas.PsiAGasOK P entropy slot` (every Ψ_A run uses at most its gas, and its deferred transfers cost at most the gas it used, Ω_T + l each) | `Spec.AccGas.accSeq_gas`, `roundGasOK_of`, `stats_TG_le`, `Refines.JamAccumulate.Stf.accStatsFitTG_of` | **discharged**: `Spec.AccGas.psiAGasOK_holds` (from `Spec.Acc.psiA_gasUsed_le` and `psiA_xferW_le`); `accumulate_spec_gas` no longer takes it |
 | `jam-accumulate` | `hg : Stf.AccGasBound P A slot R` (the block's accumulation gas max(G_T, G_A·C + Σχ_Z) < 2^32) | `Refines.JamAccumulate.Stf.accumulate_spec_gas` | **per-block state assumption** (Adam, 2026-11-30): both G_A·C + Σχ_Z and G_T below 2^32; to be checked by `check_state_inv` when block import is wired (F9) |
 | `jam-accumulate` | `hrep : ∀ r ∈ reports, Bridge.ReportSorted r` | `Refines.JamAccumulate.Stf.accumulate_spec` | **type invariant**: every newly available report comes from ρ, whose reports the guarantees theorem established with `ReportSorted` (`Refines.JamReports.guarantees_spec`); the block-level theorem passes it on |
-| `jam-accumulate` | `SeqOK P H slot fuel g T R E F` (along jam-lean's run: every round's `RoundOK`; `GasFit`, the gas arithmetic within `i128`; the report, transfer and service counts and the next transfers fit vectors; the run's outputs fit vectors) | `Refines.JamAccumulate.SeqR.acc_seq_spec`, `Models.acc_seq_model` | **discharged from block limits** by `Refines.JamAccumulate.SeqCap.seqOK_of` (`GasFit` and the post-round sums < 2^126 from g < 2^32 and `u64` gas limits; counts and outputs < 2^64 via `Spec.AccCap.accSeq_out_len` and `accSeq_gas`), except `RoundRes` (the `hres` row) |
+| `jam-accumulate` | `SeqOK P H slot fuel g T R E F` (along jam-lean's run: every round's `RoundOK`; `GasFit`, the gas arithmetic within `i128`; the report, transfer and service counts and the next transfers fit vectors; the outputs of the run's completed rounds, `runOut`, fit vectors, including those of rounds before a failing round, which the loop has already appended) | `Refines.JamAccumulate.SeqR.acc_seq_spec`, `Models.acc_seq_model` | **discharged from block limits** by `Refines.JamAccumulate.SeqCap.seqOK_of` (`GasFit` and the post-round sums < 2^126 from g < 2^32 and `u64` gas limits; counts < 2^64; outputs < 2^64 via `Spec.AccCap.runOut_le` and `runOut_xfers_le`), except `RoundRes` (the `hres` row) |
 | `jam-accumulate` | `hA : ReadyBound P A`, `hR : ReportsBound P R` (ω has E slots of at most C entries, and the block at most C reports, each with at most I digests) | `Refines.JamAccumulate.StfCap.accumulate_spec_cap`, `Stf.accDigestsFit_of` | **state and block invariants**: `hA` is preserved by the STF (`Spec.AccTop.accumulate_readyBound`), to be carried by `StateInv`; `hR` from the guarantees and assurances checks (at most one report per core) |
 | `jam-accumulate` | `hpar : I·C·(E+1) < 2^32 ∧ 0 < I` (it gives C·(E+1) < 2^32, which bounds the setup's reports) | `Refines.JamAccumulate.StfCap.accumulate_spec_cap` | **a condition on the parameters**, true of `Params.full`, `Params.tiny` and `Params.fuzz` (to be part of block import's `ParamsOK`) |
 | `jam-accumulate` | `hfree : |χ_Z| < 2^32` | `Refines.JamAccumulate.StfCap.accumulate_spec_cap` | **state invariant**: to be discharged by `StateInv.alwaysAccSize` (|χ_Z| ≤ ⌊2^32/12⌋: Ω_B reads 12 bytes per entry from a 2^32-byte memory) |
@@ -262,16 +262,9 @@ which is evidence, not proof).
 **Stack depth is outside the theorems.** Aeneas translates loops and recursion alike into Lean
 recursion, so the theorems say nothing about the native stack. Recursion whose depth the input
 controls is therefore written as a loop: `gas::run` (one simulated transition per iteration),
-`psi_h_run` and `host_loop::run` (one host call), `ready_order` (one round of Q); each has a
-regression test on a 2 MB-stack thread. One such recursion remains: `acc_seq` (Δ+, `seq.rs`) takes
-one frame per accumulation round, at most |r*| plus the rounds that only carry transfers (its fuel
-is |r*| + g/575 + 2). Its loop form needs a bound on the outputs accumulated before a later round
-fails, which the current hypotheses do not give. The realistic worst case is large: with a block's
-accumulation gas around 22.5M and 575 gas per transfer, Δ+ can run about 39,000 transfer-only rounds
-(plus |r*|). An x86-64 release build's `acc_seq` frame is about 816 bytes (760-byte frame, six saved
-registers and the return address), so that depth needs about 32 MB of stack, more than the usual 8 MB
-main-thread default (2 MB for spawned threads). **A node must run accumulation on a thread with a large
-stack** (64 MB leaves a margin) until `acc_seq` is a loop. The other recursions have small depth: merge sort and the history
+`psi_h_run` and `host_loop::run` (one host call), `ready_order` (one round of Q) and `acc_seq` (Δ+,
+one accumulation round; a block can take about 39,000); each has a regression test on a 2 MB-stack
+thread. The other recursions have small depth: merge sort and the history
 Merkle node ⌈log₂ n⌉, the trie at most 248.
 
 **The ring VRF's SRS is data, not proved.** The ring theorems hold for any SRS the Rust parser
