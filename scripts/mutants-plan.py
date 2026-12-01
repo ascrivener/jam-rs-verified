@@ -11,7 +11,11 @@ with one entry per shard:
 normal, dev or build dependencies. Only those crates' tests can observe a mutant of the crate, so
 testing them catches exactly what `--test-workspace=true` would, without the unrelated suites.
 A crate gets ceil(count / SHARD_SIZE) shards (at least one).
+
+With the environment variable ONLY (space-separated `<crate>` or `<crate>:<shard>` entries), only
+those crates or shards are listed, so a rerun can repeat just the shards that failed.
 """
+import os
 import json
 import sys
 
@@ -37,6 +41,7 @@ def main() -> None:
                     todo.append(r)
         return sorted(seen)
 
+    only = os.environ.get("ONLY", "").split()
     out = []
     for arg in sys.argv[1:]:
         crate, count = arg.split("=")
@@ -45,6 +50,8 @@ def main() -> None:
         shards = max(1, -(-int(count) // SHARD_SIZE))
         tests = ",".join(closure(crate))
         for k in range(shards):
+            if only and crate not in only and f"{crate}:{k}" not in only:
+                continue
             out.append({"crate": crate, "shard": k, "shards": shards, "tests": tests})
     print(json.dumps(out, separators=(",", ":")))
 

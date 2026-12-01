@@ -21,6 +21,12 @@ on:
           passed to cargo mutants as --file; only their crates run. Empty: every file of every crate.
         required: false
         default: ""
+      only:
+        description: >-
+          Optional: space-separated crates or shards (`jam-pvm`, `jam-pvm:3`) to run; the others are
+          skipped. Empty: all. Shard numbers are those of a full run with the same `files`.
+        required: false
+        default: ""
   schedule:
     - cron: "17 3 * * *"
 
@@ -45,6 +51,7 @@ jobs:
         # `files` input, only the crates those files belong to, counting only those files' mutants.
         env:
           FILES: ${{ inputs.files }}
+          ONLY: ${{ inputs.only }}
         run: |
           if [ -n "$FILES" ]; then
             crates=$(for f in $FILES; do case "$f" in crates/*/*) echo "$f" | cut -d/ -f2;; *) echo "not under crates/: $f" >&2; exit 1;; esac; done | sort -u)
@@ -98,10 +105,17 @@ jobs:
           CRATE: ${{ matrix.crate }}
           TESTS: ${{ matrix.tests }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          # Test binaries run with their memory capped (scripts/mutants-runner.sh), so a mutant that
+          # allocates without bound fails its test instead of taking the runner down.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/scripts/mutants-runner.sh
         run: |
           args=()
           for f in $FILES; do case "$f" in "crates/$CRATE/"*) args+=(--file "$f");; esac; done
-          cargo mutants --package "$CRATE" --test-package "$TESTS" "${args[@]}" \
+          # The whole run sits in a cgroup with a memory ceiling, so if tests together still
+          # exhaust memory, the kernel kills a test process rather than the runner.
+          sudo -E env "PATH=$PATH" systemd-run --scope --quiet -p MemoryMax=13G -p MemorySwapMax=0 \
+            --uid="$(id -u)" --gid="$(id -g)" -- \
+            cargo mutants --package "$CRATE" --test-package "$TESTS" "${args[@]}" \
             --shard "$SHARD" --test-tool nextest --profile mutants --in-place \
             --timeout 120 --build-timeout 1200 --no-shuffle -vV || true
       - name: Summary of surviving mutants
