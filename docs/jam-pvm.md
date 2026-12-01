@@ -312,7 +312,7 @@ memory on the small memories the tests build. So CI runs the memory-heavy PVM ta
 counts, chosen so that each tag still reaches every exit; `DIFFTEST_SCALE=full` restores the full
 counts, which the nightly workflow `difftest-full.yml` runs (about an hour). They also run in a CI job of their own,
 `differential test (memory-heavy PVM tags)` (`DIFFTEST_TAGS`), in parallel with the other tags in
-the `lean` job (`DIFFTEST_SKIP_TAGS`); on CI the reduced counts took about 16 minutes in one job.
+the `difftest` shards (`DIFFTEST_SKIP_TAGS`); on CI the reduced counts took about 16 minutes in one job.
 
 | Tag | CI (N = 20000) | Nightly full | Classes reached in CI | Only the nightly run guarantees |
 |---|---|---|---|---|
