@@ -103,3 +103,32 @@ fn root_empty_for_short_srs() {
     let s = srs::Srs { g1: Vec::new(), g2: Vec::new() };
     assert!(root::root(&s, &[]).is_empty());
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): the domain size at a power-of-two
+/// boundary. n + 4 + 253 = 2048 (n = 1791, JAM's ring) fits the domain 2048; one more key needs 4096.
+#[test]
+fn domain_size_at_a_power_of_two() {
+    use jam_ring::root::{domain_size, next_pow2};
+    assert_eq!(domain_size(1791), 2048);
+    assert_eq!(domain_size(1792), 4096);
+    assert_eq!(next_pow2(2048), 2048);
+    assert_eq!(next_pow2(2049), 4096);
+    assert_eq!(next_pow2(1), 1);
+    assert_eq!(next_pow2(3), 4);
+}
+
+/// Mutation triage: `root`, JAM's entry point (domain 2048, ring size 1791), on the vectors of that
+/// size.
+#[test]
+fn jam_root_matches_vectors() {
+    let s = load_srs();
+    let txt = include_str!("data/ring-root-d35.txt");
+    let mut n = 0;
+    for line in txt.lines().filter(|l| l.starts_with("root081 1791 ")) {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let keys: Vec<[u8; 32]> = f[3..].iter().map(|k| hex(k).try_into().unwrap()).collect();
+        assert_eq!(root::root(&s, &keys), hex(f[2]));
+        n += 1;
+    }
+    assert!(n > 0);
+}
