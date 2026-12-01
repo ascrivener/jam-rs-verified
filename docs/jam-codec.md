@@ -113,3 +113,41 @@ No hypotheses: `slot: u32` and `author_index: u16` are exactly the ranges jam-le
 encoders are what block import hashes for $\mathbf{H}_P$ (`JAM.Header.hash`). `cargo test` checks the
 davxy `header_0`/`header_1` vectors (tiny and full); the difftest (`header` cases) checks random headers
 with and without each marker. Ported from an earlier, unmerged branch (`claude/codec-header`).
+
+## The extrinsic and the block (GP v0.8.1 Appendix C)
+
+Types (`src/lib.rs`):
+- `Extrinsic {tickets, preimages, guarantees, assurances, disputes}`;
+- `Block {header, extrinsic}`;
+- `TicketProof {attempt, proof: [u8; 784]}`;
+- `Preimage {requester, blob}`;
+- the disputes types `Judgment`, `Verdict`, `Culprit`, `Fault` and `Disputes`;
+- `encode_bool` ($\mathcal{E}(0)$ or $\mathcal{E}(1)$).
+
+Each encoder mirrors jam-lean's (`JAM/Block.lean`):
+- $\mathcal{E}_D$ writes the verdicts (each with its votes length-prefixed), culprits and faults, each
+  sequence length-prefixed.
+- $\mathcal{E}(\mathbf{E})$ is $\mathcal{E}_T \frown \mathcal{E}_P \frown \mathcal{E}_G \frown \mathcal{E}_A \frown \mathcal{E}_D$.
+- $\mathcal{E}(\mathbf{B})$ is the header's encoding then the extrinsic's.
+
+Theorems (`lean/Refines/JamCodec/Extrinsic.lean`):
+- **`disputes_encode_refines`**: `Encode for Disputes` appends jam-lean's `Disputes.encode` of the
+  bridged extrinsic. It is built from `judgment_encode_refines`, `verdict_encode_refines`,
+  `culprit_encode_refines` and `fault_encode_refines`. No hypothesis beyond the output fitting.
+- **`ticketProof_encode_refines`**, **`preimage_encode_refines`**: the element encoders of
+  `encodeTickets` and `encodePreimages`.
+- **`extrinsic_encode_refines`**, **`block_encode_refines`**: `Encode for Extrinsic` / `Block`
+  append jam-lean's `Extrinsic.encode` / `Block.encode`, for an extrinsic with
+  `Bridge.ExtrinsicSorted`, which says every guaranteed report carries `ReportSorted`. That is the
+  guarantee encoder's hypothesis, established by the `HashSet`/`HashDict` constructors (for a block from the network,
+  undischarged until the block decoder establishes it).
+- `encode_var_seq_spec_fit_on` is `encode_var_seq_spec_fit` for an element encoder that refines only
+  on elements satisfying a predicate. It is used for the guarantees.
+
+Bridges (`lean/Bridge/JamCodec.lean`), each field by field:
+- `preimageItem` (to jam-lean's `Preimage`), with `preimageItem_injective`;
+- `ticketProof`, with `ticketProof_injective`;
+- `extrinsic` and `block`, injective under `ExtrinsicSorted` (`extrinsic_injective_of_sorted`,
+  `block_injective_of_sorted`, via `map_injective_on`).
+
+Difftest: tags `extrinsic` and `block` (`crates/jam-difftest/src/block.rs`, `lean/DiffTest/JamBlock.lean`).
