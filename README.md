@@ -1,15 +1,22 @@
 # jam-rs-verified
 
-Provably correct Rust components of a JAM node, proved equal to the Lean model
+A Rust implementation of JAM block import, proved equal to the Lean model
 [jam-lean](https://github.com/ascrivener/jam-lean) (Gray Paper v0.8.1).
 
 The Rust code is written in a provable style. [Aeneas](https://github.com/AeneasVerif/aeneas)
 (with Charon) translates it into pure Lean functions, and Lean theorems prove those functions equal
-to jam-lean's definitions. The long-term target is jam-lean's state-transition function, with
-cryptography kept as a parameter.
+to jam-lean's definitions. The headline theorem, `Refines.JamBlock.Wrapper.import_block_spec_interp`
+(the `crates/jam-block` block-import row below), proves that the Rust `import_block` returns what
+jam-lean's `importBlockWith` returns, with the cryptography and the PVM interpreter themselves proved
+(not parameters), under the hypotheses in the jam-block preconditions rows and the trusted base in
+"What is proved and what is trusted". The longer-term goal is a proof at the binary level: rustc's
+ARM64 output proved equal to the Aeneas Lean, which would remove rustc, Charon and Aeneas from the
+trusted base.
 
-**Status.** The pipeline (Rust → Charon → Aeneas → Lean, proof against jam-lean) runs end to end in
-CI.
+**Status.** Block import is proved at the Aeneas level, and every theorem uses only Lean's three
+standard axioms (`propext`, `Classical.choice`, `Quot.sound`), checked in CI. A variant runs the PVM
+through a proved ARM64 recompiler (`lean-isa/`). Independent audits are in `docs/audits/`. The
+conformance-fuzzer target built on the proved import is described in `docs/fuzz-target.md`.
 
 **Editing the two tables below.** Each table has rows grouped by crate, with crates in alphabetical
 order. A crate edits only its own rows. A new crate appends its rows in its alphabetical place and
