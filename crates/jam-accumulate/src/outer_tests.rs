@@ -152,3 +152,70 @@ fn psi_a_code_too_large() {
     d.insert(1, a);
     psi_a_unchanged(d, 1);
 }
+
+/// A report with one digest for service 1 (not in the state, so Ψ_A does not run the code) and
+/// accumulate gas limit `gas`.
+fn digest_report(gas: u64) -> jam_codec::WorkReport {
+    use jam_codec::{AvailabilitySpec, HashDict, HashSet, RefineContext, WorkDigest, WorkReport, WorkResult};
+    WorkReport {
+        spec: AvailabilitySpec {
+            package_hash: [0; 32],
+            bundle_length: 0,
+            erasure_root: [0; 32],
+            erasure_shards: 0,
+            segment_root: [0; 32],
+            segment_count: 0,
+        },
+        context: RefineContext {
+            anchor_hash: [0; 32],
+            anchor_slot: 0,
+            anchor_state_root: [0; 32],
+            anchor_acc_out_log: [0; 32],
+            lookup_anchor_hash: [0; 32],
+            lookup_anchor_slot: 0,
+            lookup_anchor_state_root: [0; 32],
+            prerequisites: HashSet::empty(),
+        },
+        core: 0,
+        authorizer_hash: [0; 32],
+        auth_gas_used: 0,
+        auth_trace: Vec::new(),
+        segment_root_lookup: HashDict::empty(),
+        digests: vec![WorkDigest {
+            service: 1,
+            code_hash: [0; 32],
+            payload_hash: [0; 32],
+            gas_limit: gas,
+            result: WorkResult::Ok(Vec::new()),
+            gas_used: 0,
+            import_count: 0,
+            extrinsic_count: 0,
+            extrinsic_size: 0,
+            export_count: 0,
+        }],
+    }
+}
+
+/// Regression: a long accumulation on a 2 MB stack. Each report needs 600 of the 1000 gas, so Δ+
+/// accumulates one report per round: 40,000 rounds (about the worst case of a block's accumulation
+/// gas over 575 gas per transfer). A recursive `acc_seq` (one frame per round) overflowed this stack.
+#[test]
+fn acc_seq_many_rounds_on_small_stack() {
+    const N: usize = 40_000;
+    let (j, u) = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let r: Vec<_> = (0..N).map(|_| digest_report(600)).collect();
+            match acc_seq::<NoInvoke, Memory, ZeroHash>(
+                &mut NoInvoke, &params(), &[0; 32], 1, N as u128 + 2, 1000, &[], &r, state(SortedMap::empty()),
+                &SortedMap::empty(),
+            ) {
+                Ok((j, _, _, u, _)) => (j, u.len()),
+                Err(_) => panic!("Δ+ failed"),
+            }
+        })
+        .unwrap()
+        .join()
+        .expect("acc_seq overflowed a 2 MB stack");
+    assert_eq!((j, u), (N, N));
+}
