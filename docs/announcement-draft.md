@@ -6,28 +6,31 @@ followed it. Before posting, fill in the commit and recheck that CI's axiom chec
 
 ---
 
-jam-rs-verified (commit `<fill in>`; the proofs were audited at `a30593b`) is a Rust implementation of
+jam-rs-verified (https://github.com/ascrivener/jam-rs-verified, commit `<fill in>`; the proofs were audited at `a30593b`) is a Rust implementation of
 JAM block import with a machine-checked Lean 4 proof that its `import_block` function computes exactly
-what jam-lean, a Lean model of Gray Paper v0.8.1 (commit `de9fc64`), computes with `importBlockWith`.
+what jam-lean, a Lean model of Gray Paper v0.8.1 (commit `8a129dc`), computes with `importBlockWith`.
 The proof is about the Rust as translated to Lean by Charon and Aeneas. The cryptography is not
 assumed: Blake2b, Keccak, SHA-512, Ed25519 (ZIP-215) and the Bandersnatch Thin and ring VRFs are this
 repository's own Rust, proved equal to jam-lean's Lean implementations, and the PVM is a proved
 interpreter. On a 64-bit target, for protocol parameters meeting nine stated bounds (the full, tiny and
 fuzz sets do), for any starting state that satisfies the stated chain invariant, and for any block the
-Rust decoder returns, the function returns without panicking, with the same post-state and trace, or
+Rust decoder returns, with ancestors meeting the stated conditions, the function returns without panicking, with the same post-state and trace, or
 the same error, as jam-lean. This holds under further per-block assumptions: accumulation's gas limit
 below 2^36 (a property of the state that, once exceeded, stays exceeded), room in the service-id space
 and account dictionaries, and sizes that fit a 64-bit word. Every theorem uses only Lean's three
 standard axioms. We trust rustc and LLVM, Charon, Aeneas and its models of `Vec` and slices (which do
 not model running out of memory or stack), and the Lean kernel; that jam-lean models the paper
-faithfully, including its readings of the ring-VRF draft and Ed25519; and that the SRS file, which CI checks byte for
+faithfully, including its readings of the ring-VRF draft, the ring size and Ed25519; and that the SRS file, which CI checks byte for
 byte against the Bandersnatch VRF library ark-vrf's published copy, is the Zcash powers-of-τ ceremony's
 output. We have not proved that a real genesis or loaded state satisfies the invariant (each
 block jam-lean accepts preserves it, given the per-block assumptions), nor anything about
 cryptographic security, and accepted blocks under the real cryptography are tested, not proved: the
 compiled Rust reproduces all 1000 blocks of the v0.8.1 trace vectors. A variant runs the PVM through a
-proved ARM64 recompiler; it also trusts an ARM64 model (our fork of LNSym) and a contract for the small
-unverified runtime that maps and calls the generated code.
+proved ARM64 recompiler; it also trusts an ARM64 model (our fork of LNSym), the CPU's conformance to it, and a contract for the small
+unverified runtime that maps and calls the generated code and the OS calls it makes (README, "The recompiler adds to the trusted base").
+The theorem is `Refines.JamBlock.Wrapper.import_block_spec_interp` (`lean/Refines/JamBlock/Wrapper.lean`); its hypotheses are listed in
+the README under "Preconditions to discharge" (jam-block rows); CI, including the axiom check, is green at that commit: <link to the run>.
+To rebuild and check: `cd lean && lake build && lake env lean AxiomCheck.lean`.
 
 ---
 
@@ -50,5 +53,5 @@ unverified runtime that maps and calls the generated code.
   (`JAM.ringDomainOf`, a reading jam-lean records: the paper does not fix the ring size) and the chain
   fold (`JAM.importChainWith`) are jam-lean's definitions; the statements use no spec-side definition of
   this repository's. The pinned jam-lean's `Params.fuzz` has jam-fuzzing PR 225's gas values.
-- **Testing, not proof.** The 1000-block trace run is `#[ignore]`, not in CI, and the vectors are not
-  pinned (README).
+- **Testing, not proof.** The 1000-block trace run replays the v0.8.1 traces pinned at `af66762`; CI runs it on every
+  push once #222 merges (README).
