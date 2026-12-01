@@ -106,3 +106,28 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
   at least 575 of the block's budget, so there are at most $g/575$ transfers, giving
   $X(s) \le g/575$ and $G(s) \le g + g \cdot \lfloor g/575 \rfloor$. Under `AccGasBound` these are
   below $2^{32}$ and $2^{64}$ respectively.
+
+## Trace vectors (R4; found 2026-12-01)
+
+The R4 harness (`crates/jam-vectors/tests/traces.rs`, `#[ignore]`) runs the v0.8.1 trace vectors
+(jam-test-vectors PR #117 head `af66762`) through `jam_block::import_block` with the real crypto.
+After fix R2 below, all 1000 steps of the eight traces import with the trace's post-state root, and
+every state and block re-encodes exactly.
+
+- **R1 (2026-12-01, Rust, stack depth; fix decided, not landed).** `jam_pvm::gas::run` (the
+  block-cost simulation $\varrho^\Delta$, GP eq. (A.54)) recurses once per simulated instruction, with
+  fuel $256 \cdot (\lvert\mathbf{c}\rvert - \imath + 2)$, and rustc does not reliably turn the tail
+  call into a loop. A long enough basic block overflows the stack: the `fuzzy` trace overflows the
+  default 2 MiB test-thread stack. Aeneas does not model stack depth, so no theorem covers this
+  (README, "Stack exhaustion is not covered"). Decision (parent, 2026-12-01): the core child makes
+  `run` iterative with its statement unchanged and sweeps for other input-driven recursion; R4 then
+  drops its 1 GiB thread and runs on the default stack as the regression check.
+- **R2 (2026-12-01, harness error, not a gap).** The first R4 run differed from the trace on one
+  step, `fuzzy/00000074.bin`, in one storage value. That step's service fetches the encoded
+  parameters (fetch kind 0) and stores an FNV-1a hash over them. The harness's `tiny081` had
+  $\mathsf{W}_A = 64{,}000$ and $\mathsf{W}_I = 13{,}000{,}000$, copied from jam-difftest's
+  "tiny-like" parameters, where jam-lean's `Params.tiny` has `Cmaxauthcodesize` = 196,608 and
+  `Cmaxinputsize` = 13,791,360. Host-call and instruction traces of the Rust and of the pinned
+  jam-lean (`de9fc64`) agreed in every register and gas value up to the load of the first byte
+  where the two encodings differ. With jam-lean's values the step passes. Lesson: the harness's
+  `Params` must be jam-lean's field for field, since services can observe every field.

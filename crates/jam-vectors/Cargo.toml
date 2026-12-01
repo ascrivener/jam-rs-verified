@@ -9,6 +9,13 @@ publish = false
 jam-codec = { path = "../jam-codec" }
 
 [dev-dependencies]
+jam-account = { path = "../jam-account" }
+jam-accumulate = { path = "../jam-accumulate" }
+jam-block = { path = "../jam-block" }
+jam-pvm = { path = "../jam-pvm" }
+jam-ring = { path = "../jam-ring" }
+jam-statistics = { path = "../jam-statistics" }
+jam-work = { path = "../jam-work" }
 jam-authorization = { path = "../jam-authorization" }
 jam-collections = { path = "../jam-collections" }
 jam-crypto-field = { path = "../jam-crypto-field" }

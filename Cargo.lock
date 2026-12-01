@@ -342,14 +342,21 @@ dependencies = [
 name = "jam-vectors"
 version = "0.0.0"
 dependencies = [
+ "jam-account",
+ "jam-accumulate",
  "jam-authorization",
+ "jam-block",
  "jam-codec",
  "jam-collections",
  "jam-crypto-field",
  "jam-disputes",
  "jam-ed25519",
  "jam-hash",
+ "jam-pvm",
+ "jam-ring",
  "jam-safrole",
+ "jam-statistics",
+ "jam-work",
 ]
 
 [[package]]
