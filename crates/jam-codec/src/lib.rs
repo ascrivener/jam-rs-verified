@@ -940,6 +940,260 @@ impl Encode for Block {
     }
 }
 
+/*
+ * Decoders: $\mathcal{E}^{-1}$ (GP Appendix C).
+ *
+ * Each `*_at(bs, pos, ..)` reads one term starting at `bs[pos]` and returns it with the offset just
+ * after it, or `None`. It refines the jam-lean decoder of the same term (`JAM.Decoder`, JAM/Decode.lean
+ * and JAM/Block.lean) run at offset `pos`: it accepts exactly when jam-lean's does, with the same value
+ * and offset. The `decode_*` functions run a decoder on a whole input and require every octet to be
+ * read (`JAM.Decoder.run`).
+ */
+
+/// `N` octets at `pos`, as they are (the identity encoding of a fixed-length octet sequence).
+///
+/// Refines `JAM.Decoder.bytes N`.
+pub fn bytes_at<const N: usize>(bs: &[u8], pos: usize) -> Option<([u8; N], usize)> {
+    if pos > bs.len() || bs.len() - pos < N {
+        return None;
+    }
+    let mut a = [0u8; N];
+    let mut i = 0;
+    while i < N {
+        a[i] = bs[pos + i];
+        i += 1;
+    }
+    Some((a, pos + N))
+}
+
+/// One octet at `pos`.
+///
+/// Refines `JAM.Decoder.byte`.
+pub fn byte_at(bs: &[u8], pos: usize) -> Option<(u8, usize)> {
+    if pos >= bs.len() {
+        return None;
+    }
+    Some((bs[pos], pos + 1))
+}
+
+/// $\mathcal{E}_n^{-1}$: an `n`-octet little-endian natural at `pos`, for `n <= 8`.
+///
+/// Refines `JAM.Decoder.fixed n`.
+pub fn fixed_at(bs: &[u8], pos: usize, n: usize) -> Option<(u64, usize)> {
+    if pos > bs.len() || bs.len() - pos < n {
+        return None;
+    }
+    Some((decode_le(bs, pos, n), pos + n))
+}
+
+/// The length prefix of $\updownarrow \mathbf{x}$ for a sequence whose terms take at least one octet
+/// each: $\mathcal{E}^{-1}$ of the length, rejected if it exceeds the octets left.
+///
+/// Refines the prefix of `JAM.Decoder.varSeq`.
+pub fn seq_len_at(bs: &[u8], pos: usize) -> Option<(usize, usize)> {
+    match decode_nat(bs, pos) {
+        None => None,
+        Some((n, p)) => {
+            if n > (bs.len() - p) as u64 {
+                None
+            } else {
+                Some((n as usize, p))
+            }
+        }
+    }
+}
+
+/// A ticket $\mathbb{T}$: $y$ then $\mathcal{E}_1(e)$.
+///
+/// Refines `JAM.Ticket.decode`.
+pub fn ticket_at(bs: &[u8], pos: usize) -> Option<(Ticket, usize)> {
+    match bytes_at::<32>(bs, pos) {
+        None => None,
+        Some((id, p)) => match fixed_at(bs, p, 1) {
+            None => None,
+            Some((e, q)) => Some((Ticket { id, attempt: e as u8 }, q)),
+        },
+    }
+}
+
+/// A validator's keys in the epoch marker: two 32-octet keys.
+pub fn validator_keys_at(bs: &[u8], pos: usize) -> Option<(ValidatorKeys, usize)> {
+    match bytes_at::<32>(bs, pos) {
+        None => None,
+        Some((b, p)) => match bytes_at::<32>(bs, p) {
+            None => None,
+            Some((e, q)) => Some((ValidatorKeys { bandersnatch: b, ed25519: e }, q)),
+        },
+    }
+}
+
+/// `n` validator key pairs in sequence, appended to `acc`.
+fn validators_at(bs: &[u8], pos: usize, n: usize, mut acc: Vec<ValidatorKeys>)
+    -> Option<(Vec<ValidatorKeys>, usize)> {
+    let mut p = pos;
+    let mut i = 0;
+    while i < n {
+        match validator_keys_at(bs, p) {
+            None => return None,
+            Some((k, q)) => {
+                acc.push(k);
+                p = q;
+            }
+        }
+        i += 1;
+    }
+    Some((acc, p))
+}
+
+/// $\mathcal{E}_E^{-1}$: 0 for no epoch marker; 1, $\eta_0$, $\eta_1$ and $\updownarrow \mathbf{k}$ otherwise;
+/// any other discriminator is rejected.
+///
+/// Refines `JAM.decodeEpochMark`.
+pub fn epoch_mark_at(bs: &[u8], pos: usize) -> Option<(Option<EpochMark>, usize)> {
+    match decode_nat(bs, pos) {
+        None => None,
+        Some((d, p)) => {
+            if d == 0 {
+                Some((None, p))
+            } else if d == 1 {
+                match bytes_at::<32>(bs, p) {
+                    None => None,
+                    Some((entropy, p1)) => match bytes_at::<32>(bs, p1) {
+                        None => None,
+                        Some((tickets_entropy, p2)) => match seq_len_at(bs, p2) {
+                            None => None,
+                            Some((n, p3)) => match validators_at(bs, p3, n, Vec::new()) {
+                                None => None,
+                                Some((validators, p4)) => Some((
+                                    Some(EpochMark { entropy, tickets_entropy, validators }),
+                                    p4,
+                                )),
+                            },
+                        },
+                    },
+                }
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// `n` tickets in sequence, appended to `acc`.
+fn tickets_at(bs: &[u8], pos: usize, n: usize, mut acc: Vec<Ticket>) -> Option<(Vec<Ticket>, usize)> {
+    let mut p = pos;
+    let mut i = 0;
+    while i < n {
+        match ticket_at(bs, p) {
+            None => return None,
+            Some((t, q)) => {
+                acc.push(t);
+                p = q;
+            }
+        }
+        i += 1;
+    }
+    Some((acc, p))
+}
+
+/// $\mathcal{E}^{-1}(¿\mathbf{H}_W)$: 0 for no marker; 1 then `epoch_len` tickets; any other octet is
+/// rejected.
+///
+/// Refines `JAM.Decoder.opt (JAM.Decoder.seqN epoch_len JAM.Ticket.decode)`.
+pub fn winners_mark_at(bs: &[u8], pos: usize, epoch_len: usize) -> Option<(Option<Vec<Ticket>>, usize)> {
+    match byte_at(bs, pos) {
+        None => None,
+        Some((d, p)) => {
+            if d == 0 {
+                Some((None, p))
+            } else if d == 1 {
+                match tickets_at(bs, p, epoch_len, Vec::new()) {
+                    None => None,
+                    Some((ts, q)) => Some((Some(ts), q)),
+                }
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// `n` 32-octet keys in sequence, appended to `acc`.
+fn hashes_at(bs: &[u8], pos: usize, n: usize, mut acc: Vec<Hash>) -> Option<(Vec<Hash>, usize)> {
+    let mut p = pos;
+    let mut i = 0;
+    while i < n {
+        match bytes_at::<32>(bs, p) {
+            None => return None,
+            Some((h, q)) => {
+                acc.push(h);
+                p = q;
+            }
+        }
+        i += 1;
+    }
+    Some((acc, p))
+}
+
+/// $\mathcal{E}^{-1}(\updownarrow \mathbf{x})$ for a sequence of 32-octet keys.
+///
+/// Refines `JAM.Decoder.varSeq (JAM.Decoder.bytes 32)`.
+pub fn var_hashes_at(bs: &[u8], pos: usize) -> Option<(Vec<Hash>, usize)> {
+    match seq_len_at(bs, pos) {
+        None => None,
+        Some((n, p)) => hashes_at(bs, p, n, Vec::new()),
+    }
+}
+
+/// $\mathcal{E}^{-1}$ for the header $\mathbf{H}$, whose winning-tickets marker holds `epoch_len`
+/// tickets: the fields in the order of $\mathcal{E}(\mathbf{H})$.
+///
+/// Refines `JAM.Header.decode p` for `p.epochLen = epoch_len`.
+pub fn header_at(bs: &[u8], pos: usize, epoch_len: usize) -> Option<(Header, usize)> {
+    let (parent, p) = match bytes_at::<32>(bs, pos) { None => return None, Some(r) => r };
+    let (prior_state_root, p) = match bytes_at::<32>(bs, p) { None => return None, Some(r) => r };
+    let (extrinsic_hash, p) = match bytes_at::<32>(bs, p) { None => return None, Some(r) => r };
+    let (slot, p) = match fixed_at(bs, p, 4) { None => return None, Some(r) => r };
+    let (epoch_mark, p) = match epoch_mark_at(bs, p) { None => return None, Some(r) => r };
+    let (winners_mark, p) = match winners_mark_at(bs, p, epoch_len) { None => return None, Some(r) => r };
+    let (author_index, p) = match fixed_at(bs, p, 2) { None => return None, Some(r) => r };
+    let (vrf_sig, p) = match bytes_at::<96>(bs, p) { None => return None, Some(r) => r };
+    let (offenders_mark, p) = match var_hashes_at(bs, p) { None => return None, Some(r) => r };
+    let (seal_sig, p) = match bytes_at::<96>(bs, p) { None => return None, Some(r) => r };
+    Some((
+        Header {
+            parent,
+            prior_state_root,
+            extrinsic_hash,
+            slot: slot as u32,
+            epoch_mark,
+            winners_mark,
+            offenders_mark,
+            author_index: author_index as u16,
+            vrf_sig,
+            seal_sig,
+        },
+        p,
+    ))
+}
+
+/// $\mathcal{E}^{-1}$ for a whole encoded header: the header, if `bs` is exactly one encoded header
+/// (every octet read).
+///
+/// Refines `JAM.Decoder.run (JAM.Header.decode p) bs` for `p.epochLen = epoch_len`.
+pub fn decode_header(bs: &[u8], epoch_len: usize) -> Option<Header> {
+    match header_at(bs, 0, epoch_len) {
+        None => None,
+        Some((h, p)) => {
+            if p == bs.len() {
+                Some(h)
+            } else {
+                None
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1001,7 +1255,7 @@ mod tests {
         let mut x: u64 = 0;
         for _ in 0..100_000 {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
+            let y = x >> (x >> 58); // shift from the high bits: the low 6 bits cycle with period 64
             assert_eq!(nat(y), nat_ref(y));
         }
     }
@@ -1036,7 +1290,7 @@ mod tests {
         }
         for _ in 0..100_000 {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
+            let y = x >> (x >> 58); // shift from the high bits: the low 6 bits cycle with period 64
             let bs = nat(y);
             assert_eq!(decode_nat(&bs, 0), Some((y, bs.len())));
         }
@@ -1090,7 +1344,7 @@ mod tests {
         let mut x: u64 = 1;
         for _ in 0..10_000 {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            let y = x >> (x % 64);
+            let y = x >> (x >> 58); // shift from the high bits: the low 6 bits cycle with period 64
             for l in 0..12usize {
                 let r: Vec<u8> = (0..l)
                     .map(|k| ((y as u128 >> (8 * k as u32)) & 0xff) as u8)
@@ -1235,5 +1489,153 @@ mod tests {
         Assurance { bitfield: vec![true, true], assurer: 5, signature: [9; 64] }.encode(&mut out);
         assert_eq!(&out[..3], &[3, 5, 0]);
         assert_eq!(out.len(), 1 + 2 + 64);
+    }
+
+    /// A header with each optional part present or not.
+    fn sample_header(epoch: Option<usize>, winners: Option<usize>, offenders: usize) -> Header {
+        let mut k: u8 = 0;
+        let mut next = || {
+            k = k.wrapping_add(37);
+            k
+        };
+        let mut hash = || {
+            let mut h = [0u8; 32];
+            for b in h.iter_mut() {
+                *b = next();
+            }
+            h
+        };
+        Header {
+            parent: hash(),
+            prior_state_root: hash(),
+            extrinsic_hash: hash(),
+            slot: 0xfedc_ba98,
+            epoch_mark: epoch.map(|n| EpochMark {
+                entropy: hash(),
+                tickets_entropy: hash(),
+                validators: (0..n).map(|_| ValidatorKeys { bandersnatch: hash(), ed25519: hash() }).collect(),
+            }),
+            winners_mark: winners.map(|n| (0..n).map(|i| Ticket { id: hash(), attempt: i as u8 }).collect()),
+            offenders_mark: (0..offenders).map(|_| hash()).collect(),
+            author_index: 0xbeef,
+            vrf_sig: [0xa5; 96],
+            seal_sig: [0x5a; 96],
+        }
+    }
+
+    fn enc<T: Encode>(x: &T) -> Vec<u8> {
+        let mut out = Vec::new();
+        x.encode(&mut out);
+        out
+    }
+
+    const E: usize = 3;
+
+    fn headers() -> Vec<Header> {
+        let mut v = Vec::new();
+        for epoch in [None, Some(0), Some(2)] {
+            for winners in [None, Some(E)] {
+                for offenders in [0, 2] {
+                    v.push(sample_header(epoch, winners, offenders));
+                }
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn header_decode_round_trip() {
+        for h in headers() {
+            let bs = enc(&h);
+            let d = decode_header(&bs, E).expect("an encoded header decodes");
+            assert_eq!(enc(&d), bs);
+            // At an offset, with octets after it: the same header and the offset after it.
+            let mut padded = vec![9, 9];
+            padded.extend_from_slice(&bs);
+            padded.push(7);
+            let (d, p) = header_at(&padded, 2, E).expect("decodes at an offset");
+            assert_eq!(enc(&d), bs);
+            assert_eq!(p, 2 + bs.len());
+        }
+    }
+
+    /// Bounds checks (`bytes_at`, `fixed_at`, `byte_at`, `decode_nat`): every proper prefix fails.
+    #[test]
+    fn header_decode_rejects_truncated() {
+        for h in headers() {
+            let bs = enc(&h);
+            for n in 0..bs.len() {
+                assert!(decode_header(&bs[..n], E).is_none(), "prefix of length {n}");
+            }
+        }
+    }
+
+    /// The end check alone: an encoded header followed by one more octet.
+    #[test]
+    fn header_decode_rejects_trailing_octet() {
+        let mut bs = enc(&sample_header(Some(1), Some(E), 1));
+        assert!(header_at(&bs, 0, E).is_some());
+        bs.push(0);
+        assert!(decode_header(&bs, E).is_none());
+        assert!(header_at(&bs, 0, E).is_some());
+    }
+
+    /// The epoch-marker discriminator check alone: 2 where 0 or 1 is expected (offset 100, after
+    /// three hashes and the slot). With no marker the octets after it still parse as a header
+    /// if the discriminator were read as 0.
+    #[test]
+    fn header_decode_rejects_bad_epoch_discriminator() {
+        let mut bs = enc(&sample_header(None, None, 0));
+        assert_eq!(bs[100], 0);
+        bs[100] = 2;
+        assert!(decode_header(&bs, E).is_none());
+        bs[100] = 0;
+        assert!(decode_header(&bs, E).is_some());
+    }
+
+    /// The winners-marker discriminator check alone: 2 where 0 or 1 is expected (offset 101, after
+    /// an absent epoch marker).
+    #[test]
+    fn header_decode_rejects_bad_winners_discriminator() {
+        let mut bs = enc(&sample_header(None, None, 0));
+        assert_eq!(bs[101], 0);
+        bs[101] = 2;
+        assert!(decode_header(&bs, E).is_none());
+        bs[101] = 0;
+        assert!(decode_header(&bs, E).is_some());
+    }
+
+    /// The winners marker holds exactly `epoch_len` tickets: decoding with another length fails.
+    #[test]
+    fn header_decode_uses_epoch_len() {
+        let bs = enc(&sample_header(None, Some(E), 0));
+        assert!(decode_header(&bs, E).is_some());
+        assert!(decode_header(&bs, E - 1).is_none());
+        assert!(decode_header(&bs, E + 1).is_none());
+    }
+
+    /// `seq_len_at` rejects a length above the octets left, before reading any element.
+    #[test]
+    fn seq_len_rejects_length_beyond_input() {
+        assert_eq!(seq_len_at(&[3, 0, 0, 0], 0), Some((3, 1)));
+        assert_eq!(seq_len_at(&[4, 0, 0, 0], 0), None);
+        // A large canonical length (2^32 + 1) with nothing after it.
+        let mut bs = Vec::new();
+        encode_nat((1u64 << 32) + 1, &mut bs);
+        assert_eq!(seq_len_at(&bs, 0), None);
+    }
+
+    #[test]
+    fn primitive_decoders() {
+        let bs = [1u8, 2, 3, 4, 5];
+        assert_eq!(byte_at(&bs, 4), Some((5, 5)));
+        assert_eq!(byte_at(&bs, 5), None);
+        assert_eq!(fixed_at(&bs, 1, 2), Some((0x0302, 3)));
+        assert_eq!(fixed_at(&bs, 4, 2), None);
+        assert_eq!(fixed_at(&bs, 6, 0), None);
+        assert_eq!(bytes_at::<2>(&bs, 3), Some(([4, 5], 5)));
+        assert_eq!(bytes_at::<2>(&bs, 4), None);
+        assert_eq!(bytes_at::<0>(&bs, 5), Some(([], 5)));
+        assert_eq!(bytes_at::<0>(&bs, 6), None);
     }
 }

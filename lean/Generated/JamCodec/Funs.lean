@@ -1159,4 +1159,398 @@ def Block.Insts.Jam_codecEncode : Encode Block := {
   encode := Block.Insts.Jam_codecEncode.encode
 }
 
+/-- [jam_codec::bytes_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 962:4-965:5
+    Visibility: public -/
+@[rust_loop]
+def bytes_at_loop
+  {N : Std.Usize} (bs : Slice Std.U8) (pos : Std.Usize) (a : Array Std.U8 N)
+  (i : Std.Usize) :
+  Result (Array Std.U8 N)
+  := do
+  if i < N
+  then
+    let i1 ← pos + i
+    let i2 ← Slice.index_usize bs i1
+    let a1 ← Array.update a i i2
+    let i3 ← i + 1#usize
+    bytes_at_loop bs pos a1 i3
+  else ok a
+partial_fixpoint
+
+/-- [jam_codec::bytes_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 956:0-967:1
+    Visibility: public -/
+def bytes_at
+  (N : Std.Usize) (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option ((Array Std.U8 N) × Std.Usize))
+  := do
+  let i := Slice.len bs
+  if pos > i
+  then ok none
+  else
+    let i1 := Slice.len bs
+    let i2 ← i1 - pos
+    if i2 < N
+    then ok none
+    else
+      let a := Array.repeat N 0#u8
+      let a1 ← bytes_at_loop bs pos a 0#usize
+      let i3 ← pos + N
+      ok (some (a1, i3))
+
+/-- [jam_codec::byte_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 972:0-977:1
+    Visibility: public -/
+def byte_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U8 × Std.Usize))
+  := do
+  let i := Slice.len bs
+  if pos >= i
+  then ok none
+  else
+    let i1 ← Slice.index_usize bs pos
+    let i2 ← pos + 1#usize
+    ok (some (i1, i2))
+
+/-- [jam_codec::fixed_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 982:0-987:1
+    Visibility: public -/
+def fixed_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize) :
+  Result (Option (Std.U64 × Std.Usize))
+  := do
+  let i := Slice.len bs
+  if pos > i
+  then ok none
+  else
+    let i1 := Slice.len bs
+    let i2 ← i1 - pos
+    if i2 < n
+    then ok none
+    else let i3 ← decode_le bs pos n
+         let i4 ← pos + n
+         ok (some (i3, i4))
+
+/-- [jam_codec::seq_len_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 993:0-1004:1
+    Visibility: public -/
+def seq_len_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.Usize × Std.Usize))
+  := do
+  let o ← decode_nat bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (n, p1) := p
+    let i := Slice.len bs
+    let i1 ← i - p1
+    let i2 ← lift (UScalar.cast .U64 i1)
+    if n > i2
+    then ok none
+    else let i3 ← lift (UScalar.cast .Usize n)
+         ok (some (i3, p1))
+
+/-- [jam_codec::ticket_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1009:0-1017:1
+    Visibility: public -/
+def ticket_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Ticket × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (id, p1) := p
+    let o1 ← fixed_at bs p1 1#usize
+    match o1 with
+    | none => ok none
+    | some p2 =>
+      let (e, q) := p2
+      let i ← lift (UScalar.cast .U8 e)
+      ok (some ({ id, attempt := i }, q))
+
+/-- [jam_codec::validator_keys_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1020:0-1028:1
+    Visibility: public -/
+def validator_keys_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (ValidatorKeys × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (b, p1) := p
+    let o1 ← bytes_at 32#usize bs p1
+    match o1 with
+    | none => ok none
+    | some p2 =>
+      let (e, q) := p2
+      ok (some ({ bandersnatch := b, ed25519 := e }, q))
+
+/-- [jam_codec::validators_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1035:4-1046:1 -/
+@[rust_loop]
+def validators_at_loop
+  (bs : Slice Std.U8) (n : Std.Usize) (acc : alloc.vec.Vec ValidatorKeys)
+  (p : Std.Usize) (i : Std.Usize) :
+  Result (Option ((alloc.vec.Vec ValidatorKeys) × Std.Usize))
+  := do
+  if i < n
+  then
+    let o ← validator_keys_at bs p
+    match o with
+    | none => ok none
+    | some p1 =>
+      let (k, q) := p1
+      let acc1 ← alloc.vec.Vec.push acc k
+      let i1 ← i + 1#usize
+      validators_at_loop bs n acc1 q i1
+  else ok (some (acc, p))
+partial_fixpoint
+
+/-- [jam_codec::validators_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1031:0-1046:1 -/
+@[reducible]
+def validators_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize)
+  (acc : alloc.vec.Vec ValidatorKeys) :
+  Result (Option ((alloc.vec.Vec ValidatorKeys) × Std.Usize))
+  := do
+  validators_at_loop bs n acc pos 0#usize
+
+/-- [jam_codec::epoch_mark_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1052:0-1080:1
+    Visibility: public -/
+def epoch_mark_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option ((Option EpochMark) × Std.Usize))
+  := do
+  let o ← decode_nat bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (d, p1) := p
+    if d = 0#u64
+    then ok (some (none, p1))
+    else
+      if d = 1#u64
+      then
+        let o1 ← bytes_at 32#usize bs p1
+        match o1 with
+        | none => ok none
+        | some p2 =>
+          let (entropy, p11) := p2
+          let o2 ← bytes_at 32#usize bs p11
+          match o2 with
+          | none => ok none
+          | some p3 =>
+            let (tickets_entropy, p21) := p3
+            let o3 ← seq_len_at bs p21
+            match o3 with
+            | none => ok none
+            | some p4 =>
+              let (n, p31) := p4
+              let o4 ←
+                validators_at bs p31 n (alloc.vec.Vec.new ValidatorKeys)
+              match o4 with
+              | none => ok none
+              | some p5 =>
+                let (validators, p41) := p5
+                ok (some (some { entropy, tickets_entropy, validators }, p41))
+      else ok none
+
+/-- [jam_codec::tickets_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1086:4-1097:1 -/
+@[rust_loop]
+def tickets_at_loop
+  (bs : Slice Std.U8) (n : Std.Usize) (acc : alloc.vec.Vec Ticket)
+  (p : Std.Usize) (i : Std.Usize) :
+  Result (Option ((alloc.vec.Vec Ticket) × Std.Usize))
+  := do
+  if i < n
+  then
+    let o ← ticket_at bs p
+    match o with
+    | none => ok none
+    | some p1 =>
+      let (t, q) := p1
+      let acc1 ← alloc.vec.Vec.push acc t
+      let i1 ← i + 1#usize
+      tickets_at_loop bs n acc1 q i1
+  else ok (some (acc, p))
+partial_fixpoint
+
+/-- [jam_codec::tickets_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1083:0-1097:1 -/
+@[reducible]
+def tickets_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize)
+  (acc : alloc.vec.Vec Ticket) :
+  Result (Option ((alloc.vec.Vec Ticket) × Std.Usize))
+  := do
+  tickets_at_loop bs n acc pos 0#usize
+
+/-- [jam_codec::winners_mark_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1103:0-1119:1
+    Visibility: public -/
+def winners_mark_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (epoch_len : Std.Usize) :
+  Result (Option ((Option (alloc.vec.Vec Ticket)) × Std.Usize))
+  := do
+  let o ← byte_at bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (d, p1) := p
+    if d = 0#u8
+    then ok (some (none, p1))
+    else
+      if d = 1#u8
+      then
+        let o1 ← tickets_at bs p1 epoch_len (alloc.vec.Vec.new Ticket)
+        match o1 with
+        | none => ok none
+        | some p2 => let (ts, q) := p2
+                     ok (some (some ts, q))
+      else ok none
+
+/-- [jam_codec::hashes_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1125:4-1136:1 -/
+@[rust_loop]
+def hashes_at_loop
+  (bs : Slice Std.U8) (n : Std.Usize)
+  (acc : alloc.vec.Vec (Array Std.U8 32#usize)) (p : Std.Usize) (i : Std.Usize)
+  :
+  Result (Option ((alloc.vec.Vec (Array Std.U8 32#usize)) × Std.Usize))
+  := do
+  if i < n
+  then
+    let o ← bytes_at 32#usize bs p
+    match o with
+    | none => ok none
+    | some p1 =>
+      let (h, q) := p1
+      let acc1 ← alloc.vec.Vec.push acc h
+      let i1 ← i + 1#usize
+      hashes_at_loop bs n acc1 q i1
+  else ok (some (acc, p))
+partial_fixpoint
+
+/-- [jam_codec::hashes_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1122:0-1136:1 -/
+@[reducible]
+def hashes_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize)
+  (acc : alloc.vec.Vec (Array Std.U8 32#usize)) :
+  Result (Option ((alloc.vec.Vec (Array Std.U8 32#usize)) × Std.Usize))
+  := do
+  hashes_at_loop bs n acc pos 0#usize
+
+/-- [jam_codec::var_hashes_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1141:0-1146:1
+    Visibility: public -/
+def var_hashes_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option ((alloc.vec.Vec (Array Std.U8 32#usize)) × Std.Usize))
+  := do
+  let o ← seq_len_at bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (n, p1) := p
+    hashes_at bs p1 n (alloc.vec.Vec.new (Array Std.U8 32#usize))
+
+/-- [jam_codec::header_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1152:0-1178:1
+    Visibility: public -/
+def header_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (epoch_len : Std.Usize) :
+  Result (Option (Header × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (parent, p) := r
+    let o1 ← bytes_at 32#usize bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (prior_state_root, p1) := r1
+      let o2 ← bytes_at 32#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (extrinsic_hash, p2) := r2
+        let o3 ← fixed_at bs p2 4#usize
+        match o3 with
+        | none => ok none
+        | some r3 =>
+          let (slot, p3) := r3
+          let o4 ← epoch_mark_at bs p3
+          match o4 with
+          | none => ok none
+          | some r4 =>
+            let (epoch_mark, p4) := r4
+            let o5 ← winners_mark_at bs p4 epoch_len
+            match o5 with
+            | none => ok none
+            | some r5 =>
+              let (winners_mark, p5) := r5
+              let o6 ← fixed_at bs p5 2#usize
+              match o6 with
+              | none => ok none
+              | some r6 =>
+                let (author_index, p6) := r6
+                let o7 ← bytes_at 96#usize bs p6
+                match o7 with
+                | none => ok none
+                | some r7 =>
+                  let (vrf_sig, p7) := r7
+                  let o8 ← var_hashes_at bs p7
+                  match o8 with
+                  | none => ok none
+                  | some r8 =>
+                    let (offenders_mark, p8) := r8
+                    let o9 ← bytes_at 96#usize bs p8
+                    match o9 with
+                    | none => ok none
+                    | some r9 =>
+                      let (seal_sig, p9) := r9
+                      let i ← lift (UScalar.cast .U32 slot)
+                      let i1 ← lift (UScalar.cast .U16 author_index)
+                      ok (some
+                        ({
+                           parent,
+                           prior_state_root,
+                           extrinsic_hash,
+                           slot := i,
+                           epoch_mark,
+                           winners_mark,
+                           offenders_mark,
+                           author_index := i1,
+                           vrf_sig,
+                           seal_sig
+                         }, p9))
+
+/-- [jam_codec::decode_header]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1184:0-1195:1
+    Visibility: public -/
+def decode_header
+  (bs : Slice Std.U8) (epoch_len : Std.Usize) : Result (Option Header) := do
+  let o ← header_at bs 0#usize epoch_len
+  match o with
+  | none => ok none
+  | some p =>
+    let (h, p1) := p
+    let i := Slice.len bs
+    if p1 = i
+    then ok (some h)
+    else ok none
+
 end jam_codec

@@ -12,7 +12,8 @@ open DiffTest
 /-- The case tags this module checks. -/
 def tags : List String :=
   ["encode_fixed", "encode_nat", "encode_var", "encode_var_seq_u32", "decode_nat", "work_digest",
-   "refine_context", "work_report", "work_item", "header"]
+   "refine_context", "work_report", "work_item", "header",
+   "decode_header"]
 
 /-- A comma-separated list of `u32`s as an Aeneas slice (`-` is empty). -/
 def u32SliceOf (s : String) : Option (Slice U32) := do
@@ -209,6 +210,15 @@ def runCase (ws : List String) : Option Bool :=
     let h ← headerOf [p, r, x, slot, e, wm, o, a, v, sl]
     pure (okBytes (jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new U8)) ==
       some (← parseHex out))
+  | ["decode_header", e, bs, res] => do
+    let r := jam_codec.decode_header (← sliceOf (← parseHex bs)) ⟨BitVec.ofNat _ (← e.toNat?)⟩
+    match r.match with
+    | .ok none => pure (res == "none")
+    | .ok (some h) =>
+      if res == "none" then pure false else
+      pure (okBytes (jam_codec.Header.Insts.Jam_codecEncode.encode h (alloc.vec.Vec.new U8)) ==
+        some (← parseHex res))
+    | _ => pure false
   | _ => none
 
 end DiffTest.JamCodec

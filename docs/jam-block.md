@@ -23,8 +23,10 @@ hash hypothesis.
 
 **Hypotheses.**
 - `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`header_hash_blake2b`).
-- `hfit : (header h).encode.length ≤ usize::MAX`: a physical bound (memory capacity), **to be derived
-  from the block decoder once it exists (Adam 2026-11-30: derive first)**. Per-component limits cannot
+- `hfit : (header h).encode.length ≤ usize::MAX`: a physical bound (memory capacity), **derived from
+  the decoder (Adam 2026-11-30: derive first): it holds for every header the Rust decoder accepts,
+  `Refines.JamCodec.decode_header_hfit`**, since a decoded header re-encodes to exactly its input's
+  length (`decode_header_encode_length`). Per-component limits cannot
   discharge it where the hash is needed. jam-lean v0.8.1's `importBlockWith` (`JAM/BlockImport.lean`
   113–134) hashes the last ancestor (H_P) and computes and checks H_X before any component limit
   (tickets eq. 6.32, disputes eq. 10.2, preimages `xtpreimages` and `maxxtpreimagesdatasize`). The Rust
