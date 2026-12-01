@@ -796,4 +796,145 @@ theorem bits_at_spec (bs : Slice U8) (pos n : Usize) :
     rw [if_pos (Or.inl h8)]
     simp [hv, i7_post]
 
+/-! ## Assurances -/
+
+/-- `assurance_at` refines an element of $\mathcal{E}_A^{-1}$ with `core_count` bits. -/
+@[step]
+theorem assurance_at_spec (bs : Slice U8) (pos c : Usize) :
+    assurance_at bs pos c ⦃ r =>
+      r.map (fun q => (assurance q.1, q.2.val)) = at? (assuranceD c.val) (blob bs) pos.val ⦄ := by
+  unfold assurance_at
+  rw [at?_assuranceD]
+  step with bits_at_spec bs pos c as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with fixed_at_spec bs p1 2#usize (by simp) as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  have h2 : x2.val < 256 ^ 2 := at?_fixed_lt (by rw [← ho2]; rfl)
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 64#usize bs p2 as ⟨o3, ho3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with UScalar.cast_inBounds_spec .U16 x2 (by simp at h2 ⊢; scalar_tac) as ⟨i, hi⟩
+  simp [assurance, hi]
+
+/-- Loop of `assurances_seq_at`: `n - i` more assurances from offset `p`, appended to `acc`. -/
+theorem assurances_seq_at_loop_spec (bs : Slice U8) (c n : Usize) (acc : alloc.vec.Vec Assurance)
+    (p i : Usize) (hi : i.val ≤ n.val) (hacc : acc.val.length + (n.val - i.val) ≤ Usize.max) :
+    assurances_seq_at_loop bs c n acc p i ⦃ r =>
+      r.map (fun q => (q.1.val.map assurance, q.2.val)) =
+        (at? (JAM.Decoder.seqN (n.val - i.val) (assuranceD c.val)) (blob bs) p.val).map
+          (fun s => (acc.val.map assurance ++ s.1, s.2)) ⦄ := by
+  unfold assurances_seq_at_loop
+  split
+  · have hk : n.val - i.val = (n.val - (i.val + 1)) + 1 := by scalar_tac
+    rw [hk, at?_seqN_succ]
+    step with assurance_at_spec bs p c as ⟨o, ho⟩
+    rw [← ho]
+    rcases o with _ | ⟨t, q⟩
+    · simp
+    · simp only [Option.map_some, Option.bind_some]
+      step*
+      · simp only [acc1_post, List.length_append, List.length_singleton]; scalar_tac
+      · rw [r_post, i1_post, acc1_post, Option.map_map]
+        congr 1; funext s
+        simp
+  · have : n.val - i.val = 0 := by scalar_tac
+    rw [this, at?_seqN_zero]
+    simp
+termination_by n.val - i.val
+decreasing_by scalar_decr_tac
+
+/-- `assurances_at` refines `JAM.decodeAssurances p` ($\mathcal{E}_A^{-1}$) for `p.coreCount = c`. -/
+@[step]
+theorem assurances_at_spec (bs : Slice U8) (pos c : Usize) :
+    assurances_at bs pos c ⦃ r =>
+      r.map (fun q => (q.1.val.map assurance, q.2.val)) =
+        at? (JAM.Decoder.varSeq (assuranceD c.val)) (blob bs) pos.val ⦄ := by
+  unfold assurances_at assurances_seq_at
+  rw [at?_varSeq_split]
+  step with seq_len_at_spec bs pos as ⟨o, ho⟩
+  rw [← ho]
+  rcases o with _ | ⟨n, p⟩
+  · simp
+  · simp only [Option.map_some, Option.bind_some]
+    have h := assurances_seq_at_loop_spec bs c n (alloc.vec.Vec.new _) p 0#usize (by simp)
+      (by simp; scalar_tac)
+    apply WP.spec_mono h
+    intro r hr
+    rw [hr]
+    simp
+
+/-! ## The extrinsic and the block -/
+
+/-- `extrinsic_at` refines `JAM.Extrinsic.decode p` for `p.coreCount = c`, filtered by `CoresFit`, and
+every extrinsic it returns carries `ExtrinsicSorted`. -/
+@[step]
+theorem extrinsic_at_spec (p : JAM.Params) (bs : Slice U8) (pos c : Usize) (hp : p.coreCount = c.val) :
+    extrinsic_at bs pos c ⦃ r =>
+      r.map (fun q => (extrinsic q.1, q.2.val)) =
+        (at? (JAM.Extrinsic.decode p) (blob bs) pos.val).filter (fun q => decide (CoresFit q.1)) ∧
+      ∀ q, r = some q → ExtrinsicSorted q.1 ⦄ := by
+  unfold extrinsic_at
+  rw [at?_extrinsic_filter, hp]
+  step with var_seq_at_spec_plain (inst := TicketProof.Insts.Jam_codecDecodeAt) ticketProof_decode_at_spec
+    bs pos as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with var_seq_at_spec_plain (inst := Preimage.Insts.Jam_codecDecodeAt) preimage_decode_at_spec
+    bs p1 as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with var_seq_at_spec guarantee_decSpec bs p2 as ⟨o3, ho3, hs3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with assurances_at_spec bs p3 c as ⟨o4, ho4⟩
+  rw [← ho4]; rcases o4 with _ | ⟨x4, p4⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with disputes_at_spec bs p4 as ⟨o5, ho5⟩
+  rw [← ho5]; rcases o5 with _ | ⟨x5, p5⟩; · simp
+  simp [extrinsic]
+  exact hs3 _ rfl
+
+/-- **T2.** `decode_extrinsic` refines jam-lean's extrinsic decoder $\mathcal{E}^{-1}$ for $\mathbf{E}$ on
+extrinsics whose guaranteed reports' core indices are below $2^{16}$ (`CoresFit`): it accepts exactly the
+blobs `JAM.Decoder.run (JAM.Extrinsic.decode p)` accepts with a `CoresFit` result, with the same
+extrinsic, for `p.coreCount = core_count`. Every extrinsic it returns carries `ExtrinsicSorted`. -/
+@[step]
+theorem decode_extrinsic_spec (p : JAM.Params) (bs : Slice U8) (c : Usize) (hp : p.coreCount = c.val) :
+    decode_extrinsic bs c ⦃ r =>
+      r.map extrinsic =
+        (JAM.Decoder.run (JAM.Extrinsic.decode p) (blob bs)).toOption.filter (fun x => decide (CoresFit x)) ∧
+      ∀ x ∈ r, ExtrinsicSorted x ⦄ := by
+  unfold decode_extrinsic
+  rw [run_toOption]
+  step with extrinsic_at_spec p bs 0#usize c hp as ⟨o, ho, hs⟩
+  generalize at? (JAM.Extrinsic.decode p) (blob bs) 0 = A at ho ⊢
+  rcases o with _ | ⟨x, q⟩
+  · rcases A with _ | ⟨y, q'⟩
+    · simp
+    · simp only [Option.map_none, Option.filter_some] at ho
+      split at ho
+      · simp at ho
+      · rename_i hP
+        simp only [WP.spec_ok, Option.map_none, Option.mem_def, reduceCtorEq, false_implies,
+          implies_true, and_true]
+        split
+        · rw [Option.filter_some, if_neg hP]
+        · rfl
+  · rcases A with _ | ⟨y, q'⟩
+    · simp at ho
+    · simp only [Option.map_some, Option.filter_some] at ho
+      split at ho
+      · rename_i hP
+        simp only [Option.some.injEq, Prod.mk.injEq] at ho
+        obtain ⟨rfl, rfl⟩ := ho
+        have hx := hs (x, q) rfl
+        by_cases hq : q = Slice.len bs
+        · simp only [hq, blob_size, Option.mem_def]
+          simp [Option.filter_some, hP, hx]
+        · have hq' : q.val ≠ bs.val.length := fun h' => hq (by scalar_tac)
+          simp [hq, hq']
+      · simp at ho
+
 end Refines.JamCodec

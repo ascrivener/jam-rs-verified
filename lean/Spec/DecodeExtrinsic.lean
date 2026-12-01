@@ -470,4 +470,35 @@ theorem at?_guarantee_filter (b : ByteArray) (pos : Nat) :
   obtain ⟨_, -, _, -, rfl⟩ := hv
   rfl
 
+/-- Every guaranteed report's core index is below $2^{16}$, the range of the Rust `u16` core index. -/
+def CoresFit (x : Extrinsic) : Prop := ∀ g ∈ x.guarantees, g.report.core < 2 ^ 16
+
+instance : DecidablePred CoresFit := fun x =>
+  inferInstanceAs (Decidable (∀ g ∈ x.guarantees, g.report.core < 2 ^ 16))
+
+theorem decide_coresFit (x : Extrinsic) :
+    decide (CoresFit x) = x.guarantees.all (fun g => decide (g.report.core < 2 ^ 16)) := by
+  rw [Bool.eq_iff_iff]
+  simp only [decide_eq_true_eq, List.all_eq_true, CoresFit]
+  exact decide_eq_true_iff
+
+/-- `JAM.Extrinsic.decode` filtered by `CoresFit`, with the test moved to where the guarantees are read. -/
+theorem at?_extrinsic_filter (p : Params) (b : ByteArray) (pos : Nat) :
+    (at? (Extrinsic.decode p) b pos).filter (fun q => decide (CoresFit q.1)) =
+      (at? (varSeq ticketProofD) b pos).bind fun r1 =>
+      (at? (varSeq preimageD) b r1.2).bind fun r2 =>
+      ((at? (varSeq Guarantee.decode) b r2.2).filter
+          (fun s => s.1.all (fun g => decide (g.report.core < 2 ^ 16)))).bind fun r3 =>
+      (at? (varSeq (assuranceD p.coreCount)) b r3.2).bind fun r4 =>
+      (at? Disputes.decode b r4.2).bind fun r5 =>
+        some ({ tickets := r1.1, preimages := r2.1, guarantees := r3.1, assurances := r4.1,
+                disputes := r5.1 }, r5.2) := by
+  rw [at?_extrinsic, filter_bind]; congr 1; funext r1
+  rw [filter_bind]; congr 1; funext r2
+  rw [filter_bind_of]
+  intro a v hv
+  simp only [Option.bind_eq_some_iff, Option.some.injEq] at hv
+  obtain ⟨_, -, _, -, rfl⟩ := hv
+  exact decide_coresFit _
+
 end Spec.Decode
