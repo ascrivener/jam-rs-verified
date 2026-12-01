@@ -2109,4 +2109,252 @@ mod tests {
         assert_eq!(bytes_at::<0>(&bs, 5), Some(([], 5)));
         assert_eq!(bytes_at::<0>(&bs, 6), None);
     }
+
+    // ---- Extrinsic and block decoders ----
+
+    const C: usize = 2;
+
+    fn hx(tag: u8) -> Hash {
+        let mut x = [0u8; 32];
+        x[0] = tag;
+        x[31] = tag ^ 0x5a;
+        x
+    }
+
+    /// A work report with a non-empty prerequisite set, lookup dictionary and trace, and digests with
+    /// an `Ok` and an `Err` result.
+    fn sample_report(core: u16) -> WorkReport {
+        let digest = |result: WorkResult| WorkDigest {
+            service: 0x0102_0304,
+            code_hash: hx(1),
+            payload_hash: hx(2),
+            gas_limit: 0x1122_3344_5566_7788,
+            result,
+            gas_used: 300,
+            import_count: 1,
+            extrinsic_count: 2,
+            extrinsic_size: 70_000,
+            export_count: 0,
+        };
+        WorkReport {
+            spec: AvailabilitySpec {
+                package_hash: hx(3),
+                bundle_length: 1234,
+                erasure_root: hx(4),
+                erasure_shards: 6,
+                segment_root: hx(5),
+                segment_count: 7,
+            },
+            context: RefineContext {
+                anchor_hash: hx(6),
+                anchor_slot: 8,
+                anchor_state_root: hx(7),
+                anchor_acc_out_log: hx(8),
+                lookup_anchor_hash: hx(9),
+                lookup_anchor_slot: 9,
+                lookup_anchor_state_root: hx(10),
+                prerequisites: HashSet::from_sorted(vec![hx(11), hx(12)]).unwrap(),
+            },
+            core,
+            authorizer_hash: hx(13),
+            auth_gas_used: 99,
+            auth_trace: vec![1, 2, 3],
+            segment_root_lookup: HashDict::from_sorted(vec![
+                HashPair { key: hx(14), value: hx(15) },
+                HashPair { key: hx(16), value: hx(17) },
+            ])
+            .unwrap(),
+            digests: vec![digest(WorkResult::Ok(vec![4, 5])), digest(WorkResult::Err(WorkError::Big))],
+        }
+    }
+
+    /// An extrinsic with every part non-empty.
+    fn sample_extrinsic() -> Extrinsic {
+        Extrinsic {
+            tickets: vec![TicketProof { attempt: 1, proof: [0x33; 784] }],
+            preimages: vec![
+                Preimage { requester: 7, blob: vec![] },
+                Preimage { requester: 8, blob: vec![1, 2, 3] },
+            ],
+            guarantees: vec![Guarantee {
+                report: sample_report(1),
+                slot: 42,
+                credential: vec![Credential { validator: 3, signature: [0x44; 64] }],
+            }],
+            assurances: vec![Assurance { bitfield: vec![true, false], assurer: 2, signature: [0x55; 64] }],
+            disputes: Disputes {
+                verdicts: vec![Verdict {
+                    target: hx(20),
+                    age: 5,
+                    votes: vec![
+                        Judgment { valid: true, index: 0, signature: [0x66; 64] },
+                        Judgment { valid: false, index: 1, signature: [0x67; 64] },
+                    ],
+                }],
+                culprits: vec![Culprit { target: hx(21), key: hx(22), signature: [0x77; 64] }],
+                faults: vec![Fault { target: hx(23), valid: true, key: hx(24), signature: [0x88; 64] }],
+            },
+        }
+    }
+
+    fn empty_extrinsic() -> Extrinsic {
+        Extrinsic {
+            tickets: vec![],
+            preimages: vec![],
+            guarantees: vec![],
+            assurances: vec![],
+            disputes: Disputes { verdicts: vec![], culprits: vec![], faults: vec![] },
+        }
+    }
+
+    #[test]
+    fn extrinsic_decode_round_trip() {
+        for x in [empty_extrinsic(), sample_extrinsic()] {
+            let bs = enc(&x);
+            let d = decode_extrinsic(&bs, C).expect("an encoded extrinsic decodes");
+            assert_eq!(enc(&d), bs);
+            let mut padded = vec![9, 9, 9];
+            padded.extend_from_slice(&bs);
+            padded.push(7);
+            let (d, p) = extrinsic_at(&padded, 3, C).expect("decodes at an offset");
+            assert_eq!(enc(&d), bs);
+            assert_eq!(p, 3 + bs.len());
+        }
+    }
+
+    #[test]
+    fn block_decode_round_trip() {
+        for x in [empty_extrinsic, sample_extrinsic] {
+            for h in headers() {
+                let b = Block { header: h, extrinsic: x() };
+                let bs = enc(&b);
+                let d = decode_block(&bs, E, C).expect("an encoded block decodes");
+                assert_eq!(enc(&d), bs);
+            }
+        }
+    }
+
+    /// Bounds checks: every proper prefix of an encoded extrinsic or block fails.
+    #[test]
+    fn extrinsic_decode_rejects_truncated() {
+        let bs = enc(&sample_extrinsic());
+        for n in 0..bs.len() {
+            assert!(decode_extrinsic(&bs[..n], C).is_none(), "prefix of length {n}");
+        }
+        let bs = enc(&Block { header: sample_header(Some(1), Some(E), 1), extrinsic: sample_extrinsic() });
+        for n in 0..bs.len() {
+            assert!(decode_block(&bs[..n], E, C).is_none(), "prefix of length {n}");
+        }
+    }
+
+    /// The end checks alone: one more octet after an encoded extrinsic or block.
+    #[test]
+    fn extrinsic_decode_rejects_trailing_octet() {
+        let mut bs = enc(&sample_extrinsic());
+        bs.push(0);
+        assert!(extrinsic_at(&bs, 0, C).is_some());
+        assert!(decode_extrinsic(&bs, C).is_none());
+        let mut bs = enc(&Block { header: sample_header(None, None, 0), extrinsic: sample_extrinsic() });
+        bs.push(0);
+        assert!(block_at(&bs, 0, E, C).is_some());
+        assert!(decode_block(&bs, E, C).is_none());
+    }
+
+    /// The assurance bit fields hold exactly `core_count` bits: 2 bits fit one octet, 9 need two.
+    #[test]
+    fn extrinsic_decode_uses_core_count() {
+        let bs = enc(&sample_extrinsic());
+        assert!(decode_extrinsic(&bs, C).is_some());
+        assert!(decode_extrinsic(&bs, 9).is_none());
+    }
+
+    /// `var_at`'s length check alone: a length one more than the octets left.
+    #[test]
+    fn var_rejects_length_beyond_input() {
+        assert_eq!(var_at(&[2, 1, 2], 0), Some((vec![1, 2], 3)));
+        assert_eq!(var_at(&[3, 1, 2], 0), None);
+    }
+
+    /// `bool_at` alone: octets other than 0 and 1.
+    #[test]
+    fn bool_rejects_other_octets() {
+        assert_eq!(bool_at(&[0], 0), Some((false, 1)));
+        assert_eq!(bool_at(&[1], 0), Some((true, 1)));
+        assert_eq!(bool_at(&[2], 0), None);
+        assert_eq!(bool_at(&[255], 0), None);
+    }
+
+    /// `bits_at`'s padding check alone: a set bit past bit `n` in the last octet.
+    #[test]
+    fn bits_reject_set_padding() {
+        assert_eq!(bits_at(&[0b0000_0011], 0, 2), Some((vec![true, true], 1)));
+        assert_eq!(bits_at(&[0b0000_0111], 0, 2), None);
+        assert_eq!(bits_at(&[0b1000_0000], 0, 7), None);
+        // No padding when `n` is a multiple of 8: every bit is data.
+        assert_eq!(bits_at(&[0xff], 0, 8).map(|r| r.1), Some(1));
+        assert_eq!(bits_at(&[0xff, 0x01], 0, 9).map(|r| r.1), Some(2));
+        assert_eq!(bits_at(&[0xff, 0x03], 0, 9), None);
+    }
+
+    /// `hash_set_at`'s order check alone: equal or descending elements.
+    #[test]
+    fn hash_set_rejects_unsorted() {
+        let set = |a: u8, b: u8| {
+            let mut v = vec![2];
+            v.extend_from_slice(&hx(a));
+            v.extend_from_slice(&hx(b));
+            v
+        };
+        assert!(hash_set_at(&set(1, 2), 0).is_some());
+        assert!(hash_set_at(&set(2, 2), 0).is_none());
+        assert!(hash_set_at(&set(2, 1), 0).is_none());
+    }
+
+    /// `hash_dict_at`'s order check alone: equal or descending keys (values may be in any order).
+    #[test]
+    fn hash_dict_rejects_unsorted_keys() {
+        let dict = |a: u8, b: u8| {
+            let mut v = vec![2];
+            v.extend_from_slice(&hx(a));
+            v.extend_from_slice(&hx(9));
+            v.extend_from_slice(&hx(b));
+            v.extend_from_slice(&hx(1));
+            v
+        };
+        assert!(hash_dict_at(&dict(1, 2), 0).is_some());
+        assert!(hash_dict_at(&dict(2, 2), 0).is_none());
+        assert!(hash_dict_at(&dict(2, 1), 0).is_none());
+    }
+
+    /// `work_result_at`'s discriminator check alone: 0 to 6 are results, 7 is not.
+    #[test]
+    fn work_result_rejects_bad_discriminator() {
+        assert_eq!(work_result_at(&[0, 1, 9], 0).map(|r| r.1), Some(3));
+        for k in 1..=6u8 {
+            assert_eq!(work_result_at(&[k], 0).map(|r| r.1), Some(1));
+        }
+        assert!(work_result_at(&[7], 0).is_none());
+    }
+
+    /// `work_report_at`'s core check alone: a core index of 2^16 is rejected (the Rust core is a `u16`;
+    /// jam-lean's decoder accepts it), 2^16 - 1 is accepted. The core index is the natural after the
+    /// availability spec (104 octets) and the context (168 octets and the prerequisite set).
+    #[test]
+    fn work_report_rejects_wide_core() {
+        let mut r = sample_report(0);
+        r.context.prerequisites = HashSet::empty();
+        let bs = enc(&r);
+        let at = 104 + 168 + 1;
+        assert_eq!(bs[at], 0);
+        let with_core = |c: u64| {
+            let mut v = bs[..at].to_vec();
+            encode_nat(c, &mut v);
+            v.extend_from_slice(&bs[at + 1..]);
+            v
+        };
+        let ok = with_core(65535);
+        let (d, p) = work_report_at(&ok, 0).expect("core 2^16 - 1 decodes");
+        assert_eq!((d.core, p), (65535, ok.len()));
+        assert!(work_report_at(&with_core(65536), 0).is_none());
+    }
 }
