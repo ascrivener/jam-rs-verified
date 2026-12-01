@@ -296,6 +296,14 @@ its README), and that it parses (`cargo test` `srs_parses`) is checked, not prov
 statement fixes it. Non-vacuity on a real-sized SRS: `Refines.JamRing.ring_root_witness` applies the
 root theorem to a closed 2048-point SRS (`srsRepr_witness`, by construction).
 
+**Stack exhaustion is not covered.** Aeneas does not model stack depth, so a theorem that a Rust
+function returns jam-lean's result says nothing about the thread's stack being large enough. A deep
+enough input can overflow the default stack, and the program then aborts instead of returning. This
+is not hypothetical: the v0.8.1 trace vectors (jam-test-vectors af66762, `fuzzy`) overflow the
+default 2 MiB test-thread stack in `jam_pvm::gas::run`, which recurses once per instruction of the
+block-cost simulation (R4, docs/findings.md). A fix that makes `run` iterative, with its statement
+unchanged, is planned in a separate PR.
+
 **The recompiler adds to the trusted base** (`lean/Recomp`, `crates/jam-recomp-arm64`;
 docs/recompiler-core.md §4). Its theorems are about the emitted machine code as run by an ISA model
 in Lean, so the following are trusted:
