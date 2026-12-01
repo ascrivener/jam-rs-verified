@@ -41,14 +41,18 @@ structure ParamsOK (p : JAM.Params) : Prop where
       (`Spec.BlockImportClosed.ringDomainOf`) lies within the range `257 ≤ dom ≤ 2^16` the proved ring
       instance supports. -/
   ringFits : 3 * p.coreCount + 257 ≤ 2 ^ 16
+  /-- $(\mathsf{H} + \mathsf{E}(\mathsf{E}+1) + \mathsf{E} + 1)\mathsf{C} < 2^{64}$: the known work packages
+      (β_H's reported, ≤ H·C; ξ, ≤ E·C(E+1); ω, ≤ E·C; ρ, ≤ C; `StateInv` L8, S4b, S4, S1), concatenated,
+      fit a 64-bit vector length (the block import's `KnownFits`). -/
+  knownLim : (p.recentHistoryLen + p.epochLen * (p.epochLen + 1) + p.epochLen + 1) * p.coreCount < 2 ^ 64
 
 /-- $3\mathsf{C} < 2^{32}$ (from `coreBound`): |κ|, |λ|, |ι|, |γ_P| ∈ 𝕍 ⊆ [6, 3C] (the `StateInv` length
     invariant, GP eq. valcount and Ω_D), so each validator set's length fits a `u32` (piece A's `hκ`). -/
 theorem ParamsOK.validators {p : JAM.Params} (h : ParamsOK p) : 3 * p.coreCount < 2 ^ 32 := by
   have := h.coreBound; omega
 
-theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
-theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_full : ParamsOK JAM.Params.full := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_tiny : ParamsOK JAM.Params.tiny := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+theorem paramsOK_fuzz : ParamsOK JAM.Params.fuzz := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
 
 end Refines.JamBlock

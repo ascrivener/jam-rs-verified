@@ -238,16 +238,13 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (hI : StateInv (Work.paramsOf rp) (stateOf s))
     (hBA : BlockAccOK (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
     (hAC : AcctCap (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
-    -- still to be discharged (pending pieces)
-    (hκ : ∀ d saf', Spec.BlockImport.disputesStage (Work.paramsOf rp) c (stateOf s) (blockOf b) = .ok d →
-      Spec.BlockImport.safroleStage (Work.paramsOf rp) c (stateOf s) (blockOf b) d = .ok saf' →
-      saf'.active.length < 2 ^ 32)
     (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
     import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ :=
   Assembly.import_block_with_spec_run hB hS kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
-    hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall hκ
+    hanc root xh s b hfit hroot hxh hsort hs hk hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall
+    (fun _ _ _ h => Spec.BlockImportAssembly.safroleStage_active_lt h hI.lengths hP.validators)
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
     (allRes_of_block hI hBA hAC) (preimageCap_of hI hBA hAC h64) hI.stats
