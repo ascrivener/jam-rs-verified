@@ -10,9 +10,9 @@ import Spec.JamAccumulate.FinalState
   and $|\mathbf{R}^\ast| \le |\mathbf{R}| + |\omega| \le \mathsf{C} + \mathsf{E}\cdot\mathsf{C}$.
   This needs $\mathsf{E} > 0$ (`hE`): with $\mathsf{E} = 0$ and ξ = [] the result has one entry.
 - S6c (`footprint_preserved`): given `FootprintInv` at every round's starting state of the block's
-  accumulation (`hAC`, the body of block import's undischarged row (A′) `AcctCap`), the run's final state
-  has it (`Spec.Acc.allRounds_final`), the `lastAcc` updates keep it, and so does preimage
-  integration. -/
+  accumulation, the run's final state has it (`Spec.Acc.allRounds_final`), the `lastAcc` updates keep
+  it, and so does preimage integration. (Not a `StateInv` field since 2026-12-01; block import's
+  `AcctCap` row is now a capacity bound, `EntriesFit`.) -/
 
 namespace Spec.StateInv
 
@@ -171,9 +171,9 @@ theorem accumulated_preserved (hE : 0 < params.epochLen) (h : importBlockWith pa
     ((readyBound_accView_iff params σ _ rfl).mpr hr) (avail_reportOK hpre hρ).1
 
 
-/-- **Block import keeps S6c** (`StateInv.footprint`), given `FootprintInv` at every round's starting
-    state of the block's accumulation (`hAC`: the body of `Refines.JamBlock.Discharge.AcctCap`, the
-    undischarged row (A′)). `hAC` is about this block's accumulation, so chaining needs it at every block. -/
+/-- **Block import keeps S6c** (`FootprintInv`), given `FootprintInv` at every round's starting state of
+    the block's accumulation (`hAC`). `hAC` is about this block's accumulation, so chaining needs it at
+    every block. -/
 theorem footprint_preserved (h : importBlockWith params c chain σ B = .ok (σ', t))
     (hAC : ∀ p, throughGuarantees params c chain σ B = .ok p →
       Spec.Acc.AllRounds params (accPreOf σ p).entropy B.header.slot (fun e => Spec.Acc.FootprintInv e.accounts)

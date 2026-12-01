@@ -11,7 +11,7 @@ import Aeneas
 `Spec.Acc.AccFits` is). Each conjunct's docstring names its discharge, one of:
 - **physical capacity**: vectors and dictionaries below `usize::MAX` (undischarged; a 64-bit machine);
 - **block limits**: gas arithmetic within `i128`, from the block's gas and report limits;
-- **the `AcctCap` row**: the deposit-threshold route (`EntriesFit`).
+- **the `AcctCap` row**: `EntriesFit` at every round, assumed per block (a capacity bound).
 Balances are not assumed here: `acc_par_spec` takes the round's supply bound, which `SeqFits` (so
 `AccFits`, discharged by conservation) carries, and `balanceBound_credited` turns it into
 `BalanceBound` at each Ψ_A entry. `SeqOK` follows `accSeq`'s recursion round by round, like
@@ -33,11 +33,12 @@ def OneOKJ (T : List DeferredTransfer) (Rr : List WorkReport) (s : Nat) : Prop :
 
 /-- Every account of `E` has room for the storage-footprint arithmetic: `entries.size` plus any
     round's per-gas term (at most $(2^{64}-1)/2193$) stays below $2^{64}-1$. A state bound, independent
-    of the round's gas. **Discharge** (the `AcctCap` row): `entriesFit_allRounds` gives it at every
-    round's state from `DepositOK` of the first state (threshold and gratis, kept by the whole run:
-    `Spec.Acc.allRounds_dep`), `SeqFits` (`BalanceBound` at every round) and `FootprintInv` at every
-    round's state, the undischarged `AcctCap` row: it can fail only by a `forget` after a storage/request key
-    collision (`Spec.Acc.requestErase_footprint`). -/
+    of the round's gas. **Discharge:** block import assumes it at every round's state (the `AcctCap`
+    row, a capacity bound: fewer than about $1.8 \cdot 10^{19}$ entries per account). It also follows
+    (`entriesFit_allRounds`) from `DepositOK` of the first state (threshold and gratis, kept by the
+    whole run: `Spec.Acc.allRounds_dep`), `SeqFits` (`BalanceBound` at every round) and `FootprintInv`
+    at every round's state, which can fail only by a `forget` after a storage/request key collision
+    (`Spec.Acc.requestErase_footprint`); nothing in Lean establishes that last one. -/
 def EntriesFit (E : PartialState) : Prop :=
   ∀ k a, E.accounts.get? k = some a → a.entries.size + (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1
 
@@ -45,7 +46,7 @@ def EntriesFit (E : PartialState) : Prop :=
     discharge:
     1. the transfers and digests fit a vector: physical capacity;
     2. each needed service's inputs encoding fits (`OneOKJ`): physical capacity (see `OneOKJ`);
-    3. `EntriesFit E`: the deposit-threshold route (`AcctCap` row);
+    3. `EntriesFit E`: the `AcctCap` row (a capacity bound);
     4. the round's transfers $\mathbf{t}'$ fit a vector: physical capacity;
     5. the accumulated services' provisions number below `usize::MAX`: physical capacity;
     6. the merged accounts' request and preimage dictionaries have room for the provisions:
@@ -95,9 +96,10 @@ def SeqOK (params : Params) (entropy : List UInt8) (slot : Nat) :
               (tQ ++ tStar) (r.drop i) eStar ∅
           | .error _ => True))
 
-/-- **`EntriesFit` at every round's state** of jam-lean's `accSeq` run (the `AcctCap` row's discharge
-    chain): from `DepositOK` of the first state, `FootprintInv` at every round's state (trusted: only a
-    `forget` after a storage/request key collision breaks it) and `SeqFits`. -/
+/-- **`EntriesFit` at every round's state** of jam-lean's `accSeq` run: from `DepositOK` of the first
+    state, `FootprintInv` at every round's state (only a `forget` after a storage/request key collision
+    breaks it; not established in Lean) and `SeqFits`. Block import no longer uses this route: its
+    `AcctCap` row assumes the conclusion directly. -/
 theorem entriesFit_allRounds (params : Params) (entropy : List UInt8) (slot fuel : Nat) (g : Int)
     (t : List DeferredTransfer) (r : List WorkReport) (e : PartialState) (f : Std.ExtTreeMap Nat Nat)
     (hd : DepositOK e.accounts)

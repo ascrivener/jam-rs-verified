@@ -28,14 +28,16 @@ variable (T : Target)
 def ModOK (M : ModuleL) : Prop :=
   M.code.length % 4 = 0 ∧ M.code.length < 2 ^ 62 ∧ M.djump.length < 2 ^ 58
 
-/-- **`NativeRuntime′`** (H6, trusted): for every runtime state and every module `m` meeting
-    `ModOK`, installing `m`'s code returns a code base and a return address that pass the code-only
+/-- **`NativeRuntime′`** (H6, trusted): for every runtime state and every module `m` that the
+    proved compiler returned for some blob (`compile blob = ok m`) and that meets `ModOK`,
+    installing `m`'s code returns a code base and a return address that pass the code-only
     checks (`CodeOK`: the code does not wrap around 2^64 and the return address, the trampoline's
     label, lies outside it), and a runtime state in some invariant `P` under which the native calls
     into `m` at that code base behave as the model (`NativeCallAt`). `install` chooses the code
     base and return address only; the data bases are the buffers' actual addresses at each call. -/
 def NativeRuntime' {R : Type} (rt : psi_m.Runtime R) : Prop :=
-  ∀ (c : R) (code : Slice U8) (m : jam_recomp_arm64.module.Module),
+  ∀ (c : R) (code : Slice U8) (m : jam_recomp_arm64.module.Module) (blob : Slice U8),
+    jam_recomp_arm64.compile.compile blob = ok m →
     code.val.map (·.bv) = (moduleOf m).code → ModOK (moduleOf m) →
     rt.install c code ⦃ r => CodeOK (moduleOf m) r.1.1.bv r.1.2.bv ∧
       ∃ P : R → Prop, P r.2 ∧ NativeCallAt T (moduleOf m) r.1.1.bv r.1.2.bv rt.host_loopCallInst P ⦄
@@ -78,9 +80,17 @@ theorem psi_m_native_spec_inv {R H : Type} (rtI : psi_m.Runtime R) (hrt : Native
     have hμ := hR _ (by rw [hY]; rfl)
     rw [hY]
     dsimp only
-    step with hcomp (alloc.vec.Vec.deref p) as ⟨m, hmOK, hsim⟩
+    have hc' : jam_recomp_arm64.compile.compile (alloc.vec.Vec.deref p) ⦃ m =>
+        jam_recomp_arm64.compile.compile (alloc.vec.Vec.deref p) = ok m ∧ ModOK (moduleOf m) ∧
+          ∀ b, BasesOK (moduleOf m) b →
+            CallSimulation T (place (moduleOf m) b) (byteArray (alloc.vec.Vec.deref p)) ⦄ := by
+      obtain ⟨m0, hm0, hpost⟩ := spec_eq_ok (hcomp (alloc.vec.Vec.deref p))
+      rw [hm0, WP.spec_ok]
+      exact ⟨rfl, hpost⟩
+    step with hc' as ⟨m, hm, hmOK, hsim⟩
     obtain ⟨res1, hres1, hcode, P, hP, hcall⟩ := spec_eq_ok
-      (hrt rt (alloc.vec.Vec.deref m.code) m (by simp [moduleOf, alloc.vec.Vec.deref]) hmOK)
+      (hrt rt (alloc.vec.Vec.deref m.code) m (alloc.vec.Vec.deref p) hm
+        (by simp [moduleOf, alloc.vec.Vec.deref]) hmOK)
     obtain ⟨⟨cb, ex⟩, rt1⟩ := res1
     rw [hres1]
     simp only [bind_ok, Aeneas.Std.uncurry] at *

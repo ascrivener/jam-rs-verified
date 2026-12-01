@@ -51,8 +51,9 @@ theorem import_block_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime R) (hrt 
         jam_recomp_rt.native_mem.NativeMem.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
-          chain (stateOf s) (blockOf b)) ⦄ :=
-  Refines.JamBlock.Closed.import_block_spec_pvm _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
+          chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
+  Refines.JamBlock.Closed.import_block_spec_pvm_inv_tr _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
     hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
     Refines.JamRecompRt.native_memOK h64 hP hall hI hBA hAC hxfit
 
@@ -84,7 +85,8 @@ theorem import_block_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs
         jam_recomp_rt.native_mem.NativeMem.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
-          chain (stateOf s) (blockOf b)) ⦄ :=
+          chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
   import_block_spec _ (Model.modelRuntime_ok h64) hSrs dom h k rp inv hd chain ancestors hanc root xh s b
     hfit hroot hxh hsort hs hu h64 hP hall hI hBA hAC hxfit
 
@@ -117,7 +119,8 @@ theorem import_chain_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime R)
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp)
           (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
-          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+          (blocks.map (fun bx => blockOf bx.1))) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, Bridge.ReportSorted r ⦄ :=
   Refines.JamBlock.Chain.import_chain_spec_pvm _ _ hSrs dom h k rp hd Refines.JamRecompRt.nativeRel
     (invokeRefinesInv_recomp_arm64 rtI hrt h64) Refines.JamRecompRt.native_memOK h64 hP hE rootOf blocks
     inv chain anc s hanc hs hI hlen hfit hblk hC
@@ -158,8 +161,8 @@ theorem import_block_wrapper_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime 
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
-  Refines.JamBlock.Wrapper.import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
+  Refines.JamBlock.Wrapper.import_block_spec_pvm_tr _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs
     hser hxparts hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
     Refines.JamRecompRt.native_memOK h64 hP hgfit hI hBA hAC
 
@@ -191,7 +194,7 @@ theorem import_block_wrapper_spec_model {S : jam_ring.srs.Srs} {srs : JamCrypto.
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
   import_block_wrapper_spec _ (Model.modelRuntime_ok h64) hSrs h k rp inv chain ancestors hanc s b hfit
     hsort hs hser hxparts hu h64 hP hgfit hI hBA hAC
 
@@ -219,7 +222,8 @@ theorem import_chain_wrapper_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime 
         jam_recomp_rt.native_mem.NativeMem.Insts.Jam_pvmMemMem rp S h k inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ⦄ :=
+          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, Bridge.ReportSorted r ⦄ :=
   Refines.JamBlock.ChainWrapper.import_chain_spec_pvm _ _ hSrs h k rp Refines.JamRecompRt.nativeRel
     (invokeRefinesInv_recomp_arm64 rtI hrt h64) Refines.JamRecompRt.native_memOK h64 hP hE blocks inv chain
     anc s hanc hs hI hlen hfit hblk hC

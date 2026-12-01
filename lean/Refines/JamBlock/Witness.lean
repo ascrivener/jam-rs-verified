@@ -262,7 +262,7 @@ theorem blockAcc_empty (hr : ∀ q ∈ A.ready, q = []) (ha : A.pstate.alwaysAcc
       ∀ k a, res.state.pstate.accounts.get? k = some a → a.preimages.size + 256 ≤ Usize.max := by
   obtain ⟨n, hn⟩ := accPrep_rounds P A slot []
   have h1 := accPrep_empty P A slot hr
-  refine ⟨hg, ?_, ?_, ?_⟩
+  refine ⟨by unfold Refines.JamAccumulate.Stf.AccGasBound; omega, ?_, ?_, ?_⟩
   · unfold BlockRoom
     rcases hp : accPrep P A slot [] with ⟨r, g, m⟩
     rw [hp] at h1 hn
@@ -277,10 +277,10 @@ theorem blockAcc_empty (hr : ∀ q ∈ A.ready, q = []) (ha : A.pstate.alwaysAcc
     simp at hk
 
 /-- **No reports, an empty ready queue and no free services: `AcctCap`'s condition** when the starting
-    accounts meet `FootprintInv`. -/
+    accounts meet `EntriesFit`. -/
 theorem acctCap_empty (hr : ∀ q ∈ A.ready, q = []) (ha : A.pstate.alwaysAcc = ∅)
-    (hf : FootprintInv A.pstate.accounts) :
-    AllRounds P A.entropy slot (fun e => FootprintInv e.accounts) (accPrep P A slot []).2.2
+    (hf : Refines.JamAccumulate.Seq.EntriesFit A.pstate) :
+    AllRounds P A.entropy slot Refines.JamAccumulate.Seq.EntriesFit (accPrep P A slot []).2.2
       (accPrep P A slot []).2.1 [] (accPrep P A slot []).1 A.pstate A.pstate.alwaysAcc := by
   obtain ⟨n, hn⟩ := accPrep_rounds P A slot []
   rw [hn, accPrep_empty P A slot hr, ha]
@@ -362,8 +362,6 @@ theorem witness_hI : StateInv JAM.Params.tiny (stateOf s0) where
   balance := by
     unfold Spec.Acc.BalanceBound Spec.Acc.total; rw [s0_accounts]
     rw [Std.ExtTreeMap.toList_eq_nil_iff.mpr rfl]; decide
-  deposit := fun k a h => by rw [s0_accounts] at h; simp at h
-  footprint := fun k a h => by rw [s0_accounts] at h; simp at h
   alwaysAccSize := by rw [s0_alwaysAcc]; simp
   lengths := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>

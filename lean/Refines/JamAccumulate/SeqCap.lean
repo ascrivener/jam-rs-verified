@@ -5,7 +5,7 @@ import Spec.AccCap.RunOut
 /-! # `SeqOK` from block limits
 
 `acc_seq_spec`'s hypothesis `SeqOK` collects, round by round, the conditions under which the Rust run's
-arithmetic and vectors fit. Most are bounded by the block: the gas $g < 2^{32}$ (`AccGasBound`), the
+arithmetic and vectors fit. Most are bounded by the block: the gas $g < 2^{36}$ (`AccGasBound`), the
 reports and their digests (fewer than $2^{32}$), every digest's gas limit a `u64`, and the transfers,
 which each cost at least 575 of the gas (`Spec.AccCap.ss_xfers_le`), and the provisions, each charged
 gas (`Spec.AccCap.ss_prov_le`). `seqOK_of` proves those parts
@@ -72,14 +72,14 @@ theorem dgas_le (r : List WorkReport) (h : ∀ w ∈ r, ∀ d ∈ w.digests, d.g
   obtain ⟨w, hw, hd⟩ := List.mem_flatMap.mp hd
   exact Nat.le_of_lt (h w hw d hd)
 
-/-- **`SeqOK` from block limits and `AllRes`.** Along jam-lean's run from a budget $0 \le g < 2^{32}$
+/-- **`SeqOK` from block limits and `AllRes`.** Along jam-lean's run from a budget $0 \le g < 2^{36}$
     that covers the pending transfers and the free gas, with $|\mathbf{t}| + \lfloor g/575 \rfloor \le K
     < 2^{32}$, fewer than $2^{32}$ reports and digests, every digest's gas limit a `u64` and fewer than
     $2^{32}$ free-gas services: every `SeqOK` conjunct except `RoundRes` holds. -/
 theorem seqOK_of (h64 : 2 ^ 32 < Usize.max) (K : Nat) (hK : K < 2 ^ 32) :
     ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport) (e : PartialState)
       (f : Std.ExtTreeMap Nat Nat),
-      g < 2 ^ 32 → ((tgas t + f.values.sum : Nat) : Int) ≤ g → t.length + g.toNat / 575 ≤ K →
+      g < 2 ^ 36 → ((tgas t + f.values.sum : Nat) : Int) ≤ g → t.length + g.toNat / 575 ≤ K →
       r.length < 2 ^ 32 → digcount r < 2 ^ 32 → (∀ w ∈ r, ∀ d ∈ w.digests, d.gasLimit < 2 ^ 64) →
       f.size < 2 ^ 32 →
       AllRes params entropy slot fuel g t r e f →

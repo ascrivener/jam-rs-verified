@@ -4,7 +4,7 @@ import Refines.JamAccumulate.SeqCap
 /-! # `AccSeqOK` and `AccRunCap` from block limits
 
 At the accumulation STF's arguments, `seqOK_of` reduces `AccSeqOK` to `AllRes` (the conditions that
-block limits do not bound) under the block's bounds: `AccGasBound` ($g < 2^{32}$), ω's and the reports'
+block limits do not bound) under the block's bounds: `AccGasBound` ($g < 2^{36}$), ω's and the reports'
 bounds (`ReadyBound`, `ReportsBound`), the parameters' $I \cdot C \cdot (E+1) < 2^{32}$ and
 $C \cdot (E+1) < 2^{32}$, every digest's gas limit a `u64`, and fewer than $2^{32}$ free-gas services.
 `AccRunCap` follows from the same bounds with nothing left over. -/

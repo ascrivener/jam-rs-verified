@@ -143,7 +143,7 @@ theorem import_block_spec_decoded {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.S
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ := by
   have hf := decode_block_hfit _ bs e c he hc hcap b hd
   have hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max := by
     intro g hg
@@ -264,7 +264,7 @@ theorem witness_decoded (h64 : 2 ^ 32 < Usize.max) :
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith JAM.Params.tiny (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf JAM.Params.tiny))
           chain0 (stateOf s0) (blockOf b1)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ := by
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
     rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
   have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by

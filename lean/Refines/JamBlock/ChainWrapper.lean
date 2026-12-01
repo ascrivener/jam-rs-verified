@@ -76,12 +76,13 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
     importChain invI memI rp S h k inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ⦄ :=
+          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   runChain_spec _ id (Work.paramsOf rp) _ WBlockOK (WStepOK _ _)
     (fun inv chain anc s b hanc hfit hs hI hQ hPre => by
       obtain ⟨hsort, hu, hgfit, hxparts⟩ := hQ
       obtain ⟨hBA, hAC, hser⟩ := hPre
-      exact Wrapper.import_block_spec_pvm invI memI hSrs h k rp inv chain anc hanc s b hfit hsort hs
+      exact Wrapper.import_block_spec_pvm_tr invI memI hSrs h k rp inv chain anc hanc s b hfit hsort hs
         (hser s hs rfl) hxparts hu Rm hinv hok h64 hP hgfit hI hBA hAC)
     (fun _ _ _ h => ⟨h.1, h.2.1⟩) hE blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
@@ -105,7 +106,8 @@ theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp S h k inv anc s blocks ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith (Work.paramsOf rp)
-          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ⦄ :=
+          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s) (blocks.map blockOf)) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ :=
   import_chain_spec_pvm _ _ hSrs h k rp Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
     Refines.JamPvm.memory_memOK h64 hP hE blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
@@ -142,7 +144,8 @@ theorem import_chain_wrapper_witness (h64 : 2 ^ 32 < Usize.max) :
         ⟨⟩ ⟨⟩ () anc0.val s0 [b0] ⦃ p =>
       Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
         (Spec.BlockImport.importChainWith JAM.Params.tiny
-          (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf JAM.Params.tiny)) chain0 (stateOf s0) [blockOf b0]) ⦄ := by
+          (JAM.cryptoFor ⟨#[], #[], []⟩ (ringDomainOf JAM.Params.tiny)) chain0 (stateOf s0) [blockOf b0]) ∧
+        ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ tr ∈ st.2, ∀ r ∈ tr.available.val, ReportSorted r ⦄ := by
   have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
     rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
   have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by

@@ -172,7 +172,7 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
           chain (stateOf s) (blockOf b)) ⦄ :=
   WP.spec_mono (import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs hu Rm hinv hok h64 hP hall hI hBA hAC hxfit) (fun _ h => h.1)
 
-/-- `import_block_spec_interp` (below), also exporting `StateInvR` of the Rust post-state. -/
+/-- `import_block_spec_interp` (below), under its earlier name (the two now state the same thing). -/
 theorem import_block_spec_interp_inv {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : jam_accumulate.invoke.Interp)
@@ -199,15 +199,17 @@ theorem import_block_spec_interp_inv {S : jam_ring.srs.Srs} {srs : JamCrypto.Rin
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
-      ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
-  import_block_spec_pvm_inv _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
+  import_block_spec_pvm_inv_tr _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
     hu Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
     Refines.JamPvm.memory_memOK h64 hP hall hI hBA hAC hxfit
 
 /-- **Block import, fully closed (the PVM interpreter).** As `import_block_spec_pvm`, with Ψ_M the
     proved PVM interpreter (`jam-pvm`) on the page memory: `invokeRefinesInv_interp` and
     `memory_memOK` discharge the Ψ_M hypotheses. Every cryptographic primitive and Ψ_M is proved;
-    the hypotheses left are the state, block, parameter and capacity ones (README preconditions). -/
+    the hypotheses left are the state, block, parameter and capacity ones (README preconditions). On
+    success it also exports `StateInvR` of the post-state and `ReportSorted` of the trace's reports, the
+    invariants the bridges are injective under. -/
 theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
     (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
     (k : jam_hash.shake.Shake) (rp : jam_work.Params) (inv : jam_accumulate.invoke.Interp)
@@ -233,7 +235,8 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
         jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
-          chain (stateOf s) (blockOf b)) ⦄ :=
-  WP.spec_mono (import_block_spec_interp_inv hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs hu h64 hP hall hI hBA hAC hxfit) (fun _ h => h.1)
+          chain (stateOf s) (blockOf b)) ∧
+      ∀ st, p.1 = .Ok st → StateInvR st.1 ∧ ∀ r ∈ st.2.available.val, Bridge.ReportSorted r ⦄ :=
+  import_block_spec_interp_inv hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs hu h64 hP hall hI hBA hAC hxfit
 
 end Refines.JamBlock.Closed
