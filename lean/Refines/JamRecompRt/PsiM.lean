@@ -80,9 +80,14 @@ theorem psi_m_native_spec_inv {R H : Type} (rtI : psi_m.Runtime R) (hrt : Native
     have hμ := hR _ (by rw [hY]; rfl)
     rw [hY]
     dsimp only
-    obtain ⟨m, hm, hmOK, hsim⟩ := spec_eq_ok (hcomp (alloc.vec.Vec.deref p))
-    rw [hm]
-    simp only [bind_ok]
+    have hc' : jam_recomp_arm64.compile.compile (alloc.vec.Vec.deref p) ⦃ m =>
+        jam_recomp_arm64.compile.compile (alloc.vec.Vec.deref p) = ok m ∧ ModOK (moduleOf m) ∧
+          ∀ b, BasesOK (moduleOf m) b →
+            CallSimulation T (place (moduleOf m) b) (byteArray (alloc.vec.Vec.deref p)) ⦄ := by
+      obtain ⟨m0, hm0, hpost⟩ := spec_eq_ok (hcomp (alloc.vec.Vec.deref p))
+      rw [hm0, WP.spec_ok]
+      exact ⟨rfl, hpost⟩
+    step with hc' as ⟨m, hm, hmOK, hsim⟩
     obtain ⟨res1, hres1, hcode, P, hP, hcall⟩ := spec_eq_ok
       (hrt rt (alloc.vec.Vec.deref m.code) m (alloc.vec.Vec.deref p) hm
         (by simp [moduleOf, alloc.vec.Vec.deref]) hmOK)

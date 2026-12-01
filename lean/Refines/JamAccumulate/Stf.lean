@@ -1806,7 +1806,7 @@ theorem accDigestsFit_of (hA : Spec.AccTop.ReadyBound P A) (hR : Spec.AccTop.Rep
 def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 36
 
 /-- **`AccStatsFitTG` from the handler facts and `AccGasBound`**: $575 T \le g < 2^{36}$ (so $T < 2^{27}$)
-    and $G \le g + g \lfloor g/575 \rfloor < 2^{36} + 2^{36} \cdot 2^{17} < 2^{64}$
+    and $G \le g + g \lfloor g/575 \rfloor < 2^{36} + 2^{36} \cdot 2^{27} < 2^{64}$
     (`Spec.AccGas.stats_TG_le`). -/
 theorem accStatsFitTG_of (hP : Spec.AccGas.PsiAGasOK P A.entropy slot) (hg : AccGasBound P A slot R) :
     AccStatsFitTG P A slot R := by
@@ -1814,8 +1814,8 @@ theorem accStatsFitTG_of (hP : Spec.AccGas.PsiAGasOK P A.entropy slot) (hg : Acc
   obtain ⟨hT, hG⟩ := Spec.AccGas.stats_TG_le P A slot R hP res hres x hx
   unfold AccGasBound at hg
   generalize (Spec.Acc.accPrep P A slot R).2.1 = g at hg hT hG
-  have h1 : g / 575 < 2 ^ 17 := by omega
-  have h2 : g * (g / 575) ≤ g * 2 ^ 17 := Nat.mul_le_mul_left _ (Nat.le_of_lt h1)
+  have h1 : g / 575 < 2 ^ 27 := by omega
+  have h2 : g * (g / 575) ≤ g * 2 ^ 27 := Nat.mul_le_mul_left _ (Nat.le_of_lt h1)
   constructor <;> omega
 
 /-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $T$, $G$ parts.** -/

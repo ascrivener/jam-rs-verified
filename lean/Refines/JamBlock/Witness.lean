@@ -262,7 +262,7 @@ theorem blockAcc_empty (hr : ∀ q ∈ A.ready, q = []) (ha : A.pstate.alwaysAcc
       ∀ k a, res.state.pstate.accounts.get? k = some a → a.preimages.size + 256 ≤ Usize.max := by
   obtain ⟨n, hn⟩ := accPrep_rounds P A slot []
   have h1 := accPrep_empty P A slot hr
-  refine ⟨hg, ?_, ?_, ?_⟩
+  refine ⟨by unfold Refines.JamAccumulate.Stf.AccGasBound; omega, ?_, ?_, ?_⟩
   · unfold BlockRoom
     rcases hp : accPrep P A slot [] with ⟨r, g, m⟩
     rw [hp] at h1 hn
