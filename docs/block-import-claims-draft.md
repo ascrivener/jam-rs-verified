@@ -1,0 +1,116 @@
+# Block import: draft claims, hypotheses and README rows (for review)
+
+Status: **draft** for the parent, the audit child and Adam. The final text goes into README.md,
+docs/jam-block.md and the assembly PR's Claims section. Names marked *(planned)* do not exist yet. The
+rest is on `claude/block-import-fn` or main.
+
+## The headline theorems
+
+Each theorem says: **for every chain state and block meeting the hypotheses below, the Rust
+`import_block` returns, without panicking, exactly what jam-lean's model of the Gray Paper v0.8.1
+(`JAM.importBlockWith`) returns.** On success that is the same new state σ′ and the same import
+trace. On failure it is the same block error.
+
+| Theorem | Ψ_M (running service code) | Crypto | Lean project | Trusts, beyond the common base |
+|---|---|---|---|---|
+| `Refines.JamBlock.Closed.import_block_spec_interp` *(planned)* | the PVM **interpreter** (`jam-pvm`), proved | the proved instances (below) | `lean/` | nothing extra |
+| `Recomp.Arm64.import_block_spec` *(planned)* | the **ARM64 recompiler** (`jam-recomp-rt`), proved | the proved instances | `lean-isa/` (LNSym) | the **LNSym ARM64 model**, and `hrt : NativeRuntime'` (H6, the trusted native runtime contract) |
+| `Refines.JamBlock.Closed.import_block_spec_pvm` *(planned)* | any `Invoke`/`Mem` instance meeting `InvokeRefinesInv`/`MemOK` | the proved instances | `lean/` | (a building block for the two above) |
+| `Refines.JamBlock.Discharge.import_block_with_spec` | parameter | parameters (`HashRefines`, `EdVerifyRefines`, `BsRingRefines`, `BsVrfRefines`, `KeccakRefines`) | `lean/` | (the parametric core) |
+
+The crypto is fixed to jam-lean's closed model `JAM.cryptoFor srs (ringDomainOf P)`, where the ring
+domain is sized by the chain's validator count, `ringDomainOf P = domainSize (3·C)`: 512 for tiny and
+fuzz, 2048 for full. The `import_block` wrapper computes the domain itself
+(`jam_ring::root::domain_size`, `domain_size_spec`), so the caller supplies no domain. The crypto
+instances and their theorems:
+
+- Blake2b-256: `blake2b_hashRefines`;
+- Keccak-256: `keccak_keccakRefines`;
+- Ed25519 (ZIP-215, over the proved SHA-512): `zip215_edVerifyRefines_sha512`;
+- Bandersnatch Thin VRF: `vrf_refines_proved`;
+- Bandersnatch ring VRF: `ring_refines_proved` (#191).
+
+These theorems have no hypotheses, except the ring VRF, which needs `SrsRepr` and the domain range.
+
+**Common trusted base** (README "Trusted base"): rustc/LLVM, Charon, Aeneas and its standard-library
+models, Lean's kernel, and jam-lean as a faithful model of the Gray Paper v0.8.1. Every theorem passes
+`#print axioms` with only `propext`, `Classical.choice` and `Quot.sound`.
+
+The announcement leads with the interpreter headline, which trusts neither LNSym nor the native
+runtime contract.
+
+## Hypotheses of the headline (final form) and how each is discharged
+
+Categories:
+- **proved invariant**: a property of the chain state proved to hold at genesis, and to be proved
+  kept by each block;
+- **type invariant**: established by the Rust type's checked constructor or decoder;
+- **parameter fact**: a decidable fact about the protocol parameters, checked by `decide` for full,
+  tiny and fuzz;
+- **physical**: a size fits in memory or a machine word; no real input comes near the bound;
+- **trusted input**: a fact about external data;
+- **assumed**: a per-block condition we neither prove nor check inside the theorem;
+- **definitional**: it names which jam-lean object the theorem talks about.
+
+| Hypothesis | Plain meaning | Category | Discharge / status |
+|---|---|---|---|
+| `hI : StateInv P σ` | the chain state satisfies the chain invariant S1–S5, R1–R5 and L1–L8: bounded ρ, ψ, β, ready queue, ξ, balances, deposits, statistics, validator-set lengths, … | proved invariant | holds at genesis (`Spec.StateInv.stateInv_minimal`); checkable (`checkStateInv_iff`); kept by a block: parts proved (`alwaysAccSize_preserved`, `balanceBound_preserved`; `lengths_preserved` on chain-inv-6), the full `stateInv_preserved` is the chain-invariant work (**not yet proved**; R3 chains it) |
+| `hs : Bridge.Block.StateInvR s` | the Rust state's sorted collections really are sorted (representation invariant) | type invariant | each field by its type's checked constructor (`from_sorted`); kept across blocks: **not yet proved** (the chain-invariant work) |
+| `hsort : BlockSorted b` | each guaranteed report's sets are sorted | type invariant | **undischarged until the block decoder proves it** (hash child's decoder item) |
+| `hall : GuaranteeOk g` (each guarantee) | each report is sorted and its encoding fits a `usize` | type invariant + physical | `ReportSorted` by the API constructors; the size part is physical |
+| `hP : ParamsOK P` | 8 parameter bounds: I·C·(E+1) < 2^32, 0 < I, K < 2^32, C·(G_R+W_M+W_X+T+W_I+I) < 2^64, C < 2^16, 2 ≤ C, J < 2^32, 3C+257 ≤ 2^16 | parameter fact | `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` (by `decide`) |
+| `h64 : 2^32 < usize::MAX` | the target is 64-bit | physical (target) | **open for Adam's decision** |
+| `hfit`, `hu`, `hxfit` | the encodings of the retained headers, the unsigned header (+300) and the extrinsic fit a `usize` | physical | not derivable (jam-lean has no total block-size limit); `hxfit` is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
+| `KnownFits s` | the known-package lists (β_H, ξ, ω, ρ), concatenated, fit a `usize` | physical | **to be derived** from the length invariants (Adam: derive first) |
+| `StateCap s.disputes` | the dispute sets ψ fit `usize` collections | physical | τ-dependent (ψ is never pruned): holds while 32τ < 2^64 (`PsiBound`) |
+| state_root's `SerialFits` (#176) | the serialized state's entries fit `usize` | physical | per-component reasons in README (#176) |
+| `hBA : BlockAccOK P c chain σ B` | for this block's accumulation: (1) total accumulation gas < 2^32; (2) balance growth keeps every round's total < 2^64; (3) each round's service inputs fit memory, and the accounts have room for the round's provisions; (4) the final accounts have room for 256 more preimages | **assumed** (per block) | not implied by the chain invariant or the block limits; R4 checks (1)–(2) on the v0.8.1 trace vectors. **Its definition is open for Adam's decision.** The entry-count part was removed (now derived: `accumulate_entries_lt_usize`) |
+| `hAC : AcctCap P c chain σ B` | no account's storage plus requests ever exceed its `items` count during the block's accumulation (`FootprintInv` at every round) | **trusted (crypto)**: no 27-octet state-key collision between storage and request keys (Blake2b collision resistance) | Adam, 2026-11-30, final; jam-lean upstream note v0.8.1-A79 |
+| `hSrs : SrsRepr S srs` | the parsed SRS is jam-lean's `srs` | **trusted input: the SRS bytes** | `srs_parse_spec` gives `SrsRepr` for any SRS `srs::parse` returns; that the bytes are the published Zcash powers-of-τ SRS is trusted |
+| `hanc : chain.ancestors = ancestors.map header` | names jam-lean's chain: its retained headers are the ones the Rust receives | definitional | satisfiable for every input |
+| `hκ` | \|κ′\| < 2^32 | *(to be discharged)* | from chain-inv-6's validator-length invariant + `ParamsOK.coreBound` |
+| recompiler only: `hrt : NativeRuntime' target rtI` | the native runtime (signal handling, memory mapping) meets its contract | **trusted** (H6) | its existing README row |
+
+**No longer hypotheses** (proved inside the assembly):
+- every crypto refinement, and Ψ_M (interpreter);
+- the guarantees facts `hgo` (`throughGuarantees_go`);
+- π′_C's and π′_S's fits (`coreStats_fits_bridged`, `sfits_of`);
+- the statistics bound `hSB` (`StateInv.stats`);
+- the final accounts' entry counts (`accumulate_entries_lt_usize`);
+- the stage invariants ρ‡ and ψ′ (`StageInv`);
+- the ring domain (computed);
+- H_P and H_X (the wrapper computes `state_root` (#176) and `extrinsic_hash` (#182)).
+
+**Witness** *(planned)*: one corollary applies the headline to the genesis state
+(`minimalState Params.tiny`), an empty block and tiny parameters (ring domain 512). It instantiates
+every hypothesis above, including `hκ`, `BlockAccOK` (`OneOKJ`, `BlockRoom`) and `AcctCap`, so the
+theorem is visibly non-vacuous. R4 adds non-empty blocks from the v0.8.1 trace vectors.
+
+## What is *not* proved (R5)
+
+- **Security of the cryptography.** We prove that the Rust Blake2b, Keccak, Ed25519 and Bandersnatch
+  code computes the same function as jam-lean's model of it. We do not prove that the schemes are
+  secure: collision resistance, unforgeability, VRF uniqueness or anonymity.
+- **The shipped SRS.** That the SRS bytes are the published Zcash powers-of-τ ceremony output is
+  trusted (`hSrs`).
+- **`AcctCap` / `FootprintInv`.** Trusted, via the absence of state-key collisions.
+- **`BlockAccOK`, per block.** Assumed; R4 checks it on the test vectors only.
+- **Preservation of the chain invariant across blocks** (`stateInv_preserved`, and `StateInvR`
+  preservation). In progress; until then the theorem covers one block from a state satisfying the
+  invariant, not a whole chain.
+- **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is checked, not derived from
+  block limits; `StateCap` holds only while it fits.
+- **The block decoder.** `BlockSorted` is assumed until the decoder is proved to establish it.
+- **jam-lean = the Gray Paper.** jam-lean is trusted as the model of v0.8.1. We prove agreement with
+  jam-lean, not with any other implementation. Only v0.8.1.
+- **Anything outside block import:** networking, block authoring, fork choice and finality (GRANDPA),
+  work-package refinement and auditing, availability/erasure coding, timing, performance.
+- **The recompiler headline only:** LNSym's ARM64 semantics and the native runtime contract (H6) are
+  trusted; the interpreter headline does not depend on them.
+
+## Open decisions for Adam (the PR is not merged before these)
+
+1. `h64`: keep "64-bit target" as a hypothesis, or fix the target.
+2. The residual **physical-capacity** category (`hfit`, `hu`, `hxfit`, `hall`'s size part,
+   `StateCap`, `SerialFits`, `KnownFits` until derived): accept as stated.
+3. `BlockAccOK`'s definition: conjuncts (1)–(4) above.
