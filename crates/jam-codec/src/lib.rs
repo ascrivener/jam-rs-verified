@@ -2357,4 +2357,252 @@ mod tests {
         assert_eq!((d.core, p), (65535, ok.len()));
         assert!(work_report_at(&with_core(65536), 0).is_none());
     }
+
+    // ---- Each rejection path of `decode_block`, on its own (negative tests) ----
+    //
+    // Each test starts from an encoded block that decodes, changes one thing so that exactly one
+    // check of the decoder is the first (and only) one to reject it, asserts that `decode_block`
+    // returns `None`, and shows the valid neighbour decodes. For the bounds checks, removing the check
+    // turns the rejection into an out-of-bounds panic, which fails the test too.
+
+    /// A block with every optional part present: epoch and winners markers, an offender, and an
+    /// extrinsic with every part non-empty.
+    fn full_block() -> Block {
+        Block { header: sample_header(Some(1), Some(E), 1), extrinsic: sample_extrinsic() }
+    }
+
+    /// A block whose header has no markers and no offenders, so its fields sit at fixed offsets:
+    /// the epoch discriminator at 100, the winners discriminator at 101.
+    fn bare_block() -> Block {
+        Block { header: sample_header(None, None, 0), extrinsic: sample_extrinsic() }
+    }
+
+    fn decodes(bs: &[u8]) -> bool {
+        decode_block(bs, E, C).is_some()
+    }
+
+    /// The offset of the only occurrence of `pat` in `bs`.
+    fn find1(bs: &[u8], pat: &[u8]) -> usize {
+        let hits: Vec<usize> = (0..=bs.len() - pat.len()).filter(|&i| bs[i..i + pat.len()] == *pat).collect();
+        assert_eq!(hits.len(), 1, "pattern occurs once");
+        hits[0]
+    }
+
+    /// `bs` with the `n` octets at `at` replaced by `with`.
+    fn splice(bs: &[u8], at: usize, n: usize, with: &[u8]) -> Vec<u8> {
+        let mut v = bs[..at].to_vec();
+        v.extend_from_slice(with);
+        v.extend_from_slice(&bs[at + n..]);
+        v
+    }
+
+    /// The offset of the guarantee's core index (a one-octet natural, 1) in an encoded block: just
+    /// before the authorizer hash.
+    fn core_offset(bs: &[u8]) -> usize {
+        let at = find1(bs, &hx(13)) - 1;
+        assert_eq!(bs[at], 1);
+        at
+    }
+
+    /// `bytes_at`'s bounds check: the input ends inside the parent hash.
+    #[test]
+    fn block_rejects_truncated_hash() {
+        let bs = enc(&full_block());
+        assert!(decodes(&bs));
+        assert!(!decodes(&bs[..10]));
+    }
+
+    /// `fixed_at`'s bounds check: the input ends inside the slot (octets 96 to 99).
+    #[test]
+    fn block_rejects_truncated_fixed() {
+        let bs = enc(&full_block());
+        assert!(decodes(&bs));
+        assert!(!decodes(&bs[..98]));
+    }
+
+    /// `decode_nat`'s first bounds check (`pos >= len`): the input ends just before the epoch
+    /// discriminator.
+    #[test]
+    fn block_rejects_missing_natural() {
+        let bs = enc(&full_block());
+        assert!(decodes(&bs));
+        assert!(!decodes(&bs[..100]));
+    }
+
+    /// `byte_at`'s bounds check: the input ends just before the winners discriminator.
+    #[test]
+    fn block_rejects_missing_octet() {
+        let bs = enc(&bare_block());
+        assert!(decodes(&bs));
+        assert!(!decodes(&bs[..101]));
+    }
+
+    /// `decode_nat`'s second bounds check: the input ends after the first octet of a three-octet
+    /// natural (the core index 2^16 - 1).
+    #[test]
+    fn block_rejects_truncated_natural() {
+        let bs = enc(&full_block());
+        let at = core_offset(&bs);
+        let bs = splice(&bs, at, 1, &nat(65535));
+        assert!(decodes(&bs));
+        assert!(!decodes(&bs[..at + 1]));
+        assert!(!decodes(&bs[..at + 2]));
+    }
+
+    /// `bits_at`'s bounds check: with 9 cores the assurance's bit field takes two octets, and the input
+    /// ends after the first. (The assurance count, 1, still fits the one octet left, so `seq_len_at`
+    /// passes.)
+    #[test]
+    fn block_rejects_truncated_bits() {
+        let mut b = full_block();
+        b.extrinsic.assurances[0].bitfield = vec![true, false, false, false, false, false, false, false, true];
+        let bs = enc(&b);
+        let at = find1(&bs, &[0x55; 64]) - 4;
+        assert_eq!(&bs[at..at + 2], &[0x01, 0x01]);
+        assert!(decode_block(&bs, E, 9).is_some());
+        assert!(decode_block(&bs[..at + 1], E, 9).is_none());
+    }
+
+    /// `var_at`'s length check: a preimage blob's length is one more than the octets left. (With the
+    /// length one less than that, the blob would swallow the rest and a later check would reject.)
+    #[test]
+    fn block_rejects_blob_longer_than_input() {
+        let bs = enc(&full_block());
+        let at = find1(&bs, &[8, 0, 0, 0, 3, 1, 2, 3]) + 4;
+        assert!(decodes(&bs));
+        // Octets left after the new length prefix: bs.len() - 1 - at.
+        let over = splice(&bs, at, 1, &nat((bs.len() - at) as u64));
+        assert!(!decodes(&over));
+        assert_eq!(var_at(&over, at), None);
+        let exact = splice(&bs, at, 1, &nat((bs.len() - at - 1) as u64));
+        assert!(var_at(&exact, at).is_some());
+    }
+
+    /// `decode_nat`'s canonicity check: the core index 1 written in two octets (`0x80 0x01`), which
+    /// reads as 1 but is not E(1).
+    #[test]
+    fn block_rejects_non_canonical_natural() {
+        let bs = enc(&full_block());
+        let at = core_offset(&bs);
+        assert!(decodes(&bs));
+        assert!(!decodes(&splice(&bs, at, 1, &[0x80, 0x01])));
+        // In the header: the epoch discriminator 0 written as `0x80 0x00`.
+        let bs = enc(&bare_block());
+        assert!(decodes(&bs));
+        assert!(!decodes(&splice(&bs, 100, 1, &[0x80, 0x00])));
+    }
+
+    /// `epoch_mark_at`'s discriminator check: 2 where 0 or 1 is expected.
+    #[test]
+    fn block_rejects_bad_epoch_discriminator() {
+        let mut bs = enc(&bare_block());
+        assert_eq!(bs[100], 0);
+        assert!(decodes(&bs));
+        bs[100] = 2;
+        assert!(!decodes(&bs));
+    }
+
+    /// `winners_mark_at`'s discriminator check: 2 where 0 or 1 is expected.
+    #[test]
+    fn block_rejects_bad_winners_discriminator() {
+        let mut bs = enc(&bare_block());
+        assert_eq!(bs[101], 0);
+        assert!(decodes(&bs));
+        bs[101] = 2;
+        assert!(!decodes(&bs));
+    }
+
+    /// `bool_at`, in a judgment: the validity octet 2.
+    #[test]
+    fn block_rejects_bad_judgment_bool() {
+        let mut bs = enc(&full_block());
+        let at = find1(&bs, &[0x66; 64]) - 3;
+        assert_eq!(bs[at], 1);
+        bs[at] = 0;
+        assert!(decodes(&bs));
+        bs[at] = 2;
+        assert!(!decodes(&bs));
+    }
+
+    /// `bool_at`, in a fault: the validity octet 2.
+    #[test]
+    fn block_rejects_bad_fault_bool() {
+        let mut bs = enc(&full_block());
+        let at = find1(&bs, &hx(24)) - 1;
+        assert_eq!(bs[at], 1);
+        bs[at] = 0;
+        assert!(decodes(&bs));
+        bs[at] = 2;
+        assert!(!decodes(&bs));
+    }
+
+    /// `bits_at`'s padding check: the assurance's bit field (2 bits) with bit 2 set.
+    #[test]
+    fn block_rejects_set_padding_bit() {
+        let mut bs = enc(&full_block());
+        let at = find1(&bs, &[0x55; 64]) - 3;
+        assert_eq!(bs[at], 0b01);
+        bs[at] = 0b11;
+        assert!(decodes(&bs));
+        bs[at] = 0b101;
+        assert!(!decodes(&bs));
+    }
+
+    /// The block with the guarantee's report replaced by `f` applied to it.
+    fn with_report(f: impl FnOnce(&mut WorkReport)) -> Vec<u8> {
+        let mut b = full_block();
+        f(&mut b.extrinsic.guarantees[0].report);
+        enc(&b)
+    }
+
+    /// `HashSet::from_sorted`'s order check (in `hash_set_at`): the prerequisites equal or descending.
+    /// The encoder writes the field as it is; the set is built here without its constructor.
+    #[test]
+    fn block_rejects_unsorted_prerequisites() {
+        assert!(decodes(&with_report(|r| r.context.prerequisites = HashSet(vec![hx(11), hx(12)]))));
+        assert!(!decodes(&with_report(|r| r.context.prerequisites = HashSet(vec![hx(12), hx(11)]))));
+        assert!(!decodes(&with_report(|r| r.context.prerequisites = HashSet(vec![hx(11), hx(11)]))));
+    }
+
+    /// `HashDict::from_sorted`'s order check (in `hash_dict_at`): the lookup keys equal or descending.
+    #[test]
+    fn block_rejects_unsorted_lookup_keys() {
+        let d = |a: u8, b: u8| HashDict(vec![pair(hx(a), hx(15)), pair(hx(b), hx(17))]);
+        assert!(decodes(&with_report(|r| r.segment_root_lookup = d(14, 16))));
+        assert!(!decodes(&with_report(|r| r.segment_root_lookup = d(16, 14))));
+        assert!(!decodes(&with_report(|r| r.segment_root_lookup = d(14, 14))));
+    }
+
+    /// `work_result_at`'s discriminator check: the second digest's result (`Big`, 6) changed to 7.
+    #[test]
+    fn block_rejects_bad_work_result() {
+        let bs = enc(&full_block());
+        let gas = 0x1122_3344_5566_7788u64.to_le_bytes();
+        let hits: Vec<usize> = (0..=bs.len() - 8).filter(|&i| bs[i..i + 8] == gas).collect();
+        assert_eq!(hits.len(), 2);
+        let at = hits[1] + 8;
+        assert_eq!(bs[at], 6);
+        assert!(decodes(&bs));
+        assert!(!decodes(&splice(&bs, at, 1, &[7])));
+    }
+
+    /// `work_report_at`'s core check: the core index 2^16 (jam-lean accepts it; the Rust core is a `u16`).
+    #[test]
+    fn block_rejects_wide_core() {
+        let bs = enc(&full_block());
+        let at = core_offset(&bs);
+        let ok = splice(&bs, at, 1, &nat(65535));
+        assert_eq!(decode_block(&ok, E, C).map(|b| b.extrinsic.guarantees[0].report.core), Some(65535));
+        assert!(!decodes(&splice(&bs, at, 1, &nat(65536))));
+    }
+
+    /// `decode_block`'s end check: one octet after an encoded block (the header and extrinsic decode).
+    #[test]
+    fn block_rejects_trailing_octet_full() {
+        let mut bs = enc(&full_block());
+        assert!(decodes(&bs));
+        bs.push(0);
+        assert!(block_at(&bs, 0, E, C).is_some());
+        assert!(!decodes(&bs));
+    }
 }
