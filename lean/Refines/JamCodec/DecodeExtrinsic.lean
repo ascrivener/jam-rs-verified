@@ -536,4 +536,264 @@ theorem guarantee_decSpec :
   simp only [WP.spec_ok, Option.map_some, Option.some.injEq, forall_eq']
   exact ⟨by simp [guarantee, hi], hs1 _ rfl⟩
 
+/-! ## Tickets, preimages and disputes -/
+
+/-- The `DecodeAt` instance of `TicketProof` refines an element of $\mathcal{E}_T^{-1}$. -/
+@[step]
+theorem ticketProof_decode_at_spec (bs : Slice U8) (pos : Usize) :
+    TicketProof.Insts.Jam_codecDecodeAt.decode_at bs pos ⦃ r =>
+      r.map (fun q => (ticketProof q.1, q.2.val)) = at? ticketProofD (blob bs) pos.val ⦄ := by
+  unfold TicketProof.Insts.Jam_codecDecodeAt.decode_at
+  rw [at?_ticketProofD]
+  step with fixed_at_spec bs pos 1#usize (by simp) as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  have h1 : x1.val < 256 ^ 1 := at?_fixed_lt (by rw [← ho1]; rfl)
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 784#usize bs p1 as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with UScalar.cast_inBounds_spec .U8 x1 (by simp at h1 ⊢; scalar_tac) as ⟨i, hi⟩
+  simp [ticketProof, hi]
+
+/-- The `DecodeAt` instance of `Preimage` refines an element of $\mathcal{E}_P^{-1}$. -/
+@[step]
+theorem preimage_decode_at_spec (bs : Slice U8) (pos : Usize) :
+    Preimage.Insts.Jam_codecDecodeAt.decode_at bs pos ⦃ r =>
+      r.map (fun q => (preimageItem q.1, q.2.val)) = at? preimageD (blob bs) pos.val ⦄ := by
+  unfold Preimage.Insts.Jam_codecDecodeAt.decode_at
+  rw [at?_preimageD]
+  step with fixed_at_spec bs pos 4#usize (by simp) as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  have h1 : x1.val < 256 ^ 4 := at?_fixed_lt (by rw [← ho1]; rfl)
+  simp only [Option.map_some, Option.bind_some]
+  step with var_at_spec bs p1 as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with UScalar.cast_inBounds_spec .U32 x1 (by simp at h1 ⊢; scalar_tac) as ⟨i, hi⟩
+  simp [preimageItem, hi]
+
+/-- The `DecodeAt` instance of `Judgment` refines a judgment. -/
+@[step]
+theorem judgment_decode_at_spec (bs : Slice U8) (pos : Usize) :
+    Judgment.Insts.Jam_codecDecodeAt.decode_at bs pos ⦃ r =>
+      r.map (fun q => (judgment q.1, q.2.val)) = at? judgmentD (blob bs) pos.val ⦄ := by
+  unfold Judgment.Insts.Jam_codecDecodeAt.decode_at
+  rw [at?_judgmentD]
+  step with bool_at_spec bs pos as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with fixed_at_spec bs p1 2#usize (by simp) as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  have h2 : x2.val < 256 ^ 2 := at?_fixed_lt (by rw [← ho2]; rfl)
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 64#usize bs p2 as ⟨o3, ho3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with UScalar.cast_inBounds_spec .U16 x2 (by simp at h2 ⊢; scalar_tac) as ⟨i, hi⟩
+  simp [judgment, hi]
+
+/-- The `DecodeAt` instance of `Verdict` refines a verdict. -/
+@[step]
+theorem verdict_decode_at_spec (bs : Slice U8) (pos : Usize) :
+    Verdict.Insts.Jam_codecDecodeAt.decode_at bs pos ⦃ r =>
+      r.map (fun q => (verdict q.1, q.2.val)) = at? verdictD (blob bs) pos.val ⦄ := by
+  unfold Verdict.Insts.Jam_codecDecodeAt.decode_at
+  rw [at?_verdictD]
+  step with bytes_at_spec 32#usize bs pos as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with fixed_at_spec bs p1 4#usize (by simp) as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  have h2 : x2.val < 256 ^ 4 := at?_fixed_lt (by rw [← ho2]; rfl)
+  simp only [Option.map_some, Option.bind_some]
+  step with var_seq_at_spec_plain (inst := Judgment.Insts.Jam_codecDecodeAt) judgment_decode_at_spec bs p2
+    as ⟨o3, ho3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with UScalar.cast_inBounds_spec .U32 x2 (by simp at h2 ⊢; scalar_tac) as ⟨i, hi⟩
+  simp [verdict, hi]
+
+/-- The `DecodeAt` instance of `Culprit` refines a culprit. -/
+@[step]
+theorem culprit_decode_at_spec (bs : Slice U8) (pos : Usize) :
+    Culprit.Insts.Jam_codecDecodeAt.decode_at bs pos ⦃ r =>
+      r.map (fun q => (culprit q.1, q.2.val)) = at? culpritD (blob bs) pos.val ⦄ := by
+  unfold Culprit.Insts.Jam_codecDecodeAt.decode_at
+  rw [at?_culpritD]
+  step with bytes_at_spec 32#usize bs pos as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 32#usize bs p1 as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 64#usize bs p2 as ⟨o3, ho3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp [culprit]
+
+/-- The `DecodeAt` instance of `Fault` refines a fault. -/
+@[step]
+theorem fault_decode_at_spec (bs : Slice U8) (pos : Usize) :
+    Fault.Insts.Jam_codecDecodeAt.decode_at bs pos ⦃ r =>
+      r.map (fun q => (fault q.1, q.2.val)) = at? faultD (blob bs) pos.val ⦄ := by
+  unfold Fault.Insts.Jam_codecDecodeAt.decode_at
+  rw [at?_faultD]
+  step with bytes_at_spec 32#usize bs pos as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with bool_at_spec bs p1 as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 32#usize bs p2 as ⟨o3, ho3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with bytes_at_spec 64#usize bs p3 as ⟨o4, ho4⟩
+  rw [← ho4]; rcases o4 with _ | ⟨x4, p4⟩; · simp
+  simp [fault]
+
+/-- `disputes_at` refines `JAM.Disputes.decode` ($\mathcal{E}_D^{-1}$). -/
+@[step]
+theorem disputes_at_spec (bs : Slice U8) (pos : Usize) :
+    disputes_at bs pos ⦃ r =>
+      r.map (fun q => (disputes q.1, q.2.val)) = at? JAM.Disputes.decode (blob bs) pos.val ⦄ := by
+  unfold disputes_at
+  rw [at?_disputes]
+  step with var_seq_at_spec_plain (inst := Verdict.Insts.Jam_codecDecodeAt) verdict_decode_at_spec bs pos
+    as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with var_seq_at_spec_plain (inst := Culprit.Insts.Jam_codecDecodeAt) culprit_decode_at_spec bs p1
+    as ⟨o2, ho2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with var_seq_at_spec_plain (inst := Fault.Insts.Jam_codecDecodeAt) fault_decode_at_spec bs p2
+    as ⟨o3, ho3⟩
+  rw [← ho3]; rcases o3 with _ | ⟨x3, p3⟩; · simp
+  simp [disputes]
+
+/-! ## Bit fields -/
+
+/-- `bit_at bs pos i` is bit `i mod 8` of the octet `bs[pos + i / 8]`. -/
+@[step]
+theorem bit_at_spec (bs : Slice U8) (pos i : Usize) (h : pos.val + i.val / 8 < bs.val.length) :
+    bit_at bs pos i ⦃ b => b = PVM.Num.bit (bs.val[pos.val + i.val / 8]!).val (i.val % 8) ⦄ := by
+  unfold bit_at
+  step*
+  have hidx : (bs.val[pos.val + i.val / 8]!) = i3 := by
+    rw [i3_post, getElem!_pos bs.val _ (by scalar_tac)]
+    simp [i2_post, i1_post]
+  have h6 : i6.val = i3.val / 2 ^ (i.val % 8) % 2 := by
+    rw [i6_post, UScalar.val_and, i5_post, i4_post, Nat.shiftRight_eq_div_pow]
+    simp [Nat.and_one_is_mod]
+  rw [hidx, PVM.Num.bit]
+  apply decide_eq_decide.mpr
+  rw [← h6]
+  constructor
+  · intro h; rw [h]; rfl
+  · intro h; scalar_tac
+
+/-- Bit `j` of the bit field at `bs[pos ..]`, least significant first. -/
+def bitOf (bs : Slice U8) (pos j : Nat) : Bool := PVM.Num.bit (bs.val[pos + j / 8]!).val (j % 8)
+
+/-- Loop of `bits_at`: `v` holds bits `0 .. i`. -/
+theorem bits_at_loop_spec (bs : Slice U8) (pos n : Usize) (v : alloc.vec.Vec Bool) (i : Usize)
+    (hi : i.val ≤ n.val) (hb : pos.val + (n.val + 7) / 8 ≤ bs.val.length)
+    (hv : v.val = (List.range i.val).map (bitOf bs pos.val)) :
+    bits_at_loop bs pos n v i ⦃ v' => v'.val = (List.range n.val).map (bitOf bs pos.val) ⦄ := by
+  unfold bits_at_loop
+  split
+  · step with bit_at_spec bs pos i (by scalar_tac) as ⟨b, hb'⟩
+    step*
+    · simp only [hv, List.length_map, List.length_range]; scalar_tac
+    · rw [v1_post, hv, i1_post, List.range_succ, List.map_append, hb']
+      rfl
+  · have : i.val = n.val := by scalar_tac
+    simp only [WP.spec_ok, hv, this]
+termination_by n.val - i.val
+decreasing_by scalar_decr_tac
+
+/-- The octets `bs[pos .. pos + L)` as jam-lean reads them: octet `j` is `bs[pos + j]`. -/
+theorem extract_getD (bs : Slice U8) (pos L j : Nat) (h : pos + L ≤ bs.val.length) (hj : j < L) :
+    (((blob bs).extract pos (pos + L)).toList.getD j 0).toNat = (bs.val[pos + j]!).val := by
+  rw [blob_extract, Spec.toList_ofList, List.getD_eq_getElem?_getD, List.getElem?_take,
+    if_pos hj, List.getElem?_drop, sbytes_def, List.getElem?_map,
+    List.getElem?_eq_getElem (by omega), getElem!_pos bs.val _ (by omega)]
+  have : (bs.val[pos + j]).val < 256 := by have := (bs.val[pos + j]).hBounds; scalar_tac
+  simp only [Option.map_some, Option.getD_some]
+  simp
+
+theorem extract_length (bs : Slice U8) (pos L : Nat) (h : pos + L ≤ bs.val.length) :
+    ((blob bs).extract pos (pos + L)).toList.length = L := by
+  rw [length_toList, ByteArray.size_extract, blob_size]; omega
+
+/-- `bits_at bs pos n` refines `JAM.Decoder.bits n`. -/
+@[step]
+theorem bits_at_spec (bs : Slice U8) (pos n : Usize) :
+    bits_at bs pos n ⦃ r =>
+      r.map (fun q => (q.1.val, q.2.val)) = at? (JAM.Decoder.bits n.val) (blob bs) pos.val ⦄ := by
+  unfold bits_at
+  rw [at?_bits, at?_bytes, blob_size]
+  step*
+  step with (show (if i1 = 0#usize then ok 0#usize else ok 1#usize) ⦃ i2 =>
+      i2.val = if n.val % 8 = 0 then 0 else 1 ⦄ by
+    split
+    · simp only [WP.spec_ok]; rw [if_pos (by scalar_tac)]; rfl
+    · simp only [WP.spec_ok]; rw [if_neg (by scalar_tac)]; rfl) as ⟨i2, hi2⟩
+  have hsum : i.val + i2.val = (n.val + 7) / 8 := by
+    rw [i_post, hi2]; split <;> omega
+  step with (show (i + i2) ⦃ len => len.val = (n.val + 7) / 8 ⦄ by
+    step*) as ⟨len, hlen⟩
+  rw [← hlen]
+  split
+  · simp only [WP.spec_ok, Option.map_none]
+    rw [if_neg (by scalar_tac)]; rfl
+  step as ⟨i5, hi5⟩
+  split
+  · simp only [WP.spec_ok, Option.map_none]
+    rw [if_neg (by scalar_tac)]; rfl
+  have hb : pos.val + len.val ≤ bs.val.length := by scalar_tac
+  rw [if_pos hb, Option.bind_some]
+  simp only
+  rw [Spec.Decode.decodeBits?_eq _ _ (by rw [extract_length bs _ _ hb, hlen])]
+  have hmap : ((List.range n.val).map fun j =>
+      PVM.Num.bit (((blob bs).extract pos.val (pos.val + len.val)).toList.getD (j / 8) 0).toNat (j % 8)) =
+      (List.range n.val).map (bitOf bs pos.val) := by
+    apply List.map_congr_left
+    intro j hj
+    rw [List.mem_range] at hj
+    rw [extract_getD bs _ _ _ hb (by omega)]
+    rfl
+  rw [hmap]
+  step with bits_at_loop_spec bs pos n (alloc.vec.Vec.new Bool) 0#usize (by simp) (by scalar_tac) (by simp)
+    as ⟨v, hv⟩
+  step as ⟨i6, hi6⟩
+  split
+  · rename_i h6
+    have h8 : n.val % 8 ≠ 0 := by simp at h6; scalar_tac
+    step*
+    · rename_i hc
+      have hx : (((blob bs).extract pos.val (pos.val + len.val)).toList.getD (n.val / 8) 0).toNat = i9.val := by
+        rw [extract_getD bs _ _ _ hb (by omega), i9_post, getElem!_pos bs.val _ (by scalar_tac)]
+        simp [i8_post, i7_post]
+      rw [hx]
+      have h10 : i10.val = i9.val / 2 ^ (n.val % 8) := by
+        rw [i10_post, ← hi6, Nat.shiftRight_eq_div_pow]
+      have : i10.val ≠ 0 := by simp at hc; scalar_tac
+      rw [if_neg (by omega)]; rfl
+    · rename_i hc
+      have hx : (((blob bs).extract pos.val (pos.val + len.val)).toList.getD (n.val / 8) 0).toNat = i9.val := by
+        rw [extract_getD bs _ _ _ hb (by omega), i9_post, getElem!_pos bs.val _ (by scalar_tac)]
+        simp [i8_post, i7_post]
+      rw [hx]
+      have h10 : i10.val = i9.val / 2 ^ (n.val % 8) := by
+        rw [i10_post, ← hi6, Nat.shiftRight_eq_div_pow]
+      have : i10.val = 0 := by simp at hc; scalar_tac
+      rw [if_pos (Or.inr (by omega))]
+      step*
+      simp [hv, i11_post]
+  · rename_i h6
+    have h8 : n.val % 8 = 0 := by simp at h6; scalar_tac
+    step*
+    rw [if_pos (Or.inl h8)]
+    simp [hv, i7_post]
+
 end Refines.JamCodec

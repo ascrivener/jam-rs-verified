@@ -45,6 +45,76 @@ theorem at?_bits (n : Nat) (b : ByteArray) (pos : Nat) :
   congr 1; funext r
   rcases h : PVM.Blob.decodeBits? r.1.toList n with _ | a <;> simp [at?_pure, at?_fail]
 
+/-- The bits from `k` up of an octet `x` are all zero exactly when `x / 2^k = 0`. -/
+theorem high_bits_zero_iff (x : Nat) (hx : x < 256) : ∀ k, k ≤ 8 →
+    ((∀ j, k ≤ j → j < 8 → x / 2 ^ j % 2 = 0) ↔ x / 2 ^ k = 0)
+  | k, hk => by
+    by_cases h8 : k = 8
+    · subst h8
+      constructor
+      · intro _; exact Nat.div_eq_of_lt (by simpa using hx)
+      · intro _ j hj hj'; omega
+    · have ih := high_bits_zero_iff x hx (k + 1) (by omega)
+      have hdiv : x / 2 ^ (k + 1) = x / 2 ^ k / 2 := by
+        rw [Nat.pow_succ, Nat.div_div_eq_div_mul]
+      constructor
+      · intro h
+        have h1 := (ih.mp (fun j hj hj' => h j (by omega) hj'))
+        have h2 := h k (Nat.le_refl k) (by omega)
+        omega
+      · intro h j hj hj'
+        rcases Nat.eq_or_lt_of_le hj with rfl | hlt
+        · omega
+        · have : x / 2 ^ (k + 1) = 0 := by omega
+          exact ih.mpr this j hlt hj'
+termination_by k => 8 - k
+
+/-- `decodeBits?` on exactly $\lceil n/8 \rceil$ octets: bit `i` is bit `i mod 8` of octet `i / 8`, and the input is
+    rejected iff a bit of the last octet past bit `n` is set. -/
+theorem decodeBits?_eq (oct : List UInt8) (n : Nat) (hl : oct.length = (n + 7) / 8) :
+    PVM.Blob.decodeBits? oct n =
+      if n % 8 = 0 ∨ (oct.getD (n / 8) 0).toNat / 2 ^ (n % 8) = 0 then
+        some ((List.range n).map fun i => PVM.Num.bit (oct.getD (i / 8) 0).toNat (i % 8)).toArray
+      else none := by
+  unfold PVM.Blob.decodeBits?
+  rw [if_neg (by omega)]
+  simp only [hl]
+  have hm : n ≤ 8 * ((n + 7) / 8) := by omega
+  have hga : ∀ i, (oct.toArray.getD i 0) = oct.getD i 0 := by
+    intro i
+    simp only [Array.getD, List.size_toArray, List.getD_eq_getElem?_getD]
+    split
+    · rename_i h; rw [List.getElem?_eq_getElem h]; rfl
+    · rename_i h; rw [List.getElem?_eq_none (by omega)]; rfl
+  simp only [hga]
+  have htake : ((List.range (8 * ((n + 7) / 8))).map fun i => PVM.Num.bit (oct.getD (i / 8) 0).toNat (i % 8)).take n
+      = (List.range n).map fun i => PVM.Num.bit (oct.getD (i / 8) 0).toNat (i % 8) := by
+    rw [← List.map_take, List.take_range, Nat.min_eq_left hm]
+  rw [htake]
+  congr 1
+  apply propext
+  rw [← List.map_drop, List.range_eq_range', List.drop_range', List.all_map, List.all_eq_true]
+  simp only [List.mem_range'_1, Function.comp_apply, beq_false, Bool.not_eq_true', PVM.Num.bit,
+    decide_eq_false_iff_not]
+  have hx : (oct.getD (n / 8) 0).toNat < 256 := UInt8.toNat_lt _
+  by_cases h0 : n % 8 = 0
+  · simp only [h0, true_or, iff_true]
+    intro i hi; omega
+  · simp only [h0, false_or]
+    have hlen : (n + 7) / 8 = n / 8 + 1 := by omega
+    rw [hlen]
+    constructor
+    · intro h
+      apply (high_bits_zero_iff _ hx (n % 8) (by omega)).mp
+      intro j hj hj'
+      have := h (8 * (n / 8) + j) (by omega)
+      rw [show (8 * (n / 8) + j) / 8 = n / 8 by omega, show (8 * (n / 8) + j) % 8 = j by omega] at this
+      omega
+    · intro h i hi
+      have hz := (high_bits_zero_iff _ hx (n % 8) (by omega)).mpr h (i % 8) (by omega) (by omega)
+      rw [show i / 8 = n / 8 by omega]
+      omega
+
 /-- jam-lean's order test on a decoded set (adjacent elements ascending) is strict ascent. -/
 theorem zip_all_iff_pairwise (ls : List (List UInt8)) :
     (ls.zip (ls.drop 1)).all (fun (a, b) => decide (a < b)) = true ↔
