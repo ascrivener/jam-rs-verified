@@ -371,6 +371,9 @@ theorem witness_hI : StateInv JAM.Params.tiny (stateOf s0) where
   deposit := fun k a h => by rw [s0_accounts] at h; simp at h
   footprint := fun k a h => by rw [s0_accounts] at h; simp at h
   alwaysAccSize := by rw [s0_alwaysAcc]; simp
+  lengths := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      simp [stateOf, s0, JAM.Params.tiny, Spec.Acc.validKeyCount_eq] <;> decide
 
 end
 
