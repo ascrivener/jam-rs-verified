@@ -45,7 +45,9 @@ unverified runtime that maps and calls the generated code.
 - **The paper link.** jam-lean's audit of block import against the paper does not cover the PVM
   instruction semantics or the cryptography; do not cite it as covering the whole model.
 - **Parameter sets.** At full parameters the target is jam-lean's closed model with `JAM.crypto srs`
-  (`cryptoFor_full`); at tiny and fuzz the ring domain (512) is this repository's choice, matching the
-  test vectors. The pinned jam-lean's `Params.fuzz` predates jam-fuzzing PR 225's gas values.
+  (`cryptoFor_full`); at tiny and fuzz the ring domain is 512, matching the test vectors. The ring domain
+  (`JAM.ringDomainOf`, a reading jam-lean records: the paper does not fix the ring size) and the chain
+  fold (`JAM.importChainWith`) are jam-lean's definitions; the statements use no spec-side definition of
+  this repository's. The pinned jam-lean's `Params.fuzz` has jam-fuzzing PR 225's gas values.
 - **Testing, not proof.** The 1000-block trace run is `#[ignore]`, not in CI, and the vectors are not
   pinned (README).
