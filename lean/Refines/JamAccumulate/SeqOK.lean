@@ -36,7 +36,7 @@ def OneOKJ (T : List DeferredTransfer) (Rr : List WorkReport) (s : Nat) : Prop :
     of the round's gas. **Discharge** (the `AcctCap` row): `entriesFit_allRounds` gives it at every
     round's state from `DepositOK` of the first state (threshold and gratis, kept by the whole run:
     `Spec.Acc.allRounds_dep`), `SeqFits` (`BalanceBound` at every round) and `FootprintInv` at every
-    round's state, the trusted row: it can fail only by a `forget` after a storage/request key
+    round's state, the undischarged `AcctCap` row: it can fail only by a `forget` after a storage/request key
     collision (`Spec.Acc.requestErase_footprint`). -/
 def EntriesFit (E : PartialState) : Prop :=
   ∀ k a, E.accounts.get? k = some a → a.entries.size + (2 ^ 64 - 1) / 2193 < 2 ^ 64 - 1

@@ -138,8 +138,9 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
 - Entry point: a decoded block.
 - F8 / checkId: option (b), named hypotheses IdRoom/RunRoom/BlockRoom, final. GP's check() is
   undefined on a full id range; upstream note v0.8.1-A77.
-- Key collisions: option (A), keep jam-lean's merged `entries`. The named crypto assumption (A′)
-  `AllRounds FootprintInv` is final; upstream note A79.
+- Key collisions: option (A), keep jam-lean's merged `entries`. The hypothesis (A′)
+  `AllRounds FootprintInv` (`AcctCap`) is final; upstream note A79. It is **undischarged**: no
+  collision-resistance statement exists in Lean, so the no-collision argument is informal motivation only.
 - AccGasBound: accPrep's g < 2^32 per block (G_A·C + Σχ_Z and G_T), checked by check_state_inv.
   Per-block, not in StateInv (bless can set any χ_Z). It also covers π′_S's accumulation fields via
   `stats_TG_le` (G(s) ≤ g + g·⌊g/575⌋; per-service gas is not ≤ g, since gas circulates through transfers).
@@ -206,7 +207,7 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
   - Discharged from block limits (branch `claude/acc-cap`, after #159): RoundOK (1) and (4), GasFit,
     the post-round sums, counts and outputs.
   - Still covered by an approved row or lemma:
-    - RoundOK (3): the AcctCap row;
+    - RoundOK (3): the AcctCap row (undischarged);
     - RoundOK (5): `psiA_provisions_le`;
     - RoundOK (6): **PreimageCap**, stated on the run under Adam's option B.
   - Open: RoundOK (2) `OneOKJ`, to be discharged via LoadOK/W_R at block import.
@@ -247,7 +248,7 @@ merged: PR #199 (`claude/block-import-fn`) is a draft, "DO NOT MERGE: awaiting A
 - **Remaining hypotheses** (each has a README preconditions row):
   - `StateInv P (stateOf s)` and `StateInvR s`;
   - `BlockAccOK` (AccGasBound ∧ BlockRoom ∧ PreimageCap);
-  - `AcctCap`;
+  - `AcctCap` (undischarged: nothing in Lean discharges it);
   - `ParamsOK P`;
   - `h64` (2^32 < usize max);
   - the physical-capacity sizes `hfit`, `hxparts`, `hgfit` and `hser`;
@@ -319,7 +320,8 @@ Adam wound the sessions down on 2026-12-01. These are for the next session to pi
   - **Bug, fix first:** `NativeRuntime::call` uses `as_ptr()` where it should use `as_mut_ptr()`
     (`crates/jam-recomp-native/src/lib.rs`, lines 222–226).
   - (1) Replace `AcctCap`/`FootprintInv` with the capacity bound it is used for (a weakening).
-  - (2) Fix the description of `BlockAccOK`'s `BlockRoom` clause.
+  - (2) Fix the description of `BlockAccOK`'s `BlockRoom` clause. Done in #211: it is service-id room
+    (`IdRoom`), not a balance bound; `hAC` is described as undischarged, not trusted (crypto).
   - (3) Starting-state checker: **pending Adam**. Either announce "for states satisfying the
     invariant" now, or build a proved checker first.
   - (4) Give `NativeRuntime'` the premise `compile blob = ok m`.

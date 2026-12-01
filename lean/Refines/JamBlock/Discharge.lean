@@ -141,13 +141,15 @@ theorem allRes_of : ∀ (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : 
 
 end
 
-/-! ## The per-block accumulation conditions and the trusted footprint row -/
+/-! ## The per-block accumulation conditions and the footprint hypothesis -/
 
 open Spec.Acc Refines.JamAccumulate.Seq Refines.JamAccumulate.SeqCap Aeneas.Std in
 /-- **`BlockAccOK`**: per-block conditions on the block's accumulation, from σ over the prefix's **R**
     (none is implied by the chain invariant or the block limits):
     1. `AccGasBound`: the block's accumulation gas is below $2^{32}$;
-    2. `BlockRoom`: every round's balance growth leaves the total below $2^{64}$;
+    2. `BlockRoom`: every Δ₁ run of every round has room for `new`'s service-id search (`IdRoom`,
+       findings F8). The round balance totals below $2^{64}$ are not assumed: `accFits_of_total`
+       derives them from `BlockRoom` and `StateInv`'s `BalanceBound` (`accFits_of`);
     3. `AllJ`: at every round, each needed service's inputs encoding fits a `usize` (`OneOKJ`) and the
        merged accounts' dictionaries have room for the round's provisions (`PreimageCap`, option B);
     4. the final accounts' dictionaries have room for the block's preimages ($+256$, `PreimageCap`).
@@ -164,8 +166,10 @@ def BlockAccOK (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block
       ∀ k a, res.state.pstate.accounts.get? k = some a → a.preimages.size + 256 ≤ Usize.max
 
 open Spec.Acc in
-/-- **`AcctCap`** (the trusted row (A′)): `FootprintInv` (each account's dictionary has at most `items`
-    entries) at every round's starting state of the block's accumulation. -/
+/-- **`AcctCap`** (row (A′), an **undischarged hypothesis**): `FootprintInv` (each account's dictionary
+    has at most `items` entries) at every round's starting state of the block's accumulation. No
+    collision-resistance statement exists in Lean, so nothing discharges it; that it can fail only after
+    a storage/request state-key collision is informal motivation. -/
 def AcctCap (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block) : Prop :=
   ∀ p, throughGuarantees P c chain σ B = .ok p →
     let A := accPreOf σ p
@@ -362,7 +366,7 @@ theorem import_block_with_spec_inv {H K E V R I M : Type} (hB : jam_hash.Blake2b
 open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollections Refines.JamBlock.Import in
 /-- **Block import, from the chain invariant** (parametric crypto). `import_block_with_spec_run` with its
     run-level hypotheses discharged from `StateInv` (ω, ξ, ρ, χ_Z, β_B, balances, deposits),
-    `ParamsOK`, the per-block `BlockAccOK` and the trusted `AcctCap` row; the guarantees facts `hgo`
+    `ParamsOK`, the per-block `BlockAccOK` and the undischarged `AcctCap` row; the guarantees facts `hgo`
     (and with them π′_C's fit, from |𝐑| ≤ C by `throughGuarantees_avail`) come from the guarantees stage's success (`Spec.BlockImportAssembly.throughGuarantees_go`). -/
 theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)

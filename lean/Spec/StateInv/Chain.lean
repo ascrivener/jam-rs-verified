@@ -10,7 +10,7 @@ post-state σ′ meets `StateInv`, field by field from the block-level lemmas. I
 - `hroom`: `BlockRoom` at the block's own accumulation pre-state (S6a, `balanceBound_preserved`; a
   conjunct of block import's `BlockAccOK`);
 - `hAC`: `FootprintInv` at every round's starting state of the block's accumulation (S6c,
-  `footprint_preserved`; the body of block import's trusted row (A′) `AcctCap`).
+  `footprint_preserved`; the body of block import's undischarged row (A′) `AcctCap`).
 
 `hroom` and `hAC` are per block: chaining the theorem along a chain of blocks needs them at every
 block. σ's own `footprint` field is not used (it is `hAC`'s round-0 conjunct). -/

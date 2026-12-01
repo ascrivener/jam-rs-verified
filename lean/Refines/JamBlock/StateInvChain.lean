@@ -6,7 +6,7 @@ import Refines.JamBlock.Witness
 
 `Spec.StateInv.stateInv_preserved` takes `BlockRoom` at the block's accumulation pre-state and
 `FootprintInv` at every round's starting state (`hroom`, `hAC`). These are exactly conjunct 2 of
-`Discharge.BlockAccOK` and the body of `Discharge.AcctCap` (the trusted row (A′)), which
+`Discharge.BlockAccOK` and the body of `Discharge.AcctCap` (the undischarged row (A′)), which
 `Discharge.import_block_with_spec` already assumes. `stateInv_preserved_of` states the result with
 those, so a reader sees block import's hypotheses only; `0 < E` is the one addition. Both are per
 block: chaining along a chain needs them at every block. -/

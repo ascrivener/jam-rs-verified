@@ -61,9 +61,10 @@ No disagreement between jam-lean and the paper, and none between the Rust and ja
   longer bounds the number of entries (`FootprintInv`). The paper silently assumes no such collision.
   Every other account operation keeps `entries.size ≤ items` (`Spec.Acc.storageWrite_footprint`,
   `requestSet_footprint`, `requestErase_footprint` under `entries.size < items`), so the storage-entry
-  cap (`AcctCap` row) assumes `FootprintInv` at every round's state as a trusted crypto row.
+  cap (`AcctCap` row) assumes `FootprintInv` at every round's state as an undischarged hypothesis (no collision-resistance
+  statement exists in Lean; the no-collision argument is informal motivation).
   Final (Adam, 2026-11-30): jam-lean keeps the merged entries map (GP's merklization permits holding
-  only hashes, and a loaded state can't be classified), so the trusted row stays. The GP-level gap is
+  only hashes, and a loaded state can't be classified), so the hypothesis stays. The GP-level gap is
   recorded as jam-lean upstream note v0.8.1-A79.
 
 ## Accumulation STF (found 2026-11-30)
