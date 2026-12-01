@@ -48,6 +48,21 @@ theorem blockStartOf_zero (P : Program) : P.blockStartOf 0 = 0 := rfl
 theorem blockStartOf_succ (P : Program) (n : Nat) :
     P.blockStartOf (n + 1) = if P.isBlockStart (n + 1) then n + 1 else P.blockStartOf n := rfl
 
+/-- No block start lies at or above $|\mathbf{c}|$, so $\mathfrak{L}(\imath)$ is unchanged when the search
+    starts at $\min(\imath, |\mathbf{c}|)$. -/
+theorem blockStartOf_min_size (P : Program) (i : Nat) :
+    P.blockStartOf (min i P.code.size) = P.blockStartOf i := by
+  induction i with
+  | zero => simp
+  | succ n ih =>
+    by_cases h : n + 1 ≤ P.code.size
+    · rw [Nat.min_eq_left h]
+    · rw [blockStartOf_succ, isBlockStart_of_ge P (n + 1) (by omega)]
+      simp only [Bool.false_eq_true, ite_false]
+      rw [← ih]
+      congr 1
+      omega
+
 /-- sjump (GP §A.4). -/
 theorem sjump_eq (P : Program) (i : Nat) (b : Int) :
     P.sjump i b = if P.isBlockStartInt b then (.cont, b.toNat) else (.panic, i) := rfl

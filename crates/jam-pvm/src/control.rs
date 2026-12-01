@@ -82,9 +82,13 @@ pub fn is_block_start_int(prog: Program, b: i128) -> bool {
 
 /// $\mathfrak{L}(\imath)$: the greatest block start `≤ i`, or 0 if there is none.
 ///
+/// The search starts at `min(i, |c|)`: a block start is an instruction start, so it lies below
+/// $|\mathbf{c}|$, and the walk is $O(|\mathbf{c}|)$ however large `i` is (it was $O(\imath)$; found by
+/// the difftest with `i` near `usize::MAX`).
+///
 /// Refines `PVM.Program.blockStartOf`.
 pub fn block_start_of(prog: Program, i: usize) -> usize {
-    let mut n = i;
+    let mut n = if i < prog.code.len() { i } else { prog.code.len() };
     while n > 0 {
         if is_block_start(prog, n) {
             return n;
