@@ -13,6 +13,7 @@ pub mod anchor;
 pub mod import;
 pub mod inv;
 pub mod state;
+pub mod serialize;
 
 use jam_codec::{Hash, WorkReport};
 

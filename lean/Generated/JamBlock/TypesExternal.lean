@@ -16,4 +16,5 @@ public import Generated.JamPvm.Types
 public import Generated.JamReports.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
+public import Generated.JamTrie.Types
 public import Generated.JamWork.Types

@@ -3,15 +3,15 @@
 module
 public import Aeneas
 public import Generated.JamAccount.Types
+public import Generated.JamCollections.Types
+public import Generated.JamHash.Types
 public import Generated.JamCodec.Types
 public import Generated.JamAccumulate.Types
 public import Generated.JamPvm.Types
 public import Generated.JamWork.Types
-public import Generated.JamHash.Types
 public import Generated.JamAssurances.Types
 public import Generated.JamEd25519.Types
 public import Generated.JamAuthorization.Types
-public import Generated.JamCollections.Types
 public import Generated.JamDisputes.Types
 public import Generated.JamHistory.Types
 public import Generated.JamPreimages.Types
@@ -54,7 +54,7 @@ structure anchor.Ancestry where
   own : anchor.AncEntry
 
 /-- [jam_block::HeaderCheck]
-    Source: 'crates/jam-block/src/lib.rs', lines 22:0-39:1
+    Source: 'crates/jam-block/src/lib.rs', lines 23:0-40:1
     Visibility: public -/
 @[discriminant isize]
 inductive HeaderCheck where
@@ -158,10 +158,22 @@ structure import.Pre where
   g_out : jam_reports.ReportsOutput
 
 /-- [jam_block::ImportTrace]
-    Source: 'crates/jam-block/src/lib.rs', lines 42:0-47:1
+    Source: 'crates/jam-block/src/lib.rs', lines 43:0-48:1
     Visibility: public -/
 structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport
   acc_root : Array Std.U8 32#usize
+
+/-- [jam_block::serialize::Key31]
+    Source: 'crates/jam-block/src/serialize.rs', lines 23:0-23:36
+    Visibility: public -/
+@[reducible]
+def serialize.Key31 := Array Std.U8 31#usize
+
+/-- Trait declaration: [jam_block::serialize::Component]
+    Source: 'crates/jam-block/src/serialize.rs', lines 93:0-95:1
+    Visibility: public -/
+structure serialize.Component (Self : Type _) where
+  put : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
 
 end jam_block

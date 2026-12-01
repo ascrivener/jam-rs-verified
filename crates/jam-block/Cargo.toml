@@ -22,3 +22,4 @@ jam-reports = { path = "../jam-reports" }
 jam-safrole = { path = "../jam-safrole" }
 jam-statistics = { path = "../jam-statistics" }
 jam-work = { path = "../jam-work" }
+jam-trie = { path = "../jam-trie" }

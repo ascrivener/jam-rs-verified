@@ -146,6 +146,7 @@ dependencies = [
  "jam-reports",
  "jam-safrole",
  "jam-statistics",
+ "jam-trie",
  "jam-work",
 ]
 
