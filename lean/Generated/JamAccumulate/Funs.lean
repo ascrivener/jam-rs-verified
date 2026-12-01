@@ -6361,8 +6361,119 @@ def seq.append_gas
   := do
   seq.append_gas_loop b a 0#usize
 
+/-- [jam_accumulate::seq::append_xfers]: loop 0:
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 160:4-163:5
+    Visibility: public -/
+@[rust_loop]
+def seq.append_xfers_loop
+  (b : Slice jam_work.DeferredTransfer)
+  (a : alloc.vec.Vec jam_work.DeferredTransfer) (k : Std.Usize) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  let i := Slice.len b
+  if k < i
+  then
+    let dt ← Slice.index_usize b k
+    let dt1 ← jam_work.DeferredTransfer.Insts.CoreCloneClone.clone dt
+    let a1 ← alloc.vec.Vec.push a dt1
+    let k1 ← k + 1#usize
+    seq.append_xfers_loop b a1 k1
+  else ok a
+partial_fixpoint
+
+/-- [jam_accumulate::seq::append_xfers]:
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 157:0-165:1
+    Visibility: public -/
+@[reducible]
+def seq.append_xfers
+  (a : alloc.vec.Vec jam_work.DeferredTransfer)
+  (b : Slice jam_work.DeferredTransfer) :
+  Result (alloc.vec.Vec jam_work.DeferredTransfer)
+  := do
+  seq.append_xfers_loop b a 0#usize
+
+/-- [jam_accumulate::seq::acc_seq]: loop 0:
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 198:4-226:5
+    Visibility: public -/
+@[rust_loop]
+def seq.acc_seq_loop
+  {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
+  (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (jam_hashBlake2b256Inst :
+  jam_hash.Blake2b256 H) (inv : I) (params : jam_work.Params)
+  (entropy : Array Std.U8 32#usize) (slot : Std.U32)
+  (r : Slice jam_codec.WorkReport)
+  (f : jam_collections.SortedMap Std.U32 Std.U64)
+  (empty : jam_collections.SortedMap Std.U32 Std.U64) (fuel : Std.U128)
+  (g : Std.I128) (tc : alloc.vec.Vec jam_work.DeferredTransfer)
+  (ofs : Std.Usize) (e : ctx.PartialState) (first : Bool) (j_acc : Std.Usize)
+  (b_acc : alloc.vec.Vec (Std.U32 × (Array Std.U8 32#usize)))
+  (u_acc : alloc.vec.Vec (Std.U32 × Std.U64))
+  (t_acc : alloc.vec.Vec jam_work.DeferredTransfer) :
+  Result ((core.result.Result (Std.Usize × ctx.PartialState × (alloc.vec.Vec
+    (Std.U32 × (Array Std.U8 32#usize))) × (alloc.vec.Vec (Std.U32 ×
+    Std.U64)) × (alloc.vec.Vec jam_work.DeferredTransfer))
+    accumulation.AccumulationError) × I)
+  := do
+  if fuel = 0#u128
+  then
+    ok (core.result.Result.Err accumulation.AccumulationError.FuelExhausted,
+      inv)
+  else
+    let fc ← if first
+               then ok f
+               else ok empty
+    let i := Slice.len r
+    let rc ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        jam_codec.WorkReport) r { start := ofs, «end» := i }
+    let s := alloc.vec.Vec.deref tc
+    let fixed ← seq.fixed_gas s fc
+    let i1 ← seq.reports_that_fit rc fixed g
+    let svcs ← seq.round_services rc i1 fc
+    let s1 := alloc.vec.Vec.deref svcs
+    let s2 := alloc.vec.Vec.deref tc
+    let (bang, q) ← outer.partition_xfers s1 e.accounts s2
+    let i2 := alloc.vec.Vec.len bang
+    let i3 ← i1 + i2
+    let i4 ← jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey fc
+    let n ← i3 + i4
+    if n = 0#usize
+    then ok (core.result.Result.Ok (j_acc, e, b_acc, u_acc, t_acc), inv)
+    else
+      let s3 := alloc.vec.Vec.deref bang
+      let s4 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeUsizeSlice jam_codec.WorkReport) rc
+          { start := 0#usize, «end» := i1 }
+      let (r1, inv1) ←
+        delta.acc_par invokeInvokeInst jam_pvmmemMemInst jam_hashBlake2b256Inst
+          inv params entropy slot e s3 s4 fc
+      match r1 with
+      | core.result.Result.Ok x =>
+        let (e_star, t_star, b_star, u_star) := x
+        let s5 := alloc.vec.Vec.deref t_star
+        let s6 := alloc.vec.Vec.deref u_star
+        let g1 ← seq.gas_after g s5 s6
+        let s7 := alloc.vec.Vec.deref q
+        let s8 := alloc.vec.Vec.deref t_star
+        let tc1 ← seq.concat_xfers s7 s8
+        let s9 := alloc.vec.Vec.deref b_star
+        let b_acc1 ← seq.append_yields b_acc s9
+        let s10 := alloc.vec.Vec.deref u_star
+        let u_acc1 ← seq.append_gas u_acc s10
+        let s11 := alloc.vec.Vec.deref bang
+        let t_acc1 ← seq.append_xfers t_acc s11
+        let j_acc1 ← j_acc + i1
+        let ofs1 ← ofs + i1
+        let fuel1 ← fuel - 1#u128
+        seq.acc_seq_loop invokeInvokeInst jam_pvmmemMemInst
+          jam_hashBlake2b256Inst inv1 params entropy slot r f empty fuel1 g1
+          tc1 ofs1 e_star false j_acc1 b_acc1 u_acc1 t_acc1
+      | core.result.Result.Err err => ok (core.result.Result.Err err, inv1)
+partial_fixpoint
+
 /-- [jam_accumulate::seq::acc_seq]:
-    Source: 'crates/jam-accumulate/src/seq.rs', lines 160:0-199:1
+    Source: 'crates/jam-accumulate/src/seq.rs', lines 175:0-227:1
     Visibility: public -/
 def seq.acc_seq
   {I : Type _} {M : Type _} {H : Type _} (invokeInvokeInst : invoke.Invoke I M)
@@ -6377,70 +6488,13 @@ def seq.acc_seq
     Std.U64)) × (alloc.vec.Vec jam_work.DeferredTransfer))
     accumulation.AccumulationError) × I)
   := do
-  if fuel = 0#u128
-  then
-    ok (core.result.Result.Err accumulation.AccumulationError.FuelExhausted,
-      inv)
-  else
-    let fixed ← seq.fixed_gas t f
-    let i ← seq.reports_that_fit r fixed g
-    let svcs ← seq.round_services r i f
-    let s := alloc.vec.Vec.deref svcs
-    let (bang, q) ← outer.partition_xfers s e.accounts t
-    let i1 := alloc.vec.Vec.len bang
-    let i2 ← i + i1
-    let i3 ← jam_collections.SortedMap.len jam_collections.U32.Insts.Jam_collectionsKey f
-    let n ← i2 + i3
-    if n = 0#usize
-    then
-      ok (core.result.Result.Ok (0#usize, e, alloc.vec.Vec.new (Std.U32 ×
-        (Array Std.U8 32#usize)), alloc.vec.Vec.new (Std.U32 × Std.U64),
-        alloc.vec.Vec.new jam_work.DeferredTransfer), inv)
-    else
-      let s1 := alloc.vec.Vec.deref bang
-      let s2 ←
-        core.slice.index.Slice.index
-          (core.slice.index.SliceIndexRangeUsizeSlice jam_codec.WorkReport) r
-          { start := 0#usize, «end» := i }
-      let (r1, inv1) ←
-        delta.acc_par invokeInvokeInst jam_pvmmemMemInst jam_hashBlake2b256Inst
-          inv params entropy slot e s1 s2 f
-      match r1 with
-      | core.result.Result.Ok x =>
-        let (e_star, t_star, b_star, u_star) := x
-        let s3 := alloc.vec.Vec.deref t_star
-        let s4 := alloc.vec.Vec.deref u_star
-        let g_star ← seq.gas_after g s3 s4
-        let s5 := alloc.vec.Vec.deref q
-        let s6 := alloc.vec.Vec.deref t_star
-        let t_next ← seq.concat_xfers s5 s6
-        let empty ←
-          jam_collections.SortedMap.empty Std.U64 jam_collections.U32.Insts.Jam_collectionsKey
-        let i4 ← fuel - 1#u128
-        let s7 := alloc.vec.Vec.deref t_next
-        let i5 := Slice.len r
-        let s8 ←
-          core.slice.index.Slice.index
-            (core.slice.index.SliceIndexRangeUsizeSlice jam_codec.WorkReport) r
-            { start := i, «end» := i5 }
-        let (r2, inv2) ←
-          seq.acc_seq invokeInvokeInst jam_pvmmemMemInst jam_hashBlake2b256Inst
-            inv1 params entropy slot i4 g_star s7 s8 e_star empty
-        match r2 with
-        | core.result.Result.Ok x1 =>
-          let (j, e2, b, u, t_dagger) := x1
-          let s9 := alloc.vec.Vec.deref b
-          let b_all ← seq.append_yields b_star s9
-          let s10 := alloc.vec.Vec.deref u
-          let u_all ← seq.append_gas u_star s10
-          let s11 := alloc.vec.Vec.deref bang
-          let s12 := alloc.vec.Vec.deref t_dagger
-          let t_all ← seq.concat_xfers s11 s12
-          let i6 ← i + j
-          ok (core.result.Result.Ok (i6, e2, b_all, u_all, t_all), inv2)
-        | core.result.Result.Err _ => ok (r2, inv2)
-      | core.result.Result.Err err => ok (core.result.Result.Err err, inv1)
-partial_fixpoint
+  let empty ←
+    jam_collections.SortedMap.empty Std.U64 jam_collections.U32.Insts.Jam_collectionsKey
+  let tc ← seq.append_xfers (alloc.vec.Vec.new jam_work.DeferredTransfer) t
+  seq.acc_seq_loop invokeInvokeInst jam_pvmmemMemInst jam_hashBlake2b256Inst
+    inv params entropy slot r f empty fuel g tc 0#usize e true 0#usize
+    (alloc.vec.Vec.new (Std.U32 × (Array Std.U8 32#usize))) (alloc.vec.Vec.new
+    (Std.U32 × Std.U64)) (alloc.vec.Vec.new jam_work.DeferredTransfer)
 
 /-- [jam_accumulate::stf::GAS_T]
     Source: 'crates/jam-accumulate/src/stf.rs', lines 18:0-18:24 -/
