@@ -29,6 +29,7 @@ import Bridge.JamBlockError
 import Bridge.JamBlockType
 import Refines.JamBlock.Serialize
 import Refines.JamBlock.StateRoot
+import Refines.JamBlock.Decoded
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
 
