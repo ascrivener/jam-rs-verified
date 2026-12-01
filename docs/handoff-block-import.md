@@ -1,34 +1,30 @@
-# Handoff: block-import child (session_01FAPLsb97hZz9MEiMibsjTF), 2026-11-30 21:50 UTC
+# Handoff: block-import child (session_01FAPLsb97hZz9MEiMibsjTF), updated 2026-12-01
 
 Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF top level (#159), block
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
 `Bridge.Block.stateOf`.
 
-## CURRENT STATUS (2026-12-01 00:20 UTC), read this first
+## CURRENT STATUS (2026-12-01, later), read this first
 
-**Merged:** #159, #172, #129, #175, #174, #173 (4b02e666; main CI green), #188 (into block-import-fn). Main now has #183, #184, #185, #186, #187.
+**Merged:** #159, #172, #129, #175, #174, #173, #179, #176 (squash 7d80c4fc; main CI green), #188.
 
-**Open PRs (mine):**
-- **#179 `claude/block-import-state` @ 919f5c15** (/home/user/wt-state). Main merged 2026-12-01; CI running. ParamsOK has 9 fields: digests, items_pos, tickets, serviceLim, coreBound, cores, reportDeps, ringFits, knownLim. Squash-merge on green.
-- **#176 `claude/state-root`** is stacked on #179. After #179 merges: retarget it to main, merge main, re-extract, build, merge on green.
+**Open: PR #199, `claude/block-import-fn` -> main, DRAFT, "DO NOT MERGE: awaiting Adam's decisions".**
+- Worktree /home/user/wt-s1. Head 6083b14b is the core child's commit on top of my 4a05e836.
+- CI on 6083b14b is all green, including both axiom jobs (lean and lean-isa). MAJOR-2 was reported to the parent.
+- PR body source: scratchpad prA.md.
+- Headline: the wrapper theorems in `lean/Refines/JamBlock/Wrapper.lean`, `import_block_spec_pvm` and `import_block_spec_interp`, about the Rust wrapper `import_block` (crates/jam-block/src/import.rs).
+  - The wrapper computes state_root and extrinsic_hash (Blake2b), and the ring domain via `domain_size(3*core_count)`.
+  - Remaining hypotheses: hser, hxparts (pending physical category), hgfit, hSrs, hP, hI, hBA, hAC, h64, Rm/hinv/hok, hsort, hs, hu, hfit.
+- `import_block_with_spec_inv`, `_pvm_inv` and `_interp_inv` also export `StateInvR` of the post-state.
+- StateCap is derived by `stateCap_of_inv`; the hcap hypothesis is gone.
+- `import_block_spec_witness` is a reject-path-only witness. An accepting wrapper witness is Adam's call.
+- The independent audit at 711bef2 found nothing critical. MAJOR-1, MAJOR-2, MINOR-3 to MINOR-5 and the NITs are all fixed.
+- Blocked on Adam: h64, the physical-capacity category (hxparts, hgfit, hfit) and BlockAccOK's definition. Do not merge until he decides.
 
-**`claude/block-import-fn` @ 2bb4c4a5** (/home/user/wt-s1; no PR yet). It has main (to #189), #179 (incl. knownLim), #188 and claude/block-witness merged in.
-- `Assembly.lean`: **`import_block_with_spec_run`**, sorry-free.
-- `Discharge.lean`: **`import_block_with_spec`**. Hypotheses beyond the stage ones: hI (StateInv), hBA (BlockAccOK), hAC (AcctCap), hP, h64, hxfit, hfit/hu, hcap, hsort, hall. Derived inside it:
-  - hgo, by `throughGuarantees_go`;
-  - |R| ≤ C, by `throughGuarantees_avail`;
-  - hSB, by hI.stats;
-  - hκ, by `safroleStage_active_lt` (L1 + `ParamsOK.validators`);
-  - KnownFits, by `knownFits_of_inv` (L8, S4, S4b, S1 + knownLim);
-  - final entries, by `accumulate_entries_lt_usize`.
-- `Witness.lean` (core child): witness corollaries, rejecting and accepting crypto. h64 is the only open hypothesis.
-- Axioms are clean.
-- Pending:
-  - **Hasher migration:** after #138 lands, change import.rs `H: Hasher` to `Blake2b256` and the Lean `hS` binders, then re-extract. Don't open the PR with the old trait.
-  - **Wrapper `import_block`:** root (#176), xh (#182, on main), dom (`jam_ring::root::domain_size`). Unify hxfit with #182's hfit.
-  - **Closed theorems:** `_pvm`, `_interp` (lean/Refines/JamBlock/Closed.lean); recompiler `import_block_spec` (lean-isa/RecompArm64/BlockImport.lean). #191 is on main.
-  - **Later:** core child's `stateInv_preserved_of` corollary.
-- Then: README rows from docs/block-import-claims-draft.md, the SRS row, the R4 vector check. Message the parent BEFORE the PR. Do not merge until Adam decides h64, the physical category and BlockAccOK.
+**Follow-ups:**
+- R4: check trace-vector blocks, as a separate PR.
+- An accepting wrapper witness, only if Adam asks.
+- The core child owns the ARM64 wrapper corollary and the chain headline (Chain, ChainWrapper, lean-isa BlockImport, StateInvChain). I made argument-only edits there.
 
 ## Branches and PRs
 
