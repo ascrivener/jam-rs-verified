@@ -2,13 +2,19 @@
 
 State of the project for sessions picking up work. Update it before compacting a session.
 
-## Goal (Adam, 2026-11-29)
+## Goal
 
-**A block-import binary that is itself proved equal to jam-lean's `importBlock`**, running PVM
-code through the proved ARM64 recompiler. Nothing is announced until this is done, including the
-PVM results already on main.
+**Announcement at the Aeneas level (Adam, 2026-12-01).** jam-rs-verified can be announced at the
+Aeneas level: block import's Rust proved equal to jam-lean through Aeneas, with the trusted base
+stated. This replaces the 2026-11-29 rule that nothing is announced until the binary is proved. The
+README's claims are not changed for the announcement until a fresh independent audit has run; the
+parent then sequences the README framing. The binary proof (step 2 below) continues afterwards as a
+later result.
 
-The plan, in order (Adam, 2026-11-29):
+**Longer-term goal (Adam, 2026-11-29): a block-import binary that is itself proved equal to
+jam-lean's `importBlock`**, running PVM code through the proved ARM64 recompiler.
+
+The plan, in order (Adam, 2026-11-29; now the longer-term plan):
 
 1. **Aeneas first.** Prove block import's Rust equal to jam-lean through Aeneas, recompiler
    included. This makes Charon, Aeneas and rustc part of the trusted base for now.
