@@ -20,6 +20,8 @@ import Refines.JamBlock.Assembly
 import Refines.JamBlock.Discharge
 import Refines.JamBlock.Closed
 import Refines.JamBlock.StateInvChain
+import Refines.JamBlock.Chain
+import Spec.BlockImportChain
 import Bridge.JamBlockState
 import Bridge.JamBlockError
 import Bridge.JamBlockType
