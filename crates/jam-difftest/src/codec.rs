@@ -537,14 +537,18 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let junk: Vec<u8> = (0..(rng.next() % 11) as usize).map(|_| rng.next() as u8).collect();
         decode_nat_case(w, &junk, 0)?;
     }
-    for _ in 0..n / 10 {
+    for i in 0..n / 10 {
         work_digest_case(w, rng)?;
         refine_context_case(w, rng)?;
         work_item_case(w, rng)?;
         work_report_case(w, rng)?;
         header_case(w, rng)?;
         decode_header_cases(w, rng)?;
-        decode_extrinsic_cases(w, rng)?;
+        // Each call writes two `decode_extrinsic` and two `decode_block` cases, and they are slow in the
+        // interpreted generated Lean (seconds each), so only every fourth round makes them.
+        if i % 4 == 0 {
+            decode_extrinsic_cases(w, rng)?;
+        }
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;
