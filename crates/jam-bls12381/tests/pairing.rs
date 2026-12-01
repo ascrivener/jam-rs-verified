@@ -63,3 +63,37 @@ fn g2_decode_rejections() {
     inf[100] = 1;
     assert!(pairing::g2_decode(&inf).is_none(), "identity with a coordinate");
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): x.c0 + p (a non-canonical octet string
+/// for the same field element) is rejected though the point it reduces to is on the twist. Of the
+/// SRS's G2 coordinates only x.c0 leaves room below 2^381 for + p.
+#[test]
+fn g2_decode_rejects_non_canonical_x0() {
+    let pbe = fq::to_be(&fq::neg(&fq::one())); // p - 1
+    for i in 0..2 {
+        let mut r = g2_raw(i).to_vec();
+        // x.c0 (octets 48..96) += p, big-endian with carry: add (p - 1), then 1
+        let mut carry = 1u16;
+        for k in (0..48).rev() {
+            let s = r[48 + k] as u16 + pbe[k] as u16 + carry;
+            r[48 + k] = s as u8;
+            carry = s >> 8;
+        }
+        assert_eq!(carry, 0);
+        assert!(r[48] & 0xe0 == 0, "x.c0 + p has a flag bit");
+        assert!(pairing::g2_decode(g2_raw(i)).is_some());
+        assert!(pairing::g2_decode(&r).is_none(), "point {i}");
+    }
+}
+
+/// The Miller loop with either point at infinity is 1.
+#[test]
+fn miller_with_an_infinite_point_is_one() {
+    let q = pairing::g2_decode(g2_raw(0)).unwrap();
+    let g2inf = pairing::G2 { x: q.x, y: q.y, inf: true };
+    let p = g1_point(0);
+    let g1inf = jam_bls12381::g1::Aff { x: p.x, y: p.y, inf: true };
+    assert!(jam_bls12381::fq12::eq(&pairing::miller(&p, &g2inf), &jam_bls12381::fq12::one()));
+    assert!(jam_bls12381::fq12::eq(&pairing::miller(&g1inf, &q), &jam_bls12381::fq12::one()));
+    assert!(!jam_bls12381::fq12::eq(&pairing::miller(&p, &q), &jam_bls12381::fq12::one()));
+}

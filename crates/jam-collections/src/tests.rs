@@ -271,3 +271,9 @@ fn clone_is_equal_and_independent() {
     t.insert(2);
     assert_eq!(s.as_slice(), &[1, 3, 5]);
 }
+
+#[test]
+fn set_is_empty() {
+    assert!(SortedSet::<u32>::empty().is_empty());
+    assert!(!SortedSet::from_sorted(vec![1u32]).unwrap().is_empty());
+}
