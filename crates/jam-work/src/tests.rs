@@ -1,5 +1,7 @@
 use super::*;
 
+/// Full-like parameters for the encoding tests. Not jam-lean's `Params.full`: 𝖶_A and 𝖶_I differ
+/// (64,000 and 13,794,305 here; docs/findings.md R2).
 fn params() -> Params {
     Params {
         item_deposit: 10, byte_deposit: 1, base_deposit: 100, core_count: 341, expunge_period: 19200,
