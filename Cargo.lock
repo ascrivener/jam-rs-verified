@@ -328,6 +328,11 @@ version = "0.0.0"
 dependencies = [
  "jam-authorization",
  "jam-codec",
+ "jam-collections",
+ "jam-crypto-field",
+ "jam-disputes",
+ "jam-ed25519",
+ "jam-hash",
 ]
 
 [[package]]
