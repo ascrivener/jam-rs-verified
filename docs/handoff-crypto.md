@@ -17,7 +17,8 @@ Updated: 2026-11-30 22:45 UTC.
   vrf_refines_proved, ring_refines_proved, safrole_proved, seal_valid_proved. AxiomCheck clean
   (6673). Open its PR (Claims) after #129 and #145 merge, merging main first; send its statement to the parent first.
 
-- 2026-12-01: #145 head c9ebf19d (fast-forward incl. main 8fb8f53d), local clean (7541); CI running, subscribed. Merge on green (parent: domain issue doesn't block #145).
+- 2026-12-01 00:21: #145 MERGED (squash 10d5ea8a). PR #191 OPEN (claude/safrole-instances 7187f83d = instances + domain change on main 10d5ea8a; local 7592 clean). Merge on green after notifications; watch main CI.
+- (earlier) #145 head c9ebf19d (fast-forward incl. main 8fb8f53d), local clean (7541); CI running, subscribed. Merge on green (parent: domain issue doesn't block #145).
 - Domain change (parent-approved, build after #145): local branch si-prep in /home/user/pr2, a61bea2c on top of 657e0b83 (cherry-pick of c594f575 on c9ebf19d). Ring gains `dom`; theorems at JAM.cryptoFor s dom with DomOK (257 ≤ dom ≤ 2^16); Spec.Instances.domainSize_bounds (+tiny/fuzz/full); _crypto corollaries at 2048. Full build+AxiomCheck clean (7581). After #145 merges: rebase on main, extract, force-with-lease claude/safrole-instances, open PR (Claims: closed theorems fix dom = ringDomainOf; block-import adds ringFits to ParamsOK).
 - Lane status 21:56: #129 MERGED; #123, #173 still open, so #145 still waits. Next check: send_later
   trig_01FUBkoge7aYpot6vt5p45cP (22:58 UTC).
