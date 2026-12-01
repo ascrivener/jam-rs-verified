@@ -447,4 +447,11 @@ join the difftest's trusted base; the proofs are unaffected (they are checked by
 and on demand (Actions → Mutation testing). Each crate's surviving mutants are in the run summary and
 the `mutants-<crate>` artifact; a survivor is a finding (a missing test, or dead code).
 
+**Conformance-fuzzer target.** `crates/jam-rs-target` runs the proved block import as a target of
+the JAM conformance fuzzer (jam-fuzzing, fuzzer protocol v1), published as the Docker image
+`ghcr.io/ascrivener/jam-rs-verified`. Block import is the proved `jam_block::import::import_block`
+(the headline theorem's entry point, with the proved crypto and interpreter) on blocks decoded by
+the proved `jam_codec::decode_block`; the wire messages, the key-value state loading, the session's
+held states, ancestry and forks are unproved glue. See [docs/fuzz-target.md](docs/fuzz-target.md).
+
 Licensed under the [Apache License 2.0](LICENSE).
