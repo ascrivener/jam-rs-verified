@@ -30,8 +30,8 @@ retarget #157 to `main` after #156 merges.
 
 - `SeqFits` / `hsup` / Ψ_A's `hfit`: `AccFits` at accPrep's arguments, to be discharged by the
   conservation theorem (accumulation child; blocked on Adam's F8 decision).
-- `EntriesFit`: discharged by `entriesFit_allRounds` (#157), leaving `AllRounds FootprintInv` as a
-  trusted crypto row (no storage/request key collision; findings R2; (A′), final (Adam, 2026-11-30);
+- `EntriesFit`: discharged by `entriesFit_allRounds` (#157), leaving `AllRounds FootprintInv` as an
+  undischarged hypothesis (motivated informally by no storage/request key collision; findings R2; (A′), final (Adam, 2026-11-30);
   GP-level gap recorded as jam-lean upstream note v0.8.1-A79).
 - `DepositOK` of genesis or the loaded state: joins the block-import child's `StateInv`.
 - `GasFit` and the post-round gas sum: block limits, undischarged.

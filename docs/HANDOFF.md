@@ -2,13 +2,19 @@
 
 State of the project for sessions picking up work. Update it before compacting a session.
 
-## Goal (Adam, 2026-11-29)
+## Goal
 
-**A block-import binary that is itself proved equal to jam-lean's `importBlock`**, running PVM
-code through the proved ARM64 recompiler. Nothing is announced until this is done, including the
-PVM results already on main.
+**Announcement at the Aeneas level (Adam, 2026-12-01).** jam-rs-verified can be announced at the
+Aeneas level: block import's Rust proved equal to jam-lean through Aeneas, with the trusted base
+stated. This replaces the 2026-11-29 rule that nothing is announced until the binary is proved. The
+README's claims are not changed for the announcement until a fresh independent audit has run; the
+parent then sequences the README framing. The binary proof (step 2 below) continues afterwards as a
+later result.
 
-The plan, in order (Adam, 2026-11-29):
+**Longer-term goal (Adam, 2026-11-29): a block-import binary that is itself proved equal to
+jam-lean's `importBlock`**, running PVM code through the proved ARM64 recompiler.
+
+The plan, in order (Adam, 2026-11-29; now the longer-term plan):
 
 1. **Aeneas first.** Prove block import's Rust equal to jam-lean through Aeneas, recompiler
    included. This makes Charon, Aeneas and rustc part of the trusted base for now.
@@ -132,8 +138,9 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
 - Entry point: a decoded block.
 - F8 / checkId: option (b), named hypotheses IdRoom/RunRoom/BlockRoom, final. GP's check() is
   undefined on a full id range; upstream note v0.8.1-A77.
-- Key collisions: option (A), keep jam-lean's merged `entries`. The named crypto assumption (A′)
-  `AllRounds FootprintInv` is final; upstream note A79.
+- Key collisions: option (A), keep jam-lean's merged `entries`. The hypothesis (A′)
+  `AllRounds FootprintInv` (`AcctCap`) is final; upstream note A79. It is **undischarged**: no
+  collision-resistance statement exists in Lean, so the no-collision argument is informal motivation only.
 - AccGasBound: accPrep's g < 2^32 per block (G_A·C + Σχ_Z and G_T), checked by check_state_inv.
   Per-block, not in StateInv (bless can set any χ_Z). It also covers π′_S's accumulation fields via
   `stats_TG_le` (G(s) ≤ g + g·⌊g/575⌋; per-service gas is not ≤ g, since gas circulates through transfers).
@@ -200,7 +207,7 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
   - Discharged from block limits (branch `claude/acc-cap`, after #159): RoundOK (1) and (4), GasFit,
     the post-round sums, counts and outputs.
   - Still covered by an approved row or lemma:
-    - RoundOK (3): the AcctCap row;
+    - RoundOK (3): the AcctCap row (undischarged);
     - RoundOK (5): `psiA_provisions_le`;
     - RoundOK (6): **PreimageCap**, stated on the run under Adam's option B.
   - Open: RoundOK (2) `OneOKJ`, to be discharged via LoadOK/W_R at block import.
@@ -241,7 +248,7 @@ merged: PR #199 (`claude/block-import-fn`) is a draft, "DO NOT MERGE: awaiting A
 - **Remaining hypotheses** (each has a README preconditions row):
   - `StateInv P (stateOf s)` and `StateInvR s`;
   - `BlockAccOK` (AccGasBound ∧ BlockRoom ∧ PreimageCap);
-  - `AcctCap`;
+  - `AcctCap` (undischarged: nothing in Lean discharges it);
   - `ParamsOK P`;
   - `h64` (2^32 < usize max);
   - the physical-capacity sizes `hfit`, `hxparts`, `hgfit` and `hser`;
@@ -284,6 +291,48 @@ adversarial audit before any claim, then step 2 (binary).
 **Where things are:** the block-import handoff is `docs/handoff-block-import.md` on branch
 `claude/handoff-block-import`. The chain invariant is in `docs/chain-invariant-handoff.md`. The
 README "what's proved" and preconditions rows for block import are on #199.
+
+## Update 2026-12-01, later (block-import child)
+
+- #199, #207 and #204 have merged. **#199's squash commit on main (`f3340ea1`) has the subject
+  "… (DO NOT MERGE: awaiting Adam)"**: the title still carried the hold text when it was merged,
+  after Adam's decisions. The commit is the approved assembly; the subject is wrong and is left as
+  is (history is not rewritten).
+- The block-import claims audit (`docs/audits/2026-12-01-block-import-claims.md`, #209) is fixed by
+  the PR adding `lean/Refines/JamBlock/TraceSorted.lean` (M5) and the README/claims-draft wording
+  (M1–M4, M6–M9, NITs).
+- Repositories (Adam, 2026-12-01): a conformance-fuzzer target for the Rust node, when it starts, lives
+  in this repository (e.g. `crates/jam-rs-target`), not in a separate repo; jam-lean-target is being
+  merged into jam-lean. The empty jam-rs-verified-target repo is left for Adam to archive.
+
+## Open items (wind-down, 2026-12-01)
+
+Adam wound the sessions down on 2026-12-01. These are for the next session to pick up.
+
+- **Announcement** (Adam, 2026-12-01): at the Aeneas level (see Goal). The README framing for it
+  comes after a fresh independent audit; until then the README's claims are not reframed.
+- **Mutation triage.** `mutants.yml` was dispatched on main on 2026-12-01. The 2026-11-30 run had
+  failing jobs for jam-recomp-arm64, jam-authorization, jam-reports and jam-statistics. For each
+  surviving mutant: strengthen a test, the statement or the bridge, or explain why it is equivalent,
+  and record the result in a doc. Not started.
+- **Trust and hypotheses analysis** (#210, `docs/audits/2026-12-01-trust-and-hypotheses.md`), with
+  these decisions:
+  - **Bug, fix first:** `NativeRuntime::call` uses `as_ptr()` where it should use `as_mut_ptr()`
+    (`crates/jam-recomp-native/src/lib.rs`, lines 222–226).
+  - (1) Replace `AcctCap`/`FootprintInv` with the capacity bound it is used for (a weakening).
+  - (2) Fix the description of `BlockAccOK`'s `BlockRoom` clause. Done in #211: it is service-id room
+    (`IdRoom`), not a balance bound; `hAC` is described as undischarged, not trusted (crypto).
+  - (3) Starting-state checker: **pending Adam**. Either announce "for states satisfying the
+    invariant" now, or build a proved checker first.
+  - (4) Give `NativeRuntime'` the premise `compile blob = ok m`.
+  - (5) Loosen `AccGasBound` from 2^32 to what is needed (about 2^36).
+  - (6) Add a Rust compile-time 64-bit guard.
+  - (7) Export `ReportSorted` (done for the trace by `Refines.JamBlock.TraceSorted`) and the final
+    `StateInvR`.
+  - (8) Announcement wording per §6 of the analysis.
+- **Deferred:** C2 (the decoder round-trip theorem). C1 (one negative test per rejection path of
+  `decode_block`) is its own PR; `seq_len_at`'s length check cannot be isolated through
+  `decode_block` (an early exit) and is tested at the function level.
 
 ## Open items noted
 

@@ -30,6 +30,7 @@ import Bridge.JamBlockType
 import Refines.JamBlock.Serialize
 import Refines.JamBlock.StateRoot
 import Refines.JamBlock.Decoded
+import Refines.JamBlock.TraceSorted
 
 /-! # jam-block: block import (`JAM.importBlockWith`)
 

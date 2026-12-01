@@ -183,7 +183,7 @@ def BlockOK (bx : jam_codec.Block × Std.Array U8 32#usize) : Prop :=
     (blockOf bx.1).extrinsic.encode.length ≤ Usize.max
 
 /-- The per-block hypotheses at jam-lean's intermediate state `σ` with retained headers `ch`, in order:
-    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)) and `hroot` (the
+    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the undischarged row (A′)) and `hroot` (the
     caller's `rootOf` is the state root `σ.root` at every Rust state bridging to `σ`). -/
 def StepOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array U8 32#usize)
     (ch : JAM.Chain) (σ : JAM.State) (b : jam_codec.Block) : Prop :=

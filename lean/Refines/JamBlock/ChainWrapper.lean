@@ -37,7 +37,7 @@ def WBlockOK (b : jam_codec.Block) : Prop :=
     ((blockOf b).extrinsic.hashParts.map List.length).sum + (blockOf b).extrinsic.encode.length ≤ Usize.max
 
 /-- The per-block hypotheses at jam-lean's intermediate state `σ` with retained headers `ch`, in order:
-    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)) and `hser`
+    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the undischarged row (A′)) and `hser`
     (`StateRoot.SerialFits` of every Rust state with `StateInvR` bridging to σ, which is unique by
     `stateOf_injective`; physical capacity). -/
 def WStepOK (P : JAM.Params) (c : JAM.Crypto) (ch : JAM.Chain) (σ : JAM.State) (b : jam_codec.Block) : Prop :=

@@ -57,7 +57,7 @@ The block-import child owns the Rust `State` type, `Bridge.Block.stateOf`, the s
 | S6d `PreimageReq` | preimages have requests | — | **dropped** (Adam, 2026-11-30, option B): preimages' `Cap post 256` is an undischarged physical-capacity precondition; (A′) is unchanged |
 | R1–R5 | sortedness, RhoInv | stage specs; new `disputes_rhoInv` (audit M1) | not started; disputes is on #117 |
 
-Not in StateInv: AccGasBound and BlockRoom (both per block), the (A′) trusted row, and per-run fits
+Not in StateInv: AccGasBound and BlockRoom (both per block), the undischarged (A′) row `AcctCap`, and per-run fits
 (the block-import child's).
 
 ## Limitations to state in the preconditions table

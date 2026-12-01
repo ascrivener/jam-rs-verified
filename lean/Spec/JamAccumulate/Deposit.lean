@@ -990,7 +990,7 @@ theorem allRounds_of_seqFits : ∀ (fuel : Nat) (g : Int) (t : List DeferredTran
       · trivial
 
 /-- **The storage-entry cap at every round's state**: from `DepositOK` of the first state (kept, by
-    `allRounds_dep`), `FootprintInv` at every round's state (the trusted row: it can fail only by a
+    `allRounds_dep`), `FootprintInv` at every round's state (the undischarged `AcctCap` row: it can fail only by a
     `forget` after a storage/request key collision) and `SeqFits` (`BalanceBound` at every round). -/
 theorem allRounds_acctCap (fuel : Nat) (g : Int) (t : List DeferredTransfer) (r : List WorkReport)
     (e : PartialState) (f : Std.ExtTreeMap Nat Nat) (hd : DepositOK e.accounts)

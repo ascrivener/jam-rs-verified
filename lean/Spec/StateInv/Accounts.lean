@@ -6,7 +6,7 @@ import JAM.Preimages
 Preimage integration (GP v0.8.1 §12.4, `JAM.preimages`) keeps `DepositOK` and `FootprintInv`:
 it only replaces an existing request's slots (same key, same size, same deposit counts) and adds a
 preimage, which no deposit counts. Accumulation keeps them by `Spec.Acc.accumulate_dep` and, for
-`FootprintInv`, the (A′) trusted row (findings R2). jam-lean side only. -/
+`FootprintInv`, the undischarged (A′) row (findings R2). jam-lean side only. -/
 
 namespace Spec.StateInv
 
