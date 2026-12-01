@@ -160,7 +160,8 @@ theorem readyDeps_preserved (h : importBlockWith params c chain σ B = .ok (σ',
   rw [e_ready]
   exact accumulate_readyDeps params _ _ _ acc hacc hd (avail_reportOK hpre hρ).2
 
-/-- **Block import keeps S4b** (`StateInv.accumulated`), given `E > 0`, S1 and S4 of σ. -/
+/-- **Block import keeps S4b** (`StateInv.accumulated`), given `E > 0`, S1 and S4 of σ. `hE` is needed:
+    with `E = 0` and ξ = [], ξ′ = ξ.drop 1 ++ [P(R*)] has one entry, not `E`. -/
 theorem accumulated_preserved (hE : 0 < params.epochLen) (h : importBlockWith params c chain σ B = .ok (σ', t))
     (hρ : RhoBound params σ.avail) (hr : Spec.AccTop.ReadyBound params (accView σ))
     (hξ : AccumulatedBound params σ.accumulated) : AccumulatedBound params σ'.accumulated := by
@@ -172,7 +173,7 @@ theorem accumulated_preserved (hE : 0 < params.epochLen) (h : importBlockWith pa
 
 /-- **Block import keeps S6c** (`StateInv.footprint`), given `FootprintInv` at every round's starting
     state of the block's accumulation (`hAC`: the body of `Refines.JamBlock.Discharge.AcctCap`, the
-    trusted row (A′)). -/
+    trusted row (A′)). `hAC` is about this block's accumulation, so chaining needs it at every block. -/
 theorem footprint_preserved (h : importBlockWith params c chain σ B = .ok (σ', t))
     (hAC : ∀ p, throughGuarantees params c chain σ B = .ok p →
       Spec.Acc.AllRounds params (accPreOf σ p).entropy B.header.slot (fun e => Spec.Acc.FootprintInv e.accounts)
