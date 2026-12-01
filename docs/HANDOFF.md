@@ -216,6 +216,64 @@ probe), #163 (STF audit), #121, plus the audits (#155 accumulation, #158 crypto)
 - **Wind-down:** the accumulation child is done, to be archived once it confirms. Start a fresh audit
   child when the assembly PR opens.
 
+## Update 2026-12-01 (block-import child)
+
+**Step 1 (Aeneas) is in review.** The block-import theorem is written, proved and green, but not
+merged: PR #199 (`claude/block-import-fn`) is a draft, "DO NOT MERGE: awaiting Adam".
+
+- **Headline** (`lean/Refines/JamBlock/Wrapper.lean`): `import_block_spec_pvm` and
+  `import_block_spec_interp`. They concern the Rust entry point `import_block`
+  (`crates/jam-block/src/import.rs`). It takes a decoded block, computes the state root and H_X
+  (Blake2b) and the ring domain itself, and runs block import with the proved crypto (Blake2b,
+  Keccak, Ed25519 with SHA-512, the Bandersnatch VRF and Ring VRF). Its result lifts to
+  `JAM.importBlockWith P (JAM.cryptoFor srs (ringDomainOf P)) chain (stateOf s) (blockOf b)`, and
+  an accepted post-state satisfies `StateInvR`.
+- **Parametric layer** (`Discharge.lean`, `Closed.lean`): `import_block_with_spec` (crypto as a
+  parameter) and the closed `import_block_spec_pvm/_interp`. Both have `_inv` variants that also
+  export StateInvR.
+- **Chain headline and ARM64 corollary** (core child, in #199): `Chain`, `ChainWrapper`, and
+  `lean-isa/RecompArm64/BlockImport.lean`. StateCap is derived per block (`stateCap_of_inv`);
+  `DisputesCapJ` and `hcap` are gone.
+- **Witnesses:** `import_block_spec_witness` and the Witness.lean corollaries are reject-path only.
+  They show the hypotheses are jointly satisfiable, not that a block is ever accepted.
+- **Audit:** an independent audit of #199 at 711bef2 found nothing critical. Every finding is fixed
+  at 6083b14b. CI there is all green, including both axiom jobs (lean and lean-isa).
+- **Remaining hypotheses** (each has a README preconditions row):
+  - `StateInv P (stateOf s)` and `StateInvR s`;
+  - `BlockAccOK` (AccGasBound ∧ BlockRoom ∧ PreimageCap);
+  - `AcctCap`;
+  - `ParamsOK P`;
+  - `h64` (2^32 < usize max);
+  - the physical-capacity sizes `hfit`, `hxparts`, `hgfit` and `hser`;
+  - the sorted-input facts `hsort` and `hs`;
+  - `hSrs` (the SRS represents jam-lean's);
+  - the recompiler/interpreter instance hypotheses (`Rm`, `hinv`, `hok`).
+
+**Adam's open decisions (#199 is not merged until these are made):**
+1. **h64**: keep `2^32 < Usize.max` as a hypothesis (true on every 64-bit target), or rework the
+   proofs to avoid it.
+2. **The physical-capacity category**: whether size bounds like `hxparts` (an extrinsic's encoded
+   parts fit in usize; cf. `decode_extrinsic_hfit`), `hgfit` and `hfit` may stand as named
+   undischarged physical preconditions, as the preimage count did under option B.
+3. **BlockAccOK's definition**: AccGasBound ∧ BlockRoom ∧ PreimageCap, as approved in the assembly
+   statement, accepted as the per-block accumulation hypothesis.
+4. Optionally, an **accepting wrapper witness** (a block that imports successfully under the
+   hypotheses). The audit asked only that witnesses be described as reject-path, so none is planned
+   unless Adam asks.
+
+**Next (block-import child):** R4, a tests-only PR that runs the v0.8.1 trace-vector blocks (and the
+real genesis for StateInv) through `import_block`, checking that the hypotheses hold on them and the
+result matches. It makes no new claims. After #199 merges, the plan's next items are the final
+adversarial audit before any claim, then step 2 (binary).
+
+**Merged since the 15:35 update** (main, newest first): #200, #198, #195, #176, #179, #197, #138,
+#196, #194, #189, #182, #193, #192, #191, #190, #145, #185, #123, #186, #187, #183, #184, #173,
+#177, #174, #178, #175, #170.
+
+**Where things are:** the block-import handoff is `docs/handoff-block-import.md` on branch
+`claude/handoff-block-import`. The chain invariant is in `docs/chain-invariant-handoff.md`. The
+README "what's proved" and preconditions rows for block import are on #199.
+
 ## Open items noted
 
 - `Layout.CodeHas` hard-codes 4-byte alignment (#84). Both ARM64 and RISC-V have 4-byte
