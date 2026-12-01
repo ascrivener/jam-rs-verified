@@ -25,6 +25,39 @@ theorem uint64_ofNat_toNat (g : U64) : (UInt64.ofNat g.val).toNat = g.val := by
 theorem uint64_eq_ofNat {u : UInt64} {g : U64} (h : g.val = u.toNat) : UInt64.ofNat g.val = u := by
   apply UInt64.toNat_inj.mp; rw [uint64_ofNat_toNat]; exact h
 
+/-- `psi_h_run` (a loop in the Rust) unfolded once, in its recursive form: one `run`, then on a
+    host call that continues, `psi_h_run` again from the next instruction. -/
+theorem psi_h_run_unfold {H : Type} (inst : psi_h.Host H memory.Memory) (prog : program.Program)
+    (i : Usize) (gas : U64) (charged : Bool) (regs : Std.Array U64 13#usize) (mem : memory.Memory)
+    (host : H) :
+    psi_h.psi_h_run inst prog i gas charged regs mem host = (do
+      let ((s, pc, g, ch), regs1, mem1) ← exec.run prog i gas charged regs mem
+      match s with
+      | exec.Status.Host h =>
+        let ((hs, g2), host1, regs2, mem2) ← inst.call host h g regs1 mem1
+        match hs with
+        | psi_h.HostStatus.Cont =>
+          let i1 ← control.next prog pc
+          psi_h.psi_h_run inst prog i1 g2 ch regs2 mem2 host1
+        | psi_h.HostStatus.Panic => ok ((exec.Status.Panic, pc, g2, ch), regs2, mem2, host1)
+        | psi_h.HostStatus.Oog => ok ((exec.Status.Oog, pc, g2, ch), regs2, mem2, host1)
+      | _ => ok ((s, pc, g, ch), regs1, mem1, host)) := by
+  simp only [psi_h.psi_h_run]
+  rw [psi_h.psi_h_run_loop]
+  obtain ⟨c, m, j⟩ := prog
+  simp only [bind_tc_eq, Std.bind_assoc]
+  refine congrArg (Std.bind _) (funext fun r => ?_)
+  obtain ⟨⟨s, pc, g, ch⟩, regs1, mem1⟩ := r
+  cases s with
+  | Host h =>
+    show Std.bind (Std.bind (inst.call host h g regs1 mem1) _) _ =
+      Std.bind (inst.call host h g regs1 mem1) _
+    rw [Std.bind_assoc]
+    refine congrArg (Std.bind _) (funext fun r2 => ?_)
+    obtain ⟨⟨hs, g2⟩, host1, regs2, mem2⟩ := r2
+    cases hs <;> simp
+  | _ => simp
+
 theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
     (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f) (p : Slice U8)
     (prog : program.Program)
@@ -47,7 +80,7 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
   | zero => intros; omega
   | succ n ih =>
     intro i gas ch regs mem x hx hinv hm
-    rw [psi_h.psi_h_run]
+    rw [psi_h_run_unfold]
     simp only [psiHStarOf]
     rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
     have hgle := Spec.Pvm.PsiH.psi_gas_le (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs)
