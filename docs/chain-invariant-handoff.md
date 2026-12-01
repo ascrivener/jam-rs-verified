@@ -2,7 +2,8 @@
 
 **Wording rule (parent, 2026-11-30):** until S4 `ready` and S5 `stats` are fields of `StateInv`, no
 doc or PR calls it "the chain invariant" without saying which are pending. S4 `ready` is a field on
-`claude/chain-inv-3`; S5 `stats` is still pending (block-import-stages).
+main (#178); S5 `stats` is a field on `claude/chain-inv-5` (stacked on #173). Once that merges the
+rule no longer applies.
 
 Owner: the chain-invariant child (formerly the outer-accumulation child). Branch `claude/chain-inv`.
 The parent approved the statement on 2026-11-30.

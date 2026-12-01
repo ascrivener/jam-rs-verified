@@ -1,6 +1,6 @@
 import Spec.JamAccumulate.Deposit
 
-/-! # The chain invariant's (S5 `stats` pending) bound on $\chi_Z$ (R-c, `StateInv.alwaysAccSize`)
+/-! # The chain invariant's bound on $\chi_Z$ (R-c, `StateInv.alwaysAccSize`)
 
 The Rust `accumulate_spec` needs the always-accumulate map $\chi_Z$ to fit a `usize` (its `SeqOK`),
 and gas gives no bound because its entries can carry zero gas. This file proves jam-lean's
