@@ -18,6 +18,7 @@ import Refines.JamBlock.StagesPost
 import Refines.JamBlock.StageInv
 import Refines.JamBlock.Assembly
 import Refines.JamBlock.Discharge
+import Refines.JamBlock.Closed
 import Bridge.JamBlockState
 import Bridge.JamBlockError
 import Bridge.JamBlockType
