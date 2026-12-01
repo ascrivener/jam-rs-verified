@@ -125,8 +125,55 @@ def host_loop.call_once
   let i7 ← Array.index_usize ctx2.w 4#usize
   ok ((s1, i5, i6, i7 != 0#u64), c1, ctx2, mem1, regs1)
 
+/-- [jam_recomp_rt::host_loop::run]: loop 0:
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 108:4-129:1 -/
+@[rust_loop]
+def host_loop.run_loop
+  {C : Type _} {H : Type _} (CallInst : host_loop.Call C)
+  (jam_pvmpsi_hHostHNativeMemInst : jam_pvm.psi_h.Host H native_mem.NativeMem)
+  (prog : Option jam_pvm.program.Program) (pl : place.Placed) (c : C)
+  (ctx : host_loop.Ctx) (mem : native_mem.NativeMem)
+  (regs : Array Std.U64 13#usize) (host : H) (i : Std.U64) (gas : Std.U64)
+  (ch : Bool) :
+  Result (jam_pvm.exec.Status × Std.U64 × Std.U64 × Bool × C ×
+    host_loop.Ctx × native_mem.NativeMem × (Array Std.U64 13#usize) × H)
+  := do
+  let ((s, pc, g, ch2), c1, ctx1, mem1, regs1) ←
+    host_loop.call_once CallInst pl c ctx mem i gas ch regs
+  match s with
+  | jam_pvm.exec.Status.Cont =>
+    ok (jam_pvm.exec.Status.Cont, pc, g, ch2, c1, ctx1, mem1, regs1, host)
+  | jam_pvm.exec.Status.Halt =>
+    ok (jam_pvm.exec.Status.Halt, pc, g, ch2, c1, ctx1, mem1, regs1, host)
+  | jam_pvm.exec.Status.Panic =>
+    ok (jam_pvm.exec.Status.Panic, pc, g, ch2, c1, ctx1, mem1, regs1, host)
+  | jam_pvm.exec.Status.Oog =>
+    ok (jam_pvm.exec.Status.Oog, pc, g, ch2, c1, ctx1, mem1, regs1, host)
+  | jam_pvm.exec.Status.Fault _ =>
+    ok (s, pc, g, ch2, c1, ctx1, mem1, regs1, host)
+  | jam_pvm.exec.Status.Host h =>
+    match prog with
+    | none =>
+      ok (jam_pvm.exec.Status.Panic, pc, g, ch2, c1, ctx1, mem1, regs1, host)
+    | some p =>
+      let ((hs, g2), host1, regs2, mem2) ←
+        jam_pvmpsi_hHostHNativeMemInst.call host h g regs1 mem1
+      match hs with
+      | jam_pvm.psi_h.HostStatus.Cont =>
+        let i1 ← lift (UScalar.cast .Usize pc)
+        let i2 ← jam_pvm.control.next p i1
+        let i3 ← lift (UScalar.cast .U64 i2)
+        host_loop.run_loop CallInst jam_pvmpsi_hHostHNativeMemInst prog pl c1
+          ctx1 mem2 regs2 host1 i3 g2 ch2
+      | jam_pvm.psi_h.HostStatus.Panic =>
+        ok (jam_pvm.exec.Status.Panic, pc, g2, ch2, c1, ctx1, mem2, regs2,
+          host1)
+      | jam_pvm.psi_h.HostStatus.Oog =>
+        ok (jam_pvm.exec.Status.Oog, pc, g2, ch2, c1, ctx1, mem2, regs2, host1)
+partial_fixpoint
+
 /-- [jam_recomp_rt::host_loop::run]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 92:0-121:1 -/
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 93:0-129:1 -/
 def host_loop.run
   {C : Type _} {H : Type _} (CallInst : host_loop.Call C)
   (jam_pvmpsi_hHostHNativeMemInst : jam_pvm.psi_h.Host H native_mem.NativeMem)
@@ -136,43 +183,13 @@ def host_loop.run
   Result ((jam_pvm.exec.Status × Std.U64 × Std.U64 × Bool) × C ×
     host_loop.Ctx × native_mem.NativeMem × (Array Std.U64 13#usize) × H)
   := do
-  let ((s, pc, g, ch2), c1, ctx1, mem1, regs1) ←
-    host_loop.call_once CallInst pl c ctx mem i gas ch regs
-  match s with
-  | jam_pvm.exec.Status.Cont =>
-    ok ((jam_pvm.exec.Status.Cont, pc, g, ch2), c1, ctx1, mem1, regs1, host)
-  | jam_pvm.exec.Status.Halt =>
-    ok ((jam_pvm.exec.Status.Halt, pc, g, ch2), c1, ctx1, mem1, regs1, host)
-  | jam_pvm.exec.Status.Panic =>
-    ok ((jam_pvm.exec.Status.Panic, pc, g, ch2), c1, ctx1, mem1, regs1, host)
-  | jam_pvm.exec.Status.Oog =>
-    ok ((jam_pvm.exec.Status.Oog, pc, g, ch2), c1, ctx1, mem1, regs1, host)
-  | jam_pvm.exec.Status.Fault _ =>
-    ok ((s, pc, g, ch2), c1, ctx1, mem1, regs1, host)
-  | jam_pvm.exec.Status.Host h =>
-    match prog with
-    | none =>
-      ok ((jam_pvm.exec.Status.Panic, pc, g, ch2), c1, ctx1, mem1, regs1, host)
-    | some p =>
-      let ((hs, g2), host1, regs2, mem2) ←
-        jam_pvmpsi_hHostHNativeMemInst.call host h g regs1 mem1
-      match hs with
-      | jam_pvm.psi_h.HostStatus.Cont =>
-        let i1 ← lift (UScalar.cast .Usize pc)
-        let i2 ← jam_pvm.control.next p i1
-        let i3 ← lift (UScalar.cast .U64 i2)
-        host_loop.run CallInst jam_pvmpsi_hHostHNativeMemInst prog pl c1 ctx1
-          mem2 i3 g2 ch2 regs2 host1
-      | jam_pvm.psi_h.HostStatus.Panic =>
-        ok ((jam_pvm.exec.Status.Panic, pc, g2, ch2), c1, ctx1, mem2, regs2,
-          host1)
-      | jam_pvm.psi_h.HostStatus.Oog =>
-        ok ((jam_pvm.exec.Status.Oog, pc, g2, ch2), c1, ctx1, mem2, regs2,
-          host1)
-partial_fixpoint
+  let (s, i1, i2, b, c1, ctx1, mem1, regs1, host1) ←
+    host_loop.run_loop CallInst jam_pvmpsi_hHostHNativeMemInst prog pl c ctx
+      mem regs host i gas ch
+  ok ((s, i1, i2, b), c1, ctx1, mem1, regs1, host1)
 
 /-- [jam_recomp_rt::host_loop::psi_h_native]:
-    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 128:0-151:1
+    Source: 'crates/jam-recomp-rt/src/host_loop.rs', lines 136:0-159:1
     Visibility: public -/
 def host_loop.psi_h_native
   {C : Type _} {H : Type _} (CallInst : host_loop.Call C)

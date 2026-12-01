@@ -289,6 +289,140 @@ fn header_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
     writeln!(w, "header {fields} {}", hex(&out))
 }
 
+/// `decode_header <epoch_len> <input> <result>`: `jam_codec::decode_header` on the input (`-` if
+/// empty); `result` is the decoded header re-encoded, or `none` if the decoder rejects the input.
+fn decode_header_case(w: &mut impl Write, bs: &[u8], epoch_len: usize) -> io::Result<()> {
+    use jam_codec::Encode;
+    let r = match jam_codec::decode_header(bs, epoch_len) {
+        Some(h) => {
+            let mut out = Vec::new();
+            h.encode(&mut out);
+            hex(&out)
+        }
+        None => "none".to_string(),
+    };
+    let input = if bs.is_empty() { "-".to_string() } else { hex(bs) };
+    writeln!(w, "decode_header {epoch_len} {input} {r}")
+}
+
+/// A valid header encoding, then one variant of it: a truncation, a flipped bit, a trailing octet,
+/// or the wrong epoch length.
+fn decode_header_cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::Encode;
+    let (h, _) = gen_header(rng);
+    let e = h.winners_mark.as_ref().map_or((rng.next() % 4) as usize, |ts| ts.len());
+    let mut bs = Vec::new();
+    h.encode(&mut bs);
+    decode_header_case(w, &bs, e)?;
+    // High bits: the generator's low bits repeat with a short period.
+    let mut hi = || (rng.next() >> 32) as usize;
+    match hi() % 4 {
+        0 => {
+            let cut = hi() % bs.len();
+            decode_header_case(w, &bs[..cut], e)
+        }
+        1 => {
+            let k = hi() % bs.len();
+            bs[k] ^= 1 << (hi() % 8);
+            decode_header_case(w, &bs, e)
+        }
+        2 => {
+            bs.push(hi() as u8);
+            decode_header_case(w, &bs, e)
+        }
+        _ => decode_header_case(w, &bs, e + 1),
+    }
+}
+
+/// `decode_extrinsic <core_count> <input> <result>`: `jam_codec::decode_extrinsic` on the input (`-` if
+/// empty); `result` is the decoded extrinsic re-encoded, or `none` if the decoder rejects the input.
+fn decode_extrinsic_case(w: &mut impl Write, bs: &[u8], core_count: usize) -> io::Result<()> {
+    use jam_codec::Encode;
+    let r = match jam_codec::decode_extrinsic(bs, core_count) {
+        Some(x) => {
+            let mut out = Vec::new();
+            x.encode(&mut out);
+            hex(&out)
+        }
+        None => "none".to_string(),
+    };
+    let input = if bs.is_empty() { "-".to_string() } else { hex(bs) };
+    writeln!(w, "decode_extrinsic {core_count} {input} {r}")
+}
+
+/// `decode_block <epoch_len> <core_count> <input> <result>`: `jam_codec::decode_block`, as
+/// [`decode_extrinsic_case`].
+fn decode_block_case(w: &mut impl Write, bs: &[u8], epoch_len: usize, core_count: usize) -> io::Result<()> {
+    use jam_codec::Encode;
+    let r = match jam_codec::decode_block(bs, epoch_len, core_count) {
+        Some(b) => {
+            let mut out = Vec::new();
+            b.encode(&mut out);
+            hex(&out)
+        }
+        None => "none".to_string(),
+    };
+    let input = if bs.is_empty() { "-".to_string() } else { hex(bs) };
+    writeln!(w, "decode_block {epoch_len} {core_count} {input} {r}")
+}
+
+/// A valid extrinsic encoding and a valid block encoding (every assurance bit field resized to one
+/// core count), then one variant of each: a truncation, a flipped bit, a trailing octet, or the wrong
+/// core count (the block: or the wrong epoch length).
+fn decode_extrinsic_cases(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
+    use jam_codec::{Block, Encode};
+    // High bits: the generator's low bits repeat with a short period.
+    let c = ((rng.next() >> 32) % 11) as usize;
+    let mut x = crate::block::gen_extrinsic(rng);
+    for a in x.assurances.iter_mut() {
+        a.bitfield.resize(c, true);
+    }
+    let mut bs = Vec::new();
+    x.encode(&mut bs);
+    decode_extrinsic_case(w, &bs, c)?;
+    let mut hi = || (rng.next() >> 32) as usize;
+    match hi() % 4 {
+        0 => {
+            let cut = hi() % bs.len();
+            decode_extrinsic_case(w, &bs[..cut], c)?
+        }
+        1 => {
+            let k = hi() % bs.len();
+            bs[k] ^= 1 << (hi() % 8);
+            decode_extrinsic_case(w, &bs, c)?
+        }
+        2 => {
+            bs.push(hi() as u8);
+            decode_extrinsic_case(w, &bs, c)?
+        }
+        _ => decode_extrinsic_case(w, &bs, c + 8)?,
+    }
+    let (header, _) = gen_header(rng);
+    let e = header.winners_mark.as_ref().map_or((rng.next() % 4) as usize, |ts| ts.len());
+    let b = Block { header, extrinsic: x };
+    let mut bs = Vec::new();
+    b.encode(&mut bs);
+    decode_block_case(w, &bs, e, c)?;
+    let mut hi = || (rng.next() >> 32) as usize;
+    match hi() % 5 {
+        0 => {
+            let cut = hi() % bs.len();
+            decode_block_case(w, &bs[..cut], e, c)
+        }
+        1 => {
+            let k = hi() % bs.len();
+            bs[k] ^= 1 << (hi() % 8);
+            decode_block_case(w, &bs, e, c)
+        }
+        2 => {
+            bs.push(hi() as u8);
+            decode_block_case(w, &bs, e, c)
+        }
+        3 => decode_block_case(w, &bs, e + 1, c),
+        _ => decode_block_case(w, &bs, e, c + 8),
+    }
+}
+
 /// A pseudo-random header and its ten text fields `<parent> <prior_state_root> <extrinsic_hash>
 /// <slot> <epoch> <winners> <offenders> <author> <vrf> <seal>`, in the format of [`header_case`].
 pub fn gen_header(rng: &mut Lcg) -> (jam_codec::Header, String) {
@@ -403,12 +537,18 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let junk: Vec<u8> = (0..(rng.next() % 11) as usize).map(|_| rng.next() as u8).collect();
         decode_nat_case(w, &junk, 0)?;
     }
-    for _ in 0..n / 10 {
+    for i in 0..n / 10 {
         work_digest_case(w, rng)?;
         refine_context_case(w, rng)?;
         work_item_case(w, rng)?;
         work_report_case(w, rng)?;
         header_case(w, rng)?;
+        decode_header_cases(w, rng)?;
+        // Each call writes two `decode_extrinsic` and two `decode_block` cases, and they are slow in the
+        // interpreted generated Lean (seconds each), so only every fourth round makes them.
+        if i % 4 == 0 {
+            decode_extrinsic_cases(w, rng)?;
+        }
     }
     for _ in 0..n / 10 {
         let plen = (rng.next() % 4) as usize;

@@ -41,6 +41,9 @@ import Refines.JamAccumulate.Requests
 import Refines.JamAccumulate.Provide
 import Refines.JamCodec
 import Refines.JamCodec.Extrinsic
+import Refines.JamCodec.Decode
+import Refines.JamCodec.DecodeExtrinsic
+import Refines.JamBlock.DecodeHash
 import Refines.JamShuffle
 import Refines.JamPvm
 import Refines.JamRecompArm64

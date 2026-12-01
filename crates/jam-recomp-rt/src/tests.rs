@@ -183,3 +183,53 @@ fn psi_m_native_halts() {
         _ => panic!("expected ■ with output"),
     }
 }
+
+/// Regression: many host calls on a 2 MB stack. The stand-in machine reports the host call ħ 7 on
+/// every call until the 200,000th, then halts; a recursive `host_loop::run` (one frame per host
+/// call) overflowed this stack.
+#[test]
+fn host_loop_many_calls_on_small_stack() {
+    use crate::host_loop::{psi_h_native, Call, Ctx};
+    use crate::native_mem::NativeMem;
+    use crate::place::Placed;
+    use jam_pvm::exec::Status;
+    use jam_pvm::psi_h::CountingHost;
+    const N: u64 = 200_000;
+    struct Fake {
+        calls: u64,
+    }
+    impl Call for Fake {
+        fn call(&mut self, _mem: &mut NativeMem, ctx: &mut Ctx, _dj: &[u64], _call_addr: u64) {
+            ctx.w[3] -= 1;
+            if self.calls < N {
+                ctx.w[0] = 5;
+                ctx.w[1] = 7;
+            } else {
+                ctx.w[0] = 1;
+                ctx.w[1] = 0;
+                ctx.w[2] = 0;
+            }
+            self.calls += 1;
+        }
+    }
+    let (s, calls) = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            // [ecalli 7; trap]: E(|j|) = 0, z = 0, E(|c|) = 3, c, k = 0b101.
+            let blob = [0u8, 0, 3, 10, 7, 0, 0b101];
+            let pl = Placed { entry_l: vec![100, 104, 108], entry_c: vec![200, 204, 208], djump: vec![], panic: 64, call: 0 };
+            let mut c = Fake { calls: 0 };
+            let mut ctx = Ctx { w: [0; 22] };
+            let mut mem = NativeMem::new();
+            let mut regs = [0u64; 13];
+            let mut host = CountingHost { calls: 0 };
+            let (s, _, _, _) =
+                psi_h_native(&blob, &pl, &mut c, &mut ctx, &mut mem, 0, 1 << 40, false, &mut regs, &mut host);
+            (s, host.calls)
+        })
+        .unwrap()
+        .join()
+        .expect("psi_h_native overflowed a 2 MB stack");
+    assert!(s == Status::Halt);
+    assert_eq!(calls, N);
+}

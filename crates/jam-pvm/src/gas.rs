@@ -857,19 +857,38 @@ fn after_decode(x: SimState, l: usize) -> Step {
     }
 }
 
+/// `run` on a program passed by value: a loop, not recursion, since the number of transitions grows
+/// with the block's length, which service code chooses, so a recursive form could overflow the stack
+/// on a valid block. The program is held by value, and `transition` reached through
+/// `transition_by_value`, so the loop holds no borrow across iterations (Aeneas cannot join loop
+/// states that share a borrow of a struct which itself holds borrows).
+fn run_loop(prog: Program, fuel: u64, x: SimState) -> Option<SimState> {
+    let mut fuel = fuel;
+    let mut x = x;
+    while fuel > 0 {
+        match transition_by_value(prog, x) {
+            None => return None,
+            Some(Step::Done(y)) => return Some(y),
+            Some(Step::Continue(y)) => {
+                x = y;
+                fuel -= 1;
+            }
+        }
+    }
+    None
+}
+
+/// `transition` on a program passed by value.
+fn transition_by_value(prog: Program, x: SimState) -> Option<Step> {
+    transition(&prog, x)
+}
+
 /// $\mathfrak{X}$ with at most `fuel` transitions; `None` if the fuel runs out or an opcode outside $U$
 /// is met.
 ///
 /// Refines `PVM.Sim.run P fuel x`.
 pub fn run(prog: &Program, fuel: u64, x: SimState) -> Option<SimState> {
-    if fuel == 0 {
-        return None;
-    }
-    match transition(prog, x) {
-        None => None,
-        Some(Step::Done(y)) => Some(y),
-        Some(Step::Continue(y)) => run(prog, fuel - 1, y),
-    }
+    run_loop(*prog, fuel, x)
 }
 
 /// The fuel given to $\mathfrak{X}$: $256 \cdot (|\mathbf{c}| - \imath + 2)$ (truncating subtraction).
@@ -1026,6 +1045,30 @@ mod tests {
         code.push(0);
         m.push('1');
         assert_eq!(bc(&code, &m, 0), Some(22));
+    }
+
+    /// Regression: a long basic block on a 2 MB stack. `run` takes one transition per simulated
+    /// cycle, and the block's length is chosen by service code; a recursive `run` (one frame per
+    /// transition) overflowed this stack on a block like this one.
+    #[test]
+    fn long_block_on_small_stack() {
+        let n = 20_000;
+        let mut code = Vec::new();
+        let mut m = String::new();
+        for _ in 0..n {
+            code.extend([200, 0x21, 3]);
+            m.push_str("100");
+        }
+        code.push(0);
+        m.push('1');
+        let cost = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || bc(&code, &m, 0))
+            .unwrap()
+            .join()
+            .expect("block_cost_opt overflowed a 2 MB stack");
+        // Many more cycles than instructions retire per cycle: the block is long.
+        assert!(cost.is_some_and(|c| c > 1000), "{cost:?}");
     }
 
     /// An opcode outside $U$ in the block: no cost, and `block_cost` falls back to 1.

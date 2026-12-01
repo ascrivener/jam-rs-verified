@@ -151,3 +151,91 @@ Bridges (`lean/Bridge/JamCodec.lean`), each field by field:
   `block_injective_of_sorted`, via `map_injective_on`).
 
 Difftest: tags `extrinsic` and `block` (`crates/jam-difftest/src/block.rs`, `lean/DiffTest/JamBlock.lean`).
+
+## Decoding the header (GP Appendix C, $\mathcal{E}^{-1}$)
+
+| Rust (`crates/jam-codec`) | jam-lean (`JAM/Decode.lean`, `JAM/Block.lean`) | Theorem (`lean/Refines/JamCodec/Decode.lean`) |
+|---|---|---|
+| `bytes_at`, `byte_at`, `fixed_at` | `Decoder.bytes`, `byte`, `fixed` | `bytes_at_spec`, `byte_at_spec`, `fixed_at_spec` |
+| `seq_len_at` | the length prefix of `varSeq` (`nat`, then the length check) | `seq_len_at_spec` |
+| `ticket_at`, `validator_keys_at` | `Ticket.decode`, a key pair | `ticket_at_spec`, `validator_keys_at_spec` |
+| `epoch_mark_at` | `decodeEpochMark` ($\mathcal{E}_E^{-1}$) | `epoch_mark_at_spec` |
+| `winners_mark_at` | `opt (seqN E Ticket.decode)` | `winners_mark_at_spec` |
+| `var_hashes_at` | `varSeq (bytes 32)` | `var_hashes_at_spec` |
+| `header_at` | `Header.decode p` at an offset | `header_at_spec` |
+| `decode_header` | `Decoder.run (Header.decode p)` | **`decode_header_spec`** |
+
+Each `*_at` function reads one term at an offset and returns it with the next offset, or `None`;
+its theorem says it agrees with jam-lean's decoder run at the same offset (`Spec.Decode.at?`,
+which forgets jam-lean's error message). `decode_header` accepts only if the header ends exactly at
+the end of the input, as `Decoder.run` does. The one hypothesis, `p.epochLen = epoch_len`, names the
+parameters (`decode_header_tiny` applies it at `Params.tiny`). The refinement proofs use jam-lean's
+decoder only through the characterisation lemmas `Spec.Decode.at?_*` (`lean/Spec/Decode.lean`).
+
+Because jam-lean's decoders are canonical (`decodeNat?` re-encodes the value and compares it with
+what it read), a decoded term re-encodes to exactly the octets it was read from, in length:
+`Spec.Decode.encLen_header`. So a decoded header's `(header h).encode` is as long as the input
+(`decode_header_encode_length`) and fits in a `usize` (`decode_header_hfit`), which discharges
+`hfit` of `Refines.JamBlock.header_hash_spec` for every decoded header.
+
+**Not proved:** that `decode_header` accepts every encoding (encode-then-decode completeness); only
+that it agrees with jam-lean's decoder on every input.
+
+Tests (`cargo test`): a round trip, also at an offset; every truncation rejected; a trailing octet
+rejected (only the end check catches it); bad epoch and winners discriminators; the epoch length
+used for the winners marker; a length prefix beyond the input. The `seq_len_at` length check is an
+equivalent mutant: the element reads' own bounds checks reject the same inputs, as in jam-lean,
+whose `varSeq` has the same redundant check. The difftest (`decode_header` cases) runs valid
+encodings and, for each, a truncation, a flipped bit, a trailing octet or a wrong epoch length.
+
+
+## Decoding the extrinsic and the block (GP Appendix C, $\mathcal{E}^{-1}$)
+
+| Rust (`crates/jam-codec`) | jam-lean (`JAM/Decode.lean`, `JAM/Block.lean`) | Theorem (`lean/Refines/JamCodec/DecodeExtrinsic.lean`) |
+|---|---|---|
+| `DecodeAt` (trait), `seq_at`, `var_seq_at` | `seqN n d`, `varSeq d` | `seq_at_loop_spec`, `var_seq_at_spec` (once, for any element decoder: `DecSpec`) |
+| `var_at`, `bool_at`, `bits_at` | `var`, `bool`, `bits n` | `var_at_spec`, `bool_at_spec`, `bits_at_spec` |
+| `hash_set_at`, `hash_dict_at` | `varHashSet`, `varHashDict` (strictly ascending) | `hash_set_at_spec`, `hash_dict_at_spec` |
+| `refine_context_at`, `work_result_at`, `availability_spec_at`, `WorkDigest` | `RefineContext.decode`, `WorkResult.decode`, `AvailabilitySpec.decode`, `WorkDigest.decode` | `refine_context_at_spec`, `work_result_at_spec`, `availability_spec_at_spec`, `workDigest_decode_at_spec` |
+| `work_report_at` | `WorkReport.decode`, core index below $2^{16}$ | `work_report_at_spec` |
+| `Guarantee`, `Credential` | `Guarantee.decode`, a credential | `guarantee_decSpec`, `credential_decode_at_spec` |
+| `assurance_at`, `assurances_at` | `decodeAssurances p` ($\mathcal{E}_A^{-1}$, C bits each) | `assurance_at_spec`, `assurances_at_spec` |
+| `TicketProof`, `Preimage`, `Judgment`, `Verdict`, `Culprit`, `Fault`, `disputes_at` | `decodeTickets`, `decodePreimages`, `Disputes.decode` | `ticketProof_decode_at_spec`, …, `disputes_at_spec` |
+| `extrinsic_at`, `block_at` | `Extrinsic.decode p`, `Block.decode p` at an offset | `extrinsic_at_spec`, `block_at_spec` |
+| `decode_extrinsic`, `decode_block` | `Decoder.run (Extrinsic.decode p)`, `Decoder.run (Block.decode p)` | **`decode_extrinsic_spec`**, **`decode_block_spec`** |
+
+As for the header: each `*_at` reads one term at an offset and agrees with jam-lean's decoder run
+there (`Spec.Decode.at?`), and `decode_extrinsic` / `decode_block` accept only if the term ends at
+the end of the input. Sequences of every element type are read by one generic loop over the
+`DecodeAt` trait, proved once. The hypotheses name the parameters: `p.coreCount = core_count` (and
+`p.epochLen = epoch_len` for the block); `decode_extrinsic_tiny`, `decode_block_tiny` apply them at
+`Params.tiny`.
+
+**One stated divergence.** The Rust work report holds its core index in a `u16`, so `work_report_at`
+rejects a core index of $2^{16}$ or more, which jam-lean's `WorkReport.decode` reads as any natural.
+The theorems for terms containing reports therefore say the Rust decoder returns jam-lean's result
+*filtered* by "every core index is below $2^{16}$" (`Option.filter`, `Spec.Decode.CoresFit` for the
+extrinsic), and `extrinsic_decode_rejects_wide` says an extrinsic jam-lean accepts with a wider core
+index is rejected. No valid block is affected: jam-lean's reports transition rejects a core index
+of C or more (`badCoreIndex`), and `ParamsOK.coreBound` requires C < $2^{16}$.
+
+Every extrinsic the decoder returns carries `Bridge.ExtrinsicSorted` (its reports' sets and
+dictionaries are built by the checked constructors), the hypothesis of
+`Refines.JamBlock.extrinsic_hash_spec`. Its other hypothesis, `hfit`, follows from decoding too:
+a decoded extrinsic re-encodes to exactly its input's length (`Spec.Decode.encLen_extrinsic`,
+`decode_extrinsic_encode_length`), the extrinsic hash's parts total at most eight times the
+encoding (`Spec.Decode.hashParts_length_le`: each preimage of at least 5 octets becomes 36 octets,
+each report a 32-octet hash), so from at most `usize::MAX / 9` octets (a physical bound) the parts
+and the encoding fit in a `usize` (`decode_extrinsic_hfit`).
+
+**Not proved:** that `decode_extrinsic` / `decode_block` accept every encoding (encode-then-decode
+completeness); only that they agree with jam-lean's decoder on every input, up to the filter.
+
+Tests (`cargo test`): round trips of an empty and a full extrinsic, and of blocks, also at an
+offset; every truncation rejected; a trailing octet rejected (only the end check catches it); the
+core count used for the bit fields. One test per rejection path, each caught by that check alone: a
+`var` length beyond the input, a Boolean octet other than 0 or 1, a set padding bit, an unsorted set,
+unsorted dictionary keys, a work-result discriminator of 7, and a core index of $2^{16}$ (with
+$2^{16} - 1$ accepted). The difftest (`decode_extrinsic`, `decode_block` cases) runs valid encodings
+and, for each, a truncation, a flipped bit, a trailing octet, a wrong core count or a wrong epoch
+length.

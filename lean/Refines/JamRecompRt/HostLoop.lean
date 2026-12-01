@@ -453,6 +453,49 @@ theorem call_once_spec {C : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb e
 
 /-! ## The loop -/
 
+/-- `host_loop.run` (a loop in the Rust) unfolded once, in its recursive form: one `call_once`, then
+    on a host call that continues, `run` again from the next instruction. -/
+theorem run_unfold {C H : Type} (CallI : host_loop.Call C)
+    (hi : jam_pvm.psi_h.Host H native_mem.NativeMem) (prog : Option jam_pvm.program.Program)
+    (pl : place.Placed) (c : C) (ctx : host_loop.Ctx) (mem : native_mem.NativeMem) (i gas : U64)
+    (ch : Bool) (regs : Std.Array U64 13#usize) (host : H) :
+    host_loop.run CallI hi prog pl c ctx mem i gas ch regs host = (do
+      let ((s, pc, g, ch2), c1, ctx1, mem1, regs1) ← host_loop.call_once CallI pl c ctx mem i gas ch regs
+      match s with
+      | jam_pvm.exec.Status.Host h =>
+        match prog with
+        | none => ok ((jam_pvm.exec.Status.Panic, pc, g, ch2), c1, ctx1, mem1, regs1, host)
+        | some p =>
+          let ((hs, g2), host1, regs2, mem2) ← hi.call host h g regs1 mem1
+          match hs with
+          | jam_pvm.psi_h.HostStatus.Cont =>
+            let i1 ← lift (UScalar.cast .Usize pc)
+            let i2 ← jam_pvm.control.next p i1
+            let i3 ← lift (UScalar.cast .U64 i2)
+            host_loop.run CallI hi prog pl c1 ctx1 mem2 i3 g2 ch2 regs2 host1
+          | jam_pvm.psi_h.HostStatus.Panic =>
+            ok ((jam_pvm.exec.Status.Panic, pc, g2, ch2), c1, ctx1, mem2, regs2, host1)
+          | jam_pvm.psi_h.HostStatus.Oog =>
+            ok ((jam_pvm.exec.Status.Oog, pc, g2, ch2), c1, ctx1, mem2, regs2, host1)
+      | _ => ok ((s, pc, g, ch2), c1, ctx1, mem1, regs1, host)) := by
+  simp only [host_loop.run]
+  rw [host_loop.run_loop]
+  simp only [bind_tc_eq, Std.bind_assoc]
+  refine congrArg (Std.bind _) (funext fun r => ?_)
+  obtain ⟨⟨s, pc, g, ch2⟩, c1, ctx1, mem1, regs1⟩ := r
+  cases s with
+  | Host h =>
+    cases prog with
+    | none => simp
+    | some p =>
+      show Std.bind (Std.bind (hi.call host h g regs1 mem1) _) _ =
+        Std.bind (hi.call host h g regs1 mem1) _
+      rw [Std.bind_assoc]
+      refine congrArg (Std.bind _) (funext fun r2 => ?_)
+      obtain ⟨⟨hs, g2⟩, host1, regs2, mem2⟩ := r2
+      cases hs <;> simp
+  | _ => simp
+
 theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : BitVec 64)
     (P : C → Prop) (hcall : NativeCallAt T M cb ex CallI P)
     (hi : jam_pvm.psi_h.Host H native_mem.NativeMem) (f : PVM.HostFn H) (hf : f.GasNonIncreasing)
@@ -493,7 +536,7 @@ theorem run_aux {C H : Type} (CallI : host_loop.Call C) (M : ModuleL) (cb ex : B
   | zero => intros; omega
   | succ n ih =>
     intro i gas ch regs c ctx mem μ x hPc hx hμ hm
-    rw [host_loop.run]
+    rw [run_unfold]
     rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
     step with call_once_spec T CallI M cb ex P hcall _ hsim pl hent hdj hca c hPc ctx mem μ i gas ch
       regs hμ as ⟨res, c1, ctx1, mem1, regs1, hs, hpc, hg, hch, hregs, hmem, hP1⟩
