@@ -12,13 +12,6 @@
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains.
 
-// The proofs assume a 64-bit `usize` (hypothesis `h64 : 2 ^ 32 < Usize.max` in every theorem that
-// needs it; README "Preconditions"). Lean cannot discharge it: Aeneas's `Usize` width is Lean's
-// opaque `System.Platform.numBits`. This makes the compiler refuse any other target, so `h64` holds
-// of every build of this crate and of every crate depending on it.
-#[cfg(not(target_pointer_width = "64"))]
-compile_error!("jam-rs-verified's proofs assume a 64-bit target (hypothesis h64); refusing to build");
-
 use core::cmp::Ordering;
 
 /// A key type: a total order, given by [`Key::key_cmp`]. Keys are `Copy` (service ids, hashes), so the
@@ -406,3 +399,11 @@ pub fn sort_dedup<K: Key>(v: &[K]) -> Vec<K> {
 
 #[cfg(test)]
 mod tests;
+
+// The proofs assume a 64-bit `usize` (hypothesis `h64 : 2 ^ 32 < Usize.max` in every theorem that
+// needs it; README "Preconditions"). Lean cannot discharge it: Aeneas's `Usize` width is Lean's
+// opaque `System.Platform.numBits`. This makes the compiler refuse any other target, so `h64` holds
+// of every build of this crate and of every crate depending on it. (At the end of the file so that
+// it does not shift the source line numbers recorded in `lean/Generated`.)
+#[cfg(not(target_pointer_width = "64"))]
+compile_error!("jam-rs-verified's proofs assume a 64-bit target (hypothesis h64); refusing to build");

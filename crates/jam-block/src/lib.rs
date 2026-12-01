@@ -9,13 +9,6 @@
 //! $\sigma$, the chain of retained headers and the import function follow as the component crates
 //! land.
 
-// The proofs assume a 64-bit `usize` (hypothesis `h64 : 2 ^ 32 < Usize.max` in every theorem that
-// needs it; README "Preconditions"). Lean cannot discharge it: Aeneas's `Usize` width is Lean's
-// opaque `System.Platform.numBits`. This makes the compiler refuse any other target, so `h64` holds
-// of every build of this crate and of every crate depending on it.
-#[cfg(not(target_pointer_width = "64"))]
-compile_error!("jam-rs-verified's proofs assume a 64-bit target (hypothesis h64); refusing to build");
-
 pub mod anchor;
 pub mod import;
 pub mod inv;
@@ -58,3 +51,11 @@ pub mod encode;
 
 #[cfg(test)]
 mod tests;
+
+// The proofs assume a 64-bit `usize` (hypothesis `h64 : 2 ^ 32 < Usize.max` in every theorem that
+// needs it; README "Preconditions"). Lean cannot discharge it: Aeneas's `Usize` width is Lean's
+// opaque `System.Platform.numBits`. This makes the compiler refuse any other target, so `h64` holds
+// of every build of this crate and of every crate depending on it. (At the end of the file so that
+// it does not shift the source line numbers recorded in `lean/Generated`.)
+#[cfg(not(target_pointer_width = "64"))]
+compile_error!("jam-rs-verified's proofs assume a 64-bit target (hypothesis h64); refusing to build");
