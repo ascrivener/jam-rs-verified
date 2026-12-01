@@ -14,6 +14,7 @@ public import Generated.JamHistory.Types
 public import Generated.JamPreimages.Types
 public import Generated.JamPvm.Types
 public import Generated.JamReports.Types
+public import Generated.JamRing.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
 public import Generated.JamTrie.Types

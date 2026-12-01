@@ -12,10 +12,13 @@ public import Generated.JamWork.Types
 public import Generated.JamAssurances.Types
 public import Generated.JamEd25519.Types
 public import Generated.JamAuthorization.Types
+public import Generated.JamCryptoField.Types
+public import Generated.JamBls12381.Types
 public import Generated.JamDisputes.Types
 public import Generated.JamHistory.Types
 public import Generated.JamPreimages.Types
 public import Generated.JamReports.Types
+public import Generated.JamRing.Types
 public import Generated.JamSafrole.Types
 public import Generated.JamStatistics.Types
 public import Generated.JamBlock.TypesExternal
@@ -164,16 +167,16 @@ structure ImportTrace where
   available : alloc.vec.Vec jam_codec.WorkReport
   acc_root : Array Std.U8 32#usize
 
-/-- [jam_block::serialize::Key31]
-    Source: 'crates/jam-block/src/serialize.rs', lines 23:0-23:36
-    Visibility: public -/
-@[reducible]
-def serialize.Key31 := Array Std.U8 31#usize
-
 /-- Trait declaration: [jam_block::serialize::Component]
     Source: 'crates/jam-block/src/serialize.rs', lines 93:0-95:1
     Visibility: public -/
 structure serialize.Component (Self : Type _) where
   put : Self → alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
+
+/-- [jam_block::serialize::Key31]
+    Source: 'crates/jam-block/src/serialize.rs', lines 23:0-23:36
+    Visibility: public -/
+@[reducible]
+def serialize.Key31 := Array Std.U8 31#usize
 
 end jam_block

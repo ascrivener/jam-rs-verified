@@ -670,3 +670,34 @@ pub fn import_block_with<
     let pre = Pre { recent_dagger, psi: d_out.state, saf, avail, g_out };
     after_guarantees::<H, K, I, M>(params, inv, k, pre, h, &x.preimages, ticket_count, inp)
 }
+
+/// $\Upsilon(\sigma, B)$ with every cryptographic primitive the proved one: [`import_block_with`]
+/// over Blake2b-256, Keccak-256, Ed25519 (ZIP 215) and the Bandersnatch Thin and ring VRFs, the
+/// ring over the parsed SRS `srs` and the domain $3C$ fixes. It computes the inputs
+/// [`import_block_with`] takes as arguments: $\mathcal{M}_\sigma(\sigma)$ of the pre-state
+/// ([`crate::serialize::state_root`]) and $\mathbf{H}_X$'s value ([`crate::encode::extrinsic_hash`]).
+/// $\Psi_M$ (`inv`, over memory `M`) stays a parameter.
+pub fn import_block<I: Invoke<M>, M: Mem>(
+    params: &Params,
+    srs: jam_ring::srs::Srs,
+    h: jam_hash::sha512::Sha512Impl,
+    k: jam_hash::shake::Shake,
+    inv: &mut I,
+    ancestors: &[Header],
+    s: State,
+    b: Block,
+) -> Result<(State, ImportTrace), BlockError> {
+    let root = crate::serialize::state_root::<jam_hash::blake2b::Blake2b>(&s);
+    let xh = crate::encode::extrinsic_hash::<jam_hash::blake2b::Blake2b>(&b.extrinsic);
+    let dom = jam_ring::root::domain_size(3 * (params.core_count as usize));
+    let ring = jam_safrole::instances::Ring { srs, dom, h, k };
+    import_block_with::<
+        jam_hash::blake2b::Blake2b,
+        jam_hash::keccak::Keccak,
+        jam_ed25519::Zip215<jam_hash::sha512::Sha512Impl>,
+        jam_safrole::instances::Vrf<jam_hash::sha512::Sha512Impl>,
+        jam_safrole::instances::Ring<jam_hash::sha512::Sha512Impl, jam_hash::shake::Shake>,
+        I,
+        M,
+    >(params, &ring, inv, ancestors, &root, &xh, s, b)
+}

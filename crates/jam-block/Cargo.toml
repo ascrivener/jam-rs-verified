@@ -19,6 +19,7 @@ jam-history = { path = "../jam-history" }
 jam-preimages = { path = "../jam-preimages" }
 jam-pvm = { path = "../jam-pvm" }
 jam-reports = { path = "../jam-reports" }
+jam-ring = { path = "../jam-ring" }
 jam-safrole = { path = "../jam-safrole" }
 jam-statistics = { path = "../jam-statistics" }
 jam-work = { path = "../jam-work" }

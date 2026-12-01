@@ -19,6 +19,7 @@ import Refines.JamBlock.StageInv
 import Refines.JamBlock.Assembly
 import Refines.JamBlock.Discharge
 import Refines.JamBlock.Closed
+import Refines.JamBlock.Wrapper
 import Refines.JamBlock.StateInvChain
 import Refines.JamBlock.Chain
 import Spec.BlockImportChain

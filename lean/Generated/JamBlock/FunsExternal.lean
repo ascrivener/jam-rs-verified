@@ -14,6 +14,7 @@ public import Generated.JamHistory.Funs
 public import Generated.JamPreimages.Funs
 public import Generated.JamPvm.Funs
 public import Generated.JamReports.Funs
+public import Generated.JamRing.Funs
 public import Generated.JamSafrole.Funs
 public import Generated.JamStatistics.Funs
 public import Generated.JamTrie.Funs
