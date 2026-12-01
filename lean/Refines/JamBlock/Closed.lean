@@ -6,6 +6,7 @@ import Refines.JamAccumulate.InvokeInv
 import Refines.JamPvm.Mem
 import Spec.BlockImportClosed
 import Spec.Instances
+import Refines.JamRing.Root
 
 /-! # Block import with the crypto fixed to the proved instances
 
@@ -46,6 +47,19 @@ theorem domOK_of {rp : jam_work.Params} (hP : ParamsOK (Work.paramsOf rp)) (dom 
   have := Spec.Instances.domainSize_bounds _ hP.ringFits
   unfold ringDomainOf at hd
   exact ⟨hd ▸ this.1, hd ▸ this.2⟩
+
+/-- **The wrapper's ring domain.** `jam_ring::root::domain_size(3 · core_count)` is
+    `ringDomainOf P`, for every parameter set with `ParamsOK` (by `ringFits`, 3C + 257 ≤ 2^16, within
+    `domain_size_spec`'s range): the domain the `import_block` wrapper computes is the one the closed
+    theorems target, discharging their `hd`. -/
+theorem ring_domain_spec (rp : jam_work.Params) (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
+    (n : Usize) (hn : n.val = 3 * rp.core_count.val) :
+    jam_ring.root.domain_size n ⦃ r => r.val = ringDomainOf (Work.paramsOf rp) ⦄ := by
+  have hf := hP.ringFits
+  simp only [Work.paramsOf] at hf
+  apply WP.spec_mono (Refines.JamRing.domain_size_spec n (by omega))
+  intro r hr
+  rw [hr, hn]; rfl
 
 /-- **Block import, every cryptographic primitive proved** (Ψ_M a parameter). The Rust
     `import_block_with`, instantiated with the proved Blake2b, Keccak, Ed25519, Thin VRF and ring
