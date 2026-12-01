@@ -9,22 +9,26 @@ import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust 
 **Merged:** #159, #172, #129, #175, #174, #173 (4b02e666; main CI green), #188 (into block-import-fn). Main now has #183, #184, #185, #186, #187.
 
 **Open PRs (mine):**
-- **#179 `claude/block-import-state` @ 7975c839** (/home/user/wt-state). ParamsOK fields: digests, items_pos, tickets, serviceLim, coreBound (C < 2^16), cores, reportDeps (J < 2^32), ringFits (3C+257 ≤ 2^16; for the safrole-instances ring `dom` range). `ParamsOK.validators` is a lemma. Merges after #123.
+- **#179 `claude/block-import-state` @ 919f5c15** (/home/user/wt-state). Main merged 2026-12-01; CI running. ParamsOK has 9 fields: digests, items_pos, tickets, serviceLim, coreBound, cores, reportDeps, ringFits, knownLim. Squash-merge on green.
+- **#176 `claude/state-root`** is stacked on #179. After #179 merges: retarget it to main, merge main, re-extract, build, merge on green.
 
-**`claude/block-import-fn` @ 452fb000** (/home/user/wt-s1; no PR yet). It has main, #179 and #188 merged in.
-- `Assembly.lean`: **`import_block_with_spec_run`**, sorry-free. It proves π′_C's fit itself (`coreStats_fits_bridged`) from `hRlen` (|R| ≤ C), `hgoR` and ParamsOK.
-- `Discharge.lean`: **`import_block_with_spec`**. Hypotheses beyond the stage ones: hI (StateInv), hBA (BlockAccOK), hAC (AcctCap), hP, hκ, hxfit. Discharged inside it:
-  - hgo, by `Spec.BlockImportAssembly.throughGuarantees_go`;
-  - |R| ≤ C, by `throughGuarantees_avail` + hI.rho;
-  - hSB, by hI.stats.
+**`claude/block-import-fn` @ 2bb4c4a5** (/home/user/wt-s1; no PR yet). It has main (to #189), #179 (incl. knownLim), #188 and claude/block-witness merged in.
+- `Assembly.lean`: **`import_block_with_spec_run`**, sorry-free.
+- `Discharge.lean`: **`import_block_with_spec`**. Hypotheses beyond the stage ones: hI (StateInv), hBA (BlockAccOK), hAC (AcctCap), hP, h64, hxfit, hfit/hu, hcap, hsort, hall. Derived inside it:
+  - hgo, by `throughGuarantees_go`;
+  - |R| ≤ C, by `throughGuarantees_avail`;
+  - hSB, by hI.stats;
+  - hκ, by `safroleStage_active_lt` (L1 + `ParamsOK.validators`);
+  - KnownFits, by `knownFits_of_inv` (L8, S4, S4b, S1 + knownLim);
+  - final entries, by `accumulate_entries_lt_usize`.
+- `Witness.lean` (core child): witness corollaries, rejecting and accepting crypto. h64 is the only open hypothesis.
 - Axioms are clean.
 - Pending:
-  - **Hasher migration:** after #138 lands, merge main, change import.rs `H: Hasher` to `Blake2b256` and the Lean `hS` binders, re-extract. Don't open the assembly PR with the old trait.
-  - **hκ:** chain-inv-6's `Lengths.lean` (validKeyCount on active) + `hP.validators`.
-  - **hxfit:** unify with #182's encoding fit in the import_block wrapper.
-  - **BlockAccOK conjunct 4:** small-STF is writing the final-state EntriesFit lemma, which drops the entries half. Keep conjunct 4 as it is until it lands.
-  - **Closed theorems:** at `cryptoFor srs (ringDomainOf P)`, after #145 + safrole-instances. Crypto provides `hdom_ringDomainOf` from ringFits.
-- Then: import_block wrapper (#176, #182), witness corollary (every hyp), README/docs rows (BlockAccOK row "derivable (follow-up)"). Message the parent BEFORE the PR.
+  - **Hasher migration:** after #138 lands, change import.rs `H: Hasher` to `Blake2b256` and the Lean `hS` binders, then re-extract. Don't open the PR with the old trait.
+  - **Wrapper `import_block`:** root (#176), xh (#182, on main), dom (`jam_ring::root::domain_size`). Unify hxfit with #182's hfit.
+  - **Closed theorems:** `_pvm`, `_interp` (lean/Refines/JamBlock/Closed.lean); recompiler `import_block_spec` (lean-isa/RecompArm64/BlockImport.lean). #191 is on main.
+  - **Later:** core child's `stateInv_preserved_of` corollary.
+- Then: README rows from docs/block-import-claims-draft.md, the SRS row, the R4 vector check. Message the parent BEFORE the PR. Do not merge until Adam decides h64, the physical category and BlockAccOK.
 
 ## Branches and PRs
 
