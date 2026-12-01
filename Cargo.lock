@@ -301,8 +301,11 @@ dependencies = [
 name = "jam-safrole"
 version = "0.0.0"
 dependencies = [
+ "jam-bandersnatch",
  "jam-codec",
+ "jam-crypto-field",
  "jam-hash",
+ "jam-ring",
 ]
 
 [[package]]
@@ -334,6 +337,11 @@ version = "0.0.0"
 dependencies = [
  "jam-authorization",
  "jam-codec",
+ "jam-collections",
+ "jam-crypto-field",
+ "jam-disputes",
+ "jam-ed25519",
+ "jam-hash",
 ]
 
 [[package]]

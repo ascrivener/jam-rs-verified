@@ -318,4 +318,50 @@ theorem encodeCredential_eq (a : List (Nat × JAM.Blob)) :
 theorem guarantee_eq (g : JAM.Guarantee) :
     g.encode = g.report.encode ++ JAM.Codec.fixed 4 g.slot ++ JAM.encodeCredential g.credential := rfl
 
+/-! ## The extrinsic and the block (jam-lean `JAM/Block.lean`) -/
+
+/-- $\mathcal{E}$ of a boolean (jam-lean `Codec.bool`). -/
+theorem bool_eq (b : Bool) : JAM.Codec.bool b = JAM.Codec.nat (if b then 1 else 0) := rfl
+
+/-- A judgment $(v, \mathcal{E}_2(i), s)$ (jam-lean `Judgment.encode`). -/
+theorem judgment_eq (j : JAM.Judgment) :
+    j.encode = JAM.Codec.bool j.valid ++ JAM.Codec.fixed 2 j.index ++ JAM.Codec.blob j.signature := rfl
+
+/-- $\mathcal{E}_D$ (jam-lean `Disputes.encode`). -/
+theorem disputes_eq (d : JAM.Disputes) :
+    d.encode =
+      JAM.Codec.varSeq (fun v => JAM.Codec.blob v.target ++ JAM.Codec.fixed 4 v.age ++
+        JAM.Codec.varSeq JAM.Judgment.encode v.votes) d.verdicts ++
+      JAM.Codec.varSeq (fun c => JAM.Codec.blob c.target ++ JAM.Codec.blob c.key ++
+        JAM.Codec.blob c.signature) d.culprits ++
+      JAM.Codec.varSeq (fun f => JAM.Codec.blob f.target ++ JAM.Codec.bool f.valid ++
+        JAM.Codec.blob f.key ++ JAM.Codec.blob f.signature) d.faults := rfl
+
+/-- $\mathcal{E}_T$ (jam-lean `encodeTickets`). -/
+theorem encodeTickets_eq (xs : List JAM.TicketProof) :
+    JAM.encodeTickets xs = JAM.Codec.varSeq (fun t => JAM.Codec.fixed 1 t.attempt ++ JAM.Codec.blob t.proof) xs :=
+  rfl
+
+/-- $\mathcal{E}_P$ (jam-lean `encodePreimages`). -/
+theorem encodePreimages_eq (xs : List JAM.Preimage) :
+    JAM.encodePreimages xs = JAM.Codec.varSeq (fun p => JAM.Codec.fixed 4 p.requester ++ JAM.Codec.var p.blob) xs :=
+  rfl
+
+/-- $\mathcal{E}_G$ (jam-lean `encodeGuarantees`). -/
+theorem encodeGuarantees_eq (xs : List JAM.Guarantee) :
+    JAM.encodeGuarantees xs = JAM.Codec.varSeq JAM.Guarantee.encode xs := rfl
+
+/-- $\mathcal{E}_A$ (jam-lean `encodeAssurances`). -/
+theorem encodeAssurances_eq (xs : List JAM.Assurance) :
+    JAM.encodeAssurances xs = JAM.Codec.varSeq (fun a => JAM.Codec.bits a.bitfield ++
+      JAM.Codec.fixed 2 a.assurer ++ JAM.Codec.blob a.signature) xs := rfl
+
+/-- $\mathcal{E}$ of the extrinsic (jam-lean `Extrinsic.encode`). -/
+theorem extrinsic_eq (x : JAM.Extrinsic) :
+    x.encode = JAM.encodeTickets x.tickets ++ JAM.encodePreimages x.preimages ++
+      JAM.encodeGuarantees x.guarantees ++ JAM.encodeAssurances x.assurances ++ x.disputes.encode := rfl
+
+/-- $\mathcal{E}(\mathbf{B})$ (jam-lean `Block.encode`). -/
+theorem block_eq (b : JAM.Block) : b.encode = b.header.encode ++ b.extrinsic.encode := rfl
+
 end Spec.Codec

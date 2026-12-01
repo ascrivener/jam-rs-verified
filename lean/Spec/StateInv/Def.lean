@@ -5,6 +5,7 @@ import Spec.StateInv.History
 import Spec.StateInv.Privileged
 import Spec.AccumulateTop
 import Spec.BlockStats
+import Spec.StateInv.Lengths
 
 /-! # The chain invariant `StateInv` and its checker
 
@@ -20,7 +21,12 @@ example, a ψ set larger than 16τ (possible only if it was not reached block by
 state, e.g. a hand-made genesis with τ = 0 and a non-empty ψ) fails `StateInv` and
 `checkStateInv` returns `false` on it.
 
-S4 `ready` and S5 `stats` are fields (#159's `ReadyBound`, #173's `StatsBound`). -/
+S4 `ready` and S5 `stats` are fields (#159's `ReadyBound`, #173's `StatsBound`).
+
+**L1–L8 need $\mathsf{C} \ge 2$.** L1 asks $|\kappa|, |\lambda|, |\iota|, |\gamma_P| \in \mathbb{V} =
+\{3c \mid 2 \le c \le \mathsf{C}\}$ (GP eq. `valcount`, jam-lean's `validKeyCount`), and 𝕍 is empty
+for $\mathsf{C} \le 1$, so `StateInv` is unsatisfiable then (`two_le_of_stateInv`); the witness
+`stateInv_minimal` takes `2 ≤ C`. -/
 
 namespace Spec.StateInv
 
@@ -74,6 +80,9 @@ structure StateInv (params : Params) (σ : JAM.State) : Prop where
   footprint : Spec.Acc.FootprintInv σ.accounts
   /-- R-c: |χ_Z| ≤ ⌊2^32/12⌋. -/
   alwaysAccSize : σ.alwaysAcc.size ≤ aaMax
+  /-- **L1–L8**: the validator sets' sizes in 𝕍, and the lengths of α, φ, χ_A, γ_A, γ_S, η and β_H
+      (`Spec.StateInv.Lengths`). -/
+  lengths : Lengths params σ
 
 /-! ## The checker -/
 
@@ -117,13 +126,25 @@ def checkAccounts (d : Accounts) : Bool :=
       decide (p.2.minBalance ≤ p.2.balance + p.2.supervisorBalance) && decide (p.2.gratis < 2 ^ 64) &&
         decide (p.2.entries.size ≤ p.2.items)
 
+def checkLengths (p : Params) (σ : JAM.State) : Bool :=
+  JAM.AccHost.validKeyCount p.coreCount σ.active.length &&
+    JAM.AccHost.validKeyCount p.coreCount σ.prev.length &&
+    JAM.AccHost.validKeyCount p.coreCount σ.staging.length &&
+    JAM.AccHost.validKeyCount p.coreCount σ.pending.length &&
+    decide (σ.authPools.length = p.coreCount) && σ.authPools.all (fun a => decide (a.length ≤ p.authPoolSize)) &&
+    decide (σ.authQueue.length = p.coreCount) && σ.authQueue.all (fun q => decide (q.length = p.authQueueSize)) &&
+    decide (σ.assigners.length = p.coreCount) && decide (σ.accumulator.length ≤ p.epochLen) &&
+    decide (σ.sealKeys.length = p.epochLen) && decide (σ.eta.length = 4) &&
+    decide (σ.recent.history.length ≤ p.recentHistoryLen) &&
+    σ.recent.history.all (fun b => decide (b.reported.size ≤ p.coreCount))
+
 /-- **The checker**: decides `StateInv params σ` (`checkStateInv_iff`). -/
 def checkStateInv (params : Params) (σ : JAM.State) : Bool :=
   checkRho params σ.avail && checkPsi σ.disputes σ.tau &&
     decide (σ.recent.belt.length ≤ σ.tau + 1) && checkReady params σ.ready &&
     checkStats params σ && checkReadyDeps params σ.ready &&
     checkAccumulated params σ.accumulated && checkAccounts σ.accounts &&
-    decide (σ.alwaysAcc.size ≤ aaMax)
+    decide (σ.alwaysAcc.size ≤ aaMax) && checkLengths params σ
 
 /-! ## Soundness and completeness -/
 
@@ -191,20 +212,33 @@ theorem checkAccounts_iff (d : Accounts) : checkAccounts d = true ↔
     have hk := (hm p.1 p.2).1 hp
     exact ⟨⟨(hd _ _ hk).1, (hd _ _ hk).2⟩, hf _ _ hk⟩
 
+theorem checkLengths_iff (p : Params) (σ : JAM.State) : checkLengths p σ = true ↔ Lengths p σ := by
+  unfold checkLengths
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, and_assoc]
+  constructor
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+
 /-- **`checkStateInv` decides `StateInv`** (sound and complete). -/
 theorem checkStateInv_iff (params : Params) (σ : JAM.State) :
     checkStateInv params σ = true ↔ StateInv params σ := by
   unfold checkStateInv
   simp only [Bool.and_eq_true, decide_eq_true_eq, checkRho_iff, checkPsi_iff, checkReady_iff, checkStats_iff, checkReadyDeps_iff,
-    checkAccumulated_iff, checkAccounts_iff]
+    checkAccumulated_iff, checkAccounts_iff, checkLengths_iff]
   constructor
-  · rintro ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
-    exact ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9⟩
-  · rintro ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9⟩
-    exact ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩
+  · rintro ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩, hl⟩
+    exact ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9, hl⟩
+  · rintro ⟨h1, h2, h3, h0, hs, h4, h5, h6, h7, h8, h9, hl⟩
+    exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h0⟩, hs⟩, h4⟩, h5⟩, ⟨h6, h7, h8⟩⟩, h9⟩, hl⟩
 
 theorem stateInv_of_check {params : Params} {σ : State} (h : checkStateInv params σ = true) :
     StateInv params σ := (checkStateInv_iff params σ).1 h
+
+/-- **`StateInv` needs $\mathsf{C} \ge 2$**: 𝕍 is empty for $\mathsf{C} \le 1$ (GP eq. `valcount`). -/
+theorem two_le_of_stateInv {params : Params} {σ : State} (h : StateInv params σ) : 2 ≤ params.coreCount :=
+  two_le_of_validKeyCount h.lengths.active
 
 end Spec.StateInv
 
@@ -214,18 +248,31 @@ open JAM
 
 /-! ## Satisfiability: a state meeting `StateInv` for any parameters -/
 
-/-- A minimal state: ρ has `C` empty cores, ω and ξ have `E` empty entries, and everything else is empty
-    or zero. -/
+/-- A minimal state: ρ, α, φ and χ_A have `C` entries (empty, `Q` empty hashes, empty, 0), ω and ξ have
+    `E` empty entries, γ_S has `E` empty keys, η four empty hashes, κ, λ, ι and γ_P six null keys
+    ($6 = 3 \cdot 2 \in \mathbb{V}$ for $\mathsf{C} \ge 2$), and everything else is empty or zero. -/
 def minimalState (params : Params) : State :=
-  { authPools := [], authQueue := [], recent := { history := [], belt := [] }, lastAccOut := [],
-    pending := [], ringRoot := [], sealKeys := .keys [], accumulator := [], accounts := ∅, eta := [],
-    staging := [], active := [], prev := [], avail := List.replicate params.coreCount none, tau := 0,
-    manager := 0, assigners := [], delegator := 0, registrar := 0, alwaysAcc := ∅, disputes := {},
+  { authPools := List.replicate params.coreCount [],
+    authQueue := List.replicate params.coreCount (List.replicate params.authQueueSize []),
+    recent := { history := [], belt := [] }, lastAccOut := [],
+    pending := List.replicate 6 ValidatorKey.null, ringRoot := [],
+    sealKeys := .keys (List.replicate params.epochLen []), accumulator := [], accounts := ∅,
+    eta := List.replicate 4 [], staging := List.replicate 6 ValidatorKey.null,
+    active := List.replicate 6 ValidatorKey.null, prev := List.replicate 6 ValidatorKey.null,
+    avail := List.replicate params.coreCount none, tau := 0,
+    manager := 0, assigners := List.replicate params.coreCount 0, delegator := 0, registrar := 0,
+    alwaysAcc := ∅, disputes := {},
     valStats := [], valStatsLast := [], coreStats := [], serviceStats := ∅, ready := List.replicate params.epochLen [],
     accumulated := List.replicate params.epochLen ∅ }
 
-/-- **`StateInv` is satisfiable** for every parameter set. -/
-theorem stateInv_minimal (params : Params) : StateInv params (minimalState params) where
+theorem validKeyCount_six {C : Nat} (hC : 2 ≤ C) : JAM.AccHost.validKeyCount C 6 = true := by
+  rw [Spec.Acc.validKeyCount_eq]
+  simpa using hC
+
+/-- **`StateInv` is satisfiable** for every parameter set with $\mathsf{C} \ge 2$ (the only ones for
+    which it can hold, `two_le_of_stateInv`). -/
+theorem stateInv_minimal (params : Params) (hC : 2 ≤ params.coreCount) :
+    StateInv params (minimalState params) where
   rho := ⟨List.length_replicate .., fun o ho a hoa => by
     rw [List.eq_of_mem_replicate ho] at hoa; cases hoa⟩
   psi := psiBound_empty 0
@@ -244,11 +291,17 @@ theorem stateInv_minimal (params : Params) : StateInv params (minimalState param
   deposit := fun k a h => by simp [minimalState] at h
   footprint := fun k a h => by simp [minimalState] at h
   alwaysAccSize := by simp [minimalState]
+  lengths := by
+    have h6 := validKeyCount_six hC
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      simp [minimalState, SealKeys.length, h6]
 
 /-- At the tiny parameters (a satisfiability witness, not the trace genesis; the trace genesis states are checked by `Tools/StateInvTraces.lean`). -/
-theorem stateInv_witness_tiny : StateInv Params.tiny (minimalState Params.tiny) := stateInv_minimal _
+theorem stateInv_witness_tiny : StateInv Params.tiny (minimalState Params.tiny) :=
+  stateInv_minimal _ (by decide)
 
 /-- At the full parameters. -/
-theorem stateInv_witness_full : StateInv Params.full (minimalState Params.full) := stateInv_minimal _
+theorem stateInv_witness_full : StateInv Params.full (minimalState Params.full) :=
+  stateInv_minimal _ (by decide)
 
 end Spec.StateInv

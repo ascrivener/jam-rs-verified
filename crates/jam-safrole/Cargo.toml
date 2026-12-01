@@ -9,3 +9,6 @@ publish = false
 jam-codec = { path = "../jam-codec" }
 jam-hash = { path = "../jam-hash" }
 
+jam-crypto-field = { path = "../jam-crypto-field" }
+jam-bandersnatch = { path = "../jam-bandersnatch" }
+jam-ring = { path = "../jam-ring" }
