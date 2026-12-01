@@ -123,3 +123,12 @@ fn fq_from_be_checked_and_is_canonical_at_p() {
     p_int[0] += 1;
     assert!(!jam_crypto_field::fq::is_canonical(&p_int));
 }
+
+/// Mutation triage: little-endian output of a limb at its maximum (2^64 - 1).
+#[test]
+fn fq_to_le_of_a_full_limb() {
+    let a = jam_crypto_field::fq::from_u64(u64::MAX);
+    let le = jam_crypto_field::fq::to_le(&a);
+    assert_eq!(&le[..8], &[0xff; 8]);
+    assert_eq!(&le[8..], &[0u8; 40][..]);
+}

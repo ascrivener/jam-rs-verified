@@ -68,7 +68,7 @@ fn point_outside_the_subgroup_is_rejected() {
 
 #[test]
 fn non_canonical_coordinates_are_rejected() {
-    // x = P (the field order), y = 0: the coordinate is out of range, whatever the curve says.
+    // x = P (the field order): out of range, though x = P ≡ 0 with y = 2 would be on the curve.
     let mut p_be = fq::to_be(&fq::neg(&fq::one())); // P - 1
     p_be[47] += 1; // P (P - 1 ends in 0xaa)
     let mut c = p_be;
@@ -76,5 +76,26 @@ fn non_canonical_coordinates_are_rejected() {
     assert!(g1::decompress(&c).is_none());
     let mut u = [0u8; 96];
     u[..48].copy_from_slice(&p_be);
+    u[95] = 2;
     assert!(g1::decode_uncompressed(&u, 0).is_none());
+    u[..48].copy_from_slice(&[0; 48]);
+    assert!(g1::decode_uncompressed(&u, 0).is_some()); // (0, 2) itself is on the curve
+}
+
+#[test]
+fn decode_uncompressed_offset_and_infinity_flag() {
+    let mut u = [0u8; 97];
+    u[96] = 2; // (0, 2) at offset 1
+    assert!(g1::decode_uncompressed(&u, 1).is_some());
+    assert!(g1::decode_uncompressed(&u, 2).is_none()); // fewer than 96 octets left
+    assert!(g1::decode_uncompressed(&u[..96], 1).is_none());
+    // the infinity flag needs both coordinates zero
+    let mut i = [0u8; 96];
+    i[0] = 0x40;
+    assert!(g1::decode_uncompressed(&i, 0).map_or(false, |p| p.inf));
+    i[95] = 1;
+    assert!(g1::decode_uncompressed(&i, 0).is_none());
+    i[95] = 0;
+    i[47] = 1;
+    assert!(g1::decode_uncompressed(&i, 0).is_none());
 }
