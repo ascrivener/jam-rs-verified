@@ -76,7 +76,8 @@ structure StateInv (params : Params) (σ : JAM.State) : Prop where
   balance : Spec.Acc.BalanceBound σ.accounts
   /-- S6b: every account keeps its threshold balance, and its gratis offset fits 64 bits. -/
   deposit : Spec.Acc.DepositOK σ.accounts
-  /-- S6c: every account's dictionary has at most `items` entries. -/
+  /-- S6c: every account's dictionary has at most `items` entries. Redundant for now:
+      `stateInv_preserved` derives σ′'s from the `AcctCap` row, whose round-0 conjunct contains σ's. -/
   footprint : Spec.Acc.FootprintInv σ.accounts
   /-- R-c: |χ_Z| ≤ ⌊2^32/12⌋. -/
   alwaysAccSize : σ.alwaysAcc.size ≤ aaMax
