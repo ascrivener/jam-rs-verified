@@ -35,6 +35,7 @@ mod ed25519;
 mod hash;
 mod disputes;
 mod history;
+mod preimages;
 mod pvm;
 mod pvm_blob;
 mod pvm_memory;
@@ -165,5 +166,6 @@ fn main() -> io::Result<()> {
     disputes::cases(&mut w, &mut rng, n)?;
     history::cases(&mut w, &mut rng, n)?;
     safrole::cases(&mut w, &mut rng, n)?;
+    preimages::cases(&mut w, &mut rng, n)?;
     w.flush()
 }
