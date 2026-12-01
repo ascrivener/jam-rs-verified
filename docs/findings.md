@@ -129,5 +129,5 @@ every state and block re-encodes exactly.
   "tiny-like" parameters, where jam-lean's `Params.tiny` has `Cmaxauthcodesize` = 196,608 and
   `Cmaxinputsize` = 13,791,360. Host-call and instruction traces of the Rust and of the pinned
   jam-lean (`de9fc64`) agreed in every register and gas value up to the load of the first byte
-  where the two encodings differ. With jam-lean's values the step passes. Lesson: the harness's
+  where the two encodings differ. With jam-lean's values the step passes. Confirming check: the unmodified pinned jam-lean run with the old values (𝖶_A = 64,000, 𝖶_I = 13,000,000) produces the Rust's old value `70249c5bef3b7ce8` on that step, as `import_block`'s theorem predicts for those params. Lesson: the harness's
   `Params` must be jam-lean's field for field, since services can observe every field.

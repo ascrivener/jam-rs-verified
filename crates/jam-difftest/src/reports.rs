@@ -31,6 +31,7 @@ impl LookupAnchor for StubAnchor {
 }
 
 /// Tiny-like parameters (2 cores, rotation 4, epoch 12), as `work_params`' 29 fields.
+/// Not jam-lean's `Params.tiny`: 𝖶_A and 𝖶_I differ (64,000 and 13,000,000 here; docs/findings.md R2).
 fn params() -> (Params, String) {
     let p = Params {
         item_deposit: 10, byte_deposit: 1, base_deposit: 100, core_count: 2, expunge_period: 32,
