@@ -227,11 +227,10 @@ dependencies = [
 name = "jam-preimages"
 version = "0.0.0"
 dependencies = [
- "blake2",
  "jam-account",
  "jam-codec",
  "jam-collections",
- "jam-shuffle",
+ "jam-hash",
 ]
 
 [[package]]

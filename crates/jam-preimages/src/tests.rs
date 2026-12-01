@@ -2,14 +2,7 @@ use super::*;
 use jam_account::ServiceAccount;
 use jam_collections::SortedMap;
 
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
-type B = Blake2b256;
+type B = jam_hash::Blake2b;
 
 fn account() -> ServiceAccount {
     ServiceAccount {
