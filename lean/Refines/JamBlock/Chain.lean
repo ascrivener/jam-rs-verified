@@ -184,4 +184,160 @@ theorem import_chain_core {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (k
         refine ⟨y, hy, ?_⟩
         rw [show (blockOf b).header = header b.header from rfl, he]; rfl
 
+/-- **Block import along a chain, crypto a parameter.** `import_chain_core` with the block-level step
+    `Discharge.import_block_with_spec_inv`: the Rust run of `import_block_with` over `blocks` returns
+    jam-lean's `importChainWith P c` through `Lifts`. Hypotheses: those of `import_block_with_spec`
+    that do not depend on the block (the instance refinements, `h64`, `ParamsOK`), `0 < E`, `StateInvR`
+    and `StateInv` of the starting state, `hanc`, `hlen` (the ancestors stay a slice), `hfit` over every
+    header, `BlockOK` for every block and `ChainOK` (at every block, at jam-lean's intermediate state:
+    `hBA`, `hAC`, `hcap`, `hroot`). Ancestors are never truncated (`Spec.BlockImport.importChainWith`). -/
+theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
+    (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
+    (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
+    (hHB : HashRefines hB.hash256) (rp : jam_work.Params) (ring : R) (c : JAM.Crypto)
+    (hE' : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
+    (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hE : 0 < (Work.paramsOf rp).epochLen)
+    (rootOf : state.State → Std.Array U8 32#usize)
+    (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) (inv : I) (chain : JAM.Chain)
+    (anc : List jam_codec.Header) (s : state.State)
+    (hanc : chain.ancestors = anc.map header) (hs : StateInvR s)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hlen : anc.length + blocks.length ≤ Usize.max)
+    (hfit : ∀ g ∈ anc ++ blocks.map (fun bx => bx.1.header), (header g).encode.length ≤ Usize.max)
+    (hblk : ∀ bx ∈ blocks, BlockOK bx)
+    (hC : ChainOK (Work.paramsOf rp) c rootOf chain (stateOf s) blocks) :
+    importChainR hB kI einst vinst rinst invI memI rp ring rootOf inv anc s blocks ⦃ p =>
+      Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
+        (Spec.BlockImport.importChainWith (Work.paramsOf rp) c chain (stateOf s)
+          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+  import_chain_core hB kI einst vinst rinst invI memI rp ring c
+    (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hcap hu hall hI hBA hAC hxfit =>
+      Discharge.import_block_with_spec_inv hB kI einst vinst rinst invI memI hHB rp ring inv c chain
+        ancestors hanc root xh s b hfit hroot hxh hsort hs hcap hE' hR hV hu Rm hinv hok hK h64 hP hall hI
+        hBA hAC hxfit)
+    hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
+
+/-- **Block import along a chain, every cryptographic primitive proved** (Ψ_M a parameter):
+    `import_chain_core` with `Closed.import_block_spec_pvm_inv`, targeting jam-lean's
+    `importChainWith P (cryptoFor srs (ringDomainOf P))`. -/
+theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke I M)
+    (memI : jam_pvm.mem.Mem M) {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
+    (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
+    (k : jam_hash.shake.Shake) (rp : jam_work.Params)
+    (hd : dom.val = ringDomainOf (Work.paramsOf rp))
+    (Rm : M → PVM.Memory → Prop)
+    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
+    (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hE : 0 < (Work.paramsOf rp).epochLen)
+    (rootOf : state.State → Std.Array U8 32#usize)
+    (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) (inv : I) (chain : JAM.Chain)
+    (anc : List jam_codec.Header) (s : state.State)
+    (hanc : chain.ancestors = anc.map header) (hs : StateInvR s)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hlen : anc.length + blocks.length ≤ Usize.max)
+    (hfit : ∀ g ∈ anc ++ blocks.map (fun bx => bx.1.header), (header g).encode.length ≤ Usize.max)
+    (hblk : ∀ bx ∈ blocks, BlockOK bx)
+    (hC : ChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) rootOf chain
+      (stateOf s) blocks) :
+    importChainR Closed.blakeProved Closed.keccakProved Closed.edProved Closed.vrfProved Closed.ringProved
+        invI memI rp ⟨S, dom, h, k⟩ rootOf inv anc s blocks ⦃ p =>
+      Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
+        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
+          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+  import_chain_core _ _ _ _ _ invI memI rp _ _
+    (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hcap hu hall hI hBA hAC hxfit =>
+      Closed.import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b
+        hfit hroot hxh hsort hs hcap hu Rm hinv hok h64 hP hall hI hBA hAC hxfit)
+    hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
+
+/-- **Block import along a chain, fully closed (the PVM interpreter).** `import_chain_spec_pvm` with Ψ_M
+    the proved PVM interpreter on the page memory. -/
+theorem import_chain_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Srs}
+    (hSrs : Refines.JamRing.SrsRepr S srs) (dom : Usize) (h : jam_hash.sha512.Sha512Impl)
+    (k : jam_hash.shake.Shake) (rp : jam_work.Params)
+    (hd : dom.val = ringDomainOf (Work.paramsOf rp)) (h64 : 2 ^ 32 < Usize.max)
+    (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hE : 0 < (Work.paramsOf rp).epochLen)
+    (rootOf : state.State → Std.Array U8 32#usize)
+    (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) (inv : jam_accumulate.invoke.Interp)
+    (chain : JAM.Chain) (anc : List jam_codec.Header) (s : state.State)
+    (hanc : chain.ancestors = anc.map header) (hs : StateInvR s)
+    (hI : Spec.StateInv.StateInv (Work.paramsOf rp) (stateOf s))
+    (hlen : anc.length + blocks.length ≤ Usize.max)
+    (hfit : ∀ g ∈ anc ++ blocks.map (fun bx => bx.1.header), (header g).encode.length ≤ Usize.max)
+    (hblk : ∀ bx ∈ blocks, BlockOK bx)
+    (hC : ChainOK (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) rootOf chain
+      (stateOf s) blocks) :
+    importChainR Closed.blakeProved Closed.keccakProved Closed.edProved Closed.vrfProved Closed.ringProved
+        jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+        jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rp ⟨S, dom, h, k⟩ rootOf inv anc s blocks ⦃ p =>
+      Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
+        (Spec.BlockImport.importChainWith (Work.paramsOf rp)
+          (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp))) chain (stateOf s)
+          (blocks.map (fun bx => blockOf bx.1))) ⦄ :=
+  import_chain_spec_pvm _ _ hSrs dom h k rp hd Bridge.Pvm.memRel
+    (Refines.JamAccumulate.invokeRefinesInv_interp h64) Refines.JamPvm.memory_memOK h64 hP hE rootOf blocks
+    inv chain anc s hanc hs hI hlen hfit hblk hC
+
 end Refines.JamBlock.Chain
+
+namespace Refines.JamBlock.Witness
+
+open Refines.JamBlock.Chain
+
+/-- The chain hypotheses at the one-block witness: only the split `[] ++ [(b0, xh0)]` exists, at σ0. -/
+theorem witness_chainOK (c : JAM.Crypto) :
+    ChainOK JAM.Params.tiny c (fun _ => root0) chain0 (stateOf s0) [(b0, xh0)] := by
+  intro pre bx post σ ts hb hr
+  match pre, hb with
+  | [], hb =>
+    simp only [List.nil_append, List.cons.injEq] at hb
+    obtain ⟨rfl, -⟩ := hb
+    simp only [List.map_nil, Spec.BlockImport.importChainWith_nil, Except.ok.injEq, Prod.mk.injEq] at hr
+    obtain ⟨rfl, -⟩ := hr
+    refine ⟨by simpa using witness_hBA c chain0, by simpa using witness_hAC c chain0, ?_, ?_⟩
+    · obtain ⟨h1, h2, h3, h4⟩ := witness_hs.disputes
+      have hc := witness_hcap
+      simp only [Bridge.StateCap] at hc
+      simp only [DisputesCapJ, stateOf, disputesState,
+        Bridge.JamCollections.sortedSet_size _ _ h1, Bridge.JamCollections.sortedSet_size _ _ h2,
+        Bridge.JamCollections.sortedSet_size _ _ h3, Bridge.JamCollections.sortedSet_size _ _ h4]
+      exact hc
+    · intro s' _ _; exact witness_hroot
+  | _ :: pre', hb =>
+    have := congrArg List.length hb
+    simp at this
+
+/-- **The chain hypotheses are satisfiable**: `import_chain_with_spec` at the one-block chain
+    `[(b0, xh0)]` from s0, with the model instances of `witness_spec` and `rootOf := fun _ => root0`.
+    A one-block witness exercises every hypothesis but not the carry-forward between two blocks. -/
+theorem import_chain_spec_witness (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max) :
+    importChainR blakeInst Refines.JamHistory.keccakInst (modelEd c) (modelVrf c) (modelRing c)
+      jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () (fun _ => root0) () anc0.val s0 [(b0, xh0)] ⦃ p =>
+      Lifts (fun st : state.State × List jam_block.ImportTrace => (stateOf st.1, st.2.map importTrace)) p.1
+        (Spec.BlockImport.importChainWith JAM.Params.tiny c chain0 (stateOf s0) [blockOf b0]) ⦄ := by
+  have hP : Refines.JamBlock.ParamsOK (Work.paramsOf rpTiny) := by
+    rw [paramsOf_rpTiny]; exact Refines.JamBlock.paramsOK_tiny
+  have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by
+    rw [paramsOf_rpTiny]; exact witness_hI
+  have hC : ChainOK (Work.paramsOf rpTiny) c (fun _ => root0) chain0 (stateOf s0) [(b0, xh0)] := by
+    rw [paramsOf_rpTiny]; exact witness_chainOK c
+  have := import_chain_with_spec blakeInst Refines.JamHistory.keccakInst (modelEd c) (modelVrf c)
+    (modelRing c) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
+    jam_pvm.memory.Memory.Insts.Jam_pvmMemMem hashRefines_model rpTiny () c (modelEd_refines c)
+    (bsRingRefines_model c hc) (bsVrfRefines_model c hc) Bridge.Pvm.memRel
+    (Refines.JamAccumulate.invokeRefinesInv_interp h64) Refines.JamPvm.memory_memOK keccakRefines_model h64
+    hP (by rw [paramsOf_rpTiny]; decide) (fun _ => root0) [(b0, xh0)] () chain0 anc0.val s0 witness_hanc
+    witness_hs hI (by simp only [anc0, Slice.new_val, List.length_nil, List.length_singleton]; scalar_tac)
+    (fun g hg => witness_hfit g (by simpa using hg))
+    (fun bx hbx => by
+      simp only [List.mem_singleton] at hbx; subst hbx
+      exact ⟨witness_hxh, witness_hsort, witness_hu, witness_hall, witness_hxfit⟩)
+    hC
+  rwa [paramsOf_rpTiny] at this
+
+end Refines.JamBlock.Witness
