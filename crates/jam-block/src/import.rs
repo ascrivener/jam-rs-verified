@@ -10,7 +10,6 @@
 use jam_accumulate::accumulation::{AccState, AccumulationError};
 use jam_accumulate::ctx::PartialState;
 use jam_accumulate::invoke::Invoke;
-use jam_account::Hasher;
 use jam_assurances::{AssurancesError, AssurancesInput};
 use jam_account::Accounts;
 use jam_accumulate::accumulation::ReadyEntry;
@@ -353,7 +352,7 @@ pub fn seal_stage<V: BsVrf>(params: &Params, saf: &SafroleState, h: &Header) -> 
 
 /// Stage 5 (jam-lean `assurancesStage`): §11.2. `active_ed` is $(\kappa_v)_e$ and `rho` is
 /// $\rho^\dagger$.
-pub fn assurances_stage<H: Hasher, E: jam_ed25519::EdVerify>(
+pub fn assurances_stage<H: Blake2b256, E: jam_ed25519::EdVerify>(
     params: &Params,
     active_ed: Vec<Hash>,
     saf: &SafroleState,
@@ -371,7 +370,7 @@ pub fn assurances_stage<H: Hasher, E: jam_ed25519::EdVerify>(
 /// Stage 6 (jam-lean `guaranteesStage`): §11.3–§11.5, with $\mathbf{A}$ built from `ancestors`
 /// and the block's header. `psi` is $\psi'$, `recent_dagger` is $\beta_H^\dagger$, `known` the known
 /// packages and `rho` is $\rho^\ddagger$.
-pub fn guarantees_stage<H: Blake2b256 + Hasher, E: jam_ed25519::EdVerify>(
+pub fn guarantees_stage<H: Blake2b256, E: jam_ed25519::EdVerify>(
     params: &Params,
     ancestors: &[Header],
     h: &Header,
@@ -454,7 +453,7 @@ fn acc_stats(a: &[(u32, jam_accumulate::accumulation::AccStat)]) -> Vec<jam_work
 
 /// The stages after the guarantees transition (jam-lean `Spec.BlockImport.afterGuarantees`):
 /// §12 accumulation, §7 recent history, §12.4 preimages, §8 authorizations, §13 statistics, and σ′.
-pub fn after_guarantees<H: Blake2b256 + Hasher, K: Keccak256, I: Invoke<M>, M: Mem>(
+pub fn after_guarantees<H: Blake2b256, K: Keccak256, I: Invoke<M>, M: Mem>(
     params: &Params,
     inv: &mut I,
     k: Kept,
@@ -579,7 +578,7 @@ pub fn after_guarantees<H: Blake2b256 + Hasher, K: Keccak256, I: Invoke<M>, M: M
 
 /// $\Upsilon(\sigma, B)$ (jam-lean `importBlockWith`): the stages in sequence.
 pub fn import_block_with<
-    H: Blake2b256 + Hasher,
+    H: Blake2b256,
     K: Keccak256,
     E: jam_ed25519::EdVerify,
     V: BsVrf,

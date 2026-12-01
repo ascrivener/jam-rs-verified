@@ -278,7 +278,7 @@ open Aeneas Aeneas.Std Result jam_block Bridge Bridge.Block Bridge.JamCollection
     run-level hypotheses discharged from `StateInv` (ω, ξ, ρ, χ_Z, β_B, balances, deposits),
     `ParamsOK`, the per-block `BlockAccOK` and the trusted `AcctCap` row; the guarantees facts `hgo`
     (and with them π′_C's fit, from |𝐑| ≤ C by `throughGuarantees_avail`) come from the guarantees stage's success (`Spec.BlockImportAssembly.throughGuarantees_go`). -/
-theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
+theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (hHB : HashRefines hB.hash256)
@@ -291,7 +291,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
     (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
-    (hHS : HashRefines hS.hash256) (Rm : M → PVM.Memory → Prop)
+    (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp))
@@ -300,11 +300,11 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (hBA : BlockAccOK (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
     (hAC : AcctCap (Work.paramsOf rp) c chain (stateOf s) (blockOf b))
     (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
-    import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
+    import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ :=
-  Assembly.import_block_with_spec_run hB hS kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
-    hanc root xh s b hfit hroot hxh hsort hs (knownFits_of_inv s hI hs hP h64) hcap hE hR hV hu hHS Rm hinv hok hK h64 hP hall
+  Assembly.import_block_with_spec_run hB kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
+    hanc root xh s b hfit hroot hxh hsort hs (knownFits_of_inv s hI hs hP h64) hcap hE hR hV hu Rm hinv hok hK h64 hP hall
     (fun _ _ _ h => Spec.BlockImportAssembly.safroleStage_active_lt h hI.lengths hP.validators)
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)

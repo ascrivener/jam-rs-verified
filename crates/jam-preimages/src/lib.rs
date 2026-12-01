@@ -3,13 +3,14 @@
 //! integrated into the accounts $\delta^\ddagger$ after accumulation at timeslot $\tau'$.
 //!
 //! The errors and their order are jam-lean's: the count bound, the data bound, the order, then
-//! providability. The hash $\mathcal{H}$ (Blake2b-256) is a parameter: jam-shuffle's [`Hasher`].
+//! providability. The hash $\mathcal{H}$ (Blake2b-256) is a parameter: [`jam_hash::Blake2b256`].
 //!
 //! Style: no `unsafe`, plain `while` loops, no iterator chains, no `dyn`.
 
 #![forbid(unsafe_code)]
 
-use jam_account::{Accounts, Hasher};
+use jam_account::Accounts;
+use jam_hash::Blake2b256;
 use jam_codec::Preimage;
 
 /// Why a preimages extrinsic is invalid (jam-lean `PreimageError`, the vectors' names).
@@ -79,7 +80,7 @@ pub fn data_fits(xs: &[Preimage]) -> bool {
 }
 
 /// $\mathbf{l}[h, z] = []$ in account `a`.
-fn request_empty<H: Hasher>(a: &jam_account::ServiceAccount, h: &[u8; 32], z: u64) -> bool {
+fn request_empty<H: Blake2b256>(a: &jam_account::ServiceAccount, h: &[u8; 32], z: u64) -> bool {
     match a.request_get::<H>(h, z) {
         Some(t) => t.is_empty(),
         None => false,
@@ -87,7 +88,7 @@ fn request_empty<H: Hasher>(a: &jam_account::ServiceAccount, h: &[u8; 32], z: u6
 }
 
 /// $Y(\mathbf{d}, s, \mathbf{i})$ (GP §12.2, jam-lean `providable`).
-pub fn providable<H: Hasher>(d: &Accounts, s: u32, i: &[u8]) -> bool {
+pub fn providable<H: Blake2b256>(d: &Accounts, s: u32, i: &[u8]) -> bool {
     match d.get(&s) {
         Some(a) => request_empty::<H>(a, &H::hash256(i), i.len() as u64),
         None => false,
@@ -95,7 +96,7 @@ pub fn providable<H: Hasher>(d: &Accounts, s: u32, i: &[u8]) -> bool {
 }
 
 /// Every pair of $\mathbf{E}_P$ is providable in `d`.
-pub fn all_providable<H: Hasher>(d: &Accounts, xs: &[Preimage]) -> bool {
+pub fn all_providable<H: Blake2b256>(d: &Accounts, xs: &[Preimage]) -> bool {
     let mut i = 0;
     while i < xs.len() {
         if !providable::<H>(d, xs[i].requester, &xs[i].blob) {
@@ -107,7 +108,7 @@ pub fn all_providable<H: Hasher>(d: &Accounts, xs: &[Preimage]) -> bool {
 }
 
 /// One step of $I$ (GP §12.2): integrate `p` if its request is still `[]`.
-pub fn integrate_one<H: Hasher>(d: &mut Accounts, slot: u32, p: &Preimage) {
+pub fn integrate_one<H: Blake2b256>(d: &mut Accounts, slot: u32, p: &Preimage) {
     let h = H::hash256(&p.blob);
     let z = p.blob.len() as u64;
     match d.get_mut(&p.requester) {
@@ -123,7 +124,7 @@ pub fn integrate_one<H: Hasher>(d: &mut Accounts, slot: u32, p: &Preimage) {
 
 /// The preimage transition (jam-lean `preimages`): check $\mathbf{E}_P$ against `prior` ($\delta$),
 /// then integrate it into `post_acc` ($\delta^\ddagger$) at timeslot `slot` ($\tau'$).
-pub fn preimages<H: Hasher>(prior: &Accounts, post_acc: Accounts, xs: &[Preimage], slot: u32) -> Result<Accounts, PreimageError> {
+pub fn preimages<H: Blake2b256>(prior: &Accounts, post_acc: Accounts, xs: &[Preimage], slot: u32) -> Result<Accounts, PreimageError> {
     if xs.len() > MAX_PREIMAGES {
         return Err(PreimageError::TooMany);
     }

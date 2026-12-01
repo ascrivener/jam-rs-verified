@@ -86,7 +86,7 @@ theorem prepCap_of_fits (pre : jam_accumulate.accumulation.AccState) (reports : 
 local notation "TG" => Spec.BlockImport.throughGuarantees
 
 set_option maxHeartbeats 1000000 in
-theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
+theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (einst : jam_ed25519.EdVerify E) (vinst : jam_safrole.BsVrf V)
     (rinst : jam_safrole.BsRing R) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (hHB : HashRefines hB.hash256)
@@ -99,7 +99,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (hsort : BlockSorted b) (hs : StateInvR s) (hk : KnownFits s) (hcap : Bridge.StateCap s.disputes)
     (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
-    (hHS : HashRefines hS.hash256) (Rm : M → PVM.Memory → Prop)
+    (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hK : KeccakRefines kI.keccak256) (h64 : 2 ^ 32 < Usize.max)
     (hP : Refines.JamBlock.ParamsOK (Work.paramsOf rp)) (hall : ∀ g ∈ b.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g)
@@ -139,7 +139,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
         g.report.core < (Work.paramsOf rp).coreCount ∧
         g.report.digests.length ≤ (Work.paramsOf rp).maxPackageItems)
     (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
-    import.import_block_with hB hS kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
+    import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ := by
   rw [Spec.BlockImport.importBlockWith_eq, Spec.BlockImport.throughGuarantees_stages]
@@ -176,9 +176,9 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
   have hκ1 : r2.active.val.length < 2 ^ 32 := by
     have := hκ _ _ hr1 hr2
     simpa [JamSafrole.state] using this
-  step with WP.spec_and (StagesPre.assurances_stage_spec hS einst hHS c hE rp s b r1 r2 active_ed
+  step with WP.spec_and (StagesPre.assurances_stage_spec hB einst hHB c hE rp s b r1 r2 active_ed
     (by simpa [alloc.vec.Vec.deref] using hae) hρ1 hκ1)
-    (StageInv.assurances_stage_inv hS einst hHS c hE rp b r1 r2 active_ed hρ1) as ⟨r5, hr5, hinv5⟩
+    (StageInv.assurances_stage_inv hB einst hHB c hE rp b r1 r2 active_ed hρ1) as ⟨r5, hr5, hinv5⟩
   stage hr5 as r5
   obtain ⟨avail, rho_dd⟩ := r5
   obtain ⟨hav, hρdd⟩ := hinv5 avail rho_dd rfl
@@ -196,10 +196,10 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     rw [hzr]
     exact hs.recent z (hv ▸ hz)
   step with WP.spec_and
-    (StageGuarantees.guarantees_stage_spec hB hS hHB hHS einst c hE rp chain ancestors s b hanc hfit
+    (StageGuarantees.guarantees_stage_spec hB hHB einst c hE rp chain ancestors s b hanc hfit
       r2 r1.state (disputesOutput r1) rfl (hψ1 r1 rfl).2.2.2 (alloc.vec.Vec.deref rd) hrdA hrdB known hkn hki
       hs.accounts rho_dd hall)
-    (StageGuarantees.guarantees_stage_inv hB hS hHB hHS einst c hE rp ancestors s b hfit
+    (StageGuarantees.guarantees_stage_inv hB hHB einst c hE rp ancestors s b hfit
       r2 r1.state (hψ1 r1 rfl).2.2.2 (alloc.vec.Vec.deref rd) hrdB known hki
       hs.accounts rho_dd hρdd (reportBound_le rp h64) hall) as ⟨r7, hr7, hinv7⟩
   have hinv7' := hinv7
@@ -269,7 +269,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
       omega
   rw [show ∀ {α β : Type} (a : α) (f : α → Except JAM.BlockError β), (Except.pure a >>= f) = f a
     from fun _ _ => rfl]
-  apply WP.spec_mono (StagesPost.after_guarantees_spec hB hS kI invI memI Rm hinv hok hHB hHS hK h64 rp hP inv
+  apply WP.spec_mono (StagesPost.after_guarantees_spec hB kI invI memI Rm hinv hok hHB hK h64 rp hP inv
     s b hs inp ⟨hinp, hinp2, hinp3, hinp4, hinp5⟩ tc htc'
     ⟨rd, r1.state, r2, avail, r7⟩
     { recentDagger := JAM.Recent.withParentRoot (stateOf s).recent.history

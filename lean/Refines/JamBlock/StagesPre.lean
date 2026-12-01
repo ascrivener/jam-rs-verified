@@ -229,7 +229,7 @@ with $(\kappa)_e$ and $|\kappa'|$. `active_ed` is $(\kappa)_e$ (`eds_spec`), `d`
 output and `saf` the Rust Safrole stage's result. The success value goes through the bridge of
 `assurances_spec` (`assurancesResult`). `hρ` is `assurances_spec`'s `RhoInv`, which the spine owes from
 the disputes output. `hκ`: the Rust passes $|\kappa'|$ as a `u32`, so it must fit. -/
-theorem assurances_stage_spec {Hs E : Type} (hinst : jam_shuffle.Hasher Hs) (einst : jam_ed25519.EdVerify E)
+theorem assurances_stage_spec {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs) (einst : jam_ed25519.EdVerify E)
     (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (rp : jam_work.Params) (s : state.State) (b : jam_codec.Block) (d : jam_disputes.DisputesOutput)
     (saf : jam_safrole.SafroleState) (active_ed : alloc.vec.Vec Hash32)

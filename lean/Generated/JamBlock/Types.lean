@@ -7,13 +7,12 @@ public import Generated.JamCodec.Types
 public import Generated.JamAccumulate.Types
 public import Generated.JamPvm.Types
 public import Generated.JamWork.Types
-public import Generated.JamShuffle.Types
+public import Generated.JamHash.Types
 public import Generated.JamAssurances.Types
 public import Generated.JamEd25519.Types
 public import Generated.JamAuthorization.Types
 public import Generated.JamCollections.Types
 public import Generated.JamDisputes.Types
-public import Generated.JamHash.Types
 public import Generated.JamHistory.Types
 public import Generated.JamPreimages.Types
 public import Generated.JamReports.Types
@@ -69,7 +68,7 @@ inductive HeaderCheck where
 | Seal : HeaderCheck
 
 /-- [jam_block::import::BlockError]
-    Source: 'crates/jam-block/src/import.rs', lines 42:0-51:1
+    Source: 'crates/jam-block/src/import.rs', lines 41:0-50:1
     Visibility: public -/
 @[discriminant isize]
 inductive import.BlockError where
@@ -119,7 +118,7 @@ structure state.State where
   accumulated : alloc.vec.Vec jam_codec.HashSet
 
 /-- [jam_block::import::Inputs]
-    Source: 'crates/jam-block/src/import.rs', lines 212:0-223:1
+    Source: 'crates/jam-block/src/import.rs', lines 211:0-222:1
     Visibility: public -/
 structure import.Inputs where
   reported : alloc.vec.Vec jam_history.Reported
@@ -129,7 +128,7 @@ structure import.Inputs where
   bitfields : alloc.vec.Vec (alloc.vec.Vec Bool)
 
 /-- [jam_block::import::Kept]
-    Source: 'crates/jam-block/src/import.rs', lines 406:0-422:1
+    Source: 'crates/jam-block/src/import.rs', lines 405:0-421:1
     Visibility: public -/
 structure import.Kept where
   tau : Std.U32
@@ -149,7 +148,7 @@ structure import.Kept where
   accumulated : alloc.vec.Vec jam_codec.HashSet
 
 /-- [jam_block::import::Pre]
-    Source: 'crates/jam-block/src/import.rs', lines 426:0-432:1
+    Source: 'crates/jam-block/src/import.rs', lines 425:0-431:1
     Visibility: public -/
 structure import.Pre where
   recent_dagger : alloc.vec.Vec jam_codec.RecentBlock

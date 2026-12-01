@@ -12,7 +12,7 @@ packages are computed.
   - `ReportsInput`, `ReportsError` (jam-lean's 32 errors) and `ReportsOutput` live here.
 - **Parameters.**
   - Ed25519 comes through `jam_ed25519::EdVerify`. The `Zip215` instance is the proved one.
-  - Blake2b comes through jam-shuffle's `Hasher`.
+  - Blake2b comes through `jam_hash::Blake2b256`.
   - The lookup-anchor ancestry condition comes through the `LookupAnchor` trait, as jam-lean takes it as a function. The trait is an instance trait (`fn known(&self, x)`), and `guarantees` takes `anchor: &A`, so block import can pass an anchor set built from the ancestor headers.
 - **Order of checks.** jam-lean's order, documented at `JAM.guarantees`:
   1. cores ordered;
@@ -62,7 +62,8 @@ packages are computed.
 
 **`guarantees_model`** applies `guarantees_spec` at jam-lean's Blake2b, the proved `Zip215`
 Ed25519 over jam-lean's SHA-512 (`JAM.crypto srs`), and a constant anchor instance
-(`anchorConst_refines`).
+(`anchorConst_refines`). **`guarantees_blake2b`** is the same with the proved `jam_hash::Blake2b`
+in place of jam-lean's Blake2b, so no hash hypothesis is left.
 
 **`encode_length_of_shape`** and **`guarantees_rhoInv`** concern ρ′ for the next block.
 - `encode_length_of_shape`: a report that passes `checkReportShape` encodes to at most

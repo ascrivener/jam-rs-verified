@@ -157,7 +157,7 @@ decreasing_by scalar_decr_tac
 /-- **The order invariants survive the assurances transition**: for a prior $\rho$ satisfying
     `RhoInv` (and the same hash and Ed25519 hypotheses as `assurances_spec`), on success the posterior
     $\rho^\ddagger$ satisfies `RhoInv` and every available report $\mathbf{R}$ satisfies `ReportSorted`. -/
-theorem assurances_rhoInv {Hs E : Type} (hinst : jam_shuffle.Hasher Hs) (einst : jam_ed25519.EdVerify E)
+theorem assurances_rhoInv {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs) (einst : jam_ed25519.EdVerify E)
     (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (timeout : U32) (i : AssurancesInput) (rho : alloc.vec.Vec (Option jam_codec.AvailAssignment))
     (xs : Slice jam_codec.Assurance) (hρ : RhoInv rho.val) :

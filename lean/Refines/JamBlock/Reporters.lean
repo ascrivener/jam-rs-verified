@@ -13,7 +13,7 @@ namespace Refines.JamBlock.Reporters
 open jam_reports Bridge Bridge.Work Bridge.Account Bridge.JamCollections Refines.JamCodec Refines.JamCollections
   Refines.JamReports
 
-theorem first_pass_loop_spec' {H E : Type} (hinst : jam_shuffle.Hasher H)
+theorem first_pass_loop_spec' {H E : Type} (hinst : jam_hash.Blake2b256 H)
     (hH : HashRefines hinst.hash256) (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (params : jam_work.Params) (i : ReportsInput)
     (g : JAM.RefineContext → Bool)
@@ -152,7 +152,7 @@ termination_by xs.length - j.val
 decreasing_by scalar_decr_tac
 
 /-- **The guarantees transition's reporters set is ascending** on success. -/
-theorem guarantees_reporters {H E A : Type} (hinst : jam_shuffle.Hasher H) (hH : HashRefines hinst.hash256)
+theorem guarantees_reporters {H E A : Type} (hinst : jam_hash.Blake2b256 H) (hH : HashRefines hinst.hash256)
     (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (ainst : LookupAnchor A) (a : A) (g : JAM.RefineContext → Bool) (hA : AnchorRefines (ainst.known a) g)
     (params : jam_work.Params) (i : ReportsInput) (hi : InputInv i)

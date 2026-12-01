@@ -10,7 +10,8 @@ use crate::accumulation::AccumulationError;
 use crate::host::accumulate::{get_or_zero, prov_find};
 use crate::outer::{collect_step, discarded, integrate_provisions, pick, AccOut};
 use crate::psi_a::acc_one;
-use jam_account::{effective_supervisor, Accounts, Hasher};
+use jam_account::{effective_supervisor, Accounts};
+use jam_hash::Blake2b256;
 use jam_codec::WorkReport;
 use jam_collections::{SortedMap, SortedSet};
 use jam_pvm::mem::Mem;
@@ -84,7 +85,7 @@ pub struct Outcome {
 }
 
 /// $\Delta_1$ of every service in `ns`, in order.
-pub fn run_needed<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn run_needed<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     entropy: &[u8; 32],
@@ -470,7 +471,7 @@ pub fn provisions_union(accs: &[Outcome], ss: &[u32]) -> Vec<Provision> {
 /// $\mathbf{t}'$, the yields $\mathbf{b}$ and the gas uses $\mathbf{u}$; or the new-service conflict.
 ///
 /// Refines `JAM.accPar params entropy slot e t r f`.
-pub fn acc_par<I: Invoke<M>, M: Mem, H: Hasher>(
+pub fn acc_par<I: Invoke<M>, M: Mem, H: Blake2b256>(
     inv: &mut I,
     params: &Params,
     entropy: &[u8; 32],

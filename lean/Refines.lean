@@ -29,6 +29,7 @@ import Spec.StateInv.DisputesStage
 import Spec.StateInv.Privileged
 import Spec.StateInv.Block
 import Spec.StateInv.Def
+import Spec.StateInv.Preserved
 import Refines.JamAccumulate.PsiA
 import Refines.JamAccumulate.Accumulate
 import Refines.JamAccumulate.Privileged

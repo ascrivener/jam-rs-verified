@@ -30,7 +30,7 @@ theorem disputes_stage_rho {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs) (einst
     | false => simp only [Bool.false_eq_true, ite_false, WP.spec_ok]; intro o' ho'; cases ho'
   | Err e => simp only [WP.spec_ok]; intro o' ho'; cases ho'
 
-theorem assurances_stage_inv {Hs E : Type} (hinst : jam_shuffle.Hasher Hs) (einst : jam_ed25519.EdVerify E)
+theorem assurances_stage_inv {Hs E : Type} (hinst : jam_hash.Blake2b256 Hs) (einst : jam_ed25519.EdVerify E)
     (hH : HashRefines hinst.hash256) (c : JAM.Crypto) (hE : EdVerifyRefines einst.ed_verify c)
     (rp : jam_work.Params) (b : jam_codec.Block) (d : jam_disputes.DisputesOutput)
     (saf : jam_safrole.SafroleState) (active_ed : alloc.vec.Vec Hash32)

@@ -6,7 +6,8 @@
 
 use core::marker::PhantomData;
 
-use jam_account::{Hasher, ServiceAccount};
+use jam_account::ServiceAccount;
+use jam_hash::Blake2b256;
 use jam_pvm::mem::Mem;
 use jam_pvm::program::Regs;
 use jam_pvm::psi_h::{Host, HostStatus};
@@ -36,7 +37,7 @@ pub struct AccHandler<Hs> {
 /// $\Omega_L$, $\Omega_R$ or $\Omega_I$ (`which` = 3, 4, 6) on $x_s = \mathbf{d}[x_s]$. $x_s$ is always an
 /// account in $\Psi_A$ (`SelfInv`); without one the call panics, a path jam-lean reaches only from a
 /// context $\Psi_A$ never builds.
-fn general_on_self<Hs: Hasher, M: Mem>(which: u64, gas: u64, regs: &mut Regs, m: &mut M, c: &AccCtx) -> (HostStatus, u64) {
+fn general_on_self<Hs: Blake2b256, M: Mem>(which: u64, gas: u64, regs: &mut Regs, m: &mut M, c: &AccCtx) -> (HostStatus, u64) {
     let d = &c.x.state.accounts;
     let me: &ServiceAccount = match d.get(&c.x.id) {
         None => return (HostStatus::Panic, gas),
@@ -62,7 +63,7 @@ fn host_unknown(gas: u64, regs: &mut Regs) -> (HostStatus, u64) {
 }
 
 /// $F$ on host-call id `n` (jam-lean's `AccHost.dispatch`).
-pub fn dispatch<Hs: Hasher, M: Mem>(env: &AccEnv, c: &mut AccCtx, n: u64, gas: u64, regs: &mut Regs, m: &mut M) -> (HostStatus, u64) {
+pub fn dispatch<Hs: Blake2b256, M: Mem>(env: &AccEnv, c: &mut AccCtx, n: u64, gas: u64, regs: &mut Regs, m: &mut M) -> (HostStatus, u64) {
     if n == 0 {
         host_gas(gas, regs)
     } else if n == 1 {
@@ -106,7 +107,7 @@ pub fn dispatch<Hs: Hasher, M: Mem>(env: &AccEnv, c: &mut AccCtx, n: u64, gas: u
     }
 }
 
-impl<Hs: Hasher, M: Mem> Host<M> for AccHandler<Hs> {
+impl<Hs: Blake2b256, M: Mem> Host<M> for AccHandler<Hs> {
     fn call(&mut self, h: u64, gas: u64, regs: &mut Regs, mem: &mut M) -> (HostStatus, u64) {
         dispatch::<Hs, M>(&self.env, &mut self.ctx, h, gas, regs, mem)
     }

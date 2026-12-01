@@ -9,7 +9,8 @@ use crate::invoke::Invoke;
 use crate::outer::collect_step;
 use crate::psi_a::psi_a;
 use crate::seq::acc_seq;
-use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_account::{Accounts, ServiceAccount};
+use jam_hash::Blake2b256;
 use jam_collections::SortedMap;
 use jam_pvm::memory::Memory;
 use jam_pvm::psi_h::Host;
@@ -25,7 +26,7 @@ impl Invoke<Memory> for NoInvoke {
 }
 
 struct ZeroHash;
-impl Hasher for ZeroHash {
+impl Blake2b256 for ZeroHash {
     fn hash256(_m: &[u8]) -> [u8; 32] {
         [0; 32]
     }

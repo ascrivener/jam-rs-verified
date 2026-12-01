@@ -1,5 +1,6 @@
 import Refines.JamAccumulate.Privileged
 import Spec.JamAccumulate.Account
+import Refines.JamHash.Blake2b
 
 open Aeneas Aeneas.Std Result
 
@@ -894,7 +895,7 @@ theorem new_ids_spec (x : ctx.Implications) (i : U64) (rp : Bool) (hx : ImplInv 
     rw [Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)]
 
 /-- `new`'s checks and update on $x$, once the 60 octets `e` are read. -/
-theorem new_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem new_checked_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (x : ctx.Implications) (s i mode : U64) (e : Slice U8) (slot : U32) (hx : ImplInv x)
     (he : e.val.length = 60) (h64 : 2 ^ 32 < Usize.max) :
     host.accumulate.new_checked hs x s i mode e slot ⦃ r =>
@@ -1106,7 +1107,7 @@ theorem new_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefi
                     · rw [hv]; exact hAsa
 
 /-- `new` (Ω_N) on the context, at the timeslot `slot`. -/
-theorem host_new_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_new_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c)
@@ -1190,7 +1191,7 @@ theorem host_upgrade_keeps {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.
   exact Spec.Acc.upgrade_keeps gas.val (regsOf regs) μ (ctxOf c) hself
 
 /-- `new` returns `SelfInv` and `BalanceBound`. -/
-theorem host_new_keeps {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_new_keeps {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (env : JAM.AccEnv) (henv : env.slot = slot.val) (c : ctx.AccCtx) (hc : CtxInv c) (hself : SelfInv c.x)
@@ -1224,8 +1225,18 @@ theorem host_new_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.
       AgreesAcc memRel r (JAM.AccHost.new env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
   host_new_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot env henv c hc h64
 
+
+/-- `host_new_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_new_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (slot : U32) (env : JAM.AccEnv) (henv : env.slot = slot.val)
+    (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_new jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256 jam_pvm.memory.Memory.Insts.Jam_pvmMemMem
+      gas regs m slot c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.new env gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_new_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR slot env henv c hc h64
 /-- `henv` only names the environment: every environment with that slot meets it. -/
-theorem host_new_env {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_new_env {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (slot : U32)
     (e : JAM.AccEnv) (c : ctx.AccCtx) (hc : CtxInv c) (h64 : 2 ^ 32 < Usize.max) :

@@ -231,16 +231,16 @@ open Refines.JamAccumulate Refines.JamAccumulate.Stf Refines.JamAccumulate.StfCa
 import trace; on failure (accumulation or preimages) the same `BlockError`. It never returns
 `Internal`, and σ′ satisfies `StateInvR`.
 
-Hypotheses: the parameter refinements (`hHB`, `hHS`, `hK`, `hinv`, `hok`), `h64`, `ParamsOK`, the
+Hypotheses: the parameter refinements (`hHB`, `hHB`, `hK`, `hinv`, `hok`), `h64`, `ParamsOK`, the
 pre-state invariant, `collect_inputs_spec`'s and the earlier stages' postconditions (`hinp`, `hp1`–`hp5`,
 `hpsi`, `hro`, `hrep`, `hrd`, `hav`), `hslot`, `htk`, the components' capacity hypotheses
 (`hhdr`, `hbelt`, `hfit`, `hprep`, `hg`, `hA`, `hR`, `hfree`, `hres`, `hpc`), and the statistics'
 fit hypotheses (`hSB`, `hC`); π′_S's fit is derived from the guarantees stage's postconditions (`hgo`)
 and the extrinsic encoding's size (`hxfit`) by `sfits_of`. -/
-theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS : jam_shuffle.Hasher H)
+theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H)
     (kI : jam_hash.Keccak256 K) (invI : jam_accumulate.invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (Rm : M → PVM.Memory → Prop) (hinv : InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
-    (hHB : HashRefines hB.hash256) (hHS : HashRefines hS.hash256) (hK : KeccakRefines kI.keccak256)
+    (hHB : HashRefines hB.hash256) (hK : KeccakRefines kI.keccak256)
     (h64 : 2 ^ 32 < Usize.max)
     (rp : jam_work.Params) (hP : Refines.JamBlock.ParamsOK (Bridge.Work.paramsOf rp)) (inv : I)
     (s : jam_block.state.State) (b : jam_codec.Block) (hs : StateInvR s)
@@ -292,7 +292,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS 
         g.report.core < (Bridge.Work.paramsOf rp).coreCount ∧
         g.report.digests.length ≤ (Bridge.Work.paramsOf rp).maxPackageItems)
     (hxfit : (blockOf b).extrinsic.encode.length ≤ Usize.max) :
-    import.after_guarantees hB hS kI invI memI rp inv (keptOf s) pre b.header
+    import.after_guarantees hB kI invI memI rp inv (keptOf s) pre b.header
       (alloc.vec.Vec.deref b.extrinsic.preimages) ticket_count inp ⦃ x =>
       Lifts (fun (st : jam_block.state.State × jam_block.ImportTrace) => (stateOf st.1, importTrace st.2)) x.1
         (Spec.BlockImport.afterGuarantees (Bridge.Work.paramsOf rp) (stateOf s) (blockOf b) p) ∧
@@ -318,7 +318,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS 
   have hd : (alloc.vec.Vec.deref pre.avail).val = pre.avail.val := by simp [alloc.vec.Vec.deref]
   have hpinv : Bridge.Acc.AccStateInv (accPreR s pre.saf) :=
     ⟨hs.ready, hs.accumulated, hs.accounts, hs.alwaysAcc⟩
-  step with accumulate_spec_cap invI memI hS Rm hinv hok hHS h64 inv rp (accPreR s pre.saf) b.header.slot
+  step with accumulate_spec_cap invI memI hB Rm hinv hok hHB h64 inv rp (accPreR s pre.saf) b.header.slot
     (alloc.vec.Vec.deref pre.avail) hpinv (by rw [hd]; exact hav) (by rw [hd]; exact hfit) hprep
     (by rw [hd]; exact hg) hA (by rw [hd]; exact hR) ⟨hP.digests, hP.items_pos⟩ hfree (by simp only [hd]; exact hres)
     as ⟨r, inv1, hr⟩
@@ -338,7 +338,7 @@ theorem after_guarantees_spec {H K I M : Type} (hB : jam_hash.Blake2b256 H) (hS 
         b.header.slot.val (pre.avail.val.map workReport) = .ok (Bridge.Acc.accResultOf a1) := by
       rw [hA']; exact hacc
     have hcap := cap_of_bridged _ hainv.2.2.1 256 (hpc _ hacc0)
-    step with Refines.JamPreimages.preimages_spec hS hHS s.accounts a1.state.pstate.accounts hs.accounts
+    step with Refines.JamPreimages.preimages_spec hB hHB s.accounts a1.state.pstate.accounts hs.accounts
       hainv.2.2.1 hcap (alloc.vec.Vec.deref b.extrinsic.preimages) b.header.slot as ⟨r1, hr1, hr1inv⟩
     rcases r1 with a3 | e
     · dsimp only at hr1 hr1inv ⊢

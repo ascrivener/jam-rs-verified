@@ -5,7 +5,8 @@
 use crate::accumulation::AccumulationError;
 use crate::ctx::{PartialState, Provision};
 use jam_collections::SortedSet;
-use jam_account::{effective_supervisor, Accounts, Hasher, ServiceAccount};
+use jam_account::{effective_supervisor, Accounts, ServiceAccount};
+use jam_hash::Blake2b256;
 use jam_work::DeferredTransfer;
 
 /// The result of $\Psi_A$ / $\Delta_1$ (GP v0.8.1 eq. `acconeout`; jam-lean's `AccOut`): the post-state,
@@ -125,7 +126,7 @@ pub fn discarded(s: u32, u: u32, os: &AccOut, ou: &AccOut) -> bool {
 /// One provision's effect on an account $a$ (GP v0.8.1 §12.2, $I$): if $a_\mathbf{l}[h, |\mathbf{i}|] = []$,
 /// the account with that request set to $[t]$ and the preimage $h \mapsto \mathbf{i}$ added; otherwise
 /// `None` (the account is unchanged).
-pub fn provided<H: Hasher>(a: &ServiceAccount, slot: u32, h: &[u8; 32], blob: &[u8]) -> Option<ServiceAccount> {
+pub fn provided<H: Blake2b256>(a: &ServiceAccount, slot: u32, h: &[u8; 32], blob: &[u8]) -> Option<ServiceAccount> {
     let z = blob.len() as u64;
     match a.request_get::<H>(h, z) {
         Some(t) => {
@@ -147,7 +148,7 @@ pub fn provided<H: Hasher>(a: &ServiceAccount, slot: u32, h: &[u8; 32], blob: &[
 
 /// One provision's effect on the accounts `d`: the new account of its service, or `None` if the
 /// service has no account or [`provided`] leaves it unchanged.
-pub fn provided_in<H: Hasher>(d: &Accounts, slot: u32, p: &Provision) -> Option<ServiceAccount> {
+pub fn provided_in<H: Blake2b256>(d: &Accounts, slot: u32, p: &Provision) -> Option<ServiceAccount> {
     let h = H::hash256(&p.blob);
     match d.get(&p.service) {
         Some(a) => provided::<H>(a, slot, &h, &p.blob),
@@ -159,7 +160,7 @@ pub fn provided_in<H: Hasher>(d: &Accounts, slot: u32, p: &Provision) -> Option<
 /// still `[]` at the timeslot `slot`.
 ///
 /// Refines `JAM.integrateProvisions slot`.
-pub fn integrate_provisions<H: Hasher>(d: &Accounts, slot: u32, p: &[Provision]) -> Accounts {
+pub fn integrate_provisions<H: Blake2b256>(d: &Accounts, slot: u32, p: &[Provision]) -> Accounts {
     let mut out = d.clone();
     let mut k: usize = 0;
     while k < p.len() {

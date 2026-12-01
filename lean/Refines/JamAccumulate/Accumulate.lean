@@ -167,7 +167,7 @@ def XCap (x : ctx.Implications) : Prop :=
   (∀ e ∈ x.state.accounts.val, e.value.entries.val.length < Usize.max) ∧
     x.modified.val.length < Usize.max
 
-theorem write_checked_spec {Hs : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem write_checked_spec {Hs : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (x : ctx.Implications) (d : U32) (k v : Slice U8) (hx : ImplInv x) (hcap : XCap x)
     (hk : k.val.length + 4 ≤ Usize.max) :
     host.accumulate.write_checked hs x d k v ⦃ r =>
@@ -308,7 +308,7 @@ theorem accounts_get_large (d : jam_collections.SortedMap U32 jam_account.Servic
   omega
 
 /-- $\Omega_W$, `write`. -/
-theorem host_write_spec {Hs M : Type} (hs : jam_shuffle.Hasher Hs) (hH : HashRefines hs.hash256)
+theorem host_write_spec {Hs M : Type} (hs : jam_hash.Blake2b256 Hs) (hH : HashRefines hs.hash256)
     (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop) (hok : MemOK inst R) (gas : U64)
     (regs : Std.Array U64 13#usize) (m : M) (μ : PVM.Memory) (hR : R m μ) (c : ctx.AccCtx)
     (hc : CtxInv c) (hcap : XCap c.x) (h64 : 2 ^ 32 < Usize.max) :
@@ -422,5 +422,16 @@ theorem host_write_model (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pv
       gas regs m c ⦃ r =>
       AgreesAcc memRel r (JAM.AccHost.write gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
   host_write_spec _ hashRefines_model _ memRel Refines.JamPvm.memory_memOK gas regs m μ hR c hc hcap h64
+
+/-- `host_write_model` with the proved `jam_hash::Blake2b` in place of jam-lean's Blake2b: the
+    Blake2b-256 hypothesis is discharged by `Refines.JamHash.Blake2b.blake2b_hashRefines`. -/
+theorem host_write_blake2b (gas : U64) (regs : Std.Array U64 13#usize) (m : jam_pvm.memory.Memory)
+    (μ : PVM.Memory) (hR : memRel m μ) (c : ctx.AccCtx) (hc : CtxInv c) (hcap : XCap c.x)
+    (h64 : 2 ^ 32 < Usize.max) :
+    host.accumulate.host_write jam_hash.blake2b.Blake2b.Insts.Jam_hashBlake2b256
+      jam_pvm.memory.Memory.Insts.Jam_pvmMemMem gas regs m c ⦃ r =>
+      AgreesAcc memRel r (JAM.AccHost.write gas.val (regsOf regs) μ (ctxOf c)) ∧ CtxInv r.2.2.2 ⦄ :=
+  host_write_spec _ Refines.JamHash.Blake2b.blake2b_hashRefines _ memRel Refines.JamPvm.memory_memOK
+    gas regs m μ hR c hc hcap h64
 
 end Refines.JamAccumulate

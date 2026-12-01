@@ -235,9 +235,8 @@ def modelEd (c : JAM.Crypto) : jam_ed25519.EdVerify Unit where
 theorem modelEd_refines (c : JAM.Crypto) : EdVerifyRefines (modelEd c).ed_verify c :=
   fun _ _ _ _ => by simp [modelEd, WP.spec_ok]
 
-/-- jam-lean's Blake2b as a `Blake2b256` and as a shuffle `Hasher`. -/
+/-- jam-lean's Blake2b as a `Blake2b256` instance. -/
 def blakeInst : jam_hash.Blake2b256 Unit := ⟨model⟩
-def hasherInst : jam_shuffle.Hasher Unit := ⟨model⟩
 
 /-! ## An accumulation with nothing to do meets `BlockAccOK`'s and `AcctCap`'s conditions -/
 
@@ -381,7 +380,7 @@ open jam_block Refines.JamBlock.Import Spec.BlockImport
     model instances computing `c` and the PVM interpreter over the page memory for Ψ_M. So the theorem's
     hypotheses are jointly satisfiable. -/
 theorem witness_spec (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max) :
-    import.import_block_with blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c) (modelVrf c) (modelRing c)
+    import.import_block_with blakeInst Refines.JamHistory.keccakInst (modelEd c) (modelVrf c) (modelRing c)
       jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () () anc0 root0 xh0 s0 b0 ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
@@ -394,12 +393,12 @@ theorem witness_spec (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max
     rw [paramsOf_rpTiny]; exact witness_hBA c chain0
   have hAC : Refines.JamBlock.Discharge.AcctCap (Work.paramsOf rpTiny) c chain0 (stateOf s0) (blockOf b0) := by
     rw [paramsOf_rpTiny]; exact witness_hAC c chain0
-  have := Refines.JamBlock.Discharge.import_block_with_spec blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c)
+  have := Refines.JamBlock.Discharge.import_block_with_spec blakeInst Refines.JamHistory.keccakInst (modelEd c)
     (modelVrf c) (modelRing c) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
     jam_pvm.memory.Memory.Insts.Jam_pvmMemMem hashRefines_model rpTiny () () c chain0 anc0 witness_hanc
     root0 xh0 s0 b0 witness_hfit witness_hroot witness_hxh witness_hsort witness_hs witness_hcap
     (modelEd_refines c) (bsRingRefines_model c hc) (bsVrfRefines_model c hc)
-    witness_hu hashRefines_model Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
+    witness_hu Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
     Refines.JamPvm.memory_memOK keccakRefines_model h64 hP witness_hall hI hBA hAC witness_hxfit
   rwa [paramsOf_rpTiny] at this
 
@@ -407,7 +406,7 @@ theorem witness_spec (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max
     jam-lean rejects b0 at the seal check). Hypotheses that only constrain accepted imports hold here
     without being exercised; see the accepting variant below. -/
 theorem import_block_with_spec_witness (h64 : 2 ^ 32 < Usize.max) :
-    import.import_block_with blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd c0) (modelVrf c0) (modelRing c0)
+    import.import_block_with blakeInst Refines.JamHistory.keccakInst (modelEd c0) (modelVrf c0) (modelRing c0)
       jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () () anc0 root0 xh0 s0 b0 ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
@@ -456,7 +455,7 @@ theorem lifts_ok {α β : Type} {f : α → β} {r : core.result.Result α jam_b
 /-- **The witness, accepting variant**: under the accepting crypto `cA`, with model instances computing it,
     the Rust import of b0 on s0 returns `Ok st`, and jam-lean's import is `ok` with the bridged `st`. -/
 theorem import_block_with_spec_witness_accepting (h64 : 2 ^ 32 < Usize.max) :
-    import.import_block_with blakeInst hasherInst Refines.JamHistory.keccakInst (modelEd cA) (modelVrf cA)
+    import.import_block_with blakeInst Refines.JamHistory.keccakInst (modelEd cA) (modelVrf cA)
       (modelRing cA) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
       jam_pvm.memory.Memory.Insts.Jam_pvmMemMem rpTiny () () anc0 root0 xh0 s0 b0 ⦃ p =>
       ∃ st, p.1 = .Ok st ∧ JAM.importBlockWith JAM.Params.tiny cA chain0 (stateOf s0) (blockOf b0)
