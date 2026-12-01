@@ -81,21 +81,27 @@ def StepSpec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 H) (kI : jam_hash.
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄
 
-/-- The per-block hypotheses that depend on the block only. -/
+/-- The per-block hypotheses that depend on the block only, in order: `hxh` (the paired hash is the
+    extrinsic's hash), `hsort` (`BlockSorted`), `hu` (the unsigned header's encoding fits),
+    `hall` (`GuaranteeOk` for every guarantee) and `hxfit` (the extrinsic's encoding fits). -/
 def BlockOK (bx : jam_codec.Block × Std.Array U8 32#usize) : Prop :=
   hashList bx.2 = (blockOf bx.1).extrinsic.hash ∧ BlockSorted bx.1 ∧
     (header bx.1.header).encodeUnsigned.length + 300 ≤ Usize.max ∧
     (∀ g ∈ bx.1.extrinsic.guarantees.val, Refines.JamReports.GuaranteeOk g) ∧
     (blockOf bx.1).extrinsic.encode.length ≤ Usize.max
 
-/-- The per-block hypotheses at jam-lean's intermediate state `σ` with retained headers `ch`. -/
+/-- The per-block hypotheses at jam-lean's intermediate state `σ` with retained headers `ch`, in order:
+    `hBA` (`Discharge.BlockAccOK`), `hAC` (`Discharge.AcctCap`, the trusted row (A′)), `hcap`
+    (`DisputesCapJ`, room in ψ; a physical-capacity row) and `hroot` (the caller's `rootOf` is the
+    state root `σ.root` at every Rust state bridging to `σ`). -/
 def StepOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array U8 32#usize)
     (ch : JAM.Chain) (σ : JAM.State) (b : jam_codec.Block) : Prop :=
   Discharge.BlockAccOK P c ch σ (blockOf b) ∧ Discharge.AcctCap P c ch σ (blockOf b) ∧
     DisputesCapJ σ.disputes ∧ (∀ s', StateInvR s' → stateOf s' = σ → hashList (rootOf s') = σ.root)
 
 /-- The chain-level hypotheses at every block: for each split `blocks = pre ++ bx :: post` such that
-    jam-lean accepts `pre`, `StepOK` holds at the state and retained headers `pre` leads to. -/
+    jam-lean accepts `pre`, `StepOK` holds at the state and retained headers `pre` leads to, i.e.
+    `hBA`, `hAC`, `hcap` (`DisputesCapJ`) and `hroot` at block `bx`. -/
 def ChainOK (P : JAM.Params) (c : JAM.Crypto) (rootOf : state.State → Std.Array U8 32#usize)
     (chain : JAM.Chain) (σ : JAM.State) (blocks : List (jam_codec.Block × Std.Array U8 32#usize)) : Prop :=
   ∀ pre bx post σ' ts, blocks = pre ++ bx :: post →
