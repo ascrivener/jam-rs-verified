@@ -532,19 +532,19 @@ structure psi_h.Host (Self : Type _) (M : Type _) where
     × M)
 
 /-- [jam_pvm::psi_h::NullHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 107:0-107:20
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 118:0-118:20
     Visibility: public -/
 @[reducible]
 def psi_h.NullHost := Unit
 
 /-- [jam_pvm::psi_h::PanicHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 116:0-116:21
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 127:0-127:21
     Visibility: public -/
 @[reducible]
 def psi_h.PanicHost := Unit
 
 /-- [jam_pvm::psi_h::CountingHost]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 128:0-131:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 139:0-142:1
     Visibility: public -/
 structure psi_h.CountingHost where
   calls : Std.U64
