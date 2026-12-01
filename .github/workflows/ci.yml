@@ -67,6 +67,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y llvm
       - run: cargo test --workspace --locked
 
+  traces:
+    name: v0.8.1 traces through import_block (1000 blocks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the v0.8.1 traces (jam-test-vectors#117 at af66762)
+        run: echo "JAM_TRACES_V081=$(scripts/fetch-traces.sh)" >> "$GITHUB_ENV"
+      - name: Replay every trace; fail on any post-state root mismatch
+        run: cargo test --locked --release -p jam-vectors --test traces -- --ignored --nocapture
+
 
   oracle:
     name: crypto oracle (Rust against compiled jam-lean)
