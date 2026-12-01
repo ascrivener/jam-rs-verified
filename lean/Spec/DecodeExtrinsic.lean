@@ -501,4 +501,17 @@ theorem at?_extrinsic_filter (p : Params) (b : ByteArray) (pos : Nat) :
   obtain ⟨_, -, _, -, rfl⟩ := hv
   exact decide_coresFit _
 
+/-- `JAM.Block.decode` filtered by `CoresFit` of its extrinsic, with the test moved to the extrinsic. -/
+theorem at?_block_filter (p : Params) (b : ByteArray) (pos : Nat) :
+    (at? (Block.decode p) b pos).filter (fun q => decide (CoresFit q.1.extrinsic)) =
+      (at? (Header.decode p) b pos).bind fun r1 =>
+      ((at? (Extrinsic.decode p) b r1.2).filter (fun q => decide (CoresFit q.1))).bind fun r2 =>
+        some ({ header := r1.1, extrinsic := r2.1 }, r2.2) := by
+  rw [at?_block, filter_bind]; congr 1; funext r1
+  rw [filter_bind_of]
+  intro a v hv
+  simp only [Option.some.injEq] at hv
+  subst hv
+  rfl
+
 end Spec.Decode

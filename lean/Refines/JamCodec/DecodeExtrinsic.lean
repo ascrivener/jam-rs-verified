@@ -1,5 +1,6 @@
 import Refines.JamCodec.Decode
 import Spec.DecodeExtrinsic
+import Spec.DecodeExtrinsicLen
 
 /-! # The Rust extrinsic and block decoders refine jam-lean's (GP v0.8.1 Appendix C, $\mathcal{E}^{-1}$)
 
@@ -936,5 +937,141 @@ theorem decode_extrinsic_spec (p : JAM.Params) (bs : Slice U8) (c : Usize) (hp :
         · have hq' : q.val ≠ bs.val.length := fun h' => hq (by scalar_tac)
           simp [hq, hq']
       · simp at ho
+
+/-- `block_at` refines `JAM.Block.decode p` for `p.epochLen = e` and `p.coreCount = c`, filtered by
+`CoresFit` of the extrinsic, and every block it returns has an extrinsic carrying `ExtrinsicSorted`. -/
+@[step]
+theorem block_at_spec (p : JAM.Params) (bs : Slice U8) (pos e c : Usize) (he : p.epochLen = e.val)
+    (hc : p.coreCount = c.val) :
+    block_at bs pos e c ⦃ r =>
+      r.map (fun q => (block q.1, q.2.val)) =
+        (at? (JAM.Block.decode p) (blob bs) pos.val).filter (fun q => decide (CoresFit q.1.extrinsic)) ∧
+      ∀ q, r = some q → ExtrinsicSorted q.1.extrinsic ⦄ := by
+  unfold block_at
+  rw [at?_block_filter]
+  step with header_at_spec p bs pos e he as ⟨o1, ho1⟩
+  rw [← ho1]; rcases o1 with _ | ⟨x1, p1⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  step with extrinsic_at_spec p bs p1 c hc as ⟨o2, ho2, hs2⟩
+  rw [← ho2]; rcases o2 with _ | ⟨x2, p2⟩; · simp
+  simp only [Option.map_some, Option.bind_some]
+  simp [block]
+  exact hs2 _ rfl
+
+/-- **T3.** `decode_block` refines jam-lean's block decoder $\mathcal{E}^{-1}$ for $\mathbf{B}$ on blocks
+whose guaranteed reports' core indices are below $2^{16}$: it accepts exactly the blobs
+`JAM.Decoder.run (JAM.Block.decode p)` accepts with a `CoresFit` extrinsic, with the same block, for
+`p.epochLen = epoch_len` and `p.coreCount = core_count`. Every block it returns has an extrinsic carrying
+`ExtrinsicSorted`. -/
+@[step]
+theorem decode_block_spec (p : JAM.Params) (bs : Slice U8) (e c : Usize) (he : p.epochLen = e.val)
+    (hc : p.coreCount = c.val) :
+    decode_block bs e c ⦃ r =>
+      r.map block =
+        (JAM.Decoder.run (JAM.Block.decode p) (blob bs)).toOption.filter
+          (fun b => decide (CoresFit b.extrinsic)) ∧
+      ∀ b ∈ r, ExtrinsicSorted b.extrinsic ⦄ := by
+  unfold decode_block
+  rw [run_toOption]
+  step with block_at_spec p bs 0#usize e c he hc as ⟨o, ho, hs⟩
+  generalize at? (JAM.Block.decode p) (blob bs) 0 = A at ho ⊢
+  rcases o with _ | ⟨x, q⟩
+  · rcases A with _ | ⟨y, q'⟩
+    · simp
+    · simp only [Option.map_none, Option.filter_some] at ho
+      split at ho
+      · simp at ho
+      · rename_i hP
+        simp only [WP.spec_ok, Option.map_none, Option.mem_def, reduceCtorEq, false_implies,
+          implies_true, and_true]
+        split
+        · rw [Option.filter_some, if_neg hP]
+        · rfl
+  · rcases A with _ | ⟨y, q'⟩
+    · simp at ho
+    · simp only [Option.map_some, Option.filter_some] at ho
+      split at ho
+      · rename_i hP
+        simp only [Option.some.injEq, Prod.mk.injEq] at ho
+        obtain ⟨rfl, rfl⟩ := ho
+        have hx := hs (x, q) rfl
+        by_cases hq : q = Slice.len bs
+        · simp only [hq, blob_size, Option.mem_def]
+          simp [Option.filter_some, hP, hx]
+        · have hq' : q.val ≠ bs.val.length := fun h' => hq (by scalar_tac)
+          simp [hq, hq']
+      · simp at ho
+
+/-- `decode_extrinsic_spec`'s parameter hypothesis is satisfiable: at `JAM.Params.tiny` (C = 2). -/
+theorem decode_extrinsic_tiny (bs : Slice U8) :
+    decode_extrinsic bs 2#usize ⦃ r =>
+      r.map extrinsic =
+        (JAM.Decoder.run (JAM.Extrinsic.decode JAM.Params.tiny) (blob bs)).toOption.filter
+          (fun x => decide (CoresFit x)) ∧
+      ∀ x ∈ r, ExtrinsicSorted x ⦄ :=
+  decode_extrinsic_spec JAM.Params.tiny bs 2#usize rfl
+
+/-- `decode_block_spec`'s parameter hypotheses are satisfiable: at `JAM.Params.tiny` (E = 12, C = 2). -/
+theorem decode_block_tiny (bs : Slice U8) :
+    decode_block bs 12#usize 2#usize ⦃ r =>
+      r.map block =
+        (JAM.Decoder.run (JAM.Block.decode JAM.Params.tiny) (blob bs)).toOption.filter
+          (fun b => decide (CoresFit b.extrinsic)) ∧
+      ∀ b ∈ r, ExtrinsicSorted b.extrinsic ⦄ :=
+  decode_block_spec JAM.Params.tiny bs 12#usize 2#usize rfl rfl
+
+/-- **The `u16` divergence.** An extrinsic jam-lean's decoder accepts but whose guarantees include a core
+index of $2^{16}$ or more is rejected by `decode_extrinsic` (the Rust work report's core index is a `u16`).
+A guarantee is valid only for a core index below `C`, so with `C < 2^16` no such extrinsic is valid; the
+README's divergence row records this. -/
+theorem extrinsic_decode_rejects_wide (p : JAM.Params) (bs : Slice U8) (c : Usize)
+    (hp : p.coreCount = c.val) (x : JAM.Extrinsic)
+    (hx : (JAM.Decoder.run (JAM.Extrinsic.decode p) (blob bs)).toOption = some x) (hw : ¬ CoresFit x) :
+    decode_extrinsic bs c ⦃ r => r = none ⦄ := by
+  apply WP.spec_mono (decode_extrinsic_spec p bs c hp)
+  intro r ⟨hr, _⟩
+  rw [hx, Option.filter_some, if_neg (by simpa using hw)] at hr
+  cases r
+  · rfl
+  · simp at hr
+
+/-! ## Encoding length and `hfit` -/
+
+/-- An extrinsic the Rust decoder accepts encodes (jam-lean's $\mathcal{E}$ of its bridge) to exactly as
+many octets as the input: the decoders are canonical (`Spec.Decode.encLen_extrinsic`). -/
+theorem decode_extrinsic_encode_length (p : JAM.Params) (bs : Slice U8) (c : Usize)
+    (hp : p.coreCount = c.val) (x : Extrinsic) (hd : decode_extrinsic bs c = ok (some x)) :
+    (extrinsic x).encode.length = bs.val.length := by
+  have hs := decode_extrinsic_spec p bs c hp
+  rw [hd, WP.spec_ok, run_toOption] at hs
+  obtain ⟨hs, -⟩ := hs
+  split at hs
+  · rename_i y q hat
+    split at hs
+    · rename_i hq
+      simp only [Option.map_some, Option.filter_some] at hs
+      split at hs
+      · simp only [Option.some.injEq] at hs
+        have := encLen_extrinsic p (blob bs) 0 y q hat
+        rw [hs]; rw [hq, blob_size] at this; omega
+      · simp at hs
+    · simp at hs
+  · simp at hs
+
+/-- **Extrinsic `hfit` from decoding.** For an extrinsic the Rust decoder accepts from at most
+`usize::MAX / 9` octets, the extrinsic hash's parts and the encoding together fit in a `usize`: the `hfit`
+hypothesis of `Refines.JamBlock.extrinsic_hash_spec`.
+
+Derivation: the parts total at most eight times the encoding (`Spec.Decode.hashParts_length_le`, since
+$\mathbf{p}$ and $\mathbf{g}$ replace terms of at least 5 octets by 36-octet ones), and the encoding is
+exactly the input (`decode_extrinsic_encode_length`), so parts plus encoding are at most nine times the
+input's length. The bound `hcap` is physical: an input of more than `usize::MAX / 9` octets (about
+$2^{61}$ on a 64-bit target) cannot be held in memory. -/
+theorem decode_extrinsic_hfit (p : JAM.Params) (bs : Slice U8) (c : Usize) (hp : p.coreCount = c.val)
+    (hcap : 9 * bs.val.length ≤ Usize.max) (x : Extrinsic) (hd : decode_extrinsic bs c = ok (some x)) :
+    ((extrinsic x).hashParts.map List.length).sum + (extrinsic x).encode.length ≤ Usize.max := by
+  have h1 := decode_extrinsic_encode_length p bs c hp x hd
+  have h2 := hashParts_length_le (extrinsic x)
+  omega
 
 end Refines.JamCodec
