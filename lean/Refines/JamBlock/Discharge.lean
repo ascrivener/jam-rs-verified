@@ -222,6 +222,24 @@ private theorem flatMap_len_le {α β : Type} (l : List α) (f : α → List β)
     have := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
     omega
 
+/-- **`StateCap` from the chain invariant**: S2 (`PsiBound ψ τ`) at the Rust slot τ (a `u32`, so
+    τ < 2^32) bounds each of ψ's sets well below $2^{64}$ (`Spec.StateInv.psiBound_cap`), which on a
+    64-bit target (`h64`) is `Usize.max`; under `StateInvR` the Rust sets' lengths are jam-lean's sizes. -/
+theorem stateCap_of_inv {P : Params} (s : jam_block.state.State) (hI : StateInv P (Bridge.Block.stateOf s))
+    (hs : Bridge.Block.StateInvR s) (h64 : 2 ^ 32 < Aeneas.Std.Usize.max) : Bridge.StateCap s.disputes := by
+  have ht : (Bridge.Block.stateOf s).tau < 2 ^ 32 := by
+    have := s.tau.hBounds
+    simpa [Bridge.Block.stateOf] using this
+  obtain ⟨g, b, w, o⟩ := Spec.StateInv.psiBound_cap _ _ hI.psi ht
+  have hU : Aeneas.Std.Usize.max = 2 ^ 64 - 1 := by
+    rcases Aeneas.Std.Usize.bounds_eq with h | h <;>
+      simp [h, Aeneas.Std.U32.max, Aeneas.Std.U64.max, Aeneas.Std.U32.numBits, Aeneas.Std.U64.numBits] at h64 ⊢
+  obtain ⟨h1, h2, h3, h4⟩ := hs.disputes
+  simp only [Bridge.Block.stateOf, Bridge.disputesState,
+    Bridge.JamCollections.sortedSet_size _ _ h1, Bridge.JamCollections.sortedSet_size _ _ h2,
+    Bridge.JamCollections.sortedSet_size _ _ h3, Bridge.JamCollections.sortedSet_size _ _ h4] at g b w o
+  exact ⟨by omega, by omega, by omega, by omega⟩
+
 open Aeneas Aeneas.Std in
 /-- **`KnownFits` from the chain invariant**: the known-package lists hold at most
     $(\mathsf{H} + \mathsf{E}(\mathsf{E}+1) + \mathsf{E} + 1)\mathsf{C}$ hashes: β_H by L8, ξ by S4b, ω by S4, ρ by S1;
@@ -286,7 +304,7 @@ theorem import_block_with_spec_inv {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
     (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (Rm : M → PVM.Memory → Prop)
@@ -303,7 +321,7 @@ theorem import_block_with_spec_inv {H K E V R I M : Type} (hB : jam_hash.Blake2b
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   Assembly.import_block_with_spec_run hB kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors
-    hanc root xh s b hfit hroot hxh hsort hs (knownFits_of_inv s hI hs hP h64) hcap hE hR hV hu Rm hinv hok hK h64 hP hall
+    hanc root xh s b hfit hroot hxh hsort hs (knownFits_of_inv s hI hs hP h64) (stateCap_of_inv s hI hs h64) hE hR hV hu Rm hinv hok hK h64 hP hall
     (fun _ _ _ h => Spec.BlockImportAssembly.safroleStage_active_lt h hI.lengths hP.validators)
     (belt_lt_of_inv s hI h64) (accFits_of hI hBA) (accGas_of hBA) (readyBound_of_inv hI)
     (reportsBound_of_inv hI) (prepFits_of_inv hI hP) (alwaysAcc_lt_of_inv hI)
@@ -326,7 +344,7 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     (root xh : Std.Array U8 32#usize) (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
     (hroot : hashList root = (stateOf s).root) (hxh : hashList xh = (blockOf b).extrinsic.hash)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hE : EdVerifyRefines einst.ed_verify c) (hR : BsRingRefines rinst ring c) (hV : BsVrfRefines vinst c)
     (hu : (header b.header).encodeUnsigned.length + 300 ≤ Usize.max)
     (Rm : M → PVM.Memory → Prop)
@@ -341,6 +359,6 @@ theorem import_block_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
     import.import_block_with hB kI einst vinst rinst invI memI rp ring inv ancestors root xh s b ⦃ p =>
       Lifts (fun st : state.State × jam_block.ImportTrace => (stateOf st.1, importTrace st.2)) p.1
         (JAM.importBlockWith (Work.paramsOf rp) c chain (stateOf s) (blockOf b)) ⦄ :=
-  WP.spec_mono (import_block_with_spec_inv hB kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors hanc root xh s b hfit hroot hxh hsort hs hcap hE hR hV hu Rm hinv hok hK h64 hP hall hI hBA hAC hxfit) (fun _ h => h.1)
+  WP.spec_mono (import_block_with_spec_inv hB kI einst vinst rinst invI memI hHB rp ring inv c chain ancestors hanc root xh s b hfit hroot hxh hsort hs hE hR hV hu Rm hinv hok hK h64 hP hall hI hBA hAC hxfit) (fun _ h => h.1)
 
 end Refines.JamBlock.Discharge

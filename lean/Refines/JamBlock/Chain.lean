@@ -274,7 +274,7 @@ theorem import_chain_with_spec {H K E V R I M : Type} (hB : jam_hash.Blake2b256 
   import_chain_core hB kI einst vinst rinst invI memI rp ring c
     (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hcap hu hall hI hBA hAC hxfit =>
       Discharge.import_block_with_spec_inv hB kI einst vinst rinst invI memI hHB rp ring inv c chain
-        ancestors hanc root xh s b hfit hroot hxh hsort hs hcap hE' hR hV hu Rm hinv hok hK h64 hP hall hI
+        ancestors hanc root xh s b hfit hroot hxh hsort hs hE' hR hV hu Rm hinv hok hK h64 hP hall hI
         hBA hAC hxfit)
     hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
@@ -309,7 +309,7 @@ theorem import_chain_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
   import_chain_core _ _ _ _ _ invI memI rp _ _
     (fun inv chain ancestors root xh s b hanc hfit hroot hxh hsort hs hcap hu hall hI hBA hAC hxfit =>
       Closed.import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b
-        hfit hroot hxh hsort hs hcap hu Rm hinv hok h64 hP hall hI hBA hAC hxfit)
+        hfit hroot hxh hsort hs hu Rm hinv hok h64 hP hall hI hBA hAC hxfit)
     hE rootOf blocks inv chain anc s hanc hs hI hlen hfit hblk hC
 
 /-- **Block import along a chain, fully closed (the PVM interpreter).** `import_chain_spec_pvm` with Ψ_M

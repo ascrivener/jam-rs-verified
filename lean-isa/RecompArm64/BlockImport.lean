@@ -53,7 +53,7 @@ theorem import_block_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime R) (hrt 
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ⦄ :=
   Refines.JamBlock.Closed.import_block_spec_pvm _ _ hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit hroot hxh hsort hs
-    hcap hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
+    hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
     Refines.JamRecompRt.native_memOK h64 hP hall hI hBA hAC hxfit
 
 /-- **`import_block_spec` over the model runtime**: `hrt` discharged by
@@ -160,7 +160,7 @@ theorem import_block_wrapper_spec {R : Type} (rtI : jam_recomp_rt.psi_m.Runtime 
           chain (stateOf s) (blockOf b)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
   Refines.JamBlock.Wrapper.import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs
-    hcap hser hxparts hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
+    hser hxparts hu Refines.JamRecompRt.nativeRel (invokeRefinesInv_recomp_arm64 rtI hrt h64)
     Refines.JamRecompRt.native_memOK h64 hP hall hI hBA hAC
 
 /-- **`import_block_wrapper_spec` over the model runtime**: `hrt` discharged by

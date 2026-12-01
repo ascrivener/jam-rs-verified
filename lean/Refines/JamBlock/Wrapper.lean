@@ -40,7 +40,7 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
     (hanc : chain.ancestors = ancestors.val.map header)
     (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hser : StateRoot.SerialFits s)
     (hxparts : ((blockOf b).extrinsic.hashParts.map List.length).sum +
       (blockOf b).extrinsic.encode.length ≤ Usize.max)
@@ -75,7 +75,7 @@ theorem import_block_spec_pvm {I M : Type} (invI : jam_accumulate.invoke.Invoke 
   step as ⟨i1, hi1⟩
   step with ring_domain_spec rp hP i1 (by simp_all) as ⟨dom, hd⟩
   exact import_block_spec_pvm_inv invI memI hSrs dom h k rp inv hd chain ancestors hanc root xh s b hfit
-    (by rw [hashList_eq_octets32]; exact hroot) (by rw [hashList_eq_octets32]; exact hxh) hsort hs hcap hu
+    (by rw [hashList_eq_octets32]; exact hroot) (by rw [hashList_eq_octets32]; exact hxh) hsort hs hu
     Rm hinv hok h64 hP hall hI hBA hAC hxfit
 
 end Refines.JamBlock.Wrapper
@@ -96,7 +96,7 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
     (hanc : chain.ancestors = ancestors.val.map header)
     (s : state.State) (b : jam_codec.Block)
     (hfit : ∀ g ∈ ancestors.val ++ [b.header], (header g).encode.length ≤ Usize.max)
-    (hsort : BlockSorted b) (hs : StateInvR s) (hcap : Bridge.StateCap s.disputes)
+    (hsort : BlockSorted b) (hs : StateInvR s)
     (hser : StateRoot.SerialFits s)
     (hxparts : ((blockOf b).extrinsic.hashParts.map List.length).sum +
       (blockOf b).extrinsic.encode.length ≤ Usize.max)
@@ -115,7 +115,7 @@ theorem import_block_spec_interp {S : jam_ring.srs.Srs} {srs : JamCrypto.Ring.Sr
         (JAM.importBlockWith (Work.paramsOf rp) (JAM.cryptoFor srs (ringDomainOf (Work.paramsOf rp)))
           chain (stateOf s) (blockOf b)) ∧
       ∀ st, p.1 = .Ok st → StateInvR st.1 ⦄ :=
-  import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hcap hser hxparts hu
+  import_block_spec_pvm _ _ hSrs h k rp inv chain ancestors hanc s b hfit hsort hs hser hxparts hu
     Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64) Refines.JamPvm.memory_memOK h64
     hP hall hI hBA hAC
 
@@ -151,7 +151,7 @@ theorem import_block_spec_witness (h64 : 2 ^ 32 < Usize.max) :
   have hI : Spec.StateInv.StateInv (Work.paramsOf rpTiny) (stateOf s0) := by
     rw [paramsOf_rpTiny]; exact witness_hI
   have := import_block_spec_interp Refines.JamRing.srsRepr_empty ⟨⟩ ⟨⟩ rpTiny () chain0 anc0 witness_hanc
-    s0 b0 witness_hfit witness_hsort witness_hs witness_hcap witness_hser witness_hxparts witness_hu h64 hP
+    s0 b0 witness_hfit witness_hsort witness_hs witness_hser witness_hxparts witness_hu h64 hP
     witness_hall hI (by rw [paramsOf_rpTiny]; exact witness_hBA _ chain0)
     (by rw [paramsOf_rpTiny]; exact witness_hAC _ chain0)
   rwa [paramsOf_rpTiny] at this

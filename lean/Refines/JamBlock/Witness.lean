@@ -396,7 +396,7 @@ theorem witness_spec (c : JAM.Crypto) (hc : BsShape c) (h64 : 2 ^ 32 < Usize.max
   have := Refines.JamBlock.Discharge.import_block_with_spec blakeInst Refines.JamHistory.keccakInst (modelEd c)
     (modelVrf c) (modelRing c) jam_accumulate.invoke.Interp.Insts.Jam_accumulateInvokeInvokeMemory
     jam_pvm.memory.Memory.Insts.Jam_pvmMemMem hashRefines_model rpTiny () () c chain0 anc0 witness_hanc
-    root0 xh0 s0 b0 witness_hfit witness_hroot witness_hxh witness_hsort witness_hs witness_hcap
+    root0 xh0 s0 b0 witness_hfit witness_hroot witness_hxh witness_hsort witness_hs
     (modelEd_refines c) (bsRingRefines_model c hc) (bsVrfRefines_model c hc)
     witness_hu Bridge.Pvm.memRel (Refines.JamAccumulate.invokeRefinesInv_interp h64)
     Refines.JamPvm.memory_memOK keccakRefines_model h64 hP witness_hall hI hBA hAC witness_hxfit
