@@ -714,7 +714,7 @@ mod alu_two {
             s = s
                 .wrapping_mul(6364136223846793005)
                 .wrapping_add(1442695040888963407);
-            check(s >> (s % 64));
+            check(s >> (s >> 58)); // shift from the high bits: the low 6 bits cycle with period 64
         }
     }
 }
@@ -1335,7 +1335,7 @@ mod ci_mutant_kills {
             s = s
                 .wrapping_mul(6364136223846793005)
                 .wrapping_add(1442695040888963407);
-            check(s, b, s >> (s % 64));
+            check(s, b, s >> (s >> 58)); // shift from the high bits
         }
     }
 
