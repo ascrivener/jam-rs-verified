@@ -14,6 +14,7 @@ import Spec.JamAccumulate.Conservation.Block
 import Spec.JamAccumulate.Conservation.Debit
 import Bridge.JamAccOut
 import Refines.JamAccumulate.SeqOK
+import Refines.JamAccumulate.FinalEntries
 import Spec.JamAccumulate.Deposit
 import Refines.JamAccumulate.Delta
 import Refines.JamAccumulate.AccPar
