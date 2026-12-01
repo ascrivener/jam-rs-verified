@@ -4,24 +4,27 @@ Child of the parent session_01FAPLsdKXq86WuSpB5fCYVg. Owns the accumulation STF 
 import (stages, `import_block_with_spec`, closed `import_block_spec`), the Rust `State` type and
 `Bridge.Block.stateOf`.
 
-## CURRENT STATUS (2026-11-30 23:10 UTC), read this first
+## CURRENT STATUS (2026-12-01 00:20 UTC), read this first
 
-**Merged:** #159, #172, #129, #175, #174 (anchor). Main CI on #174's merge (7d8a8830) still running at 23:10; if red, HOLD and tell the parent.
+**Merged:** #159, #172, #129, #175, #174, #173 (4b02e666; main CI green), #188 (into block-import-fn). Main now has #183, #184, #185, #186, #187.
 
 **Open PRs (mine):**
-- **#173 `claude/block-import-stages` @ bf1b5c70** (/home/user/wt-stages): CI lake-build still running. On green: read notifications, squash-merge, check main CI, tell the parent.
-- **#179 `claude/block-import-state` @ c60dbd8a** (/home/user/wt-state): ParamsOK now also has `serviceLim` (small-STF), `validators` 3C < 2^32 and `cores` 2 ≤ C (chain-inv child), all parent-approved. Merges after #173 and #123.
+- **#179 `claude/block-import-state` @ 7975c839** (/home/user/wt-state). ParamsOK fields: digests, items_pos, tickets, serviceLim, coreBound (C < 2^16), cores, reportDeps (J < 2^32), ringFits (3C+257 ≤ 2^16; for the safrole-instances ring `dom` range). `ParamsOK.validators` is a lemma. Merges after #123.
 
-**`claude/block-import-fn` @ d29f13d4** (/home/user/wt-s1; no PR; main incl. #178 StateInv merged in).
-- `Refines/JamBlock/Assembly.lean`: **`import_block_with_spec_run`** builds, with 3 sorries: hρ1 (needs #183), hρdd and hav (need #184 `assurances_rhoInv`; write an assurances_stage inv wrapper). Run-level hyps are jam-lean-level `∀ p, throughGuarantees … = .ok p → …`; `PrepFits` plus `prepCap_of_fits`; `hTG` shows throughGuarantees = .ok P0 from the stages.
-- `Refines/JamBlock/Discharge.lean`: `readyBound_of_inv`, `reportsBound_of_inv`, `alwaysAcc_lt_of_inv`, `prepFits_of_inv` (needs **J < 2^32**, to be proposed to the parent as a ParamsOK conjunct), `belt_lt_of_inv`, `RoundJ`/`AllJ`/`allRes_of`, **`BlockAccOK`** (AccGasBound ∧ BlockRoom ∧ AllJ ∧ final accounts' entries < usize and preimages + 256 ≤ usize), **`AcctCap`** (AllRounds FootprintInv), `accFits_of`, `accGas_of`, `allRes_of_block`, `preimageCap_of`, and **`import_block_with_spec`**, which still takes hκ, hSB, hCR and hSvR.
-- `Spec/BlockImportAssembly.lean`: `safroleStage_ok`, `throughGuarantees_avail`. `Spec/BlockImportClosed.lean`: `ringDomainOf` (same as jam-lean-target), values 512/512/2048, `cryptoFor_full`.
-- Pending inputs:
-  - hκ: chain-inv child's length invariant + `hP.validators`;
-  - hSB: `StateInv.stats`, on chain-inv-5;
-  - hCR: #184 `coreStats_fits_bridged`;
-  - hSvR: small-STF's hgo/hxfit change, a PR against block-import-fn after #184, #185 and #179.
-- Then: closed theorems, import_block wrapper (#176, #182), witness corollary (every hyp), README/docs rows, message the parent BEFORE the PR.
+**`claude/block-import-fn` @ 452fb000** (/home/user/wt-s1; no PR yet). It has main, #179 and #188 merged in.
+- `Assembly.lean`: **`import_block_with_spec_run`**, sorry-free. It proves π′_C's fit itself (`coreStats_fits_bridged`) from `hRlen` (|R| ≤ C), `hgoR` and ParamsOK.
+- `Discharge.lean`: **`import_block_with_spec`**. Hypotheses beyond the stage ones: hI (StateInv), hBA (BlockAccOK), hAC (AcctCap), hP, hκ, hxfit. Discharged inside it:
+  - hgo, by `Spec.BlockImportAssembly.throughGuarantees_go`;
+  - |R| ≤ C, by `throughGuarantees_avail` + hI.rho;
+  - hSB, by hI.stats.
+- Axioms are clean.
+- Pending:
+  - **Hasher migration:** after #138 lands, merge main, change import.rs `H: Hasher` to `Blake2b256` and the Lean `hS` binders, re-extract. Don't open the assembly PR with the old trait.
+  - **hκ:** chain-inv-6's `Lengths.lean` (validKeyCount on active) + `hP.validators`.
+  - **hxfit:** unify with #182's encoding fit in the import_block wrapper.
+  - **BlockAccOK conjunct 4:** small-STF is writing the final-state EntriesFit lemma, which drops the entries half. Keep conjunct 4 as it is until it lands.
+  - **Closed theorems:** at `cryptoFor srs (ringDomainOf P)`, after #145 + safrole-instances. Crypto provides `hdom_ringDomainOf` from ringFits.
+- Then: import_block wrapper (#176, #182), witness corollary (every hyp), README/docs rows (BlockAccOK row "derivable (follow-up)"). Message the parent BEFORE the PR.
 
 ## Branches and PRs
 
