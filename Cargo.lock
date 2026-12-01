@@ -295,8 +295,11 @@ dependencies = [
 name = "jam-safrole"
 version = "0.0.0"
 dependencies = [
+ "jam-bandersnatch",
  "jam-codec",
+ "jam-crypto-field",
  "jam-hash",
+ "jam-ring",
 ]
 
 [[package]]
