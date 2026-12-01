@@ -26,6 +26,7 @@ that is not on main) and M7 (the "not proved" list is incomplete).
   `Refines.JamBlock.Decoded.import_block_spec_decoded` (`lean/Refines/JamBlock/Decoded.lean:122`) and
   `witness_decoded`.
 - **#204** `claude/block-import-r4`: read for context only (its PR body).
+- **#208** `claude/acc-seq-loop` @ `55d5fce1` (added by the parent during the audit): section 7.
 - Docs: `README.md` rows 30–31 and the preconditions table (lines 93–170), the prose at 285–324,
   `docs/block-import-claims-draft.md`.
 
@@ -328,6 +329,41 @@ witnesses (row 30); stack depth (prose, `README.md:296–311`); LNSym and `hrt` 
   theorem does prove that the modelled run returns. The block row never uses the word "terminates".
   One consistent sentence ("returns: no panic, no divergence, in Aeneas's model") would help.
 
+## 7. Addendum: #208 (`acc_seq` as a loop), judged as landing after #207
+
+Scope added by the parent: `claude/acc-seq-loop` @ `55d5fce1`. The README judged here is
+main + #207 + #208.
+
+**No finding against #208.**
+
+- **Is `SeqOK`'s new conjunct (3) honestly described?** Yes. The definition
+  (`lean/Refines/JamAccumulate/SeqOK.lean`, `SeqOK`) now bounds the three components of
+  `Spec.Acc.runOut` (`lean/Spec/JamAccumulate/RunOut.lean`): the yields, gas uses and processed
+  transfers of the rounds whose Δ* returns, counted whether or not a later round fails. The README
+  preconditions row ("the outputs of the run's completed rounds, `runOut`, fit vectors, including
+  those of rounds before a failing round") and the PR's Claims section ("strictly stronger", with
+  `runOut_of_ok` showing it implies the old conjunct on a successful run) both say exactly this.
+  `runOut` follows `accSeq`'s own recursion (`roundSplit`, `accPar`) and mentions no Rust value.
+- **Is it still discharged by `seqOK_of` from the same block limits?** Yes. `seqOK_of`'s statement
+  (`lean/Refines/JamAccumulate/SeqCap.lean:79`) is unchanged. The new conjunct is proved from
+  `Spec.AccCap.runOut_xfers_le` and `runOut_le`, whose only hypotheses are `tgas t + Σf ≤ g` and
+  `|t| + g/575 ≤ K`, both already hypotheses of `seqOK_of`. No new hypothesis enters.
+- **Does any statement above `SeqOK` change?** No. `acc_seq_spec`'s statement is textually identical
+  on main and on the branch. `Stf.lean`, `StfCap.lean`, everything under `lean/Refines/JamBlock/` and
+  `lean-isa/` are untouched by the PR.
+- **CI.** The Rust jobs and the `Generated` check passed on `55d5fce1`; the Lean build and axiom
+  check were still running when I looked.
+
+**Effect on the findings above.**
+
+- **M6**, second bullet (the stale "a fix … is planned" sentence at `README.md:318–324`): fixed by
+  #208. The first bullet (the crypto paragraph at `README.md:285–294`) stands.
+- **M7(a)** weakens: with `acc_seq` a loop, no input-controlled recursion remains and the
+  large-stack requirement goes away. What stands is that stack use appears only in the general
+  prose, not in the "not proved" list beside the headline, and that the evidence is regression tests
+  on a 2 MB thread, not a theorem.
+- All other findings are unaffected by #208.
+
 ## Summary table
 
 | # | Severity | Where | Finding |
@@ -337,7 +373,7 @@ witnesses (row 30); stack depth (prose, `README.md:296–311`); LNSym and `hrt` 
 | M3 | MINOR | `README.md:31`, claims draft `:67–82` | `hE`, `hlen` missing from the chain row's prose and from the draft's table |
 | M4 | MINOR | `README.md:30`, `:126`; claims draft `:78`, `:106` | R4 evidence is cited but is not on main, not in CI, and weaker than described |
 | M5 | MINOR | `Bridge/JamBlock.lean:44`, `Wrapper.lean:116` | Returned trace not shown `ReportSorted`, so `importTrace` is not shown injective on it |
-| M6 | MINOR | `README.md:285–294`, `:318–324` | Stale trusted-base and stack paragraphs |
+| M6 | MINOR | `README.md:285–294`, `:318–324` | Stale trusted-base and stack paragraphs (the second is fixed by #208) |
 | M7 | MINOR | `README.md:30`, claims draft `:109–129` | "Not proved" list lacks stack, memory, starting state, 32-bit, caller, trace, jam-lean audit |
 | M8 | MINOR | `Stf.lean:1803`, `README.md:126` | `AccGasBound` depends on χ_Z and can fail permanently |
 | M9 | MINOR | `Decoded.lean:122` (#207) | "From the received octets" overstates: no link to jam-lean's decoder, nothing on rejection |
