@@ -85,8 +85,8 @@ aarch64 and do not cover this image.
   itself exits 0 after a mismatch). It also checks the image refuses to start without the
   variables.
 * The v0.8.1 trace vectors go through the same `import_block` in the jam-vectors harness
-  (`crates/jam-vectors/tests/traces.rs`, 1000/1000 blocks); their pin is an open decision, so CI does
-  not fetch them.
+  (`crates/jam-vectors/tests/traces.rs`, 1000/1000 blocks); CI fetches them at `af66762` (`scripts/fetch-traces.sh`) and replays them
+  on every push and pull request.
 
 Speed. In CI (the image on GitHub's ubuntu-latest amd64 runner, through the socket) both
 official sessions together (204 requests, about 200 blocks) take about 19 s, roughly 0.1 s per block,

@@ -67,6 +67,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y llvm
       - run: cargo test --workspace --locked
 
+  traces:
+    name: v0.8.1 traces through import_block (1000 blocks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the v0.8.1 traces (jam-test-vectors#117 at af66762)
+        run: echo "JAM_TRACES_V081=$(scripts/fetch-traces.sh)" >> "$GITHUB_ENV"
+      - name: Replay every trace; fail on any post-state root mismatch
+        run: cargo test --locked --release -p jam-vectors --test traces -- --ignored --nocapture
+
 
   oracle:
     name: crypto oracle (Rust against compiled jam-lean)
@@ -132,10 +142,12 @@ jobs:
           fi
 
   lean:
-    name: lake build + axiom check + differential test
+    name: lake build + axiom check
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_lean == 'true') }}
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.split.outputs.shards }}
     defaults:
       run:
         working-directory: lean
@@ -205,12 +217,82 @@ jobs:
           key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
-      - name: Differential test (generated Lean vs compiled Rust; all tags but the memory-heavy PVM and Bandersnatch ones)
+      # The differential test itself runs in `difftest` (DIFFTEST_SHARDS jobs in parallel, after this
+      # one): here the cases are generated once and dealt round-robin by line into one file per shard,
+      # and the shards run the compiled checker built above. Nothing is rebuilt in the shards.
+      - name: Differential test cases (all tags but the memory-heavy PVM, Bandersnatch and ring ones), split into shards
+        id: split
         env:
           DIFFTEST_SKIP_TAGS: ${{ env.PVM_MEMORY_TAGS }},${{ env.BANDERSNATCH_TAGS }},${{ env.RING_TAGS }}
+          DIFFTEST_SHARDS: "5"
         run: |
+          out="$RUNNER_TEMP/difftest"; mkdir -p "$out/cases"
           cargo run --locked --release -p jam-difftest > "$RUNNER_TEMP/cases.txt"
-          lake exe difftest "$RUNNER_TEMP/cases.txt"
+          # Line i goes to shard i mod N, so the shards take about equal time whatever the tags cost.
+          split -n "r/$DIFFTEST_SHARDS" -d -a 2 "$RUNNER_TEMP/cases.txt" "$out/cases/shard-"
+          # Every case runs exactly once: the shards are, as a multiset of lines, exactly the cases,
+          # so no tag (old or new) can be dropped or doubled by the split.
+          if ! cmp -s <(sort "$RUNNER_TEMP/cases.txt") <(cat "$out"/cases/shard-* | sort); then
+            echo "the difftest shards are not exactly the generated cases" >&2; exit 1
+          fi
+          for f in "$out"/cases/shard-*; do
+            [ -s "$f" ] || { echo "empty difftest shard $f" >&2; exit 1; }
+          done
+          ls "$out"/cases | wc -l | grep -qx "$DIFFTEST_SHARDS" \
+            || { echo "expected $DIFFTEST_SHARDS difftest shards" >&2; exit 1; }
+          wc -l "$RUNNER_TEMP/cases.txt" "$out"/cases/shard-*
+          cut -d' ' -f1 "$RUNNER_TEMP/cases.txt" | sort | uniq -c
+          cp .lake/build/bin/difftest "$out/difftest"
+          echo "shards=$(jq -cn --argjson n "$DIFFTEST_SHARDS" '[range($n) | tostring | if length < 2 then "0" + . else . end]')" \
+            | tee -a "$GITHUB_OUTPUT"
+      - name: Upload the compiled checker and the shards' cases
+        uses: actions/upload-artifact@v4
+        with:
+          name: difftest
+          path: ${{ runner.temp }}/difftest
+          retention-days: 3
+          if-no-files-found: error
+
+  difftest:
+    name: differential test (shard ${{ matrix.shard }})
+    needs: lean
+    if: ${{ !cancelled() && needs.lean.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.lean.outputs.shards) }}
+    steps:
+      # No checkout, toolchain or Lake: the `lean` job's compiled checker (`lake build difftest` for
+      # this commit) and this shard's cases, as an artifact of this run. A missing file fails here.
+      - uses: actions/download-artifact@v4
+        with:
+          name: difftest
+          path: difftest
+      - name: Differential test (generated Lean vs compiled Rust), this shard's cases
+        run: |
+          chmod +x difftest/difftest
+          ldd difftest/difftest || true
+          difftest/difftest "difftest/cases/shard-${{ matrix.shard }}"
+
+  # The required check of the same name as before the split (branch ruleset): green only when the
+  # build, the axiom check and every difftest shard passed, or when `changes` skipped them all.
+  difftest-all:
+    name: lake build + axiom check + differential test
+    needs: [lean, difftest]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: The Lean build, axiom check and every difftest shard passed (or all were skipped)
+        env:
+          LEAN: ${{ needs.lean.result }}
+          DIFFTEST: ${{ needs.difftest.result }}
+        run: |
+          echo "lean: $LEAN, difftest: $DIFFTEST"
+          if [ "$LEAN" = success ] && [ "$DIFFTEST" = success ]; then exit 0; fi
+          if [ "$LEAN" = skipped ] && [ "$DIFFTEST" = skipped ]; then exit 0; fi
+          exit 1
 
   difftest-pvm:
     name: differential test (memory-heavy PVM tags)

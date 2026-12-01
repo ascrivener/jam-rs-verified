@@ -21,9 +21,9 @@
 //! order-keeping `insert`. The size hypotheses (`SerialFits`, `hfit`, `hu`, `hxparts`, `hgfit`) are
 //! recorded as the actual sizes.
 //!
-//! The traces are not fetched by this repository (their pin is an open decision). Set
-//! `JAM_TRACES_V081` to a `traces/` directory of jam-test-vectors at the commit the run reports
-//! (jam-test-vectors#117, head af66762), then run
+//! CI runs this test (ci.yml, job `traces`). `scripts/fetch-traces.sh` fetches the traces pinned at
+//! jam-test-vectors#117, head af66762, and prints their directory; set `JAM_TRACES_V081` to it, then
+//! run
 //! `cargo test --release -p jam-vectors --test traces -- --ignored --nocapture`.
 
 use jam_accumulate::accumulation::ReadyEntry;
