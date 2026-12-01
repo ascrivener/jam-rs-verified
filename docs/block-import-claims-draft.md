@@ -66,14 +66,14 @@ Categories:
 
 | Hypothesis | Plain meaning | Category | Discharge / status |
 |---|---|---|---|
-| `hI : StateInv P σ` | the chain state satisfies the chain invariant S1–S5, R1–R5 and L1–L8: bounded ρ, ψ, β, ready queue, ξ, balances, deposits, statistics, validator-set lengths, … | proved invariant | holds at genesis (`Spec.StateInv.stateInv_minimal`); checkable (`checkStateInv_iff`); kept by a block: parts proved (`alwaysAccSize_preserved`, `balanceBound_preserved`; `lengths_preserved` on chain-inv-6), the full `stateInv_preserved` is the chain-invariant work (**not yet proved**; R3 chains it) |
+| `hI : StateInv P σ` | the chain state satisfies the chain invariant S1–S5, R1–R5 and L1–L8: bounded ρ, ψ, β, ready queue, ξ, balances, deposits, statistics, validator-set lengths, … | proved invariant | satisfiable (`Spec.StateInv.stateInv_minimal`, a synthetic minimal state; the real genesis is checked by R4, a follow-up); checkable (`checkStateInv_iff`); kept by a block: `Spec.StateInv.stateInv_preserved`, at the Rust level `Refines.JamBlock.Discharge.stateInv_preserved_of` |
 | `hs : Bridge.Block.StateInvR s` | the Rust state's sorted collections really are sorted (representation invariant) | type invariant | each field by its type's checked constructor (`from_sorted`); kept by a block: **proved** (the wrapper theorems' second conjunct) |
 | `hsort : BlockSorted b` | each guaranteed report's sets are sorted | type invariant | **undischarged until the block decoder proves it** (hash child's decoder item) |
-| `hall : GuaranteeOk g` (each guarantee) | each report is sorted and its encoding fits a `usize` | type invariant + physical | `ReportSorted` by the API constructors; the size part is physical |
+| `hgfit` (each guarantee) | each guaranteed report's encoding fits a `usize` (`GuaranteeOk`'s size part; its `ReportSorted` part is `hsort`) | physical | |
 | `hP : ParamsOK P` | 9 parameter bounds: I·C·(E+1) < 2^32, 0 < I, K < 2^32, C·(G_R+W_M+W_X+T+W_I+I) < 2^64, C < 2^16, 2 ≤ C, J < 2^32, 3C+257 ≤ 2^16, (H+E(E+1)+E+1)·C < 2^64 | parameter fact | `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` (by `decide`) |
 | `h64 : 2^32 < usize::MAX` | the target is 64-bit | physical (target) | **open for Adam's decision** |
 | `hfit`, `hu`, `hxparts` | the encodings of the retained headers, the unsigned header (+300), and the extrinsic's hash parts plus its encoding, fit a `usize` (`hxparts` implies the former `hxfit`, now derived) | physical | not derivable from jam-lean (it has no total block-size limit). **Decoder, in progress:** for decoded blocks, `decode_header_hfit` (the hash child's header decoder) discharges the header bounds. `hxfit` becomes the decoder's residue "encoded block ≤ usize::MAX / 9", and is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
-| `StateCap s.disputes` | the dispute sets ψ fit `usize` collections | physical | τ-dependent (ψ is never pruned): holds while 32τ < 2^64 (`PsiBound`), i.e. for τ < 2^59 slots, about 10^11 years at 6 s per slot. Not a practical limit |
+| ~~`StateCap s.disputes`~~ | the dispute sets ψ fit `usize` collections | **no longer a hypothesis** | derived (`Refines.JamBlock.Discharge.stateCap_of_inv`): `PsiBound` (ψ ≤ 32τ) with the Rust slot τ < 2^32 (a `u32`, `psiBound_cap`) and `h64` |
 | `hser : SerialFits s` (#176) | the serialized state's components and entry count fit `usize` | physical | per-component reasons in README (#176) |
 | `hBA : BlockAccOK P c chain σ B` | for this block's accumulation: (1) total accumulation gas < 2^32; (2) balance growth keeps every round's total < 2^64; (3) each round's service inputs fit memory, and the accounts have room for the round's provisions; (4) the final accounts have room for 256 more preimages | **assumed** (per block) | not implied by the chain invariant or the block limits; R4 checks (1)–(2) on the v0.8.1 trace vectors. **Its definition is open for Adam's decision.** The entry-count part was removed (now derived: `accumulate_entries_lt_usize`) |
 | `hAC : AcctCap P c chain σ B` | no account's storage plus requests ever exceed its `items` count during the block's accumulation (`FootprintInv` at every round) | **trusted (crypto)**: no 27-octet state-key collision between storage and request keys (Blake2b collision resistance) | Adam, 2026-11-30, final; jam-lean upstream note v0.8.1-A79 |
@@ -94,13 +94,17 @@ Categories:
 - H_R's and H_X's inputs (the wrapper computes `state_root` (#176) and `extrinsic_hash` (#182): `hroot`, `hxh` gone);
 - `hxfit` (from `hxparts`).
 
-**Witness**: `Refines.JamBlock.Wrapper.import_block_spec_witness` applies the headline to the
-witness state `s0`, the empty block `b0`, tiny parameters (ring domain 512) and the empty SRS
-(`srsRepr_empty`). It instantiates every hypothesis above except `h64`, including `BlockAccOK` and
-`AcctCap`, plus `SerialFits s0` (`witness_hser`) and `hxparts` (`witness_hxparts`), so the theorem is
-visibly non-vacuous. Under the real crypto jam-lean rejects `b0` (its seal is not a real signature);
-the accepting run, under a model crypto, is `Refines.JamBlock.Witness.import_block_with_spec_witness_accepting`.
-R4 adds non-empty blocks from the v0.8.1 trace vectors.
+**Witnesses (reject path only).** `Refines.JamBlock.Wrapper.import_block_spec_witness` (and the
+chain's `import_chain_wrapper_witness`) satisfy every hypothesis but `h64` at the witness state `s0`,
+the empty block `b0`, tiny parameters (ring domain 512) and the empty SRS (`srsRepr_empty`), with
+`SerialFits s0` (`witness_hser`) and `hxparts` (`witness_hxparts`). Under the real crypto jam-lean
+**rejects** `b0` (its seal is not a real signature), so the `Ok`/`StateInvR` branch of the conclusion is
+never instantiated. `hsort`, `hgfit`, `BlockAccOK` and `AcctCap` hold there only trivially (no
+guarantees, no accounts), and accumulation is not exercised. The only accepting witness is
+`Refines.JamBlock.Witness.import_block_with_spec_witness_accepting`: `import_block_with` under a model
+crypto, on the same empty block and account-free state. An accepting witness for the wrapper (real
+crypto, a real seal) is open, for Adam to decide. R4 (follow-up) adds non-empty blocks from the v0.8.1
+trace vectors.
 
 ## What is *not* proved (R5)
 
@@ -114,8 +118,8 @@ R4 adds non-empty blocks from the v0.8.1 trace vectors.
 - **Per-block hypotheses along a chain.** The chain theorems (core child) carry `StateInvR` and
   `StateInv` from block to block, but still assume the per-block hypotheses (`BlockAccOK`, `AcctCap`,
   the physical bounds) at every intermediate state.
-- **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is checked, not derived from
-  block limits; `StateCap` holds only while it fits (τ < 2^59 slots, about 10^11 years).
+- **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is part of the chain
+  invariant; with the Rust slot a `u32` (τ < 2^32) it gives `StateCap` (`stateCap_of_inv`).
 - **The block decoder.** `BlockSorted` is assumed until the decoder is proved to establish it.
 - **jam-lean = the Gray Paper.** jam-lean is trusted as the model of v0.8.1. We prove agreement with
   jam-lean, not with any other implementation. Only v0.8.1.
@@ -127,6 +131,6 @@ R4 adds non-empty blocks from the v0.8.1 trace vectors.
 ## Open decisions for Adam (the PR is not merged before these)
 
 1. `h64`: keep "64-bit target" as a hypothesis, or fix the target.
-2. The residual **physical-capacity** category (`hfit`, `hu`, `hxparts`, `hall`'s size part,
-   `StateCap`, `SerialFits`): accept as stated.
+2. The residual **physical-capacity** category (`hfit`, `hu`, `hxparts`, `hgfit`,
+   `SerialFits`): accept as stated.
 3. `BlockAccOK`'s definition: conjuncts (1)–(4) above.
