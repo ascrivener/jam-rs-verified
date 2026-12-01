@@ -3241,7 +3241,7 @@ def gas.sat_sub (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   else ok 0#u64
 
 /-- [jam_pvm::gas::sim_fuel]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 878:0-880:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 897:0-899:1
     Visibility: public -/
 def gas.sim_fuel
   (prog : program.Program) (i : Std.Usize) : Result Std.U64 := do
@@ -5780,25 +5780,52 @@ def gas.transition
       else let s ← gas.after_decode x l
            ok (some s)
 
+/-- [jam_pvm::gas::transition_by_value]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 882:0-884:1 -/
+def gas.transition_by_value
+  (prog : program.Program) (x : gas.SimState) : Result (Option gas.Step) := do
+  gas.transition prog x
+
+/-- [jam_pvm::gas::run_loop]: loop 0:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 868:4-879:1 -/
+@[rust_loop]
+def gas.run_loop_loop
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32) (fuel : Std.U64)
+  (x : gas.SimState) :
+  Result (Option gas.SimState)
+  := do
+  if fuel > 0#u64
+  then
+    let o ←
+      gas.transition_by_value { code := s, mask := s1, jump_table := s2 } x
+    match o with
+    | none => ok none
+    | some s3 =>
+      match s3 with
+      | gas.Step.Continue y =>
+        let fuel1 ← fuel - 1#u64
+        gas.run_loop_loop s s1 s2 fuel1 y
+      | gas.Step.Done y => ok (some y)
+  else ok none
+partial_fixpoint
+
+/-- [jam_pvm::gas::run_loop]:
+    Source: 'crates/jam-pvm/src/gas.rs', lines 865:0-879:1 -/
+@[reducible]
+def gas.run_loop
+  (prog : program.Program) (fuel : Std.U64) (x : gas.SimState) :
+  Result (Option gas.SimState)
+  := do
+  gas.run_loop_loop prog.code prog.mask prog.jump_table fuel x
+
 /-- [jam_pvm::gas::run]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 864:0-873:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 890:0-892:1
     Visibility: public -/
 def gas.run
   (prog : program.Program) (fuel : Std.U64) (x : gas.SimState) :
   Result (Option gas.SimState)
   := do
-  if fuel = 0#u64
-  then ok none
-  else
-    let o ← gas.transition prog x
-    match o with
-    | none => ok none
-    | some s =>
-      match s with
-      | gas.Step.Continue y => let i ← fuel - 1#u64
-                               gas.run prog i y
-      | gas.Step.Done y => ok (some y)
-partial_fixpoint
+  gas.run_loop prog fuel x
 
 /-- [jam_pvm::gas::units_initial]:
     Source: 'crates/jam-pvm/src/gas.rs', lines 388:0-390:1
@@ -5823,7 +5850,7 @@ def gas.sim_init (i : Std.Usize) : Result gas.SimState := do
     }
 
 /-- [jam_pvm::gas::block_cost_opt]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 886:0-894:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 905:0-913:1
     Visibility: public -/
 def gas.block_cost_opt
   (prog : program.Program) (i : Std.Usize) : Result (Option Std.U64) := do
@@ -5839,7 +5866,7 @@ def gas.block_cost_opt
     else ok (some c)
 
 /-- [jam_pvm::gas::block_cost]:
-    Source: 'crates/jam-pvm/src/gas.rs', lines 899:0-904:1
+    Source: 'crates/jam-pvm/src/gas.rs', lines 918:0-923:1
     Visibility: public -/
 def gas.block_cost
   (prog : program.Program) (i : Std.Usize) : Result Std.U64 := do

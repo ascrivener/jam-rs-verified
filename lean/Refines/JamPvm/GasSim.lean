@@ -712,19 +712,16 @@ open Spec.Pvm.Gas (freedFold) in
 /-! ## $\mathfrak{X}$ with fuel -/
 
 open Bridge.Pvm (programOf) in
-/-- $\mathfrak{X}$ with at most `fuel` transitions, from a state satisfying jam-lean's invariant: the
-    Rust `run prog fuel x` is jam-lean's `Sim.run`, when the code is shorter than
-    `usize::MAX - 25` and the cycle counter and buffer length can grow by `fuel`. -/
-theorem run_spec (prog : program.Program) (s : Nat) (fuel : U64) (x : gas.SimState)
+/-- The loop of `run` (`run_loop`), over the program's fields: as `run_spec`. -/
+theorem run_loop_loop_spec (prog : program.Program) (s : Nat) (fuel : U64) (x : gas.SimState)
     (hI : PVM.Sim.Inv (programOf prog) s (simState x)) (hc : prog.code.length + 25 ≤ Usize.max)
     (hcyc : x.cycle.val + fuel.val ≤ U64.max) (hr : x.rob.length + fuel.val ≤ Usize.max) :
-    gas.run prog fuel x ⦃ o => o.map simState = PVM.Sim.run (programOf prog) fuel.val (simState x) ⦄ := by
-  unfold gas.run
+    gas.run_loop_loop prog.code prog.mask prog.jump_table fuel x ⦃ o =>
+      o.map simState = PVM.Sim.run (programOf prog) fuel.val (simState x) ⦄ := by
+  unfold gas.run_loop_loop
   split
   · rename_i h0
-    simp [h0, Spec.Pvm.Gas.run_zero]
-  · rename_i h0
-    have hf : fuel.val ≠ 0 := fun h => h0 (UScalar.eq_of_val_eq (by simp [h]))
+    have hf : fuel.val ≠ 0 := by scalar_tac
     obtain ⟨k, hk⟩ : ∃ k, fuel.val = k + 1 := ⟨fuel.val - 1, by omega⟩
     rw [hk, Spec.Pvm.Gas.run_succ]
     have hu : ∀ f : PVM.UnitField, f.get ((simState x).units +
@@ -732,6 +729,7 @@ theorem run_spec (prog : program.Program) (s : Nat) (fuel : U64) (x : gas.SimSta
       (Spec.Pvm.Gas.Inv.units_freed hI f).trans ((Spec.Pvm.Gas.units_initial_le f).trans (by scalar_tac))
     have h1 : x.rob.length < Usize.max := by omega
     have h2 : x.cycle.val < U64.max := by omega
+    unfold gas.transition_by_value
     step with transition_spec prog x hc h1 h2 hu
     rcases o with _ | (y | y)
     · simp only [Option.map_none] at o_post
@@ -744,14 +742,28 @@ theorem run_spec (prog : program.Program) (s : Nat) (fuel : U64) (x : gas.SimSta
       have hy1 : y.cycle.val ≤ x.cycle.val + 1 := by simpa [simState] using hb.1
       have hy2 : y.rob.length ≤ x.rob.length + 1 := by simpa [simState] using hb.2
       step
-      have hi : i.val = k := by scalar_tac
+      have hi : fuel1.val = k := by scalar_tac
       rw [← hi]
-      exact run_spec prog s i y hI' hc (by omega) (by omega)
+      exact run_loop_loop_spec prog s fuel1 y hI' hc (by omega) (by omega)
     · simp only [Option.map_some, step] at o_post
       rw [← o_post]
       simp
+  · rename_i h0
+    have h0' : fuel.val = 0 := by scalar_tac
+    simp [h0', Spec.Pvm.Gas.run_zero]
 termination_by fuel.val
 decreasing_by scalar_tac
+
+open Bridge.Pvm (programOf) in
+/-- $\mathfrak{X}$ with at most `fuel` transitions, from a state satisfying jam-lean's invariant: the
+    Rust `run prog fuel x` is jam-lean's `Sim.run`, when the code is shorter than
+    `usize::MAX - 25` and the cycle counter and buffer length can grow by `fuel`. -/
+theorem run_spec (prog : program.Program) (s : Nat) (fuel : U64) (x : gas.SimState)
+    (hI : PVM.Sim.Inv (programOf prog) s (simState x)) (hc : prog.code.length + 25 ≤ Usize.max)
+    (hcyc : x.cycle.val + fuel.val ≤ U64.max) (hr : x.rob.length + fuel.val ≤ Usize.max) :
+    gas.run prog fuel x ⦃ o => o.map simState = PVM.Sim.run (programOf prog) fuel.val (simState x) ⦄ := by
+  unfold gas.run gas.run_loop
+  exact run_loop_loop_spec prog s fuel x hI hc hcyc hr
 
 /-! ## The block cost -/
 
