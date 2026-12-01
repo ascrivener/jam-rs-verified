@@ -1553,4 +1553,958 @@ def decode_header
     then ok (some h)
     else ok none
 
+/-- [jam_codec::seq_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1213:4-1224:1
+    Visibility: public -/
+@[rust_loop]
+def seq_at_loop
+  {T : Type _} (DecodeAtInst : DecodeAt T) (bs : Slice Std.U8) (n : Std.Usize)
+  (acc : alloc.vec.Vec T) (p : Std.Usize) (i : Std.Usize) :
+  Result (Option ((alloc.vec.Vec T) × Std.Usize))
+  := do
+  if i < n
+  then
+    let o ← DecodeAtInst.decode_at bs p
+    match o with
+    | none => ok none
+    | some p1 =>
+      let (x, q) := p1
+      let acc1 ← alloc.vec.Vec.push acc x
+      let i1 ← i + 1#usize
+      seq_at_loop DecodeAtInst bs n acc1 q i1
+  else ok (some (acc, p))
+partial_fixpoint
+
+/-- [jam_codec::seq_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1210:0-1224:1
+    Visibility: public -/
+@[reducible]
+def seq_at
+  {T : Type _} (DecodeAtInst : DecodeAt T) (bs : Slice Std.U8)
+  (pos : Std.Usize) (n : Std.Usize) (acc : alloc.vec.Vec T) :
+  Result (Option ((alloc.vec.Vec T) × Std.Usize))
+  := do
+  seq_at_loop DecodeAtInst bs n acc pos 0#usize
+
+/-- [jam_codec::var_seq_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1229:0-1234:1
+    Visibility: public -/
+def var_seq_at
+  {T : Type _} (DecodeAtInst : DecodeAt T) (bs : Slice Std.U8)
+  (pos : Std.Usize) :
+  Result (Option ((alloc.vec.Vec T) × Std.Usize))
+  := do
+  let o ← seq_len_at bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (n, p1) := p
+    seq_at DecodeAtInst bs p1 n (alloc.vec.Vec.new T)
+
+/-- [jam_codec::var_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1249:12-1252:13
+    Visibility: public -/
+@[rust_loop]
+def var_at_loop
+  (bs : Slice Std.U8) (p : Std.Usize) (n : Std.Usize)
+  (v : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if i < n
+  then
+    let i1 ← p + i
+    let i2 ← Slice.index_usize bs i1
+    let v1 ← alloc.vec.Vec.push v i2
+    let i3 ← i + 1#usize
+    var_at_loop bs p n v1 i3
+  else ok v
+partial_fixpoint
+
+/-- [jam_codec::var_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1239:0-1256:1
+    Visibility: public -/
+def var_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option ((alloc.vec.Vec Std.U8) × Std.Usize))
+  := do
+  let o ← decode_nat bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (n, p1) := p
+    let i := Slice.len bs
+    let i1 ← i - p1
+    let i2 ← lift (UScalar.cast .U64 i1)
+    if n > i2
+    then ok none
+    else
+      let n1 ← lift (UScalar.cast .Usize n)
+      let v ← var_at_loop bs p1 n1 (alloc.vec.Vec.new Std.U8) 0#usize
+      let i3 ← p1 + n1
+      ok (some (v, i3))
+
+/-- [jam_codec::bool_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1261:0-1274:1
+    Visibility: public -/
+def bool_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Bool × Std.Usize))
+  := do
+  let o ← byte_at bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (b, p1) := p
+    if b = 0#u8
+    then ok (some (false, p1))
+    else if b = 1#u8
+         then ok (some (true, p1))
+         else ok none
+
+/-- [jam_codec::bit_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1277:0-1279:1 -/
+def bit_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (i : Std.Usize) : Result Bool := do
+  let i1 ← i / 8#usize
+  let i2 ← pos + i1
+  let i3 ← Slice.index_usize bs i2
+  let i4 ← i % 8#usize
+  let i5 ← i3 >>> i4
+  let i6 ← lift (i5 &&& 1#u8)
+  ok (i6 = 1#u8)
+
+/-- [jam_codec::bits_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1292:4-1295:5
+    Visibility: public -/
+@[rust_loop]
+def bits_at_loop
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize)
+  (v : alloc.vec.Vec Bool) (i : Std.Usize) :
+  Result (alloc.vec.Vec Bool)
+  := do
+  if i < n
+  then
+    let b ← bit_at bs pos i
+    let v1 ← alloc.vec.Vec.push v b
+    let i1 ← i + 1#usize
+    bits_at_loop bs pos n v1 i1
+  else ok v
+partial_fixpoint
+
+/-- [jam_codec::bits_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1285:0-1300:1
+    Visibility: public -/
+def bits_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (n : Std.Usize) :
+  Result (Option ((alloc.vec.Vec Bool) × Std.Usize))
+  := do
+  let i ← n / 8#usize
+  let i1 ← n % 8#usize
+  let i2 ← if i1 = 0#usize
+             then ok 0#usize
+             else ok 1#usize
+  let len ← i + i2
+  let i3 := Slice.len bs
+  if pos > i3
+  then ok none
+  else
+    let i4 := Slice.len bs
+    let i5 ← i4 - pos
+    if i5 < len
+    then ok none
+    else
+      let v ← bits_at_loop bs pos n (alloc.vec.Vec.new Bool) 0#usize
+      let i6 ← n % 8#usize
+      if i6 != 0#usize
+      then
+        let i7 ← n / 8#usize
+        let i8 ← pos + i7
+        let i9 ← Slice.index_usize bs i8
+        let i10 ← i9 >>> i6
+        if i10 != 0#u8
+        then ok none
+        else let i11 ← pos + len
+             ok (some (v, i11))
+      else let i7 ← pos + len
+           ok (some (v, i7))
+
+/-- [jam_codec::hash_set_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1305:0-1313:1
+    Visibility: public -/
+def hash_set_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (HashSet × Std.Usize))
+  := do
+  let o ← var_hashes_at bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (v, p1) := p
+    let o1 ← HashSet.from_sorted v
+    match o1 with
+    | none => ok none
+    | some s => ok (some (s, p1))
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::HashPair}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1317:4-1321:5
+    Visibility: public -/
+def HashPair.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (HashPair × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (key, p) := r
+    let o1 ← bytes_at 32#usize bs p
+    match o1 with
+    | none => ok none
+    | some r1 => let (value, p1) := r1
+                 ok (some ({ key, value }, p1))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::HashPair}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1315:0-1322:1 -/
+@[reducible]
+def HashPair.Insts.Jam_codecDecodeAt : DecodeAt HashPair := {
+  decode_at := HashPair.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::hash_dict_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1328:0-1336:1
+    Visibility: public -/
+def hash_dict_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (HashDict × Std.Usize))
+  := do
+  let o ← var_seq_at HashPair.Insts.Jam_codecDecodeAt bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (v, p1) := p
+    let o1 ← HashDict.from_sorted v
+    match o1 with
+    | none => ok none
+    | some d => ok (some (d, p1))
+
+/-- [jam_codec::refine_context_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1341:0-1363:1
+    Visibility: public -/
+def refine_context_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (RefineContext × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (anchor_hash, p) := r
+    let o1 ← fixed_at bs p 4#usize
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (anchor_slot, p1) := r1
+      let o2 ← bytes_at 32#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (anchor_state_root, p2) := r2
+        let o3 ← bytes_at 32#usize bs p2
+        match o3 with
+        | none => ok none
+        | some r3 =>
+          let (anchor_acc_out_log, p3) := r3
+          let o4 ← bytes_at 32#usize bs p3
+          match o4 with
+          | none => ok none
+          | some r4 =>
+            let (lookup_anchor_hash, p4) := r4
+            let o5 ← fixed_at bs p4 4#usize
+            match o5 with
+            | none => ok none
+            | some r5 =>
+              let (lookup_anchor_slot, p5) := r5
+              let o6 ← bytes_at 32#usize bs p5
+              match o6 with
+              | none => ok none
+              | some r6 =>
+                let (lookup_anchor_state_root, p6) := r6
+                let o7 ← hash_set_at bs p6
+                match o7 with
+                | none => ok none
+                | some r7 =>
+                  let (prerequisites, p7) := r7
+                  let i ← lift (UScalar.cast .U32 anchor_slot)
+                  let i1 ← lift (UScalar.cast .U32 lookup_anchor_slot)
+                  ok (some
+                    ({
+                       anchor_hash,
+                       anchor_slot := i,
+                       anchor_state_root,
+                       anchor_acc_out_log,
+                       lookup_anchor_hash,
+                       lookup_anchor_slot := i1,
+                       lookup_anchor_state_root,
+                       prerequisites
+                     }, p7))
+
+/-- [jam_codec::work_result_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1368:0-1394:1
+    Visibility: public -/
+def work_result_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (WorkResult × Std.Usize))
+  := do
+  let o ← decode_nat bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (d, p1) := p
+    if d = 0#u64
+    then
+      let o1 ← var_at bs p1
+      match o1 with
+      | none => ok none
+      | some p2 => let (o2, q) := p2
+                   ok (some (WorkResult.Ok o2, q))
+    else
+      if d = 1#u64
+      then ok (some (WorkResult.Err WorkError.OutOfGas, p1))
+      else
+        if d = 2#u64
+        then ok (some (WorkResult.Err WorkError.Panic, p1))
+        else
+          if d = 3#u64
+          then ok (some (WorkResult.Err WorkError.BadExports, p1))
+          else
+            if d = 4#u64
+            then ok (some (WorkResult.Err WorkError.Oversize, p1))
+            else
+              if d = 5#u64
+              then ok (some (WorkResult.Err WorkError.Bad, p1))
+              else
+                if d = 6#u64
+                then ok (some (WorkResult.Err WorkError.Big, p1))
+                else ok none
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::WorkDigest}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1400:4-1426:5
+    Visibility: public -/
+def WorkDigest.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (WorkDigest × Std.Usize))
+  := do
+  let o ← fixed_at bs pos 4#usize
+  match o with
+  | none => ok none
+  | some r =>
+    let (service, p) := r
+    let o1 ← bytes_at 32#usize bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (code_hash, p1) := r1
+      let o2 ← bytes_at 32#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (payload_hash, p2) := r2
+        let o3 ← fixed_at bs p2 8#usize
+        match o3 with
+        | none => ok none
+        | some r3 =>
+          let (gas_limit, p3) := r3
+          let o4 ← work_result_at bs p3
+          match o4 with
+          | none => ok none
+          | some r4 =>
+            let (result, p4) := r4
+            let o5 ← decode_nat bs p4
+            match o5 with
+            | none => ok none
+            | some r5 =>
+              let (gas_used, p5) := r5
+              let o6 ← decode_nat bs p5
+              match o6 with
+              | none => ok none
+              | some r6 =>
+                let (import_count, p6) := r6
+                let o7 ← decode_nat bs p6
+                match o7 with
+                | none => ok none
+                | some r7 =>
+                  let (extrinsic_count, p7) := r7
+                  let o8 ← decode_nat bs p7
+                  match o8 with
+                  | none => ok none
+                  | some r8 =>
+                    let (extrinsic_size, p8) := r8
+                    let o9 ← decode_nat bs p8
+                    match o9 with
+                    | none => ok none
+                    | some r9 =>
+                      let (export_count, p9) := r9
+                      let i ← lift (UScalar.cast .U32 service)
+                      ok (some
+                        ({
+                           service := i,
+                           code_hash,
+                           payload_hash,
+                           gas_limit,
+                           result,
+                           gas_used,
+                           import_count,
+                           extrinsic_count,
+                           extrinsic_size,
+                           export_count
+                         }, p9))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::WorkDigest}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1396:0-1427:1 -/
+@[reducible]
+def WorkDigest.Insts.Jam_codecDecodeAt : DecodeAt WorkDigest := {
+  decode_at := WorkDigest.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::availability_spec_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1432:0-1450:1
+    Visibility: public -/
+def availability_spec_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (AvailabilitySpec × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (package_hash, p) := r
+    let o1 ← fixed_at bs p 4#usize
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (bundle_length, p1) := r1
+      let o2 ← bytes_at 32#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (erasure_root, p2) := r2
+        let o3 ← fixed_at bs p2 2#usize
+        match o3 with
+        | none => ok none
+        | some r3 =>
+          let (erasure_shards, p3) := r3
+          let o4 ← bytes_at 32#usize bs p3
+          match o4 with
+          | none => ok none
+          | some r4 =>
+            let (segment_root, p4) := r4
+            let o5 ← fixed_at bs p4 2#usize
+            match o5 with
+            | none => ok none
+            | some r5 =>
+              let (segment_count, p5) := r5
+              let i ← lift (UScalar.cast .U32 bundle_length)
+              let i1 ← lift (UScalar.cast .U16 erasure_shards)
+              let i2 ← lift (UScalar.cast .U16 segment_count)
+              ok (some
+                ({
+                   package_hash,
+                   bundle_length := i,
+                   erasure_root,
+                   erasure_shards := i1,
+                   segment_root,
+                   segment_count := i2
+                 }, p5))
+
+/-- [jam_codec::work_report_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1457:0-1482:1
+    Visibility: public -/
+def work_report_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (WorkReport × Std.Usize))
+  := do
+  let o ← availability_spec_at bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (spec, p) := r
+    let o1 ← refine_context_at bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (context, p1) := r1
+      let o2 ← decode_nat bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (core, p2) := r2
+        if core >= 65536#u64
+        then ok none
+        else
+          let o3 ← bytes_at 32#usize bs p2
+          match o3 with
+          | none => ok none
+          | some r3 =>
+            let (authorizer_hash, p3) := r3
+            let o4 ← decode_nat bs p3
+            match o4 with
+            | none => ok none
+            | some r4 =>
+              let (auth_gas_used, p4) := r4
+              let o5 ← var_at bs p4
+              match o5 with
+              | none => ok none
+              | some r5 =>
+                let (auth_trace, p5) := r5
+                let o6 ← hash_dict_at bs p5
+                match o6 with
+                | none => ok none
+                | some r6 =>
+                  let (segment_root_lookup, p6) := r6
+                  let o7 ←
+                    var_seq_at WorkDigest.Insts.Jam_codecDecodeAt bs p6
+                  match o7 with
+                  | none => ok none
+                  | some r7 =>
+                    let (digests, p7) := r7
+                    let i ← lift (UScalar.cast .U16 core)
+                    ok (some
+                      ({
+                         spec,
+                         context,
+                         core := i,
+                         authorizer_hash,
+                         auth_gas_used,
+                         auth_trace,
+                         segment_root_lookup,
+                         digests
+                       }, p7))
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Credential}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1486:4-1490:5
+    Visibility: public -/
+def Credential.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Credential × Std.Usize))
+  := do
+  let o ← fixed_at bs pos 2#usize
+  match o with
+  | none => ok none
+  | some r =>
+    let (validator, p) := r
+    let o1 ← bytes_at 64#usize bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (signature, p1) := r1
+      let i ← lift (UScalar.cast .U16 validator)
+      ok (some ({ validator := i, signature }, p1))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Credential}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1484:0-1491:1 -/
+@[reducible]
+def Credential.Insts.Jam_codecDecodeAt : DecodeAt Credential := {
+  decode_at := Credential.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Guarantee}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1497:4-1502:5
+    Visibility: public -/
+def Guarantee.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Guarantee × Std.Usize))
+  := do
+  let o ← work_report_at bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (report, p) := r
+    let o1 ← fixed_at bs p 4#usize
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (slot, p1) := r1
+      let o2 ← var_seq_at Credential.Insts.Jam_codecDecodeAt bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (credential, p2) := r2
+        let i ← lift (UScalar.cast .U32 slot)
+        ok (some ({ report, slot := i, credential }, p2))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Guarantee}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1493:0-1503:1 -/
+@[reducible]
+def Guarantee.Insts.Jam_codecDecodeAt : DecodeAt Guarantee := {
+  decode_at := Guarantee.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::assurance_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1506:0-1511:1
+    Visibility: public -/
+def assurance_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (core_count : Std.Usize) :
+  Result (Option (Assurance × Std.Usize))
+  := do
+  let o ← bits_at bs pos core_count
+  match o with
+  | none => ok none
+  | some r =>
+    let (bitfield, p) := r
+    let o1 ← fixed_at bs p 2#usize
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (assurer, p1) := r1
+      let o2 ← bytes_at 64#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (signature, p2) := r2
+        let i ← lift (UScalar.cast .U16 assurer)
+        ok (some ({ bitfield, assurer := i, signature }, p2))
+
+/-- [jam_codec::assurances_seq_at]: loop 0:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1518:4-1529:1 -/
+@[rust_loop]
+def assurances_seq_at_loop
+  (bs : Slice Std.U8) (core_count : Std.Usize) (n : Std.Usize)
+  (acc : alloc.vec.Vec Assurance) (p : Std.Usize) (i : Std.Usize) :
+  Result (Option ((alloc.vec.Vec Assurance) × Std.Usize))
+  := do
+  if i < n
+  then
+    let o ← assurance_at bs p core_count
+    match o with
+    | none => ok none
+    | some p1 =>
+      let (a, q) := p1
+      let acc1 ← alloc.vec.Vec.push acc a
+      let i1 ← i + 1#usize
+      assurances_seq_at_loop bs core_count n acc1 q i1
+  else ok (some (acc, p))
+partial_fixpoint
+
+/-- [jam_codec::assurances_seq_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1514:0-1529:1 -/
+@[reducible]
+def assurances_seq_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (core_count : Std.Usize)
+  (n : Std.Usize) (acc : alloc.vec.Vec Assurance) :
+  Result (Option ((alloc.vec.Vec Assurance) × Std.Usize))
+  := do
+  assurances_seq_at_loop bs core_count n acc pos 0#usize
+
+/-- [jam_codec::assurances_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1534:0-1539:1
+    Visibility: public -/
+def assurances_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (core_count : Std.Usize) :
+  Result (Option ((alloc.vec.Vec Assurance) × Std.Usize))
+  := do
+  let o ← seq_len_at bs pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (n, p1) := p
+    assurances_seq_at bs p1 core_count n (alloc.vec.Vec.new Assurance)
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::TicketProof}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1543:4-1547:5
+    Visibility: public -/
+def TicketProof.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (TicketProof × Std.Usize))
+  := do
+  let o ← fixed_at bs pos 1#usize
+  match o with
+  | none => ok none
+  | some r =>
+    let (attempt, p) := r
+    let o1 ← bytes_at 784#usize bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (proof, p1) := r1
+      let i ← lift (UScalar.cast .U8 attempt)
+      ok (some ({ attempt := i, proof }, p1))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::TicketProof}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1541:0-1548:1 -/
+@[reducible]
+def TicketProof.Insts.Jam_codecDecodeAt : DecodeAt TicketProof := {
+  decode_at := TicketProof.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Preimage}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1552:4-1556:5
+    Visibility: public -/
+def Preimage.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Preimage × Std.Usize))
+  := do
+  let o ← fixed_at bs pos 4#usize
+  match o with
+  | none => ok none
+  | some r =>
+    let (requester, p) := r
+    let o1 ← var_at bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (blob, p1) := r1
+      let i ← lift (UScalar.cast .U32 requester)
+      ok (some ({ requester := i, blob }, p1))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Preimage}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1550:0-1557:1 -/
+@[reducible]
+def Preimage.Insts.Jam_codecDecodeAt : DecodeAt Preimage := {
+  decode_at := Preimage.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Judgment}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1561:4-1566:5
+    Visibility: public -/
+def Judgment.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Judgment × Std.Usize))
+  := do
+  let o ← bool_at bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (valid, p) := r
+    let o1 ← fixed_at bs p 2#usize
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (index, p1) := r1
+      let o2 ← bytes_at 64#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (signature, p2) := r2
+        let i ← lift (UScalar.cast .U16 index)
+        ok (some ({ valid, index := i, signature }, p2))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Judgment}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1559:0-1567:1 -/
+@[reducible]
+def Judgment.Insts.Jam_codecDecodeAt : DecodeAt Judgment := {
+  decode_at := Judgment.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Verdict}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1571:4-1576:5
+    Visibility: public -/
+def Verdict.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Verdict × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (target, p) := r
+    let o1 ← fixed_at bs p 4#usize
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (age, p1) := r1
+      let o2 ← var_seq_at Judgment.Insts.Jam_codecDecodeAt bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (votes, p2) := r2
+        let i ← lift (UScalar.cast .U32 age)
+        ok (some ({ target, age := i, votes }, p2))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Verdict}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1569:0-1577:1 -/
+@[reducible]
+def Verdict.Insts.Jam_codecDecodeAt : DecodeAt Verdict := {
+  decode_at := Verdict.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Culprit}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1581:4-1586:5
+    Visibility: public -/
+def Culprit.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Culprit × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (target, p) := r
+    let o1 ← bytes_at 32#usize bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (key, p1) := r1
+      let o2 ← bytes_at 64#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (signature, p2) := r2
+        ok (some ({ target, key, signature }, p2))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Culprit}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1579:0-1587:1 -/
+@[reducible]
+def Culprit.Insts.Jam_codecDecodeAt : DecodeAt Culprit := {
+  decode_at := Culprit.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Fault}::decode_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1591:4-1597:5
+    Visibility: public -/
+def Fault.Insts.Jam_codecDecodeAt.decode_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Fault × Std.Usize))
+  := do
+  let o ← bytes_at 32#usize bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (target, p) := r
+    let o1 ← bool_at bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (valid, p1) := r1
+      let o2 ← bytes_at 32#usize bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (key, p2) := r2
+        let o3 ← bytes_at 64#usize bs p2
+        match o3 with
+        | none => ok none
+        | some r3 =>
+          let (signature, p3) := r3
+          ok (some ({ target, valid, key, signature }, p3))
+
+/-- Trait implementation: [jam_codec::{impl jam_codec::DecodeAt for jam_codec::Fault}]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1589:0-1598:1 -/
+@[reducible]
+def Fault.Insts.Jam_codecDecodeAt : DecodeAt Fault := {
+  decode_at := Fault.Insts.Jam_codecDecodeAt.decode_at
+}
+
+/-- [jam_codec::disputes_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1603:0-1608:1
+    Visibility: public -/
+def disputes_at
+  (bs : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Disputes × Std.Usize))
+  := do
+  let o ← var_seq_at Verdict.Insts.Jam_codecDecodeAt bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (verdicts, p) := r
+    let o1 ← var_seq_at Culprit.Insts.Jam_codecDecodeAt bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (culprits, p1) := r1
+      let o2 ← var_seq_at Fault.Insts.Jam_codecDecodeAt bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (faults, p2) := r2
+        ok (some ({ verdicts, culprits, faults }, p2))
+
+/-- [jam_codec::extrinsic_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1615:0-1622:1
+    Visibility: public -/
+def extrinsic_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (core_count : Std.Usize) :
+  Result (Option (Extrinsic × Std.Usize))
+  := do
+  let o ← var_seq_at TicketProof.Insts.Jam_codecDecodeAt bs pos
+  match o with
+  | none => ok none
+  | some r =>
+    let (tickets, p) := r
+    let o1 ← var_seq_at Preimage.Insts.Jam_codecDecodeAt bs p
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (preimages, p1) := r1
+      let o2 ← var_seq_at Guarantee.Insts.Jam_codecDecodeAt bs p1
+      match o2 with
+      | none => ok none
+      | some r2 =>
+        let (guarantees, p2) := r2
+        let o3 ← assurances_at bs p2 core_count
+        match o3 with
+        | none => ok none
+        | some r3 =>
+          let (assurances, p3) := r3
+          let o4 ← disputes_at bs p3
+          match o4 with
+          | none => ok none
+          | some r4 =>
+            let (disputes, p4) := r4
+            ok (some ({ tickets, preimages, guarantees, assurances, disputes },
+              p4))
+
+/-- [jam_codec::decode_extrinsic]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1628:0-1639:1
+    Visibility: public -/
+def decode_extrinsic
+  (bs : Slice Std.U8) (core_count : Std.Usize) :
+  Result (Option Extrinsic)
+  := do
+  let o ← extrinsic_at bs 0#usize core_count
+  match o with
+  | none => ok none
+  | some p =>
+    let (x, p1) := p
+    let i := Slice.len bs
+    if p1 = i
+    then ok (some x)
+    else ok none
+
+/-- [jam_codec::block_at]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1645:0-1649:1
+    Visibility: public -/
+def block_at
+  (bs : Slice Std.U8) (pos : Std.Usize) (epoch_len : Std.Usize)
+  (core_count : Std.Usize) :
+  Result (Option (Block × Std.Usize))
+  := do
+  let o ← header_at bs pos epoch_len
+  match o with
+  | none => ok none
+  | some r =>
+    let (header, p) := r
+    let o1 ← extrinsic_at bs p core_count
+    match o1 with
+    | none => ok none
+    | some r1 =>
+      let (extrinsic, p1) := r1
+      ok (some ({ header, extrinsic }, p1))
+
+/-- [jam_codec::decode_block]:
+    Source: 'crates/jam-codec/src/lib.rs', lines 1655:0-1666:1
+    Visibility: public -/
+def decode_block
+  (bs : Slice Std.U8) (epoch_len : Std.Usize) (core_count : Std.Usize) :
+  Result (Option Block)
+  := do
+  let o ← block_at bs 0#usize epoch_len core_count
+  match o with
+  | none => ok none
+  | some p =>
+    let (b, p1) := p
+    let i := Slice.len bs
+    if p1 = i
+    then ok (some b)
+    else ok none
+
 end jam_codec
