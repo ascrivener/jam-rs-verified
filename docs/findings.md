@@ -114,14 +114,19 @@ The R4 harness (`crates/jam-vectors/tests/traces.rs`, `#[ignore]`) runs the v0.8
 After fix R2 below, all 1000 steps of the eight traces import with the trace's post-state root, and
 every state and block re-encodes exactly.
 
-- **R1 (2026-12-01, Rust, stack depth; fix decided, not landed).** `jam_pvm::gas::run` (the
+- **R1 (2026-12-01, Rust, stack depth; fixed by #203 and #205).** `jam_pvm::gas::run` (the
   block-cost simulation $\varrho^\Delta$, GP eq. (A.54)) recurses once per simulated instruction, with
   fuel $256 \cdot (\lvert\mathbf{c}\rvert - \imath + 2)$, and rustc does not reliably turn the tail
   call into a loop. A long enough basic block overflows the stack: the `fuzzy` trace overflows the
   default 2 MiB test-thread stack. Aeneas does not model stack depth, so no theorem covers this
   (README, "Stack exhaustion is not covered"). Decision (parent, 2026-12-01): the core child makes
   `run` iterative with its statement unchanged and sweeps for other input-driven recursion; R4 then
-  drops its 1 GiB thread and runs on the default stack as the regression check.
+  drops its 1 GiB thread and runs on the default stack as the regression check. Landed: #203
+  (`gas::run`) and #205 (`psi_h_run`, `host_loop::run`, `ready_order`) made them loops. R4 then
+  ran all 1000 steps, with their round trips, on the default 2 MiB test-thread stack (no
+  `RUST_MIN_STACK`), all passing. `acc_seq` is still recursive, once per accumulation round; no
+  trace block overflowed it, so the harness has no large-stack thread. The README's "not covered"
+  statement stays: the fix removes these depths, but no theorem bounds stack use.
 - **R2 (2026-12-01, harness error, not a gap).** The first R4 run differed from the trace on one
   step, `fuzzy/00000074.bin`, in one storage value. That step's service fetches the encoded
   parameters (fetch kind 0) and stores an FNV-1a hash over them. The harness's `tiny081` had

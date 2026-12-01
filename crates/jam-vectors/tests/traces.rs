@@ -904,18 +904,12 @@ impl CloneHeader for Header {
     }
 }
 
-/// The run happens on a thread with a 1 GiB stack: `jam_pvm::gas::run` (the block-cost pipeline
-/// simulation) recurses once per simulated instruction, which rustc does not turn into a loop, and the
-/// `fuzzy` trace's service code overflows the default 2 MiB test-thread stack.
+/// Runs on the default test-thread stack (2 MiB unless `RUST_MIN_STACK` is set): the regression
+/// check for finding R1 (docs/findings.md), now that the PVM's input-driven recursions are loops.
 #[test]
 #[ignore = "needs JAM_TRACES_V081 (the v0.8.1 traces, jam-test-vectors#117 head af66762)"]
 fn traces_v081() {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(traces_v081_body)
-        .unwrap()
-        .join()
-        .unwrap();
+    traces_v081_body()
 }
 
 fn traces_v081_body() {
