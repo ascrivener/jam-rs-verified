@@ -256,6 +256,21 @@ trusted too. Finally, the theorems say the Rust equals jam-lean; that jam-lean f
 Gray Paper v0.8.1 is assumed here, not proved (jam-lean is tested against the paper's test vectors,
 which is evidence, not proof).
 
+**Stack depth is outside the theorems.** Aeneas translates loops and recursion alike into Lean
+recursion, so the theorems say nothing about the native stack. Recursion whose depth the input
+controls is therefore written as a loop: `gas::run` (one simulated transition per iteration),
+`psi_h_run` and `host_loop::run` (one host call), `ready_order` (one round of Q); each has a
+regression test on a 2 MB-stack thread. One such recursion remains: `acc_seq` (Δ+, `seq.rs`) takes
+one frame per accumulation round, at most |r*| plus the rounds that only carry transfers (its fuel
+is |r*| + g/575 + 2). Its loop form needs a bound on the outputs accumulated before a later round
+fails, which the current hypotheses do not give. The realistic worst case is large: with a block's
+accumulation gas around 22.5M and 575 gas per transfer, Δ+ can run about 39,000 transfer-only rounds
+(plus |r*|). An x86-64 release build's `acc_seq` frame is about 816 bytes (760-byte frame, six saved
+registers and the return address), so that depth needs about 32 MB of stack, more than the usual 8 MB
+main-thread default (2 MB for spawned threads). **A node must run accumulation on a thread with a large
+stack** (64 MB leaves a margin) until `acc_seq` is a loop. The other recursions have small depth: merge sort and the history
+Merkle node ⌈log₂ n⌉, the trie at most 248.
+
 **The ring VRF's SRS is data, not proved.** The ring theorems hold for any SRS the Rust parser
 accepts, related to jam-lean's by `SrsRepr` (`Refines.JamRing.srs_parse_spec`). That the shipped
 file (`crates/jam-bls12381/data/`) is the published Zcash powers-of-τ SRS, byte for byte (sha256 in

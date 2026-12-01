@@ -5919,30 +5919,69 @@ def queue.ready
   := do
   queue.ready_loop r (alloc.vec.Vec.new jam_codec.WorkReport) 0#usize
 
-/-- [jam_accumulate::queue::ready_order]: loop 0:
-    Source: 'crates/jam-accumulate/src/queue.rs', lines 287:4-290:5
-    Visibility: public -/
+/-- [jam_accumulate::queue::extend_reports]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 276:4-279:5 -/
 @[rust_loop]
-def queue.ready_order_loop
-  (out : alloc.vec.Vec jam_codec.WorkReport)
-  (rest : alloc.vec.Vec jam_codec.WorkReport) (i : Std.Usize) :
+def queue.extend_reports_loop
+  (g : Slice jam_codec.WorkReport) (out : alloc.vec.Vec jam_codec.WorkReport)
+  (i : Std.Usize) :
   Result (alloc.vec.Vec jam_codec.WorkReport)
   := do
-  let i1 := alloc.vec.Vec.len rest
+  let i1 := Slice.len g
   if i < i1
   then
-    let wr ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        jam_codec.WorkReport) rest i
+    let wr ← Slice.index_usize g i
     let wr1 ← queue.clone_report wr
     let out1 ← alloc.vec.Vec.push out wr1
     let i2 ← i + 1#usize
-    queue.ready_order_loop out1 rest i2
+    queue.extend_reports_loop g out1 i2
   else ok out
 partial_fixpoint
 
+/-- [jam_accumulate::queue::extend_reports]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 273:0-281:1 -/
+@[reducible]
+def queue.extend_reports
+  (out : alloc.vec.Vec jam_codec.WorkReport) (g : Slice jam_codec.WorkReport) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  queue.extend_reports_loop g out 0#usize
+
+/-- [jam_accumulate::queue::ready_order_from]: loop 0:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 287:4-296:5 -/
+@[rust_loop]
+def queue.ready_order_from_loop
+  (out : alloc.vec.Vec jam_codec.WorkReport)
+  (q : alloc.vec.Vec accumulation.ReadyEntry) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  let s := alloc.vec.Vec.deref q
+  let g ← queue.ready s
+  let b ← alloc.vec.Vec.is_empty g
+  if b
+  then ok out
+  else
+    let s1 := alloc.vec.Vec.deref g
+    let p ← queue.pkgs s1
+    let s2 := alloc.vec.Vec.deref q
+    let q2 ← queue.edit_queue s2 p
+    let s3 := alloc.vec.Vec.deref g
+    let out1 ← queue.extend_reports out s3
+    queue.ready_order_from_loop out1 q2
+partial_fixpoint
+
+/-- [jam_accumulate::queue::ready_order_from]:
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 284:0-297:1 -/
+@[reducible]
+def queue.ready_order_from
+  (out : alloc.vec.Vec jam_codec.WorkReport)
+  (q : alloc.vec.Vec accumulation.ReadyEntry) :
+  Result (alloc.vec.Vec jam_codec.WorkReport)
+  := do
+  queue.ready_order_from_loop out q
+
 /-- [jam_accumulate::queue::ready_order]:
-    Source: 'crates/jam-accumulate/src/queue.rs', lines 277:0-292:1
+    Source: 'crates/jam-accumulate/src/queue.rs', lines 305:0-313:1
     Visibility: public -/
 def queue.ready_order
   (r : Slice accumulation.ReadyEntry) :
@@ -5956,10 +5995,7 @@ def queue.ready_order
     let s := alloc.vec.Vec.deref g
     let p ← queue.pkgs s
     let q ← queue.edit_queue r p
-    let s1 := alloc.vec.Vec.deref q
-    let rest ← queue.ready_order s1
-    queue.ready_order_loop g rest 0#usize
-partial_fixpoint
+    queue.ready_order_from g q
 
 /-- [jam_accumulate::seq::fixed_gas]: loop 0:
     Source: 'crates/jam-accumulate/src/seq.rs', lines 23:4-26:5
