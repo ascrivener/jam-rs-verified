@@ -12,20 +12,28 @@ Each theorem says: **for every chain state and block meeting the hypotheses belo
 trace. On failure it is the same block error.
 
 **Scope: one block.** The theorems cover one block imported from a state satisfying the chain
-invariant (`StateInv`) and the Rust representation invariant (`StateInvR`). That every block keeps
-these invariants, so the result extends to a whole chain, is **in progress, not yet proved**.
+invariant (`StateInv`) and the Rust representation invariant (`StateInvR`). On success the
+wrapper theorems prove σ′ keeps `StateInvR`; `Refines.JamBlock.Discharge.stateInv_preserved_of` (core
+child) keeps `StateInv`. The chain theorems `Refines.JamBlock.Chain.*` (core child, README's chain row)
+fold these over a list of blocks, today over `import_block_with`; the chain headline over the wrapper is
+*(planned, core child)*.
 
 | Theorem | Ψ_M (running service code) | Crypto | Lean project | Trusts, beyond the common base |
 |---|---|---|---|---|
-| `Refines.JamBlock.Closed.import_block_spec_interp` *(planned)* | the PVM **interpreter** (`jam-pvm`), proved | the proved instances (below) | `lean/` | nothing extra |
-| `Recomp.Arm64.import_block_spec` *(planned)* | the **ARM64 recompiler** (`jam-recomp-rt`), proved | the proved instances | `lean-isa/` (LNSym) | the **LNSym ARM64 model**, and `hrt : NativeRuntime'` (H6, the trusted native runtime contract) |
-| `Refines.JamBlock.Closed.import_block_spec_pvm` *(planned)* | any `Invoke`/`Mem` instance meeting `InvokeRefinesInv`/`MemOK` | the proved instances | `lean/` | (a building block for the two above) |
-| `Refines.JamBlock.Discharge.import_block_with_spec` | parameter | parameters (`HashRefines`, `EdVerifyRefines`, `BsRingRefines`, `BsVrfRefines`, `KeccakRefines`) | `lean/` | (the parametric core) |
+| **`Refines.JamBlock.Wrapper.import_block_spec_interp`** (headline) | the PVM **interpreter** (`jam-pvm`), proved | the proved instances (below) | `lean/` | nothing extra |
+| ARM64 wrapper corollary *(planned, core child)* | the **ARM64 recompiler** (`jam-recomp-rt`), proved | the proved instances | `lean-isa/` (LNSym) | the **LNSym ARM64 model**, and `hrt : NativeRuntime'` (H6, the trusted native runtime contract) |
+| `Refines.JamBlock.Wrapper.import_block_spec_pvm` | any `Invoke`/`Mem` instance meeting `InvokeRefinesInv`/`MemOK` | the proved instances | `lean/` | (a building block for the two above) |
+| `Refines.JamBlock.Closed.import_block_spec_pvm`/`_interp` (and `_inv`); `Recomp.Arm64.import_block_spec` | as above | the proved instances | `lean/`, `lean-isa/` | intermediate layer: `import_block_with`, with the state root, H_X and the ring domain as inputs (`hroot`, `hxh`, `hd`) |
+| `Refines.JamBlock.Discharge.import_block_with_spec` (and `_inv`) | parameter | parameters (`HashRefines`, `EdVerifyRefines`, `BsRingRefines`, `BsVrfRefines`, `KeccakRefines`) | `lean/` | (the parametric core) |
+
+The wrapper theorems also prove that on success σ′ keeps `StateInvR` (their second conjunct).
 
 The crypto is fixed to jam-lean's closed model `JAM.cryptoFor srs (ringDomainOf P)`, where the ring
 domain is sized by the chain's validator count, `ringDomainOf P = domainSize (3·C)`: 512 for tiny and
 fuzz, 2048 for full. The `import_block` wrapper computes the domain itself
-(`jam_ring::root::domain_size`, `domain_size_spec`), so the caller supplies no domain. The crypto
+(`jam_ring::root::domain_size(3C)`); `Refines.JamBlock.Closed.ring_domain_spec` proves the result is
+`ringDomainOf P` for **every** parameter set with `ParamsOK` (through `ringFits`, 3C + 257 ≤ 2^16, inside
+`domain_size_spec`'s range), not only at full or tiny. So the caller supplies no domain. The crypto
 instances and their theorems:
 
 - Blake2b-256: `blake2b_hashRefines`;
@@ -59,14 +67,14 @@ Categories:
 | Hypothesis | Plain meaning | Category | Discharge / status |
 |---|---|---|---|
 | `hI : StateInv P σ` | the chain state satisfies the chain invariant S1–S5, R1–R5 and L1–L8: bounded ρ, ψ, β, ready queue, ξ, balances, deposits, statistics, validator-set lengths, … | proved invariant | holds at genesis (`Spec.StateInv.stateInv_minimal`); checkable (`checkStateInv_iff`); kept by a block: parts proved (`alwaysAccSize_preserved`, `balanceBound_preserved`; `lengths_preserved` on chain-inv-6), the full `stateInv_preserved` is the chain-invariant work (**not yet proved**; R3 chains it) |
-| `hs : Bridge.Block.StateInvR s` | the Rust state's sorted collections really are sorted (representation invariant) | type invariant | each field by its type's checked constructor (`from_sorted`); kept across blocks: **not yet proved** (the chain-invariant work) |
+| `hs : Bridge.Block.StateInvR s` | the Rust state's sorted collections really are sorted (representation invariant) | type invariant | each field by its type's checked constructor (`from_sorted`); kept by a block: **proved** (the wrapper theorems' second conjunct) |
 | `hsort : BlockSorted b` | each guaranteed report's sets are sorted | type invariant | **undischarged until the block decoder proves it** (hash child's decoder item) |
 | `hall : GuaranteeOk g` (each guarantee) | each report is sorted and its encoding fits a `usize` | type invariant + physical | `ReportSorted` by the API constructors; the size part is physical |
 | `hP : ParamsOK P` | 9 parameter bounds: I·C·(E+1) < 2^32, 0 < I, K < 2^32, C·(G_R+W_M+W_X+T+W_I+I) < 2^64, C < 2^16, 2 ≤ C, J < 2^32, 3C+257 ≤ 2^16, (H+E(E+1)+E+1)·C < 2^64 | parameter fact | `paramsOK_full`, `paramsOK_tiny`, `paramsOK_fuzz` (by `decide`) |
 | `h64 : 2^32 < usize::MAX` | the target is 64-bit | physical (target) | **open for Adam's decision** |
-| `hfit`, `hu`, `hxfit` | the encodings of the retained headers, the unsigned header (+300) and the extrinsic fit a `usize` | physical | not derivable from jam-lean (it has no total block-size limit). **Decoder, in progress:** for decoded blocks, `decode_header_hfit` (the hash child's header decoder) discharges the header bounds. `hxfit` becomes the decoder's residue "encoded block ≤ usize::MAX / 9", and is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
+| `hfit`, `hu`, `hxparts` | the encodings of the retained headers, the unsigned header (+300), and the extrinsic's hash parts plus its encoding, fit a `usize` (`hxparts` implies the former `hxfit`, now derived) | physical | not derivable from jam-lean (it has no total block-size limit). **Decoder, in progress:** for decoded blocks, `decode_header_hfit` (the hash child's header decoder) discharges the header bounds. `hxfit` becomes the decoder's residue "encoded block ≤ usize::MAX / 9", and is shared with `extrinsic_hash_spec`'s `hfit` (#182) |
 | `StateCap s.disputes` | the dispute sets ψ fit `usize` collections | physical | τ-dependent (ψ is never pruned): holds while 32τ < 2^64 (`PsiBound`), i.e. for τ < 2^59 slots, about 10^11 years at 6 s per slot. Not a practical limit |
-| state_root's `SerialFits` (#176) | the serialized state's entries fit `usize` | physical | per-component reasons in README (#176) |
+| `hser : SerialFits s` (#176) | the serialized state's components and entry count fit `usize` | physical | per-component reasons in README (#176) |
 | `hBA : BlockAccOK P c chain σ B` | for this block's accumulation: (1) total accumulation gas < 2^32; (2) balance growth keeps every round's total < 2^64; (3) each round's service inputs fit memory, and the accounts have room for the round's provisions; (4) the final accounts have room for 256 more preimages | **assumed** (per block) | not implied by the chain invariant or the block limits; R4 checks (1)–(2) on the v0.8.1 trace vectors. **Its definition is open for Adam's decision.** The entry-count part was removed (now derived: `accumulate_entries_lt_usize`) |
 | `hAC : AcctCap P c chain σ B` | no account's storage plus requests ever exceed its `items` count during the block's accumulation (`FootprintInv` at every round) | **trusted (crypto)**: no 27-octet state-key collision between storage and request keys (Blake2b collision resistance) | Adam, 2026-11-30, final; jam-lean upstream note v0.8.1-A79 |
 | `hSrs : SrsRepr S srs` | the parsed SRS is jam-lean's `srs` | **trusted input: the SRS bytes** | `srs_parse_spec` gives `SrsRepr` for any SRS `srs::parse` returns; that the bytes are the published Zcash powers-of-τ SRS is trusted |
@@ -83,12 +91,16 @@ Categories:
 - \|κ′\| < 2^32 (`hκ`: `safroleStage_active_lt`, from L1 and `ParamsOK.validators`);
 - `KnownFits` (`knownFits_of_inv`, from L8, S4, S4b, S1 and `ParamsOK.knownLim`);
 - the ring domain (computed);
-- H_P and H_X (the wrapper computes `state_root` (#176) and `extrinsic_hash` (#182)).
+- H_R's and H_X's inputs (the wrapper computes `state_root` (#176) and `extrinsic_hash` (#182): `hroot`, `hxh` gone);
+- `hxfit` (from `hxparts`).
 
-**Witness** *(planned)*: one corollary applies the headline to the genesis state
-(`minimalState Params.tiny`), an empty block and tiny parameters (ring domain 512). It instantiates
-every hypothesis above, including `hκ`, `BlockAccOK` (`OneOKJ`, `BlockRoom`) and `AcctCap`, so the
-theorem is visibly non-vacuous. R4 adds non-empty blocks from the v0.8.1 trace vectors.
+**Witness**: `Refines.JamBlock.Wrapper.import_block_spec_witness` applies the headline to the
+witness state `s0`, the empty block `b0`, tiny parameters (ring domain 512) and the empty SRS
+(`srsRepr_empty`). It instantiates every hypothesis above except `h64`, including `BlockAccOK` and
+`AcctCap`, plus `SerialFits s0` (`witness_hser`) and `hxparts` (`witness_hxparts`), so the theorem is
+visibly non-vacuous. Under the real crypto jam-lean rejects `b0` (its seal is not a real signature);
+the accepting run, under a model crypto, is `Refines.JamBlock.Witness.import_block_with_spec_witness_accepting`.
+R4 adds non-empty blocks from the v0.8.1 trace vectors.
 
 ## What is *not* proved (R5)
 
@@ -99,9 +111,10 @@ theorem is visibly non-vacuous. R4 adds non-empty blocks from the v0.8.1 trace v
   trusted (`hSrs`).
 - **`AcctCap` / `FootprintInv`.** Trusted, via the absence of state-key collisions.
 - **`BlockAccOK`, per block.** Assumed; R4 checks it on the test vectors only.
-- **Preservation of the chain invariant across blocks** (`stateInv_preserved`, and `StateInvR`
-  preservation). In progress; until then the theorem covers one block from a state satisfying the
-  invariant, not a whole chain.
+- **A chain of blocks, over the wrapper.** The single-block theorems cover one block from a state
+  satisfying the invariants; the chain theorems (core child) carry `StateInvR` and `StateInv` from
+  block to block, under per-block hypotheses (`BlockAccOK`, `AcctCap`, the physical bounds) at every
+  intermediate state. The chain headline over the wrapper is planned.
 - **The τ-dependent bounds.** The dispute-set bound `PsiBound` (ψ ≤ 32τ) is checked, not derived from
   block limits; `StateCap` holds only while it fits (τ < 2^59 slots, about 10^11 years).
 - **The block decoder.** `BlockSorted` is assumed until the decoder is proved to establish it.
@@ -115,6 +128,6 @@ theorem is visibly non-vacuous. R4 adds non-empty blocks from the v0.8.1 trace v
 ## Open decisions for Adam (the PR is not merged before these)
 
 1. `h64`: keep "64-bit target" as a hypothesis, or fix the target.
-2. The residual **physical-capacity** category (`hfit`, `hu`, `hxfit`, `hall`'s size part,
+2. The residual **physical-capacity** category (`hfit`, `hu`, `hxparts`, `hall`'s size part,
    `StateCap`, `SerialFits`): accept as stated.
 3. `BlockAccOK`'s definition: conjuncts (1)–(4) above.
