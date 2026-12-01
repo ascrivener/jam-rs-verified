@@ -294,6 +294,9 @@ README "what's proved" and preconditions rows for block import are on #199.
 - The block-import claims audit (`docs/audits/2026-12-01-block-import-claims.md`, #209) is fixed by
   the PR adding `lean/Refines/JamBlock/TraceSorted.lean` (M5) and the README/claims-draft wording
   (M1–M4, M6–M9, NITs).
+- Repositories (Adam, 2026-12-01): a conformance-fuzzer target for the Rust node, when it starts, lives
+  in this repository (e.g. `crates/jam-rs-target`), not in a separate repo; jam-lean-target is being
+  merged into jam-lean. The empty jam-rs-verified-target repo is left for Adam to archive.
 
 ## Open items noted
 
