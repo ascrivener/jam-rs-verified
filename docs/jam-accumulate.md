@@ -15,7 +15,7 @@ host functions that $\Psi_A$ offers an accumulating service: `gas`, `fetch` (acc
 | `fetch_gas`, `fetch_value`, `host_fetch` | `Constants.CgasY`, `fetchValue`, `hostFetch` ($\Omega_Y$, accumulate context) | `fetch_gas_spec`, `fetch_value_spec`, `host_fetch_spec` (witness `host_fetch_no_inputs`) |
 | `named_account` | `namedAccount` | `named_account_spec`, `named_account_inv` |
 | `host_lookup` | `hostLookup` ($\Omega_L$) | `host_lookup_spec` |
-| `host_read` | `hostRead` ($\Omega_R$) | `host_read_spec` (witness `host_read_model`) |
+| `host_read` | `hostRead` ($\Omega_R$) | `host_read_spec` (witness `host_read_model`; with the proved Blake2b, `host_read_blake2b`) |
 | `info_value`, `host_info` | `infoValue`, `hostInfo` ($\Omega_I$) | `info_value_spec`, `host_info_spec` |
 | `heap_bounds`, `count_writable`, `host_grow_heap` | `heapBounds`, `hostGrowHeap` ($\Omega_{\text{♊}}$) | `heap_bounds_spec`, `count_writable_loop_spec`, `host_grow_heap_loop_spec`, `host_grow_heap_spec` |
 
@@ -31,7 +31,9 @@ change to these proofs. The general functions carry no context, so jam-lean's `X
   `host_read_model`.
 - `AcctInv this`, `AccountsInv d` (`lookup`, `read`): type invariants, as in jam-account; `info` needs
   only `MapInv u32Nat d`.
-- `HashRefines hs.hash256` (`read`, for the storage key): satisfiable, `host_read_model`.
+- `HashRefines hs.hash256` (`read`, for the storage key), on the `jam_hash::Blake2b256` instance:
+  discharged for the proved `jam_hash::Blake2b` by `host_read_blake2b`; also satisfiable,
+  `host_read_model`.
 - `h64 : 2^32 < usize::MAX` (`lookup`, `read`): the 64-bit target, as for jam-pvm. It discharges
   jam-account's `hk` for `read`'s storage key (`usize_max_of_h64`; the key comes from PVM memory, so
   it has at most $2^{32}$ octets).
@@ -96,7 +98,7 @@ memory. No theorem assumes `InvokeRefines` yet: Ψ_A will.
 | `Clone` for the context, `ServiceAccount`, `DeferredTransfer`, `SortedMap`, `SortedSet` | ($y' \equiv x$ copies) | `cloneId_implications` (and the `CloneId` lemmas it uses): every clone returns its argument |
 | `SortedMap::get_mut` (jam-collections) | `ExtTreeMap.insert` on write-back | `Refines.JamCollections.sortedMap_get_mut_spec` |
 | `host::accumulate::tgt`, `may_modify` | `AccHost.tgt`, `mayModify` | `tgt_spec`, `may_modify_spec` |
-| `write_checked`, `host_write` | `AccHost.write` ($\Omega_W$) | `write_checked_spec` (as `Spec.Acc.writeStep`), `host_write_spec` (witness `host_write_model`) |
+| `write_checked`, `host_write` | `AccHost.write` ($\Omega_W$) | `write_checked_spec` (as `Spec.Acc.writeStep`), `host_write_spec` (witness `host_write_model`; with the proved Blake2b, `host_write_blake2b`) |
 | `host_checkpoint` | `AccHost.checkpoint` ($\Omega_C$) | `host_checkpoint_spec` |
 | `host_yield` | `AccHost.yield` ($\Omega_{\text{♉}}$) | `host_yield_spec` |
 
@@ -120,7 +122,8 @@ $a_t > a_b + a_{b'}$ in `u128` (parent-approved, commented at the site), then `g
 **Hypotheses:**
 - `CtxInv` is a type invariant that every theorem returns.
 - `XCap c.x` is physical capacity: each account's storage, and the modified set, can grow by one.
-- `HashRefines` is satisfiable (`host_write_model`).
+- `HashRefines`, on the `jam_hash::Blake2b256` instance: discharged for the proved `jam_hash::Blake2b`
+  (`host_write_blake2b`), and satisfiable at `Bridge.model` (`host_write_model`).
 - `h64` is the 64-bit target. It discharges jam-account's `hk` for `write`'s key.
 
 **Not proved here:**

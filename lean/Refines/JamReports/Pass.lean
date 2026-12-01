@@ -197,7 +197,7 @@ theorem shape_ok_len (params : jam_work.Params) (r : jam_codec.WorkReport)
     have hp : (paramsOf params).maxPackageItems = params.max_package_items.val := rfl
     omega
 
-theorem first_pass_loop_spec {H E : Type} (hinst : jam_shuffle.Hasher H)
+theorem first_pass_loop_spec {H E : Type} (hinst : jam_hash.Blake2b256 H)
     (hH : HashRefines hinst.hash256) (einst : jam_ed25519.EdVerify E) (c : JAM.Crypto)
     (hE : EdVerifyRefines einst.ed_verify c) (params : jam_work.Params) (i : ReportsInput)
     (g : JAM.RefineContext → Bool)

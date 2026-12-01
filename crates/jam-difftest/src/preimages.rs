@@ -7,21 +7,16 @@
 
 use std::io::{self, Write};
 
-use jam_account::{Accounts, Hasher, ServiceAccount};
+use jam_account::{Accounts, ServiceAccount};
 use jam_codec::Preimage;
 use jam_collections::SortedMap;
+use jam_hash::Blake2b256;
 use jam_preimages::{preimages, PreimageError};
 
 use crate::{hex, Lcg};
 
-struct Blake2b256;
-impl Hasher for Blake2b256 {
-    fn hash256(m: &[u8]) -> [u8; 32] {
-        use blake2::Digest;
-        blake2::Blake2b::<blake2::digest::consts::U32>::digest(m).into()
-    }
-}
-type B = Blake2b256;
+/// The proved Blake2b-256 (`jam_hash::Blake2b`) as the hash parameter, as in jam-account's difftest.
+type B = jam_hash::Blake2b;
 
 fn empty_account() -> ServiceAccount {
     ServiceAccount {

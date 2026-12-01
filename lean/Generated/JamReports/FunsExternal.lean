@@ -5,5 +5,6 @@ public import Generated.JamAccount.Funs
 public import Generated.JamCodec.Funs
 public import Generated.JamCollections.Funs
 public import Generated.JamEd25519.Funs
+public import Generated.JamHash.Funs
 public import Generated.JamShuffle.Funs
 public import Generated.JamWork.Funs

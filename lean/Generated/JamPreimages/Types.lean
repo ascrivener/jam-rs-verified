@@ -3,7 +3,7 @@
 module
 public import Aeneas
 public import Generated.JamAccount.Types
-public import Generated.JamShuffle.Types
+public import Generated.JamHash.Types
 public import Generated.JamCodec.Types
 public import Generated.JamCollections.Types
 public import Generated.JamPreimages.TypesExternal
@@ -26,7 +26,7 @@ set_option maxRecDepth 2048
 namespace jam_preimages
 
 /-- [jam_preimages::PreimageError]
-    Source: 'crates/jam-preimages/src/lib.rs', lines 16:0-21:1
+    Source: 'crates/jam-preimages/src/lib.rs', lines 17:0-22:1
     Visibility: public -/
 @[discriminant isize]
 inductive PreimageError where

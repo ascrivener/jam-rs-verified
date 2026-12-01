@@ -164,7 +164,7 @@ theorem digestGas_bridged (pre : accumulation.AccState) (reports : Slice jam_cod
     fewer than $2^{32}$ entries (`hfree`), and every round meets `RoundRes` (`hres`: the conditions
     block limits do not bound). -/
 theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_shuffle.Hasher T) (Rm : M → PVM.Memory → Prop)
+    (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
     (hH : HashRefines inst.hash256)
     (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)

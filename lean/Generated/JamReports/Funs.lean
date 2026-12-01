@@ -106,7 +106,7 @@ def assign.thirds (v : Std.Usize) : Result (alloc.vec.Vec Std.U64) := do
     Source: 'crates/jam-reports/src/assign.rs', lines 59:0-63:1
     Visibility: public -/
 def assign.permute
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (params : jam_work.Params) (v : Std.Usize) (e : Array Std.U8 32#usize)
   (t : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -114,7 +114,7 @@ def assign.permute
   let v1 ← assign.thirds v
   let s ← lift (Array.to_slice e)
   let s1 ←
-    jam_shuffle.shuffle_hash core.marker.CopyU64 jam_shuffleHasherInst v1 s
+    jam_shuffle.shuffle_hash core.marker.CopyU64 jam_hashBlake2b256Inst v1 s
   let i ← lift (UScalar.cast .U64 params.epoch_len)
   let i1 ← assign.nat_mod t i
   let i2 ← lift (UScalar.cast .U64 params.rotation_period)
@@ -166,13 +166,13 @@ def assign.blacklist
     Source: 'crates/jam-reports/src/assign.rs', lines 87:0-92:1
     Visibility: public -/
 def assign.assignments
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (params : jam_work.Params) (i : ReportsInput) :
   Result assign.Assignments
   := do
   let i1 := alloc.vec.Vec.len i.active_ed
   let i2 ← lift (UScalar.cast .U64 i.slot)
-  let v ← assign.permute jam_shuffleHasherInst params i1 i.entropy2 i2
+  let v ← assign.permute jam_hashBlake2b256Inst params i1 i.entropy2 i2
   let s := alloc.vec.Vec.deref i.active_ed
   let v1 ← assign.blacklist i.offenders s
   ok { cores := v, keys := v1 }
@@ -181,7 +181,7 @@ def assign.assignments
     Source: 'crates/jam-reports/src/assign.rs', lines 96:0-112:1
     Visibility: public -/
 def assign.prior_assignments
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (params : jam_work.Params) (i : ReportsInput) :
   Result assign.Assignments
   := do
@@ -196,13 +196,13 @@ def assign.prior_assignments
   if i1 = i2
   then
     let i3 := alloc.vec.Vec.len i.active_ed
-    let v ← assign.permute jam_shuffleHasherInst params i3 i.entropy2 t
+    let v ← assign.permute jam_hashBlake2b256Inst params i3 i.entropy2 t
     let s := alloc.vec.Vec.deref i.active_ed
     let v1 ← assign.blacklist i.offenders s
     ok { cores := v, keys := v1 }
   else
     let i3 := alloc.vec.Vec.len i.previous_ed
-    let v ← assign.permute jam_shuffleHasherInst params i3 i.entropy3 t
+    let v ← assign.permute jam_hashBlake2b256Inst params i3 i.entropy3 t
     let s := alloc.vec.Vec.deref i.previous_ed
     let v1 ← assign.blacklist i.offenders s
     ok { cores := v, keys := v1 }
@@ -515,7 +515,7 @@ def X_GUARANTEE : Array Std.U8 13#usize :=
     Source: 'crates/jam-reports/src/lib.rs', lines 107:0-115:1
     Visibility: public -/
 def guarantee_message
-  {H : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (r : jam_codec.WorkReport) :
   Result (alloc.vec.Vec Std.U8)
   := do
@@ -523,7 +523,7 @@ def guarantee_message
     jam_codec.WorkReport.Insts.Jam_codecEncode.encode r (alloc.vec.Vec.new
       Std.U8)
   let s := alloc.vec.Vec.deref e
-  let h ← jam_shuffleHasherInst.hash256 s
+  let h ← jam_hashBlake2b256Inst.hash256 s
   let s1 ← lift (Array.to_slice X_GUARANTEE)
   let m ←
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
@@ -677,7 +677,7 @@ def check_credentials
     Source: 'crates/jam-reports/src/lib.rs', lines 189:0-219:1
     Visibility: public -/
 def check_guarantee
-  {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (params : jam_work.Params)
   (i : ReportsInput) (cur : assign.Assignments) (prior : assign.Assignments)
   (g : jam_codec.Guarantee) :
@@ -717,7 +717,7 @@ def check_guarantee
               let m ← if q = i7
                         then ok cur
                         else ok prior
-              let msg ← guarantee_message jam_shuffleHasherInst g.report
+              let msg ← guarantee_message jam_hashBlake2b256Inst g.report
               let s1 := alloc.vec.Vec.deref msg
               let s2 := alloc.vec.Vec.deref g.credential
               check_credentials jam_ed25519EdVerifyInst i m g.report s1 s2
@@ -855,7 +855,7 @@ partial_fixpoint
     Source: 'crates/jam-reports/src/lib.rs', lines 1:0-331:1 -/
 @[rust_loop]
 def first_pass_loop0
-  {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (params : jam_work.Params)
   (i : ReportsInput)
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -872,7 +872,7 @@ def first_pass_loop0
   then
     let g ← Slice.index_usize xs j
     let r ←
-      check_guarantee jam_shuffleHasherInst jam_ed25519EdVerifyInst params i
+      check_guarantee jam_hashBlake2b256Inst jam_ed25519EdVerifyInst params i
         cur prior g
     match r with
     | core.result.Result.Ok ks =>
@@ -909,7 +909,7 @@ def first_pass_loop0
                   match r3 with
                   | core.result.Result.Ok _ =>
                     let j1 ← j + 1#usize
-                    first_pass_loop0 jam_shuffleHasherInst
+                    first_pass_loop0 jam_hashBlake2b256Inst
                       jam_ed25519EdVerifyInst params i delta rho xs cur prior
                       reporters1 j1
                   | core.result.Result.Err e => ok (core.result.Result.Err e)
@@ -924,7 +924,7 @@ partial_fixpoint
 /-- [jam_reports::first_pass]:
     Source: 'crates/jam-reports/src/lib.rs', lines 280:0-331:1 -/
 def first_pass
-  {H : Type _} {E : Type _} (jam_shuffleHasherInst : jam_shuffle.Hasher H)
+  {H : Type _} {E : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 H)
   (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E) (params : jam_work.Params)
   (i : ReportsInput)
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -933,12 +933,12 @@ def first_pass
   Result (core.result.Result (jam_collections.SortedSet (Array Std.U8
     32#usize)) ReportsError)
   := do
-  let cur ← assign.assignments jam_shuffleHasherInst params i
-  let prior ← assign.prior_assignments jam_shuffleHasherInst params i
+  let cur ← assign.assignments jam_hashBlake2b256Inst params i
+  let prior ← assign.prior_assignments jam_hashBlake2b256Inst params i
   let reporters ←
     jam_collections.SortedSet.empty jam_collections.ArrayU832.Insts.Jam_collectionsKey
-  first_pass_loop0 jam_shuffleHasherInst jam_ed25519EdVerifyInst params i delta
-    rho xs cur prior reporters 0#usize
+  first_pass_loop0 jam_hashBlake2b256Inst jam_ed25519EdVerifyInst params i
+    delta rho xs cur prior reporters 0#usize
 
 /-- [jam_reports::map_has_pair]:
     Source: 'crates/jam-reports/src/lib.rs', lines 334:0-339:1 -/
@@ -1342,8 +1342,8 @@ def post_rho
     Source: 'crates/jam-reports/src/lib.rs', lines 511:0-536:1
     Visibility: public -/
 def guarantees
-  {H : Type _} {E : Type _} {A : Type _} (jam_shuffleHasherInst :
-  jam_shuffle.Hasher H) (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
+  {H : Type _} {E : Type _} {A : Type _} (jam_hashBlake2b256Inst :
+  jam_hash.Blake2b256 H) (jam_ed25519EdVerifyInst : jam_ed25519.EdVerify E)
   (LookupAnchorInst : LookupAnchor A) (params : jam_work.Params) (anchor : A)
   (i : ReportsInput)
   (delta : jam_collections.SortedMap Std.U32 jam_account.ServiceAccount)
@@ -1358,7 +1358,7 @@ def guarantees
     let s1 := alloc.vec.Vec.deref rho
     let s2 := alloc.vec.Vec.deref xs
     let r ←
-      first_pass jam_shuffleHasherInst jam_ed25519EdVerifyInst params i delta
+      first_pass jam_hashBlake2b256Inst jam_ed25519EdVerifyInst params i delta
         s1 s2
     match r with
     | core.result.Result.Ok r1 =>

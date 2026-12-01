@@ -4,7 +4,7 @@ module
 public import Aeneas
 public import Generated.JamCodec.Types
 public import Generated.JamEd25519.Types
-public import Generated.JamShuffle.Types
+public import Generated.JamHash.Types
 public import Generated.JamAssurances.TypesExternal
 @[expose] public section
 open Aeneas Aeneas.Std Result ControlFlow Error

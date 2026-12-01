@@ -17,7 +17,7 @@ def tags : List String :=
 
 /-- The hash parameter on the Lean side: jam-lean's own $\mathcal{H}$ (`JAM.Blake2b.hash256`), so the
     hashing cases also check the Rust `blake2` crate against it. -/
-def blake2bInst : jam_shuffle.Hasher Unit where
+def blake2bInst : jam_hash.Blake2b256 Unit where
   hash256 m :=
     let d := (JAM.Blake2b.hash256
       ⟨(m.val.map fun b => UInt8.ofNat b.val).toArray⟩).toList.map

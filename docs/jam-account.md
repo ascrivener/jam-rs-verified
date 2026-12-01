@@ -57,8 +57,10 @@ narrower type loses nothing; where jam-lean can exceed the Rust width, the layer
   (D2). Nothing in this crate adds to a balance.
 
 **Hypotheses.**
-- `HashRefines inst.hash256` on jam-shuffle's `Hasher` trait (reused here; shared with jam-shuffle and jam-trie): the instance computes Blake2b-256. It is
-  satisfiable: the `*_model` witnesses apply the theorems to `Bridge.model`.
+- `HashRefines inst.hash256` on the `jam_hash::Blake2b256` trait: the instance computes Blake2b-256.
+  It is discharged for the proved `jam_hash::Blake2b` (`storage_write_blake2b`,
+  `request_set_blake2b`, `historical_lookup_blake2b`), and the `*_model` witnesses apply the
+  theorems to `Bridge.model`.
 - `AcctInv a` / `MapInv u32Nat d` (type invariants). The `SortedMap` API establishes them, and
   every operation here preserves them (each theorem's conclusion).
 - Physical size bounds, as jam-collections' `hcap`:
