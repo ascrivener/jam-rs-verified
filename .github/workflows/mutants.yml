@@ -1,8 +1,16 @@
 name: Mutation testing
 
-# cargo-mutants mutates each crate's Rust and runs the workspace's tests (unit tests, the davxy
-# vector tests); a mutant that no test catches ("missed") is a finding: either a test is missing or
-# the code is dead. Not run on PRs (it takes long); run nightly and on demand.
+# cargo-mutants mutates each crate's Rust and runs the tests that can observe the change: the
+# crate's own and those of every workspace crate that depends on it (unit tests, the davxy vector
+# tests). A mutant that no test catches ("missed") is a finding: either a test is missing or the
+# code is dead. Not run on PRs (it takes long); run nightly and on demand.
+#
+# How it is kept fast enough (about 10k mutants): the `mutants` cargo profile (opt-level 1, overflow
+# checks on), nextest (tests in parallel, stopping at the first failure), only the dependent crates'
+# tests (scripts/mutants-plan.py), and each crate split into shards of at most 120 mutants. The test
+# timeout is explicit: cargo-mutants' automatic one comes from a baseline that runs only the
+# mutated crate's tests, and on 2026-12-01 it marked nearly every mutant as a timeout.
+# nextest does not run doctests, so a surviving mutant is also checked against them by hand.
 
 on:
   workflow_dispatch:
@@ -16,59 +24,89 @@ on:
   schedule:
     - cron: "17 3 * * *"
 
+env:
+  CARGO_MUTANTS_VERSION: "27.1.0"
+  NEXTEST_VERSION: "0.9.152"
+
 jobs:
-  crates:
-    name: list the crates under test
+  plan:
+    name: plan the shards
     runs-on: ubuntu-latest
     outputs:
-      crates: ${{ steps.list.outputs.crates }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
-      - id: list
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@${{ env.CARGO_MUTANTS_VERSION }}
+      - id: plan
         # Every crate under crates/ except test harnesses, which say so in their Cargo.toml
         # (`[package.metadata.jam] harness = true`; the same rule as scripts/extract.sh). With the
-        # `files` input, only the crates those files belong to.
+        # `files` input, only the crates those files belong to, counting only those files' mutants.
         env:
           FILES: ${{ inputs.files }}
         run: |
           if [ -n "$FILES" ]; then
-            crates=$(for f in $FILES; do case "$f" in crates/*/*) echo "$f" | cut -d/ -f2;; *) echo "not under crates/: $f" >&2; exit 1;; esac; done | sort -u | jq -R . | jq -sc .)
+            crates=$(for f in $FILES; do case "$f" in crates/*/*) echo "$f" | cut -d/ -f2;; *) echo "not under crates/: $f" >&2; exit 1;; esac; done | sort -u)
           else
-            crates=$(for d in crates/*/; do grep -qE '^harness *= *true' "$d/Cargo.toml" || basename "$d"; done | jq -R . | jq -sc .)
+            crates=$(for d in crates/*/; do grep -qE '^harness *= *true' "$d/Cargo.toml" || basename "$d"; done)
           fi
-          echo "crates=$crates" >> "$GITHUB_OUTPUT"; echo "$crates"
+          counts=()
+          for c in $crates; do
+            args=()
+            for f in $FILES; do case "$f" in "crates/$c/"*) args+=(--file "$f");; esac; done
+            n=$(cargo mutants --list --package "$c" "${args[@]}" | wc -l)
+            echo "$c: $n mutants"
+            counts+=("$c=$n")
+          done
+          matrix=$(cargo metadata --no-deps --format-version 1 | python3 scripts/mutants-plan.py "${counts[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   mutants:
-    name: cargo mutants (${{ matrix.crate }})
-    needs: crates
+    name: cargo mutants (${{ matrix.crate }} ${{ matrix.shard }}/${{ matrix.shards }})
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
+      # The account's concurrent-job limit; pull-request CI queues behind the run.
+      max-parallel: 20
       matrix:
-        crate: ${{ fromJSON(needs.crates.outputs.crates) }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space
+        # The hosted runner's preinstalled SDKs fill most of its disk; jobs lost the runner on
+        # 2026-11-30 and 2026-12-01.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Fetch the davxy codec vectors (pinned as in jam-lean)
         run: scripts/fetch-vectors.sh
       - name: Install LLVM (llvm-mc, for the ARM64 encoder cross-check in the workspace tests)
         run: sudo apt-get update && sudo apt-get install -y llvm
-      - name: Install cargo-mutants
-        run: cargo install --locked cargo-mutants
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@${{ env.CARGO_MUTANTS_VERSION }},cargo-nextest@${{ env.NEXTEST_VERSION }}
       - name: Run cargo mutants
         # A non-zero exit means some mutants were missed or timed out; the report is the result,
         # so the job continues to upload it. With the `files` input, only those of its files in this
-        # crate are mutated.
+        # crate are mutated. --in-place: the checkout is disposable, and one target directory
+        # saves disk.
         env:
           FILES: ${{ inputs.files }}
           CRATE: ${{ matrix.crate }}
+          TESTS: ${{ matrix.tests }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: |
           args=()
           for f in $FILES; do case "$f" in "crates/$CRATE/"*) args+=(--file "$f");; esac; done
-          cargo mutants --package "$CRATE" "${args[@]}" --test-workspace=true --no-shuffle -vV || true
+          cargo mutants --package "$CRATE" --test-package "$TESTS" "${args[@]}" \
+            --shard "$SHARD" --test-tool nextest --profile mutants --in-place \
+            --timeout 120 --build-timeout 1200 --no-shuffle -vV || true
       - name: Summary of surviving mutants
         run: |
-          echo "## ${{ matrix.crate }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "## ${{ matrix.crate }} ${{ matrix.shard }}/${{ matrix.shards }}" >> "$GITHUB_STEP_SUMMARY"
           for f in caught missed timeout unviable; do
             n=$(wc -l < "mutants.out/$f.txt" 2>/dev/null || echo 0)
             echo "- $f: $n" >> "$GITHUB_STEP_SUMMARY"
@@ -78,6 +116,50 @@ jobs:
           cat mutants.out/missed.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: mutants-${{ matrix.crate }}
+          name: mutants-${{ matrix.crate }}-${{ matrix.shard }}
           path: mutants.out
+
+  report:
+    name: combined report
+    needs: mutants
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mutants-*
+          path: shards
+      - name: Combine the shards
+        # One line per crate with its counts, then every missed and timed-out mutant; uploaded as
+        # the `mutants-report` artifact. A shard with no outcomes.json (its job died) is listed.
+        run: |
+          mkdir -p report
+          for f in caught missed timeout unviable; do cat shards/*/"$f".txt 2>/dev/null | sort > "report/$f.txt" || true; done
+          {
+            echo "## Mutants per crate"
+            echo '| crate | caught | missed | timeout | unviable |'
+            echo '|---|---|---|---|---|'
+            for c in $(ls shards | sed -E 's/^mutants-(.*)-[0-9]+$/\1/' | sort -u); do
+              row="| $c"
+              for f in caught missed timeout unviable; do
+                row="$row | $(cat shards/mutants-"$c"-*/"$f".txt 2>/dev/null | wc -l)"
+              done
+              echo "$row |"
+            done
+            echo
+            echo "Shards without results: $(for d in shards/*/; do [ -f "$d/outcomes.json" ] || basename "$d"; done | tr '\n' ' ')"
+            echo '### Missed'
+            echo '```'
+            cat report/missed.txt
+            echo '```'
+            echo '### Timeout'
+            echo '```'
+            cat report/timeout.txt
+            echo '```'
+          } | tee report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutants-report
+          path: report

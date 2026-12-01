@@ -16,3 +16,11 @@ codegen-units = 1
 panic = "abort"
 overflow-checks = true
 debug-assertions = false
+
+# The mutation-testing profile (.github/workflows/mutants.yml): the test profile with optimisation,
+# so the vector tests run in about a minute instead of eight. Overflow checks and debug assertions
+# stay on, as in `cargo test`, so a mutant behaves as it would under the ordinary tests.
+[profile.mutants]
+inherits = "dev"
+opt-level = 1
+debug = false
