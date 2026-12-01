@@ -72,7 +72,6 @@ Categories:
 | `hAC : AcctCap P c chain σ B` | no account's storage plus requests ever exceed its `items` count during the block's accumulation (`FootprintInv` at every round) | **trusted (crypto)**: no 27-octet state-key collision between storage and request keys (Blake2b collision resistance) | Adam, 2026-11-30, final; jam-lean upstream note v0.8.1-A79 |
 | `hSrs : SrsRepr S srs` | the parsed SRS is jam-lean's `srs` | **trusted input: the SRS bytes** | `srs_parse_spec` gives `SrsRepr` for any SRS `srs::parse` returns; that the bytes are the published Zcash powers-of-τ SRS is trusted |
 | `hanc : chain.ancestors = ancestors.map header` | names jam-lean's chain: its retained headers are the ones the Rust receives | definitional | satisfiable for every input |
-| `hκ` | \|κ′\| < 2^32 | *(to be discharged)* | from chain-inv-6's validator-length invariant + `ParamsOK.coreBound` |
 | recompiler only: `hrt : NativeRuntime' target rtI` | the native runtime (signal handling, memory mapping) meets its contract | **trusted** (H6) | its existing README row |
 
 **No longer hypotheses** (proved inside the assembly):
@@ -82,6 +81,7 @@ Categories:
 - the statistics bound `hSB` (`StateInv.stats`);
 - the final accounts' entry counts (`accumulate_entries_lt_usize`);
 - the stage invariants ρ‡ and ψ′ (`StageInv`);
+- \|κ′\| < 2^32 (`hκ`: `safroleStage_active_lt`, from L1 and `ParamsOK.validators`);
 - the ring domain (computed);
 - H_P and H_X (the wrapper computes `state_root` (#176) and `extrinsic_hash` (#182)).
 

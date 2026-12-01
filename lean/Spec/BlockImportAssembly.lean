@@ -3,6 +3,7 @@ import Spec.BlockImportStages
 import Spec.BlockStats
 import Spec.StateInv.DisputesStage
 import Spec.Reports
+import Spec.StateInv.Lengths
 
 /-! # Characterisation lemmas for the block-import assembly
 
@@ -73,5 +74,31 @@ theorem throughGuarantees_go {params : Params} {c : Crypto} {chain : Chain} {σ 
   obtain ⟨h1, h2⟩ := Spec.Reports.guarantees_ok_load _ _ _ _ _ _ _ hg
   have h3 := Spec.Reports.guarantees_ok_bounds _ _ _ _ _ _ _ hg
   exact ⟨h1, fun g hg => ⟨h2 g hg, h3 g hg⟩⟩
+
+open JAM.AccHost in
+/-- **Safrole keeps |κ′| in 𝕍**: when the Safrole stage succeeds from σ meeting L1, the posterior active
+    set's size is a valid key count (κ′ is γ_P minus offenders on an epoch change, κ otherwise). -/
+theorem safroleStage_active {params : Params} {c : Crypto} {σ : State} {B : Block} {dOut : DisputesOutput}
+    {saf' : SafroleState} (h : safroleStage params c σ B dOut = .ok saf')
+    (hl : Spec.StateInv.Lengths params σ) : validKeyCount params.coreCount saf'.active.length = true := by
+  obtain ⟨o, hsaf⟩ := Spec.StateInv.safroleStage_eq h
+  obtain ⟨-, -, -, -, -, hc1, hc2⟩ := safrole_shape hsaf
+  by_cases he : epochChange params σ.safrole
+      { slot := B.header.slot, entropy := c.bsOut B.header.vrfSig.toList,
+        tickets := B.extrinsic.tickets, offenders := dOut.state.offenders.toList }
+  · obtain ⟨p, -, -⟩ := hc1 he
+    rw [p]; exact hl.pending
+  · obtain ⟨p, -, -⟩ := hc2 he
+    rw [p]; exact hl.active
+
+/-- |κ′| < 2^32 from `safroleStage_active` and 3C < 2^32. -/
+theorem safroleStage_active_lt {params : Params} {c : Crypto} {σ : State} {B : Block} {dOut : DisputesOutput}
+    {saf' : SafroleState} (h : safroleStage params c σ B dOut = .ok saf')
+    (hl : Spec.StateInv.Lengths params σ) (hV : 3 * params.coreCount < 2 ^ 32) :
+    saf'.active.length < 2 ^ 32 := by
+  have := safroleStage_active h hl
+  rw [Spec.Acc.validKeyCount_eq] at this
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
+  omega
 
 end Spec.BlockImportAssembly
