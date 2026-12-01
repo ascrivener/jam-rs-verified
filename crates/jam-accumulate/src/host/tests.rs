@@ -304,7 +304,8 @@ fn grow_heap_grows_and_charges() {
     let code: [u8; 0] = []; // does not parse: a = 32, b from an empty stack
     let (a, b) = heap_bounds(&code);
     assert_eq!(a, 32);
-    assert!(b > a);
+    // (2^32 - 3 Z_Z - Z_I) / Z_P (mutation triage: pins Z_I)
+    assert_eq!(b, ((1u64 << 32) - 3 * 65536 - (1 << 24)) / 4096);
     let mut r = [0u64; 13];
     r[7] = a + 3;
     let (s, g) = host_grow_heap(10_000, &mut r, &mut m, &code);
@@ -333,4 +334,14 @@ fn grow_heap_out_of_gas() {
     assert_eq!(g, 0);
     assert_eq!(r[7], 40);
     assert!(!Mem::writable(&m, 32 * 4096));
+}
+
+/// The host-call result constants of GP Appendix B, written out (mutation triage: tests elsewhere
+/// compare against the constants themselves, so a wrong constant would go unnoticed).
+#[test]
+fn result_constants() {
+    let m = u64::MAX;
+    assert_eq!([NONE, WHAT, OOB, WHO, FULL, CORE, CASH, LOW, HUH, OK], [m, m - 1, m - 2, m - 3, m - 4, m - 5, m - 6, m - 7, m - 8, 0]);
+    assert_eq!(WHAT, 0xFFFF_FFFF_FFFF_FFFE);
+    assert_eq!(HUH, 0xFFFF_FFFF_FFFF_FFF7);
 }

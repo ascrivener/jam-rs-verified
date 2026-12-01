@@ -258,3 +258,21 @@ fn eject_rejections_each_alone() {
     assert!(c.x.modified.as_slice().is_empty());
     assert!(matches!(host_eject(457, &mut regs(2, 0, 0, 0), 8, &mut c), (HostStatus::Oog, 0)));
 }
+
+// Mutation triage (docs/audits/2026-12-mutation-triage.md): a service id above 2^32 - 1 is WHO even
+// when its low 32 bits name a service, and 2^32 - 1 itself is a service id.
+
+#[test]
+fn eject_service_id_bound() {
+    let mut c = ctx();
+    let mut r = regs((1 << 32) + 2, 0, 0, 0);
+    host_eject(10_000, &mut r, 8, &mut c);
+    assert_eq!(r[7], WHO);
+    assert!(c.x.state.accounts.get(&2).is_some());
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let mut r = regs(u32::MAX as u64, 0, 0, 0);
+    host_eject(10_000, &mut r, 8, &mut c);
+    assert_eq!(r[7], OK);
+    assert!(c.x.state.accounts.get(&u32::MAX).is_none());
+}

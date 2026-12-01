@@ -473,3 +473,103 @@ fn provide_k(r: &[u64], blob: &[u8], c: &mut AccCtx) -> (char, u64, u64) {
     let (st, g, x) = provide(r, blob, c);
     (k(st), g, x)
 }
+
+// ---- mutation triage (docs/audits/2026-12-mutation-triage.md) ----
+
+/// `ctx()` with service 2's footprint set so that its threshold a_t is `t` (gratis 0, items 0).
+fn ctx_threshold2(t: u64) -> AccCtx {
+    let mut c = ctx();
+    c.x.state.accounts.get_mut(&2).unwrap().octets = t - 100;
+    c
+}
+
+#[test]
+fn transfer_service_id_bound() {
+    // ids above 2^32 - 1 are WHO even when their low 32 bits name a service
+    for r in [&[(1u64 << 32) + 2, 1, 0, 1, 0, 0][..], &[SELF, (1 << 32) + 2, 0, 1, 0, 0]] {
+        let mut c = ctx();
+        assert_eq!(transfer(1000, r, &mut c).2, WHO, "{r:?}");
+    }
+    // 2^32 - 1 is a service id, as source and as destination
+    let mut c = ctx();
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    assert_eq!(transfer(1000, &[u32::MAX as u64, 1, 0, 1, 0, 0], &mut c).2, OK);
+    assert_eq!(transfer(1000, &[SELF, u32::MAX as u64, 0, 1, 0, 0], &mut c).2, OK);
+}
+
+#[test]
+fn transfer_mode_3_is_valid() {
+    // 2 → 1, supervisor balance → supervisor balance; x_s = 1 is 2's effective supervisor
+    let mut c = ctx();
+    assert_eq!(transfer(1000, &[2, SELF, 3, 40, 0, 0], &mut c).2, OK);
+    assert_eq!(bal(&c, 2), (1000, 460));
+    assert_eq!(bal(&c, 1), (100_000, 40));
+}
+
+#[test]
+fn transfer_memo_gas_bound_is_inclusive() {
+    // l = 3's minimum memo gas (20) is enough
+    let mut c = ctx();
+    assert_eq!(transfer(1000, &[SELF, 3, 0, 1, 20, A as u64], &mut c).2, OK);
+}
+
+#[test]
+fn transfer_cash_boundaries() {
+    // the whole balance may be debited when a_t = 0 (gratis covers it)
+    let mut c = ctx();
+    c.x.state.accounts.get_mut(&2).unwrap().gratis = u64::MAX;
+    assert_eq!(transfer(1000, &[2, SELF, 0, 1000, 0, 0], &mut c).2, OK);
+    assert_eq!(bal(&c, 2), (0, 500));
+    // likewise the whole supervisor balance (mode 1)
+    let mut c = ctx();
+    c.x.state.accounts.get_mut(&2).unwrap().gratis = u64::MAX;
+    assert_eq!(transfer(1000, &[2, SELF, 1, 500, 0, 0], &mut c).2, OK);
+    assert_eq!(bal(&c, 2), (1000, 0));
+    // CASH compares b + b' (1000 + 500, less the debit) with a_t
+    let mut c = ctx_threshold2(600);
+    assert_eq!(transfer(1000, &[2, SELF, 0, 1, 0, 0], &mut c).2, OK); // 1499 ≥ 600
+    let mut c = ctx_threshold2(1300);
+    assert_eq!(transfer(1000, &[2, SELF, 1, 2, 0, 0], &mut c).2, OK); // 1498 ≥ 1300
+    let mut c = ctx_threshold2(1100);
+    assert_eq!(transfer(1000, &[2, SELF, 1, 450, 0, 0], &mut c).2, CASH); // 1050 < 1100
+    // s = d with o = 0: the credit counts, so the sum is unchanged (1500 ≥ 1450)
+    let mut c = ctx_threshold2(1450);
+    assert_eq!(transfer(1000, &[2, 2, 1, 100, 0, 0], &mut c).2, OK);
+    assert_eq!(bal(&c, 2), (1100, 400));
+}
+
+#[test]
+fn query_service_id_bound() {
+    let mut c = ctx();
+    let a = A as u64;
+    set_req(&mut c, 2, &H, 5, &[7]);
+    let (_, _, r7, r8) = query(1000, &[(1 << 32) + 2, a, 5], &mut c);
+    assert_eq!((r7, r8), (WHO, a));
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let (_, _, r7, _) = query(1000, &[u32::MAX as u64, a, 5], &mut c);
+    assert_eq!(r7, 1 + (7 << 32));
+}
+
+#[test]
+fn solicit_forget_provide_service_id_bound() {
+    let a = A as u64;
+    // above 2^32 - 1: WHO, though the low 32 bits name a service the call would otherwise succeed on
+    let mut c = ctx();
+    assert_eq!(solicit(3000, &[(1 << 32) + 1, a, 5], &mut c).2, WHO);
+    set_req(&mut c, 1, &H, 5, &[]);
+    assert_eq!(forget(&[(1 << 32) + 1, a, 5], &mut c).2, WHO);
+    let blob = [5u8, 6, 7];
+    set_req(&mut c, 2, &B::hash256(&blob), 3, &[]);
+    assert_eq!(provide(&[(1 << 32) + 2, a, 3], &blob, &mut c).2, WHO);
+    // 2^32 - 1 is a service id (a copy of 2, which 1 supervises)
+    let mut c = ctx();
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let id = u32::MAX as u64;
+    assert_eq!(solicit(3000, &[id, a, 5], &mut c).2, OK);
+    assert_eq!(forget(&[id, a, 5], &mut c).2, OK);
+    set_req(&mut c, u32::MAX, &B::hash256(&blob), 3, &[]);
+    assert_eq!(provide(&[id, a, 3], &blob, &mut c).2, OK);
+}
