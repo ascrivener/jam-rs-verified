@@ -303,4 +303,11 @@ structure Block where
   header : Header
   extrinsic : Extrinsic
 
+/-- Trait declaration: [jam_codec::DecodeAt]
+    Source: 'crates/jam-codec/src/lib.rs', lines 1202:0-1205:1
+    Visibility: public -/
+structure DecodeAt (Self : Type _) where
+  decode_at : Slice Std.U8 → Std.Usize → Result (Option (Self ×
+    Std.Usize))
+
 end jam_codec

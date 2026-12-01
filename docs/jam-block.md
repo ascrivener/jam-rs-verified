@@ -60,18 +60,28 @@ with `ExtrinsicSorted`, and `hfit`, `extrinsic_hash` returns, without panicking,
 **`Refines.JamBlock.extrinsic_hash_blake2b`**: the same for the proved `jam_hash::Blake2b`, with no
 hash hypothesis.
 
+**`Refines.JamBlock.decode_extrinsic_hash_blake2b`**: for an extrinsic `x` the Rust decoder accepts
+(`decode_extrinsic bs c = ok (some x)`, with `hp : p.coreCount = c` and `hcap : 9 * bs.len ≤ usize::MAX`),
+`extrinsic_hash` with the proved Blake2b returns jam-lean's `JAM.Extrinsic.hash` of the bridged
+extrinsic. Neither `ExtrinsicSorted` nor `hfit` is assumed: both come from the decoder
+(`decode_extrinsic_spec`, `decode_extrinsic_hfit`).
+
 **Hypotheses.**
 - `HashRefines inst.hash256`: discharged for `jam_hash::Blake2b` (`extrinsic_hash_blake2b`).
 - `ExtrinsicSorted x`: every guaranteed report carries `Bridge.ReportSorted`. This type invariant holds
   for every report built through the API (the `HashSet`/`HashDict` constructors), as for jam-codec's
-  guarantee encoder. For a block received from the network it is **undischarged until the block
-  decoder establishes it**.
+  guarantee encoder. For a block received from the network it is **established by the decoder**:
+  every extrinsic `decode_extrinsic` returns carries it (`Refines.JamCodec.decode_extrinsic_spec`), as
+  does every block's extrinsic from `decode_block` (`decode_block_spec`).
 - `hfit`: the parts' lengths plus the encoding's length fit in a `usize`. It is a physical bound
-  (memory capacity), **to be derived from the block decoder once it exists (Adam 2026-11-30: derive
-  first)**, for the ordering reason given under `header_hash`: H_X is computed before any component
-  limit is checked. It bounds every buffer the function builds. A bound on the encoding alone would
-  not do: $\mathbf{p}$ replaces a preimage shorter than 32 octets by its 32-octet hash. The part
-  hashes add at most 32 octets per preimage and guarantee to the decoded length.
+  (memory capacity), **derived from the decoder (Adam 2026-11-30: derive first): discharged for every
+  extrinsic the Rust decoder accepts from at most `usize::MAX / 9` octets,
+  `Refines.JamCodec.decode_extrinsic_hfit`**. It is needed where H_X is computed, before any component
+  limit is checked (the ordering reason given under `header_hash`). It bounds every buffer the function
+  builds. A bound on the encoding alone would not do: $\mathbf{p}$ replaces a preimage shorter than 32
+  octets by its 32-octet hash; but the parts total at most eight times the encoding
+  (`Spec.Decode.hashParts_length_le`), and the encoding is exactly the input
+  (`decode_extrinsic_encode_length`).
 
 **Spec layer.** `Spec.BlockEncode.extrinsic_hash_eq`, `hashParts_eq`, `pPart`, `gPart`.
 
