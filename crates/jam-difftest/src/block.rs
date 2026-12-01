@@ -23,7 +23,7 @@ fn bytes<const N: usize>(rng: &mut Lcg) -> [u8; N] {
 
 /// A pseudo-random extrinsic: up to 3 tickets, preimages and assurances, up to 2 guarantees and up to
 /// 2 verdicts (of up to 3 votes), culprits and faults.
-fn gen_extrinsic(rng: &mut Lcg) -> Extrinsic {
+pub fn gen_extrinsic(rng: &mut Lcg) -> Extrinsic {
     let n = |rng: &mut Lcg, k: u64| (rng.next() % k) as usize;
     let tickets = (0..n(rng, 4)).map(|_| TicketProof { attempt: rng.next() as u8, proof: bytes(rng) }).collect();
     let preimages = (0..n(rng, 4))
