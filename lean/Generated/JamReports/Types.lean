@@ -101,7 +101,7 @@ inductive ReportsError where
     Source: 'crates/jam-reports/src/lib.rs', lines 30:0-32:1
     Visibility: public -/
 structure LookupAnchor (Self : Type _) where
-  known : jam_codec.RefineContext → Result Bool
+  known : Self → jam_codec.RefineContext → Result Bool
 
 /-- [jam_reports::ReportsOutput]
     Source: 'crates/jam-reports/src/lib.rs', lines 94:0-98:1

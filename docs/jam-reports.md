@@ -13,7 +13,7 @@ packages are computed.
 - **Parameters.**
   - Ed25519 comes through `jam_ed25519::EdVerify`. The `Zip215` instance is the proved one.
   - Blake2b comes through jam-shuffle's `Hasher`.
-  - The lookup-anchor ancestry condition comes through the `LookupAnchor` trait, as jam-lean takes it as a function.
+  - The lookup-anchor ancestry condition comes through the `LookupAnchor` trait, as jam-lean takes it as a function. The trait is an instance trait (`fn known(&self, x)`), and `guarantees` takes `anchor: &A`, so block import can pass an anchor set built from the ancestor headers.
 - **Order of checks.** jam-lean's order, documented at `JAM.guarantees`:
   1. cores ordered;
   2. for each guarantee: `checkGuarantee` (core index, credential count and order, slot window,
