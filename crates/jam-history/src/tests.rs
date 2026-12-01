@@ -183,3 +183,13 @@ fn encode_mmr_layout() {
     encode_mmr(&[], &mut e);
     assert_eq!(e, vec![0]);
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): E_4 of the largest service id.
+#[test]
+fn acc_output_item_max_service() {
+    let m = acc_output_item(&AccOutput { service: u32::MAX, hash: [7; 32] });
+    assert_eq!(&m[..4], &[0xff; 4]);
+    assert_eq!(&m[4..], &[7u8; 32][..]);
+    let m = acc_output_item(&AccOutput { service: 0x0102_0304, hash: [0; 32] });
+    assert_eq!(&m[..4], &[4, 3, 2, 1]);
+}

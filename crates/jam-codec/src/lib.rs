@@ -2627,4 +2627,13 @@ mod tests {
         assert_eq!(fixed_at(&[1, 2], 1, 2), None);
         assert_eq!(fixed_at(&[1, 2], 3, 0), None);
     }
+
+    #[test]
+    fn bits_at_bounds_are_exact() {
+        assert_eq!(bits_at(&[1], 1, 0), Some((vec![], 1)));
+        assert_eq!(bits_at(&[1], 2, 0), None);
+        assert_eq!(bits_at(&[1], 0, 16), None);
+        assert_eq!(bits_at(&[1, 2], 1, 16), None);
+        assert_eq!(bits_at(&[1, 2], 1, 8), Some((vec![false, true, false, false, false, false, false, false], 2)));
+    }
 }
