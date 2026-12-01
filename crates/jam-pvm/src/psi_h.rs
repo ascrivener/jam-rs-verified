@@ -64,7 +64,9 @@ pub fn psi_h_star<H: Host<Memory>>(
     psi_h_run(prog, i, gas, charged, regs, mem, host)
 }
 
-/// The loop of $\Psi_H^{\ast}$ on a parsed program that passes $\mathfrak{v}_{\text{blob}}$.
+/// The loop of $\Psi_H^{\ast}$ on a parsed program that passes $\mathfrak{v}_{\text{blob}}$. A loop, not
+/// recursion: the number of host calls is chosen by the program, so a recursive form could overflow
+/// the stack.
 fn psi_h_run<H: Host<Memory>>(
     prog: Program,
     i: usize,
@@ -74,17 +76,26 @@ fn psi_h_run<H: Host<Memory>>(
     mem: &mut Memory,
     host: &mut H,
 ) -> (Status, usize, u64, bool) {
-    let (s, pc, g, ch) = run(prog, i, gas, charged, regs, mem);
-    match s {
-        Status::Host(h) => {
-            let (hs, g2) = host.call(h, g, regs, mem);
-            match hs {
-                HostStatus::Cont => psi_h_run(prog, next(prog, pc), g2, ch, regs, mem, host),
-                HostStatus::Panic => (Status::Panic, pc, g2, ch),
-                HostStatus::Oog => (Status::Oog, pc, g2, ch),
+    let mut i = i;
+    let mut gas = gas;
+    let mut charged = charged;
+    loop {
+        let (s, pc, g, ch) = run(prog, i, gas, charged, regs, mem);
+        match s {
+            Status::Host(h) => {
+                let (hs, g2) = host.call(h, g, regs, mem);
+                match hs {
+                    HostStatus::Cont => {
+                        i = next(prog, pc);
+                        gas = g2;
+                        charged = ch;
+                    }
+                    HostStatus::Panic => return (Status::Panic, pc, g2, ch),
+                    HostStatus::Oog => return (Status::Oog, pc, g2, ch),
+                }
             }
+            _ => return (s, pc, g, ch),
         }
-        _ => (s, pc, g, ch),
     }
 }
 
@@ -175,6 +186,29 @@ mod tests {
         fn call(&mut self, _h: u64, gas: u64, _regs: &mut Regs, _mem: &mut Memory) -> (HostStatus, u64) {
             (HostStatus::Oog, gas)
         }
+    }
+
+    /// Regression: many host calls on a 2 MB stack. The blob `[ecalli 5; jump −2]` loops on the host
+    /// call until the gas runs out; a recursive `psi_h_run` (one frame per host call) overflowed
+    /// this stack.
+    #[test]
+    fn many_host_calls_on_small_stack() {
+        // E(|j|) = 0, z = 0, E(|c|) = 4, c = [ecalli 5, jump −2], k = 0b0101.
+        const LOOP: [u8; 8] = [0, 0, 4, 10, 5, 40, 0xfe, 0b0101];
+        let (s, calls) = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let mut regs = [0u64; 13];
+                let mut mem = Memory::empty();
+                let mut host = Count { calls: 0, last: 0 };
+                let (s, _, _, _) = psi_h(&LOOP, 0, 20_000_000, &mut regs, &mut mem, &mut host);
+                (s, host.calls)
+            })
+            .unwrap()
+            .join()
+            .expect("psi_h overflowed a 2 MB stack");
+        assert!(matches!(s, Status::Oog));
+        assert!(calls > 100_000, "{calls}");
     }
 
     /// `ecalli` exits to the handler; continuing runs on to `trap`.

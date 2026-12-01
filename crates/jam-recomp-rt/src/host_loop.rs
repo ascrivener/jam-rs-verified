@@ -87,7 +87,8 @@ fn call_once<C: Call>(
 }
 
 /// The loop, with the program parsed (`None` if the blob does not parse or fails 𝔳_blob: the
-/// module is then the stubs-only one and never reports ħ).
+/// module is then the stubs-only one and never reports ħ). A loop, not recursion: the number of
+/// host calls is chosen by the program, so a recursive form could overflow the stack.
 #[allow(clippy::too_many_arguments)]
 fn run<C: Call, H: Host<NativeMem>>(
     prog: Option<Program>,
@@ -101,22 +102,29 @@ fn run<C: Call, H: Host<NativeMem>>(
     regs: &mut Regs,
     host: &mut H,
 ) -> (Status, u64, u64, bool) {
-    let (s, pc, g, ch2) = call_once(pl, c, ctx, mem, i, gas, ch, regs);
-    match s {
-        Status::Host(h) => match prog {
-            None => (Status::Panic, pc, g, ch2),
-            Some(p) => {
-                let (hs, g2) = host.call(h, g, regs, mem);
-                match hs {
-                    HostStatus::Cont => {
-                        run(prog, pl, c, ctx, mem, next(p, pc as usize) as u64, g2, ch2, regs, host)
+    let mut i = i;
+    let mut gas = gas;
+    let mut ch = ch;
+    loop {
+        let (s, pc, g, ch2) = call_once(pl, c, ctx, mem, i, gas, ch, regs);
+        match s {
+            Status::Host(h) => match prog {
+                None => return (Status::Panic, pc, g, ch2),
+                Some(p) => {
+                    let (hs, g2) = host.call(h, g, regs, mem);
+                    match hs {
+                        HostStatus::Cont => {
+                            i = next(p, pc as usize) as u64;
+                            gas = g2;
+                            ch = ch2;
+                        }
+                        HostStatus::Panic => return (Status::Panic, pc, g2, ch2),
+                        HostStatus::Oog => return (Status::Oog, pc, g2, ch2),
                     }
-                    HostStatus::Panic => (Status::Panic, pc, g2, ch2),
-                    HostStatus::Oog => (Status::Oog, pc, g2, ch2),
                 }
-            }
-        },
-        _ => (s, pc, g, ch2),
+            },
+            _ => return (s, pc, g, ch2),
+        }
     }
 }
 
