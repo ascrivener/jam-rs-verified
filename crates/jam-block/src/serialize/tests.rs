@@ -248,3 +248,19 @@ fn state_root_depends_on_every_field_tried() {
     assert_eq!(serialize_state::<B2>(&s2).len(), 17);
     assert_ne!(state_root::<B2>(&s2), r0);
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): C(15), ξ, is each set with its count.
+#[test]
+fn accumulated_encodes_every_set() {
+    let s1 = HashSet::from_sorted(vec![[1u8; 32]]).unwrap();
+    let s2 = HashSet::from_sorted(vec![[2u8; 32], [3u8; 32]]).unwrap();
+    let mut out = Vec::new();
+    encode_accumulated(&[s1, HashSet::empty(), s2], &mut out);
+    let mut want = vec![1u8];
+    want.extend_from_slice(&[1u8; 32]);
+    want.push(0);
+    want.push(2);
+    want.extend_from_slice(&[2u8; 32]);
+    want.extend_from_slice(&[3u8; 32]);
+    assert_eq!(out, want);
+}

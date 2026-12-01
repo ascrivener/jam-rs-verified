@@ -388,3 +388,19 @@ fn new_pay_boundaries() {
         assert_eq!(run(&mut c, 1), want, "a_t = {at}");
     }
 }
+
+#[test]
+fn upgrade_service_id_bound() {
+    let mut m = mem();
+    jam_pvm::mem::write_n(&mut m, A, &[4u8; 32]);
+    let mut c = ctx();
+    let mut r = regs((1 << 32) + 2, A as u64, 11, 12);
+    host_upgrade(10_000, &mut r, &mut m, &mut c);
+    assert_eq!(r[7], WHO);
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let mut r = regs(u32::MAX as u64, A as u64, 11, 12);
+    host_upgrade(10_000, &mut r, &mut m, &mut c);
+    assert_eq!(r[7], OK);
+    assert_eq!(c.x.state.accounts.get(&u32::MAX).unwrap().code_hash, [4u8; 32]);
+}

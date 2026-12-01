@@ -338,3 +338,21 @@ fn available_at_three_slots_end_is_exclusive() {
     assert!(available_at(&[1, 5, 9], 4));
     assert!(available_at(&[1, 5, 9], 9));
 }
+
+#[test]
+fn request_len_bound_is_2_32_minus_2() {
+    assert_eq!(REQUEST_LEN_BOUND, 4_294_967_294);
+}
+
+#[test]
+fn write_footprint_length_bounds() {
+    // klen = 2^64 - 1 - 34 still leaves room for 34 + klen; one more does not
+    assert_eq!(write_footprint(0, 0, u64::MAX - 34, None, 0), Some((0, 0)));
+    assert_eq!(write_footprint(0, 0, u64::MAX - 35, None, 1), Some((1, u64::MAX)));
+    assert_eq!(write_footprint(0, 0, u64::MAX - 34, None, 1), None);
+    // large but representable lengths fit
+    assert_eq!(write_footprint(0, 0, 1 << 60, None, 1 << 60), Some((1, 34 + (1 << 61))));
+    // vlen = 2^64 - 1 - (34 + klen) exactly fits; one more does not
+    assert_eq!(write_footprint(0, 0, 6, None, u64::MAX - 40), Some((1, u64::MAX)));
+    assert_eq!(write_footprint(0, 0, 6, None, u64::MAX - 39), None);
+}
