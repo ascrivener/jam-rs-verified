@@ -15,7 +15,7 @@ trusted base.
 
 **Status.** Block import is proved at the Aeneas level, and every theorem uses only Lean's three
 standard axioms (`propext`, `Classical.choice`, `Quot.sound`), checked in CI. A variant runs the PVM
-through a proved ARM64 recompiler (`lean-isa/`). Independent audits are in `docs/audits/`. The
+through a proved ARM64 recompiler (`lean-isa/`). Independent audits are in `docs/audits/`. To check the proof yourself, see [VERIFY.md](VERIFY.md). The
 conformance-fuzzer target built on the proved import is described in `docs/fuzz-target.md`.
 
 **Editing the two tables below.** Each table has rows grouped by crate, with crates in alphabetical

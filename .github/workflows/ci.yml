@@ -217,6 +217,8 @@ jobs:
           key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Axiom check (every Refines/Spec/Bridge module imported; only the three standard axioms)
         run: lake env lean AxiomCheck.lean
+      - name: Outside verifier's checks (VERIFY.md, lean/Verify.lean)
+        run: lake env lean Verify.lean
       # The differential test itself runs in `difftest` (DIFFTEST_SHARDS jobs in parallel, after this
       # one): here the cases are generated once and dealt round-robin by line into one file per shard,
       # and the shards run the compiled checker built above. Nothing is rebuilt in the shards.
