@@ -25,29 +25,30 @@ theorem uint64_ofNat_toNat (g : U64) : (UInt64.ofNat g.val).toNat = g.val := by
 theorem uint64_eq_ofNat {u : UInt64} {g : U64} (h : g.val = u.toNat) : UInt64.ofNat g.val = u := by
   apply UInt64.toNat_inj.mp; rw [uint64_ofNat_toNat]; exact h
 
-/-- `psi_h_run` (a loop in the Rust) unfolded once, in its recursive form: one `run`, then on a
-    host call that continues, `psi_h_run` again from the next instruction. -/
-theorem psi_h_run_unfold {H : Type} (inst : psi_h.Host H memory.Memory) (prog : program.Program)
-    (i : Usize) (gas : U64) (charged : Bool) (regs : Std.Array U64 13#usize) (mem : memory.Memory)
-    (host : H) :
-    psi_h.psi_h_run inst prog i gas charged regs mem host = (do
-      let ((s, pc, g, ch), regs1, mem1) ← exec.run prog i gas charged regs mem
+/-- `psi_h_run_cached` (a loop in the Rust) unfolded once, in its recursive form: one `run_cached`,
+    then on a host call that continues, `psi_h_run_cached` again from the next instruction, with the
+    cache `run_cached` returned. -/
+theorem psi_h_run_cached_unfold {H : Type} (inst : psi_h.Host H memory.Memory) (prog : program.Program)
+    (c : alloc.vec.Vec U64) (i : Usize) (gas : U64) (charged : Bool) (regs : Std.Array U64 13#usize)
+    (mem : memory.Memory) (host : H) :
+    psi_h.psi_h_run_cached inst prog c i gas charged regs mem host = (do
+      let (((s, pc, g, ch), c1), regs1, mem1) ← exec.run_cached prog c i gas charged regs mem
       match s with
       | exec.Status.Host h =>
         let ((hs, g2), host1, regs2, mem2) ← inst.call host h g regs1 mem1
         match hs with
         | psi_h.HostStatus.Cont =>
           let i1 ← control.next prog pc
-          psi_h.psi_h_run inst prog i1 g2 ch regs2 mem2 host1
+          psi_h.psi_h_run_cached inst prog c1 i1 g2 ch regs2 mem2 host1
         | psi_h.HostStatus.Panic => ok ((exec.Status.Panic, pc, g2, ch), regs2, mem2, host1)
         | psi_h.HostStatus.Oog => ok ((exec.Status.Oog, pc, g2, ch), regs2, mem2, host1)
       | _ => ok ((s, pc, g, ch), regs1, mem1, host)) := by
-  simp only [psi_h.psi_h_run]
-  rw [psi_h.psi_h_run_loop]
+  simp only [psi_h.psi_h_run_cached]
+  rw [psi_h.psi_h_run_cached_loop]
   obtain ⟨c, m, j⟩ := prog
   simp only [bind_tc_eq, Std.bind_assoc]
   refine congrArg (Std.bind _) (funext fun r => ?_)
-  obtain ⟨⟨s, pc, g, ch⟩, regs1, mem1⟩ := r
+  obtain ⟨⟨⟨s, pc, g, ch⟩, c1⟩, regs1, mem1⟩ := r
   cases s with
   | Host h =>
     show Std.bind (Std.bind (inst.call host h g regs1 mem1) _) _ =
@@ -58,15 +59,15 @@ theorem psi_h_run_unfold {H : Type} (inst : psi_h.Host H memory.Memory) (prog : 
     cases hs <;> simp
   | _ => simp
 
-theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
+theorem psi_h_run_cached_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
     (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f) (p : Slice U8)
     (prog : program.Program)
     (hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog)) (hvb : (programOf prog).vBlob = true)
     (h64 : 2 ^ 32 < Usize.max) :
-    ∀ (n : Nat) (i : Usize) (gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize)
-      (mem : memory.Memory) (x : H), InvBelow Inv x gas.val → MemInv mem →
+    ∀ (n : Nat) (c : alloc.vec.Vec U64) (i : Usize) (gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize)
+      (mem : memory.Memory) (x : H), CacheOK prog c → InvBelow Inv x gas.val → MemInv mem →
       PVM.runMeasure (byteArray p) i.val (UInt64.ofNat gas.val) ch < n →
-      psi_h.psi_h_run inst prog i gas ch regs mem x ⦃ r =>
+      psi_h.psi_h_run_cached inst prog c i gas ch regs mem x ⦃ r =>
         statusOf r.1.1 = (psiHStarOf f p i gas ch regs mem x).status ∧
         r.1.2.1.val = (psiHStarOf f p i gas ch regs mem x).pc ∧
         r.1.2.2.1.val = (psiHStarOf f p i gas ch regs mem x).gas.toNat ∧
@@ -79,16 +80,16 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
   induction n with
   | zero => intros; omega
   | succ n ih =>
-    intro i gas ch regs mem x hx hinv hm
-    rw [psi_h_run_unfold]
+    intro c i gas ch regs mem x hcache hx hinv hm
+    rw [psi_h_run_cached_unfold]
     simp only [psiHStarOf]
     rw [Spec.Pvm.PsiH.psiHStar_eq _ _ _ _ _ _ f hf x]
     have hgle := Spec.Pvm.PsiH.psi_gas_le (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs)
       (memoryOf mem)
     rw [uint64_ofNat_toNat] at hgle
-    step with run_spec prog (byteArray p) hparse hvb h64 regs mem hinv i gas ch
+    step with run_cached_spec prog (byteArray p) hparse hvb h64 regs mem hinv c hcache i gas ch
     rename_i res
-    obtain ⟨s, pc, g, ch'⟩ := res
+    obtain ⟨⟨s, pc, g, ch'⟩, c1⟩ := res
     simp only [Aeneas.Std.uncurry] at *
     generalize hR : PVM.psi (byteArray p) i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem) = R at *
     cases s with
@@ -128,7 +129,7 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
           rw [hR] at this
           rw [i1_post, regs1_post2, hg2, regs1_post4]
           omega
-        have key := ih i1 g2 ch' regs2 mem2 host1 host1_post6 host1_post5 hmeas
+        have key := ih c1 i1 g2 ch' regs2 mem2 host1 regs1_post7 host1_post6 host1_post5 hmeas
         simp only [psiHStarOf] at key
         rw [i1_post, regs1_post2, hg2, regs1_post4, host1_post3, host1_post4, host1_post2] at key
         rw [regs1_post4, host1_post2]
@@ -150,6 +151,32 @@ theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.Ho
       simp only [statusOf, WP.spec_ok]
       exact ⟨trivial, regs1_post2, regs1_post3, regs1_post4, regs1_post5, regs1_post6, trivial, regs1_post,
         hx.mono (by rw [regs1_post3]; exact hgle)⟩
+
+
+/-- `psi_h_run` starts `psi_h_run_cached` from the all-zero cache, which agrees with `block_cost`
+    (`cacheOK_of_replicate`), so it has `psi_h_run_cached_aux`'s post-condition. -/
+theorem psi_h_run_aux {H : Type} (inst : psi_h.Host H memory.Memory) (f : PVM.HostFn H)
+    (hf : f.GasNonIncreasing) (Inv : H → Nat → Prop) (hhost : HostRefinesInv inst Inv f) (p : Slice U8)
+    (prog : program.Program)
+    (hparse : PVM.Blob.parse? (byteArray p) = some (programOf prog)) (hvb : (programOf prog).vBlob = true)
+    (h64 : 2 ^ 32 < Usize.max) :
+    ∀ (n : Nat) (i : Usize) (gas : U64) (ch : Bool) (regs : Std.Array U64 13#usize)
+      (mem : memory.Memory) (x : H), InvBelow Inv x gas.val → MemInv mem →
+      PVM.runMeasure (byteArray p) i.val (UInt64.ofNat gas.val) ch < n →
+      psi_h.psi_h_run inst prog i gas ch regs mem x ⦃ r =>
+        statusOf r.1.1 = (psiHStarOf f p i gas ch regs mem x).status ∧
+        r.1.2.1.val = (psiHStarOf f p i gas ch regs mem x).pc ∧
+        r.1.2.2.1.val = (psiHStarOf f p i gas ch regs mem x).gas.toNat ∧
+        r.1.2.2.2 = (psiHStarOf f p i gas ch regs mem x).charged ∧
+        regsOf r.2.1 = (psiHStarOf f p i gas ch regs mem x).regs ∧
+        memoryOf r.2.2.1 = (psiHStarOf f p i gas ch regs mem x).mem ∧
+        r.2.2.2 = (psiHStarOf f p i gas ch regs mem x).ctx ∧
+        MemInv r.2.2.1 ∧ InvBelow Inv r.2.2.2 r.1.2.2.1.val ⦄ := by
+  intro n i gas ch regs mem x hx hinv hm
+  unfold psi_h.psi_h_run
+  step with alloc.vec.from_elem_global_spec as ⟨c, hc, hcl⟩
+  exact psi_h_run_cached_aux inst f hf Inv hhost p prog hparse hvb h64 n c i gas ch regs mem x
+    (cacheOK_of_replicate prog c _ hc) hx hinv hm
 
 /-- $\Psi_H^{\ast}$ under a handler invariant: as `psi_h_star_spec`, for a handler that refines `f`
     on states satisfying `Inv` and keeps `Inv` (`HostRefinesInv`), from a state satisfying `Inv`.

@@ -4,7 +4,7 @@
 
 use crate::blob::{parse, v_blob};
 use crate::control::next;
-use crate::exec::{psi, run, set, Status};
+use crate::exec::{psi, run_cached, set, Status};
 use crate::instr::Reg;
 use crate::mem::Mem;
 use crate::memory::Memory;
@@ -64,9 +64,8 @@ pub fn psi_h_star<H: Host<Memory>>(
     psi_h_run(prog, i, gas, charged, regs, mem, host)
 }
 
-/// The loop of $\Psi_H^{\ast}$ on a parsed program that passes $\mathfrak{v}_{\text{blob}}$. A loop, not
-/// recursion: the number of host calls is chosen by the program, so a recursive form could overflow
-/// the stack.
+/// $\Psi_H^{\ast}$ on a parsed program that passes $\mathfrak{v}_{\text{blob}}$, with an empty cache of block
+/// costs (every entry 0, "unknown") for the whole invocation, host calls included.
 fn psi_h_run<H: Host<Memory>>(
     prog: Program,
     i: usize,
@@ -76,16 +75,36 @@ fn psi_h_run<H: Host<Memory>>(
     mem: &mut Memory,
     host: &mut H,
 ) -> (Status, usize, u64, bool) {
+    let cache = vec![0u64; prog.code.len()];
+    psi_h_run_cached(prog, cache, i, gas, charged, regs, mem, host)
+}
+
+/// The loop of $\Psi_H^{\ast}$, running $\Psi$ through `run_cached` and keeping the cache across host calls
+/// (a handler cannot change the program). A loop, not recursion: the number of host calls is chosen
+/// by the program, so a recursive form could overflow the stack.
+#[allow(clippy::too_many_arguments)]
+fn psi_h_run_cached<H: Host<Memory>>(
+    prog: Program,
+    cache: Vec<u64>,
+    i: usize,
+    gas: u64,
+    charged: bool,
+    regs: &mut Regs,
+    mem: &mut Memory,
+    host: &mut H,
+) -> (Status, usize, u64, bool) {
+    let mut cache = cache;
     let mut i = i;
     let mut gas = gas;
     let mut charged = charged;
     loop {
-        let (s, pc, g, ch) = run(prog, i, gas, charged, regs, mem);
+        let ((s, pc, g, ch), cache1) = run_cached(prog, cache, i, gas, charged, regs, mem);
         match s {
             Status::Host(h) => {
                 let (hs, g2) = host.call(h, g, regs, mem);
                 match hs {
                     HostStatus::Cont => {
+                        cache = cache1;
                         i = next(prog, pc);
                         gas = g2;
                         charged = ch;

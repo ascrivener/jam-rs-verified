@@ -6379,16 +6379,17 @@ def exec_mem.is_mem_instr (ins : instr.Instr) : Result Bool := do
   | instr.Instr.TwoRegTwoImm _ _ _ _ _ => ok false
   | instr.Instr.ThreeReg _ _ _ _ => ok false
 
-/-- [jam_pvm::exec::step]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 176:0-203:1
+/-- [jam_pvm::exec::step_charged]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 190:0-216:1
     Visibility: public -/
-def exec.step
-  (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
-  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+def exec.step_charged
+  (prog : program.Program) (i : Std.Usize)
+  (g : (exec.Status × Std.U64 × Bool)) (regs : Array Std.U64 13#usize)
+  (mem : memory.Memory) :
   Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
     13#usize) × memory.Memory)
   := do
-  let (eg, gas1, ch1) ← gas_charge.charge_gas prog i gas charged
+  let (eg, gas1, ch1) := g
   let (regs1, mem1, (s, pc)) ←
     match eg with
     | exec.Status.Cont =>
@@ -6421,8 +6422,77 @@ def exec.step
     ok ((s, pc, gas1, ¬ b1), regs1, mem1)
   else ok ((s, pc, gas1, false), regs1, mem1)
 
+/-- [jam_pvm::exec::step]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 176:0-186:1
+    Visibility: public -/
+def exec.step
+  (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory)
+  := do
+  let g ← gas_charge.charge_gas prog i gas charged
+  exec.step_charged prog i g regs mem
+
+/-- [jam_pvm::gas_charge::cached_block_cost]:
+    Source: 'crates/jam-pvm/src/gas_charge.rs', lines 33:0-46:1
+    Visibility: public -/
+def gas_charge.cached_block_cost
+  (prog : program.Program) (cache : alloc.vec.Vec Std.U64) (s : Std.Usize) :
+  Result (Std.U64 × (alloc.vec.Vec Std.U64))
+  := do
+  let i := alloc.vec.Vec.len cache
+  if s < i
+  then
+    let c ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U64) cache
+        s
+    if c != 0#u64
+    then ok (c, cache)
+    else
+      let c1 ← gas.block_cost prog s
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+          cache s
+      let cache1 := index_mut_back c1
+      ok (c1, cache1)
+  else let i1 ← gas.block_cost prog s
+       ok (i1, cache)
+
+/-- [jam_pvm::gas_charge::charge_gas_cached]:
+    Source: 'crates/jam-pvm/src/gas_charge.rs', lines 51:0-61:1
+    Visibility: public -/
+def gas_charge.charge_gas_cached
+  (prog : program.Program) (cache : alloc.vec.Vec Std.U64) (i : Std.Usize)
+  (rho : Std.U64) (charged : Bool) :
+  Result ((exec.Status × Std.U64 × Bool) × (alloc.vec.Vec Std.U64))
+  := do
+  if charged
+  then ok ((exec.Status.Cont, rho, true), cache)
+  else
+    let i1 ← control.block_start_of prog i
+    let (cost, cache1) ← gas_charge.cached_block_cost prog cache i1
+    if rho >= cost
+    then let i2 ← rho - cost
+         ok ((exec.Status.Cont, i2, true), cache1)
+    else ok ((exec.Status.Oog, rho, false), cache1)
+
+/-- [jam_pvm::exec::step_cached]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 220:0-231:1
+    Visibility: public -/
+def exec.step_cached
+  (prog : program.Program) (cache : alloc.vec.Vec Std.U64) (i : Std.Usize)
+  (gas : Std.U64) (charged : Bool) (regs : Array Std.U64 13#usize)
+  (mem : memory.Memory) :
+  Result (((exec.Status × Std.Usize × Std.U64 × Bool) × (alloc.vec.Vec
+    Std.U64)) × (Array Std.U64 13#usize) × memory.Memory)
+  := do
+  let (g, cache1) ← gas_charge.charge_gas_cached prog cache i gas charged
+  let (t, regs1, mem1) ← exec.step_charged prog i g regs mem
+  ok ((t, cache1), regs1, mem1)
+
 /-- [jam_pvm::exec::run]: loop 0:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 221:4-237:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 249:4-265:1
     Visibility: public -/
 @[rust_loop]
 def exec.run_loop
@@ -6450,7 +6520,7 @@ def exec.run_loop
 partial_fixpoint
 
 /-- [jam_pvm::exec::run]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 210:0-237:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 238:0-265:1
     Visibility: public -/
 def exec.run
   (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
@@ -6461,6 +6531,52 @@ def exec.run
   let (s, i1, i2, b, regs1, mem1) ←
     exec.run_loop prog.code prog.mask prog.jump_table regs mem i gas charged
   ok ((s, i1, i2, b), regs1, mem1)
+
+/-- [jam_pvm::exec::run_cached]: loop 0:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 283:4-299:5
+    Visibility: public -/
+@[rust_loop]
+def exec.run_cached_loop
+  (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
+  (regs : Array Std.U64 13#usize) (mem : memory.Memory)
+  (cache : alloc.vec.Vec Std.U64) (i : Std.Usize) (gas : Std.U64)
+  (charged : Bool) :
+  Result (exec.Status × Std.Usize × Std.U64 × Bool × (alloc.vec.Vec
+    Std.U64) × (Array Std.U64 13#usize) × memory.Memory)
+  := do
+  let b ← blob.v_inst s s1 i
+  if b
+  then
+    let (((s3, pc, g, ch), cache1), regs1, mem1) ←
+      exec.step_cached { code := s, mask := s1, jump_table := s2 } cache i gas
+        charged regs mem
+    match s3 with
+    | exec.Status.Cont =>
+      exec.run_cached_loop s s1 s2 regs1 mem1 cache1 pc g ch
+    | exec.Status.Halt =>
+      ok (exec.Status.Halt, 0#usize, g, false, cache1, regs1, mem1)
+    | exec.Status.Panic =>
+      ok (exec.Status.Panic, 0#usize, g, false, cache1, regs1, mem1)
+    | exec.Status.Oog => ok (exec.Status.Oog, i, g, ch, cache1, regs1, mem1)
+    | exec.Status.Fault _ => ok (s3, i, g, ch, cache1, regs1, mem1)
+    | exec.Status.Host _ => ok (s3, i, g, ch, cache1, regs1, mem1)
+  else ok (exec.Status.Panic, 0#usize, gas, false, cache, regs, mem)
+partial_fixpoint
+
+/-- [jam_pvm::exec::run_cached]:
+    Source: 'crates/jam-pvm/src/exec.rs', lines 270:0-300:1
+    Visibility: public -/
+def exec.run_cached
+  (prog : program.Program) (cache : alloc.vec.Vec Std.U64) (i : Std.Usize)
+  (gas : Std.U64) (charged : Bool) (regs : Array Std.U64 13#usize)
+  (mem : memory.Memory) :
+  Result (((exec.Status × Std.Usize × Std.U64 × Bool) × (alloc.vec.Vec
+    Std.U64)) × (Array Std.U64 13#usize) × memory.Memory)
+  := do
+  let (s, i1, i2, b, v, regs1, mem1) ←
+    exec.run_cached_loop prog.code prog.mask prog.jump_table regs mem cache i
+      gas charged
+  ok (((s, i1, i2, b), v), regs1, mem1)
 
 /-- [jam_pvm::program::{jam_pvm::program::ProgramBuf}::as_program]:
     Source: 'crates/jam-pvm/src/program.rs', lines 31:4-37:5
@@ -6473,7 +6589,7 @@ def program.ProgramBuf.as_program
   ok { code := s, mask := s1, jump_table := s2 }
 
 /-- [jam_pvm::exec::psi]:
-    Source: 'crates/jam-pvm/src/exec.rs', lines 244:0-261:1
+    Source: 'crates/jam-pvm/src/exec.rs', lines 307:0-324:1
     Visibility: public -/
 def exec.psi
   (p : Slice Std.U8) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
@@ -8240,19 +8356,21 @@ def program.Program.Insts.CoreMarkerCopy : core.marker.Copy program.Program
   cloneInst := program.Program.Insts.CoreCloneClone
 }
 
-/-- [jam_pvm::psi_h::psi_h_run]: loop 0:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 82:4-100:1 -/
+/-- [jam_pvm::psi_h::psi_h_run_cached]: loop 0:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 100:4-118:5 -/
 @[rust_loop]
-def psi_h.psi_h_run_loop
+def psi_h.psi_h_run_cached_loop
   {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
   (s : Slice Std.U8) (s1 : Slice Bool) (s2 : Slice Std.U32)
   (regs : Array Std.U64 13#usize) (mem : memory.Memory) (host : H)
-  (i : Std.Usize) (gas : Std.U64) (charged : Bool) :
+  (cache : alloc.vec.Vec Std.U64) (i : Std.Usize) (gas : Std.U64)
+  (charged : Bool) :
   Result (exec.Status × Std.Usize × Std.U64 × Bool × (Array Std.U64
     13#usize) × memory.Memory × H)
   := do
-  let ((s3, pc, g, ch), regs1, mem1) ←
-    exec.run { code := s, mask := s1, jump_table := s2 } i gas charged regs mem
+  let (((s3, pc, g, ch), cache1), regs1, mem1) ←
+    exec.run_cached { code := s, mask := s1, jump_table := s2 } cache i gas
+      charged regs mem
   match s3 with
   | exec.Status.Cont => ok (exec.Status.Cont, pc, g, ch, regs1, mem1, host)
   | exec.Status.Halt => ok (exec.Status.Halt, pc, g, ch, regs1, mem1, host)
@@ -8265,15 +8383,31 @@ def psi_h.psi_h_run_loop
     match hs with
     | psi_h.HostStatus.Cont =>
       let i1 ← control.next { code := s, mask := s1, jump_table := s2 } pc
-      psi_h.psi_h_run_loop HostHMemoryInst s s1 s2 regs2 mem2 host1 i1 g2 ch
+      psi_h.psi_h_run_cached_loop HostHMemoryInst s s1 s2 regs2 mem2 host1
+        cache1 i1 g2 ch
     | psi_h.HostStatus.Panic =>
       ok (exec.Status.Panic, pc, g2, ch, regs2, mem2, host1)
     | psi_h.HostStatus.Oog =>
       ok (exec.Status.Oog, pc, g2, ch, regs2, mem2, host1)
 partial_fixpoint
 
+/-- [jam_pvm::psi_h::psi_h_run_cached]:
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 86:0-119:1 -/
+def psi_h.psi_h_run_cached
+  {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
+  (prog : program.Program) (cache : alloc.vec.Vec Std.U64) (i : Std.Usize)
+  (gas : Std.U64) (charged : Bool) (regs : Array Std.U64 13#usize)
+  (mem : memory.Memory) (host : H) :
+  Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
+    13#usize) × memory.Memory × H)
+  := do
+  let (s, i1, i2, b, regs1, mem1, host1) ←
+    psi_h.psi_h_run_cached_loop HostHMemoryInst prog.code prog.mask
+      prog.jump_table regs mem host cache i gas charged
+  ok ((s, i1, i2, b), regs1, mem1, host1)
+
 /-- [jam_pvm::psi_h::psi_h_run]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 70:0-100:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 69:0-80:1 -/
 def psi_h.psi_h_run
   {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
   (prog : program.Program) (i : Std.Usize) (gas : Std.U64) (charged : Bool)
@@ -8281,10 +8415,9 @@ def psi_h.psi_h_run
   Result ((exec.Status × Std.Usize × Std.U64 × Bool) × (Array Std.U64
     13#usize) × memory.Memory × H)
   := do
-  let (s, i1, i2, b, regs1, mem1, host1) ←
-    psi_h.psi_h_run_loop HostHMemoryInst prog.code prog.mask prog.jump_table
-      regs mem host i gas charged
-  ok ((s, i1, i2, b), regs1, mem1, host1)
+  let i1 := Slice.len prog.code
+  let cache ← alloc.vec.from_elem_global core.clone.CloneU64 0#u64 i1
+  psi_h.psi_h_run_cached HostHMemoryInst prog cache i gas charged regs mem host
 
 /-- [jam_pvm::psi_h::psi_h_star]:
     Source: 'crates/jam-pvm/src/psi_h.rs', lines 47:0-65:1
@@ -8311,7 +8444,7 @@ def psi_h.psi_h_star
       ok (t, regs1, mem1, host)
 
 /-- [jam_pvm::psi_h::psi_h]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 105:0-114:1
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 124:0-133:1
     Visibility: public -/
 def psi_h.psi_h
   {H : Type _} (HostHMemoryInst : psi_h.Host H memory.Memory)
@@ -8323,7 +8456,7 @@ def psi_h.psi_h
   psi_h.psi_h_star HostHMemoryInst p i gas false regs mem host
 
 /-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::NullHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 121:4-123:5
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 140:4-142:5
     Visibility: public -/
 def psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
   {M : Type _} (memMemInst : mem.Mem M) (self : psi_h.NullHost) (_h : Std.U64)
@@ -8334,7 +8467,7 @@ def psi_h.NullHost.Insts.Jam_pvmPsi_hHost.call
   ok ((psi_h.HostStatus.Cont, gas), self, _regs, _mem)
 
 /-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::NullHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 120:0-124:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 139:0-143:1 -/
 @[reducible]
 def psi_h.NullHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 : mem.Mem
   M) : psi_h.Host psi_h.NullHost M := {
@@ -8343,7 +8476,7 @@ def psi_h.NullHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 : mem.Mem
 }
 
 /-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::PanicHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 130:4-132:5
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 149:4-151:5
     Visibility: public -/
 def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
   {M : Type _} (memMemInst : mem.Mem M) (self : psi_h.PanicHost) (_h : Std.U64)
@@ -8354,7 +8487,7 @@ def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost.call
   ok ((psi_h.HostStatus.Panic, gas), self, _regs, _mem)
 
 /-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::PanicHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 129:0-133:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 148:0-152:1 -/
 @[reducible]
 def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 : mem.Mem
   M) : psi_h.Host psi_h.PanicHost M := {
@@ -8363,7 +8496,7 @@ def psi_h.PanicHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 : mem.Mem
 }
 
 /-- [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::CountingHost}::call]:
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 145:4-151:5
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 164:4-170:5
     Visibility: public -/
 def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call
   {M : Type _} (memMemInst : mem.Mem M) (self : psi_h.CountingHost)
@@ -8380,7 +8513,7 @@ def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost.call
   ok ((psi_h.HostStatus.Cont, g), { calls := i }, regs1, mem1)
 
 /-- Trait implementation: [jam_pvm::psi_h::{impl jam_pvm::psi_h::Host<M> for jam_pvm::psi_h::CountingHost}]
-    Source: 'crates/jam-pvm/src/psi_h.rs', lines 144:0-152:1 -/
+    Source: 'crates/jam-pvm/src/psi_h.rs', lines 163:0-171:1 -/
 @[reducible]
 def psi_h.CountingHost.Insts.Jam_pvmPsi_hHost {M : Type _} (memMemInst1 :
   mem.Mem M) : psi_h.Host psi_h.CountingHost M := {

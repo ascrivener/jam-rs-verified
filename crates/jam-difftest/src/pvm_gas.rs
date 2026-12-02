@@ -5,12 +5,14 @@
 //! `code` is hex and `mask` a string of `0`/`1` (`-` for empty), and `out` is `-` for none, else
 //! cycles, decode slots and the five unit counts, comma-separated; `block_cost code mask i out`, where
 //! `out` is `block_cost_opt` (`-` for none) then `block_cost`, comma-separated; `charge_gas code
-//! mask i gas charged out`, where `out` is the status (`cont`/`oog`), the gas and the flag (`0`/`1`).
+//! mask i gas charged out`, where `out` is the status (`cont`/`oog`), the gas and the flag (`0`/`1`);
+//! `charge_gas_cached code mask i gas charged cache out`, where `cache` is the cache before (u64s
+//! comma-separated, `-` if empty) and `out` is as for `charge_gas` then `;` and the cache after.
 
 use super::{hex, Lcg};
 use jam_pvm::gas::{block_cost, block_cost_opt, cost_row, instr_cost, CostExpr};
 use jam_pvm::exec::Status;
-use jam_pvm::gas_charge::charge_gas;
+use jam_pvm::gas_charge::{charge_gas, charge_gas_cached};
 use jam_pvm::program::Program;
 use std::io::{self, Write};
 
@@ -22,6 +24,14 @@ fn cell(e: CostExpr) -> String {
         CostExpr::Memory => "M".to_string(),
         CostExpr::Branch => "B".to_string(),
     }
+}
+
+/// u64s comma-separated, `-` if empty.
+fn list(xs: &[u64]) -> String {
+    if xs.is_empty() {
+        return "-".to_string();
+    }
+    xs.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
 }
 
 fn bits(mask: &[bool]) -> String {
@@ -88,6 +98,19 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
                 _ => "other",
             };
             writeln!(w, "charge_gas {} {} {i} {g} {} {st},{g2},{}", hex(&code), bits(&mask), ch as u8, ch2 as u8)?;
+            // The cached gas stage from an empty cache, a cache it filled, an over-long one and a
+            // short one (so the out-of-range path runs too).
+            let caches = [vec![0u64; code.len()], charge_gas_cached(prog, vec![0u64; code.len()], i, g, false).1, vec![0u64; code.len() + 2], Vec::new()];
+            for pre in caches {
+                let pre_s = list(&pre);
+                let ((st, g2, ch2), post) = charge_gas_cached(prog, pre, i, g, ch);
+                let st = match st {
+                    Status::Cont => "cont",
+                    Status::Oog => "oog",
+                    _ => "other",
+                };
+                writeln!(w, "charge_gas_cached {} {} {i} {g} {} {pre_s} {st},{g2},{};{}", hex(&code), bits(&mask), ch as u8, ch2 as u8, list(&post))?;
+            }
         }
     }
     Ok(())
