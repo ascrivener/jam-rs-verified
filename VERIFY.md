@@ -2,7 +2,7 @@
 
 This page is for someone who wants to check, without trusting us or our CI, that the Rust
 `import_block` in this repository is proved to compute what jam-lean's `JAM.importBlockWith` computes.
-It takes an afternoon, most of it waiting for a build.
+Steps 1 and 2 take about 15 minutes, most of it the build.
 
 The claim being checked is the headline theorem
 `Refines.JamBlock.Wrapper.import_block_spec_interp` (`lean/Refines/JamBlock/Wrapper.lean`). What it
@@ -21,9 +21,10 @@ check, in six steps:
 
 - [elan](https://github.com/leanprover/elan) (the Lean version manager). `lean/lean-toolchain` pins
   Lean `v4.36.0`, and elan installs it on the first `lake` command.
-- About 15 GB of free disk (most of it Mathlib's prebuilt cache, which Aeneas's library depends on).
+- About 10 GB of free disk (most of it Mathlib's prebuilt cache, which Aeneas's library depends on).
 - Time. With Mathlib's cache, a cold build of jam-lean, Aeneas's library and our proofs takes
-  BUILD_TIME on an Apple M-series laptop.
+  about 15 minutes on an Apple M-series laptop (measured from a fresh clone on 2026-12-02: 4 min
+  for the Mathlib cache, 10 min for `lake build`; 8,555 theorems checked).
 - For step 5 only: Linux on x86_64 (the pinned Aeneas release is a Linux x86_64 build) and rustup.
 - For step 6 only: a Rust toolchain (stable).
 
