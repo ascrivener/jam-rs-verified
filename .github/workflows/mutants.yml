@@ -72,7 +72,10 @@ jobs:
   mutants:
     name: cargo mutants (${{ matrix.crate }} ${{ matrix.shard }}/${{ matrix.shards }})
     needs: plan
-    runs-on: ubuntu-latest
+    # arm64, so that the aarch64-only code and tests run: jam-recomp-native's ExecBuf and trampoline,
+    # and its native-vs-interpreter tests, which also check jam-recomp-arm64's templates. On x86_64
+    # they are compiled out and every mutant there survives.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -107,7 +110,7 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
           # Test binaries run with their memory capped (scripts/mutants-runner.sh), so a mutant that
           # allocates without bound fails its test instead of taking the runner down.
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/scripts/mutants-runner.sh
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/scripts/mutants-runner.sh
         run: |
           args=()
           for f in $FILES; do case "$f" in "crates/$CRATE/"*) args+=(--file "$f");; esac; done
@@ -118,7 +121,7 @@ jobs:
             --uid="$(id -u)" --gid="$(id -g)" -- \
             env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" \
             "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" \
-            "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER" \
+            "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER=$CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER" \
             cargo mutants --package "$CRATE" --test-package "$TESTS" "${args[@]}" \
             --shard "$SHARD" --test-tool nextest --profile mutants --in-place \
             --timeout 120 --build-timeout 1200 --no-shuffle -vV || true
