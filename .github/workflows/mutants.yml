@@ -28,7 +28,7 @@ on:
         required: false
         default: ""
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "0 2 * * *"
 
 env:
   CARGO_MUTANTS_VERSION: "27.1.0"
@@ -79,8 +79,8 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      # The account's concurrent-job limit; pull-request CI queues behind the run.
-      max-parallel: 20
+      # Adam, 2026-12-01: at most 6 shards at once, so pull-request CI keeps runners (the free plan has ~20 per account).
+      max-parallel: 6
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
