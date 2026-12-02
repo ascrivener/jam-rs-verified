@@ -1605,3 +1605,14 @@ fn branch_conditions_every_op() {
         }
     }
 }
+
+/// Mutation triage: ε ∈ {▸} ∪ {ħ} × N_R.
+#[test]
+fn continues_or_host_cases() {
+    use crate::exec::continues_or_host;
+    use crate::exec::Status;
+    assert!(continues_or_host(Status::Cont));
+    assert!(continues_or_host(Status::Host(7)));
+    assert!(!continues_or_host(Status::Halt));
+    assert!(!continues_or_host(Status::Panic));
+}
