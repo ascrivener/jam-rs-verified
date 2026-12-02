@@ -200,7 +200,7 @@ fn svc_case(w: &mut impl Write, rng: &mut Lcg) -> io::Result<()> {
         .collect();
     let pre: Vec<Preimage> = (0..rng.next() % 4).map(|_| Preimage { requester: svc(rng), blob: vec![7; (rng.next() % 4) as usize] }).collect();
     let acc: Vec<AccStat> = (0..rng.next() % 4)
-        .map(|_| AccStat { service: svc(rng), count: rng.next() as u32, transfers: rng.next() as u32, gas: counter(rng) })
+        .map(|_| AccStat { service: svc(rng), count: rng.next() as u32, transfers: rng.next(), gas: counter(rng) })
         .collect();
     let out = service_stats(&inc, &pre, &acc);
     let out_s = match &out {

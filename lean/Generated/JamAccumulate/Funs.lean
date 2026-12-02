@@ -7093,26 +7093,23 @@ def stf.acc_stats_loop3
           else
             do
             let i1 ← lift (UScalar.cast .U32 n)
-            let i2 ← lift (UScalar.cast .U32 tt)
-            let i3 ← lift (UScalar.cast .U64 gg)
+            let i2 ← lift (UScalar.cast .U64 gg)
             alloc.vec.Vec.push out (s,
-              ({ digests := i1, transfers := i2, gas := i3 } :
+              ({ digests := i1, transfers := tt, gas := i2 } :
               accumulation.AccStat))
         else
           do
           let i1 ← lift (UScalar.cast .U32 n)
-          let i2 ← lift (UScalar.cast .U32 tt)
-          let i3 ← lift (UScalar.cast .U64 gg)
+          let i2 ← lift (UScalar.cast .U64 gg)
           alloc.vec.Vec.push out (s,
-            ({ digests := i1, transfers := i2, gas := i3 } :
+            ({ digests := i1, transfers := tt, gas := i2 } :
             accumulation.AccStat))
       else
         do
         let i1 ← lift (UScalar.cast .U32 n)
-        let i2 ← lift (UScalar.cast .U32 tt)
-        let i3 ← lift (UScalar.cast .U64 gg)
+        let i2 ← lift (UScalar.cast .U64 gg)
         alloc.vec.Vec.push out (s,
-          ({ digests := i1, transfers := i2, gas := i3 } :
+          ({ digests := i1, transfers := tt, gas := i2 } :
           accumulation.AccStat))
     let x1 ← x + 1#usize
     stf.acc_stats_loop3 accounted t u svcs out1 x1

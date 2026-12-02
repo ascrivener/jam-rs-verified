@@ -4,7 +4,7 @@ import Refines.JamAccumulate.SeqCap
 /-! # `AccSeqOK` and `AccRunCap` from block limits
 
 At the accumulation STF's arguments, `seqOK_of` reduces `AccSeqOK` to `AllRes` (the conditions that
-block limits do not bound) under the block's bounds: `AccGasBound` ($g < 2^{36}$), ω's and the reports'
+block limits do not bound) under the block's bounds: `AccGasBound` ($g < 2^{63}$), ω's and the reports'
 bounds (`ReadyBound`, `ReportsBound`), the parameters' $I \cdot C \cdot (E+1) < 2^{32}$ and
 $C \cdot (E+1) < 2^{32}$, every digest's gas limit a `u64`, and fewer than $2^{32}$ free-gas services.
 `AccRunCap` follows from the same bounds with nothing left over. -/
@@ -14,7 +14,7 @@ open Aeneas.Std
 namespace Refines.JamAccumulate.StfCap
 
 open JAM Spec.Acc Spec.AccGas Spec.AccCap Spec.AccTop Refines.JamAccumulate.SeqCap
-open Refines.JamAccumulate.Stf (AccSeqOK AccRunCap AccGasBound)
+open Refines.JamAccumulate.Stf (AccSeqOK AccRunCap AccGasBound AccGasOK)
 
 section
 variable (P : JAM.Params) (A : JAM.AccState) (slot : Nat) (R : List JAM.WorkReport)
@@ -157,9 +157,10 @@ theorem digestGas_bridged (pre : accumulation.AccState) (reports : Slice jam_cod
     obtain ⟨e', -, rfl⟩ := List.mem_map.mp he
     exact workReport_gas_lt e'.report
 
-/-- **`accumulate_spec` under block limits.** `accumulate_spec_gas` with `hseq`, the `AccRunCap` half
+/-- **`accumulate_spec` under block limits.** `accumulate_spec_digests` with `hseq`, the `AccRunCap` half
     of `hcap` and `hN` discharged: the Rust `accumulate` returns jam-lean's `accumulate` when, besides
-    `accumulate_spec`'s state hypotheses (`hpre`, `hrep`, `hfit`, `PrepCap`), the block's gas is below $2^{32}$ (`hg`), ω and the reports meet their slot and core
+    `accumulate_spec`'s state hypotheses (`hpre`, `hrep`, `hfit`, `PrepCap`), the block's gas is
+    below $2^{63}$ and every service's gas statistic below $2^{64}$ (`hg`, `AccGasOK`), ω and the reports meet their slot and core
     bounds (`hA`, `hR`), $I \cdot C \cdot (E+1) < 2^{32}$ with $I > 0$ (`hpar`), χ_Z has
     fewer than $2^{32}$ entries (`hfree`), and every round meets `RoundRes` (`hres`: the conditions
     block limits do not bound). -/
@@ -173,7 +174,7 @@ theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
     (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport))
     (hprep : PrepCap pre reports)
-    (hg : AccGasBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+    (hg : AccGasOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport))
     (hA : Spec.AccTop.ReadyBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre))
     (hR : Spec.AccTop.ReportsBound (Bridge.Work.paramsOf params) (reports.val.map workReport))
@@ -196,10 +197,10 @@ theorem accumulate_spec_cap {I M T : Type} (invI : invoke.Invoke I M) (memI : ja
           Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
       | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
-  have hL : Limits _ _ _ _ := ⟨hg, hA, hR, ⟨hpar.1, Nat.lt_of_le_of_lt
+  have hL : Limits _ _ _ _ := ⟨hg.1, hA, hR, ⟨hpar.1, Nat.lt_of_le_of_lt
     (by rw [Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ hpar.2) hpar.1⟩, digestGas_bridged pre reports, hfree⟩
-  accumulate_spec_gas invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit
+  accumulate_spec_digests invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit
     (accSeqOK_of _ _ _ _ h64 hL hres) ⟨hprep, accRunCap_of _ _ _ _ h64 hL⟩
-    (accDigestsFit_of _ _ _ hA hR hpar.1) hg
+    (accDigestsFit_of _ _ _ hA hR hpar.1) hg.2
 
 end Refines.JamAccumulate.StfCap

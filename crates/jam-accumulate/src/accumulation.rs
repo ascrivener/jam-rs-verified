@@ -27,7 +27,7 @@ pub struct AccState {
 /// transfers received, gas used.
 pub struct AccStat {
     pub digests: u32,
-    pub transfers: u32,
+    pub transfers: u64,
     pub gas: u64,
 }
 

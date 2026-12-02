@@ -110,7 +110,7 @@ theorem import_block_with_spec_run_tr {H K E V R I M : Type} (hB : jam_hash.Blak
     (hfitR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       Spec.Acc.AccFits (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot p.avail)
     (hgR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
-      Refines.JamAccumulate.Stf.AccGasBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p)
+      Refines.JamAccumulate.Stf.AccGasOK (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p)
         (blockOf b).header.slot p.avail)
     (hAR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       Spec.AccTop.ReadyBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p))
@@ -312,7 +312,7 @@ theorem import_block_with_spec_run {H K E V R I M : Type} (hB : jam_hash.Blake2b
     (hfitR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       Spec.Acc.AccFits (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p) (blockOf b).header.slot p.avail)
     (hgR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
-      Refines.JamAccumulate.Stf.AccGasBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p)
+      Refines.JamAccumulate.Stf.AccGasOK (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p)
         (blockOf b).header.slot p.avail)
     (hAR : ∀ p, TG (Work.paramsOf rp) c chain (stateOf s) (blockOf b) = .ok p →
       Spec.AccTop.ReadyBound (Work.paramsOf rp) (Spec.StateInv.accPreOf (stateOf s) p))

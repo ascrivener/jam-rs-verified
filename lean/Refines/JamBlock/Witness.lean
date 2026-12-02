@@ -255,14 +255,16 @@ variable (P : JAM.Params) (A : JAM.AccState) (slot : Nat)
     the accumulation gas $g$ is below $2^{32}$ and there are no accounts. -/
 theorem blockAcc_empty (hr : ∀ q ∈ A.ready, q = []) (ha : A.pstate.alwaysAcc = ∅)
     (hd : A.pstate.accounts = ∅) (hg : (accPrep P A slot []).2.1 < 2 ^ 32) :
-    Refines.JamAccumulate.Stf.AccGasBound P A slot [] ∧ BlockRoom P A slot [] ∧
+    Refines.JamAccumulate.Stf.AccGasOK P A slot [] ∧ BlockRoom P A slot [] ∧
     AllJ P A.entropy slot (accPrep P A slot []).2.2 (accPrep P A slot []).2.1 [] (accPrep P A slot []).1
       A.pstate A.pstate.alwaysAcc ∧
     ∀ res, JAM.accumulate P A slot [] = .ok res →
       ∀ k a, res.state.pstate.accounts.get? k = some a → a.preimages.size + 256 ≤ Usize.max := by
   obtain ⟨n, hn⟩ := accPrep_rounds P A slot []
   have h1 := accPrep_empty P A slot hr
-  refine ⟨by unfold Refines.JamAccumulate.Stf.AccGasBound; omega, ?_, ?_, ?_⟩
+  refine ⟨⟨by unfold Refines.JamAccumulate.Stf.AccGasBound; omega,
+    Refines.JamAccumulate.Stf.accStatsGasFit_of_lt P A slot [] (Spec.AccGas.psiAGasOK_holds _ _ _) (by omega)⟩,
+    ?_, ?_, ?_⟩
   · unfold BlockRoom
     rcases hp : accPrep P A slot [] with ⟨r, g, m⟩
     rw [hp] at h1 hn

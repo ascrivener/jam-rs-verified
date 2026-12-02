@@ -213,7 +213,7 @@ pub fn acc_stats(
             d += 1;
         }
         if !(n == 0 && tt == 0 && gg == 0) {
-            out.push((s, AccStat { digests: n as u32, transfers: tt as u32, gas: gg as u64 }));
+            out.push((s, AccStat { digests: n as u32, transfers: tt, gas: gg as u64 }));
         }
         x += 1;
     }
@@ -336,5 +336,26 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].0, 4);
         assert_eq!((s[0].1.digests, s[0].1.transfers, s[0].1.gas), (0, 0, 15));
+    }
+
+    /// **Known divergence from jam-lean, pending the A78 reading** (jam-lean
+    /// `docs/upstream-candidates.md`). The gas used counts the gas a service sends with a deferred
+    /// transfer (Ω_T charges M_T + l), and that gas comes back as budget in the next round (GP v0.8.1
+    /// eq. 12.18), so one service's G(s) can pass 2^64. Case: the manager blesses χ_Z = {A ↦ 2^64 − 1};
+    /// in round 1 A sends almost all its gas to itself in a deferred transfer (u₁ = 2^64 − 1), and in
+    /// round 2 it uses 1000 of it. jam-lean's G(A) is the natural 2^64 + 999; the Rust wraps it to 999
+    /// (`gg as u64`). The block-import theorems exclude this case with the hypothesis `AccStatsGasFit`
+    /// (every G(s) < 2^64, the paper's own ℕ_G type, eq. 12.28). The decided reading for A78 saturates
+    /// G at 2^64 − 1; this test changes when that lands.
+    #[test]
+    fn stats_gas_wraps_above_u64_known_divergence_a78() {
+        use jam_work::DeferredTransfer;
+        let t: [DeferredTransfer; 0] = [];
+        let u = [(1u32, u64::MAX), (1, 1000)];
+        let s = acc_stats(&[], &t, &u);
+        let jam_lean_g: u128 = u64::MAX as u128 + 1000;
+        assert_eq!(jam_lean_g, (1u128 << 64) + 999);
+        assert_eq!(s[0].1.gas, 999);
+        assert_ne!(s[0].1.gas as u128, jam_lean_g);
     }
 }

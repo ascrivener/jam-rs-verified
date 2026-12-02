@@ -331,7 +331,7 @@ fn sdigest(s: u32, g: u64, i: u64, x: u64, z: u64, e: u64) -> jam_codec::WorkDig
     d
 }
 
-fn acc(s: u32, n: u32, t: u32, g: u64) -> AccStat {
+fn acc(s: u32, n: u32, t: u64, g: u64) -> AccStat {
     AccStat { service: s, count: n, transfers: t, gas: g }
 }
 
@@ -433,7 +433,7 @@ fn service_matches_reference() {
             .collect();
         let pre: Vec<Preimage> =
             (0..next() % 4).map(|_| Preimage { requester: (next() % 5) as u32, blob: vec![0; (next() % 5) as usize] }).collect();
-        let ac: Vec<AccStat> = (0..next() % 3).map(|_| acc((next() % 5) as u32, next() as u32, next() as u32, next())).collect();
+        let ac: Vec<AccStat> = (0..next() % 3).map(|_| acc((next() % 5) as u32, next() as u32, next(), next())).collect();
         check_service(&inc, &pre, &ac);
     }
 }

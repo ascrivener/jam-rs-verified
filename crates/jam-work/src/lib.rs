@@ -237,7 +237,7 @@ pub struct AccStat {
     /// $N$, the number of work digests accumulated.
     pub count: u32,
     /// $T$, the number of deferred transfers received.
-    pub transfers: u32,
+    pub transfers: u64,
     /// $G$, the gas used.
     pub gas: u64,
 }

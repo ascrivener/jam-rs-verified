@@ -92,7 +92,7 @@ inductive AccumulateInput where
 structure AccStat where
   service : Std.U32
   count : Std.U32
-  transfers : Std.U32
+  transfers : Std.U64
   gas : Std.U64
 
 end jam_work

@@ -69,7 +69,7 @@ structure accumulation.AccState where
     Visibility: public -/
 structure accumulation.AccStat where
   digests : Std.U32
-  transfers : Std.U32
+  transfers : Std.U64
   gas : Std.U64
 
 /-- [jam_accumulate::accumulation::AccResult]
