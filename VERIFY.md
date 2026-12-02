@@ -64,8 +64,9 @@ how the source reads:
   ```
 
   `import.import_block` is the Aeneas translation of the Rust function (`crates/jam-block/src/import.rs`).
-  The `⦃ p => … ⦄` form is a total-correctness statement in Aeneas's monad: the function returns
-  (no panic, no divergence), and the value it returns satisfies the predicate.
+  The `⦃ p => … ⦄` form (Lean prints it as `Aeneas.Std.WP.spec (import_block …) fun p => …`) is a
+  total-correctness statement in Aeneas's monad: the function returns (no panic, no divergence),
+  and the value it returns satisfies the predicate.
 - **Its axioms** (`#print axioms`), checked as well as printed: only the three standard ones.
 - **Where the right-hand side comes from.** `Verify.lean` fails unless `JAM.importBlockWith`,
   `JAM.cryptoFor` and `JAM.ringDomainOf` are defined in jam-lean's modules (`JAM.*`), not in this
