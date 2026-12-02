@@ -2,11 +2,11 @@
 
 **Status: draft.** Adam posts it himself. It comes from the pre-announcement audit
 (`docs/audits/2026-12-01-pre-announcement.md`, proposed paragraph), updated for the README fixes that
-followed it. Before posting, fill in the commit and recheck that CI's axiom check passed on it.
+followed it. The commit (`a640338`) and the CI run are filled in; main's CI, including the axiom check, passed on it (2026-12-02).
 
 ---
 
-jam-rs-verified (https://github.com/ascrivener/jam-rs-verified, commit `<fill in>`; the proofs were audited at `a30593b`) is a Rust implementation of
+jam-rs-verified (https://github.com/ascrivener/jam-rs-verified, commit `a640338`; the proofs were audited at `a30593b`) is a Rust implementation of
 JAM block import with a machine-checked Lean 4 proof that its `import_block` function computes exactly
 what jam-lean, a Lean model of Gray Paper v0.8.1 (commit `8a129dc`), computes with `importBlockWith`.
 The proof is about the Rust as translated to Lean by Charon and Aeneas. The cryptography is not
@@ -29,7 +29,7 @@ compiled Rust reproduces all 1000 blocks of the v0.8.1 trace vectors. A variant 
 proved ARM64 recompiler; it also trusts an ARM64 model (our fork of LNSym), the CPU's conformance to it, and a contract for the small
 unverified runtime that maps and calls the generated code and the OS calls it makes (README, "The recompiler adds to the trusted base").
 The theorem is `Refines.JamBlock.Wrapper.import_block_spec_interp` (`lean/Refines/JamBlock/Wrapper.lean`); its hypotheses are listed in
-the README under "Preconditions to discharge" (jam-block rows); CI, including the axiom check, is green at that commit: <link to the run>.
+the README under "Preconditions to discharge" (jam-block rows); CI, including the axiom check, is green at that commit: https://github.com/ascrivener/jam-rs-verified/actions/runs/46774790388.
 To rebuild and check: `cd lean && lake build && lake env lean AxiomCheck.lean`.
 
 ---
@@ -54,4 +54,4 @@ To rebuild and check: `cd lean && lake build && lake env lean AxiomCheck.lean`.
   fold (`JAM.importChainWith`) are jam-lean's definitions; the statements use no spec-side definition of
   this repository's. The pinned jam-lean's `Params.fuzz` has jam-fuzzing PR 225's gas values.
 - **Testing, not proof.** The 1000-block trace run replays the v0.8.1 traces pinned at `af66762`; CI runs it on every
-  push once #222 merges (README).
+  push and pull request (job "v0.8.1 traces through import_block", since #226).
