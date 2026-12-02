@@ -9,7 +9,7 @@ namespace DiffTest.JamPvmGas
 open DiffTest DiffTest.JamPvm
 
 /-- The case tags this module checks. -/
-def tags : List String := ["cost_row", "instr_cost", "block_cost", "charge_gas"]
+def tags : List String := ["cost_row", "instr_cost", "block_cost", "charge_gas", "charge_gas_cached"]
 
 /-- A cost-table cell as `pvm_gas.rs` renders it. -/
 def cell : jam_pvm.gas.CostExpr → String
@@ -59,6 +59,19 @@ def runCase (ws : List String) : Option Bool :=
       | .Oog => "oog"
       | _ => "other"
     pure (s!"{sts},{g2.val},{if ch2 then 1 else 0}" == out)
+  | ["charge_gas_cached", c, k, i, g, ch, pre, out] => do
+    let jt ← pvmSliceOf ([] : List U32)
+    let prog : jam_pvm.program.Program := ⟨← codeOf c, ← maskOf k, jt⟩
+    let gv : U64 := ⟨BitVec.ofNat _ (← g.toNat?)⟩
+    let cache ← vecOfList pre (fun x => do pure (⟨BitVec.ofNat 64 (← x.toNat?)⟩ : U64))
+    let ((st, g2, ch2), post) ←
+      okVal (jam_pvm.gas_charge.charge_gas_cached prog cache (← usize i) gv (ch == "1"))
+    let sts := match st with
+      | .Cont => "cont"
+      | .Oog => "oog"
+      | _ => "other"
+    let posts := if post.val.isEmpty then "-" else ",".intercalate (post.val.map (fun x => toString x.val))
+    pure (s!"{sts},{g2.val},{if ch2 then 1 else 0};{posts}" == out)
   | _ => none
 
 end DiffTest.JamPvmGas

@@ -311,7 +311,7 @@ theorem step_spec (prog : program.Program) (i : Usize) (gas : U64) (charged : Bo
         (memoryOf mem)).regs ∧
       memoryOf r.2.2 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
         (memoryOf mem)).mem ⦄ := by
-  unfold exec.step
+  unfold exec.step exec.step_charged
   rw [Spec.Pvm.step_eq]
   step with charge_gas_spec as ⟨g, g1, ch, hg, hg1, hch⟩
   generalize hG : (programOf prog).chargeGas i.val (UInt64.ofNat gas.val) charged = G at hg hg1 hch ⊢
@@ -347,6 +347,38 @@ theorem step_spec (prog : program.Program) (i : Usize) (gas : U64) (charged : Bo
     exact ⟨hinv, hg, rfl, hg1, by rw [hch, hg], rfl, rfl⟩
 
 /-! ## $\Psi$ -/
+
+/-- $\Psi_1$ through the cache of block costs: under `CacheOK`, `step_cached` gives `step`'s result
+    (so `step_spec`'s post-condition) and a cache that still agrees with `block_cost`. -/
+theorem step_cached_spec (prog : program.Program) (c : alloc.vec.Vec U64) (i : Usize) (gas : U64)
+    (charged : Bool) (regs : Std.Array U64 13#usize) (mem : memory.Memory) (hcache : CacheOK prog c)
+    (hc : prog.code.length + 25 ≤ Usize.max) (hi : i.val + 25 ≤ Usize.max)
+    (hlen : 256 * (prog.code.length + 2) ≤ Usize.max) (h64 : 2 ^ 32 < Usize.max)
+    (hinv : MemInv mem) :
+    exec.step_cached prog c i gas charged regs mem ⦃ r =>
+      CacheOK prog r.1.2 ∧
+      MemInv r.2.2 ∧
+      statusOf r.1.1.1 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).status ∧
+      r.1.1.2.1.val = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).pc ∧
+      r.1.1.2.2.1.val = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).gas.toNat ∧
+      r.1.1.2.2.2 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).charged ∧
+      regsOf r.2.1 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).regs ∧
+      memoryOf r.2.2 = ((programOf prog).step i.val (UInt64.ofNat gas.val) charged (regsOf regs)
+        (memoryOf mem)).mem ⦄ := by
+  obtain ⟨c', hc', heq⟩ := charge_gas_cached_eq prog c i gas charged hcache hc hlen
+  have hstep : exec.step_cached prog c i gas charged regs mem =
+      (do let (p, regs1, mem1) ← exec.step prog i gas charged regs mem; ok ((p, c'), regs1, mem1)) := by
+    simp only [exec.step_cached, exec.step, heq, Std.bind_assoc, Std.bind_ok]
+    rfl
+  rw [hstep]
+  refine WP.spec_bind (step_spec prog i gas charged regs mem hc hi hlen h64 hinv) ?_
+  rintro ⟨p, regs1, mem1⟩ h
+  exact (WP.spec_ok _).mpr ⟨hc', h⟩
 
 theorem ofNat_val_toNat (g : U64) (x : UInt64) (h : g.val = x.toNat) : UInt64.ofNat g.val = x := by
   rw [h]; simp
@@ -433,6 +465,111 @@ decreasing_by
   simp only at hpc hch
   rw [hpc, ← e2, hch]
   exact Spec.Pvm.step_measure_lt (hP := hd) (hs := hcont)
+
+/-- The cached run loop: as `run_loop_spec`, from any cache that agrees with `block_cost`
+    (`CacheOK`); the final cache still agrees with it. -/
+theorem run_cached_loop_spec (prog : program.Program) (p : ByteArray) (hparse : PVM.Blob.parse? p = some (programOf prog))
+    (hvb : (programOf prog).vBlob = true) (h64 : 2 ^ 32 < Usize.max)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory) (hinv : MemInv mem)
+    (c : alloc.vec.Vec U64) (hcache : CacheOK prog c)
+    (i : Usize) (gas : U64) (ch : Bool) :
+    exec.run_cached_loop prog.code prog.mask prog.jump_table regs mem c i gas ch ⦃ r =>
+      CacheOK prog r.2.2.2.2.1 ∧ MemInv r.2.2.2.2.2.2 ∧
+      statusOf r.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).status ∧
+      r.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).pc ∧
+      r.2.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).gas.toNat ∧
+      r.2.2.2.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).charged ∧
+      regsOf r.2.2.2.2.2.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).regs ∧
+      memoryOf r.2.2.2.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).mem ⦄ := by
+  unfold exec.run_cached_loop
+  rw [Spec.Pvm.psi_eq, Spec.Pvm.deblob_eq, hparse]
+  simp only [hvb, Bool.true_and]
+  have hp : ({ code := prog.code, mask := prog.mask, jump_table := prog.jump_table } :
+      program.Program) = prog := rfl
+  rw [hp]
+  step with Refines.JamPvmBlob.v_inst_spec (programOf prog) prog.code prog.mask rfl rfl i as ⟨b, hb⟩
+  rw [← hb]
+  split
+  · rename_i hb1
+    have hd : PVM.deblob p i.val = some (programOf prog) := by
+      rw [Spec.Pvm.deblob_eq, hparse]; simp [hvb, ← hb, hb1]
+    obtain ⟨hc, hlen, hi⟩ := psi_bounds prog hd (by simp) h64
+    have hil : i.val < prog.code.length := by
+      have := Spec.Pvm.deblob_lt _ hd; simpa using this
+    step with step_cached_spec prog c i gas ch regs mem hcache hc (hi i hil) hlen h64 hinv as
+      ⟨r, regs1, mem1, hc1, hinv1, hs, hpc, hg, hch, hregs, hmem⟩
+    obtain ⟨⟨s3, pc, g, ch'⟩, c1⟩ := r
+    simp only at hs hpc hg hch
+    have e2 : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).gas =
+        UInt64.ofNat g.val := (ofNat_val_toNat g _ hg).symm
+    cases s3
+    case Cont =>
+      have hcont : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+          (memoryOf mem)).status = .cont := by rw [← hs]; rfl
+      show WP.spec (exec.run_cached_loop prog.code prog.mask prog.jump_table regs1 mem1 c1 pc g ch') _
+      simp only [hcont]
+      rw [← hpc, e2, ← hch, ← hregs, ← hmem]
+      exact run_cached_loop_spec prog p hparse hvb h64 regs1 mem1 hinv1 c1 hc1 pc g ch'
+    case Halt =>
+      have h' : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+          (memoryOf mem)).status = .halt := by rw [← hs]; rfl
+      show WP.spec (ok (exec.Status.Halt, 0#usize, g, false, c1, regs1, mem1)) _
+      simp only [h', WP.spec_ok]
+      refine ⟨hc1, hinv1, ?_, ?_, ?_, ?_, hregs, hmem⟩ <;> simp [statusOf, e2]
+    case Panic =>
+      have h' : ((programOf prog).step i.val (UInt64.ofNat gas.val) ch (regsOf regs)
+          (memoryOf mem)).status = .panic := by rw [← hs]; rfl
+      show WP.spec (ok (exec.Status.Panic, 0#usize, g, false, c1, regs1, mem1)) _
+      simp only [h', WP.spec_ok]
+      refine ⟨hc1, hinv1, ?_, ?_, ?_, ?_, hregs, hmem⟩ <;> simp [statusOf, e2]
+    all_goals
+      have hf := Spec.Pvm.step_exit_frame (programOf prog) i.val (regsOf regs) (memoryOf mem)
+        (UInt64.ofNat gas.val) ch (by rw [← hs]; simp [statusOf])
+    case Oog =>
+      show WP.spec (ok (exec.Status.Oog, i, g, ch', c1, regs1, mem1)) _
+      rw [← hs]
+      simp only [statusOf, WP.spec_ok]
+      exact ⟨hc1, hinv1, by simp, by simp, by rw [e2]; simp, hch, by rw [hregs, hf.1], by rw [hmem, hf.2]⟩
+    case Fault a =>
+      show WP.spec (ok (exec.Status.Fault a, i, g, ch', c1, regs1, mem1)) _
+      rw [← hs]
+      simp only [statusOf, WP.spec_ok]
+      exact ⟨hc1, hinv1, by simp, by simp, by rw [e2]; simp, hch, by rw [hregs, hf.1], by rw [hmem, hf.2]⟩
+    case Host a =>
+      show WP.spec (ok (exec.Status.Host a, i, g, ch', c1, regs1, mem1)) _
+      rw [← hs]
+      simp only [statusOf, WP.spec_ok]
+      exact ⟨hc1, hinv1, by simp, by simp, by rw [e2]; simp, hch, by rw [hregs, hf.1], by rw [hmem, hf.2]⟩
+  · rename_i hb1
+    simp only [Bool.not_eq_true] at hb1
+    simp only [hb1, Bool.false_eq_true, ite_false, WP.spec_ok]
+    refine ⟨hcache, hinv, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [statusOf]
+termination_by PVM.runMeasure p i.val (UInt64.ofNat gas.val) ch
+decreasing_by
+  simp only at hpc hch
+  rw [hpc, ← e2, hch]
+  exact Spec.Pvm.step_measure_lt (hP := hd) (hs := hcont)
+
+
+/-- $\Psi$ through the cache of block costs: as `run_spec`, from any cache that agrees with
+    `block_cost`; the final cache still agrees with it. -/
+theorem run_cached_spec (prog : program.Program) (p : ByteArray) (hparse : PVM.Blob.parse? p = some (programOf prog))
+    (hvb : (programOf prog).vBlob = true) (h64 : 2 ^ 32 < Usize.max)
+    (regs : Std.Array U64 13#usize) (mem : memory.Memory) (hinv : MemInv mem)
+    (c : alloc.vec.Vec U64) (hcache : CacheOK prog c) (i : Usize) (gas : U64) (ch : Bool) :
+    exec.run_cached prog c i gas ch regs mem ⦃ r =>
+      MemInv r.2.2 ∧
+      statusOf r.1.1.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).status ∧
+      r.1.1.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).pc ∧
+      r.1.1.2.2.1.val = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).gas.toNat ∧
+      r.1.1.2.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).charged ∧
+      regsOf r.2.1 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).regs ∧
+      memoryOf r.2.2 = (PVM.psi p i.val (UInt64.ofNat gas.val) ch (regsOf regs) (memoryOf mem)).mem ∧
+      CacheOK prog r.1.2 ⦄ := by
+  unfold exec.run_cached
+  step with run_cached_loop_spec prog p hparse hvb h64 regs mem hinv c hcache i gas ch
+  exact ⟨by assumption, by assumption, by assumption, by assumption, by assumption, by assumption,
+    by assumption, by assumption⟩
 
 theorem programOf_as_program (prog : program.Program) (b : program.ProgramBuf)
     (h1 : prog.code.val = b.code.val) (h2 : prog.mask.val = b.mask.val)

@@ -9,7 +9,7 @@ use crate::blob::{parse, v_blob, v_inst};
 use crate::control::{branch, djump, next, sjump};
 use crate::decode::decode;
 use crate::exec_mem::{exec_mem, is_mem_instr};
-use crate::gas_charge::charge_gas;
+use crate::gas_charge::{charge_gas, charge_gas_cached};
 use crate::instr::*;
 use crate::memory::Memory;
 use crate::operands::zeta;
@@ -181,7 +181,20 @@ pub fn step(
     regs: &mut Regs,
     mem: &mut Memory,
 ) -> (Status, usize, u64, bool) {
-    let (eg, gas1, ch1) = charge_gas(prog, i, gas, charged);
+    let g = charge_gas(prog, i, gas, charged);
+    step_charged(prog, i, g, regs, mem)
+}
+
+/// The rest of $\Psi_1$ after the gas stage `g` = $(\varepsilon^\varrho, \varrho^{\ast}, \tilde\varrho')$ (from
+/// [`charge_gas`] or [`charge_gas_cached`]): shared by [`step`] and [`step_cached`].
+pub fn step_charged(
+    prog: Program,
+    i: usize,
+    g: (Status, u64, bool),
+    regs: &mut Regs,
+    mem: &mut Memory,
+) -> (Status, usize, u64, bool) {
+    let (eg, gas1, ch1) = g;
     let (s, pc) = match eg {
         Status::Cont => {
             let ins = match decode(prog.code, prog.mask, i) {
@@ -200,6 +213,21 @@ pub fn step(
     };
     let ch = ch1 && !(is_terminator(zeta(prog.code, i, 0)) && continues_or_host(s));
     (s, pc, gas1, ch)
+}
+
+/// [`step`] with the block cost taken through the cache (`charge_gas_cached`): the same result, and
+/// the updated cache.
+pub fn step_cached(
+    prog: Program,
+    cache: Vec<u64>,
+    i: usize,
+    gas: u64,
+    charged: bool,
+    regs: &mut Regs,
+    mem: &mut Memory,
+) -> ((Status, usize, u64, bool), Vec<u64>) {
+    let (g, cache1) = charge_gas_cached(prog, cache, i, gas, charged);
+    (step_charged(prog, i, g, regs, mem), cache1)
 }
 
 /// The run loop of $\Psi$ from $\imath$ over a parsed program with $\mathfrak{v}_{\text{blob}}$: at each index, ☇ (with
@@ -232,6 +260,41 @@ pub fn run(
             Status::Halt => return (Status::Halt, 0, g, false),
             Status::Panic => return (Status::Panic, 0, g, false),
             _ => return (s, i, g, ch),
+        }
+    }
+}
+
+/// [`run`] with a cache of block costs threaded through its steps (`step_cached`): the same result,
+/// and the updated cache. Each basic block's cost is then simulated once per cache rather than
+/// at every entry to the block. [`crate::psi_h::psi_h_star`] runs on this.
+pub fn run_cached(
+    prog: Program,
+    cache: Vec<u64>,
+    i: usize,
+    gas: u64,
+    charged: bool,
+    regs: &mut Regs,
+    mem: &mut Memory,
+) -> ((Status, usize, u64, bool), Vec<u64>) {
+    let mut cache = cache;
+    let mut i = i;
+    let mut gas = gas;
+    let mut charged = charged;
+    loop {
+        if !v_inst(prog.code, prog.mask, i) {
+            return ((Status::Panic, 0, gas, false), cache);
+        }
+        let ((s, pc, g, ch), cache1) = step_cached(prog, cache, i, gas, charged, regs, mem);
+        match s {
+            Status::Cont => {
+                cache = cache1;
+                i = pc;
+                gas = g;
+                charged = ch;
+            }
+            Status::Halt => return ((Status::Halt, 0, g, false), cache1),
+            Status::Panic => return ((Status::Panic, 0, g, false), cache1),
+            _ => return ((s, i, g, ch), cache1),
         }
     }
 }

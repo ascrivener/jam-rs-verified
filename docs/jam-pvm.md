@@ -66,6 +66,7 @@ the block cost that $\Psi_1$'s gas stage charges.
 | `jam_pvm::exec::psi` | `PVM.psi` (Ψ, GP §A.1): status, index, gas, flag, registers, memory | `Refines.JamPvm.psi_spec` |
 | `jam_pvm::exec::run` | `PVM.psi` over a parsed program with 𝔳_blob | `Refines.JamPvm.run_spec` |
 | `jam_pvm::exec::step` | `PVM.Program.step` (Ψ₁, GP eqs. (A.7)–(A.10)) | `Refines.JamPvm.step_spec` |
+| `jam_pvm::exec::step_cached`, `run_cached` | `PVM.Program.step`, `PVM.psi`, through the cache of block costs | `Refines.JamPvm.step_cached_spec`, `run_cached_spec` (each also keeps `CacheOK`) |
 | (jam-lean only) | a Ψ₁ step ending in neither ▸, ∎ nor ☇ keeps φ, μ | `Spec.Pvm.step_exit_frame` |
 | `jam_pvm::exec::psi` from `Memory::empty()` | `PVM.psi … PVM.Memory.empty` (non-vacuity of `psi_spec`: only `h64` remains) | `Refines.JamPvm.psi_empty` |
 | `jam_pvm::exec::psi` from `standard_init`'s output | `PVM.standardInit` returns the bridged state, and `PVM.psi` from it (`psi_spec` with `MemInv` supplied by `standard_init_spec`: only `h64` remains) | `Refines.JamPvm.psi_standard_init` |
@@ -119,6 +120,7 @@ offsets equal as integers.
 | `block_cost_opt` ($\varrho^\Delta$, GP eq. (A.54)) | `Program.blockCost?` | `block_cost_opt_spec` |
 | `block_cost` | `Program.blockCost` | `block_cost_spec` |
 | `gas_charge::charge_gas` (the gas stage of $\Psi_1$, eq. (A.8)) | `Program.chargeGas` | `Refines.JamPvm.charge_gas_spec` |
+| `gas_charge::cached_block_cost`, `charge_gas_cached` (the gas stage through a cache of $\varrho^\Delta$ per block start) | `Program.blockCost`, `Program.chargeGas` (via the Rust `block_cost`, `charge_gas`) | `Refines.JamPvm.cached_block_cost_spec`, `charge_gas_cached_eq` (invariant `CacheOK`) |
 | bridges | lossless | `costExpr_injective`, `costRow_injective`, `regSet_injective`, `units_injective`, `robState_injective`, `robEntry_injective`, `simState_injective`, `instrCost_injective`, `step_injective` (`Bridge.Pvm.Gas.*`) |
 
 `cost_row_spec` and `instr_cost_spec` have no hypotheses: for every opcode, and every program and
@@ -196,10 +198,11 @@ unreachable and covered only by the proofs:
 
 **Host calls $\Psi_H$** (`psi_h.rs`; GP v0.8.1 §A.6, jam-lean's `PVM.psiHStar`, `PVM.psiH`).
 
-- **What it proves.** `Refines.JamPvm.psi_h_star_spec` and `psi_h_spec` concern `psi_h_star` and `psi_h`. They parse the blob once and loop over the lead's `exec::run` on the parsed program (falling back to `exec::psi` when the blob does not parse or fails $\mathfrak{v}_{\text{blob}}$), call the handler on $\hbar \times h$, and re-enter at $\imath' + 1 + \text{skip}(\imath')$ on $\blacktriangleright$. They return without panicking, and their exit reason, index, gas, charged flag, registers, memory and handler state are jam-lean's.
+- **What it proves.** `Refines.JamPvm.psi_h_star_spec` and `psi_h_spec` concern `psi_h_star` and `psi_h`. They parse the blob once and loop over `exec::run_cached` (the lead's `exec::run` with a cache of block costs) on the parsed program (falling back to `exec::psi` when the blob does not parse or fails $\mathfrak{v}_{\text{blob}}$), call the handler on $\hbar \times h$, and re-enter at $\imath' + 1 + \text{skip}(\imath')$ on $\blacktriangleright$. They return without panicking, and their exit reason, index, gas, charged flag, registers, memory and handler state are jam-lean's.
 - **For which handlers.** Every Rust handler (`psi_h::Host`, its state being jam-lean's context $X$) that refines a jam-lean handler `f`, stated as `Bridge.Pvm.HostRefines`, where `f` never adds gas (`f.GasNonIncreasing`).
 - **What it does not prove.** It proves nothing about real host calls: the handler is a parameter, and the host functions $\Omega_\ast$ of refine and accumulate are not modelled here.
 - **No fuel.** The Rust loop has no fuel. It terminates because `f` never adds gas: jam-lean's `psi_host_measure` and `runMeasure_mono_gas` give a measure that decreases at each continuing host call. A handler implementation that increased gas could loop forever. The handlers this project will use are themselves to be proved.
+- **Block costs cached** (2026-12, `docs/profiling-2026-12.md`). `psi_h_run` creates one all-zero cache of $\varrho^\Delta$ per block start (`vec![0u64; |c|]`) and the loop runs `exec::run_cached`, which charges through `charge_gas_cached`: a block's pipeline simulation runs once per invocation instead of at every entry to the block. The theorems are unchanged: `CacheOK` (every non-zero entry is `block_cost`) holds of the all-zero cache and is kept by every step (`charge_gas_cached_eq`, `step_cached_spec`, `run_cached_spec`), so each step's result is `step`'s.
 - **Parse once.** The blob is parsed and $\mathfrak{v}_{\text{blob}}$ checked once, up front. The loop then runs the parsed program with the lead's `exec::run` (`run_spec`), so a host call costs no re-parse. A blob that fails either check makes $\Psi$ panic with no host call (`Spec.Pvm.PsiH.psi_host_parse`), and `psi_h_star` returns `exec::psi`'s result.
 - **Re-entry.** Re-entering uses `control::next` on the parsed program. It equals jam-lean's `blobNext` because the blob is constant (`blobNext_of_parse`). The index bound comes from `Spec.Pvm.PsiH.psi_host_pc_lt`: a host call exits at an index inside $\mathbf{c}$, since the `ecalli` decoded there. The bound $|\mathbf{c}| \le 2^{25}$ comes from deblob (`parse_code_le`), and `h64` supplies the rest.
 - **Bridge.** `Bridge.Pvm.hostStatusOf` maps each constructor to jam-lean's, with `hostStatusOf_injective`.
