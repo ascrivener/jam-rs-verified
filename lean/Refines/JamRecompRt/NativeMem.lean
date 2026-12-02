@@ -79,8 +79,75 @@ theorem u8_eq_two_iff (x : U8) : x = 2#u8 ↔ x.bv = 2 := by
   · rintro rfl; rfl
   · intro h; cases x; simp_all; rfl
 
+/-- The native memory's page count: `c` plus the W pages among $p, \dots, b - 1$, read from its
+    page table (byte 2 is W, `permByte`). -/
+theorem native_count_loop_spec (m : native_mem.NativeMem) (μ : PVM.Memory) (hR : nativeRel m μ)
+    (b c p : U64) (hb : b.val ≤ 2 ^ 20) (hc : c.val + (b.val - p.val) < 2 ^ 64) :
+    native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages_loop m b c p ⦃ r =>
+      r.val = c.val + (List.range (b.val - p.val)).countP fun k => μ.pages.get? (p.val + k) == some .write ⦄ := by
+  obtain ⟨hl, hp, hreg, hr⟩ := hR
+  unfold native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages_loop
+  split
+  · rename_i hpb
+    have hpb' : p.val < b.val := hpb
+    step as ⟨i, hi⟩
+    have hi' : i.val = 2 ^ 20 := by rw [hi]; simp [U64.size, U64.numBits, Nat.shiftLeft_eq]
+    split
+    · rename_i hp20
+      step as ⟨i1, hi1⟩
+      have hi1v : i1.val = p.val := by rw [hi1]; exact Refines.JamPvm.cast_usize_small p (by omega)
+      have hk : p.val < m.perms.val.length := by
+        have : m.perms.val.length = 2 ^ 20 := hp
+        omega
+      try simp only [alloc.vec.Vec.index_slice_index]
+      step with alloc.vec.Vec.index_usize_spec as ⟨q, hq⟩
+      have hqb : q.bv = permByte μ.pages[p.val]? := by
+        rw [hq]; simp only [hi1v]; exact perm_of_rel hk (hr _ (by omega))
+      have hw : (q = 2#u8) = (μ.pages.get? p.val == some .write) := by
+        rw [Std.ExtTreeMap.get?_eq_getElem?]
+        revert hqb; cases μ.pages[p.val]? with
+        | none => intro h; simp [permByte] at h; simp [u8_eq_two_iff, h]
+        | some x => cases x <;> (intro h; simp [permByte] at h; simp [u8_eq_two_iff, h])
+      have hsplit : b.val - p.val = (b.val - (p.val + 1)) + 1 := by omega
+      rw [hsplit, Refines.JamPvm.countP_range_succ]
+      simp only [Nat.add_zero]
+      split
+      · rename_i hq2
+        have hwt : (μ.pages.get? p.val == some .write) = true := by rw [← hw]; simpa using hq2
+        step as ⟨c1, hc1⟩
+        step as ⟨p1, hp1⟩
+        have hp1' : p1.val = p.val + 1 := by rw [hp1]; try simp
+        step with native_count_loop_spec m μ ⟨hl, hp, hreg, hr⟩ b c1 p1 hb (by omega)
+          as ⟨r, hr'⟩
+        rw [hr', hc1, hp1']
+        simp only [hwt, ↓reduceIte]
+        simp only [Nat.add_assoc, Nat.add_comm 1]
+      · rename_i hq2
+        have hwf : (μ.pages.get? p.val == some .write) = false := by
+          rw [hw] at hq2; simpa using hq2
+        step as ⟨p1, hp1⟩
+        have hp1' : p1.val = p.val + 1 := by rw [hp1]; try simp
+        step with native_count_loop_spec m μ ⟨hl, hp, hreg, hr⟩ b c p1 hb (by omega)
+          as ⟨r, hr'⟩
+        rw [hr', hp1']
+        simp only [hwf, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
+        simp only [Nat.add_assoc, Nat.add_comm 1]
+    · rename_i hp20
+      exfalso; have : ¬ p.val < 2 ^ 20 := by rw [← hi']; exact hp20
+      omega
+  · rename_i hpb
+    have : b.val - p.val = 0 := by scalar_tac
+    simp [this]
+termination_by b.val - p.val
+decreasing_by all_goals (simp_wf; omega)
+
 theorem native_memOK : MemOK native_mem.NativeMem.Insts.Jam_pvmMemMem nativeRel := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  rotate_right
+  · rintro m μ a b hR hb
+    simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages]
+    step with native_count_loop_spec m μ hR b 0#u64 a hb (by simp; omega) as ⟨r, hr⟩
+    simpa using hr
   · rintro m μ a ⟨hl, -, hr, -⟩
     simp only [native_mem.NativeMem.Insts.Jam_pvmMemMem.read]
     step*

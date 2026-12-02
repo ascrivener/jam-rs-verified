@@ -57,4 +57,15 @@ impl Mem for NativeMem {
     fn set_page(&mut self, a: u32, perm: Perm) {
         self.perms[(a / 4096) as usize] = perm_byte(perm);
     }
+    fn count_writable_pages(&self, a: u64, b: u64) -> u64 {
+        let mut c: u64 = 0;
+        let mut p = a;
+        while p < b && p < (1u64 << 20) {
+            if self.perms[p as usize] == 2 {
+                c += 1;
+            }
+            p += 1;
+        }
+        c
+    }
 }

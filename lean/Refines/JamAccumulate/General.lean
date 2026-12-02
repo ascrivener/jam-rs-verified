@@ -850,47 +850,6 @@ theorem page_addr (p : U64) (hp : p.val < 2 ^ 20) (i : U64) (hi : i.val = p.val 
     (UScalar.cast UScalarTy.U32 i).val = p.val * 4096 := by
   rw [UScalar.cast_val_eq, hi]; exact Nat.mod_eq_of_lt (by simp [UScalarTy.numBits]; omega)
 
-/-- `count_writable`'s loop: `c` plus the writable pages among $p, \dots, b - 1$. -/
-@[step] theorem count_writable_loop_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
-    (hok : MemOK inst R) (m : M) (μ : PVM.Memory) (hR : R m μ) (b c p : U64)
-    (hb : b.val ≤ 2 ^ 20) (hc : c.val + (b.val - p.val) < 2 ^ 64) :
-    host.general.count_writable_loop inst m b c p ⦃ r =>
-      r.val = c.val + (List.range (b.val - p.val)).countP fun k => μ.pages.get? (p.val + k) == some .write ⦄ := by
-  unfold host.general.count_writable_loop
-  have hP : host.general.PAGE.val = 4096 := by simp [host.general.PAGE]
-  split
-  · rename_i hpb
-    have hpb' : p.val < b.val := hpb
-    step as ⟨i, hi⟩
-    rw [hP] at hi
-    step as ⟨i1, hi1⟩
-    have hi1v : i1.val = p.val * 4096 := by rw [hi1]; exact page_addr p (by omega) i hi
-    step with hok.2.2.1 m μ i1 hR as ⟨w, hw⟩
-    have e : (4096 : Nat) = PVM.pageSize := by rw [Spec.Pvm.pageSize_eq]; rfl
-    rw [hi1v, e, Spec.Acc.writable_page] at hw
-    have hsplit : b.val - p.val = (b.val - (p.val + 1)) + 1 := by omega
-    rw [hsplit, Spec.Acc.countP_range_cons]
-    simp only [Nat.add_zero]
-    split
-    · rename_i hwt
-      step as ⟨c1, hc1⟩
-      step as ⟨p1, hp1⟩
-      step with count_writable_loop_spec inst R hok m μ hR b c1 p1 hb (by omega) as ⟨r, hr⟩
-      rw [hr, hc1, hp1]
-      simp only [← hw, hwt, ↓reduceIte]
-      simp only [Nat.add_assoc, Nat.add_comm 1]
-    · rename_i hwf
-      step as ⟨p1, hp1⟩
-      step with count_writable_loop_spec inst R hok m μ hR b c p1 hb (by omega) as ⟨r, hr⟩
-      rw [hr, hp1]
-      simp only [← hw, hwf, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
-      simp only [Nat.add_assoc, Nat.add_comm 1]
-  · rename_i hpb
-    have : b.val - p.val = 0 := by scalar_tac
-    simp [this]
-termination_by b.val - p.val
-decreasing_by all_goals scalar_tac
-
 /-- `grow_heap`'s loop: pages $p, \dots, r_7 - 1$ become writable. -/
 @[step] theorem host_grow_heap_loop_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM.Memory → Prop)
     (hok : MemOK inst R) (m : M) (μ : PVM.Memory) (hR : R m μ) (r7 p : U64) (hr7 : r7.val ≤ 2 ^ 20) :
@@ -905,7 +864,7 @@ decreasing_by all_goals scalar_tac
     rw [hP] at hi
     step as ⟨i1, hi1⟩
     have hi1v : i1.val = p.val * 4096 := by rw [hi1]; exact page_addr p (by omega) i hi
-    step with hok.2.2.2.2 m μ i1 _ hR as ⟨m1, hm1⟩
+    step with hok.2.2.2.2.1 m μ i1 _ hR as ⟨m1, hm1⟩
     rw [hi1v, Nat.mul_div_cancel _ (by omega)] at hm1
     step as ⟨p1, hp1⟩
     step with host_grow_heap_loop_spec inst R hok m1 _ hm1 r7 p1 hr7 as ⟨m2, hm2⟩
@@ -935,8 +894,7 @@ theorem host_grow_heap_spec {M : Type} (inst : jam_pvm.mem.Mem M) (R : M → PVM
         c.val ≤ b.val - a.val ⦄ from by
     split
     · unfold host.general.count_writable
-      step with count_writable_loop_spec inst R hok m μ hR b 0#u64 a hb20 (by simp; omega) as ⟨c, hc⟩
-      simp only [Nat.zero_add, show (0#u64).val = 0 from rfl] at hc
+      step with hok.2.2.2.2.2 m μ a b hR hb20 as ⟨c, hc⟩
       refine ⟨hc, ?_⟩
       rw [hc]; exact (List.countP_le_length).trans (by simp)
     · rename_i hab

@@ -17,7 +17,7 @@ host functions that $\Psi_A$ offers an accumulating service: `gas`, `fetch` (acc
 | `host_lookup` | `hostLookup` ($\Omega_L$) | `host_lookup_spec` |
 | `host_read` | `hostRead` ($\Omega_R$) | `host_read_spec` (witness `host_read_model`; with the proved Blake2b, `host_read_blake2b`) |
 | `info_value`, `host_info` | `infoValue`, `hostInfo` ($\Omega_I$) | `info_value_spec`, `host_info_spec` |
-| `heap_bounds`, `count_writable`, `host_grow_heap` | `heapBounds`, `hostGrowHeap` ($\Omega_{\text{♊}}$) | `heap_bounds_spec`, `count_writable_loop_spec`, `host_grow_heap_loop_spec`, `host_grow_heap_spec` |
+| `heap_bounds`, `count_writable`, `host_grow_heap` | `heapBounds`, `hostGrowHeap` ($\Omega_{\text{♊}}$) | `heap_bounds_spec`, the `Mem` contract's `count_writable_pages` clause (`Bridge.Pvm.MemOK`), `host_grow_heap_loop_spec`, `host_grow_heap_spec` |
 
 **The memory is a parameter.** Each host function is generic over `M: jam_pvm::mem::Mem`. Each
 theorem holds for **every** instance `inst` and representation relation `R` that meets the contract
@@ -55,13 +55,19 @@ $\varphi_9 \gtrsim 2^{63.2}$ the Rust overflowed (panic) where GP says out of ga
 `None` exactly when $\mathcal{G}(L, \ell) \ge 2^{64}$. It is proved for every $L < 2^{20}$, and the test
 `read_huge_key_length_is_out_of_gas` checks that path alone.
 
-**Known hot spot (parent decision).** `count_writable` makes one `Mem::writable` query per page of
-$[a, b)$, which is up to $2^{20}$ queries per `grow_heap` call, to compute jam-lean's
-$h = a + \lvert\{p \in [a, b) : \mu \text{ page } p = W\}\rvert$. It is to be replaced later by a
-proved `count_writable_pages` on the memory's own page map. The same loop makes the whole
-`host_grow_heap` too deep for the Lean interpreter's stack. So the difftest checks its parts
-(`acc_bounds` for `heap_bounds`, `acc_count` for `count_writable` on a window), while
-`host_grow_heap_spec` covers the whole call.
+**Page count (was a known hot spot; fixed 2026-12, `docs/profiling-2026-12.md`).** jam-lean's
+$h = a + \lvert\{p \in [a, b) : \mu \text{ page } p = W\}\rvert$ used to take one `Mem::writable`
+query per page of $[a, b)$, up to $2^{20}$ per `grow_heap` call (16 % of `import_block` on the v0.8.1
+traces). The count is now a `Mem` method, `count_writable_pages(a, b)`, and `count_writable` calls it:
+- the page memory walks its permission directories and skips each empty one (1024 pages at a time):
+  `Refines.JamPvm.count_writable_pages_loop_spec` (from `MemInv`, read through `permAt`);
+- the native memory loops over its page table: `Refines.JamRecompRt.native_count_loop_spec`.
+The `Mem` contract `Bridge.Pvm.MemOK` gained the matching clause (for `b ≤ 2^20`: the count is jam-lean's
+number of W pages), proved for every instance (`memory_memOK`, `native_memOK`, `ghostMem_ok`), and
+`host_grow_heap_spec` uses it instead of a loop proof. The `set_page` loop still makes the whole
+`host_grow_heap` too deep for the Lean interpreter's stack, so the difftest checks its parts:
+`acc_bounds` for `heap_bounds`, and `acc_count` for `count_writable` on a small window and on a wide
+one (up to all $2^{20}$ pages, crossing empty directories). `host_grow_heap_spec` covers the whole call.
 
 **Difftest** (`crates/jam-difftest/src/accumulate.rs`, `lean/DiffTest/JamAccumulate.lean`):
 - `acc_host` runs `gas`, `fetch`, `lookup`, `read` and `info` on a three-page memory. The cases:

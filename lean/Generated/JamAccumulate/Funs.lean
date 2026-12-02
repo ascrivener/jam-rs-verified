@@ -758,7 +758,7 @@ def psi_a.clone_params (p : jam_work.Params) : Result jam_work.Params := do
 def psi_a.MAX_SERVICE_CODE : Std.Usize := 4000000#usize
 
 /-- [jam_accumulate::host::general::fetch_value]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 282:0-303:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 274:0-295:1
     Visibility: public -/
 def host.general.fetch_value
   (params : jam_work.Params) (entropy : Slice Std.U8)
@@ -801,7 +801,7 @@ def host.general.fetch_value
         else ok none
 
 /-- [jam_accumulate::host::general::fetch_gas]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 255:0-275:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 247:0-267:1
     Visibility: public -/
 def host.general.fetch_gas (c : Std.U64) : Result (Std.U64 × Std.U64) := do
   match c with
@@ -990,7 +990,7 @@ def host.general.mem_gas
        ok (some i4)
 
 /-- [jam_accumulate::host::general::host_fetch]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 308:0-329:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 300:0-321:1
     Visibility: public -/
 def host.general.host_fetch
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
@@ -1019,38 +1019,15 @@ def host.general.host_fetch
       let s := alloc.vec.Vec.deref v1
       host.general.write_value jam_pvmmemMemInst left regs m (some s) o3 f0 i
 
-/-- [jam_accumulate::host::general::count_writable]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 218:4-223:5
-    Visibility: public -/
-@[rust_loop]
-def host.general.count_writable_loop
-  {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (b : Std.U64)
-  (c : Std.U64) (p : Std.U64) :
-  Result Std.U64
-  := do
-  if p < b
-  then
-    let i ← p * host.general.PAGE
-    let i1 ← lift (UScalar.cast .U32 i)
-    let b1 ← jam_pvmmemMemInst.writable m i1
-    let c1 ← if b1
-               then c + 1#u64
-               else ok c
-    let p1 ← p + 1#u64
-    host.general.count_writable_loop jam_pvmmemMemInst m b c1 p1
-  else ok c
-partial_fixpoint
-
 /-- [jam_accumulate::host::general::count_writable]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 215:0-225:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 215:0-217:1
     Visibility: public -/
-@[reducible]
 def host.general.count_writable
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (m : M) (a : Std.U64)
   (b : Std.U64) :
   Result Std.U64
   := do
-  host.general.count_writable_loop jam_pvmmemMemInst m b 0#u64 a
+  jam_pvmmemMemInst.count_writable_pages m a b
 
 /-- [jam_accumulate::host::general::ZONE]
     Source: 'crates/jam-accumulate/src/host/general.rs', lines 42:0-42:26 -/
@@ -1102,7 +1079,7 @@ def host.general.heap_bounds
   ok (a, b)
 
 /-- [jam_accumulate::host::general::host_grow_heap]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 243:12-246:13
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 235:12-238:13
     Visibility: public -/
 @[rust_loop]
 def host.general.host_grow_heap_loop
@@ -1121,7 +1098,7 @@ def host.general.host_grow_heap_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::general::host_grow_heap]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 231:0-250:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 223:0-242:1
     Visibility: public -/
 def host.general.host_grow_heap
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
@@ -3555,7 +3532,7 @@ def handler.host_unknown
     ok ((jam_pvm.psi_h.HostStatus.Cont, i1), regs1)
 
 /-- [jam_accumulate::host::general::info_value]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 419:0-436:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 411:0-428:1
     Visibility: public -/
 def host.general.info_value
   (a : jam_account.ServiceAccount) : Result (alloc.vec.Vec Std.U8) := do
@@ -3586,7 +3563,7 @@ def host.general.info_value
   jam_codec.encode_fixed 4#usize i7 out12
 
 /-- [jam_accumulate::host::general::named_account]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 334:0-342:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 326:0-334:1
     Visibility: public -/
 def host.general.named_account
   (this : jam_account.ServiceAccount)
@@ -3605,7 +3582,7 @@ def host.general.named_account
       jam_collections.SortedMap.get jam_collections.U32.Insts.Jam_collectionsKey d i1
 
 /-- [jam_accumulate::host::general::host_info]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 441:0-461:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 433:0-453:1
     Visibility: public -/
 def host.general.host_info
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)
@@ -3632,7 +3609,7 @@ def host.general.host_info
       host.general.write_value jam_pvmmemMemInst left regs m (some s) o1 f0 z
 
 /-- [jam_accumulate::host::general::host_read]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 385:0-413:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 377:0-405:1
     Visibility: public -/
 def host.general.host_read
   {Hs : Type _} {M : Type _} (jam_hashBlake2b256Inst : jam_hash.Blake2b256 Hs)
@@ -3683,7 +3660,7 @@ def host.general.host_read
             f0 z
 
 /-- [jam_accumulate::host::general::host_lookup]: loop 0:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 364:20-367:21
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 356:20-359:21
     Visibility: public -/
 @[rust_loop]
 def host.general.host_lookup_loop
@@ -3701,7 +3678,7 @@ def host.general.host_lookup_loop
 partial_fixpoint
 
 /-- [jam_accumulate::host::general::host_lookup]:
-    Source: 'crates/jam-accumulate/src/host/general.rs', lines 348:0-379:1
+    Source: 'crates/jam-accumulate/src/host/general.rs', lines 340:0-371:1
     Visibility: public -/
 def host.general.host_lookup
   {M : Type _} (jam_pvmmemMemInst : jam_pvm.mem.Mem M) (gas : Std.U64)

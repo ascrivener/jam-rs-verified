@@ -32,9 +32,11 @@ def ghostMem : jam_pvm.mem.Mem PVM.Memory where
   readable μ a := ok (μ.readable a.val)
   writable μ a := ok (μ.writable a.val)
   set_page μ a p := ok (μ.setPages (a.val / 4096) 1 (permOf p))
+  count_writable_pages μ a b :=
+    ok ⟨BitVec.ofNat 64 ((List.range (b.val - a.val)).countP fun k => μ.pages.get? (a.val + k) == some .write)⟩
 
 theorem ghostMem_ok : MemOK ghostMem (· = ·) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · rintro m μ a rfl
     simp only [ghostMem, WP.spec_ok, byte]
     apply UInt8.toNat_inj.mp
@@ -45,6 +47,15 @@ theorem ghostMem_ok : MemOK ghostMem (· = ·) := by
   · rintro m μ a rfl; simp [ghostMem]
   · rintro m μ a v rfl; simp [ghostMem]
   · rintro m μ a p rfl; simp [ghostMem]
+  · rintro m μ a b rfl hb
+    simp only [ghostMem, WP.spec_ok]
+    have hle : ((List.range (b.val - a.val)).countP fun k => m.pages.get? (a.val + k) == some .write) <
+        2 ^ 64 := by
+      have := List.countP_le_length (p := fun k => m.pages.get? (a.val + k) == some .write)
+        (l := List.range (b.val - a.val))
+      simp only [List.length_range] at this; omega
+    show (BitVec.ofNat 64 _).toNat = _
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hle
 
 /-- The handler invariant at gas `g`: the environment is `env` (with its encoded inputs fitting
     `usize`); the context's invariants, $x_s$ an account, `BalanceBound` of both dimensions; the

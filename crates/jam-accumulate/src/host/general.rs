@@ -209,19 +209,11 @@ pub fn heap_bounds(code: &[u8]) -> (u64, u64) {
     (a, b)
 }
 
-/// The number of writable pages in $\mathbb{N}_{a \dots b}$.
-///
-/// Known hot spot: up to $2^{20}$ `writable` queries per call (docs/jam-accumulate.md).
+/// The number of writable pages in $\mathbb{N}_{a \dots b}$ ($b \le 2^{20}$), through the memory's
+/// [`Mem::count_writable_pages`]: the page memory skips empty directories instead of making one
+/// `writable` query per page (docs/jam-accumulate.md).
 pub fn count_writable<M: Mem>(m: &M, a: u64, b: u64) -> u64 {
-    let mut c: u64 = 0;
-    let mut p = a;
-    while p < b {
-        if m.writable((p * PAGE) as u32) {
-            c += 1;
-        }
-        p += 1;
-    }
-    c
+    m.count_writable_pages(a, b)
 }
 
 /// $\Omega_{\text{♊}}$, `grow_heap` = 1: grow the read-write region of the standard program `code` to page
