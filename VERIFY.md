@@ -24,7 +24,7 @@ check, in six steps:
 - About 10 GB of free disk (most of it Mathlib's prebuilt cache, which Aeneas's library depends on).
 - Time. With Mathlib's cache, a cold build of jam-lean, Aeneas's library and our proofs takes
   about 15 minutes on an Apple M-series laptop (measured from a fresh clone on 2026-12-02: 4 min
-  for the Mathlib cache, 10 min for `lake build`; 8,555 theorems checked).
+  for the Mathlib cache, 10 min for `lake build`; 8,554 theorems checked).
 - For step 5 only: Linux on x86_64 (the pinned Aeneas release is a Linux x86_64 build) and rustup.
 - For step 6 only: a Rust toolchain (stable).
 

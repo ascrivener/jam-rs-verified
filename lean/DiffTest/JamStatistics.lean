@@ -91,7 +91,7 @@ def spreimageOf (s : String) : Option jam_codec.Preimage := do
 
 def accOf (s : String) : Option jam_work.AccStat := do
   let [sv, n, t, g] := s.splitOn "." | none
-  pure { service := ← u32Of sv, count := ← u32Of n, transfers := ← u32Of t, gas := ← u64Of g }
+  pure { service := ← u32Of sv, count := ← u32Of n, transfers := ← u64Of t, gas := ← u64Of g }
 
 def srecStr (r : ServiceRecord) : String :=
   s!"{r.provided_count.val}.{r.provided_size.val}.{r.refinement_count.val}.{r.refinement_gas.val}.{r.imports.val}.{r.xt_count.val}.{r.xt_size.val}.{r.exports.val}.{r.acc_count.val}.{r.acc_transfers.val}.{r.acc_gas.val}"

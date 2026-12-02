@@ -146,7 +146,11 @@ end
 open Spec.Acc Refines.JamAccumulate.Seq Refines.JamAccumulate.SeqCap Aeneas.Std in
 /-- **`BlockAccOK`**: per-block conditions on the block's accumulation, from σ over the prefix's **R**
     (none is implied by the chain invariant or the block limits):
-    1. `AccGasBound`: the block's accumulation gas is below $2^{36}$;
+    1. `AccGasOK`: `AccGasBound`, the block's accumulation gas is below $2^{63}$, and `AccStatsGasFit`,
+       every service's accumulation gas statistic $G(s)$ is below $2^{64}$ (the paper's $\mathbb{N}_G$).
+       Neither follows from `StateInv`: a privileged `bless` can set χ_Z values up to $2^{64} - 1$, and
+       with deferred transfers to itself a service's $G(s)$ passes $2^{64}$ from about $g = 2^{37.1}$,
+       where the Rust wraps it (`AccStatsGasFit`'s docstring has the case);
     2. `BlockRoom`: every Δ₁ run of every round has room for `new`'s service-id search (`IdRoom`,
        findings F8). The round balance totals below $2^{64}$ are not assumed: `accFits_of_total`
        derives them from `BlockRoom` and `StateInv`'s `BalanceBound` (`accFits_of`);
@@ -159,7 +163,7 @@ def BlockAccOK (P : Params) (c : Crypto) (chain : Chain) (σ : State) (B : Block
   ∀ p, throughGuarantees P c chain σ B = .ok p →
     let A := accPreOf σ p
     let slot := B.header.slot
-    Refines.JamAccumulate.Stf.AccGasBound P A slot p.avail ∧ BlockRoom P A slot p.avail ∧
+    Refines.JamAccumulate.Stf.AccGasOK P A slot p.avail ∧ BlockRoom P A slot p.avail ∧
     AllJ P A.entropy slot (accPrep P A slot p.avail).2.2 (accPrep P A slot p.avail).2.1 []
       (accPrep P A slot p.avail).1 A.pstate A.pstate.alwaysAcc ∧
     ∀ res, JAM.accumulate P A slot p.avail = .ok res →
@@ -190,7 +194,7 @@ theorem accFits_of (hI : StateInv P σ) (hB : BlockAccOK P c chain σ B) :
 
 theorem accGas_of (hB : BlockAccOK P c chain σ B) :
     ∀ p, throughGuarantees P c chain σ B = .ok p →
-      Refines.JamAccumulate.Stf.AccGasBound P (accPreOf σ p) B.header.slot p.avail :=
+      Refines.JamAccumulate.Stf.AccGasOK P (accPreOf σ p) B.header.slot p.avail :=
   fun p hp => (hB p hp).1
 
 theorem allRes_of_block (hB : BlockAccOK P c chain σ B) (hA : AcctCap P c chain σ B) :

@@ -16,7 +16,9 @@ interpreter. On a 64-bit target, for protocol parameters meeting nine stated bou
 fuzz sets do), for any starting state that satisfies the stated chain invariant, and for any block the
 Rust decoder returns, with ancestors meeting the stated conditions, the function returns without panicking, with the same post-state and trace, or
 the same error, as jam-lean. This holds under further per-block assumptions: accumulation's gas limit
-below 2^36 (a property of the state that, once exceeded, stays exceeded), room in the service-id space
+below 2^63, and each service's accumulation gas statistic below 2^64, the paper's own type for it (a
+privileged `bless` can break it: there the Rust wraps the statistic and jam-lean does not, and the
+paper's state cannot be serialised), room in the service-id space
 and account dictionaries, and sizes that fit a 64-bit word. Every theorem uses only Lean's three
 standard axioms. We trust rustc and LLVM, Charon, Aeneas and its models of `Vec` and slices (which do
 not model running out of memory or stack), and the Lean kernel; that jam-lean models the paper

@@ -924,8 +924,7 @@ def acc_of_loop
     if «as».service = s
     then
       let i2 ← lift (UScalar.cast .U64 «as».count)
-      let i3 ← lift (UScalar.cast .U64 «as».transfers)
-      ok (i2, i3, «as».gas)
+      ok (i2, «as».transfers, «as».gas)
     else let i2 ← i + 1#usize
          acc_of_loop acc s i2
   else ok (0#u64, 0#u64, 0#u64)

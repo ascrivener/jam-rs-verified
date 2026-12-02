@@ -389,7 +389,7 @@ pub fn acc_of(acc: &[AccStat], s: u32) -> (u64, u64, u64) {
     let mut i = 0;
     while i < acc.len() {
         if acc[i].service == s {
-            return (acc[i].count as u64, acc[i].transfers as u64, acc[i].gas);
+            return (acc[i].count as u64, acc[i].transfers, acc[i].gas);
         }
         i += 1;
     }

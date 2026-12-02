@@ -654,7 +654,8 @@ fn err_name(e: &BlockError) -> String {
 #[derive(Default, Debug)]
 struct Quantities {
     /// `AccGasBound`'s $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ at the
-    /// pre-state (jam-lean `Spec.Acc.accPrep`'s second component); the hypothesis is $g < 2^{32}$.
+    /// pre-state (jam-lean `Spec.Acc.accPrep`'s second component); the hypothesis is $g < 2^{63}$
+    /// (checked here against the stricter $2^{32}$, which the traces meet).
     max_acc_gas: u128,
     /// The total balance $\sum_a (a_b)$ of pre- and post-states (`BalanceBound`, $< 2^{64}$).
     max_total_balance: u128,
@@ -958,7 +959,7 @@ fn traces_v081_body() {
     println!("TOTAL: {steps} steps, {ok} imported, {rej} rejected as expected, {rt} state round trips, {} failures", all_fail.len());
     println!("Quantities: {q:?}");
     println!(
-        "  AccGasBound g < 2^32: {}; total balance < 2^64: {}",
+        "  AccGasBound g < 2^32 (hypothesis: < 2^63): {}; total balance < 2^64: {}",
         q.max_acc_gas < 1u128 << 32,
         q.max_total_balance < 1u128 << 64
     );

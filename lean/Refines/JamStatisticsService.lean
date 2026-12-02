@@ -232,7 +232,7 @@ theorem acc_of_loop_spec (acc : Slice jam_work.AccStat) (s : U32) (i : Usize) :
       simp only [accNat, List.map_cons, List.lookup_cons, Bridge.Work.accStatOf]
       have : (s.val == (acc.val[i.val]).service.val) = true := by rw [hs]; simp
       simp only [this, Option.getD_some]
-      simp [UScalar.cast_val_eq] at *; constructor <;> scalar_tac
+      rw [i2_post]; simp only [UScalar.cast_val_eq, UScalarTy.numBits, Prod.mk.injEq, and_true]; scalar_tac
     · rename_i hs
       step as ⟨i2, hi2⟩
       step with acc_of_loop_spec acc s i2 as ⟨r, hr⟩

@@ -1261,10 +1261,11 @@ def entryFor (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransf
   if cntN acc sv = 0 ∧ cntT t sv = 0 ∧ gasOf u sv = 0 then none
   else some (sv.val, (cntN acc sv, cntT t sv, gasOf u sv))
 
-/-- The counts fit `AccStat`'s widths for every service with a nonzero entry. -/
+/-- The counts fit `AccStat`'s widths for every service with a nonzero entry: $N$ a `u32` and $G$ a
+    `u64` ($T$ is counted in a `u64` and stored as one, so it needs no bound). -/
 def StatsFitR (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer) (u : List (U32 × U64))
     (svcs : List U32) : Prop :=
-  ∀ sv ∈ svcs, entryFor acc t u sv ≠ none → cntN acc sv < 2 ^ 32 ∧ cntT t sv < 2 ^ 32 ∧ gasOf u sv < 2 ^ 64
+  ∀ sv ∈ svcs, entryFor acc t u sv ≠ none → cntN acc sv < 2 ^ 32 ∧ gasOf u sv < 2 ^ 64
 
 theorem acc_stats_loop3_spec (acc : Slice jam_codec.WorkReport) (t : Slice jam_work.DeferredTransfer)
     (u : Slice (U32 × U64)) (svcs : alloc.vec.Vec U32) (out : alloc.vec.Vec (U32 × accumulation.AccStat))
@@ -1324,32 +1325,28 @@ theorem acc_stats_loop3_spec (acc : Slice jam_codec.WorkReport) (t : Slice jam_w
         (do
           let out1 ← (do
             let i1 ← lift (UScalar.cast .U32 n)
-            let i2 ← lift (UScalar.cast .U32 tt)
-            let i3 ← lift (UScalar.cast .U64 gg)
-            alloc.vec.Vec.push out (sv, ({ digests := i1, transfers := i2, gas := i3 } :
+            let i2 ← lift (UScalar.cast .U64 gg)
+            alloc.vec.Vec.push out (sv, ({ digests := i1, transfers := tt, gas := i2 } :
               accumulation.AccStat)))
           let x1 ← x + 1#usize
           stf.acc_stats_loop3 acc t u svcs out1 x1) ⦃ w =>
           w.val.map Bridge.Acc.statEntryOf = out.val.map Bridge.Acc.statEntryOf ++
             (svcs.val.drop x.val).filterMap (entryFor acc.val t.val u.val) ⦄ := by
       intro hne
-      obtain ⟨b1, b2, b3⟩ := hfitS sv hsvm hne
+      obtain ⟨b1, b3⟩ := hfitS sv hsvm hne
       try simp only [bind_assoc]
       step as ⟨i1, hi1⟩
-      step as ⟨i2, hi2⟩
       step as ⟨i3, hi3⟩
       step as ⟨out1, hout1⟩
       apply key out1 _ (by simp [alloc.vec.Vec.length, hout1])
       have hv1 : i1.val = cntN acc.val sv := by
         rw [hi1, UScalar.cast_val_eq, hnv]; simp only [UScalarTy.numBits]; omega
-      have hv2 : i2.val = cntT t.val sv := by
-        rw [hi2, UScalar.cast_val_eq, httv]; simp only [UScalarTy.numBits]; omega
       have hv3 : i3.val = gasOf u.val sv := by
         rw [hi3, UScalar.cast_val_eq, hggv]; simp only [UScalarTy.numBits]; omega
       rw [hout1, List.map_append]
       unfold entryFor
       rw [if_neg (fun h => hne (by unfold entryFor; rw [if_pos h]))]
-      simp [Bridge.Acc.statEntryOf, Bridge.Acc.accStatOf, hv1, hv2, hv3]
+      simp [Bridge.Acc.statEntryOf, Bridge.Acc.accStatOf, hv1, httv, hv3]
     have hne : ¬ (cntN acc.val sv = 0 ∧ cntT t.val sv = 0 ∧ gasOf u.val sv = 0) →
         entryFor acc.val t.val u.val sv ≠ none := by
       intro h; unfold entryFor; rw [if_neg h]; simp
@@ -1736,7 +1733,7 @@ theorem rQOf_eq : Spec.AccTop.rQOf = jRQ := rfl
 theorem statsFitR_of (acc : List jam_codec.WorkReport) (t : List jam_work.DeferredTransfer)
     (u : List (U32 × U64))
     (h : ∀ x ∈ jStats (acc.map workReport) (t.map Bridge.Work.transferOf) (u.map Bridge.Acc.gasUseOf),
-      x.2.1 < 2 ^ 32 ∧ x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64) :
+      x.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64) :
     StatsFitR acc t u (svcsList acc t u) := by
   intro sv hsv hne
   obtain ⟨x, hx⟩ := Option.ne_none_iff_exists'.mp hne
@@ -1773,55 +1770,68 @@ def AccRunCap : Prop :=
     (((Spec.Acc.accPrep P A slot R).1.take res.1).map (·.digests.length)).sum + res.2.2.2.2.length +
       res.2.2.2.1.length + 1 < Usize.max ∧ res.2.2.1.length < Usize.max
 
-/-- **`AccStatsFit`** (on jam-lean's run): every statistics entry $(s, (N, T, G))$ has $N, T < 2^{32}$ and
-    $G < 2^{64}$, the widths of the Rust `AccStat`. -/
+/-- **`AccStatsFit`** (on jam-lean's run): every statistics entry $(s, (N, T, G))$ has $N < 2^{32}$ and
+    $G < 2^{64}$, the widths of the Rust `AccStat` ($T$ is a `u64` and needs no bound). -/
 def AccStatsFit : Prop :=
   ∀ res, JAM.accSeq P A.entropy slot (Spec.Acc.accPrep P A slot R).2.2 (Spec.Acc.accPrep P A slot R).2.1 []
       (Spec.Acc.accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc = .ok res →
     ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep P A slot R).1.take res.1) res.2.2.2.2 res.2.2.2.1,
-      x.2.1 < 2 ^ 32 ∧ x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
+      x.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
 
 /-- **`AccDigestsFit`**: the block's reports and the reports queued in ω carry fewer than $2^{32}$ digests
     in all. It bounds every statistics entry's $N$ (`accStatsFit_of`). -/
 def AccDigestsFit : Prop :=
   Spec.AccTop.wsum (·.digests.length) R + Spec.AccTop.wsum (·.digests.length) (A.ready.flatten.map (·.1)) < 2 ^ 32
 
-/-- **`AccStatsFitTG`**: the $T$ and $G$ parts of `AccStatsFit`. -/
-def AccStatsFitTG : Prop :=
+/-- **`AccStatsGasFit`** (a per-block hypothesis, replacing the gas bound $g < 2^{36}$ on 2026-12-02): on
+    jam-lean's run, every service's accumulation gas statistic $G(s) = \sum u$ is below $2^{64}$, the
+    paper's own type for it ($\mathbb{N}_G$, GP v0.8.1 eq. 12.28). It is **not** implied by `StateInv`:
+    gas sent with a deferred transfer counts as used and comes back as budget in the next round
+    (eq. 12.18), so $G(s)$ grows about as $g^2/1152$ and can pass $2^{64}$ once $g \gtrsim 2^{37.1}$. For
+    example, with $\chi_Z = \{A \mapsto 2^{64} - 1\}$ (a privileged `bless`), $A$ sending almost all its gas
+    to itself in round 1 and using 1000 in round 2 gives $G(A) = 2^{64} + 999$ in jam-lean, which the Rust
+    wraps to 999 (`stf::tests::stats_gas_wraps_above_u64_known_divergence_a78`). Above $2^{64}$ the paper's
+    state cannot be serialised (jam-lean upstream candidate A78). It holds whenever $g < 2^{36}$
+    (`accStatsGasFit_of_lt`). -/
+def AccStatsGasFit : Prop :=
   ∀ res, JAM.accSeq P A.entropy slot (Spec.Acc.accPrep P A slot R).2.2 (Spec.Acc.accPrep P A slot R).2.1 []
       (Spec.Acc.accPrep P A slot R).1 A.pstate A.pstate.alwaysAcc = .ok res →
     ∀ x ∈ Spec.AccTop.statsOf ((Spec.Acc.accPrep P A slot R).1.take res.1) res.2.2.2.2 res.2.2.2.1,
-      x.2.2.1 < 2 ^ 32 ∧ x.2.2.2 < 2 ^ 64
+      x.2.2.2 < 2 ^ 64
 
 /-- **`AccDigestsFit` from the queue and report bounds** and the params condition $I \cdot C \cdot (E+1) < 2^{32}$. -/
 theorem accDigestsFit_of (hA : Spec.AccTop.ReadyBound P A) (hR : Spec.AccTop.ReportsBound P R)
     (hp : P.maxPackageItems * P.coreCount * (P.epochLen + 1) < 2 ^ 32) : AccDigestsFit A R :=
   Nat.lt_of_le_of_lt (Spec.AccTop.digests_le_of_bounds P A R hA hR) hp
 
-/-- **`AccGasBound`** (a per-block state assumption, Adam 2026-11-30; loosened from $2^{32}$ on
-    2026-12-01): the block's accumulation gas $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} +
-    \sum \chi_Z)$ is below $2^{36}$. What the proofs need: the statistics' gas sum
-    $G \le g + g \lfloor g/575 \rfloor < 2^{64}$ (`accStatsFitTG_of`, so about $g < 2^{36.58}$) and
-    $\lfloor g/575 \rfloor < 2^{32}$ (`StfCap.accSeqOK_of`); $2^{36}$ is the round bound below both. -/
-def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 36
+/-- **`AccGasBound`** (a per-block state assumption, Adam 2026-11-30; $2^{32}$, then $2^{36}$ on 2026-12-01,
+    then $2^{63}$ on 2026-12-02 when the statistics' bound moved to `AccStatsGasFit`): the block's
+    accumulation gas $g = \max(\mathsf{G}_T, \mathsf{G}_A \cdot \mathsf{C} + \sum \chi_Z)$ is below $2^{63}$. The
+    proofs use it only for the run's counts: a round's provisions number at most its gas
+    (`Spec.AccCap.ss_prov_le`) and must stay below `usize::MAX`, and the transfers number at most
+    $g/575 < 2^{54}$.
+    Not implied by `StateInv`: `bless` can set $\chi_Z$ values up to $2^{64} - 1$ each. -/
+def AccGasBound : Prop := (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 63
 
-/-- **`AccStatsFitTG` from the handler facts and `AccGasBound`**: $575 T \le g < 2^{36}$ (so $T < 2^{27}$)
-    and $G \le g + g \lfloor g/575 \rfloor < 2^{36} + 2^{36} \cdot 2^{27} < 2^{64}$
-    (`Spec.AccGas.stats_TG_le`). -/
-theorem accStatsFitTG_of (hP : Spec.AccGas.PsiAGasOK P A.entropy slot) (hg : AccGasBound P A slot R) :
-    AccStatsFitTG P A slot R := by
+/-- **`AccGasOK`**: the two per-block gas hypotheses together, `AccGasBound` and `AccStatsGasFit`. -/
+def AccGasOK : Prop := AccGasBound P A slot R ∧ AccStatsGasFit P A slot R
+
+/-- **`AccStatsGasFit` from $g < 2^{36}$** and the handler facts: $G \le g + g \lfloor g/575 \rfloor <
+    2^{36} + 2^{36} \cdot 2^{27} < 2^{64}$ (`Spec.AccGas.stats_TG_le`). The bound is close to tight: the
+    self-transfer chain in `AccStatsGasFit`'s docstring breaks it from about $g = 2^{37.1}$. -/
+theorem accStatsGasFit_of_lt (hP : Spec.AccGas.PsiAGasOK P A.entropy slot)
+    (hg : (Spec.Acc.accPrep P A slot R).2.1 < 2 ^ 36) : AccStatsGasFit P A slot R := by
   intro res hres x hx
-  obtain ⟨hT, hG⟩ := Spec.AccGas.stats_TG_le P A slot R hP res hres x hx
-  unfold AccGasBound at hg
-  generalize (Spec.Acc.accPrep P A slot R).2.1 = g at hg hT hG
+  obtain ⟨-, hG⟩ := Spec.AccGas.stats_TG_le P A slot R hP res hres x hx
+  generalize (Spec.Acc.accPrep P A slot R).2.1 = g at hg hG
   have h1 : g / 575 < 2 ^ 27 := by omega
   have h2 : g * (g / 575) ≤ g * 2 ^ 27 := Nat.mul_le_mul_left _ (Nat.le_of_lt h1)
-  constructor <;> omega
+  omega
 
-/-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $T$, $G$ parts.** -/
-theorem accStatsFit_of (hN : AccDigestsFit A R) (hTG : AccStatsFitTG P A slot R) : AccStatsFit P A slot R := by
+/-- **`AccStatsFit` from its $N$ part (`AccDigestsFit`) and its $G$ part (`AccStatsGasFit`).** -/
+theorem accStatsFit_of (hN : AccDigestsFit A R) (hG : AccStatsGasFit P A slot R) : AccStatsFit P A slot R := by
   intro res hres x hx
-  exact ⟨Nat.lt_of_le_of_lt (Spec.AccTop.stats_N_le P A slot R res.1 _ _ x hx) hN, hTG res hres x hx⟩
+  exact ⟨Nat.lt_of_le_of_lt (Spec.AccTop.stats_N_le P A slot R res.1 _ _ x hx) hN, hG res hres x hx⟩
 
 end
 
@@ -2002,7 +2012,7 @@ theorem accumulate_spec {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pv
       · rw [List.mem_singleton.mp h]; exact hna1
 
 /-- **`accumulate_spec` with `AccStatsFit` split**: its $N$ part is the digest bound `AccDigestsFit` on the
-    block's reports and the prior ready queue; its $T$ and $G$ parts remain as `AccStatsFitTG`. -/
+    block's reports and the prior ready queue; its $G$ part remains as `AccStatsGasFit`. -/
 theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
     (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
     (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
@@ -2017,7 +2027,7 @@ theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI 
     (hcap : PrepCap pre reports ∧ AccRunCap (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport))
     (hN : AccDigestsFit (Bridge.Acc.accStateOf pre) (reports.val.map workReport))
-    (hTG : AccStatsFitTG (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
+    (hG : AccStatsGasFit (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
       (reports.val.map workReport)) :
     stf.accumulate invI memI inst inv params pre slot reports ⦃ x =>
       match x.1 with
@@ -2027,35 +2037,6 @@ theorem accumulate_spec_digests {I M T : Type} (invI : invoke.Invoke I M) (memI 
       | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
             (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
   accumulate_spec invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit hseq hcap
-    (accStatsFit_of _ _ _ _ hN hTG)
-
-/-- **`accumulate_spec` with `AccStatsFit` discharged** from the digest bound `AccDigestsFit`, the
-    handler facts (`Spec.AccGas.psiAGasOK_holds`, proved) and the per-block state assumption
-    `AccGasBound`. -/
-theorem accumulate_spec_gas {I M T : Type} (invI : invoke.Invoke I M) (memI : jam_pvm.mem.Mem M)
-    (inst : jam_hash.Blake2b256 T) (Rm : M → PVM.Memory → Prop)
-    (hinv : Refines.JamAccumulate.InvokeRefinesInv invI Rm) (hok : Bridge.Pvm.MemOK memI Rm)
-    (hH : HashRefines inst.hash256)
-    (h64 : 2 ^ 32 < Usize.max) (inv : I) (params : jam_work.Params) (pre : accumulation.AccState)
-    (slot : U32) (reports : Slice jam_codec.WorkReport)
-    (hpre : Bridge.Acc.AccStateInv pre) (hrep : ∀ r ∈ reports.val, ReportSorted r)
-    (hfit : Spec.Acc.AccFits (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
-      (reports.val.map workReport))
-    (hseq : AccSeqOK (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
-      (reports.val.map workReport))
-    (hcap : PrepCap pre reports ∧ AccRunCap (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
-      (reports.val.map workReport))
-    (hN : AccDigestsFit (Bridge.Acc.accStateOf pre) (reports.val.map workReport))
-    (hg : AccGasBound (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
-      (reports.val.map workReport)) :
-    stf.accumulate invI memI inst inv params pre slot reports ⦃ x =>
-      match x.1 with
-      | .Ok res => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
-            (reports.val.map workReport) = .ok (Bridge.Acc.accResultOf res) ∧
-          Bridge.Acc.AccStateInv res.state ∧ AscO res.outputs.val
-      | .Err err => JAM.accumulate (Bridge.Work.paramsOf params) (Bridge.Acc.accStateOf pre) slot.val
-            (reports.val.map workReport) = .error (Bridge.Acc.accErrorOf err) ⦄ :=
-  accumulate_spec_digests invI memI inst Rm hinv hok hH h64 inv params pre slot reports hpre hrep hfit hseq hcap
-    hN (accStatsFitTG_of _ _ _ _ (Spec.AccGas.psiAGasOK_holds _ _ _) hg)
+    (accStatsFit_of _ _ _ _ hN hG)
 
 end Refines.JamAccumulate.Stf
