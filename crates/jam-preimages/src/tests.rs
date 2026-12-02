@@ -125,3 +125,23 @@ fn order_is_service_then_data() {
     assert!(!preimage_lt(&x(1, b"ab"), &x(1, b"ab")));
     assert!(!preimage_lt(&x(2, b"a"), &x(1, b"b")));
 }
+
+// Mutation triage (docs/audits/2026-12-mutation-triage.md).
+
+#[test]
+fn preimage_order_compares_past_equal_octets() {
+    let p = |s: u32, b: &[u8]| jam_codec::Preimage { requester: s, blob: b.to_vec() };
+    assert!(!preimage_lt(&p(1, &[1, 2]), &p(1, &[1, 1])));
+    assert!(preimage_lt(&p(1, &[1, 1]), &p(1, &[1, 2])));
+    assert!(preimage_lt(&p(1, &[1]), &p(1, &[1, 0])));
+    assert!(!preimage_lt(&p(1, &[1, 0]), &p(1, &[1])));
+}
+
+#[test]
+fn data_fits_sums_every_blob() {
+    let p = |n: usize| jam_codec::Preimage { requester: 1, blob: vec![0; n] };
+    let half = (MAX_DATA / 2) as usize;
+    assert!(data_fits(&[p(half), p(half)]));
+    assert!(!data_fits(&[p(half), p(half + 1)]));
+    assert!(!data_fits(&[p(half + 1), p(half), p(1)]));
+}

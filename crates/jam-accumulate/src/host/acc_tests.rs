@@ -241,3 +241,57 @@ fn yield_unreadable_panics() {
     let (s, g) = host_yield(97, &mut r, &mut m, &mut c);
     assert!(matches!(s, HostStatus::Oog) && g == 0);
 }
+
+// ---- mutation triage (docs/audits/2026-12-mutation-triage.md) ----
+
+#[test]
+fn write_service_id_bound() {
+    let (mut c, mut m) = (ctx(), mem());
+    let mut r = write_regs((1 << 32) + 1, 5); // low bits name 1 itself
+    host_write::<B, _>(10_000, &mut r, &mut m, &mut c);
+    assert_eq!(r[7], WHO);
+    let mut a = account(1000);
+    a.supervisor = 1;
+    c.x.state.accounts.insert(u32::MAX, a);
+    let mut r = write_regs(u32::MAX as u64, 5);
+    host_write::<B, _>(10_000, &mut r, &mut m, &mut c);
+    assert_eq!(r[7], NONE);
+    assert_eq!(get(&c, u32::MAX, b"k"), Some(b"value".to_vec()));
+}
+
+#[test]
+fn mul_gas_bound() {
+    assert_eq!(mul_gas(2, u64::MAX / 2), Some(u64::MAX - 1));
+    assert_eq!(mul_gas(2, u64::MAX / 2 + 1), None);
+    assert_eq!(mul_gas(0, u64::MAX), Some(0));
+    assert_eq!(mul_gas(3, 5), Some(15));
+}
+
+#[test]
+fn maps_equal_compares_keys_and_values() {
+    let m = |kv: &[(u32, u64)]| {
+        let mut s: SortedMap<u32, u64> = SortedMap::empty();
+        for (k, v) in kv {
+            s.insert(*k, *v);
+        }
+        s
+    };
+    assert!(maps_equal(&m(&[]), &m(&[])));
+    assert!(maps_equal(&m(&[(1, 2), (3, 4)]), &m(&[(1, 2), (3, 4)])));
+    assert!(!maps_equal(&m(&[(1, 2), (3, 4)]), &m(&[(1, 2), (3, 5)])));
+    assert!(!maps_equal(&m(&[(1, 2), (3, 4)]), &m(&[(1, 2), (5, 4)])));
+    assert!(!maps_equal(&m(&[(1, 2)]), &m(&[(1, 2), (3, 4)])));
+}
+
+#[test]
+fn assigners_ok_each_core() {
+    // unchanged, or changed by its holder (7); cores beyond the vectors read 0
+    assert!(assigners_ok(&[1, 2], &[1, 2], 2, 7));
+    assert!(assigners_ok(&[1, 9], &[1, 7], 2, 7));
+    assert!(!assigners_ok(&[1, 9], &[1, 2], 2, 7));
+    assert!(!assigners_ok(&[9, 2], &[1, 2], 2, 7));
+    // only the first `cores` entries count
+    assert!(assigners_ok(&[1, 9], &[1, 2], 1, 7));
+    assert!(!assigners_ok(&[1, 2, 5], &[1, 2], 3, 7));
+    assert!(assigners_ok(&[1, 2, 5], &[1, 2], 3, 0));
+}

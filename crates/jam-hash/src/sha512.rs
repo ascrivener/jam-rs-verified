@@ -247,4 +247,22 @@ mod tests {
              de0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"
         );
     }
+
+    /// Mutation triage: messages whose padding ends exactly before the length field (111 and 239
+    /// octets mod 128 leave one octet for 0x80), against Python's `hashlib.sha512`; message octet i
+    /// is (7i + 3) mod 251.
+    #[test]
+    fn padding_up_to_the_length_field() {
+        let msg = |n: usize| -> Vec<u8> { (0..n).map(|i| ((i * 7 + 3) % 251) as u8).collect() };
+        assert_eq!(
+            hex(&sha512(&msg(111))),
+            "0ef0e383d1e3b7f1e7477f27d7d62a25b3d637c42b509c96f230889cc05cade8\
+             7cb595834c2f3cccd4c842221251636e3ef6c8b57ee0656e5352a9e968044ab7"
+        );
+        assert_eq!(
+            hex(&sha512(&msg(239))),
+            "f8373d2604653212ce9f3d459ec15a1a6a90dc298270e5534e1a10b764ff554c\
+             d26ff0bc636e5f7d618ebadf2f045714d0291a7a8ee3cc0f33bcc82fdfe5e5f6"
+        );
+    }
 }

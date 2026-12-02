@@ -310,3 +310,49 @@ fn clone_copies_every_field() {
     assert!(c.storage_write::<B>(b"k2", b"w"));
     assert_eq!(a.storage_get::<B>(b"k2"), None);
 }
+
+// Mutation triage (docs/audits/2026-12-mutation-triage.md): boundary cases the tests above missed.
+
+#[test]
+fn request_footprint_item_bound_is_strict() {
+    // a_i may reach u32::MAX (a_i < 2^32), so items = u32::MAX - 2 still fits.
+    assert_eq!(request_footprint(u32::MAX - 2, 0, false, 0), Some((u32::MAX, 81)));
+    assert_eq!(request_footprint(u32::MAX / 2 + 1, 0, false, 0), Some((u32::MAX / 2 + 3, 81)));
+}
+
+#[test]
+fn request_erase_subtracts_81_plus_z() {
+    let mut a = account();
+    let h = [9u8; 32];
+    a.octets = 1000;
+    assert!(a.request_set::<B>(&h, 4, &[]));
+    assert_eq!((a.items, a.octets), (2, 1085));
+    a.request_erase::<B>(&h, 4);
+    assert_eq!((a.items, a.octets), (0, 1000));
+}
+
+#[test]
+fn available_at_three_slots_end_is_exclusive() {
+    // [1, 5, 9] at 5: unavailable from 5 until 9.
+    assert!(!available_at(&[1, 5, 9], 5));
+    assert!(available_at(&[1, 5, 9], 4));
+    assert!(available_at(&[1, 5, 9], 9));
+}
+
+#[test]
+fn request_len_bound_is_2_32_minus_2() {
+    assert_eq!(REQUEST_LEN_BOUND, 4_294_967_294);
+}
+
+#[test]
+fn write_footprint_length_bounds() {
+    // klen = 2^64 - 1 - 34 still leaves room for 34 + klen; one more does not
+    assert_eq!(write_footprint(0, 0, u64::MAX - 34, None, 0), Some((0, 0)));
+    assert_eq!(write_footprint(0, 0, u64::MAX - 35, None, 1), Some((1, u64::MAX)));
+    assert_eq!(write_footprint(0, 0, u64::MAX - 34, None, 1), None);
+    // large but representable lengths fit
+    assert_eq!(write_footprint(0, 0, 1 << 60, None, 1 << 60), Some((1, 34 + (1 << 61))));
+    // vlen = 2^64 - 1 - (34 + klen) exactly fits; one more does not
+    assert_eq!(write_footprint(0, 0, 6, None, u64::MAX - 40), Some((1, u64::MAX)));
+    assert_eq!(write_footprint(0, 0, 6, None, u64::MAX - 39), None);
+}

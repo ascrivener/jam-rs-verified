@@ -102,3 +102,44 @@ fn divmod_two_limbs() {
     assert_eq!(log2_n(&[0u64, 0]), 0);
     assert_eq!(divmod_n(&limbs(u128::MAX), &limbs(1 << 127)), (limbs(1), limbs((1 << 127) - 1)));
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): the big-endian decoding and the
+/// canonicity test at the boundary P - 1 / P.
+#[test]
+fn fq_from_be_checked_and_is_canonical_at_p() {
+    let pm1 = jam_crypto_field::fq::neg(&jam_crypto_field::fq::one());
+    let pm1_be = jam_crypto_field::fq::to_be(&pm1);
+    let got = jam_crypto_field::fq::from_be_checked(&pm1_be, 0).expect("P - 1 is canonical");
+    assert!(jam_crypto_field::fq::eq(&got, &pm1));
+    let mut p_be = pm1_be;
+    p_be[47] += 1; // P (P - 1 ends in 0xaa)
+    assert!(jam_crypto_field::fq::from_be_checked(&p_be, 0).is_none());
+    let mut padded = [0u8; 50];
+    padded[2..].copy_from_slice(&pm1_be);
+    assert!(jam_crypto_field::fq::from_be_checked(&padded, 2).is_some());
+    let pm1_int = jam_crypto_field::fq::to_int(&pm1);
+    assert!(jam_crypto_field::fq::is_canonical(&pm1_int));
+    let mut p_int = pm1_int;
+    p_int[0] += 1;
+    assert!(!jam_crypto_field::fq::is_canonical(&p_int));
+}
+
+/// Mutation triage: little-endian output of a limb at its maximum (2^64 - 1).
+#[test]
+fn fq_to_le_of_a_full_limb() {
+    let a = jam_crypto_field::fq::from_u64(u64::MAX);
+    let le = jam_crypto_field::fq::to_le(&a);
+    assert_eq!(&le[..8], &[0xff; 8]);
+    assert_eq!(&le[8..], &[0u8; 40][..]);
+}
+
+/// Mutation triage: an element near p/φ, whose Euclid run on (p, a) takes 413 steps (many quotients
+/// of 1). `inv_euclid`'s fuel 2·⌊log2 p⌋ + 4 = 764 covers it; a fuel of ⌊log2 p⌋ + 6 = 386 would not.
+#[test]
+fn fq_inverse_of_a_long_euclid_input() {
+    let hex = "10124ba6c1fb0b0be6abb6169495f63e47dd493bc753c2d3fb9eab100ad2e789ac3283dfa4245ec4b88cb2566a202739";
+    let be: Vec<u8> = (0..48).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
+    let a = fq::from_be_checked(&be, 0).expect("below p");
+    let ai = fq::inv_euclid(&a);
+    assert!(fq::eq(&fq::mul(&a, &ai), &fq::one()));
+}

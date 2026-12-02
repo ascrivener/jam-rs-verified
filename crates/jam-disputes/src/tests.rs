@@ -278,3 +278,27 @@ fn clears_bad_and_wonky_reports() {
         vec![assign(0), assign(1)], &x).ok().unwrap();
     assert!(o.assignments[0].is_some() && o.assignments[1].is_none());
 }
+
+// Mutation triage (docs/audits/2026-12-mutation-triage.md): the good threshold ⌊2k/3⌋ + 1 for k not
+// divisible by 3 (the vectors use k = 6 and 1023, where the k mod 3 term vanishes).
+#[test]
+fn verdict_outcome_threshold_for_any_k() {
+    let votes = |good: usize, k: usize| -> Vec<Judgment> {
+        (0..k).map(|i| Judgment { valid: i < good, index: i as u16, signature: [0; 64] }).collect()
+    };
+    for k in 1..=12usize {
+        let need = 2 * k / 3 + 1;
+        for good in 0..=k {
+            let got = verdict_outcome(k, &votes(good, k));
+            if good == need {
+                assert_eq!(got, Some(Outcome::Good), "k = {k}, good = {good}");
+            } else if good == 0 {
+                assert_eq!(got, Some(Outcome::Bad), "k = {k}");
+            } else if good == k / 3 {
+                assert_eq!(got, Some(Outcome::Wonky), "k = {k}");
+            } else {
+                assert_eq!(got, None, "k = {k}, good = {good}");
+            }
+        }
+    }
+}

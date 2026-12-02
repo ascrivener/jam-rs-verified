@@ -1560,3 +1560,59 @@ mod range_readable {
         assert!(range_readable(&m, 2 * P + 5, 7));
     }
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): every register–immediate and
+/// two-register branch condition on operands below, equal to and above each other, unsigned and
+/// signed (−1 is above 1 unsigned and below it signed).
+#[test]
+fn branch_conditions_every_op() {
+    use crate::exec::{reg_imm_branch_cond, two_reg_branch_cond};
+    use crate::instr::{RegImmOffsetOp as I, TwoRegOffsetOp as T};
+    let m1 = u64::MAX; // −1
+    // (a, b) pairs: a < b unsigned and signed; a = b; a > b unsigned, a < b signed
+    let pairs = [(1u64, 2u64), (5, 5), (m1, 1)];
+    let imm: [(I, [bool; 3]); 11] = [
+        (I::LoadImmJump, [false, false, false]),
+        (I::BranchEqImm, [false, true, false]),
+        (I::BranchNeImm, [true, false, true]),
+        (I::BranchLtUImm, [true, false, false]),
+        (I::BranchLeUImm, [true, true, false]),
+        (I::BranchGeUImm, [false, true, true]),
+        (I::BranchGtUImm, [false, false, true]),
+        (I::BranchLtSImm, [true, false, true]),
+        (I::BranchLeSImm, [true, true, true]),
+        (I::BranchGeSImm, [false, true, false]),
+        (I::BranchGtSImm, [false, false, false]),
+    ];
+    for (n, (op, want)) in imm.into_iter().enumerate() {
+        for (k, (a, b)) in pairs.iter().enumerate() {
+            assert_eq!(reg_imm_branch_cond(op, *a, *b), want[k], "row {n}: {a} {b}");
+        }
+    }
+    // the signed ops on a > b signed
+    assert!(reg_imm_branch_cond(I::BranchGtSImm, 1, m1) && reg_imm_branch_cond(I::BranchGeSImm, 1, m1));
+    let two: [(T, [bool; 3]); 6] = [
+        (T::BranchEq, [false, true, false]),
+        (T::BranchNe, [true, false, true]),
+        (T::BranchLtU, [true, false, false]),
+        (T::BranchLtS, [true, false, true]),
+        (T::BranchGeU, [false, true, true]),
+        (T::BranchGeS, [false, true, false]),
+    ];
+    for (n, (op, want)) in two.into_iter().enumerate() {
+        for (k, (a, b)) in pairs.iter().enumerate() {
+            assert_eq!(two_reg_branch_cond(op, *a, *b), want[k], "row {n}: {a} {b}");
+        }
+    }
+}
+
+/// Mutation triage: ε ∈ {▸} ∪ {ħ} × N_R.
+#[test]
+fn continues_or_host_cases() {
+    use crate::exec::continues_or_host;
+    use crate::exec::Status;
+    assert!(continues_or_host(Status::Cont));
+    assert!(continues_or_host(Status::Host(7)));
+    assert!(!continues_or_host(Status::Halt));
+    assert!(!continues_or_host(Status::Panic));
+}

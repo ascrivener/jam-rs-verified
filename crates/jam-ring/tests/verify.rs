@@ -127,3 +127,18 @@ fn rejections() {
     let small = srs::Srs { g1: s.g1[..511].to_vec(), g2: s.g2.clone() };
     assert!(!v(&small, c, &c.sig));
 }
+
+/// Mutation triage (docs/audits/2026-12-mutation-triage.md): `verify` (JAM's domain 2048) rejects a
+/// valid vector's signature with one octet changed, and a valid signature under another message.
+#[test]
+fn verify_rejects_through_the_jam_entry_point() {
+    let s = load_srs();
+    let c = cases().into_iter().find(|c| c.size == 1791 && c.valid).expect("a valid domain 2048 vector");
+    assert!(verify::verify::<TestSha, TestShake>(&s, &c.root, &c.ctx, &c.msg, &c.sig));
+    let mut bad = c.sig.clone();
+    bad[40] ^= 1;
+    assert!(!verify::verify::<TestSha, TestShake>(&s, &c.root, &c.ctx, &c.msg, &bad));
+    let mut msg = c.msg.clone();
+    msg.push(0);
+    assert!(!verify::verify::<TestSha, TestShake>(&s, &c.root, &c.ctx, &msg, &c.sig));
+}

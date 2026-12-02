@@ -258,3 +258,149 @@ fn eject_rejections_each_alone() {
     assert!(c.x.modified.as_slice().is_empty());
     assert!(matches!(host_eject(457, &mut regs(2, 0, 0, 0), 8, &mut c), (HostStatus::Oog, 0)));
 }
+
+// Mutation triage (docs/audits/2026-12-mutation-triage.md): a service id above 2^32 - 1 is WHO even
+// when its low 32 bits name a service, and 2^32 - 1 itself is a service id.
+
+#[test]
+fn eject_service_id_bound() {
+    let mut c = ctx();
+    let mut r = regs((1 << 32) + 2, 0, 0, 0);
+    host_eject(10_000, &mut r, 8, &mut c);
+    assert_eq!(r[7], WHO);
+    assert!(c.x.state.accounts.get(&2).is_some());
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let mut r = regs(u32::MAX as u64, 0, 0, 0);
+    host_eject(10_000, &mut r, 8, &mut c);
+    assert_eq!(r[7], OK);
+    assert!(c.x.state.accounts.get(&u32::MAX).is_none());
+}
+
+#[test]
+fn supervisor_service_id_bound() {
+    // either id above 2^32 - 1 is WHO, though its low bits name a service
+    for (d, u) in [((1u64 << 32) + 2, 3u64), (2, (1 << 32) + 3)] {
+        let mut c = ctx();
+        let mut r = regs(d, u, 0, 0);
+        host_supervisor(10_000, &mut r, &mut c);
+        assert_eq!(r[7], WHO, "{d} {u}");
+    }
+    // 2^32 - 1 is a service id, as d and as u
+    let mut c = ctx();
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let mut r = regs(u32::MAX as u64, 3, 0, 0);
+    host_supervisor(10_000, &mut r, &mut c);
+    assert_eq!(r[7], OK);
+    let mut r = regs(2, u32::MAX as u64, 0, 0);
+    host_supervisor(10_000, &mut r, &mut c);
+    assert_eq!(r[7], OK);
+    assert_eq!(c.x.state.accounts.get(&2).unwrap().supervisor, u32::MAX);
+}
+
+/// The range of public ids: [S, 2^32 - 2^8), S = 2^16.
+const PUB_MOD: u64 = (1u64 << 32) - (1 << 8) - 65_536;
+
+#[test]
+fn check_id_wraps_and_bounds() {
+    let top = 65_536 + PUB_MOD - 1; // the last public id
+    let mut d: Accounts = SortedMap::empty();
+    d.insert(top as u32, account(0));
+    assert_eq!(check_id(&d, 1, top), 65_536);
+    // 2^32 - 1 is an id; anything above 2^32 - 1 never is
+    d.insert(u32::MAX, account(0));
+    assert_eq!(check_id(&d, 1, u32::MAX as u64), 65_536 + (u32::MAX as u64 - 65_536 + 1) % PUB_MOD);
+    d.insert(5, account(0));
+    assert_eq!(check_id(&d, 1, (1 << 32) + 5), (1 << 32) + 5);
+}
+
+#[test]
+fn new_sets_next_free_and_supervisor_created() {
+    let mut c = ctx();
+    let mut m = new_mem(10, 0);
+    let mut r = regs(u64::MAX, 1 << 20, 0, A as u64);
+    host_new::<B, _>(10_000, &mut r, &mut m, 8, &mut c);
+    assert_eq!(r[7], 70_000);
+    // i* = S + (70000 - S + 42) mod (2^32 - S - 2^8), then the first free id from there
+    assert_eq!(c.x.next_free, 70_042);
+    let a = c.x.state.accounts.get(&70_000).unwrap();
+    assert_eq!((a.supervisor, a.supervisor_created, a.parent), (1, 3, 1));
+    // next_free near the top wraps to the bottom of the public range
+    let mut c = ctx();
+    c.x.next_free = (65_536 + PUB_MOD - 10) as u32;
+    let mut r = regs(u64::MAX, 1 << 20, 0, A as u64);
+    host_new::<B, _>(10_000, &mut r, &mut m, 8, &mut c);
+    assert_eq!(c.x.next_free, 65_536 + 32);
+}
+
+#[test]
+fn new_mode_3_and_registrar_bound() {
+    // mode 3: from 2's supervisor balance into the new account's supervisor balance
+    let mut c = ctx();
+    let mut m = new_mem(10, 0);
+    let mut r = regs(2, 1 << 20, 3, A as u64);
+    host_new::<B, _>(10_000, &mut r, &mut m, 8, &mut c);
+    assert_eq!(r[7], 70_000);
+    assert_eq!(c.x.state.accounts.get(&70_000).unwrap().supervisor_balance, 211);
+    assert_eq!(c.x.state.accounts.get(&2).unwrap().supervisor_balance, 500 - 211);
+    // the registrar's i = S is public, not a protected pick
+    let mut c = ctx();
+    let mut r = regs(u64::MAX, 65_536, 0, A as u64);
+    host_new::<B, _>(10_000, &mut r, &mut m, 8, &mut c);
+    assert_eq!(r[7], 70_000);
+    // payer id above 2^32 - 1 is WHO; 2^32 - 1 is a payer
+    let mut c = ctx();
+    let mut r = regs((1 << 32) + 2, 1 << 20, 0, A as u64);
+    host_new::<B, _>(10_000, &mut r, &mut m, 8, &mut c);
+    assert_eq!(r[7], WHO);
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let mut r = regs(u32::MAX as u64, 1 << 20, 0, A as u64);
+    host_new::<B, _>(10_000, &mut r, &mut m, 8, &mut c);
+    assert_eq!(r[7], 70_000);
+}
+
+#[test]
+fn new_pay_boundaries() {
+    // a_t of the new account is 211; the payer is 2 (balance 1000, supervisor balance 500)
+    let run = |c: &mut AccCtx, mode: u64| {
+        let mut m = new_mem(10, 0);
+        let mut r = regs(2, 1 << 20, mode, A as u64);
+        host_new::<B, _>(10_000, &mut r, &mut m, 8, c);
+        r[7]
+    };
+    // the whole balance or supervisor balance may pay when the payer's own a_t is 0
+    let mut c = ctx();
+    { let a = c.x.state.accounts.get_mut(&2).unwrap(); a.gratis = u64::MAX; a.balance = 211; }
+    assert_eq!(run(&mut c, 0), 70_000);
+    let mut c = ctx();
+    { let a = c.x.state.accounts.get_mut(&2).unwrap(); a.gratis = u64::MAX; a.supervisor_balance = 211; }
+    assert_eq!(run(&mut c, 1), 70_000);
+    // a supervisor balance short of 211 is CASH
+    let mut c = ctx();
+    c.x.state.accounts.get_mut(&2).unwrap().supervisor_balance = 100;
+    assert_eq!(run(&mut c, 1), CASH);
+    // after paying 211 from the supervisor balance, 1000 + 289 = 1289 is compared with the payer's a_t
+    for (at, want) in [(1200u64, 70_000u64), (1289, 70_000), (1290, CASH), (1500, CASH)] {
+        let mut c = ctx();
+        c.x.state.accounts.get_mut(&2).unwrap().octets = at - 100;
+        assert_eq!(run(&mut c, 1), want, "a_t = {at}");
+    }
+}
+
+#[test]
+fn upgrade_service_id_bound() {
+    let mut m = mem();
+    jam_pvm::mem::write_n(&mut m, A, &[4u8; 32]);
+    let mut c = ctx();
+    let mut r = regs((1 << 32) + 2, A as u64, 11, 12);
+    host_upgrade(10_000, &mut r, &mut m, &mut c);
+    assert_eq!(r[7], WHO);
+    let a2 = c.x.state.accounts.get(&2).unwrap().clone();
+    c.x.state.accounts.insert(u32::MAX, a2);
+    let mut r = regs(u32::MAX as u64, A as u64, 11, 12);
+    host_upgrade(10_000, &mut r, &mut m, &mut c);
+    assert_eq!(r[7], OK);
+    assert_eq!(c.x.state.accounts.get(&u32::MAX).unwrap().code_hash, [4u8; 32]);
+}

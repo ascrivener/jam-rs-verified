@@ -2605,4 +2605,35 @@ mod tests {
         assert!(block_at(&bs, 0, E, C).is_some());
         assert!(!decodes(&bs));
     }
+
+    // ---- mutation triage (docs/audits/2026-12-mutation-triage.md) ----
+
+    #[test]
+    fn avail_assignment_encodes_guarantee_then_time() {
+        let g = Guarantee { report: sample_report(3), slot: 9, credential: vec![] };
+        let mut want = Vec::new();
+        g.encode(&mut want);
+        want.extend_from_slice(&0x0102_0304u32.to_le_bytes());
+        let a = AvailAssignment { guarantee: g, time: 0x0102_0304 };
+        let mut got = Vec::new();
+        a.encode(&mut got);
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn fixed_at_bounds_are_exact() {
+        assert_eq!(fixed_at(&[1, 2], 0, 2), Some((0x0201, 2)));
+        assert_eq!(fixed_at(&[1, 2], 2, 0), Some((0, 2)));
+        assert_eq!(fixed_at(&[1, 2], 1, 2), None);
+        assert_eq!(fixed_at(&[1, 2], 3, 0), None);
+    }
+
+    #[test]
+    fn bits_at_bounds_are_exact() {
+        assert_eq!(bits_at(&[1], 1, 0), Some((vec![], 1)));
+        assert_eq!(bits_at(&[1], 2, 0), None);
+        assert_eq!(bits_at(&[1], 0, 16), None);
+        assert_eq!(bits_at(&[1, 2], 1, 16), None);
+        assert_eq!(bits_at(&[1, 2], 1, 8), Some((vec![false, true, false, false, false, false, false, false], 2)));
+    }
 }

@@ -201,3 +201,36 @@ fn message_layout() {
     let m2 = assurance_message::<StubHash>(&[9; 32], &[]);
     assert_eq!(m.len(), m2.len());
 }
+
+// ---- mutation triage (docs/audits/2026-12-mutation-triage.md) ----
+
+/// 7 validators: ⌊2·7/3⌋ = 4, so 5 assurances make core 0 available (a count of validators not
+/// divisible by 3, where the rounding term matters).
+#[test]
+fn availability_with_seven_validators() {
+    let mut i = input();
+    i.active_ed.push([6; 32]);
+    i.post_active_count = 7;
+    let mut xs = Vec::new();
+    for v in 0..5u16 {
+        xs.push(assurance(v, vec![true, false]));
+    }
+    let (r, out) = run(&i, rho(), &xs).ok().unwrap();
+    assert_eq!(r.len(), 1);
+    assert!(out[0].is_none() && out[1].is_some());
+    // 4 of 7 is not enough
+    let (r, _) = run(&i, rho(), &xs[..4]).ok().unwrap();
+    assert!(r.is_empty());
+}
+
+/// A bitfield shorter than the cores reads as unset past its end.
+#[test]
+fn short_bitfield_reads_unset() {
+    let mut xs = Vec::new();
+    for v in 0..5u16 {
+        xs.push(assurance(v, vec![true]));
+    }
+    let (r, out) = run(&input(), rho(), &xs).ok().unwrap();
+    assert_eq!(r.len(), 1);
+    assert!(out[0].is_none() && out[1].is_some());
+}

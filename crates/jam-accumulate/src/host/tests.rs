@@ -5,7 +5,7 @@ use jam_collections::SortedMap;
 use jam_pvm::mem::Mem;
 use jam_pvm::memory::{Memory, Perm};
 use jam_pvm::psi_h::HostStatus;
-use jam_work::Params;
+use jam_work::{AccumulateInput, Params};
 
 type B = jam_hash::Blake2b;
 
@@ -304,7 +304,8 @@ fn grow_heap_grows_and_charges() {
     let code: [u8; 0] = []; // does not parse: a = 32, b from an empty stack
     let (a, b) = heap_bounds(&code);
     assert_eq!(a, 32);
-    assert!(b > a);
+    // (2^32 - 3 Z_Z - Z_I) / Z_P (mutation triage: pins Z_I)
+    assert_eq!(b, ((1u64 << 32) - 3 * 65536 - (1 << 24)) / 4096);
     let mut r = [0u64; 13];
     r[7] = a + 3;
     let (s, g) = host_grow_heap(10_000, &mut r, &mut m, &code);
@@ -333,4 +334,159 @@ fn grow_heap_out_of_gas() {
     assert_eq!(g, 0);
     assert_eq!(r[7], 40);
     assert!(!Mem::writable(&m, 32 * 4096));
+}
+
+/// The host-call result constants of GP Appendix B, written out (mutation triage: tests elsewhere
+/// compare against the constants themselves, so a wrong constant would go unnoticed).
+#[test]
+fn result_constants() {
+    let m = u64::MAX;
+    assert_eq!([NONE, WHAT, OOB, WHO, FULL, CORE, CASH, LOW, HUH, OK], [m, m - 1, m - 2, m - 3, m - 4, m - 5, m - 6, m - 7, m - 8, 0]);
+    assert_eq!(WHAT, 0xFFFF_FFFF_FFFF_FFFE);
+    assert_eq!(HUH, 0xFFFF_FFFF_FFFF_FFF7);
+}
+
+// ---- mutation triage (docs/audits/2026-12-mutation-triage.md) ----
+
+#[test]
+fn add_gas_and_charge_at_the_bounds() {
+    assert_eq!(add_gas(1, Some(u64::MAX - 1)), Some(u64::MAX));
+    assert_eq!(add_gas(2, Some(u64::MAX - 1)), None);
+    assert_eq!(add_gas(5, Some(7)), Some(12));
+    assert_eq!(add_gas(5, None), None);
+    assert_eq!(charge(10, Some(10)), Some(0));
+    assert_eq!(charge(9, Some(10)), None);
+    assert_eq!(charge(10, None), None);
+}
+
+#[test]
+fn ranges_at_2_32() {
+    let mut m = Memory::empty();
+    Mem::set_page(&mut m, 0xffff_f000, Perm::Write);
+    // the last page: [2^32 - 4096, 2^32) is in range, one octet more is not
+    assert!(range_readable(&m, 0xffff_f000, 4096));
+    assert!(!range_readable(&m, 0xffff_f000, 4097));
+    assert!(range_readable(&m, 0xffff_fff0, 16));
+    // a start of exactly 2^32 with n > 0 is out of range (as is anything past it)
+    assert!(!range_readable(&m, 1 << 32, 1));
+    assert!(range_readable(&m, 1 << 32, 0));
+    assert!(!range_readable(&m, (1 << 32) + 1, 1));
+    // n alone beyond 2^32 - a
+    assert!(!range_readable(&m, 0xffff_f000, 1 << 32));
+    // the last page of a range is checked: [0x10000, 0x12000) needs pages 0x10 and 0x11 only
+    let m = mem();
+    assert!(range_writable(&m, 0x10000, 0x2000));
+    assert!(!range_writable(&m, 0x10000, 0x2001));
+    assert_eq!(read_mem(&m, 0x11ff0, 16).map(|v| v.len()), Some(16));
+    assert_eq!(read_mem(&m, 0x11ff0, 17), None);
+}
+
+#[test]
+fn write_value_offset_and_length_clamps() {
+    let v: &[u8] = &[1, 2, 3, 4];
+    // f0 = |v|: nothing to write, so even a read-only o does not panic
+    let mut m = mem();
+    let mut r = [0u64; 13];
+    let (s, _) = write_value(7, &mut r, &mut m, Some(v), 0x20000, 4, 10);
+    assert!(matches!(s, HostStatus::Cont));
+    assert_eq!(r[7], 4);
+    // f0 = |v| - 1 and z = 1: writes the last octet
+    let (s, _) = write_value(7, &mut r, &mut m, Some(v), 0x10000, 3, 1);
+    assert!(matches!(s, HostStatus::Cont));
+    assert_eq!(read(&m, 0x10000, 2), vec![4, 0]);
+    // z = |v| - f exactly: the whole tail; z larger is clamped to it
+    let (_, _) = write_value(7, &mut r, &mut m, Some(v), 0x10000, 1, 3);
+    assert_eq!(read(&m, 0x10000, 4), vec![2, 3, 4, 0]);
+    let (_, _) = write_value(7, &mut r, &mut m, Some(v), 0x10100, 1, 9);
+    assert_eq!(read(&m, 0x10100, 4), vec![2, 3, 4, 0]);
+    // z = 2 below |v| - f = 3: two octets only
+    let (_, _) = write_value(7, &mut r, &mut m, Some(v), 0x10200, 1, 2);
+    assert_eq!(read(&m, 0x10200, 3), vec![2, 3, 0]);
+    // l = 1 at a read-only address panics
+    let (s, _) = write_value(7, &mut r, &mut m, Some(v), 0x20000, 3, 1);
+    assert!(matches!(s, HostStatus::Panic));
+}
+
+/// A standard program blob with `ro` read-only octets, no read-write data, `z` heap pages, stack size
+/// `s` and empty code (the GP §A.7 layout).
+fn std_blob(ro: &[u8], z: u16, s: u32) -> Vec<u8> {
+    let mut b = vec![0u8]; // metadata length 0
+    b.extend_from_slice(&(ro.len() as u32).to_le_bytes()[..3]);
+    b.extend_from_slice(&[0, 0, 0]);
+    b.extend_from_slice(&z.to_le_bytes());
+    b.extend_from_slice(&s.to_le_bytes()[..3]);
+    b.extend_from_slice(ro);
+    b.extend_from_slice(&0u32.to_le_bytes());
+    b
+}
+
+#[test]
+fn heap_bounds_round_to_zones() {
+    let zone = 65536u64;
+    let top = (1u64 << 32) - 3 * zone - (1 << 24);
+    assert_eq!(heap_bounds(&std_blob(&[], 0, 0)), (32, top / 4096));
+    assert_eq!(heap_bounds(&std_blob(&[7], 0, 1)), (48, (top - zone) / 4096));
+    assert_eq!(heap_bounds(&std_blob(&[7; 3], 0, zone as u32 + 1)), (48, (top - 2 * zone) / 4096));
+}
+
+#[test]
+fn count_writable_excludes_b() {
+    let mut m = Memory::empty();
+    for p in 0..3u32 {
+        Mem::set_page(&mut m, p * 4096, Perm::Write);
+    }
+    assert_eq!(count_writable(&m, 0, 2), 2);
+    assert_eq!(count_writable(&m, 1, 3), 2);
+    assert_eq!(count_writable(&m, 2, 2), 0);
+}
+
+#[test]
+fn fetch_gas_table() {
+    let want: [(u64, u64); 17] = [
+        (390, 0), (103, 0), (80, 96), (85, 96), (85, 96), (171, 0), (171, 0), (85, 96), (84, 0),
+        (88, 0), (111, 0), (317, 0), (250, 0), (95, 96), (287, 400), (355, 344), (80, 0),
+    ];
+    for (c, w) in want.iter().enumerate() {
+        assert_eq!(fetch_gas(c as u64), *w, "case {c}");
+    }
+    assert_eq!(fetch_gas(u64::MAX), (80, 0));
+}
+
+#[test]
+fn fetch_value_inputs() {
+    use jam_codec::Encode;
+    let t = |a: u64| {
+        AccumulateInput::Transfer(jam_work::DeferredTransfer {
+            source: 1, dest: 2, dest_supervisor: false, amount: a, memo: vec![0; 128], gas: 5,
+        })
+    };
+    let inputs = [t(10), t(20)];
+    let enc = |i: &AccumulateInput| {
+        let mut o = Vec::new();
+        i.encode(&mut o);
+        o
+    };
+    let mut all = Vec::new();
+    jam_codec::encode_var_seq(&inputs[..], &mut all);
+    assert_eq!(fetch_value(&params(), &[], &inputs, 14, 0), Some(all));
+    assert_eq!(fetch_value(&params(), &[], &inputs, 15, 0), Some(enc(&inputs[0])));
+    assert_eq!(fetch_value(&params(), &[], &inputs, 15, 1), Some(enc(&inputs[1])));
+    assert_eq!(fetch_value(&params(), &[], &inputs, 15, 2), None);
+    assert_eq!(fetch_value(&params(), &[], &inputs, 13, 0), None);
+    assert_eq!(fetch_value(&params(), &[], &[], 14, 0), Some(vec![0]));
+}
+
+#[test]
+fn named_account_ids() {
+    let mut d: Accounts = SortedMap::empty();
+    let mut a = account();
+    a.balance = 7;
+    d.insert(2, a.clone());
+    a.balance = 9;
+    d.insert(u32::MAX, a);
+    let me = account();
+    assert_eq!(named_account(&me, &d, 2).map(|x| x.balance), Some(7));
+    assert_eq!(named_account(&me, &d, u32::MAX as u64).map(|x| x.balance), Some(9));
+    assert!(named_account(&me, &d, (1 << 32) + 2).is_none());
+    assert_eq!(named_account(&me, &d, u64::MAX).map(|x| x.balance), Some(1000));
 }

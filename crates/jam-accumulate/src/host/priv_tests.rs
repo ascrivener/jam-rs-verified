@@ -250,3 +250,53 @@ fn designate_checks() {
     let (s, _) = host_designate(u64::MAX, &mut r, &mut m, &params(), &mut c);
     assert!(matches!(s, HostStatus::Oog));
 }
+
+// ---- mutation triage (docs/audits/2026-12-mutation-triage.md) ----
+
+#[test]
+fn bless_may_restate_a_role_it_does_not_hold() {
+    // the manager (1) names the current delegator (4) and registrar (5) again: allowed
+    let (mut c, mut m) = (ctx(1), mem());
+    let mut r = keep();
+    r[9] = 4;
+    r[10] = 5;
+    host_bless(10_000, &mut r, &mut m, &params(), &mut c);
+    assert_eq!(r[7], OK);
+}
+
+#[test]
+fn not_service_ids_each_bound() {
+    let m = u32::MAX as u64;
+    assert!(!not_service_ids(m, m, m));
+    assert!(not_service_ids(m + 1, 0, 0) && not_service_ids(0, m + 1, 0) && not_service_ids(0, 0, m + 1));
+    assert!(not_service_ids(1 << 40, 0, 0) && not_service_ids(0, 1 << 40, 0) && not_service_ids(0, 0, 1 << 40));
+}
+
+#[test]
+fn valid_key_count_bounds() {
+    assert!(!valid_key_count(4, 3)); // c = 1
+    assert!(valid_key_count(4, 6)); // c = 2
+    assert!(valid_key_count(4, 12)); // c = C
+    assert!(!valid_key_count(4, 15)); // c = C + 1
+    assert!(!valid_key_count(4, 7)); // not a multiple of 3
+}
+
+#[test]
+fn chunks336_takes_consecutive_keys() {
+    let b: Vec<u8> = (0..3 * 336).map(|i| (i / 336) as u8 + 1).collect();
+    let ks = chunks336(&b, 3);
+    assert_eq!(ks.len(), 3);
+    for (i, k) in ks.iter().enumerate() {
+        assert_eq!(k, &[i as u8 + 1; 336]);
+    }
+}
+
+#[test]
+fn assign_assigner_id_bound() {
+    // a = 2^32 - 1 is a service id; above it is WHO
+    let (mut c, mut m) = (ctx(3), mem());
+    let mut r = assign_regs(1, u32::MAX as u64);
+    host_assign(10_000, &mut r, &mut m, &params(), &mut c);
+    assert_eq!(r[7], OK);
+    assert_eq!(c.x.state.assigners, vec![2, u32::MAX]);
+}
