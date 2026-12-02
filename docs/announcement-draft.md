@@ -30,7 +30,7 @@ proved ARM64 recompiler; it also trusts an ARM64 model (our fork of LNSym), the 
 unverified runtime that maps and calls the generated code and the OS calls it makes (README, "The recompiler adds to the trusted base").
 The theorem is `Refines.JamBlock.Wrapper.import_block_spec_interp` (`lean/Refines/JamBlock/Wrapper.lean`); its hypotheses are listed in
 the README under "Preconditions to discharge" (jam-block rows); CI, including the axiom check, is green at that commit: https://github.com/ascrivener/jam-rs-verified/actions/runs/46774790388.
-To rebuild and check: `cd lean && lake build && lake env lean AxiomCheck.lean`.
+To check it yourself (about 15 minutes from a fresh clone): https://github.com/ascrivener/jam-rs-verified/blob/main/VERIFY.md.
 
 ---
 
