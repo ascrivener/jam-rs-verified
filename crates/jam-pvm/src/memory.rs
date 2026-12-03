@@ -189,6 +189,29 @@ impl Memory {
         }
     }
 
+    /// The number of writable pages among the page indices $a, \dots, b - 1$, below $2^{20}$: a walk over
+    /// the permission directories that skips a whole directory of $2^{10}$ pages when it is empty (no
+    /// accessible page). Proved to be jam-lean's count for $b \le 2^{20}$
+    /// (`Refines.JamPvm.count_writable_pages_loop_spec`, `memory_memOK`).
+    pub fn count_writable_pages(&self, a: u64, b: u64) -> u64 {
+        let mut c: u64 = 0;
+        let mut p = a;
+        while p < b && p < (1u64 << 20) {
+            match &self.perm_dirs[(p / DIR_PAGES as u64) as usize] {
+                Slot::Empty => {
+                    p = (p / DIR_PAGES as u64 + 1) * DIR_PAGES as u64;
+                }
+                Slot::Full(d) => {
+                    if let Perm::Write = d.perms[(p % DIR_PAGES as u64) as usize] {
+                        c += 1;
+                    }
+                    p += 1;
+                }
+            }
+        }
+        c
+    }
+
     /// $a \in \mathbb{V}^\ast_\mu$: the page of `a` is writable.
     ///
     /// Refines `PVM.Memory.writable`.

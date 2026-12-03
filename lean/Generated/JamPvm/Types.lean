@@ -213,7 +213,7 @@ structure memory.Memory where
   dirs : alloc.vec.Vec (memory.Slot memory.Dir)
 
 /-- Trait declaration: [jam_pvm::mem::Mem]
-    Source: 'crates/jam-pvm/src/mem.rs', lines 13:0-24:1
+    Source: 'crates/jam-pvm/src/mem.rs', lines 13:0-28:1
     Visibility: public -/
 structure mem.Mem (Self : Type _) where
   read : Self → Std.U32 → Result Std.U8
@@ -221,6 +221,7 @@ structure mem.Mem (Self : Type _) where
   readable : Self → Std.U32 → Result Bool
   writable : Self → Std.U32 → Result Bool
   set_page : Self → Std.U32 → memory.Perm → Result Self
+  count_writable_pages : Self → Std.U64 → Std.U64 → Result Std.U64
 
 /-- [jam_pvm::program::Program]
     Source: 'crates/jam-pvm/src/program.rs', lines 10:0-17:1

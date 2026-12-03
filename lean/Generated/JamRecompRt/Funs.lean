@@ -216,6 +216,44 @@ def host_loop.psi_h_native
       host_loop.run CallInst jam_pvmpsi_hHostHNativeMemInst none pl c ctx mem i
         gas ch regs host
 
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::count_writable_pages]: loop 0:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 63:8-68:9
+    Visibility: public -/
+@[rust_loop]
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages_loop
+  (self : native_mem.NativeMem) (b : Std.U64) (c : Std.U64) (p : Std.U64) :
+  Result Std.U64
+  := do
+  if p < b
+  then
+    let i ← 1#u64 <<< 20#i32
+    if p < i
+    then
+      let i1 ← lift (UScalar.cast .Usize p)
+      let i2 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+          self.perms i1
+      let c1 ← if i2 = 2#u8
+                 then c + 1#u64
+                 else ok c
+      let p1 ← p + 1#u64
+      native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages_loop self b
+        c1 p1
+    else ok c
+  else ok c
+partial_fixpoint
+
+/-- [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}::count_writable_pages]:
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 60:4-70:5
+    Visibility: public -/
+@[reducible]
+def native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages
+  (self : native_mem.NativeMem) (a : Std.U64) (b : Std.U64) :
+  Result Std.U64
+  := do
+  native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages_loop self b
+    0#u64 a
+
 /-- [jam_recomp_rt::native_mem::perm_byte]:
     Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 29:0-35:1
     Visibility: public -/
@@ -289,7 +327,7 @@ def native_mem.NativeMem.Insts.Jam_pvmMemMem.read
     self.region i
 
 /-- Trait implementation: [jam_recomp_rt::native_mem::{impl jam_pvm::mem::Mem for jam_recomp_rt::native_mem::NativeMem}]
-    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 44:0-60:1 -/
+    Source: 'crates/jam-recomp-rt/src/native_mem.rs', lines 44:0-71:1 -/
 @[reducible]
 def native_mem.NativeMem.Insts.Jam_pvmMemMem : jam_pvm.mem.Mem
   native_mem.NativeMem := {
@@ -298,6 +336,8 @@ def native_mem.NativeMem.Insts.Jam_pvmMemMem : jam_pvm.mem.Mem
   readable := native_mem.NativeMem.Insts.Jam_pvmMemMem.readable
   writable := native_mem.NativeMem.Insts.Jam_pvmMemMem.writable
   set_page := native_mem.NativeMem.Insts.Jam_pvmMemMem.set_page
+  count_writable_pages :=
+    native_mem.NativeMem.Insts.Jam_pvmMemMem.count_writable_pages
 }
 
 /-- [jam_recomp_rt::place::fits]:

@@ -1763,6 +1763,64 @@ def memory.Memory.empty : Result memory.Memory := do
       memory.Dir.Insts.CoreCloneClone) memory.Slot.Empty i1
   ok { perm_dirs := v, dirs := v1 }
 
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::count_writable_pages]: loop 0:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 199:8-211:9
+    Visibility: public -/
+@[rust_loop]
+def memory.Memory.count_writable_pages_loop
+  (self : memory.Memory) (b : Std.U64) (c : Std.U64) (p : Std.U64) :
+  Result Std.U64
+  := do
+  if p < b
+  then
+    let i ← 1#u64 <<< 20#i32
+    if p < i
+    then
+      let i1 ← lift (UScalar.cast .U64 memory.DIR_PAGES)
+      let i2 ← p / i1
+      let i3 ← lift (UScalar.cast .Usize i2)
+      let s ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (memory.Slot
+          memory.PermDir)) self.perm_dirs i3
+      match s with
+      | memory.Slot.Empty =>
+        let i4 ← lift (UScalar.cast .U64 memory.DIR_PAGES)
+        let i5 ← p / i4
+        let i6 ← i5 + 1#u64
+        let i7 ← lift (UScalar.cast .U64 memory.DIR_PAGES)
+        let p1 ← i6 * i7
+        memory.Memory.count_writable_pages_loop self b c p1
+      | memory.Slot.Full d =>
+        let i4 ← lift (UScalar.cast .U64 memory.DIR_PAGES)
+        let i5 ← p % i4
+        let i6 ← lift (UScalar.cast .Usize i5)
+        let p1 ← Array.index_usize d.perms i6
+        let c1 ←
+          match p1 with
+          | memory.Perm.None => ok c
+          | memory.Perm.Read => ok c
+          | memory.Perm.Write => c + 1#u64
+        let p2 ← p + 1#u64
+        memory.Memory.count_writable_pages_loop self b c1 p2
+    else ok c
+  else ok c
+partial_fixpoint
+
+/-- [jam_pvm::memory::{jam_pvm::memory::Memory}::count_writable_pages]:
+    Source: 'crates/jam-pvm/src/memory.rs', lines 196:4-213:5
+    Visibility: public -/
+@[reducible]
+def memory.Memory.count_writable_pages
+  (self : memory.Memory) (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  memory.Memory.count_writable_pages_loop self b 0#u64 a
+
+/-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::count_writable_pages]:
+    Source: 'crates/jam-pvm/src/mem.rs', lines 46:4-48:5
+    Visibility: public -/
+def memory.Memory.Insts.Jam_pvmMemMem.count_writable_pages
+  (self : memory.Memory) (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  memory.Memory.count_writable_pages self a b
+
 /-- [jam_pvm::memory::PAGE_SIZE]
     Source: 'crates/jam-pvm/src/memory.rs', lines 36:0-36:32
     Visibility: public -/
@@ -1805,7 +1863,7 @@ def memory.all_none (perms : Array memory.Perm 1024#usize) : Result Bool := do
   memory.all_none_loop perms 0#usize
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::set_page]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 209:4-228:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 232:4-251:5
     Visibility: public -/
 def memory.Memory.set_page
   (self : memory.Memory) (a : Std.U32) (perm : memory.Perm) :
@@ -1856,7 +1914,7 @@ def memory.Memory.set_page
       ok { self with perm_dirs := v }
 
 /-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::set_page]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 39:4-41:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 43:4-45:5
     Visibility: public -/
 def memory.Memory.Insts.Jam_pvmMemMem.set_page
   (self : memory.Memory) (a : Std.U32) (perm : memory.Perm) :
@@ -1879,7 +1937,7 @@ def memory.Memory.perm
     Array.index_usize d.perms i1
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::writable]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 195:4-200:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 218:4-223:5
     Visibility: public -/
 def memory.Memory.writable
   (self : memory.Memory) (a : Std.U32) : Result Bool := do
@@ -1890,7 +1948,7 @@ def memory.Memory.writable
   | memory.Perm.Write => ok true
 
 /-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::writable]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 36:4-38:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 40:4-42:5
     Visibility: public -/
 def memory.Memory.Insts.Jam_pvmMemMem.writable
   (self : memory.Memory) (a : Std.U32) : Result Bool := do
@@ -1908,7 +1966,7 @@ def memory.Memory.readable
   | memory.Perm.Write => ok true
 
 /-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::readable]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 33:4-35:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 37:4-39:5
     Visibility: public -/
 def memory.Memory.Insts.Jam_pvmMemMem.readable
   (self : memory.Memory) (a : Std.U32) : Result Bool := do
@@ -1982,7 +2040,7 @@ def memory.Memory.write
       ok { self with dirs := v2 }
 
 /-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::write]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 30:4-32:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 34:4-36:5
     Visibility: public -/
 def memory.Memory.Insts.Jam_pvmMemMem.write
   (self : memory.Memory) (a : Std.U32) (v : Std.U8) :
@@ -2023,14 +2081,14 @@ def memory.Memory.read
     Array.index_usize pg.data i1
 
 /-- [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}::read]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 27:4-29:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 31:4-33:5
     Visibility: public -/
 def memory.Memory.Insts.Jam_pvmMemMem.read
   (self : memory.Memory) (a : Std.U32) : Result Std.U8 := do
   memory.Memory.read self a
 
 /-- Trait implementation: [jam_pvm::mem::{impl jam_pvm::mem::Mem for jam_pvm::memory::Memory}]
-    Source: 'crates/jam-pvm/src/mem.rs', lines 26:0-42:1 -/
+    Source: 'crates/jam-pvm/src/mem.rs', lines 30:0-49:1 -/
 @[reducible]
 def memory.Memory.Insts.Jam_pvmMemMem : mem.Mem memory.Memory := {
   read := memory.Memory.Insts.Jam_pvmMemMem.read
@@ -2038,10 +2096,12 @@ def memory.Memory.Insts.Jam_pvmMemMem : mem.Mem memory.Memory := {
   readable := memory.Memory.Insts.Jam_pvmMemMem.readable
   writable := memory.Memory.Insts.Jam_pvmMemMem.writable
   set_page := memory.Memory.Insts.Jam_pvmMemMem.set_page
+  count_writable_pages :=
+    memory.Memory.Insts.Jam_pvmMemMem.count_writable_pages
 }
 
 /-- [jam_pvm::mem::set_pages]: loop 0:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 71:4-74:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 78:4-81:5
     Visibility: public -/
 @[rust_loop]
 def mem.set_pages_loop
@@ -2060,7 +2120,7 @@ def mem.set_pages_loop
 partial_fixpoint
 
 /-- [jam_pvm::mem::set_pages]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 69:0-75:1
+    Source: 'crates/jam-pvm/src/mem.rs', lines 76:0-82:1
     Visibility: public -/
 @[reducible]
 def mem.set_pages
@@ -2071,7 +2131,7 @@ def mem.set_pages
   mem.set_pages_loop MemInst m first count acc 0#u32
 
 /-- [jam_pvm::mem::write_n]: loop 0:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 60:4-63:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 67:4-70:5
     Visibility: public -/
 @[rust_loop]
 def mem.write_n_loop
@@ -2092,7 +2152,7 @@ def mem.write_n_loop
 partial_fixpoint
 
 /-- [jam_pvm::mem::write_n]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 58:0-64:1
+    Source: 'crates/jam-pvm/src/mem.rs', lines 65:0-71:1
     Visibility: public -/
 @[reducible]
 def mem.write_n
@@ -5893,7 +5953,7 @@ def gas_charge.charge_gas
     else ok (exec.Status.Oog, rho, false)
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 312:8-324:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 335:8-347:5
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.memory_exception_loop
@@ -5933,7 +5993,7 @@ def memory.Memory.memory_exception_loop
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::memory_exception]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 310:4-324:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 333:4-347:5
     Visibility: public -/
 @[reducible]
 def memory.Memory.memory_exception
@@ -5943,7 +6003,7 @@ def memory.Memory.memory_exception
   memory.Memory.memory_exception_loop self start n write 0#u64
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 296:8-300:9
+    Source: 'crates/jam-pvm/src/memory.rs', lines 319:8-323:9
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.store_loop0
@@ -5965,7 +6025,7 @@ def memory.Memory.store_loop0
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 1:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 296:8-300:9
+    Source: 'crates/jam-pvm/src/memory.rs', lines 319:8-323:9
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.store_loop1
@@ -5987,7 +6047,7 @@ def memory.Memory.store_loop1
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 2:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 283:24-288:25
+    Source: 'crates/jam-pvm/src/memory.rs', lines 306:24-311:25
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.store_loop2
@@ -6009,7 +6069,7 @@ def memory.Memory.store_loop2
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]: loop 3:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 296:8-300:9
+    Source: 'crates/jam-pvm/src/memory.rs', lines 319:8-323:9
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.store_loop3
@@ -6031,7 +6091,7 @@ def memory.Memory.store_loop3
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::store]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 275:4-301:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 298:4-324:5
     Visibility: public -/
 def memory.Memory.store
   (self : memory.Memory) (a : Std.U32) (n : Std.Usize) (v : Std.U64) :
@@ -6069,7 +6129,7 @@ def memory.Memory.store
   else memory.Memory.store_loop3 self a n 0#usize v
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 254:20-257:21
+    Source: 'crates/jam-pvm/src/memory.rs', lines 277:20-280:21
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.load_loop0
@@ -6089,7 +6149,7 @@ def memory.Memory.load_loop0
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]: loop 1:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 262:12-265:13
+    Source: 'crates/jam-pvm/src/memory.rs', lines 285:12-288:13
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.load_loop1
@@ -6110,7 +6170,7 @@ def memory.Memory.load_loop1
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::load]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 246:4-268:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 269:4-291:5
     Visibility: public -/
 def memory.Memory.load
   (self : memory.Memory) (a : Std.U32) (n : Std.Usize) : Result Std.U64 := do
@@ -8140,7 +8200,7 @@ def instr.Instr.Insts.CoreCmpEq : core.cmp.Eq instr.Instr := {
 }
 
 /-- [jam_pvm::mem::read_n]: loop 0:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 49:4-52:5
+    Source: 'crates/jam-pvm/src/mem.rs', lines 56:4-59:5
     Visibility: public -/
 @[rust_loop]
 def mem.read_n_loop
@@ -8160,7 +8220,7 @@ def mem.read_n_loop
 partial_fixpoint
 
 /-- [jam_pvm::mem::read_n]:
-    Source: 'crates/jam-pvm/src/mem.rs', lines 47:0-53:1
+    Source: 'crates/jam-pvm/src/mem.rs', lines 54:0-60:1
     Visibility: public -/
 @[reducible]
 def mem.read_n
@@ -8303,7 +8363,7 @@ def memory.Perm.Insts.CoreFmtDebug : core.fmt.Debug memory.Perm := {
 }
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read_n]: loop 0:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 235:8-238:9
+    Source: 'crates/jam-pvm/src/memory.rs', lines 258:8-261:9
     Visibility: public -/
 @[rust_loop]
 def memory.Memory.read_n_loop
@@ -8323,7 +8383,7 @@ def memory.Memory.read_n_loop
 partial_fixpoint
 
 /-- [jam_pvm::memory::{jam_pvm::memory::Memory}::read_n]:
-    Source: 'crates/jam-pvm/src/memory.rs', lines 233:4-239:5
+    Source: 'crates/jam-pvm/src/memory.rs', lines 256:4-262:5
     Visibility: public -/
 @[reducible]
 def memory.Memory.read_n

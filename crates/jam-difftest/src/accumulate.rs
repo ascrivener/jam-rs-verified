@@ -291,9 +291,9 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
         let (regs0, (s, g)) = match f {
             "gas" => (regs, host_gas(gas, &mut regs)),
             "grow_heap" => {
-                // `host_grow_heap` itself counts the writable pages of [a, b), about 2^20 of them,
-                // which overflows the Lean interpreter's stack. Its parts are checked instead:
-                // `heap_bounds` on a blob, and `count_writable` on a window of the memory.
+                // `host_grow_heap` itself is too deep for the Lean interpreter's stack (its
+                // `set_page` loop). Its parts are checked instead: `heap_bounds` on a blob, and
+                // `count_writable` on a small window and on a wide one of the memory.
                 let code = bytes(rng, 24);
                 let (a, b) = heap_bounds(&code);
                 writeln!(w, "acc_bounds {} {a} {b}", hex(&code))?;
@@ -301,6 +301,16 @@ pub fn cases(w: &mut impl Write, rng: &mut Lcg, n: usize) -> io::Result<()> {
                 let hi = lo + below(rng, 5);
                 let c = count_writable(&m, lo, hi);
                 writeln!(w, "acc_count {} {lo} {hi} {c}", join(&page_strs))?;
+                // A wide window, up to the whole page space: the page memory's walk skips each
+                // empty directory, so this crosses allocated and empty ones.
+                let lo2 = below(rng, 20);
+                let hi2 = match below(rng, 3) {
+                    0 => (1u64 << 20) - below(rng, 3),
+                    1 => 1024 * (1 + below(rng, 4)) + below(rng, 3),
+                    _ => lo2 + below(rng, 3000),
+                };
+                let c2 = count_writable(&m, lo2, hi2);
+                writeln!(w, "acc_count {} {lo2} {hi2} {c2}", join(&page_strs))?;
                 (regs, host_gas(gas, &mut regs))
             }
             "fetch" => {
