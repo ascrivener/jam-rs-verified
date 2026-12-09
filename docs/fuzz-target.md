@@ -60,7 +60,16 @@ aarch64 and do not cover this image.
   headers, and eq. 11.38 needs a header's parent and prior state root, so they cannot stand in for
   headers: a report anchored before the `Initialize` header fails the anchor check. jam-lean's
   target does the same. The protocol says the check should be skipped when `feature-ancestry` is
-  off; the target cannot skip it without changing the proved import, so it does not.
+  off; the target cannot skip it without changing the proved import, so it does not (Adam,
+  2026-12-09: left as is).
+  In the GP 0.8.1 campaign (jam-fuzzing branch `0.8.1-campaign`, `fuzz` spec) the fuzzer negotiates
+  no ancestry: it offers features 0x2 (forks only) and sends an empty ancestry list, and each trace
+  starts with `Initialize` part-way along a chain. Replayed locally after the `fuzz`-spec update
+  (PR 235), 8 of the 13 campaign traces reject a block the trace imports, at the GP anchor check:
+  each has a report whose lookup anchor is older than the `Initialize` header (1796655877_4021,
+  1796667316_2387, 1796669070_3210, 1796668954_2631, 1796670637_2934, 1796725955_2559,
+  1796729100_9104, 1796815084_2574). The other 5 pass, and no state root differed. Full ancestry
+  headers from the fuzzer, i.e. the last 𝖫 headers before the `Initialize` header, would resolve it.
 * **GetState.** The held key-values for that header hash; an unknown hash closes the connection.
 * **Specs.** `JAM_FUZZ_SPEC` = `tiny`, `fuzz` or `full`, with the parameters of fuzz-proto's
   "Protocol Parameters" table (`src/params.rs`). `tiny` is jam-lean's `Params.tiny` with
