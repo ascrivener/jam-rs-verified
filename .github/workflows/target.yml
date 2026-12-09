@@ -3,8 +3,8 @@ name: Fuzzer target image
 # the repository root) and checks it runs the way jam-fuzzing runs any Docker target (--user
 # uid:gid, --init, data dir mounted at /tmp/jam_fuzz, socket /tmp/jam_fuzz/fuzz.sock, JAM_FUZZ*
 # variables) and answers jam-fuzzing's official GP v0.8.1 fuzzer sessions (fuzz-proto/examples/
-# 0.8.1, forks and no_forks, at the commit crates/jam-rs-target/scripts/fetch-jam-fuzzing.sh pins)
-# as recorded, driven through the socket by jam-fuzzing's own minifuzz, both sessions against one
+# 0.8.1, forks and no_forks, at the commit crates/jam-rs-target/scripts/fetch-jam-fuzzing.sh pins,
+# recorded on the `fuzz` spec, so the container runs with JAM_FUZZ_SPEC=fuzz) as recorded, driven through the socket by jam-fuzzing's own minifuzz, both sessions against one
 # container (a fresh session per connection). Then, from main only, it pushes the image to
 # ghcr.io/ascrivener/jam-rs-verified (latest + short SHA). Pull requests that touch the target build
 # and check it without pushing. Separate from ci.yml so other PRs' CI stays as it is.
@@ -32,8 +32,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   IMAGE: ghcr.io/ascrivener/jam-rs-verified
-  # davxy/jam-types-py v0.8.1, which minifuzz decodes the GP v0.8.1 sessions with.
-  JAM_TYPES_PY: 954e53b1d657d0430c3561279236871cdcd4f9ba
+  # davxy/jam-types-py v0.8.1 (fea2be3, "fuzz spec update": the `fuzz` spec with 51 validators,
+  # epochs of 30 slots, 4 tickets per block), which minifuzz decodes the GP v0.8.1 sessions with.
+  JAM_TYPES_PY: fea2be39961a6f0ccc14f5de89df1dfc8d50745e
 jobs:
   image:
     runs-on: ubuntu-latest
@@ -73,13 +74,13 @@ jobs:
           D="$RUNNER_TEMP/jam_fuzz"; mkdir -p "$D"; chmod 0777 "$D"
           docker run -d --name jrt --init --platform linux/amd64 --user "$(id -u):$(id -g)" \
             -v "$D:/tmp/jam_fuzz" \
-            -e JAM_FUZZ=1 -e JAM_FUZZ_SPEC=tiny -e JAM_FUZZ_DATA_PATH=/tmp/jam_fuzz \
+            -e JAM_FUZZ=1 -e JAM_FUZZ_SPEC=fuzz -e JAM_FUZZ_DATA_PATH=/tmp/jam_fuzz \
             -e JAM_FUZZ_SOCK_PATH=/tmp/jam_fuzz/fuzz.sock -e JAM_FUZZ_LOG_LEVEL=info \
             jam-rs-target:ci
           for i in $(seq 1 60); do [ -S "$D/fuzz.sock" ] && break; sleep 1; done
           [ -S "$D/fuzz.sock" ] || { docker logs jrt; exit 1; }
           F="$RUNNER_TEMP/jam-fuzzing/fuzz-proto"
-          crates/jam-rs-target/scripts/minifuzz-check.sh python "$F/minifuzz/minifuzz.py" "$D/fuzz.sock" \
+          crates/jam-rs-target/scripts/minifuzz-check.sh python "$F/minifuzz/minifuzz.py" "$D/fuzz.sock" fuzz \
             "$F/examples/0.8.1/forks" "$F/examples/0.8.1/no_forks" \
             || { docker logs jrt 2>&1 | tail -50; exit 1; }
           docker rm -f jrt

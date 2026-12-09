@@ -4,7 +4,7 @@
 //! recorded 0.8.1 sessions: `session_examples` below when `JAM_FUZZ_EXAMPLES` is set, and through
 //! the socket with minifuzz in the Target workflow.
 
-use jam_rs_target::params::tiny;
+use jam_rs_target::params::{fuzz, tiny};
 use jam_rs_target::session::{Level, Session};
 use jam_rs_target::wire::{encode_response, read_message, write_message, Response};
 
@@ -122,12 +122,13 @@ fn framing() {
 }
 
 /// jam-fuzzing's recorded GP v0.8.1 sessions, replayed in-process (set `JAM_FUZZ_EXAMPLES` to
-/// `fuzz-proto/examples/0.8.1`; `scripts/fetch-jam-fuzzing.sh` fetches them).
+/// `fuzz-proto/examples/0.8.1`; `scripts/fetch-jam-fuzzing.sh` fetches them). They are recorded on
+/// the `fuzz` spec (jam-fuzzing PR 237).
 #[test]
-#[ignore = "needs JAM_FUZZ_EXAMPLES (jam-fuzzing fuzz-proto/examples/0.8.1 at 15f206d)"]
+#[ignore = "needs JAM_FUZZ_EXAMPLES (jam-fuzzing fuzz-proto/examples/0.8.1 at 1b85472)"]
 fn session_examples() {
     let dir = std::path::PathBuf::from(std::env::var("JAM_FUZZ_EXAMPLES").expect("set JAM_FUZZ_EXAMPLES"));
-    let p = tiny();
+    let p = fuzz();
     let srs = jam_rs_target::srs();
     for sub in ["no_forks", "forks"] {
         let r = jam_rs_target::replay(&dir.join(sub), &p, &srs, Level::Error).unwrap();

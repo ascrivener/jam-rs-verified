@@ -2,13 +2,14 @@
 # Drive a running target with jam-fuzzing's minifuzz over its Unix socket, one recorded session
 # directory per call, and fail unless every request got the recorded response. minifuzz itself
 # exits 0 after a mismatch (it prints and stops), so this counts its output instead.
-# Usage: minifuzz-check.sh PYTHON MINIFUZZ SOCK DIR...
-# PYTHON must have jam-types-py v0.8.1 installed (954e53b).
+# Usage: minifuzz-check.sh PYTHON MINIFUZZ SOCK SPEC DIR...
+# SPEC is the sessions' spec (tiny, fuzz or full; jam-fuzzing's 0.8.1 examples are on fuzz) and must
+# be the target's JAM_FUZZ_SPEC. PYTHON must have jam-types-py v0.8.1 installed (fea2be3).
 set -euo pipefail
-PY=$1; MF=$2; SOCK=$3; shift 3
+PY=$1; MF=$2; SOCK=$3; SPEC=$4; shift 4
 for d in "$@"; do
   n=$(ls "$d" | grep -c '_fuzzer_.*\.bin$')
-  out=$("$PY" "$MF" -d "$d" --target-sock "$SOCK" --spec tiny 2>&1) || { echo "$out"; echo "::error::minifuzz failed on $d"; exit 1; }
+  out=$("$PY" "$MF" -d "$d" --target-sock "$SOCK" --spec "$SPEC" 2>&1) || { echo "$out"; echo "::error::minifuzz failed on $d"; exit 1; }
   pairs=$(echo "$out" | grep -c '^Processing pair' || true)
   rx=$(echo "$out" | grep -c '^RX: ' || true)
   bad=$(echo "$out" | grep -E '^(Unexpected|Error)' || true)
