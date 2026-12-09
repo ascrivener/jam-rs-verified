@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Fetch jam-conformance/jam-fuzzing's fuzz-proto/ (the protocol, minifuzz and the official GP v0.8.1
-# fuzzer sessions) at the pinned commit, as jam-lean's target pins it, into DEST (default
+# fuzzer sessions, recorded on the `fuzz` spec) at the pinned commit (jam-fuzzing PR 237), into DEST (default
 # crates/jam-rs-target/vendor/jam-fuzzing). A shallow, sparse fetch: the repository's fuzz-reports/
 # is gigabytes.
 set -euo pipefail
 REPO=https://github.com/jam-conformance/jam-fuzzing
-COMMIT=15f206d7e79b3db5f70eea6512766bf7aed665fb   # [0.8.1] minifuzz examples
+COMMIT=1b8547290a39233b0869bbe2c083a09b3c669f8c   # [fuzz-proto] Shrink the fuzz spec (#237)
 DEST="${1:-$(dirname "$0")/../vendor/jam-fuzzing}"
 if [ "$(git -C "$DEST" rev-parse HEAD 2>/dev/null || true)" != "$COMMIT" ]; then
   rm -rf "$DEST"

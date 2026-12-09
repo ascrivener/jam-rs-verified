@@ -64,8 +64,11 @@ aarch64 and do not cover this image.
 * **GetState.** The held key-values for that header hash; an unknown hash closes the connection.
 * **Specs.** `JAM_FUZZ_SPEC` = `tiny`, `fuzz` or `full`, with the parameters of fuzz-proto's
   "Protocol Parameters" table (`src/params.rs`). `tiny` is jam-lean's `Params.tiny` with
-  𝖦_A = 10,000,000 and 𝖦_I = 50,000,000, as the table and the v0.8.1 trace vectors use. The ring
-  domain is computed by `import_block` from 3𝖢 validators.
+  𝖦_A = 10,000,000 and 𝖦_I = 50,000,000, as the table and the v0.8.1 trace vectors use. `fuzz` is
+  the shrunk spec of jam-fuzzing PR 237 (1b85472), the fuzzer's default from GP 0.8.1: 17 cores,
+  epochs of 30 slots (Y = 25), R = 5, K = 4, D = 32, L = 24, 𝖦_T = 800,000,000,
+  𝖦_R = 5,875,000,000, 𝖦_A and 𝖦_I full's, 51 genesis validators. The ring domain is computed by
+  `import_block` from 3𝖢 validators (512 for `fuzz`, within the embedded SRS).
 * **Panics.** None are expected (the proved code is panic-free under its hypotheses). A panic in
   the glue, or an overflow check, ends that session's thread and closes its connection; the server
   keeps listening.
@@ -79,8 +82,9 @@ aarch64 and do not cover this image.
 * `.github/workflows/target.yml` (pull requests touching the target, pushes to `main`): builds the
   image, runs it the way jam-fuzzing runs Docker targets (`--user uid:gid`, `--init`, the
   `JAM_FUZZ*` variables, the socket in the mounted data directory) and drives jam-fuzzing's
-  official 0.8.1 sessions (`forks` and `no_forks`, at 15f206d, as jam-lean pins it) through the
-  socket with jam-fuzzing's `minifuzz` (jam-types-py v0.8.1), both sessions against one container.
+  official 0.8.1 sessions (`forks` and `no_forks`, at 1b85472, recorded on the `fuzz` spec, so the
+  container runs with `JAM_FUZZ_SPEC=fuzz`) through the socket with jam-fuzzing's `minifuzz
+  --spec fuzz` (jam-types-py v0.8.1, fea2be3), both sessions against one container.
   `scripts/minifuzz-check.sh` fails unless every request got its recorded response (minifuzz
   itself exits 0 after a mismatch). It also checks the image refuses to start without the
   variables.
@@ -99,8 +103,8 @@ has not been profiled.
 ```
 cargo build --release -p jam-rs-target
 crates/jam-rs-target/scripts/fetch-jam-fuzzing.sh /tmp/jam-fuzzing
-target/release/jam-rs-target session /tmp/jam-fuzzing/fuzz-proto/examples/0.8.1/forks
-JAM_FUZZ=1 JAM_FUZZ_SPEC=tiny JAM_FUZZ_DATA_PATH=/tmp/jam_fuzz \
+target/release/jam-rs-target session /tmp/jam-fuzzing/fuzz-proto/examples/0.8.1/forks --spec fuzz
+JAM_FUZZ=1 JAM_FUZZ_SPEC=fuzz JAM_FUZZ_DATA_PATH=/tmp/jam_fuzz \
   JAM_FUZZ_SOCK_PATH=/tmp/jam_fuzz/fuzz.sock target/release/jam-rs-target
 ```
 
@@ -109,7 +113,7 @@ The image:
 ```
 docker pull ghcr.io/ascrivener/jam-rs-verified:latest
 docker run --rm --init --user "$(id -u):$(id -g)" -v /tmp/jam_fuzz:/tmp/jam_fuzz \
-  -e JAM_FUZZ=1 -e JAM_FUZZ_SPEC=tiny -e JAM_FUZZ_DATA_PATH=/tmp/jam_fuzz \
+  -e JAM_FUZZ=1 -e JAM_FUZZ_SPEC=fuzz -e JAM_FUZZ_DATA_PATH=/tmp/jam_fuzz \
   -e JAM_FUZZ_SOCK_PATH=/tmp/jam_fuzz/fuzz.sock ghcr.io/ascrivener/jam-rs-verified:latest
 ```
 
